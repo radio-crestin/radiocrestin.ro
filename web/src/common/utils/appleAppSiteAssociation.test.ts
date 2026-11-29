@@ -1,0 +1,44 @@
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const { APP_ID, buildAssociation, stationSlugs } = require("../../../scripts/generate-apple-app-site-association.cjs");
+
+const dirs: string[] = [];
+function fakeDist(pages: string[]): string {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), "aasa-"));
+  dirs.push(dist);
+  for (const page of pages) {
+    fs.mkdirSync(path.join(dist, page), { recursive: true });
+    fs.writeFileSync(path.join(dist, page, "index.html"), "");
+  }
+  return dist;
+}
+afterEach(() => dirs.splice(0).forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+
+describe("apple-app-site-association", () => {
+  it("takes the stations from the built pages, not the site's own pages", () => {
+    const dist = fakeDist([
+      "radio-gosen", "radio-gosen/recent-songs", "radio-gosen/reviews",
+      "aripi-spre-cer", "aripi-spre-cer/recent-songs",
+      "intrebari-frecvente", "contact", "contact/mesaj", "poveste", "poveste/cantec-nou",
+      "_astro",
+    ]);
+    expect(stationSlugs(dist)).toEqual(["aripi-spre-cer", "radio-gosen"]);
+  });
+
+  it("claims stories and stations for the app, in both formats Apple reads", () => {
+    const { applinks } = buildAssociation(["radio-gosen"]);
+    expect(applinks.apps).toEqual([]);
+    expect(applinks.details).toHaveLength(1);
+    const [detail] = applinks.details;
+    expect(APP_ID).toBe("2KNY2RZVGC.com.radiocrestinsoftware.radioApp");
+    expect(detail.appIDs).toEqual([APP_ID]);
+    expect(detail.appID).toBe(APP_ID);
+    expect(detail.components.map((c: { "/": string }) => c["/"])).toEqual(["/poveste/?*", "/radio-gosen", "/radio-gosen/*"]);
+    expect(detail.paths).toEqual(["/poveste/?*", "/radio-gosen", "/radio-gosen/*"]);
+  });
+});

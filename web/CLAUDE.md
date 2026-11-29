@@ -18,7 +18,10 @@
 - `src/common/services/` — API calls (fallback to `src/common/data/fallback-stations.json`)
 - `src/common/store/` — Zustand stores
 - `public/icons/` — SVG icon components
-- `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails)
+- `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails, `/.well-known/apple-app-site-association`)
+
+## App links
+- Android: `public/.well-known/assetlinks.json`. iOS: `scripts/generate-apple-app-site-association.cjs` writes `dist/.well-known/apple-app-site-association` after `astro build` (served as JSON by `public/_headers`). It claims only what the app opens itself, `/poveste/<slug>/` and the built station pages (directories with a `recent-songs/` page), so the site's own pages stay in the browser. App ID: Team `2KNY2RZVGC` + bundle `com.radiocrestinsoftware.radioApp`.
 
 ## SEO conventions
 - All internal URLs use the trailing-slash form (`/radio-gosen/`) to match host redirects
