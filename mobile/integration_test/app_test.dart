@@ -474,11 +474,13 @@ void main() {
 
       // A label too long for one line beside "Ascunde": the row wraps.
       await app.tapDismiss();
-      server.announcements.add(AnnouncementFixtures.longButtons());
+      server.announcements.add(AnnouncementFixtures.longButtons(
+          label: AnnouncementFixtures.wrappingPrimary));
       await app.pullToRefresh();
-      await app.waitFor(() => app.showsText(AnnouncementFixtures.longPrimary),
+      await app.waitFor(
+          () => app.showsText(AnnouncementFixtures.wrappingPrimary),
           reason: 'the card with long buttons');
-      button = buttonOf(AnnouncementFixtures.longPrimary);
+      button = buttonOf(AnnouncementFixtures.wrappingPrimary);
       dismiss = rectOf(dismissKey);
       expect(dismiss.top, greaterThanOrEqualTo(button.bottom),
           reason: '"Ascunde" under a button that needs the row');
