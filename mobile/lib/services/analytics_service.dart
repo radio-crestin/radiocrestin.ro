@@ -265,6 +265,8 @@ class AnalyticsService {
       'Runner',
       'com.radiocrestin',
     ]);
+    // Every error says where it happened (see [_addErrorContext]).
+    config.beforeSend.add(_addErrorContext);
 
     await Posthog().setup(config);
     // After setup, which has already sent the config to native.
@@ -318,6 +320,24 @@ class AnalyticsService {
     _reportInterruptedSession();
     // A session that started before storage was attached is saved now.
     if (_isListening) _saveOpenSession();
+  }
+
+  /// Adds the device's state and the station to every `$exception` captured
+  /// in Dart: the caught ones ([captureException]) and the uncaught Flutter,
+  /// platform and isolate errors.
+  ///
+  /// An error then reads on its own (offline, in the background, in the
+  /// car, on which station and stream) instead of sending its reader to the
+  /// logs of the same moment. The error's own properties win on a key
+  /// collision. A crash captured natively never passes through here.
+  PostHogEvent _addErrorContext(PostHogEvent event) {
+    if (event.event != r'$exception') return event;
+    event.properties = _withContext({
+      ..._stationContext,
+      'listening': _isListening,
+      ...?event.properties,
+    });
+    return event;
   }
 
   /// Manually capture an exception with context.
@@ -599,12 +619,17 @@ class AnalyticsService {
     }
   }
 
-  /// Identity + station/stream context shared by every rich log record.
-  Map<String, Object> _logContext() => {
+  /// The station and stream playing, or the last ones before a pause.
+  Map<String, Object> get _stationContext => {
         if (_currentStationSlug != null) 'station_slug': _currentStationSlug!,
         if (_currentStationName != null) 'station_name': _currentStationName!,
         if (_currentStationId != null) 'station_id': _currentStationId!,
         ..._streamContext,
+      };
+
+  /// Identity + station/stream context shared by every rich log record.
+  Map<String, Object> _logContext() => {
+        ..._stationContext,
         if (_appVersion != null) 'app_version': _appVersion!,
         if (_platform != null) 'platform': _platform!,
       };
