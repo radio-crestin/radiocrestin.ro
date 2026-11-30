@@ -2300,11 +2300,11 @@ void main() {
         (app) async {
       const slug = 'concert-craciun-2026';
       for (final link in [
-        'https://www.radiocrestin.ro/poveste/$slug/',
-        'https://www.radiocrestin.ro/poveste/$slug',
-        'https://radiocrestin.ro/poveste/$slug/?utm_source=whatsapp',
-        'radiocrestin://poveste/$slug',
-        'radiocrestin:///poveste/$slug',
+        'https://www.radiocrestin.ro/story/$slug/',
+        'https://www.radiocrestin.ro/story/$slug',
+        'https://radiocrestin.ro/story/$slug/?utm_source=whatsapp',
+        'radiocrestin://story/$slug',
+        'radiocrestin:///story/$slug',
       ]) {
         final uri = Uri.parse(link);
         expect(storySlugFromUri(uri), slug, reason: link);
@@ -2315,16 +2315,16 @@ void main() {
         ('radiocrestin://radio-vocea-evangheliei', 'radio-vocea-evangheliei'),
         ('https://www.radiocrestin.ro/radio-vocea-evangheliei',
             'radio-vocea-evangheliei'),
-        ('https://share.radiocrestin.ro/poveste-de-seara', 'poveste-de-seara'),
+        ('https://share.radiocrestin.ro/story-de-seara', 'story-de-seara'),
       ]) {
         final uri = Uri.parse(link);
         expect(storySlugFromUri(uri), isNull, reason: link);
         expect(Utils.stationSlugFromUri(uri), station, reason: link);
       }
       for (final link in [
-        'https://www.radiocrestin.ro/poveste/',
-        'radiocrestin://poveste',
-        'https://www.radiocrestin.ro/poveste/<script>/',
+        'https://www.radiocrestin.ro/story/',
+        'radiocrestin://story',
+        'https://www.radiocrestin.ro/story/<script>/',
       ]) {
         expect(storySlugFromUri(Uri.parse(link)), isNull, reason: link);
       }

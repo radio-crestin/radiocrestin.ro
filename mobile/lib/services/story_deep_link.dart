@@ -1,9 +1,9 @@
 /// The story a link names, from the website's story page
 /// (`backend/docs/stories-api.md`, `share_url`):
 ///
-/// - `https://www.radiocrestin.ro/poveste/<slug>/`, the shared link, which
+/// - `https://www.radiocrestin.ro/story/<slug>/`, the shared link, which
 ///   Android's App Links and iOS's universal links hand to the app;
-/// - `radiocrestin://poveste/<slug>`, the page's "open in app" on iOS.
+/// - `radiocrestin://story/<slug>`, the page's "open in app" on iOS.
 ///
 /// Null for any other link, such as a station's (`radiocrestin://<slug>`,
 /// `https://www.radiocrestin.ro/<slug>`).
@@ -20,7 +20,7 @@ String? storySlugFromUri(Uri uri) {
 }
 
 /// The path the website's story pages live under.
-const storyPathSegment = 'poveste';
+const storyPathSegment = 'story';
 
 /// A story slug, as the API allows it.
 final _slug = RegExp(r'^[a-z0-9-]{1,100}$');

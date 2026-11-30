@@ -1,4 +1,4 @@
-// The story share page (/poveste/<slug>/): what the API's story becomes on the website.
+// The story share page (/story/<slug>/): what the API's story becomes on the website.
 // Pure functions, shared by the build (static pages, Open Graph) and the browser (fresh copy).
 // Unknown slide types and slides without what their type needs are skipped, per the contract
 // (backend/docs/stories-api.md, "Unknown values"); every link is checked before it's rendered.
@@ -6,7 +6,7 @@ import type { IStory, IStoryCta, IStorySlide } from "@/models/Story";
 import { ANDROID_PACKAGE, SITE_URL, getAndroidStoreLink, getIOSStoreLink } from "@/constants/constants";
 
 export const STORY_SLUG = /^[a-z0-9-]{1,100}$/;
-export const STORY_PATH = /^\/poveste\/([a-z0-9-]{1,100})\/?$/;
+export const STORY_PATH = /^\/story\/([a-z0-9-]{1,100})\/?$/;
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 export type StoryMedia =
@@ -100,7 +100,7 @@ const ctaTarget = (cta: IStoryCta | null | undefined): StoryLink | null => {
       // a custom scheme only works with the app, so the browser gets the fallback.
       return link(label, safeHttpUrl(target.app_url) ?? fallback);
     case "story":
-      return link(label, STORY_SLUG.test(target.story_slug ?? "") ? `/poveste/${target.story_slug}/` : null);
+      return link(label, STORY_SLUG.test(target.story_slug ?? "") ? `/story/${target.story_slug}/` : null);
     case "in_app": {
       const slug = target.slug ?? "";
       if (target.route === "station" && STORY_SLUG.test(slug)) return link(label, `/${slug}/`);
@@ -237,7 +237,7 @@ export const isStoryLive = (story: Pick<IStory, "starts_at" | "ends_at">, now = 
   return !(starts > now) && !(ends <= now);
 };
 
-export const storyUrl = (slug: string) => `${SITE_URL}/poveste/${slug}/`;
+export const storyUrl = (slug: string) => `${SITE_URL}/story/${slug}/`;
 
 /**
  * "Open in the app". Android: an intent for this very page in our package (Chrome doesn't hand a
@@ -248,8 +248,8 @@ export const appLinks = (slug: string) => {
   const source = `story-${slug}`;
   const android = getAndroidStoreLink(source);
   return {
-    android: `intent://www.radiocrestin.ro/poveste/${slug}/#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(android)};end`,
-    ios: `radiocrestin://poveste/${slug}`,
+    android: `intent://www.radiocrestin.ro/story/${slug}/#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(android)};end`,
+    ios: `radiocrestin://story/${slug}`,
     androidStore: android,
     iosStore: getIOSStoreLink(source),
   };

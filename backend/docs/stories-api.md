@@ -40,7 +40,7 @@ match the device. Each listed story has at least one slide.
       "title": "Concert de Crăciun",
       "position": 0,
       "cover_url": "https://cdn.radiocrestin.ro/stories/covers/concert.webp",
-      "share_url": "https://www.radiocrestin.ro/poveste/concert-craciun-2026/",
+      "share_url": "https://www.radiocrestin.ro/story/concert-craciun-2026/",
       "starts_at": "2026-12-01T08:00:00Z",
       "ends_at": "2026-12-26T00:00:00Z",
       "updated_at": "2026-11-25T10:12:03Z",

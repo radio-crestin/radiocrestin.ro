@@ -11,7 +11,7 @@ describe("toStoryView", () => {
     expect(view.slug).toBe("concert-craciun-2026");
     expect(view.title).toBe("Concert de Crăciun");
     expect(view.cover).toBe("https://cdn.radiocrestin.ro/stories/covers/concert.webp");
-    expect(view.shareUrl).toBe("https://www.radiocrestin.ro/poveste/concert-craciun-2026/");
+    expect(view.shareUrl).toBe("https://www.radiocrestin.ro/story/concert-craciun-2026/");
     expect(view.slides.map((s) => s.media.kind)).toEqual(["image", "video", "youtube", "instagram"]);
     expect(view.likeCount).toBe(152);
     expect(view.slides.map((s) => s.duration)).toEqual([6, 14.5, 30, 10]);
@@ -74,7 +74,7 @@ describe("ctaLink", () => {
     expect(ctaLink(cta({ type: "url", url: "https://example.org/a" }))).toEqual({ style: "button", label: "Hai", href: "https://example.org/a", external: true });
     expect(ctaLink(cta({ type: "in_app", route: "station", slug: "radio-vocea-evangheliei" }))?.href).toBe("/radio-vocea-evangheliei/");
     expect(ctaLink(cta({ type: "in_app", route: "announcement", slug: "donatii" }))?.href).toBe("/#anunt/donatii");
-    expect(ctaLink(cta({ type: "story", story_slug: "alta" }))).toEqual({ style: "button", label: "Hai", href: "/poveste/alta/", external: false });
+    expect(ctaLink(cta({ type: "story", story_slug: "alta" }))).toEqual({ style: "button", label: "Hai", href: "/story/alta/", external: false });
     expect(ctaLink(cta({ type: "app_link", app_url: "spotify:track:1", fallback_url: "https://open.spotify.com/track/1" }))?.href)
       .toBe("https://open.spotify.com/track/1");
   });
@@ -107,8 +107,8 @@ describe("helpers", () => {
   });
   it("appLinks opens the app or its store", () => {
     const links = appLinks("concert-craciun-2026");
-    expect(links.android).toMatch(/^intent:\/\/www\.radiocrestin\.ro\/poveste\/concert-craciun-2026\/#Intent;scheme=https;package=com\.radiocrestin\.radio_crestin;/);
-    expect(links.ios).toBe("radiocrestin://poveste/concert-craciun-2026");
+    expect(links.android).toMatch(/^intent:\/\/www\.radiocrestin\.ro\/story\/concert-craciun-2026\/#Intent;scheme=https;package=com\.radiocrestin\.radio_crestin;/);
+    expect(links.ios).toBe("radiocrestin://story/concert-craciun-2026");
     expect(links.iosStore).toContain("apps.apple.com");
   });
   it("seoStory has the title, cover and share URL", () => {
@@ -116,7 +116,7 @@ describe("helpers", () => {
     expect(seo).toMatchObject({
       title: "Concert de Crăciun | Radio Creștin",
       imageUrl: "https://cdn.radiocrestin.ro/stories/covers/concert.webp",
-      fullURL: "https://www.radiocrestin.ro/poveste/concert-craciun-2026/",
+      fullURL: "https://www.radiocrestin.ro/story/concert-craciun-2026/",
       twitterCard: "summary_large_image",
     });
   });

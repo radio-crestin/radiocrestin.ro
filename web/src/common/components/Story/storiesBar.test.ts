@@ -13,10 +13,10 @@ describe("StoriesBar", () => {
   it("renders a bubble per story: its picture, title and share page link", () => {
     const html = render([fixture.stories[0], { ...fixture.stories[0], slug: "alta", title: "Alta", cover_url: null }]);
     expect(html).toContain('data-testid="stories-bar"');
-    expect(html).toContain('href="/poveste/concert-craciun-2026/"');
+    expect(html).toContain('href="/story/concert-craciun-2026/"');
     expect(html).toContain('src="https://cdn.radiocrestin.ro/stories/covers/concert.webp"');
     expect(html).toContain(">Concert de Crăciun<");
-    expect(html).toContain('href="/poveste/alta/"');
+    expect(html).toContain('href="/story/alta/"');
     // Before this device's history is read, every ring is coloured (new).
     expect(html.match(/poveste nouă/g)).toHaveLength(2);
   });

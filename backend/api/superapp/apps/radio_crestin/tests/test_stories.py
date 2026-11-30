@@ -106,7 +106,7 @@ class StoryApiShapeTests(TemporaryMediaMixin, TestCase):
         self.assertEqual(body['settings'], {'auto_open_gap_actions': 12})
         story = body['stories'][0]
         self.assertEqual(story['slug'], 'concert')
-        self.assertEqual(story['share_url'], 'https://www.radiocrestin.ro/poveste/concert/')
+        self.assertEqual(story['share_url'], 'https://www.radiocrestin.ro/story/concert/')
         self.assertEqual(story['like_count'], 0)
         self.assertEqual(story['display'], {'auto_open': True, 'every_days': 3, 'every_actions': None, 'max_shows': 5})
         self.assertEqual(set(story['filters']), EXPECTED_FILTERS_KEYS)
@@ -579,7 +579,7 @@ class StoryAdminTests(TemporaryMediaMixin, TestCase):
         self.assertIn('story-preview__slide', page)
         self.assertIn('Watch it all', page)
         self.assertIn('story-preview__swipe', page)
-        self.assertIn('https://www.radiocrestin.ro/poveste/concert/', page)
+        self.assertIn('https://www.radiocrestin.ro/story/concert/', page)
 
     def test_adding_a_story_with_a_slide_through_the_admin(self):
         data = {

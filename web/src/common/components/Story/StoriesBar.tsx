@@ -1,7 +1,7 @@
 // The stories bar above the announcements on the home and station pages, like the app's
 // (mobile/lib/widgets/stories_bar.dart): a round picture per story with its title under it, new
 // ones first with a coloured ring, seen ones with a grey ring. Tapping one opens the viewer over
-// the page (#poveste/<slug>), so a playing station keeps playing.
+// the page (#story/<slug>), so a playing station keeps playing.
 //
 // The build server-renders the bubbles it read; after load the fresh list replaces them (new
 // stories, ended ones gone), and each one's ring follows this device's history.
@@ -14,7 +14,7 @@ import styles from "./StoriesBar.module.scss";
 const StoryViewer = lazy(() => import("./StoryViewer"));
 const loadViewer = () => import("./StoryViewer");
 
-export const HASH_PREFIX = "#poveste/";
+export const HASH_PREFIX = "#story/";
 const slugFromHash = () => (window.location.hash.startsWith(HASH_PREFIX) ? window.location.hash.slice(HASH_PREFIX.length) : null);
 
 const StoriesContext = createContext<StoryBubble[] | undefined>(undefined);
@@ -51,7 +51,7 @@ export default function StoriesBar() {
   const orderRef = useRef<string[]>([]);
   orderRef.current = ordered.map((b) => b.slug);
 
-  // #poveste/<slug>: open on load and with Back / Forward.
+  // #story/<slug>: open on load and with Back / Forward.
   useEffect(() => {
     const sync = () => {
       const slug = slugFromHash();
@@ -83,7 +83,7 @@ export default function StoriesBar() {
       window.history.back(); // the hashchange closes it
       return;
     }
-    // Opened from a #poveste link: drop the hash, stay on the page.
+    // Opened from a #story link: drop the hash, stay on the page.
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     openRef.current = null;
     origin.current = null;
@@ -105,7 +105,7 @@ export default function StoriesBar() {
               return (
                 <li key={bubble.slug}>
                   <a
-                    href={`/poveste/${bubble.slug}/`}
+                    href={`/story/${bubble.slug}/`}
                     className={isNew ? `${styles.bubble} ${styles.new}` : styles.bubble}
                     data-testid={`story-bubble-${bubble.slug}`}
                     aria-label={`${bubble.title}${isNew ? " (poveste nouă)" : ""}`}

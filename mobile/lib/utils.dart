@@ -127,7 +127,7 @@ class Utils {
   /// leak into it. The custom `radiocrestin://<slug>` scheme carries the
   /// slug as the host.
   static String stationSlugFromUri(Uri uri) {
-    // A story's link (`/poveste/<slug>`) names no station.
+    // A story's link (`/story/<slug>`) names no station.
     if (storySlugFromUri(uri) != null) return '';
     final firstSegment = uri.pathSegments
         .firstWhere((s) => s.isNotEmpty, orElse: () => '');

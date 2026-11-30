@@ -1,7 +1,7 @@
-// The story share page (/poveste/<slug>/): the stories player (StoryPlayer), "open in the app"
+// The story share page (/story/<slug>/): the stories player (StoryPlayer), "open in the app"
 // and the store links. A built page arrives with its story (server-rendered,
 // with its share preview) and asks the API again for a fresh copy; the fallback page
-// (/poveste/?s=<slug>, for stories added after the deploy) arrives without one and asks only.
+// (/story/?s=<slug>, for stories added after the deploy) arrives without one and asks only.
 import React, { useCallback, useEffect, useState } from "react";
 import { fetchStory } from "@/services/stories";
 import { STORY_PATH, STORY_SLUG, appLinks, type StoryView } from "@/utils/stories";
@@ -48,8 +48,8 @@ export default function StoryPage({ story }: Props) {
       return;
     }
     // Show the share URL, not the fallback's query.
-    if (window.location.pathname !== `/poveste/${slug}/`) {
-      window.history.replaceState(null, "", `/poveste/${slug}/${window.location.hash}`);
+    if (window.location.pathname !== `/story/${slug}/`) {
+      window.history.replaceState(null, "", `/story/${slug}/${window.location.hash}`);
     }
     void load(slug, false);
   }, [story, load]);

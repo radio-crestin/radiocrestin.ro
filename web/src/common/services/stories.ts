@@ -1,4 +1,4 @@
-// Stories API (backend/docs/stories-api.md) for the share page /poveste/<slug>/: the list once at
+// Stories API (backend/docs/stories-api.md) for the share page /story/<slug>/: the list once at
 // build time (a static page per listed story, with its share preview), and one story by slug in
 // the browser (a fresh copy, and the stories built after the last deploy).
 import type { IStory } from "@/models/Story";
@@ -33,7 +33,7 @@ const readListForBuild = (): Promise<unknown> => {
 
 /**
  * The listed stories that are live now, as page views. Never fails the build: a story without a
- * static page is still shown by the fallback (/poveste/?s=<slug>, reached from the 404 page).
+ * static page is still shown by the fallback (/story/?s=<slug>, reached from the 404 page).
  */
 export const getStoriesForBuild = async (): Promise<StoryView[]> => {
   const data = (await readListForBuild()) as { stories?: IStory[] } | null;

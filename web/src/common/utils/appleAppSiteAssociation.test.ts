@@ -24,7 +24,7 @@ describe("apple-app-site-association", () => {
     const dist = fakeDist([
       "radio-gosen", "radio-gosen/recent-songs", "radio-gosen/reviews",
       "aripi-spre-cer", "aripi-spre-cer/recent-songs",
-      "intrebari-frecvente", "contact", "contact/mesaj", "poveste", "poveste/cantec-nou",
+      "intrebari-frecvente", "contact", "contact/mesaj", "story", "story/cantec-nou",
       "_astro",
     ]);
     expect(stationSlugs(dist)).toEqual(["aripi-spre-cer", "radio-gosen"]);
@@ -38,7 +38,7 @@ describe("apple-app-site-association", () => {
     expect(APP_ID).toBe("2KNY2RZVGC.com.radiocrestinsoftware.radioApp");
     expect(detail.appIDs).toEqual([APP_ID]);
     expect(detail.appID).toBe(APP_ID);
-    expect(detail.components.map((c: { "/": string }) => c["/"])).toEqual(["/poveste/?*", "/radio-gosen", "/radio-gosen/*"]);
-    expect(detail.paths).toEqual(["/poveste/?*", "/radio-gosen", "/radio-gosen/*"]);
+    expect(detail.components.map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
+    expect(detail.paths).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
   });
 });

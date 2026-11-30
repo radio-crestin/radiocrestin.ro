@@ -4,8 +4,8 @@
  * public/.well-known/assetlinks.json does for Android.
  *
  * It claims only the paths the app opens on its own:
- *   - /poveste/<slug>/  a story (the app's storySlugFromUri; /poveste/ alone is not one)
- *   - /<station>/...    a station page and its subpages (the app's stationSlugFromUri)
+ *   - /story/<slug>/  a story (the app's storySlugFromUri; /story/ alone is not one)
+ *   - /<station>/...  a station page and its subpages (the app's stationSlugFromUri)
  * Every other page (FAQ, contact, statistici, ...) stays in Safari.
  *
  * The station list is read from the built pages (each station page has a
@@ -19,7 +19,7 @@ const DIST = path.join(__dirname, "..", "dist");
 
 // Apple Team ID + bundle ID of the Runner target (mobile/ios/Runner.xcodeproj).
 const APP_ID = "2KNY2RZVGC.com.radiocrestinsoftware.radioApp";
-const STORY_PREFIX = "/poveste/";
+const STORY_PREFIX = "/story/";
 
 function stationSlugs(dist) {
   return fs.readdirSync(dist, { withFileTypes: true })
@@ -31,7 +31,7 @@ function stationSlugs(dist) {
 
 function buildAssociation(slugs) {
   // iOS 13+ reads appIDs + components ("?*": at least one character, so the
-  // /poveste/ index itself is left out); older iOS reads appID + paths.
+  // /story/ index itself is left out); older iOS reads appID + paths.
   const components = [
     { "/": `${STORY_PREFIX}?*`, comment: "A story" },
     ...slugs.flatMap((slug) => [

@@ -183,6 +183,6 @@ export const SEO_STORY_FALLBACK = {
   description:
     "Vezi poveștile Radio Creștin aici sau în aplicația Radio Creștin: peste 60 de radiouri creștine online, gratuit.",
   imageUrl: DEFAULT_SHARE_IMAGE,
-  fullURL: `${SITE_URL}/poveste/`,
+  fullURL: `${SITE_URL}/story/`,
   noindex: true,
 };

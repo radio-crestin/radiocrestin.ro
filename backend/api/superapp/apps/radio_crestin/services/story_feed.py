@@ -26,7 +26,7 @@ CACHE_SECONDS = 300
 GENERATION_KEY = 'stories:generation'
 PUBLIC_STATUSES = (StoryStatus.ACTIVE,)
 PREVIEW_STATUSES = (StoryStatus.ACTIVE, StoryStatus.PREVIEW)
-SHARE_URL = 'https://www.radiocrestin.ro/poveste/{slug}/'
+SHARE_URL = 'https://www.radiocrestin.ro/story/{slug}/'
 YOUTUBE_SEARCH_URL = 'https://www.youtube.com/results?'
 VIDEO_MIME_TYPE = 'video/mp4'
 

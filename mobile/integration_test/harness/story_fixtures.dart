@@ -157,7 +157,7 @@ class StoryFixtures {
         'title': title,
         'position': 0,
         'cover_url': null,
-        'share_url': 'https://www.radiocrestin.ro/poveste/$slug/',
+        'share_url': 'https://www.radiocrestin.ro/story/$slug/',
         'starts_at': null,
         'ends_at': null,
         'updated_at': '2026-11-25T10:00:00Z',
