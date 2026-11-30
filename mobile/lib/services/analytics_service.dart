@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -92,6 +93,28 @@ class AnalyticsService {
   DateTime? _listeningStartTime;
   bool _isListening = false;
 
+  // Whether `listening_started` went out for the current session. It waits
+  // for [minReportedListen] of listening, so stepping through the stations
+  // reports nothing.
+  bool _startReported = false;
+  Timer? _startReportTimer;
+
+  // When the current session was paused: on resume it tells a short break
+  // from a new session.
+  DateTime? _pausedAt;
+
+  /// The shortest stretch of listening that is reported.
+  ///
+  /// Shorter ones were a third of the listening events and under 0.2% of
+  /// the hours: a tap on the way to another station, or a pause right after
+  /// a resume.
+  static const minReportedListen = Duration(seconds: 10);
+
+  /// A resume after a pause this long starts a new session: it is reported
+  /// as `listening_started`, which counts the listener on the day they came
+  /// back.
+  static const newSessionAfterPause = Duration(minutes: 30);
+
   // The open session is mirrored to disk every minute — a local write, no
   // event — so a session the OS kills mid-listen (no `listening_stopped`) is
   // still reported with its real duration on the next launch. This replaces
@@ -112,6 +135,9 @@ class AnalyticsService {
   // Person properties last sent to this project, so a launch only sends a
   // `$set` when one changed (the SDK dedupes in memory only).
   static const _kSentPersonPropertiesKey = 'analytics_sent_person_properties';
+
+  // The day an event of [captureOncePerDay] was last sent, per event name.
+  static const _kDailyEventPrefix = 'analytics_daily_event_';
 
   // Stream-level context, included on listening_started / listening_resumed
   // so sessions can be filtered by stream switches without joining tables.
@@ -181,8 +207,13 @@ class AnalyticsService {
     config.maxBatchSize = 50;
     config.flushInterval = const Duration(seconds: 30);
 
-    // Lifecycle events
-    config.captureApplicationLifecycleEvents = true;
+    // The SDK captures its lifecycle events natively, where no filter of
+    // ours reaches them: `Application Opened` on every return to the
+    // foreground and `Application Backgrounded` on every exit, a fifth of
+    // all events. [trackAppOpens] reports the opens the insights count, once
+    // a day; installs are reported as `app_installed` (`InstallReporter`).
+    config.captureApplicationLifecycleEvents = false;
+    config.beforeSend = [dropUnusedEvent];
 
     // Session replay is installed only on the devices the
     // `mobile-session-replay` flag picked (see SessionReplayController), so
@@ -234,6 +265,8 @@ class AnalyticsService {
       'Runner',
       'com.radiocrestin',
     ]);
+    // Every error says where it happened (see [_addErrorContext]).
+    config.beforeSend.add(_addErrorContext);
 
     await Posthog().setup(config);
     // After setup, which has already sent the config to native.
@@ -245,6 +278,29 @@ class AnalyticsService {
     _sessionId = await Posthog().getSessionId();
     developer.log('PostHog initialized, session: $_sessionId');
   }
+
+  /// Drops the SDK's events that no insight reads, before they are queued.
+  ///
+  /// `$screen` comes from the navigator observer, which still gives every
+  /// other event its `$screen_name`; 99% of them named the home screen.
+  @visibleForTesting
+  static PostHogEvent? dropUnusedEvent(PostHogEvent event) =>
+      event.event == r'$screen' ? null : event;
+
+  /// Reports `Application Opened` now if the app is in front, and each time
+  /// it comes to the front, once a day (see [captureOncePerDay]).
+  ///
+  /// Call after [identify], so the event reaches the device's person. A
+  /// launch without a screen (Android Auto, a media button) is never in
+  /// front, so it reports nothing.
+  void trackAppOpens() {
+    final binding = WidgetsBinding.instance;
+    binding.addObserver(_AppOpenedObserver(this));
+    if (binding.lifecycleState == AppLifecycleState.resumed) trackAppOpened();
+  }
+
+  /// Reports that the app is in front, unless it was reported today.
+  void trackAppOpened() => captureOncePerDay('Application Opened');
 
   /// Arms or idles `PostHogWidget`'s capture timer before it mounts.
   ///
@@ -264,6 +320,24 @@ class AnalyticsService {
     _reportInterruptedSession();
     // A session that started before storage was attached is saved now.
     if (_isListening) _saveOpenSession();
+  }
+
+  /// Adds the device's state and the station to every `$exception` captured
+  /// in Dart: the caught ones ([captureException]) and the uncaught Flutter,
+  /// platform and isolate errors.
+  ///
+  /// An error then reads on its own (offline, in the background, in the
+  /// car, on which station and stream) instead of sending its reader to the
+  /// logs of the same moment. The error's own properties win on a key
+  /// collision. A crash captured natively never passes through here.
+  PostHogEvent _addErrorContext(PostHogEvent event) {
+    if (event.event != r'$exception') return event;
+    event.properties = _withContext({
+      ..._stationContext,
+      'listening': _isListening,
+      ...?event.properties,
+    });
+    return event;
   }
 
   /// Manually capture an exception with context.
@@ -374,6 +448,34 @@ class AnalyticsService {
       eventName: eventName,
       properties: _filterNulls(properties),
     );
+  }
+
+  /// Captures [eventName] unless this device already sent it today.
+  ///
+  /// For events whose insights count the people who did something in a day,
+  /// not how often: one a day says the same. Without storage (before
+  /// [initialize] attached it) every call is captured.
+  void captureOncePerDay(String eventName,
+      [Map<String, Object?>? properties]) {
+    final prefs = _prefs;
+    if (prefs != null) {
+      final key = '$_kDailyEventPrefix$eventName';
+      final today = dayKey(DateTime.now());
+      if (prefs.getString(key) == today) return;
+      unawaited(prefs.setString(key, today));
+    }
+    capture(eventName, properties);
+  }
+
+  /// The day of [now] in Romania's standard time (UTC+2), as `yyyy-mm-dd`.
+  ///
+  /// The PostHog project counts its days in Romania's time, so a listener
+  /// abroad is counted on the days the charts show. Pure.
+  @visibleForTesting
+  static String dayKey(DateTime now) {
+    final day = now.toUtc().add(const Duration(hours: 2));
+    final month = day.month.toString().padLeft(2, '0');
+    return '${day.year}-$month-${day.day.toString().padLeft(2, '0')}';
   }
 
   /// Capture only in debug builds. For high-volume diagnostic events that
@@ -517,12 +619,17 @@ class AnalyticsService {
     }
   }
 
-  /// Identity + station/stream context shared by every rich log record.
-  Map<String, Object> _logContext() => {
+  /// The station and stream playing, or the last ones before a pause.
+  Map<String, Object> get _stationContext => {
         if (_currentStationSlug != null) 'station_slug': _currentStationSlug!,
         if (_currentStationName != null) 'station_name': _currentStationName!,
         if (_currentStationId != null) 'station_id': _currentStationId!,
         ..._streamContext,
+      };
+
+  /// Identity + station/stream context shared by every rich log record.
+  Map<String, Object> _logContext() => {
+        ..._stationContext,
         if (_appVersion != null) 'app_version': _appVersion!,
         if (_platform != null) 'platform': _platform!,
       };
@@ -585,8 +692,11 @@ class AnalyticsService {
     final properties = interruptedSessionProperties(raw, DateTime.now());
     if (properties == null) return;
     unawaited(_prefs?.remove(openSessionKey));
-    capture('listening_stopped', properties);
     _emitLog(PostHogLogSeverity.info, 'listening stopped', properties);
+    // Shorter than this, its `listening_started` never went out either.
+    final seconds = properties['duration_seconds'] as int;
+    if (seconds < minReportedListen.inSeconds) return;
+    capture('listening_stopped', properties);
   }
 
   /// The `listening_stopped` properties for a saved open session [raw], or
@@ -629,23 +739,41 @@ class AnalyticsService {
     _currentStationSlug = stationSlug;
     _currentStationName = stationName;
     _currentStationId = stationId;
-    _listeningStartTime = DateTime.now();
-    _isListening = true;
+    _startReported = false;
+    _beginListening();
 
-    capture('listening_started', {
-      'station_slug': stationSlug,
-      'station_name': stationName,
-      if (stationId != null) 'station_id': stationId,
-      ..._streamContext,
-    });
     _emitLog(PostHogLogSeverity.info, 'listening started', {
       'station_slug': stationSlug,
       'station_name': stationName,
       if (stationId != null) 'station_id': stationId,
       ..._streamContext,
     });
+  }
 
+  /// Starts timing a stretch of listening to the current station.
+  void _beginListening() {
+    _listeningStartTime = DateTime.now();
+    _isListening = true;
+    _pausedAt = null;
+    _startReportTimer?.cancel();
+    _startReportTimer =
+        _startReported ? null : Timer(minReportedListen, _reportStart);
     _startSessionSaving();
+  }
+
+  /// Sends the current session's `listening_started`, once.
+  void _reportStart() {
+    _startReportTimer?.cancel();
+    _startReportTimer = null;
+    final slug = _currentStationSlug;
+    if (_startReported || slug == null) return;
+    _startReported = true;
+    capture('listening_started', {
+      'station_slug': slug,
+      'station_name': _currentStationName ?? '',
+      if (_currentStationId != null) 'station_id': _currentStationId!,
+      ..._streamContext,
+    });
   }
 
   /// Starts or resumes tracking for [slug] unless it is already tracked.
@@ -660,26 +788,25 @@ class AnalyticsService {
     startListening(slug, name, stationId: stationId);
   }
 
-  /// Call when playback resumes from pause (same station, continues session).
+  /// Call when playback resumes from pause on the same station.
+  ///
+  /// The session continues and no event goes out, unless the pause lasted
+  /// [newSessionAfterPause]: then the resume starts a new session.
   void resumeListening() {
     if (_currentStationSlug == null) return;
     if (_isListening) return; // already tracking
-    _listeningStartTime = DateTime.now();
-    _isListening = true;
+    final pausedAt = _pausedAt;
+    if (pausedAt != null &&
+        DateTime.now().difference(pausedAt) >= newSessionAfterPause) {
+      _startReported = false;
+    }
+    _beginListening();
 
-    capture('listening_resumed', {
-      'station_slug': _currentStationSlug!,
-      'station_name': _currentStationName ?? '',
-      if (_currentStationId != null) 'station_id': _currentStationId!,
-      ..._streamContext,
-    });
     _emitLog(PostHogLogSeverity.info, 'listening resumed', {
       'station_slug': _currentStationSlug!,
       if (_currentStationId != null) 'station_id': _currentStationId!,
       ..._streamContext,
     });
-
-    _startSessionSaving();
   }
 
   /// Call when the user pauses/stops or the app is killed.
@@ -688,17 +815,24 @@ class AnalyticsService {
     if (!_isListening || _listeningStartTime == null) return;
 
     _stopSessionSaving();
+    _startReportTimer?.cancel();
+    _startReportTimer = null;
 
-    final duration = DateTime.now().difference(_listeningStartTime!);
-    final durationSeconds = duration.inSeconds;
+    final now = DateTime.now();
+    final durationSeconds = now.difference(_listeningStartTime!).inSeconds;
 
-    capture('listening_stopped', {
-      'station_slug': _currentStationSlug ?? '',
-      'station_name': _currentStationName ?? '',
-      if (_currentStationId != null) 'station_id': _currentStationId!,
-      'duration_seconds': durationSeconds,
-      'reason': reason,
-    });
+    if (durationSeconds >= minReportedListen.inSeconds) {
+      // The timer can run late (a busy or suspended isolate), and every
+      // stop has its start.
+      _reportStart();
+      capture('listening_stopped', {
+        'station_slug': _currentStationSlug ?? '',
+        'station_name': _currentStationName ?? '',
+        if (_currentStationId != null) 'station_id': _currentStationId!,
+        'duration_seconds': durationSeconds,
+        'reason': reason,
+      });
+    }
     _emitLog(PostHogLogSeverity.info, 'listening stopped', {
       'station_slug': _currentStationSlug ?? '',
       if (_currentStationId != null) 'station_id': _currentStationId!,
@@ -708,17 +842,22 @@ class AnalyticsService {
 
     _isListening = false;
     _listeningStartTime = null;
+    _pausedAt = reason == 'pause' ? now : null;
     // Keep station info so resumeListening() can reuse it
     if (reason == 'stop' || reason == 'app_killed' || reason == 'error') {
       _currentStationSlug = null;
       _currentStationName = null;
       _currentStationId = null;
+      _startReported = false;
     }
   }
 
   /// Call when the user skips to next/previous station.
+  ///
+  /// Reported once a day: its insight counts the people who skip, and each
+  /// skip already shows as a station change in the listening events.
   void trackStationSkip(String fromSlug, String toSlug, String direction) {
-    capture('station_skip', {
+    captureOncePerDay('station_skip', {
       'from_station_slug': fromSlug,
       'to_station_slug': toSlug,
       'direction': direction,
@@ -756,5 +895,17 @@ class AnalyticsService {
   /// Flush pending events (e.g. before app goes to background).
   Future<void> flush() async {
     await Posthog().flush();
+  }
+}
+
+/// Reports `Application Opened` each time the app comes to the front.
+class _AppOpenedObserver with WidgetsBindingObserver {
+  _AppOpenedObserver(this._analytics);
+
+  final AnalyticsService _analytics;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _analytics.trackAppOpened();
   }
 }
