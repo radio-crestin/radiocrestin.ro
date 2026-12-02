@@ -24,17 +24,17 @@ final class StationRepository {
 
     // MARK: - Full station list
 
-    /// Fetches the full station catalog. The `timestamp` defaults to the
-    /// live (wall-clock) rounded second.
-    func fetchStations(timestamp: Int? = nil) async throws -> [Station] {
+    /// Fetches the full station catalog: the stations and the categories
+    /// they are filed under. The `timestamp` defaults to the live
+    /// (wall-clock) rounded second.
+    func fetchCatalog(timestamp: Int? = nil) async throws -> StationCatalog {
         let ts = timestamp ?? roundedTimestamp()
         guard var components = URLComponents(string: API.stationsURL) else {
             throw APIError.invalidURL
         }
         components.queryItems = [URLQueryItem(name: "timestamp", value: "\(ts)")]
         guard let url = components.url else { throw APIError.invalidURL }
-        let envelope = try await client.get(url, as: StationsEnvelope.self)
-        return envelope.data.stations
+        return try await client.get(url, as: StationsEnvelope.self).data
     }
 
     // MARK: - Private stations
@@ -156,11 +156,10 @@ final class StationRepository {
 
 // MARK: - Wire types
 
+/// `/stations` and `/private-stations` answer in this shape; the private
+/// endpoint sends no categories.
 private struct StationsEnvelope: Decodable {
-    let data: StationsPayload
-    struct StationsPayload: Decodable {
-        let stations: [Station]
-    }
+    let data: StationCatalog
 }
 
 private struct StationPlaylistEnvelope: Decodable {

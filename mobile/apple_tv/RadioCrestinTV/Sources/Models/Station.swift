@@ -125,9 +125,9 @@ struct Station: Codable, Identifiable, Hashable {
         nowPlaying?.song?.thumbnailUrl ?? nowPlaying?.song?.artist?.thumbnailUrl
     }
 
-    /// Secondary line shown under the station title in the grid. Radio
+    /// Secondary line shown under the station title on its card. Radio
     /// stations surface the current song and fall back to an empty string
-    /// when nothing is playing (the grid then shows only the title).
+    /// when nothing is playing (the card then shows only the title).
     /// Playlist and TV stations never carry a `now_playing` song, so
     /// rather than render an empty line they get a typed descriptor: a
     /// playlist summary (playable-item count, or a plain label when there's

@@ -9,7 +9,7 @@ struct FavoriteList: Equatable {
     /// Station slugs, the first added first. No duplicates.
     private(set) var slugs: [String]
 
-    /// The same slugs, for lookups: every grid asks once per card.
+    /// The same slugs, for lookups: every row asks once per card.
     private(set) var members: Set<String>
 
     /// `slugs` as saved, duplicates dropped.
@@ -42,6 +42,24 @@ struct FavoriteList: Equatable {
             uniquingKeysWith: { first, _ in first }
         )
         return slugs.compactMap { bySlug[$0] }
+    }
+
+    /// This list with `slug` moved `step` places along the favorites as
+    /// their row shows them (`shown`, in the row's order), stopping at
+    /// the row's ends. Nil when that leaves it where it stands, or when
+    /// the row does not show it.
+    func moving(
+        _ slug: String,
+        by step: Int,
+        amongShown shown: [String]
+    ) -> FavoriteList? {
+        guard let index = shown.firstIndex(of: slug) else { return nil }
+        let target = min(max(index + step, 0), shown.count - 1)
+        guard target != index else { return nil }
+        var order = shown
+        order.remove(at: index)
+        order.insert(slug, at: target)
+        return arranged(asShown: order)
     }
 
     /// This list with the favorites `shown` lists put in its order, in

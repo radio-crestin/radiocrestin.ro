@@ -14,14 +14,14 @@ import UIKit
 /// It owns the audio engine so the root view can hand it to Now Playing
 /// without observing it: the engine publishes twice a second during
 /// on-demand playback, and a root that observed it re-ran the station
-/// grids under the Now Playing cover each time.
+/// rows under the Now Playing cover each time.
 ///
 /// ## Siri Remote Play/Pause
 ///
 /// While the app is frontmost, the press is a `UIPress` that travels the
 /// responder chain of the focused view: SwiftUI's `onPlayPauseCommand`
-/// on the tabs, on Now Playing and on the sheets Settings opens handles
-/// it there. tvOS turns a press into a remote command
+/// on the home screen, on Now Playing, on Settings and on the sheets it
+/// opens handles it there. tvOS turns a press into a remote command
 /// (`togglePlayPauseCommand`) for the Now Playing app when the app is in
 /// the background — and may forward a frontmost press the app left
 /// unhandled. To make one press toggle exactly once, a `togglePlayPause`
@@ -39,7 +39,7 @@ final class PlaybackCoordinator: ObservableObject {
     private var stationUpdate: AnyCancellable?
     private var seekModeChange: AnyCancellable?
     private var pauseChange: AnyCancellable?
-    private var retryChange: AnyCancellable?
+    private var connectingChange: AnyCancellable?
 
     /// Wires everything once; later calls do nothing.
     func start(appState: AppState) {
@@ -69,7 +69,7 @@ final class PlaybackCoordinator: ObservableObject {
         seekModeChange = appState.$seekMode
             .removeDuplicates()
             .sink { [weak self] mode in self?.player.setSeekMode(mode) }
-        // The engine publishes often during on-demand playback; the grids
+        // The engine publishes often during on-demand playback; the rows
         // only need to know whether the current station is paused.
         pauseChange = player.$state
             .map { state in
@@ -80,29 +80,29 @@ final class PlaybackCoordinator: ObservableObject {
             .sink { [weak appState] paused in
                 appState?.isPlaybackPaused = paused
             }
-        // A tune-in that falls into a retry, or fails, before its song
-        // came names the station from then on.
-        retryChange = player.$isRetrying
-            .combineLatest(player.$state)
-            .filter { retrying, state in
-                if case .failed = state { return true }
-                return retrying
+        connectingChange = player.$state
+            .map { state in
+                if case .connecting = state { return true }
+                return false
             }
-            .sink { [weak appState] _ in appState?.endAwaitingSong() }
+            .removeDuplicates()
+            .sink { [weak appState] connecting in
+                appState?.isPlaybackConnecting = connecting
+            }
         nowPlaying.start(appState: appState, player: player, handler: self)
     }
 
-    /// The Siri Remote Play/Pause press handled in the app (the tabs, the
-    /// audio Now Playing screen and the sheets Settings opens): toggles
-    /// the current station.
+    /// The Siri Remote Play/Pause press handled in the app (the home
+    /// screen, the audio Now Playing screen, Settings and the sheets it
+    /// opens): toggles the current station.
     ///
     /// After a relaunch no station is current: the press plays the one
     /// played last, as Apple Music resumes its last item, without opening
-    /// Now Playing over the grid the listener is on.
+    /// Now Playing over the screen the listener is on.
     func togglePlayback() {
         guard let appState else { return }
         guard let station = appState.currentStation else {
-            if let last = lastPlayedStation(in: appState) {
+            if let last = appState.lastPlayedStation {
                 appState.selectStation(last)
             }
             return
@@ -114,7 +114,24 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
-    /// Moves to the station `step` places away in the grid the current
+    /// Whether the current station plays or is on its way to (see
+    /// `AudioPlayer.wantsToPlay`).
+    var wantsToPlay: Bool { player.wantsToPlay }
+
+    /// Plays the current station again after a pause, a stop or a
+    /// failure: a press on its card on the home screen. Nothing to do
+    /// while it plays or connects.
+    func resume() {
+        guard let station = appState?.currentStation, !player.wantsToPlay
+        else { return }
+        if case .idle = player.state {
+            player.play(station)
+        } else {
+            player.togglePlayPause()
+        }
+    }
+
+    /// Moves to the station `step` places away in the row the current
     /// one was opened from. Returns false when there is none.
     @discardableResult
     func skip(by step: Int) -> Bool {
@@ -168,13 +185,6 @@ final class PlaybackCoordinator: ObservableObject {
         }
         player.onLiveAudioStarted = refresh
         player.onAudioReachedSongChange = refresh
-    }
-
-    /// The station played last (`AppState.recentSlugs`), while the catalog
-    /// still lists it.
-    private func lastPlayedStation(in appState: AppState) -> Station? {
-        guard let slug = appState.recentSlugs.first else { return nil }
-        return appState.stations.first { $0.slug == slug }
     }
 
     /// Plays the current station unless it is already playing or tuning
