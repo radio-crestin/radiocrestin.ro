@@ -103,6 +103,10 @@ use the production API by default.
 Full setup, tests and conventions: [`web/README.md`](web/README.md) ·
 [`mobile/README.md`](mobile/README.md) · [`backend/README.md`](backend/README.md).
 
+Each app has its own `Makefile`. From the root, prefix a command with its folder: `make mobile-release-android-aab`,
+`make backend-start-docker`. The store deploys need no prefix: `make deploy-android`, `make deploy-ios`,
+`make deploy` (both).
+
 ## 🚀 Releases
 
 The website, the app and the backend share **one version**, kept in [`VERSION`](VERSION) (and mirrored in

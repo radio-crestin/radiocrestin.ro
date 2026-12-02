@@ -3,7 +3,8 @@
 VERSION := $(shell cat VERSION)
 TAG     := v$(VERSION)
 
-.PHONY: version bump-patch bump-minor bump-major check-version release promote
+.PHONY: version bump-patch bump-minor bump-major check-version release promote \
+  deploy-android deploy-ios deploy
 
 version:
 	@echo $(VERSION)
@@ -26,3 +27,23 @@ release: check-version
 
 promote:
 	@scripts/release/promote.sh $(TAG)
+
+# ----- Shortcuts to each app's Makefile ----------------------------------------
+# Each app keeps its own Makefile; these run its commands from the root.
+# Variables pass through: `make deploy-android NO_BUMP=1`.
+
+# The store deploys (mobile/Makefile).
+deploy-android deploy-ios deploy:
+	@$(MAKE) -C mobile $@
+
+# Any app command, prefixed with its folder: `make mobile-release-android-aab`,
+# `make backend-start-docker`. `make release` here tags; `make mobile-release`
+# builds the app's downloads.
+mobile-%:
+	@$(MAKE) -C mobile $*
+
+web-%:
+	@$(MAKE) -C web $*
+
+backend-%:
+	@$(MAKE) -C backend $*
