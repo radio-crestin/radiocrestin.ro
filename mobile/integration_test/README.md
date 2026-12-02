@@ -11,6 +11,8 @@ xcrun simctl list devices booted; adb devices      # find a device id
 flutter test integration_test/app_test.dart -d <device id>
 flutter test integration_test/app_test.dart -d <device id> --plain-name "pause"   # one test
 flutter test integration_test/launch_test.dart -d <device id>   # what a launch does with an older version's data
+flutter test integration_test/launch_without_screen_test.dart -d <device id>   # Android: started for the player alone, then opened
+flutter test integration_test/play_without_screen_test.dart -d <device id>     # Android: the car's play before a station is chosen
 flutter test integration_test/app_test.dart -d <device id> --plain-name "Announcements" --dart-define=E2E_WIDTH=375   # one group, on a 375 px wide screen
 ```
 
@@ -50,17 +52,30 @@ app back on its home screen, silent, on a healthy network.
 
 ## Launch tests
 
-The app's launch logic runs once per process, and every test in a file shares one, so launch tests live in
-their own file, `launch_test.dart`. `e2eTest(beforeLaunch: ...)` leaves data on the fresh install before the
-app starts, as an older version would have: `harness/legacy_graphql_cache.dart` writes the GraphQL cache
-file 1.6.1 and earlier kept, and `harness/ui_stalls.dart` measures how long the UI isolate (Android's main
-thread) goes without a turn, the wait that becomes an ANR at 5 s.
+The app's launch logic runs once per process, and every test in a file shares one, so each launch test has
+its own file. `e2eTest(beforeLaunch: ...)` leaves data on the fresh install before the app starts, as an
+older version would have: `harness/legacy_graphql_cache.dart` writes the GraphQL cache file 1.6.1 and
+earlier kept (`launch_test.dart`), and `harness/ui_stalls.dart` measures how long the UI isolate (Android's
+main thread) goes without a turn, the wait that becomes an ANR at 5 s.
+
+`e2eTest(withoutScreen: true)` launches the app as Android does when Bluetooth, Android Auto or its media
+controls bind the player's service first: no lifecycle state yet, and frames that nothing shows. The test
+waits with `waitForLaunchWithoutScreen()`, acts as the car or a headset with `pressPlayOutsideApp()` and
+`pressPauseOutsideApp()`, and opens the app with `showApp()`. `RadioApp.leaveLastStation` (in
+`beforeLaunch`) leaves a last station with auto-start on; the tests wait for the server's stations before
+anything can start one, as the bundled list streams from the real internet.
 
 ## Not covered yet
 
-- **Launch behaviour beyond old data** (auto-start of the last station, a link or widget that opened the
-  app). Each needs its own test file, launched with a seeded station cache: a fresh install starts a station
-  from the app's bundled list, which streams from the real internet.
+- **Other launches**: auto-start from the launcher or the recents list, a link or a widget that opened the
+  app. Each needs its own test file, launched with a seeded station cache: a fresh
+  install starts a station from the app's bundled list, which streams from the real internet.
+- **Edge-to-edge after a launch without a screen.** `withoutScreen` only clears the lifecycle state: the
+  harness's activity is still there and answers `SystemChrome`, which Android drops without one (the app
+  stayed on its logo in 1.6.0 and 1.6.1). By hand on Android: uninstall, then `adb install` with Bluetooth
+  on (the phone's Bluetooth browses the new media app:
+  `adb logcat | grep "Start proc.*radio_crestin.*AudioService"`), then open the app. It has to reach the
+  stations, with the mini player above the navigation bar.
 
 ## Add a test
 

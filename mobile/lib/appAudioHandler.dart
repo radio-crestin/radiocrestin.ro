@@ -3112,6 +3112,14 @@ class AppAudioHandler extends BaseAudioHandler {
       await _playPlayer();
       return;
     }
+    // No station chosen yet: Android started the app for its player alone
+    // and Android Auto ("start music automatically"), a headset or the
+    // system's media controls asked it to play. Without a station that
+    // reported playing over silence, and the car's own autoplay, seeing it
+    // playing, did nothing. Android expects the last one to play.
+    if (Platform.isAndroid && mediaItem.valueOrNull == null) {
+      return _playLastStation();
+    }
     _disconnectTimer?.cancel();
     stationDataService.resumePolling();
     _hasBeenPlayed = true;
@@ -5934,6 +5942,27 @@ class AppAudioHandler extends BaseAudioHandler {
   // Last played station
   setLastPlayedStation(Station station) async {
     await _prefs.setString(LAST_PLAYED_MEDIA_ITEM, station.slug);
+  }
+
+  /// Plays the last station, for a play that came before any station was
+  /// chosen. A cold start reads the station list in a moment; nothing plays
+  /// if it doesn't load within 10 s, or if a pick or a pause comes first.
+  Future<void> _playLastStation() async {
+    // A station picked a moment ago loads before it has a media item: the
+    // play asks for it.
+    if (_isConnecting) return;
+    final switchId = _stationSwitchId;
+    if (stationDataService.stations.value.isEmpty) {
+      await stationDataService.stations.stream
+          .firstWhere((stations) => stations.isNotEmpty)
+          .timeout(const Duration(seconds: 10), onTimeout: () => <Station>[]);
+    }
+    if (switchId != _stationSwitchId) return;
+    final station = await getLastPlayedStation();
+    if (station == null) return;
+    _trace('play: no station chosen yet, playing the last one '
+        '(${station.slug})');
+    await playStation(station);
   }
 
   Future<Station?> getLastPlayedStation() async {

@@ -114,6 +114,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   var autoPlayProcessed = false;
 
+  /// The launch's autoplay waits for the app to show (see [playerAutoplay]).
+  bool _autoplayWhenShown = false;
+
   /// The last deep link handled and when, to drop its duplicate delivery.
   ///
   /// app_links hands a cold-start link both to `getInitialLink()` and to the
@@ -854,6 +857,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _wasBackgrounded = true;
     }
     if (state == AppLifecycleState.resumed) {
+      _autoplayOnceShown();
       // App returned to foreground — check if audio stream was lost in background
       _audioHandler.reconnectIfNeeded(trigger: ReconnectTrigger.lifecycleResumed);
       // Check for pending song history action (from notification button tap)
@@ -1536,7 +1540,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Whether no activity shows the app: Android started it for its player
+  /// alone, when Bluetooth, Android Auto or the system's media controls
+  /// bound the player's service (also right after an install or update).
+  /// The lifecycle is then unknown or detached until an activity attaches.
+  static bool get _launchedWithoutScreen {
+    if (!Platform.isAndroid) return false;
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.detached;
+  }
+
+  /// The launch's autoplay, once the app shows: the listener opened it.
+  void _autoplayOnceShown() {
+    if (!_autoplayWhenShown) return;
+    _autoplayWhenShown = false;
+    // A station chosen meanwhile (the car's own autoplay, a pick in
+    // Android Auto, a widget, Cast) already decided what plays, and a
+    // pause made since stays.
+    if (_audioHandler.currentStation.valueOrNull != null) {
+      autoPlayProcessed = true;
+      return;
+    }
+    playerAutoplay();
+  }
+
   Future<void> playerAutoplay() async {
+    // Without a screen the listener didn't open the app: starting the last
+    // station then played it on its own, seconds after an install with
+    // Bluetooth on. It starts when they open the app. A connected car
+    // starts its own (CarPlayService), whether the app shows or not.
+    if (!autoPlayProcessed && _launchedWithoutScreen) {
+      _autoplayWhenShown = true;
+      return;
+    }
     if(!autoPlayProcessed) {
       autoPlayProcessed = true;
       await waitForStationsUpdate();
