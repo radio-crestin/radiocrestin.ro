@@ -76,6 +76,11 @@ anything can start one, as the bundled list streams from the real internet.
   on (the phone's Bluetooth browses the new media app:
   `adb logcat | grep "Start proc.*radio_crestin.*AudioService"`), then open the app. It has to reach the
   stations, with the mini player above the navigation bar.
+- **Android's media notification itself.** The tests only report its swipe to the app
+  (`swipeAwayNotification()`; a call that pauses the station is `startCall()` and `endCall()`). That only a
+  paused player can be swiped away, that it goes 30 minutes after a pause and that it leaves with the app's
+  process is Android's doing. By hand: play, pause, Home, `adb shell am kill com.radiocrestin.radio_crestin`;
+  `adb shell dumpsys notification | grep "NotificationRecord.*radio_crestin"` then lists nothing.
 
 ## Add a test
 

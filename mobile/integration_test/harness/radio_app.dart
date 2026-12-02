@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -388,6 +389,20 @@ class RadioApp {
   /// Presses pause in the car, on a headset or in Android's media controls.
   Future<void> pressPauseOutsideApp() => audio.pause();
 
+  /// Swipes the player out of Android's notification bar. Android tells
+  /// the app the same way when it removes the notification by itself, 30
+  /// minutes after a pause.
+  Future<void> swipeAwayNotification() => audio.onNotificationDeleted();
+
+  /// A phone call comes in, as the audio session reports it: an
+  /// interruption that gives the audio back when it ends.
+  void startCall() => audio.debugOnAudioInterruption(
+      AudioInterruptionEvent(true, AudioInterruptionType.pause));
+
+  /// The call ends, and the system lets the app play again.
+  void endCall() => audio.debugOnAudioInterruption(
+      AudioInterruptionEvent(false, AudioInterruptionType.pause));
+
   /// Switches to another app and back, as the system reports it: through
   /// the background and on the screen again.
   Future<void> leaveAndReturn() async {
@@ -404,6 +419,18 @@ class RadioApp {
       AppLifecycleState.paused,
     ]) {
       tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  /// Runs [body] with the app in the background and brings it back
+  /// whatever happens there: the tests after a failed one need it on the
+  /// screen.
+  Future<void> inBackground(Future<void> Function() body) async {
+    goToBackground();
+    try {
+      await body();
+    } finally {
+      await comeBack();
     }
   }
 

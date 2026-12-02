@@ -60,6 +60,16 @@ public class AudioService extends MediaBrowserServiceCompat {
     private static final String SHARED_PREFERENCES_NAME = "audio_service_preferences";
 
     private static final int NOTIFICATION_ID = 1124;
+    // Service.STOP_FOREGROUND_LEGACY, which has that name only since API 33:
+    // out of the foreground, the notification stays the service's. Android
+    // then removes it with the service, also when it kills the app's process.
+    // STOP_FOREGROUND_DETACH left it posted for good, with no process behind
+    // it: the paused player stayed in the notification bar of a closed app.
+    private static final int STOP_FOREGROUND_KEEP_ATTACHED = 0;
+    // How long the paused player stays in the notification bar. Every update
+    // of the notification (a new song, a button) starts it again. Android
+    // has timeouts since API 26.
+    private static final long PAUSED_NOTIFICATION_TIMEOUT_MS = 30 * 60 * 1000;
     private static final int REQUEST_CONTENT_INTENT = 1000;
     public static final String NOTIFICATION_CLICK_ACTION = "com.ryanheise.audioservice.NOTIFICATION_CLICK";
     public static final String CUSTOM_ACTION_STOP = "com.ryanheise.audioservice.action.STOP";
@@ -349,6 +359,9 @@ public class AudioService extends MediaBrowserServiceCompat {
         notificationCreated = false;
         playing = false;
         processingState = AudioProcessingState.idle;
+        // Nothing of this service is posted yet: a notification with its id
+        // was left by an earlier process, and has no player behind it.
+        getNotificationManager().cancel(NOTIFICATION_ID);
         mediaSession = new MediaSessionCompat(this, "media-session");
 
         configure(new AudioServiceConfig(getApplicationContext()));
@@ -392,7 +405,19 @@ public class AudioService extends MediaBrowserServiceCompat {
     }
 
     public void stop() {
+        // Out of the foreground first, for a stop that comes while playing
+        // (the app stops while it reconnects): Android does not let an app
+        // cancel a foreground service's notification. The next play then
+        // enters the foreground again.
+        ServiceCompat.stopForeground(this, STOP_FOREGROUND_REMOVE);
+        releaseWakeLock();
+        playing = false;
         deactivateMediaSession();
+        // The service outlives stopSelf() while the activity, the car or
+        // Bluetooth is bound to it. Without this, the next song or button
+        // change would post the notification again, after the listener
+        // swiped it away. The next play creates it anew.
+        notificationCreated = false;
         stopSelf();
     }
 
@@ -420,7 +445,9 @@ public class AudioService extends MediaBrowserServiceCompat {
         compactActionIndices = null;
         nativeCompactActionIndices = null;
         releaseMediaSession();
-        ServiceCompat.stopForeground(this, config.androidResumeOnClick ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
+        // Never detached: a notification without its service stays in the
+        // notification bar of a closed app.
+        ServiceCompat.stopForeground(this, STOP_FOREGROUND_REMOVE);
         // This still does not solve the Android 11 problem.
         // if (notificationCreated) {
         //     NotificationManager notificationManager = getNotificationManager();
@@ -598,6 +625,11 @@ public class AudioService extends MediaBrowserServiceCompat {
         this.compactActionIndices = compactActionIndices;
         this.nativeCompactActionIndices = toNativeActionIndices(compactActionIndices, nativeIndexOfControl);
         boolean wasPlaying = this.playing;
+        // Paused, the notification can be swiped away and expires (see
+        // buildNotification). A play builds it anew in enterPlayingState().
+        if (wasPlaying && !playing) {
+            notificationChanged = true;
+        }
         AudioProcessingState oldProcessingState = this.processingState;
         this.processingState = processingState;
         this.playing = playing;
@@ -746,7 +778,15 @@ public class AudioService extends MediaBrowserServiceCompat {
         if (config.androidNotificationOngoing) {
             style.setShowCancelButton(true);
             style.setCancelButtonIntent(buildMediaButtonPendingIntent(PlaybackStateCompat.ACTION_STOP));
-            builder.setOngoing(true);
+            // Only while playing: the listener can swipe a paused player
+            // away (the delete intent then tells the app).
+            builder.setOngoing(playing);
+        }
+        if (!playing) {
+            // Android removes it by itself, also with the app's process
+            // gone, and sends the delete intent as for a swipe. Never while
+            // playing: a foreground service's notification has no timeout.
+            builder.setTimeoutAfter(PAUSED_NOTIFICATION_TIMEOUT_MS);
         }
         builder.setStyle(style);
         return builder.build();
@@ -819,7 +859,7 @@ public class AudioService extends MediaBrowserServiceCompat {
     }
 
     private void exitForegroundState() {
-        ServiceCompat.stopForeground(this, STOP_FOREGROUND_DETACH);
+        ServiceCompat.stopForeground(this, STOP_FOREGROUND_KEEP_ATTACHED);
         releaseWakeLock();
     }
 
