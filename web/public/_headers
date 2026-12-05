@@ -41,3 +41,10 @@
 
 /robots.txt
   Content-Type: text/plain; charset=utf-8
+
+# iOS universal links (scripts/generate-apple-app-site-association.cjs writes it at build).
+# Apple wants application/json with no redirect; its CDN re-fetches it, so 1 hour is plenty.
+/.well-known/apple-app-site-association
+  ! Cache-Control
+  Cache-Control: public, max-age=3600
+  Content-Type: application/json
