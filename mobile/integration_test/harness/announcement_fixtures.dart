@@ -141,16 +141,24 @@ On **December 20th at 19:00**, live.
         }),
       };
 
+  /// Whole on one line at 375 px with text at 1.3x, beside "Ascunde" or not:
+  /// which one depends on the font (SF on iOS is about a tenth wider than
+  /// Roboto on Android).
   static const longPrimary = 'Answer the four short questions';
+
+  /// Too long for one line beside "Ascunde" on any phone up to about 448 px
+  /// wide, in SF and in Roboto, yet one line on its own across an iPhone 17.
+  static const wrappingPrimary = 'Answer the four short questions in a survey';
+
   static const legacySecondary = 'Remind me in a few days';
 
   /// A long main button, and the second button an older list kept on the
   /// device may still carry: the app ignores it.
-  static Map<String, Object?> longButtons() => {
+  static Map<String, Object?> longButtons({String label = longPrimary}) => {
         ...verse(),
         'slug': 'e2e-long-buttons',
         'title': 'Tell us what you think',
-        'button': _button(longPrimary, '#4F46E5', {
+        'button': _button(label, '#4F46E5', {
           'type': 'external',
           'url': 'https://example.com/survey',
         }),
