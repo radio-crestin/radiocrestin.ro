@@ -154,6 +154,12 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_announcementsettings"),
                 },
                 {
+                    "title": lambda request: _("Daily Verses"),
+                    "icon": "menu_book",
+                    "link": reverse_lazy("admin:radio_crestin_dailyverse_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_dailyverse"),
+                },
+                {
                     "title": lambda request: _("Forms"),
                     "icon": "ballot",
                     "link": reverse_lazy("admin:radio_crestin_form_changelist"),

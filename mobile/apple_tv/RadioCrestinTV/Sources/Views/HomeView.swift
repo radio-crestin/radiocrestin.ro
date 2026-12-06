@@ -10,21 +10,24 @@ enum HomeLayout {
 
     // The hero. Its lines and buttons stood closer at first (480 pt in
     // all): they read as one block of text, tight over the first row.
-    static let heroHeight: CGFloat = 520
+    static let heroHeight: CGFloat = 540
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 44
-    /// From the top of the screen to the hero's artwork.
-    static let heroContentTop: CGFloat = 132
-    static let heroArtworkSide: CGFloat = 250
+    /// From the top of the screen to the hero's artwork: as far under
+    /// the brand's line as its bottom is over the first row's title.
+    static let heroContentTop: CGFloat = 188
+    static let heroArtworkSide: CGFloat = 300
     static let heroGap: CGFloat = 44
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap
     /// From the top of the screen to the hero's buttons, under its lines.
-    static let heroControlsTop: CGFloat = 384
+    /// Their bottom in line with the artwork's.
+    static let heroControlsTop: CGFloat = heroContentTop + heroArtworkSide
+        - CircleControl.side
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
-    static let bridgeTop: CGFloat = 472
+    static let bridgeTop: CGFloat = heroControlsTop + CircleControl.side + 12
     static let bridgeHeight: CGFloat = 24
 
     // The rows.
@@ -152,6 +155,10 @@ struct HomeView: View {
     /// Moves focus to one card, e.g. the card Now Playing was opened from
     /// once it closes.
     let focusRequest: CardFocusRequest?
+    /// Changed when the screensaver ends with nothing playing: the card
+    /// that held focus before takes it back. Left to itself, the focus
+    /// went to the card nearest the middle of the screen.
+    var refocus: UUID? = nil
 
     /// A card was pressed, or one of the hero's buttons.
     let onCommand: (HomeCommand) -> Void
@@ -207,6 +214,7 @@ struct HomeView: View {
         .onChange(of: focusRequest) { _, request in
             cardFocus = request
         }
+        .onChange(of: refocus) { _, _ in focusLastCard() }
     }
 
     // MARK: - The page
@@ -279,6 +287,17 @@ struct HomeView: View {
               let station = target.stations.first
         else { return }
         cardFocus = CardFocusRequest(shelf: target.id, stationId: station.id)
+    }
+
+    /// Back to the card that held focus last, once the screensaver's own
+    /// focus target has gone.
+    private func focusLastCard() {
+        guard focus.isOnCard, let shelf = focus.lastShelf else { return }
+        let target = appState.homeShelves.first { $0.id == shelf }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            focusCard(in: target)
+        }
     }
 
     /// Gives focus to a card of `shelf`: the one that held it last there,
@@ -425,6 +444,8 @@ final class HomeFocus: ObservableObject {
     /// The card that held focus last in each row: where focus goes back
     /// to in that row.
     private(set) var lastCard: [StationShelf.ID: Int] = [:]
+    /// The row of the card that held focus last.
+    private(set) var lastShelf: StationShelf.ID?
 
     /// False while Settings or one of the hero's buttons holds focus.
     private(set) var isOnCard = true
@@ -432,6 +453,7 @@ final class HomeFocus: ObservableObject {
     func cardTookFocus(stationId: Int, in shelf: StationShelf.ID) {
         isOnCard = true
         lastCard[shelf] = stationId
+        lastShelf = shelf
         // Published once: a move from card to card redraws nothing.
         if !hasReachedCard {
             hasReachedCard = true

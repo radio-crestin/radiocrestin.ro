@@ -30,6 +30,7 @@ struct RootView: View {
     /// views that show them observe them.
     @StateObject private var ambient = AmbientSettings()
     @StateObject private var gallery = BackgroundGallery()
+    @StateObject private var verses = DailyVerseStore()
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -44,6 +45,7 @@ struct RootView: View {
     /// back to the button by itself.
     @State private var openedCard: OpenedCard?
     @State private var focusRequest: CardFocusRequest?
+    @State private var homeRefocus: UUID?
 
     /// Set when the scene goes to the background, so a return to the
     /// foreground is told apart from closing Control Center (`.inactive`).
@@ -53,11 +55,13 @@ struct RootView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             content
+            SystemScreensaverGuard(player: playback.player)
             HomeScreensaver(
                 appState: appState,
                 playback: playback,
                 ambient: ambient,
                 gallery: gallery,
+                verses: verses,
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented,
                 onWake: openPlayerFromScreensaver
@@ -92,6 +96,7 @@ struct RootView: View {
             ActivityMonitor.shared.installOnAllWindows()
             playback.start(appState: appState, songRatings: songRatings)
             gallery.rotate(every: ambient.pictureInterval)
+            verses.keepCurrent()
             async let pictures: Void = gallery.refresh()
             await appState.loadStations()
             await pictures
@@ -116,6 +121,7 @@ struct RootView: View {
             HomeView(
                 appState: appState,
                 focusRequest: focusRequest,
+                refocus: homeRefocus,
                 onCommand: handle,
                 onOpenSettings: { isSettingsPresented = true }
             )
@@ -211,7 +217,13 @@ struct RootView: View {
     /// in place, without the cover's slide. It changes nothing of the
     /// playback, so the audio goes on.
     private func openPlayerFromScreensaver() {
-        guard let station = appState.currentStation else { return }
+        // Resting with nothing playing, the press only brings the home
+        // screen back, with the focus where it was.
+        guard playback.wantsToPlay,
+              let station = appState.currentStation else {
+            homeRefocus = UUID()
+            return
+        }
         opensFromScreensaver = true
         var instant = Transaction()
         instant.disablesAnimations = true
@@ -282,11 +294,11 @@ private struct SettingsScreen: View {
             SettingsView(
                 seekMode: $seekMode,
                 ambient: ambient,
-                playback: playback
+                playback: playback,
+                onBack: onBack
             )
         }
         .preferredColorScheme(.dark)
-        .tint(Theme.primary)
         .onExitCommand(perform: onBack)
         // The home screen's handler does not reach into a cover.
         .onPlayPauseCommand { playback.togglePlayback() }
@@ -355,6 +367,7 @@ private struct HomeScreensaver: View {
     let playback: PlaybackCoordinator
     @ObservedObject var ambient: AmbientSettings
     let gallery: BackgroundGallery
+    let verses: DailyVerseStore
     let isEnabled: Bool
     let onWake: () -> Void
 
@@ -362,27 +375,93 @@ private struct HomeScreensaver: View {
         IdleOverlay(
             delay: ambient.screensaverDelay,
             isEnabled: isEnabled,
-            condition: {
-                playback.wantsToPlay && appState.currentStation != nil
-            },
+            // Also while nothing plays: the picture and the clock, in
+            // place of tvOS's own screensaver (`SystemScreensaverGuard`).
+            condition: { true },
             onWake: onWake
         ) {
             HomeAmbient(appState: appState, player: playback.player,
-                        gallery: gallery)
+                        gallery: gallery, ambient: ambient, verses: verses)
         }
     }
 }
 
-/// The idle screen for the station that plays; mounted only while it shows.
+/// The idle screen, with the station that plays, if one does; mounted
+/// only while it shows. While nothing plays, it turns to the verse of the
+/// day once nothing has been pressed for `AmbientSettings.verseDelay`.
 private struct HomeAmbient: View {
     @ObservedObject var appState: AppState
-    let player: AudioPlayer
+    @ObservedObject var player: AudioPlayer
     let gallery: BackgroundGallery
+    @ObservedObject var ambient: AmbientSettings
+    @ObservedObject var verses: DailyVerseStore
+
+    @ObservedObject private var activity = ActivityMonitor.shared
+    @State private var showsVerse = false
 
     var body: some View {
-        if let station = appState.currentStation {
-            AmbientView(station: station, player: player, gallery: gallery)
+        ZStack {
+            if showsVerse, let verse = verses.verse {
+                DailyVerseView(verse: verse, gallery: gallery,
+                               background: ambient.verseBackground)
+                    .transition(.opacity)
+            } else {
+                AmbientView(
+                    station: player.wantsToPlay ? appState.currentStation : nil,
+                    player: player,
+                    gallery: gallery
+                )
+                .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 1.2), value: showsVerse)
+        .task(id: VerseWait(since: activity.lastActivity,
+                            delay: ambient.verseDelay,
+                            isPlaying: player.wantsToPlay)) {
+            showsVerse = false
+            guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
+            let left = activity.lastActivity
+                .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow
+            try? await Task.sleep(for: .seconds(max(0, left)))
+            guard !Task.isCancelled else { return }
+            showsVerse = true
+        }
+    }
+
+    private struct VerseWait: Equatable {
+        let since: Date
+        let delay: TimeInterval
+        let isPlaying: Bool
+    }
+}
+
+/// Keeps tvOS's own screensaver away while the app is in front: the app
+/// rests into its own (`IdleOverlay`). After an hour without a press while
+/// nothing plays, the system gets its idle timer back, so the TV can still
+/// go to sleep.
+private struct SystemScreensaverGuard: View {
+    @ObservedObject var player: AudioPlayer
+    @ObservedObject private var activity = ActivityMonitor.shared
+
+    private static let sleepAfter: Duration = .seconds(3600)
+
+    private struct Idle: Equatable {
+        let since: Date
+        let isPlaying: Bool
+    }
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: Idle(since: activity.lastActivity,
+                           isPlaying: player.wantsToPlay)) {
+                UIApplication.shared.isIdleTimerDisabled = true
+                guard !player.wantsToPlay else { return }
+                try? await Task.sleep(for: Self.sleepAfter)
+                guard !Task.isCancelled else { return }
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
     }
 }
 
@@ -442,9 +521,9 @@ struct BrandMark: View {
             Image("BrandMark")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 48, height: 48)
+                .frame(width: 60, height: 60)
             Text("Radio Crestin")
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
         }
     }

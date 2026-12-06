@@ -128,9 +128,8 @@ class DeviceSheetColors {
     required this.icon,
     required this.chevron,
     required this.accent,
-    required this.tint,
     required this.beta,
-    required this.pulse,
+    required this.spinner,
   });
 
   /// The light theme's sheet.
@@ -144,9 +143,8 @@ class DeviceSheetColors {
     icon: AppColors.deviceIcon,
     chevron: AppColors.deviceChevron,
     accent: AppColors.deviceAccentOnLight,
-    tint: AppColors.deviceTint,
     beta: AppColors.deviceBeta,
-    pulse: AppColors.primary,
+    spinner: AppColors.primary,
   );
 
   /// The dark theme's sheet.
@@ -160,9 +158,8 @@ class DeviceSheetColors {
     icon: AppColors.deviceIconDark,
     chevron: AppColors.deviceChevronDark,
     accent: AppColors.deviceAccent,
-    tint: AppColors.deviceTintDark,
     beta: AppColors.deviceBetaDark,
-    pulse: AppColors.sleepAccent,
+    spinner: AppColors.sleepAccent,
   );
 
   /// The sheet's surface.
@@ -171,7 +168,7 @@ class DeviceSheetColors {
   /// The drag handle.
   final Color handle;
 
-  /// The Chromecast card.
+  /// The card with the devices, or with the one audio plays on.
   final Color card;
 
   /// The circles and pills on the card (a device's icon, "Conectează").
@@ -180,7 +177,7 @@ class DeviceSheetColors {
   /// Explanations under a title.
   final Color textSecondary;
 
-  /// Section labels ("SAU", "GĂSITE ÎN WI-FI-UL TĂU").
+  /// Section labels ("SAU", "DISPOZITIVE").
   final Color label;
 
   /// Row icons.
@@ -192,14 +189,11 @@ class DeviceSheetColors {
   /// Pink text ("Conectează", "BETA").
   final Color accent;
 
-  /// The circle behind the lock.
-  final Color tint;
-
   /// The "BETA" pill.
   final Color beta;
 
-  /// The rings around the searching icon, and the spinner.
-  final Color pulse;
+  /// The spinner while the Chromecast scan runs.
+  final Color spinner;
 }
 
 /// Colors of the status snackbar, for one theme brightness.
@@ -405,13 +399,11 @@ class AppColors {
   // surfaces and deepened on light ones, for 4.5:1 contrast.
   static const Color deviceAccent = Color(0xfff48fb1);
   static const Color deviceAccentOnLight = Color(0xffc2185b);
-  // The circle behind the lock, and the "BETA" pill.
-  static const Color deviceTint = Color(0xfffdf0f4);
-  static const Color deviceTintDark = Color(0xff3a1f29);
+  // The "BETA" pill.
   static const Color deviceBeta = Color(0xfffce4ec);
   static const Color deviceBetaDark = Color(0xff4a1f30);
-  // Its filled buttons and the circle behind a device that plays, in both
-  // themes: the brand pink deepened so a white label keeps 4.5:1 contrast.
+  // The circle behind the device that plays, in both themes: the brand pink
+  // deepened so a white icon keeps 4.5:1 contrast.
   static const Color deviceAction = Color(0xffd81b60);
 
   // The announcement card above the station list (its surface is the

@@ -64,7 +64,7 @@ struct HomeChrome: View {
             BrandMark()
                 .padding(.leading, HomeLayout.margin)
                 // On the middle of the line Settings stood in.
-                .padding(.top, HomeLayout.topBarTop + 12)
+                .padding(.top, HomeLayout.topBarTop + 10)
             if let hero {
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)
@@ -118,7 +118,6 @@ struct HomeChrome: View {
                 icon: "gearshape",
                 label: "Setări",
                 isFocusable: takesFocus && reachable,
-                restsOnShadow: false,
                 onFocusChange: nameFocusChanged,
                 action: onOpenSettings
             )
@@ -152,7 +151,7 @@ struct HomeChrome: View {
         let favorite = isFavorite
             ? "Elimină din favorite"
             : "Adaugă la favorite"
-        return HStack(alignment: .top, spacing: Theme.Spacing.md) {
+        return HStack(alignment: .top, spacing: CircleControl.gap) {
             named("Postul anterior") {
                 control(.previous, "backward.fill", "Postul anterior") {
                     onCommand(.skip(from: station, by: -1))
@@ -167,8 +166,7 @@ struct HomeChrome: View {
                     ),
                     label: play,
                     isFocusable: takesFocus,
-                    restsOnShadow: false,
-                    onFocusChange: nameFocusChanged
+                        onFocusChange: nameFocusChanged
                 ) {
                     onCommand(.playPause(station))
                 }
@@ -186,8 +184,7 @@ struct HomeChrome: View {
                     isSelected: isFavorite,
                     label: favorite,
                     isFocusable: takesFocus,
-                    restsOnShadow: false,
-                    onFocusChange: nameFocusChanged
+                        onFocusChange: nameFocusChanged
                 ) {
                     appState.toggleFavorite(station)
                 }
@@ -221,7 +218,6 @@ struct HomeChrome: View {
             icon: symbol,
             label: name,
             isFocusable: takesFocus,
-            restsOnShadow: false,
             onFocusChange: nameFocusChanged,
             action: action
         )
@@ -248,7 +244,7 @@ struct HomeChrome: View {
                 .animation(.easeInOut(duration: 0.18), value: focusedName)
                 .frame(height: 24, alignment: .top)
         }
-        .frame(width: 72)
+        .frame(width: CircleControl.side)
     }
 
     private func nameFocusChanged(_ name: String, isFocused: Bool) {

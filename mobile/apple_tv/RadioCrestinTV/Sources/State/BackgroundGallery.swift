@@ -89,6 +89,13 @@ final class BackgroundGallery: ObservableObject {
         rotation = nil
     }
 
+    /// A picture from the whole list, whatever the hour; another than
+    /// `exclude` when there is one.
+    func anyPicture(other exclude: Picture? = nil) -> Picture? {
+        let others = all.filter { $0 != exclude }
+        return (others.isEmpty ? all : others).randomElement()
+    }
+
     /// The next picture; after the last, the list in a new order. At dusk
     /// and at dawn the other time of day's pictures take over.
     func advance() {
@@ -151,8 +158,14 @@ final class BackgroundGallery: ObservableObject {
         let images: [Picture]
     }
 
+    /// The list changes rarely and every cache keeps it a day. The day
+    /// in the address starts a new copy each day, so a stale one (the
+    /// empty list cached before the pictures were added) lives no longer.
     private static func fetchFromAPI() async throws -> [Picture] {
-        guard let url = URL(string: "\(API.base)/background-images/") else {
+        let day = roundedTimestamp(step: 86_400)
+        guard let url = URL(
+            string: "\(API.base)/background-images/?timestamp=\(day)"
+        ) else {
             throw APIError.invalidURL
         }
         return try await RestClient().get(url, as: Envelope.self).images

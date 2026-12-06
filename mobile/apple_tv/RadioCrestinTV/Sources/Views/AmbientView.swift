@@ -5,7 +5,9 @@ import SwiftUI
 /// bottom left one. The player shows it after its idle delay, the home
 /// screen as its screensaver; any press brings the screen back.
 struct AmbientView: View {
-    let station: Station
+    /// What plays; none on the home screen's screensaver while nothing
+    /// plays, which then shows the picture and the clock alone.
+    let station: Station?
     @ObservedObject var player: AudioPlayer
     @ObservedObject var gallery: BackgroundGallery
 
@@ -21,7 +23,9 @@ struct AmbientView: View {
                 }
                 Spacer()
                 HStack(alignment: .bottom) {
-                    AmbientNowPlaying(station: station, player: player)
+                    if let station {
+                        AmbientNowPlaying(station: station, player: player)
+                    }
                     Spacer(minLength: Theme.Spacing.xxl)
                     PictureCredit(picture: gallery.current)
                 }
@@ -30,9 +34,6 @@ struct AmbientView: View {
             .padding(.vertical, 60)
         }
         .ignoresSafeArea()
-        // The app's own screensaver: the system's would cover it.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .accessibilityElement(children: .contain)
     }
 
@@ -56,7 +57,7 @@ struct AmbientView: View {
 /// blurred artwork until the list of pictures loads.
 struct BackgroundPicture: View {
     @ObservedObject var gallery: BackgroundGallery
-    let fallback: Station
+    let fallback: Station?
 
     @Environment(\.displayScale) private var displayScale
 
@@ -68,18 +69,23 @@ struct BackgroundPicture: View {
         if let picture = gallery.current,
            let url = BackgroundGallery.url(of: picture, pixels: Self.pixels) {
             ArtworkImage(urls: [url], fade: .easeInOut(duration: 1.6))
-        } else {
+        } else if let fallback {
             ArtworkImage(urls: StationArtwork.urls(
                 for: fallback, width: 460, scale: displayScale
             ))
             .blur(radius: 60, opaque: true)
             .overlay(Color.black.opacity(0.5))
+        } else {
+            LinearGradient(
+                colors: [Theme.primary.opacity(0.35), Theme.background],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
         }
     }
 }
 
 /// The time, large, and the day under it.
-private struct AmbientClock: View {
+struct AmbientClock: View {
     private static let time: DateFormatter = formatter("HH:mm")
     private static let day: DateFormatter = formatter("EEEE, d MMMM")
 
@@ -139,12 +145,14 @@ private struct AmbientNowPlaying: View {
 
     private var songAndStation: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The sign after the name: the bars and the paused badge
+            // differ in width, and before it they moved the name.
             HStack(spacing: Theme.Spacing.sm) {
-                playbackSign(height: 20)
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.85))
+                playbackSign(height: 20)
             }
             Text(title)
                 .font(.system(size: 44, weight: .heavy))
@@ -162,12 +170,12 @@ private struct AmbientNowPlaying: View {
     /// The station's name alone, centred on its picture.
     private var stationAlone: some View {
         HStack(spacing: Theme.Spacing.md) {
-            playbackSign(height: 30)
             Text(station.title)
                 .font(.system(size: 56, weight: .heavy))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+            playbackSign(height: 30)
         }
     }
 
@@ -215,7 +223,7 @@ private struct AmbientNowPlaying: View {
 }
 
 /// The photographer's name, as the Unsplash License asks politely.
-private struct PictureCredit: View {
+struct PictureCredit: View {
     let picture: BackgroundGallery.Picture?
 
     var body: some View {
@@ -276,6 +284,7 @@ struct IdleOverlay<Content: View>: View {
         ZStack {
             if isShowing {
                 content().transition(.opacity)
+                WakeCatcher()
             }
         }
         .animation(.easeInOut(duration: 0.8), value: isShowing)
@@ -329,5 +338,31 @@ private extension String {
     /// "sâmbătă, 6 decembrie" → "Sâmbătă, 6 decembrie".
     var capitalizedFirst: String {
         prefix(1).uppercased() + dropFirst()
+    }
+}
+
+/// Holds the focus while the screen rests, so that a swipe on the remote
+/// (or in the iPhone's remote) lands on it and only wakes the screen. The
+/// window's recognizer takes the presses (`RemoteActivityRecognizer`), but
+/// a swipe moved the focus among the views behind the picture instead. It
+/// fills the screen, so no view lies beyond it to move to: every move
+/// comes to it.
+private struct WakeCatcher: View {
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .focusable()
+            .focused($isFocused)
+            .onMoveCommand { _ in ActivityMonitor.shared.wake() }
+            .onTapGesture { ActivityMonitor.shared.wake() }
+            .accessibilityHidden(true)
+            .task {
+                // Once it is on screen the focus engine can give it the focus.
+                try? await Task.sleep(for: .milliseconds(50))
+                isFocused = true
+            }
     }
 }

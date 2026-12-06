@@ -17,10 +17,18 @@ struct PlaylistItemsList: View {
     /// under the last one, so the list shows it goes on.
     var visibleRows: CGFloat = 4.5
     let onPlay: (Int) -> Void
+    /// What a press does, for the long-press menu.
+    var playLabel = "Redă"
+    var playSymbol = "play.fill"
+    /// Plays the current item from its start; the menu offers it on the
+    /// current row when set.
+    var onRestart: (() -> Void)? = nil
     let onPrevStation: () -> Void
     let onNextStation: () -> Void
     /// Any move of the focus in the list: keeps the video overlay up.
     var onFocusMove: () -> Void = {}
+    /// Whether a row holds the focus (not while its menu is open).
+    var onHoldsFocus: (Bool) -> Void = { _ in }
     /// The item the focus moved to (not called when it leaves the list).
     var onFocusItem: (PlaylistItem) -> Void = { _ in }
     /// Set when left or right in the list moved to another station: the
@@ -71,6 +79,7 @@ struct PlaylistItemsList: View {
             .padding(.horizontal, -Self.focusRoom)
         }
         .onChange(of: focusedItem) { _, id in
+            onHoldsFocus(id != nil)
             onFocusMove()
             if let item = items.first(where: { $0.id == id }) {
                 onFocusItem(item)
@@ -92,17 +101,23 @@ struct PlaylistItemsList: View {
 
     private func row(_ item: PlaylistItem, at index: Int) -> some View {
         let isCurrent = index == currentIndex
-        return PlaylistItemRow(
-            item: item,
-            position: index + 1,
-            isCurrent: isCurrent,
-            isPlaying: isPlaying,
-            isFocused: focusedItem == item.id
-        )
-        .focusable()
+        // The system's bordered button, as Apple's own lists: it lifts and
+        // lights in focus; the item that plays is tinted pink.
+        return Button { onPlay(index) } label: {
+            PlaylistItemRow(
+                item: item,
+                position: index + 1,
+                isCurrent: isCurrent,
+                isPlaying: isPlaying,
+                isFocused: focusedItem == item.id
+            )
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .tint(isCurrent ? Theme.primary : nil)
         .focused($focusedItem, equals: item.id)
-        // Select on the Siri Remote fires the tap of the focused view.
-        .onTapGesture { onPlay(index) }
+        // Click and hold, as in Apple's apps.
+        .contextMenu { menu(at: index) }
         .onMoveCommand(perform: switchStation)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
@@ -110,6 +125,19 @@ struct PlaylistItemsList: View {
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default) { onPlay(index) }
         .id(item.id)
+    }
+
+    @ViewBuilder
+    private func menu(at index: Int) -> some View {
+        if index == currentIndex, let onRestart {
+            Button(action: onRestart) {
+                Label("Redă de la început", systemImage: "backward.end.fill")
+            }
+        } else {
+            Button { onPlay(index) } label: {
+                Label(playLabel, systemImage: playSymbol)
+            }
+        }
     }
 
     private func switchStation(_ direction: MoveCommandDirection) {
@@ -149,7 +177,6 @@ private struct PlaylistItemRow: View {
     @Environment(\.displayScale) private var displayScale
 
     private static let thumbnailSide: CGFloat = 56
-    private static let cornerRadius: CGFloat = 14
 
     var body: some View {
         HStack(spacing: Theme.Spacing.md) {
@@ -159,39 +186,25 @@ private struct PlaylistItemRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(isFocused ? .black : Theme.textPrimary)
                     .lineLimit(1)
                 Text(item.kindAndLength)
                     .font(.system(size: 20))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(
+                        isFocused ? Color.black.opacity(0.6) : Theme.textSecondary
+                    )
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .frame(height: PlaylistItemsList.rowHeight)
-        .background(
-            RoundedRectangle(cornerRadius: Self.cornerRadius).fill(background)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Self.cornerRadius)
-                .stroke(Color.white.opacity(0.85), lineWidth: isFocused ? 3 : 0)
-        )
-        .scaleEffect(isFocused ? 1.035 : 1)
-        .shadow(
-            color: .black.opacity(isFocused ? 0.5 : 0),
-            radius: 14, x: 0, y: 6
-        )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                   value: isFocused)
-        .animation(.easeInOut(duration: 0.25), value: isCurrent)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.contentHeight)
     }
 
-    private var background: Color {
-        if isFocused { return Color.white.opacity(0.2) }
-        if isCurrent { return Theme.primary.opacity(0.22) }
-        return Color.white.opacity(0.06)
-    }
+    /// The row inside the platter the system draws around it, which
+    /// brings it to `PlaylistItemsList.rowHeight`.
+    private static let contentHeight: CGFloat = 60
+
 
     /// The item that plays shows moving bars (or a pause while paused) in
     /// place of its number.
@@ -207,7 +220,7 @@ private struct PlaylistItemRow: View {
             Text("\(position)")
                 .font(.system(size: 22, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(isFocused ? Color.black.opacity(0.5) : Theme.textTertiary)
         }
     }
 

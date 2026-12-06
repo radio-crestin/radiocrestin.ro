@@ -47,10 +47,8 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
         super.init(target: target, action: action)
         cancelsTouchesInView = true
         delaysTouchesBegan = false
-        allowedPressTypes = [
-            UIPress.PressType.upArrow, .downArrow, .leftArrow, .rightArrow,
-            .select, .menu, .playPause,
-        ].map { NSNumber(value: $0.rawValue) }
+        // Every press type (the default): it must take part in every
+        // input, as the others wait for it while the screen rests.
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
@@ -101,6 +99,18 @@ extension RemoteActivityRecognizer: UIGestureRecognizerDelegate {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool { state != .began }
+
+    /// While the screen rests, every other recognizer waits for this one,
+    /// the system's own too: a swipe on the remote's touch surface (or
+    /// the iPhone's remote) moved the focus behind the screensaver before
+    /// this one took it. Otherwise this one fails at once, so they wait
+    /// for nothing.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+        MainActor.assumeIsolated { ActivityMonitor.shared.swallowsNextInput }
+    }
 }
 
 extension ActivityMonitor {

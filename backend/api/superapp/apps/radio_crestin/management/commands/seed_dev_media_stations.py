@@ -1,8 +1,9 @@
 """Dev-only seed data: private test stations for media playback QA.
 
-Creates three private (is_public=False) test stations exercising every
-playlist item type (audio / video / youtube / youtube_playlist), an HLS VOD
-stream, and a live-style HLS TV station, allowlisted to the given device ids.
+Creates private (is_public=False) test stations exercising every playlist
+item type (audio / video / youtube / youtube_playlist), an HLS VOD stream,
+HLS videos with subtitles, and a live-style HLS TV station, allowlisted to
+the given device ids.
 Idempotent: re-running updates station fields and replaces playlist items
 and streams in place.
 """
@@ -31,6 +32,11 @@ MUX_HLS_VOD = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 # Always-on public LIVE HLS (Red Bull TV) with plain TS segments, H.264+AAC
 # — decodes fast in libmpv, unlike fMP4/SCTE-35 demo streams.
 RED_BULL_TV_LIVE_HLS = 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8'
+# Apple's HLS samples with subtitle renditions (WebVTT), to check that the
+# apps show the stream's subtitles: English, and many languages.
+APPLE_BIPBOP_SUBTITLES_HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'
+APPLE_BIPBOP_SUBTITLES_TS_HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8'
+APPLE_MULTILANGUAGE_SUBTITLES_HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/adv_dv_atmos/main.m3u8'
 
 # First 25 videos (playlist positions 1-25, newest first) of the BCEV Live
 # YouTube playlist (list=PLT0o16dku1NHDiS4rDXqwCgfMN1AQuCq2). Snapshot taken
@@ -128,6 +134,37 @@ SEED_STATIONS = [
                 'title': 'Sintel Trailer (MP4)',
                 'thumbnail_url': None,
                 'duration_seconds': 52,
+            },
+        ],
+        'streams': [],
+    },
+    {
+        'slug': 'test-subtitles-dev',
+        'title': 'Test: Subtitrări HLS (Dev)',
+        'station_type': StationKind.PLAYLIST,
+        'station_order': 9005,
+        'stream_url': 'https://www.radiocrestin.ro',
+        'playlist_items': [
+            {
+                'type': PlaylistItemType.VIDEO,
+                'url': APPLE_BIPBOP_SUBTITLES_HLS,
+                'title': 'Bipbop (subtitrări în engleză, fMP4)',
+                'thumbnail_url': None,
+                'duration_seconds': None,
+            },
+            {
+                'type': PlaylistItemType.VIDEO,
+                'url': APPLE_MULTILANGUAGE_SUBTITLES_HLS,
+                'title': 'Apple sample (subtitrări în mai multe limbi)',
+                'thumbnail_url': None,
+                'duration_seconds': None,
+            },
+            {
+                'type': PlaylistItemType.VIDEO,
+                'url': APPLE_BIPBOP_SUBTITLES_TS_HLS,
+                'title': 'Bipbop (subtitrări în engleză, TS)',
+                'thumbnail_url': None,
+                'duration_seconds': None,
             },
         ],
         'streams': [],
