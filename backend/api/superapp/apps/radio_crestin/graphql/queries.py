@@ -16,7 +16,7 @@ from .types import (
 )
 from ..models import Stations, StationGroups, StationStreams, StationPlaylistItems, Posts, StationToStationGroup, Artists, Songs
 from ..models import StationsNowPlaying, StationsNowPlayingHistory
-from ..services import AutocompleteService
+from ..services import AutocompleteService, content_categories
 from ..utils.streaming_pod_auth import is_streaming_pod
 from ..utils.cdn_proxy import metadata_song_thumbnail_url, proxy_image_url
 from .rest_endpoints import METADATA_SETTLE_SECONDS
@@ -105,7 +105,9 @@ def _latest_history_per_station(station_ids, as_of_dt):
 
     records = StationsNowPlayingHistory.objects.filter(
         id__in=history_ids,
-    ).select_related('song', 'song__artist').only(*_HISTORY_ROW_FIELDS)
+    ).select_related('song', 'song__artist').only(*_HISTORY_ROW_FIELDS).prefetch_related(
+        content_categories.prefetch('song__categories'),
+    )
 
     return {h.station_id: h for h in records}
 
@@ -140,7 +142,9 @@ def _attach_current_now_playing(stations, history_by_station):
     ids = [s.latest_station_now_playing_id for s in missing if s.latest_station_now_playing_id]
     now_playing = StationsNowPlaying.objects.filter(id__in=ids).select_related(
         'song', 'song__artist',
-    ).only('id', 'timestamp', 'listeners', 'song', *_SONG_FIELDS).in_bulk() if ids else {}
+    ).only('id', 'timestamp', 'listeners', 'song', *_SONG_FIELDS).prefetch_related(
+        content_categories.prefetch('song__categories'),
+    ).in_bulk() if ids else {}
     for station in missing:
         station.latest_station_now_playing = now_playing.get(station.latest_station_now_playing_id)
 
@@ -168,7 +172,9 @@ def _stations_base_queryset():
         Prefetch(
             'playlist_items',
             queryset=StationPlaylistItems.objects.filter(enabled=True).order_by('-playlist_item_order', '-id')
-        )
+        ),
+        # The now-playing songs' categories, in one query for every station.
+        content_categories.prefetch('latest_station_now_playing__song__categories'),
     )
 
 
@@ -444,6 +450,7 @@ class Query:
                     'playlist_items',
                     queryset=StationPlaylistItems.objects.filter(enabled=True).order_by('-playlist_item_order', '-id')
                 ),
+                content_categories.prefetch('latest_station_now_playing__song__categories'),
             ).get(id=id, disabled=False, is_public=True)
         except Stations.DoesNotExist:
             return None
@@ -623,6 +630,7 @@ class Query:
                 thumbnail_url=metadata_song_thumbnail_url(song.thumbnail_url) if hasattr(song, 'thumbnail_url') else None,
                 artist=artist,
                 has_lyrics=song.has_lyrics,
+                categories=content_categories.slugs(song),
             )
 
         def _build_metadata(station, np_override=None, internal_listeners=None):
@@ -780,6 +788,8 @@ class Query:
             'latest_station_now_playing',
             'latest_station_now_playing__song',
             'latest_station_now_playing__song__artist',
+        ).prefetch_related(
+            content_categories.prefetch('latest_station_now_playing__song__categories'),
         ).order_by('order', 'title')
         if station_exclude:
             qs = qs.exclude(**station_exclude)
@@ -843,7 +853,9 @@ class Query:
                 station=station,
                 timestamp__gte=from_dt,
                 timestamp__lte=to_dt,
-            ).select_related('song', 'song__artist').order_by('timestamp', 'id')
+            ).select_related('song', 'song__artist').prefetch_related(
+                content_categories.prefetch('song__categories'),
+            ).order_by('timestamp', 'id')
         )
 
         # Deduplicate: keep only entries where song changed from the previous
@@ -880,6 +892,7 @@ class Query:
                 thumbnail_url=metadata_song_thumbnail_url(song.thumbnail_url) if hasattr(song, 'thumbnail_url') else None,
                 artist=artist,
                 has_lyrics=song.has_lyrics,
+                categories=content_categories.slugs(song),
             )
 
         history = [

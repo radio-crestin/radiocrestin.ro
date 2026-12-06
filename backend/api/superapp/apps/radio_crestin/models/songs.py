@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from .artists import Artists
+from .content_categories import ContentCategory
 from ...storage.config import get_public_storage
 
 
@@ -45,6 +46,10 @@ class Songs(models.Model):
     )
     # Kept with the song so the now-playing payloads can say so without loading the lyrics.
     has_lyrics = models.BooleanField(_("Has lyrics"), default=False, editable=False)
+    categories = models.ManyToManyField(
+        ContentCategory, verbose_name=_("Categories"), related_name='songs', blank=True, db_table='song_categories',
+        help_text=_("Its mood or theme. While it plays, the TV apps show pictures of the same categories more often."),
+    )
 
     class Meta:
         managed = True
