@@ -125,6 +125,11 @@ class Utils {
   /// segment and often a query string (`?s=…`, `?ref=nfc`) that must not
   /// leak into it. The custom `radiocrestin://<slug>` scheme carries the
   /// slug as the host.
+  /// The playlist item a link names (`?item=<id>`), or null: the Apple TV's
+  /// QR code opens a playlist at the clip it showed.
+  static int? playlistItemIdFromUri(Uri uri) =>
+      int.tryParse(uri.queryParameters['item'] ?? '');
+
   static String stationSlugFromUri(Uri uri) {
     final firstSegment = uri.pathSegments
         .firstWhere((s) => s.isNotEmpty, orElse: () => '');

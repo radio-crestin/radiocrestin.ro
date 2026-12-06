@@ -25,6 +25,9 @@ struct NowPlayingView: View {
     /// Left or right in a playlist's list moved to another station; its
     /// list takes the focus (see `PlaylistItemsList.carriesFocus`).
     @State private var listCarriesFocus = false
+    /// The YouTube clip the QR code opens on the phone: the one focused
+    /// last, else the first.
+    @State private var phoneClip: PlaylistItem?
     @State private var focusedAction: String?
 
     /// Focus scope used to mark the play/pause button as the preferred
@@ -74,8 +77,7 @@ struct NowPlayingView: View {
                     icon: "play.rectangle.on.rectangle",
                     message: "Clipurile YouTube nu pot fi redate aici. Alege unul ca să-l deschizi în aplicația YouTube, sau scanează codul cu telefonul.",
                     phoneURL: shareURL,
-                    youTubeItems: (station.playlistItems ?? [])
-                        .filter(\.isYouTube)
+                    youTubeItems: youTubeItems
                 )
             } else if player.isVideoContent {
                 // TV station or a playlist video item — full-bleed video
@@ -223,7 +225,7 @@ struct NowPlayingView: View {
                     youTubeItems: youTubeItems
                 )
                 if let phoneURL {
-                    phoneCode(for: phoneURL)
+                    phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
                 }
             }
             .padding(Theme.Spacing.xxl)
@@ -260,6 +262,7 @@ struct NowPlayingView: View {
                     onPlay: { openInYouTube(youTubeItems[$0]) },
                     onPrevStation: onPrev,
                     onNextStation: onNext,
+                    onFocusItem: { phoneClip = $0 },
                     carriesFocus: $listCarriesFocus
                 )
                 youTubeStatusLine
@@ -308,22 +311,46 @@ struct NowPlayingView: View {
         }
     }
 
+    private var youTubeItems: [PlaylistItem] {
+        (station.playlistItems ?? []).filter(\.isYouTube)
+    }
+
+    /// The clip the QR code opens: the one focused last, while it is still
+    /// in this station's list, else the first.
+    private func shownClip(of items: [PlaylistItem]) -> PlaylistItem? {
+        if let phoneClip, items.contains(phoneClip) { return phoneClip }
+        return items.first
+    }
+
     /// The QR code on its white plate (scanners need the contrast), with
-    /// what to do with it under it.
-    private func phoneCode(for url: URL) -> some View {
-        VStack(spacing: Theme.Spacing.md) {
-            QRCodeView(string: url.absoluteString)
+    /// what it opens under it. With a `clip`, it opens the playlist at that
+    /// clip and follows the focus through the list.
+    private func phoneCode(for page: URL, clip: PlaylistItem?) -> some View {
+        let link = clip.flatMap {
+            StationLink.playlistItem(slug: station.slug, item: $0)
+        } ?? page
+        return VStack(spacing: Theme.Spacing.md) {
+            QRCodeView(string: link.absoluteString)
                 .frame(width: 300, height: 300)
                 .padding(Theme.Spacing.lg)
                 .background(.white, in: RoundedRectangle(cornerRadius: 24))
-                .accessibilityLabel("Cod QR pentru \(station.title)")
+                .accessibilityLabel(
+                    "Cod QR pentru \(clip?.title ?? station.title)"
+                )
             Text("Scanează cu telefonul")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            Text("Se deschide în aplicația Radio Creștin")
+            Text(clip.map { "Deschide „\($0.title)”" } ?? station.title)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Theme.primaryBright)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: clip?.id)
+            Text("în aplicația Radio Creștin")
                 .font(.system(size: 20))
                 .foregroundStyle(Theme.textSecondary)
         }
+        .frame(width: 348)
     }
 
     // MARK: - Artwork
@@ -945,7 +972,7 @@ struct NowPlayingView: View {
     }
 
     private var shareURL: URL? {
-        URL(string: "https://www.radiocrestin.ro/radio/\(station.slug)")
+        StationLink.page(slug: station.slug)
     }
 
     @ViewBuilder

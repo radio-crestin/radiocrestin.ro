@@ -21,6 +21,8 @@ struct PlaylistItemsList: View {
     let onNextStation: () -> Void
     /// Any move of the focus in the list: keeps the video overlay up.
     var onFocusMove: () -> Void = {}
+    /// The item the focus moved to (not called when it leaves the list).
+    var onFocusItem: (PlaylistItem) -> Void = { _ in }
     /// Set when left or right in the list moved to another station: the
     /// next station's list, here or in another layout, takes the focus
     /// on its current item, so the next press moves on again.
@@ -68,7 +70,12 @@ struct PlaylistItemsList: View {
             // The rows line up with the column; their room hangs outside.
             .padding(.horizontal, -Self.focusRoom)
         }
-        .onChange(of: focusedItem) { _, _ in onFocusMove() }
+        .onChange(of: focusedItem) { _, id in
+            onFocusMove()
+            if let item = items.first(where: { $0.id == id }) {
+                onFocusItem(item)
+            }
+        }
         .onChange(of: stationId) { _, _ in takeCarriedFocus() }
         .onAppear(perform: takeCarriedFocus)
     }

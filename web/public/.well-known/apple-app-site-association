@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["2KNY2RZVGC.com.radiocrestinsoftware.radioApp"],
+        "components": [
+          {
+            "/": "/*",
+            "?": { "item": "*" },
+            "comment": "A playlist item: the Apple TV's QR code opens the playlist at that clip in the app. Other links keep opening the website."
+          }
+        ]
+      }
+    ]
+  }
+}

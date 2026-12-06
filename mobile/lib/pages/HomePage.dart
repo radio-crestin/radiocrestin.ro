@@ -1464,8 +1464,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> playByStationSlug(String stationSlug) async {
-    developer.log("playByStationSlug:$stationSlug");
+  /// Plays the station [stationSlug] names; a playlist starts at the item
+  /// [playlistItemId], when the link named one it still has.
+  Future<void> playByStationSlug(
+    String stationSlug, {
+    int? playlistItemId,
+  }) async {
+    developer.log("playByStationSlug:$stationSlug item:$playlistItemId");
     await waitForStationsUpdate();
     // Look up directly from the source-of-truth (StationDataService) to avoid
     // race condition where stationsMediaItems hasn't been updated yet.
@@ -1479,7 +1484,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // The link decided what plays on this launch; a later fallback must
       // not replace it with the last-played station.
       autoPlayProcessed = true;
-      await _audioHandler.playStation(station, fromFavorites: false);
+      await _audioHandler.playStation(
+        station,
+        fromFavorites: false,
+        startPlaylistItemId: playlistItemId,
+      );
     } else {
       developer.log("station not found:$stationSlug");
       // An unknown or stale link should still open the app the way a plain
@@ -1517,7 +1526,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         playerAutoplay();
         return;
       }
-      playByStationSlug(stationSlug);
+      playByStationSlug(
+        stationSlug,
+        playlistItemId: Utils.playlistItemIdFromUri(uri),
+      );
     } catch (e) {
       developer.log("processIntentUri error:$e");
     }
