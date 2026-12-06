@@ -442,9 +442,9 @@ struct BrandMark: View {
             Image("BrandMark")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 48, height: 48)
+                .frame(width: 60, height: 60)
             Text("Radio Crestin")
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
         }
     }

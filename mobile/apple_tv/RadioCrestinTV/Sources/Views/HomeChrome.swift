@@ -64,7 +64,7 @@ struct HomeChrome: View {
             BrandMark()
                 .padding(.leading, HomeLayout.margin)
                 // On the middle of the line Settings stood in.
-                .padding(.top, HomeLayout.topBarTop + 12)
+                .padding(.top, HomeLayout.topBarTop + 10)
             if let hero {
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)

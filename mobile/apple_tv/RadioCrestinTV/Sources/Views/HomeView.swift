@@ -10,21 +10,24 @@ enum HomeLayout {
 
     // The hero. Its lines and buttons stood closer at first (480 pt in
     // all): they read as one block of text, tight over the first row.
-    static let heroHeight: CGFloat = 520
+    static let heroHeight: CGFloat = 540
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 44
-    /// From the top of the screen to the hero's artwork.
-    static let heroContentTop: CGFloat = 132
-    static let heroArtworkSide: CGFloat = 250
+    /// From the top of the screen to the hero's artwork: as far under
+    /// the brand's line as its bottom is over the first row's title.
+    static let heroContentTop: CGFloat = 188
+    static let heroArtworkSide: CGFloat = 300
     static let heroGap: CGFloat = 44
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap
     /// From the top of the screen to the hero's buttons, under its lines.
-    static let heroControlsTop: CGFloat = 384
+    /// Their bottom in line with the artwork's.
+    static let heroControlsTop: CGFloat = heroContentTop + heroArtworkSide
+        - CircleControl.side
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
-    static let bridgeTop: CGFloat = 472
+    static let bridgeTop: CGFloat = heroControlsTop + CircleControl.side + 12
     static let bridgeHeight: CGFloat = 24
 
     // The rows.
