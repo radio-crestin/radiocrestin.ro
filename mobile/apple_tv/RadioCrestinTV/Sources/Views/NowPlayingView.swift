@@ -1148,11 +1148,12 @@ private extension AudioPlayer {
 struct VodProgressBar: View {
     let position: Double
     let duration: Double
-    /// In focus as a scrubber (`VodScrubber`): a thicker track and a large
-    /// white dot at the position.
+    /// In focus as a scrubber (`VodScrubber`): a large white dot at the
+    /// position, in a soft glow of light; the track keeps its size.
     var isFocused = false
 
-    private static let dotSide: CGFloat = 40
+    private static let dotSide: CGFloat = 36
+    private static let glowSide: CGFloat = 84
 
     private var fraction: Double {
         guard duration > 0 else { return 0 }
@@ -1163,23 +1164,18 @@ struct VodProgressBar: View {
         VStack(alignment: .leading, spacing: 4) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(isFocused ? 0.4 : 0.22))
+                    Capsule().fill(Color.white.opacity(0.22))
+                        .frame(height: Self.trackHeight)
                     Capsule()
                         .fill(Theme.primary)
-                        .frame(width: max(6, geo.size.width * fraction))
-                    Circle()
-                        .fill(.white)
-                        .frame(width: Self.dotSide, height: Self.dotSide)
-                        .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
-                        .offset(x: geo.size.width * fraction - Self.dotSide / 2)
-                        .scaleEffect(isFocused ? 1 : 0.2)
-                        .opacity(isFocused ? 1 : 0)
+                        .frame(width: max(6, geo.size.width * fraction),
+                               height: Self.trackHeight)
+                    focusDot
+                        .offset(x: geo.size.width * fraction - Self.glowSide / 2)
                 }
                 .frame(height: geo.size.height)
             }
-            // The track thickens in place: its box keeps the dot's height,
-            // so nothing under it moves.
-            .frame(height: isFocused ? 14 : 8)
+            // The dot's box: nothing under the track moves when it shows.
             .frame(height: Self.dotSide)
             HStack {
                 Text(PlaybackTime.format(position))
@@ -1195,6 +1191,29 @@ struct VodProgressBar: View {
         .animation(.spring(response: 0.28, dampingFraction: 0.72),
                    value: isFocused)
     }
+
+    private static let trackHeight: CGFloat = 8
+
+    /// The dot in focus, in a soft light around it that says the bar holds
+    /// the focus, as tvOS lights what it focuses.
+    private var focusDot: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(
+                    colors: [.white.opacity(0.45), .white.opacity(0)],
+                    center: .center, startRadius: Self.dotSide / 2,
+                    endRadius: Self.glowSide / 2
+                ))
+            Circle()
+                .fill(.white)
+                .frame(width: Self.dotSide, height: Self.dotSide)
+                .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+        }
+        .frame(width: Self.glowSide, height: Self.glowSide)
+        .scaleEffect(isFocused ? 1 : 0.2)
+        .opacity(isFocused ? 1 : 0)
+        .allowsHitTesting(false)
+    }
 }
 
 /// "+30 s" or "−20 s": a jump through a clip.
@@ -1205,9 +1224,9 @@ enum SeekJump {
     }
 }
 
-/// The progress bar as a control, as in Apple's player: in focus, left
-/// and right on the remote jump 10 s back or on, and a press plays or
-/// pauses.
+/// The progress bar as a control, as in Apple's player: in focus, a swipe
+/// on the remote moves through the clip as far as the thumb goes, a click
+/// on the left or right edge jumps 10 s, and a press plays or pauses.
 struct VodScrubber: View {
     let position: Double
     let duration: Double
@@ -1218,18 +1237,25 @@ struct VodScrubber: View {
     static let step: Double = 10
 
     @FocusState private var isFocused: Bool
+    /// Where a swipe in progress would seek to.
+    @State private var swipeTarget: Double?
+    @State private var swipeStart: Double = 0
 
     var body: some View {
-        VodProgressBar(position: position, duration: duration, isFocused: isFocused)
+        VodProgressBar(
+            position: swipeTarget ?? position,
+            duration: duration,
+            isFocused: isFocused
+        )
         .focusable()
         .focused($isFocused)
-        .onMoveCommand { direction in
-            switch direction {
-            case .left: seek(by: -Self.step)
-            case .right: seek(by: Self.step)
-            default: break
-            }
-        }
+        .background(
+            RemoteScrubbing(
+                isActive: isFocused && duration > 0,
+                onSwipe: swiped,
+                onClick: { seek(by: Double($0) * Self.step) }
+            )
+        )
         .onTapGesture(perform: onPress)
         .onChange(of: isFocused) { _, focused in onFocusChange(focused) }
         .accessibilityElement(children: .ignore)
@@ -1244,6 +1270,19 @@ struct VodScrubber: View {
             @unknown default: break
             }
         }
+    }
+
+    /// A swipe across the whole touch surface goes through the whole clip,
+    /// so the position follows the thumb.
+    private func swiped(_ share: CGFloat?) {
+        guard duration > 0 else { return }
+        guard let share else {
+            if let target = swipeTarget { seek(by: target - position) }
+            swipeTarget = nil
+            return
+        }
+        if swipeTarget == nil { swipeStart = position }
+        swipeTarget = min(max(0, swipeStart + Double(share) * duration), duration)
     }
 
     private func seek(by seconds: Double) {

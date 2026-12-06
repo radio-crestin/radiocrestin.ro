@@ -201,10 +201,12 @@ final class MovesWithPageTests: XCTestCase {
         XCTAssertEqual(MovesWithPage.opacity(pageTop: -200), 1)
     }
 
-    /// A row is 417 pt: the buttons' lower edge would still show along
-    /// the screen's top.
-    func test_the_buttons_are_gone_once_the_page_is_a_row_up() {
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: -417), 0)
+    /// Gone once their top passes the screen's top: their lower edge
+    /// would otherwise show along it.
+    func test_the_buttons_are_gone_once_their_top_leaves_the_screen() {
+        XCTAssertEqual(
+            MovesWithPage.opacity(pageTop: -HomeLayout.heroControlsTop), 0
+        )
         XCTAssertEqual(MovesWithPage.opacity(pageTop: -3000), 0)
     }
 
