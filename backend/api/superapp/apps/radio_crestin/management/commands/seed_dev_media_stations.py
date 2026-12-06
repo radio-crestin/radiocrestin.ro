@@ -8,6 +8,11 @@ Idempotent: re-running updates station fields and replaces playlist items
 and streams in place.
 """
 
+import re
+import urllib.request
+from pathlib import Path
+
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -35,8 +40,54 @@ RED_BULL_TV_LIVE_HLS = 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/
 
 
 def unsplash(photo_id):
-    """A square picture of the background-pictures list, sized for artwork."""
+    """A square picture of the background-pictures list, sized for artwork.
+
+    The CDN's image proxy fetches only allow-listed hosts, and Unsplash is not
+    one: the seed stores these pictures in the public storage (`SeedPictures`).
+    """
     return f'https://images.unsplash.com/photo-{photo_id}?w=600&h=600&fit=crop&q=80&fm=jpg'
+
+
+UNSPLASH_PHOTO_ID = re.compile(r'^https://images\.unsplash\.com/photo-([\w-]+)\?')
+
+
+class SeedPictures:
+    """Copies the seed's Unsplash pictures into the public storage.
+
+    The apps load artwork through the CDN, which refuses Unsplash; the public
+    storage is one of its sources. A picture already stored is reused, so a
+    re-run uploads nothing. Prod pods cannot reach Unsplash: there, pass
+    `--pictures-dir` with the files `photo-<id>.jpg` downloaded beforehand.
+    """
+
+    def __init__(self, folder, warn):
+        self.folder = Path(folder) if folder else None
+        self.warn = warn
+
+    def attach(self, obj, url):
+        match = UNSPLASH_PHOTO_ID.match(url or '')
+        if not match:
+            return
+        photo_id = match.group(1)
+        field = obj.thumbnail
+        name = f'{field.field.upload_to}dev-seed-{photo_id}.jpg'
+        if not field.storage.exists(name):
+            content = self._read(photo_id, url)
+            if content is None:
+                return
+            name = field.storage.save(name, ContentFile(content))
+        field.name = name
+        obj.save()
+
+    def _read(self, photo_id, url):
+        try:
+            if self.folder:
+                return (self.folder / f'photo-{photo_id}.jpg').read_bytes()
+            with urllib.request.urlopen(url, timeout=15) as response:
+                return response.read()
+        except OSError as error:
+            self.warn(f'Picture {photo_id} not stored: {error}')
+            return None
 
 
 # Apple's HLS samples with subtitle renditions (WebVTT), to check that the
@@ -224,6 +275,11 @@ class Command(BaseCommand):
             metavar='ANONYMOUS_ID',
             help='Device id (AppUsers.anonymous_id) to allowlist. Repeat for multiple devices.',
         )
+        parser.add_argument(
+            '--pictures-dir',
+            help='Folder with the Unsplash pictures as photo-<id>.jpg, where '
+                 'Unsplash cannot be reached (prod pods). Default: download them.',
+        )
 
     def handle(self, *args, **options):
         device_ids = [d.strip() for d in options['device_ids'] if d and d.strip()]
@@ -232,6 +288,10 @@ class Command(BaseCommand):
             return
 
         users = [self._upsert_app_user(device_id) for device_id in device_ids]
+        self.pictures = SeedPictures(
+            options.get('pictures_dir'),
+            warn=lambda text: self.stderr.write(self.style.WARNING(text)),
+        )
 
         for spec in SEED_STATIONS:
             station, created = self._upsert_station(spec)
@@ -290,13 +350,14 @@ class Command(BaseCommand):
             for name, value in fields.items():
                 setattr(station, name, value)
             station.save()
+        self.pictures.attach(station, spec['thumbnail_url'])
         return station, created
 
     def _replace_playlist_items(self, station, item_specs):
         """Delete and recreate the station's playlist items in order."""
         station.playlist_items.all().delete()
         for index, item in enumerate(item_specs, start=1):
-            StationPlaylistItems.objects.create(
+            playlist_item = StationPlaylistItems.objects.create(
                 station=station,
                 type=item['type'],
                 url=item['url'],
@@ -306,6 +367,7 @@ class Command(BaseCommand):
                 playlist_item_order=index,
                 enabled=True,
             )
+            self.pictures.attach(playlist_item, item['thumbnail_url'])
         return len(item_specs)
 
     def _replace_streams(self, station, stream_specs):
