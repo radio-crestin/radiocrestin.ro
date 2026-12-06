@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_chrome_cast/flutter_chrome_cast.dart'
+    show GoogleCastMusicMediaMetadata;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -18,6 +20,7 @@ import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/theme.dart';
+import 'package:radio_crestin/widgets/cast_button.dart';
 import 'package:radio_crestin/widgets/announcement_banner.dart';
 import 'package:radio_crestin/widgets/announcement_card.dart';
 import 'package:radio_crestin/widgets/announcement_icons.dart';
@@ -30,6 +33,7 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import 'harness/announcement_fixtures.dart';
 import 'harness/announcement_hide_rule_cases.dart';
+import 'harness/fake_cast_service.dart';
 import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
 import 'harness/recording_launcher.dart';
@@ -148,6 +152,68 @@ void main() {
 
       await app.expectPlaying(Stations.alpha,
           since: await app.tapTooltip('Stația anterioară'));
+    });
+  });
+
+  group('Cast', () {
+    test(
+        'connecting a Chromecast plays the paused station on the TV, '
+        'with its song, and disconnecting leaves it silent', (app) async {
+      final station = Stations.alpha;
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.tapMiniPlayerButton();
+      await app.expectSilent();
+      await app.openFullPlayer();
+
+      final button = find.byType(PlayerCastButton).hitTestable();
+      expect(app.tester.getSize(button).shortestSide,
+          greaterThanOrEqualTo(kMinInteractiveDimension),
+          reason: 'the cast button takes touches over 48 pt at least');
+      final icon = app.tester.widget<Icon>(
+          find.descendant(of: button, matching: find.byType(Icon)));
+      expect(icon.size, greaterThanOrEqualTo(28),
+          reason: 'the cast icon is larger than the 22 pt it was');
+
+      await app.tester.tap(button);
+      await app.pumpFor(const Duration(seconds: 1));
+      final connectedAt = DateTime.now();
+      await app.tapText(FakeCastService.device.friendlyName);
+
+      await app.waitFor(() => app.cast.playing != null,
+          reason: 'the TV to play without another tap',
+          timeout: const Duration(seconds: 10));
+      final media = app.cast.playing!;
+      expect(media.contentId, startsWith(server.catalog.mp3Url(station)),
+          reason: 'the TV plays the MP3 stream: audio-only Cast devices '
+              "can't play HLS");
+      final metadata = media.metadata! as GoogleCastMusicMediaMetadata;
+      expect(
+        (metadata.albumName, metadata.title, metadata.artist),
+        (station.title, station.songTitle, station.songArtist),
+        reason: 'the TV shows the station, the song and its artist',
+      );
+      expect(metadata.images?.first.url.toString(),
+          server.catalog.imageUrl('cover-${station.slug}'),
+          reason: "the TV shows the song's artwork");
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the phone shows the station playing, on the TV');
+
+      // The phone itself stays silent: the TV plays the stream.
+      await app.pumpFor(const Duration(seconds: 2));
+      final castingAt = DateTime.now();
+      await app.pumpFor(const Duration(seconds: 4));
+      expect(app.audio.player.playing, isFalse,
+          reason: 'the phone plays nothing while the TV does');
+      expect(server.mediaBytesSent(station, since: castingAt), 0,
+          reason: "the phone doesn't stream while casting");
+      expect(connectedAt.isBefore(castingAt), isTrue);
+
+      await app.tester.tap(button);
+      await app.pumpFor(const Duration(seconds: 1));
+      await app.tapText('Deconectează');
+      await app.waitFor(() => !app.cast.isCasting.value,
+          reason: 'the Chromecast to disconnect');
+      await app.expectSilent();
     });
   });
 

@@ -17,6 +17,7 @@ import 'package:radio_crestin/main.dart';
 import 'package:radio_crestin/pages/HomePage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/cast_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
@@ -25,6 +26,7 @@ import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_cast_service.dart';
 import 'fake_radio_server.dart';
 import 'network_conditions.dart';
 import 'station_catalog.dart';
@@ -55,6 +57,10 @@ class RadioApp {
 
   AppAudioHandler get audio => GetIt.instance<AppAudioHandler>();
   NetworkService get network => GetIt.instance<NetworkService>();
+
+  /// The Chromecast and its receiver (phones only; registered after the
+  /// first frame).
+  FakeCastService get cast => GetIt.instance<CastService>() as FakeCastService;
 
   /// Launches the app on a fresh install, or puts the running one back on
   /// its home screen.
@@ -256,6 +262,7 @@ class RadioApp {
       reportsAnalytics: false,
       registersForPush: false,
       promptsForUpdates: false,
+      castService: FakeCastService.new,
     ));
     // The app chains its error handlers onto the test's: an error it
     // filters as benign passes, any other still fails the test.
@@ -291,6 +298,9 @@ class RadioApp {
   /// Back to silence, a healthy network and default settings, after a test.
   Future<void> reset() async {
     server.reset();
+    if (GetIt.instance.isRegistered<CastService>() && cast.isCasting.value) {
+      await cast.disconnect();
+    }
     await audio.stop();
     PlaybackPreferences.changePreferDirectStreams(false);
     final prefs = await SharedPreferences.getInstance();
