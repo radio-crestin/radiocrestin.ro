@@ -101,7 +101,7 @@ class TvMainScreenState extends State<TvMainScreen>
   bool _hasPlayed = false;
   TvRest _rest = TvRest.none;
 
-  static const _perGridLine = 8;
+  static const _perGridLine = 6;
 
   @override
   void initState() {
@@ -391,27 +391,42 @@ class TvMainScreenState extends State<TvMainScreen>
     return best;
   }
 
-  /// The page's scroll that shows [row], open ([_RowsMotion]): the first
-  /// under the player, lifted only as much as its captions need to stay on
-  /// the screen; another at the top, over it only the empty gap that ends
-  /// the row before, so no caption is cut by the screen's edge.
-  double _rowOffset(int row) {
-    if (row > 0) return _openRowTop(row) - TvLook.rowBottomGap;
-    if (_shelves.isEmpty) return 0;
-    const margin = 8.0;
-    final captionsBottom = _openRowTop(0) +
-        (_rowHeight(_shelves.first) - TvLook.rowBottomGap) *
-            TvLook.openRowsScale;
-    final over = captionsBottom + margin - MediaQuery.sizeOf(context).height;
-    // Never so far that the corner buttons are cut by the screen's top.
-    return over.clamp(0.0, TvLook.topBarTop);
-  }
+  /// The page's scroll that shows [row], open ([_RowsMotion]), as Apple
+  /// TV's: every focused row's cards stand where the first row's do once
+  /// the page scrolled up [TvLook.restingRowsDrop] from its top. The player
+  /// and the corner scroll with the page.
+  double _rowOffset(int row) =>
+      _openCardsTop(row) -
+      _focusedCardsTop +
+      (row == _shelves.length - 1 ? _roomUnderLastRow : 0);
 
-  /// Where [row] stands once the rows are open: they grow from the first
-  /// row's top, so each lower row moves down with the growth above it.
-  double _openRowTop(int row) {
+  /// The last grid line stands higher, with room under it, so the page
+  /// shows it ends (Apple TV's 80 points, halved).
+  static const _roomUnderLastRow = 40.0;
+
+  /// Where a focused row's cards stand on the screen: a little higher than
+  /// Apple TV's, so the enlarged card's second caption line stays whole.
+  double get _focusedCardsTop =>
+      _playerHeight(context) +
+      _cardsInset(_shelves.first) -
+      TvLook.restingRowsDrop -
+      _captionRoom;
+
+  static const _captionRoom = 8.0;
+
+  /// From a row's top to its cards': its title, then the room the card in
+  /// focus grows into.
+  static double _cardsInset(TvShelf shelf) =>
+      (shelf.showsTitle ? TvLook.rowTitleHeight + TvLook.rowTitleGap : 0) +
+      TvLook.rowFocusRoom;
+
+  /// Where [row]'s cards stand on the page once the rows are open: they
+  /// grow from the first row's top, so each lower row moves down with the
+  /// growth above it.
+  double _openCardsTop(int row) {
     final first = _playerHeight(context);
-    return first + (_rowTop(row) - first) * TvLook.openRowsScale;
+    final cardsTop = _rowTop(row) + _cardsInset(_shelves[row]);
+    return first + (cardsTop - first) * TvLook.openRowsScale;
   }
 
   void _scrollPage(double offset) {
@@ -709,7 +724,7 @@ class TvMainScreenState extends State<TvMainScreen>
           focus: _playerFocus,
           nightModesOn: TvNightModes.instance.anyOn,
           showsBody: youtube == null,
-          recedes: _onRows,
+          stepBack: _rowsOpen,
           actions: TvPlayerActions(
             onArrow: _playerArrow,
             onList: () => showTvPlayerList(context, _player),
@@ -784,14 +799,11 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 }
 
-/// A row of the page, moved with the others as Apple TV's rows move: while
-/// the player holds the focus they rest [TvLook.restingRowsDrop] lower, so
-/// only the top of the first row's cards shows; the focus coming down
-/// springs them up into place, a little larger ([TvLook.openRowsScale],
-/// all the rows together, from their top).
-///
-/// A transform, not a layout change: the page's scrolling and the focus
-/// see each row where it stands in view.
+/// A row of the page, grown with the others as Apple TV's rows grow: the
+/// focus coming down to them makes them a little larger
+/// ([TvLook.openRowsScale], all the rows together, from their top left),
+/// while the page scrolls them up into view ([TvMainScreenState
+/// ._rowOffset]). A transform, so nothing is laid out again.
 class _RowsMotion extends StatelessWidget {
   const _RowsMotion({
     super.key,
@@ -816,9 +828,9 @@ class _RowsMotion extends StatelessWidget {
       builder: (context, child) {
         final t = open.value;
         final scale = 1 + (TvLook.openRowsScale - 1) * t;
-        final dy = TvLook.restingRowsDrop * (1 - t) + top * (scale - 1);
+        final dy = top * (scale - 1);
         return Transform(
-          alignment: Alignment.topCenter,
+          alignment: Alignment.topLeft,
           transform: Matrix4.translationValues(0, dy, 0)
             ..scaleByDouble(scale, scale, 1, 1),
           child: child,
