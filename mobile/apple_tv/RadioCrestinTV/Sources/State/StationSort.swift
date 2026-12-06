@@ -278,11 +278,11 @@ struct StationOrder: Equatable {
         return target == currentId ? nil : target
     }
 
-    /// Where previous / next go: the neighbour in `browsing` (the grid the
+    /// Where previous / next go: the neighbour in `browsing` (the row the
     /// station was opened from) when it holds the station and another one
-    /// to go to, otherwise the neighbour in `fallback` ("Posturi" as
-    /// shown). A station opened from a one-card Favorite or Recente grid
-    /// thus still steps somewhere instead of leaving the buttons dead.
+    /// to go to, otherwise the neighbour in `fallback` ("Pentru tine" as
+    /// shown). A station opened from a one-card "Favorite" thus still
+    /// steps somewhere instead of leaving the buttons dead.
     static func neighbor(
         of currentId: Int,
         step: Int,

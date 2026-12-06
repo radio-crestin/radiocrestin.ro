@@ -99,7 +99,12 @@ RELEASE_POSTER      := $(DIST)/radio-crestin-whats-new.jpg
 OP_VAULT            := radio-crestin-app
 APPSTORE_KEY_FILE   := /tmp/radio-crestin-appstore-key.p8
 PLAY_JSON_FILE      := /tmp/radio-crestin-play-key.json
-PLAY_PRODUCTION_URL := https://play.google.com/console/u/0/developers/8868187498740609824/app/4976094058297658387/tracks/production
+# The Google account the browser opens Play Console as: the N of console/u/N,
+# that account's place in the browser's list of signed-in accounts, which
+# differs between Macs. Set yours once in your shell profile, e.g.
+# `export PLAY_CONSOLE_USER=2`, or per run: make deploy-android PLAY_CONSOLE_USER=2
+PLAY_CONSOLE_USER   ?= 0
+PLAY_PRODUCTION_URL := https://play.google.com/console/u/$(PLAY_CONSOLE_USER)/developers/8868187498740609824/app/4976094058297658387/tracks/production
 
 # PostHog Error Tracking: iOS dSYMs, so native crashes symbolicate.
 # Auth once per machine: posthog-cli --host $(POSTHOG_HOST) login
@@ -505,13 +510,15 @@ deploy-ios: check-clean-tree
 deploy-android: check-clean-tree
 	$(MAKE) deploy-bump
 	$(MAKE) release-android-aab
+	@open "$(PLAY_PRODUCTION_URL)" 2>/dev/null || true
 	@open -R $(ANDROID_AAB) 2>/dev/null || true
 	@echo
 	@echo "Android $$(awk '/^version:/ {print $$2}' pubspec.yaml) is built (release):"
 	@echo "  $(CURDIR)/$(ANDROID_AAB)"
-	@echo "Finder shows it: drag it to Play Console -> Production ->"
+	@echo "Finder shows it and the browser opens Production: drag it in ->"
 	@echo "Create new release -> App bundles, then Next -> Save -> Send for review."
 	@echo "  $(PLAY_PRODUCTION_URL)"
+	@echo "Opened as the wrong Google account? export PLAY_CONSOLE_USER=N (the N of console/u/N)"
 	@$(MAKE) --no-print-directory deploy-commit
 
 # Checked and bumped once, up front: both stores ship the same +N, and the

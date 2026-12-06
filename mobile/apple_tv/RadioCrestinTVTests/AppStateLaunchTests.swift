@@ -76,7 +76,7 @@ final class AppStateLaunchTests: XCTestCase {
     // MARK: - The saved catalog
 
     func test_the_saved_catalog_shows_at_launch_without_songs() async {
-        await cache.save([station(1, song: "Psalmul 23"), station(2)])
+        await cache.save(StationCatalog(stations: [station(1, song: "Psalmul 23"), station(2)]))
 
         let appState = launch()
 
@@ -87,10 +87,10 @@ final class AppStateLaunchTests: XCTestCase {
 
     func test_the_refresh_fills_in_the_songs_and_keeps_the_order_shown() async throws {
         defaults.set(StationSort.listeners.rawValue, forKey: "tv.sortOption")
-        await cache.save([
+        await cache.save(StationCatalog(stations: [
             station(1, listeners: 30), station(2, listeners: 20),
             station(3, listeners: 10),
-        ])
+        ]))
         let appState = launch()
         XCTAssertEqual(appState.displayedStations(in: .all).map(\.id), [1, 2, 3])
 
@@ -118,6 +118,45 @@ final class AppStateLaunchTests: XCTestCase {
         XCTAssertEqual(next.stations.map(\.songTitle), ["", ""])
     }
 
+    func test_a_load_saves_the_categories_for_the_next_launch() async throws {
+        let copii = StationGroup(
+            id: 11, slug: "copii", name: "Copii", order: 9,
+            memberships: [.init(stationId: 2)]
+        )
+        let first = launch()
+        XCTAssertEqual(first.stationGroups, [])
+        try StubAPIProtocol.serve([station(1), station(2)], groups: [copii])
+
+        await first.loadStations()
+
+        XCTAssertEqual(first.stationGroups, [copii])
+        XCTAssertEqual(launch().stationGroups, [copii])
+    }
+
+    /// The home screen's rows at launch, before the network answers.
+    func test_the_saved_catalog_shows_its_rows_at_launch() async {
+        let general = StationGroup(
+            id: 1, slug: "general", name: "General", order: 1,
+            memberships: [.init(stationId: 1), .init(stationId: 3)]
+        )
+        let copii = StationGroup(
+            id: 11, slug: "copii", name: "Copii", order: 9,
+            memberships: [.init(stationId: 2)]
+        )
+        await cache.save(StationCatalog(
+            stations: [station(1), station(2), station(3)],
+            groups: [general, copii]
+        ))
+
+        let rows = launch().homeShelves
+
+        XCTAssertEqual(
+            rows.map(\.id), [.favorites, .group(1), .group(11)]
+        )
+        XCTAssertEqual(rows.map(\.title), ["Favorite", "General", "Copii"])
+        XCTAssertEqual(rows[2].stations.map(\.id), [2])
+    }
+
     func test_private_stations_from_the_last_launch_show_without_songs() throws {
         defaults.set(
             try JSONEncoder().encode([station(100, song: "Psalmul 23")]),
@@ -134,7 +173,7 @@ final class AppStateLaunchTests: XCTestCase {
 
     func test_an_old_favorites_save_takes_the_order_it_was_shown_in() async {
         defaults.set(["s3", "s1"], forKey: "tv.favoriteSlugs")
-        await cache.save([station(1), station(2), station(3)])
+        await cache.save(StationCatalog(stations: [station(1), station(2), station(3)]))
 
         let appState = launch()
 
@@ -160,7 +199,7 @@ final class AppStateLaunchTests: XCTestCase {
     func test_favorites_in_the_listeners_order_keep_it_across_launches() async {
         defaults.set(["s3", "s1"], forKey: "tv.favoriteSlugs")
         defaults.set(true, forKey: "tv.favoriteOrderKept")
-        await cache.save([station(1), station(2), station(3)])
+        await cache.save(StationCatalog(stations: [station(1), station(2), station(3)]))
 
         XCTAssertEqual(launch().favoriteStations.map(\.id), [3, 1])
         XCTAssertEqual(launch().favoriteStations.map(\.id), [3, 1])

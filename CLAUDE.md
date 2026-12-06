@@ -10,7 +10,9 @@ Rules for the whole Radio Crestin monorepo. Open it first; then open the `CLAUDE
 | `mobile/` | Radio Crestin app (Flutter) | [`mobile/CLAUDE.md`](mobile/CLAUDE.md) |
 | `backend/` | API, admin, streaming (Django) | [`backend/CLAUDE.md`](backend/CLAUDE.md) |
 
-Each app runs, tests and releases on its own: run commands from inside its folder. Setup steps for
+Each app runs, tests and releases on its own: run commands from inside its folder, or from the root
+with the folder as a prefix (`make mobile-<target>`, `web-`, `backend-`; `make deploy-android`,
+`deploy-ios` and `deploy` need none). Setup steps for
 people are in each folder's `README.md`; the overview is the root [`README.md`](README.md).
 
 ## Rules that apply everywhere

@@ -2144,9 +2144,95 @@ void main() {
     });
   });
 
-  // Last: it leaves the app in the background, where the tests above could
-  // not drive it. Android doesn't let an app bring itself back.
+  // Last, for its BACK test: it leaves the app in the background, where
+  // the tests above could not drive it. Android doesn't let an app bring
+  // itself back.
   group('Leaving the app', () {
+    // Android's media notification is not the app's to tap: these tests
+    // report its swipe to the app as Android does. That only a paused
+    // player can be swiped, and that it leaves with the app's process, is
+    // checked by hand on a phone.
+    test('the paused player swiped out of the notification bar stops, and '
+        'play starts the station again', skip: !Platform.isAndroid,
+        (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.tapMiniPlayerButton();
+      await app.expectSilent();
+
+      await app.swipeAwayNotification();
+      await app.waitFor(() => app.audio.player.processingState.name == 'idle',
+          reason: 'the player to let go of the stream');
+      await app.expectSilent();
+      expect(app.currentStation, Stations.alpha,
+          reason: 'the mini player keeps the station');
+
+      final playedAt = DateTime.now();
+      await app.tapMiniPlayerButton();
+      await app.expectPlaying(Stations.alpha, since: playedAt);
+    });
+
+    test('after the swipe in the background, play on a headset starts the '
+        'station again', skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+
+      await app.inBackground(() async {
+        await app.pressPauseOutsideApp();
+        await app.swipeAwayNotification();
+        await app.expectSilent();
+
+        final playedAt = app.pressPlayOutsideApp();
+        await app.expectPlaying(Stations.alpha, since: playedAt);
+      });
+    });
+
+    test('a swipe during a call leaves the station to come back after it',
+        skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      app.startCall();
+      await app.expectSilent();
+
+      // A stop here would forget that the call's end resumes the station.
+      await app.swipeAwayNotification();
+      final endedAt = DateTime.now();
+      app.endCall();
+      await app.expectPlaying(Stations.alpha, since: endedAt);
+    });
+
+    test('a swipe reported while the station plays does not stop it',
+        skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+
+      // Android can report a swipe late: the play came in between.
+      final swipedAt = DateTime.now();
+      await app.swipeAwayNotification();
+      await app.expectPlaying(Stations.alpha, since: swipedAt);
+    });
+
+    test('after the swipe in the background, the app no longer asks the API '
+        'for stations', skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+
+      await app.inBackground(() async {
+        // While it plays in the background the app keeps the songs fresh;
+        // a pause ends that a minute later, and the swipe comes before.
+        await app.pressPauseOutsideApp();
+        await app.swipeAwayNotification();
+        // A request already on its way may still land.
+        await app.pumpFor(const Duration(seconds: 5));
+
+        // The station sync runs every minute.
+        final settledAt = DateTime.now();
+        await app.pumpFor(const Duration(seconds: 65));
+        expect(server.stationApiRequests(since: settledAt), isEmpty,
+            reason: 'nobody sees the stations: no screen, no notification');
+      });
+    });
+
     test('BACK on Home leaves the station playing in the background',
         skip: !Platform.isAndroid, (app) async {
       await app.expectPlaying(Stations.alpha,

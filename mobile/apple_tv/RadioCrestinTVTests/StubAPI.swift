@@ -27,13 +27,21 @@ final class StubAPIProtocol: URLProtocol {
         )
     }
 
-    static func serve(_ catalog: [Station]) throws {
+    /// Serves `/stations` with `catalog`, and with `groups` as its
+    /// categories (`station_groups`), none by default.
+    static func serve(
+        _ catalog: [Station],
+        groups: [StationGroup] = []
+    ) throws {
         let stations = try JSONSerialization.jsonObject(
             with: JSONEncoder().encode(catalog)
         )
-        let body = try JSONSerialization.data(
-            withJSONObject: ["data": ["stations": stations]]
+        let stationGroups = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(groups)
         )
+        let body = try JSONSerialization.data(withJSONObject: [
+            "data": ["stations": stations, "station_groups": stationGroups],
+        ])
         lock.withLock { stationsBody = body }
     }
 

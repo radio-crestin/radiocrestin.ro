@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
@@ -37,6 +38,25 @@ class MainActivity : AudioServiceActivity() {
         launchedFromHistory =
             (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         suppressAudioNotificationOnTv()
+        reapplyInsetsOnResize()
+    }
+
+    // Before Android 11, Flutter tells the navigation bar from a keyboard by
+    // its height against the window's (18%). A window that is edge to edge
+    // from its first layout (a launch that began without a screen, see
+    // lib/widgets/edge_to_edge.dart) gets its insets before it has a height,
+    // so the bar counts as a keyboard: no bottom padding, and the mini player
+    // sat under the bar's buttons until the insets came again (moto g7 plus).
+    // So they are asked for again whenever the content's height changes, the
+    // first layout included.
+    private fun reapplyInsetsOnResize() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return
+        val content = findViewById<View>(android.R.id.content) ?: return
+        content.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) {
+                view.post { view.requestApplyInsets() }
+            }
+        }
     }
 
     // On Android TV, pre-create the audio_service notification channel at

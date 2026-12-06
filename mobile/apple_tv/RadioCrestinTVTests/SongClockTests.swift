@@ -4,8 +4,9 @@ import XCTest
 /// What the listener sees about the song follows what they hear: on an HLS
 /// station played behind live, the title and "Melodii recente" follow the
 /// audio while it plays, connects and is paused; a direct stream follows
-/// the live timeline. And the sync engine never loses the fetch at the
-/// audio's moment.
+/// the live timeline. A tune-in starts with the song the station's card
+/// shows, and follows the audio from that song on. And the sync engine
+/// never loses the fetch at the audio's moment.
 ///
 /// `AppState` loads from a stubbed API, and its providers stand in for the
 /// audio engine. It reports listening nowhere, so a test can tune in with
@@ -253,11 +254,83 @@ final class SongClockTests: XCTestCase {
         XCTAssertEqual(appState.currentStation?.songTitle, "B")
     }
 
-    // MARK: - Tuning in (review C3)
+    // MARK: - Tuning in
 
-    /// Two minutes behind live, the catalog's song a minute old is still
-    /// ahead of the listener: no song, rather than one that flips back.
-    func test_a_tune_in_shows_no_song_the_audio_has_not_reached() async throws {
+    /// The user pressed a card that showed a song with its picture, and
+    /// the card turned to the song before it, with the station's logo:
+    /// two minutes behind live, the audio was still in that one. A
+    /// tune-in keeps the song its card shows, also when it began within
+    /// the 21 s the audio's start can fall in (125 s ago).
+    func test_a_tune_in_keeps_the_song_its_card_shows() async throws {
+        for age in [60.0, 125] {
+            let appState = makeAppState()
+            try StubAPIProtocol.serve([eldad(song: "L", startedAgo: age)])
+            await appState.loadStations()
+            appState.songHistory.seed([
+                SongEntry(title: "L", artist: "",
+                          timestamp: Date().addingTimeInterval(-age)),
+                SongEntry(title: "P", artist: "",
+                          timestamp: Date().addingTimeInterval(-300)),
+            ], for: "eldad")
+            let listed = try XCTUnwrap(appState.stations.first)
+
+            appState.selectStation(listed)
+
+            XCTAssertEqual(appState.currentStation?.songTitle, "L", "\(age)")
+            XCTAssertEqual(appState.currentStation?.nowPlaying,
+                           listed.nowPlaying, "\(age)")
+            XCTAssertEqual(appState.stations.first?.nowPlaying,
+                           listed.nowPlaying, "its card, \(age)")
+        }
+    }
+
+    /// The answer for the audio's moment names the song before it: the
+    /// song tuned in to stays.
+    func test_the_song_tuned_in_to_stays_while_the_audio_is_before_it() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 60)])
+        await appState.loadStations()
+        let before = StubAPIProtocol.requestedURLs.count
+        appState.selectStation(try XCTUnwrap(appState.stations.first))
+        let refreshed = await tuneInRefreshed(appState, after: before)
+        XCTAssertTrue(refreshed)
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+
+        try StubAPIProtocol.serveMetadata([live(song: "P", startedAgo: 300)])
+        playsHls(in: appState, heardLag: 120)
+        await appState.refreshMetadataNow()
+
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+    }
+
+    /// From the song tuned in to on, the station's song follows its audio:
+    /// the next one shows when the audio reaches it, not when it goes
+    /// live.
+    func test_past_the_song_tuned_in_to_the_song_follows_the_audio() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 60)])
+        await appState.loadStations()
+        let before = StubAPIProtocol.requestedURLs.count
+        appState.selectStation(try XCTUnwrap(appState.stations.first))
+        let refreshed = await tuneInRefreshed(appState, after: before)
+        XCTAssertTrue(refreshed)
+        try StubAPIProtocol.serveMetadata([live(song: "M", startedAgo: 20)])
+
+        play(try XCTUnwrap(appState.currentStation), in: appState,
+             heardLag: 30)
+        await appState.enqueueSync(.periodic)
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+
+        play(try XCTUnwrap(appState.currentStation), in: appState,
+             heardLag: 10)
+        await appState.enqueueSync(.periodic)
+        XCTAssertEqual(appState.currentStation?.songTitle, "M")
+    }
+
+    /// Two minutes behind live, a song that started a minute ago, after
+    /// the tune-in, is still ahead of the listener: no song, rather than
+    /// one that flips back.
+    func test_a_song_ahead_of_the_audio_is_not_shown() async throws {
         let appState = makeAppState()
         let station = eldad(song: "L", startedAgo: 60)
         try StubAPIProtocol.serve([station])
@@ -269,7 +342,7 @@ final class SongClockTests: XCTestCase {
         XCTAssertEqual(recentTitles(appState), [])
     }
 
-    func test_a_tune_in_shows_the_play_the_history_puts_the_audio_in() async throws {
+    func test_the_play_the_history_puts_the_audio_in_is_shown() async throws {
         let appState = makeAppState()
         let station = eldad(song: "L", startedAgo: 60)
         appState.songHistory.seed([
@@ -287,61 +360,21 @@ final class SongClockTests: XCTestCase {
         XCTAssertEqual(recentTitles(appState), ["P"])
     }
 
-    /// Final check, round 2: tuned in 128 s after a song change, the
-    /// estimate put the audio in the song before it, which showed for
-    /// 0.7 s before the one heard. A change within the estimate's spread
-    /// leaves the song unknown until the audio's own payload comes.
-    func test_a_tune_in_near_a_song_change_shows_neither_song() async throws {
-        let appState = makeAppState()
-        let station = eldad(song: "N", startedAgo: 60)
-        try StubAPIProtocol.serve([station])
-        await appState.loadStations()
-        appState.songHistory.seed([
-            SongEntry(title: "N", artist: "",
-                      timestamp: Date().addingTimeInterval(-60)),
-            SongEntry(title: "L", artist: "",
-                      timestamp: Date().addingTimeInterval(-125)),
-            SongEntry(title: "P", artist: "",
-                      timestamp: Date().addingTimeInterval(-300)),
-        ], for: "eldad")
-
-        appState.selectStation(station)
-
-        XCTAssertEqual(appState.currentStation?.songTitle, "")
-    }
-
-    func test_a_tune_in_well_after_a_song_change_shows_the_song() async throws {
-        let appState = makeAppState()
-        let station = eldad(song: "N", startedAgo: 60)
-        try StubAPIProtocol.serve([station])
-        await appState.loadStations()
-        appState.songHistory.seed([
-            SongEntry(title: "N", artist: "",
-                      timestamp: Date().addingTimeInterval(-60)),
-            SongEntry(title: "L", artist: "",
-                      timestamp: Date().addingTimeInterval(-150)),
-        ], for: "eldad")
-
-        appState.selectStation(station)
-
-        XCTAssertEqual(appState.currentStation?.songTitle, "L")
-    }
-
-    /// Review, round 2: opened again before the first merge, the playing
-    /// station took the grid's copy, whose live song the audio had not
-    /// reached, and the next merge took it back.
+    /// Review, round 2: opened again, the playing station took the copy
+    /// it was opened with, whose live song the audio had not reached, and
+    /// the next merge took it back.
     func test_opening_the_playing_station_again_keeps_its_song() async throws {
         let appState = makeAppState()
         let station = eldad(song: "L", startedAgo: 60)
         try StubAPIProtocol.serve([station])
         await appState.loadStations()
         appState.selectStation(station)
-        XCTAssertEqual(appState.currentStation?.songTitle, "")
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
 
-        appState.selectStation(station)
+        appState.selectStation(eldad(song: "M", startedAgo: 10))
 
-        XCTAssertEqual(appState.currentStation?.songTitle, "")
-        XCTAssertEqual(recentTitles(appState), [])
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+        XCTAssertEqual(recentTitles(appState), ["L"])
     }
 
     // MARK: - The station's history at a tune-in
@@ -611,80 +644,7 @@ final class SongClockTests: XCTestCase {
         XCTAssertNil(query("changes_from_timestamp", of: requests.first))
     }
 
-    // MARK: - A song on its way (round 8)
-
-    /// Check, round 8: a tune-in whose live song began within the 21 s
-    /// the audio's start can fall in showed the station's name as the
-    /// title, then the song once the audio told which one it is.
-    func test_a_tune_in_that_cannot_tell_its_song_awaits_it() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 125)])
-        await appState.loadStations()
-        let listed = try XCTUnwrap(appState.stations.first)
-        let before = StubAPIProtocol.requestedURLs.count
-
-        appState.selectStation(listed)
-
-        XCTAssertTrue(appState.isAwaitingSong)
-        XCTAssertNil(appState.currentStation?.nowPlaying)
-        let refreshed = await eventually {
-            self.paths(after: before).contains("/api/v1/stations")
-                && !appState.isLoading
-        }
-        XCTAssertTrue(refreshed)
-        XCTAssertTrue(appState.isAwaitingSong, "the live timeline cannot tell")
-
-        try StubAPIProtocol.serveMetadata([live(song: "L", startedAgo: 125)])
-        playsHls(in: appState, heardLag: 120)
-        await appState.refreshMetadataNow()
-
-        XCTAssertEqual(appState.currentStation?.songTitle, "L")
-        XCTAssertFalse(appState.isAwaitingSong)
-    }
-
-    /// The audio's moment asked about and still no song: none is known,
-    /// and the station's name takes the title. The audio, 120 s behind,
-    /// has not reached the live song, 115 s old.
-    func test_a_song_the_audio_cannot_tell_is_awaited_no_longer() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 115)])
-        await appState.loadStations()
-        let before = StubAPIProtocol.requestedURLs.count
-        appState.selectStation(try XCTUnwrap(appState.stations.first))
-        XCTAssertTrue(appState.isAwaitingSong)
-        let refreshed = await tuneInRefreshed(appState, after: before)
-        XCTAssertTrue(refreshed)
-
-        StubAPIProtocol.setUnreachable("/api/v1/stations-metadata")
-        playsHls(in: appState, heardLag: 120)
-        await appState.refreshMetadataNow()
-
-        XCTAssertFalse(appState.isAwaitingSong)
-        XCTAssertEqual(appState.currentStation?.songTitle, "")
-    }
-
-    /// Check, round 9: with the refresh at the tune-in failed, the answer
-    /// for the audio's moment brought the song the grid's copy already
-    /// had, the list did not change, and Now Playing named the station
-    /// for 20 s while the song played.
-    func test_a_tune_in_whose_refresh_failed_shows_the_song_the_audio_brings() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 125)])
-        await appState.loadStations()
-        StubAPIProtocol.setUnreachable("/api/v1/stations")
-        let before = StubAPIProtocol.requestedURLs.count
-        appState.selectStation(try XCTUnwrap(appState.stations.first))
-        let refreshed = await tuneInRefreshed(appState, after: before)
-        XCTAssertTrue(refreshed)
-        XCTAssertTrue(appState.isAwaitingSong)
-
-        try StubAPIProtocol.serveMetadata([live(song: "L", startedAgo: 125)])
-        playsHls(in: appState, heardLag: 120)
-        await appState.refreshMetadataNow()
-
-        XCTAssertEqual(appState.currentStation?.songTitle, "L")
-        XCTAssertFalse(appState.isAwaitingSong)
-    }
+    // MARK: - Quick station changes
 
     /// Review, round 9: the answer for the audio of the station playing
     /// before a quick next was taken as the next station's own, which
@@ -693,7 +653,7 @@ final class SongClockTests: XCTestCase {
         let appState = makeAppState()
         try StubAPIProtocol.serve([
             eldad(song: "A", startedAgo: 600),
-            radio(id: 2, slug: "b", song: "L", startedAgo: 125),
+            radio(id: 2, slug: "b", song: "L", startedAgo: 600),
         ])
         await appState.loadStations()
         let first = try XCTUnwrap(appState.stations.first { $0.id == stationId })
@@ -702,9 +662,8 @@ final class SongClockTests: XCTestCase {
         appState.selectStation(first)
         let refreshed = await tuneInRefreshed(appState, after: before)
         XCTAssertTrue(refreshed)
-        // The answer for that moment, which names another song for the
-        // next station, as fresh as its live one: the live timeline cannot
-        // tell the next station's song.
+        // The answer for that moment, which names another, newer song
+        // for the next station.
         try StubAPIProtocol.serveMetadata([
             ["id": 2, "uptime": ["is_up": true], "now_playing": [
                 "timestamp": stamp(ago: 125), "song": ["id": 7, "name": "X"],
@@ -724,37 +683,7 @@ final class SongClockTests: XCTestCase {
         await fetch.value
 
         XCTAssertEqual(appState.currentStation?.id, 2)
-        XCTAssertTrue(appState.isAwaitingSong)
-        XCTAssertEqual(appState.currentStation?.songTitle, "")
-    }
-
-    func test_a_pause_ends_the_wait_for_the_song() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 125)])
-        await appState.loadStations()
-        appState.selectStation(try XCTUnwrap(appState.stations.first))
-        XCTAssertTrue(appState.isAwaitingSong)
-
-        appState.isPlaybackPaused = true
-
-        XCTAssertFalse(appState.isAwaitingSong)
-    }
-
-    /// A tune-in that knows its song, or one to a station heard live,
-    /// awaits nothing.
-    func test_a_tune_in_that_knows_its_song_awaits_nothing() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([
-            eldad(song: "P", startedAgo: 600),
-            radio(id: 2, slug: "tv", song: "M", startedAgo: 125,
-                  stationType: "tv"),
-        ])
-        await appState.loadStations()
-
-        for station in appState.stations {
-            appState.selectStation(station)
-            XCTAssertFalse(appState.isAwaitingSong, station.slug)
-        }
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
     }
 
     /// Review, round 8: a resume still connecting counted the times on
@@ -793,12 +722,11 @@ final class SongClockTests: XCTestCase {
         }
     }
 
-    // MARK: - Previous / next show the song at once (round 6)
+    // MARK: - Previous / next list the recent songs at once (round 6)
 
-    /// The user saw next show the station's name, then its song: the
-    /// station's history came only after the tune-in. The live songs seen
-    /// meanwhile already tell which one its audio is in.
-    func test_a_tune_in_shows_the_song_the_live_payloads_recorded() async throws {
+    /// The station's history comes only after the tune-in. The live songs
+    /// seen meanwhile already stand under the one its card shows.
+    func test_a_tune_in_lists_the_songs_the_live_payloads_recorded() async throws {
         let appState = makeAppState()
         try StubAPIProtocol.serve([eldad(song: "P", startedAgo: 300)])
         await appState.loadStations()
@@ -808,14 +736,13 @@ final class SongClockTests: XCTestCase {
 
         appState.selectStation(station)
 
-        XCTAssertEqual(appState.currentStation?.songTitle, "P")
-        XCTAssertEqual(appState.currentStation?.nowPlaying?.song?.id, 1,
-                       "a like of it names the song")
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+        XCTAssertEqual(recentTitles(appState), ["L", "P"])
     }
 
-    /// Check, round 6: a like of the song a tune-in took from the history
-    /// went out without its id, as a review of the station.
-    func test_a_tune_in_song_from_the_history_keeps_its_api_id() async throws {
+    /// Check, round 6: a like of a song taken from the history went out
+    /// without its id, as a review of the station.
+    func test_a_song_from_the_history_keeps_its_api_id() async throws {
         let appState = makeAppState()
         let station = eldad(song: "L", startedAgo: 60)
         appState.songHistory.seed([
@@ -873,80 +800,53 @@ final class SongClockTests: XCTestCase {
         XCTAssertEqual(Set(slugs), ["a", "b", "c"])
     }
 
-    /// Check, round 7: the first tune-in after launch, to a station whose
-    /// live song began within the minutes its audio is behind, showed the
-    /// station's name, then the song before it once the history came. A
-    /// focused card loads its history first, and the tune-in shows that
-    /// song at once.
-    func test_a_tune_in_after_its_card_had_focus_shows_the_song_at_once() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 60)])
-        try StubAPIProtocol.serveHistory([
-            ["timestamp": stamp(ago: 300), "song": ["id": 41636, "name": "P"]],
-            ["timestamp": stamp(ago: 60), "song": ["id": 1, "name": "L"]],
-        ])
-        await appState.loadStations()
-        let listed = try XCTUnwrap(appState.stations.first)
+    /// The history requests since `count` requests, by station.
+    private func historySlugs(after count: Int) -> [String] {
+        StubAPIProtocol.requestedURLs.dropFirst(count)
+            .filter { $0.path == Self.historyPath }
+            .compactMap { query("station_slug", of: $0) }
+    }
 
-        appState.stationCardFocused(listed)
-        let seeded = await eventually {
-            appState.songHistory.hasCurrentHistory(for: "eldad")
+    /// Review, round 8: with the API out of reach, every tune-in asked
+    /// again for the history of the station beside it. Round 9: one such
+    /// request lost to a network drop left that station without its
+    /// preload for the whole session.
+    func test_a_neighbours_history_out_of_reach_is_asked_again_once_the_api_answers() async throws {
+        let appState = makeAppState()
+        let stations = ["a", "b"].enumerated().map {
+            radio(id: $0.offset + 1, slug: $0.element, song: "S",
+                  startedAgo: 60)
         }
-        appState.selectStation(listed)
-
-        XCTAssertTrue(seeded)
-        XCTAssertEqual(appState.currentStation?.songTitle, "P")
-        XCTAssertFalse(appState.isAwaitingSong)
-    }
-
-    /// Review, round 8: with the history out of reach, every focus of the
-    /// card asked for it again.
-    func test_a_focused_card_whose_history_failed_does_not_ask_again() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 60)])
+        try StubAPIProtocol.serve(stations)
         await appState.loadStations()
-        let listed = try XCTUnwrap(appState.stations.first)
+        for path in [Self.historyPath, "/api/v1/stations"] {
+            StubAPIProtocol.setUnreachable(path)
+        }
         let before = StubAPIProtocol.requestedURLs.count
-        appState.stationCardFocused(listed)
-        let asked = await historyFetched(1, after: before)
+        appState.selectStation(stations[0], browsingOrder: [1, 2])
+        let asked = await historyFetched(2, after: before)
         await letQueuedWorkRun()
+        XCTAssertTrue(asked, "\(historySlugs(after: before))")
 
-        appState.stationCardFocused(listed)
-        appState.stationCardFocused(listed)
+        appState.selectStation(stations[0], browsingOrder: [1, 2])
+        let askedItsOwn = await historyFetched(3, after: before)
         await letQueuedWorkRun()
-
-        XCTAssertTrue(asked)
+        XCTAssertTrue(askedItsOwn)
         XCTAssertEqual(
-            paths(after: before).filter { $0 == Self.historyPath }.count, 1
-        )
-    }
-
-    /// Review, round 9: one history request lost to a network drop left
-    /// the station without its focus preload for the whole session.
-    func test_a_history_out_of_reach_is_asked_again_once_the_api_answers() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 60)])
-        await appState.loadStations()
-        let listed = try XCTUnwrap(appState.stations.first)
-        StubAPIProtocol.setUnreachable(Self.historyPath)
-        let before = StubAPIProtocol.requestedURLs.count
-        appState.stationCardFocused(listed)
-        let asked = await historyFetched(1, after: before)
-        await letQueuedWorkRun()
-        appState.stationCardFocused(listed)
-        await letQueuedWorkRun()
-        XCTAssertTrue(asked)
-        XCTAssertEqual(
-            paths(after: before).filter { $0 == Self.historyPath }.count, 1,
-            "not while it is out of reach"
+            historySlugs(after: before), ["a", "b", "a"],
+            "not the one beside it while it is out of reach"
         )
 
-        StubAPIProtocol.setUnreachable(Self.historyPath, false)
+        for path in [Self.historyPath, "/api/v1/stations"] {
+            StubAPIProtocol.setUnreachable(path, false)
+        }
         await appState.enqueueSync(.periodic)
-        appState.stationCardFocused(listed)
+        appState.selectStation(stations[0], browsingOrder: [1, 2])
 
-        let again = await historyFetched(2, after: before)
-        XCTAssertTrue(again)
+        let again = await eventually {
+            self.historySlugs(after: before).filter { $0 == "b" }.count == 2
+        }
+        XCTAssertTrue(again, "\(historySlugs(after: before))")
     }
 
     /// Check, round 9: in a grid of two, next and previous are the same
@@ -970,26 +870,6 @@ final class SongClockTests: XCTestCase {
             .compactMap { query("station_slug", of: $0) }
         XCTAssertTrue(both, "\(slugs)")
         XCTAssertEqual(slugs, ["a", "b"])
-    }
-
-    /// A tune-in that already knows its song asks for nothing: the live
-    /// song began before the audio's moment, or the station is heard live.
-    func test_a_focused_card_whose_song_is_known_asks_for_nothing() async throws {
-        let appState = makeAppState()
-        try StubAPIProtocol.serve([
-            eldad(song: "P", startedAgo: 600),
-            radio(id: 2, slug: "tv", song: "M", startedAgo: 60,
-                  stationType: "tv"),
-        ])
-        await appState.loadStations()
-        let before = StubAPIProtocol.requestedURLs.count
-
-        appState.stations.forEach(appState.stationCardFocused)
-
-        await letQueuedWorkRun()
-        let history = StubAPIProtocol.requestedURLs.dropFirst(before)
-            .filter { $0.path == Self.historyPath }
-        XCTAssertEqual(history, [])
     }
 
     /// TV and playlist stations show no songs: their histories are not

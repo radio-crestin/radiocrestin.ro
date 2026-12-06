@@ -104,6 +104,16 @@ class FakeRadioServer {
               !r.at.isBefore(since))
           .fold(0, (sum, r) => sum + r.bytesSent);
 
+  /// The paths the app asked the API for about stations (the list, its
+  /// songs, a station's playlist) since [since].
+  List<String> stationApiRequests({required DateTime since}) => [
+        for (final request in requests)
+          if (request.origin == Origin.api &&
+              request.path.contains('station') &&
+              !request.at.isBefore(since))
+            request.path,
+      ];
+
   /// Back to a healthy network and live streams, between tests.
   void reset() {
     conditions.restore();

@@ -44,8 +44,8 @@ targets:
       path: RadioCrestinTV/Info.plist
       properties:
         CFBundleDisplayName: Radio Crestin
-        CFBundleShortVersionString: "1.5.1"
-        CFBundleVersion: "87"
+        CFBundleShortVersionString: "1.6.3"
+        CFBundleVersion: "88"
         # No encryption beyond the system's HTTPS, which is exempt, as the
         # iOS app declares: App Store Connect then skips the export
         # compliance question on every uploaded build.

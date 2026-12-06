@@ -1213,6 +1213,16 @@ class AppAudioHandler extends BaseAudioHandler {
   /// the background→audio handoff). Updated by [onAppLifecycleChanged].
   bool get isForeground => _lifecycleState == AppLifecycleState.resumed;
 
+  /// Whether the listener can see the app's screens. Read from the
+  /// binding, as the TV and desktop shells do not report their lifecycle
+  /// here. No state yet (a launch still starting) counts as on the screen.
+  bool get _isOnScreen {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return lifecycle == null ||
+        lifecycle == AppLifecycleState.resumed ||
+        lifecycle == AppLifecycleState.inactive;
+  }
+
   /// Emits true when playback is in video mode. The UI subscribes to know when
   /// to mount `Video(controller: videoService.controller)`.
   final BehaviorSubject<bool> isVideoMode = BehaviorSubject<bool>.seeded(false);
@@ -3191,6 +3201,14 @@ class AppAudioHandler extends BaseAudioHandler {
       _trace('play: resuming playlist audio item');
       await _playPlayer();
       return;
+    }
+    // No station chosen yet: Android started the app for its player alone
+    // and Android Auto ("start music automatically"), a headset or the
+    // system's media controls asked it to play. Without a station that
+    // reported playing over silence, and the car's own autoplay, seeing it
+    // playing, did nothing. Android expects the last one to play.
+    if (Platform.isAndroid && mediaItem.valueOrNull == null) {
+      return _playLastStation();
     }
     _disconnectTimer?.cancel();
     stationDataService.resumePolling();
@@ -5543,6 +5561,7 @@ class AppAudioHandler extends BaseAudioHandler {
     _hasBeenPlayed = false;
     AnalyticsService.instance.endListening();
     _disconnectTimer?.cancel();
+    _pausePollingIfUnwatched();
     _bufferingStallTimer?.cancel();
     _stopLiveHlsWatchdog();
     _bufferingStartedAt = null;
@@ -5557,6 +5576,46 @@ class AppAudioHandler extends BaseAudioHandler {
     AnalyticsService.instance.setCurrentStream(url: null, type: null, index: null, total: null);
     await player.stop();
     return super.stop();
+  }
+
+  /// Pauses the periodic station sync when a stop leaves nobody to see
+  /// its songs: the app off the screen, no car, no Cast.
+  ///
+  /// After a pause in the background the disconnect timer does this, and
+  /// [stop] cancels that timer: a stop within its 60 s (the paused player
+  /// swiped out of the notification bar) left the app asking the API for
+  /// stations every minute, for as long as Android kept its process. The
+  /// next play or return to the app resumes the sync. Android only: iOS
+  /// suspends a stopped app in the background, timers included.
+  void _pausePollingIfUnwatched() {
+    if (!Platform.isAndroid || _isOnScreen || isCarConnected || isCasting) {
+      return;
+    }
+    stationDataService.pausePolling();
+  }
+
+  /// Android took the player out of its notification bar: the listener
+  /// swiped it away, which only a paused one allows, or 30 minutes passed
+  /// since the pause. Newer Android versions show the player in Quick
+  /// Settings, where a swipe only hides it (seen on Android 16): there
+  /// only the 30 minutes get here.
+  ///
+  /// Stops, as closing the app does, so that the next song does not post
+  /// the notification again. Not while the player is still in use, which a
+  /// stop would end: playing or casting, a video or a playlist item paused
+  /// on the screen, the car showing it, or a call that gives the audio
+  /// back when it ends. The notification then returns with its next update.
+  @override
+  Future<void> onNotificationDeleted() async {
+    final inUse = playbackState.value.playing ||
+        isCasting ||
+        _videoMode ||
+        _playlistMode ||
+        isCarConnected ||
+        _resumeAfterInterruption;
+    _trace('onNotificationDeleted (inUse=$inUse)');
+    if (inUse) return;
+    await stop();
   }
 
   @override
@@ -6018,6 +6077,27 @@ class AppAudioHandler extends BaseAudioHandler {
     await _prefs.setString(LAST_PLAYED_MEDIA_ITEM, station.slug);
   }
 
+  /// Plays the last station, for a play that came before any station was
+  /// chosen. A cold start reads the station list in a moment; nothing plays
+  /// if it doesn't load within 10 s, or if a pick or a pause comes first.
+  Future<void> _playLastStation() async {
+    // A station picked a moment ago loads before it has a media item: the
+    // play asks for it.
+    if (_isConnecting) return;
+    final switchId = _stationSwitchId;
+    if (stationDataService.stations.value.isEmpty) {
+      await stationDataService.stations.stream
+          .firstWhere((stations) => stations.isNotEmpty)
+          .timeout(const Duration(seconds: 10), onTimeout: () => <Station>[]);
+    }
+    if (switchId != _stationSwitchId) return;
+    final station = await getLastPlayedStation();
+    if (station == null) return;
+    _trace('play: no station chosen yet, playing the last one '
+        '(${station.slug})');
+    await playStation(station);
+  }
+
   Future<Station?> getLastPlayedStation() async {
     // A hidden station left the lists, so a launch doesn't start it again.
     final stations = stationDataService.visibleStations;
@@ -6192,17 +6272,12 @@ class AppAudioHandler extends BaseAudioHandler {
     // Rechecks of a lost internet only matter while someone would see or
     // hear the answer: the app on screen, or audio playing or connecting
     // (also on a car screen or a cast device).
-    network.isInternetWanted = () {
-      final lifecycle = WidgetsBinding.instance.lifecycleState;
-      final onScreen = lifecycle == null ||
-          lifecycle == AppLifecycleState.resumed ||
-          lifecycle == AppLifecycleState.inactive;
-      return onScreen ||
-          player.playing ||
-          _isConnecting ||
-          isCasting ||
-          isCarConnected;
-    };
+    network.isInternetWanted = () =>
+        _isOnScreen ||
+        player.playing ||
+        _isConnecting ||
+        isCasting ||
+        isCarConnected;
 
     // Station data poll: update metadata when stations change.
     stationDataService.stations.stream.listen((stations) {

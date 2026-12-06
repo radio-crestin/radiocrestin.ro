@@ -7,6 +7,15 @@ allprojects {
         google()
         mavenCentral()
     }
+    // posthog_flutter 5.30.0 asks for posthog-android [3.51.0,4.0.0], upper
+    // bound included, so a fresh resolve takes 4.0.0 (Nov 2026): a major
+    // version the plugin's Kotlin no longer compiles against (no
+    // PostHogOnFeatureFlags, RRStyle). 3.77.1 is the last 3.x, the one 1.6.2
+    // was built with. Every project, since the plugin compiles on its own
+    // classpath. Drop it when posthog_flutter is upgraded.
+    configurations.configureEach {
+        resolutionStrategy.force 'com.posthog:posthog-android:3.77.1'
+    }
 }
 
 // Fix: Flutter's embedded KGP 1.8.0 pins kotlin-stdlib to 1.8.22 on the compiler classpath.

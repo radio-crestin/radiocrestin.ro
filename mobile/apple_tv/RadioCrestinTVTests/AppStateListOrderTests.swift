@@ -68,6 +68,49 @@ final class AppStateListOrderTests: XCTestCase {
         appState.displayedStations(in: .all).map(\.id)
     }
 
+    // MARK: - Moving a favorite ("Mută")
+
+    /// The row shows the favorites in their new order at once, the save
+    /// keeps it, and a move given up puts them back. The favorites come
+    /// from a save: toggling one would send a PostHog event.
+    func test_moving_a_favorite_reorders_its_row_and_is_saved() async throws {
+        let suite = "AppStateListOrderTests.\(UUID().uuidString)"
+        addTeardownBlock {
+            UserDefaults().removePersistentDomain(forName: suite)
+            StubAPIProtocol.reset()
+        }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(["s1", "s2", "s3"], forKey: "tv.favoriteSlugs")
+        defaults.set(true, forKey: "tv.favoriteOrderKept")
+        let appState = AppState(
+            repository: StubAPIProtocol.repository(),
+            defaults: defaults,
+            catalogCache: StationCatalogCache(fileURL: nil)
+        )
+        let third = station(3, listeners: 1)
+        try await load(
+            [station(1, listeners: 3), station(2, listeners: 2), third],
+            into: appState
+        )
+        func favoriteIds() -> [Int] {
+            appState.displayedStations(in: .favorites).map(\.id)
+        }
+        XCTAssertEqual(favoriteIds(), [1, 2, 3])
+
+        XCTAssertTrue(appState.moveFavorite(third, by: -1))
+        XCTAssertEqual(favoriteIds(), [1, 3, 2])
+        XCTAssertTrue(appState.moveFavoriteFirst(third))
+        XCTAssertEqual(favoriteIds(), [3, 1, 2])
+        XCTAssertFalse(appState.moveFavorite(third, by: -1), "at the start")
+        XCTAssertEqual(
+            defaults.stringArray(forKey: "tv.favoriteSlugs"),
+            ["s3", "s1", "s2"]
+        )
+
+        appState.restoreFavoriteOrder(["s1", "s2", "s3"])
+        XCTAssertEqual(favoriteIds(), [1, 2, 3])
+    }
+
     // MARK: - Stable order (E7)
 
     func test_the_grid_keeps_its_order_when_listener_counts_change() async throws {

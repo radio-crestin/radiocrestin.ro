@@ -18,16 +18,31 @@ enum Theme {
     static let textSecondary = Color.white.opacity(0.70)
     static let textTertiary = Color.white.opacity(0.50)
 
-    // Station card subtitle. White-alpha text takes its contrast from the
-    // `.card` platter behind it, which tvOS lightens on focus, so each
-    // state has its own colour. Ratios measured on the tvOS 27 simulator
-    // (dark scheme) against WCAG AA's 4.5:1 for normal text.
+    /// Small accent text on a dark picture (the home hero's status line):
+    /// #FF5C93. The brand pink itself is too dark for it there, 3.2:1 on
+    /// the #383838 a white logo's backdrop comes to; this one keeps 4.0:1
+    /// (computed), over WCAG AA's 3:1 for bold text of its size.
+    static let primaryBright = Color(red: 1.0, green: 0.36, blue: 0.58)
 
-    /// On the #232323 unfocused platter: renders #919191, 4.99:1.
+    // Second lines: a station's song under its name, a Settings row's
+    // subtitle. White-alpha text takes its contrast from what is behind
+    // it, and a Settings row's `.card` platter lightens on focus, so each
+    // state has its own colour. Ratios against WCAG AA's 4.5:1 for normal
+    // text; the platter ones were measured on the tvOS 27 simulator (dark
+    // scheme), the page ones computed.
+
+    /// On the #232323 unfocused platter: renders #919191, 4.99:1. On the
+    /// page (#0A0A0A), under a station without focus: #858585, 5.3:1.
     static let cardSubtitle = textTertiary
     /// On the #484848 focused platter: renders #C8C8C8, 5.47:1. The
-    /// unfocused colour there renders #A2A2A2, only 3.58:1.
+    /// unfocused colour there renders #A2A2A2, only 3.58:1. On the page,
+    /// under the focused station: #B5B5B5, 9.6:1.
     static let cardSubtitleFocused = textSecondary
+
+    /// A station's name while its card is without focus: dimmer than the
+    /// focused one's white, so the focused station stands out by its
+    /// caption too. On the page: renders #C2C2C2, 11:1.
+    static let cardTitle = Color.white.opacity(0.75)
 
     // Spacing
     enum Spacing {

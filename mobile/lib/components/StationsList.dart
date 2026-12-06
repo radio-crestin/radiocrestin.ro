@@ -458,7 +458,6 @@ class StationsList extends StatelessWidget {
             child: GestureDetector(
               onTap: () async {
                 onStationTap?.call(station);
-                AnalyticsService.instance.capture('button_clicked', {'button_name': 'station_tap', 'station_id': station.id, 'station_slug': station.slug, 'from_favorites': isFavoritesList});
                 await audioHandler.playStation(station, fromFavorites: isFavoritesList);
                 // TV channels and video-first playlists open the full player
                 // straight away so the video is immediately visible; audio/radio

@@ -3,15 +3,13 @@ import SwiftUI
 /// Full-screen Now Playing — large artwork, station + song metadata,
 /// recent song history, and a row of playback controls (play/pause,
 /// like, dislike, favorite, share). Pressing menu/back returns to the
-/// previous tab.
+/// home screen.
 struct NowPlayingView: View {
     let station: Station
     let isFavorite: Bool
     /// Where the listener is on the station's broadcast timeline: where
     /// its song clock puts the audio (`AppState.heardClock`).
     let heardClock: HeardClock
-    /// The station's song is on its way (`AppState.isAwaitingSong`).
-    let isAwaitingSong: Bool
     @ObservedObject var player: AudioPlayer
     @ObservedObject var songHistory: SongHistoryStore
     /// The listener's likes and dislikes, kept per song across launches.
@@ -357,7 +355,7 @@ struct NowPlayingView: View {
                 stationAndSong(
                     title: displaySongTitle,
                     artist: station.songArtist,
-                    namesStation: hasSong || isAwaitingSong
+                    namesStation: hasSong
                 )
                 // Added to the last block rather than laid over it while
                 // the two cross (see `compositingGroup` below): what both
@@ -615,12 +613,9 @@ struct NowPlayingView: View {
 
     private var hasSong: Bool { !station.songTitle.isEmpty }
 
-    /// The song title; without a song the station's name, or nothing while
-    /// the song is on its way, the station named in its line: the song
-    /// then only fades in.
+    /// The song title; without a song, the station's name.
     private var displaySongTitle: String {
-        if hasSong { return station.songTitle }
-        return isAwaitingSong ? "" : station.title
+        hasSong ? station.songTitle : station.title
     }
 
     /// What the song block shows, to fade from one to the next.
@@ -636,82 +631,153 @@ struct NowPlayingView: View {
 
     // MARK: - Controls
 
+    /// The player's buttons, in one line and three groups: playback (the
+    /// station before, play or pause, the station after), then what is
+    /// about the song (like, dislike), then what is about the station
+    /// (favorite, share).
+    ///
+    /// They stood as one cluster at first, the like and the dislike on
+    /// either side of playback and the heart after them: nothing told
+    /// that a thumb rates the song while the heart keeps the station.
+    /// The two groups after playback now say what they are about.
+    ///
+    /// One line still: left and right move through all of them, from
+    /// the play button, which holds focus when the screen opens.
     private var controls: some View {
         // The shown song's like or dislike, as saved for it.
         let rating = songRatings.rating(of: station)
         let liked = rating == .liked
         let disliked = rating == .disliked
-        // Tighter spacing between the controls so the row reads as a
-        // single playback cluster rather than seven isolated buttons.
-        return HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-            labeled("Apreciază") {
-                CircleControl(
-                    icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
-                    tint: liked ? Theme.primary : Theme.textPrimary,
-                    isSelected: liked,
-                    label: "Apreciază",
-                    onFocusChange: controlFocusChanged
-                ) {
-                    songRatings.press(.liked, for: station)
+        let favorite = isFavorite
+            ? "Elimină din favorite"
+            : "Adaugă la favorite"
+        // By their lower edges: the groups with a name over them are
+        // taller, and the buttons stand in one line.
+        return HStack(alignment: .bottom, spacing: Self.groupGap) {
+            controlGroup {
+                labeled("Postul anterior") {
+                    CircleControl(
+                        icon: "backward.fill",
+                        label: "Postul anterior",
+                        onFocusChange: controlFocusChanged,
+                        action: onPrev
+                    )
+                }
+                labeled(playPauseLabel) {
+                    CircleControl(
+                        icon: "play.fill",
+                        isPrimary: true,
+                        systemPause: player.wantsToPlay,
+                        label: playPauseLabel,
+                        onFocusChange: controlFocusChanged
+                    ) {
+                        player.togglePlayPause()
+                    }
+                    .prefersDefaultFocus(true, in: focusScope)
+                    .focused($controlFocus, equals: .play)
+                }
+                labeled("Postul următor") {
+                    CircleControl(
+                        icon: "forward.fill",
+                        label: "Postul următor",
+                        onFocusChange: controlFocusChanged,
+                        action: onNext
+                    )
                 }
             }
-            labeled("Postul anterior") {
-                CircleControl(
-                    icon: "backward.fill",
-                    label: "Postul anterior",
-                    onFocusChange: controlFocusChanged,
-                    action: onPrev
-                )
-            }
-            labeled(playPauseLabel) {
-                CircleControl(
-                    icon: "play.fill",
-                    isPrimary: true,
-                    systemPause: player.wantsToPlay,
-                    label: playPauseLabel,
-                    onFocusChange: controlFocusChanged
-                ) {
-                    player.togglePlayPause()
+            groupDivider
+            controlGroup("Piesă") {
+                labeled("Apreciază") {
+                    CircleControl(
+                        icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                        tint: liked ? Theme.primary : Theme.textPrimary,
+                        isSelected: liked,
+                        label: "Apreciază",
+                        onFocusChange: controlFocusChanged
+                    ) {
+                        songRatings.press(.liked, for: station)
+                    }
                 }
-                .prefersDefaultFocus(true, in: focusScope)
-                .focused($controlFocus, equals: .play)
-            }
-            labeled("Postul următor") {
-                CircleControl(
-                    icon: "forward.fill",
-                    label: "Postul următor",
-                    onFocusChange: controlFocusChanged,
-                    action: onNext
-                )
-            }
-            labeled("Nu îmi place") {
-                CircleControl(
-                    icon: disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
-                    tint: disliked ? Theme.primary : Theme.textPrimary,
-                    isSelected: disliked,
-                    label: "Nu îmi place",
-                    onFocusChange: controlFocusChanged
-                ) {
-                    songRatings.press(.disliked, for: station)
+                labeled("Nu îmi place") {
+                    CircleControl(
+                        icon: disliked
+                            ? "hand.thumbsdown.fill"
+                            : "hand.thumbsdown",
+                        tint: disliked ? Theme.primary : Theme.textPrimary,
+                        isSelected: disliked,
+                        label: "Nu îmi place",
+                        onFocusChange: controlFocusChanged
+                    ) {
+                        songRatings.press(.disliked, for: station)
+                    }
                 }
             }
-            labeled(isFavorite ? "Elimină din favorite" : "Adaugă la favorite") {
-                CircleControl(
-                    icon: isFavorite ? "heart.fill" : "heart",
-                    tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                    label: isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
-                    onFocusChange: controlFocusChanged
-                ) {
-                    onToggleFavorite()
+            groupDivider
+            controlGroup("Post") {
+                labeled(favorite) {
+                    CircleControl(
+                        icon: isFavorite ? "heart.fill" : "heart",
+                        tint: isFavorite ? Theme.primary : Theme.textPrimary,
+                        label: favorite,
+                        onFocusChange: controlFocusChanged
+                    ) {
+                        onToggleFavorite()
+                    }
                 }
-            }
-            if shareURL != nil {
-                labeled("Distribuie") {
-                    shareButton
+                if shareURL != nil {
+                    labeled("Distribuie") {
+                        shareButton
+                    }
                 }
             }
         }
     }
+
+    /// Buttons that belong together, close to one another, under what
+    /// they are about (none for playback, which needs no name).
+    private func controlGroup<Content: View>(
+        _ name: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(spacing: 10) {
+            if let name {
+                Text(name.uppercased())
+                    .font(.system(size: 16, weight: .bold))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.textSecondary)
+                    // The group says it for VoiceOver.
+                    .accessibilityHidden(true)
+            }
+            // Tight, so a group reads as one cluster.
+            HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+                content()
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name ?? "Redare")
+    }
+
+    /// A thin line between two groups, at the height of the buttons'
+    /// middle.
+    private var groupDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.18))
+            .frame(width: 2, height: Self.dividerHeight)
+            .padding(
+                .bottom,
+                Self.labelGap + Self.labelHeight
+                    + (Self.controlSide - Self.dividerHeight) / 2
+            )
+            .accessibilityHidden(true)
+    }
+
+    private static let controlSide: CGFloat = 72
+    /// Between a button and the room for its name, and that room.
+    private static let labelGap: CGFloat = 12
+    private static let labelHeight: CGFloat = 24
+    private static let dividerHeight: CGFloat = 40
+    /// Between a group and the line next to it.
+    private static let groupGap: CGFloat = 22
 
     /// Stacks a `CircleControl` over a fixed-height label slot. The
     /// column's layout width is pinned to the button width so the
@@ -725,7 +791,7 @@ struct NowPlayingView: View {
         _ label: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Self.labelGap) {
             content()
             Text(label)
                 .font(.system(size: 18, weight: .semibold))
@@ -736,9 +802,9 @@ struct NowPlayingView: View {
                 .accessibilityHidden(true)
                 .opacity(focusedAction == label ? 1 : 0)
                 .animation(.easeInOut(duration: 0.18), value: focusedAction)
-                .frame(height: 24, alignment: .top)
+                .frame(height: Self.labelHeight, alignment: .top)
         }
-        .frame(width: 72)
+        .frame(width: Self.controlSide)
     }
 
     /// Shows the label of the control that took focus, and hides it once
@@ -919,92 +985,6 @@ enum SongAge {
         }
         return "acum "
             + RomanianCount.phrase(hours / 24, one: "zi", many: "zile")
-    }
-}
-
-/// Circular focusable control. The play button doubles up as pause when
-/// `systemPause` is true — keeps the focused element stable across state.
-///
-/// We use `.buttonStyle(.plain)` instead of `.card` because the system
-/// card style draws a rounded *rectangle* halo around what is visually a
-/// circle, which looks like a sticker. With `.plain` we own the focus
-/// treatment: scale up + brand-pink glow that follows the circular shape.
-///
-/// `onFocusChange` is fired with the supplied `label` on focus gain and
-/// loss so the parent can render a tooltip-style status line below the
-/// row.
-private struct CircleControl: View {
-    let icon: String
-    var isPrimary: Bool = false
-    var systemPause: Bool = false
-    var tint: Color = Theme.textPrimary
-    /// A toggle that is on (a liked song): VoiceOver says "selected", as
-    /// the filled pink icon shows it. Its name stays what it does.
-    var isSelected: Bool = false
-    /// What the control does, in Romanian: its tooltip and its VoiceOver
-    /// name.
-    var label: String = ""
-    var onFocusChange: ((_ label: String, _ isFocused: Bool) -> Void)? = nil
-    let action: () -> Void
-
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        // We use a focusable view + tap gesture instead of `Button`
-        // because tvOS draws a rounded-rectangle halo around any
-        // `Button`, regardless of `buttonStyle`. By owning the focus
-        // visual ourselves we get a circle that hugs the control
-        // (matches Apple Music's playback chrome).
-        ZStack {
-            Circle()
-                .fill(isPrimary ? Theme.primary : Theme.surfaceVariant)
-                .overlay(
-                    Circle()
-                        .stroke(
-                            Color.white.opacity(isPrimary ? 0.95 : 0.85),
-                            lineWidth: isFocused ? 3 : 0
-                        )
-                )
-            Image(systemName: systemPause ? "pause.fill" : icon)
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(isPrimary ? .white : tint)
-        }
-        .frame(width: 72, height: 72)
-        .scaleEffect(isFocused ? 1.08 : 1.0)
-        .shadow(
-            color: isFocused
-                ? (isPrimary ? Theme.primary.opacity(0.55) : .black.opacity(0.5))
-                : .black.opacity(0.25),
-            radius: isFocused ? 16 : 6,
-            x: 0,
-            y: isFocused ? 8 : 3
-        )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                   value: isFocused)
-        .focusable(true)
-        .focused($isFocused)
-        // Siri-Remote Select fires onTapGesture on tvOS when the view
-        // is focused — same activation contract as a Button.
-        .onTapGesture(perform: action)
-        // A button named like its tooltip for VoiceOver. Not being a
-        // `Button`, it read the symbol inside as an English image
-        // ("Back", "Pause", "Love").
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(.default, action)
-        .onChange(of: isFocused) { _, focused in
-            onFocusChange?(label, focused)
-        }
-        // Play/pause and favorite swap their `label` string mid-focus
-        // (Redă ↔ Pauză, Adaugă ↔ Elimină). Without this, the parent's
-        // `focusedAction` stays pinned to the *old* label and the
-        // tooltip below the button vanishes after the first state
-        // flip. Re-publish on every label change while focused so the
-        // descriptor follows the current action.
-        .onChange(of: label) { _, newLabel in
-            if isFocused { onFocusChange?(newLabel, true) }
-        }
     }
 }
 
