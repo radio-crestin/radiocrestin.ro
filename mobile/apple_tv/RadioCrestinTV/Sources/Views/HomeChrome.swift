@@ -566,22 +566,21 @@ private struct RecentSongsSheet: View {
     var body: some View {
         let entries = entries
         let isLoadingMore = songHistory.isLoadingOlder(for: station.slug)
-        RecentSongsList(
-            entries: entries,
-            heardNow: heardNow,
-            onOpen: { songOnYouTube = $0 },
-            visibleRows: 8.5,
-            isLoadingMore: isLoadingMore,
-            onNearEnd: onNearEnd
-        )
-        .frame(width: 900)
-        .overlay {
+        Group {
             if entries.isEmpty && !isLoadingMore {
-                Text("Încă nu știm ce s-a cântat înainte.")
-                    .font(.system(size: 26))
-                    .foregroundStyle(Theme.textSecondary)
+                noSongs
+            } else {
+                RecentSongsList(
+                    entries: entries,
+                    heardNow: heardNow,
+                    onOpen: { songOnYouTube = $0 },
+                    visibleRows: 8.5,
+                    isLoadingMore: isLoadingMore,
+                    onNearEnd: onNearEnd
+                )
             }
         }
+        .frame(width: 900, alignment: .leading)
         .onAppear {
             onAppear()
             loadOlderWhileEmpty()
@@ -592,6 +591,21 @@ private struct RecentSongsSheet: View {
             YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil },
                                fillsScreen: false)
         }
+    }
+
+    /// Under the list's heading, where its rows would start.
+    private var noSongs: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            Text("Melodii recente")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Text("Nu sunt date disponibile")
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.textPrimary)
+        }
+        // Something to hold the focus, so Back closes the sheet.
+        .focusable()
     }
 
     /// With no song in the last hour, the older hours are looked through
