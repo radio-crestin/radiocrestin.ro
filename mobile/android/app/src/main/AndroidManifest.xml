@@ -17,6 +17,13 @@
     <!-- Android TV: Touch screen not required for TV (D-pad only) -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Android TV: a recent song's YouTube search opens in the YouTube app,
+         named because the TV's default https handler is a blank stub. -->
+    <queries>
+        <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.google.android.youtube" />
+    </queries>
+
     <application
         android:label="Radio Crestin"
         android:allowBackup="true"

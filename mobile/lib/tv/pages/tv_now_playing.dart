@@ -18,6 +18,7 @@ import '../tv_shell.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_auto_advance.dart';
 import '../widgets/tv_video_surface.dart';
+import '../widgets/tv_youtube_search_sheet.dart';
 
 /// TV-only now-playing page.
 /// Back (top-left) and favorite (top-right) span full width.
@@ -798,9 +799,18 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
   }
 }
 
+/// A recent song. A press opens its YouTube search; it shares the
+/// controls' region, so Up from the buttons reaches it and Up from the
+/// first song reaches the top bar, with or without songs listed.
 class _SongTile extends StatelessWidget {
   final TvSongEntry entry;
   const _SongTile({required this.entry});
+
+  void _openYoutubeSearch(BuildContext context) => showTvYoutubeSearch(
+        context,
+        title: entry.title,
+        artist: entry.artist,
+      );
 
   String get _timeAgo {
     final diff = DateTime.now().difference(entry.timestamp);
@@ -815,8 +825,26 @@ class _SongTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: TvSpacing.sm),
+    return DpadFocusable(
+      region: 'np-controls',
+      onSelect: () => _openYoutubeSearch(context),
+      builder: (context, focused, child) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.only(bottom: TvSpacing.xs),
+        padding: const EdgeInsets.symmetric(
+            horizontal: TvSpacing.sm, vertical: TvSpacing.xs),
+        decoration: BoxDecoration(
+          color: focused
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(TvSpacing.radiusSm),
+          border: Border.all(
+            color: focused ? TvColors.primary : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: child,
+      ),
       child: Row(
         children: [
           const Icon(Icons.music_note_rounded,
@@ -846,6 +874,9 @@ class _SongTile extends StatelessWidget {
           ),
           const SizedBox(width: TvSpacing.md),
           Text(_timeAgo, style: TvTypography.caption.copyWith(fontSize: 12)),
+          const SizedBox(width: TvSpacing.sm),
+          const Icon(Icons.smart_display_rounded,
+              size: 16, color: TvColors.textTertiary),
         ],
       ),
     );
