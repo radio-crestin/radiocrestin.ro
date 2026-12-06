@@ -1,0 +1,333 @@
+import SwiftUI
+
+/// The idle screen, shown when the remote rests: the background picture
+/// full screen, the clock in the top right corner, and what plays in the
+/// bottom left one. The player shows it after its idle delay, the home
+/// screen as its screensaver; any press brings the screen back.
+struct AmbientView: View {
+    let station: Station
+    @ObservedObject var player: AudioPlayer
+    @ObservedObject var gallery: BackgroundGallery
+
+    var body: some View {
+        ZStack {
+            Theme.background
+            BackgroundPicture(gallery: gallery, fallback: station)
+            legibilityShade
+            VStack(alignment: .leading) {
+                HStack(alignment: .top) {
+                    Spacer()
+                    AmbientClock()
+                }
+                Spacer()
+                HStack(alignment: .bottom) {
+                    AmbientNowPlaying(station: station, player: player)
+                    Spacer(minLength: Theme.Spacing.xxl)
+                    PictureCredit(picture: gallery.current)
+                }
+            }
+            .padding(.horizontal, 80)
+            .padding(.vertical, 60)
+        }
+        .ignoresSafeArea()
+        // The app's own screensaver: the system's would cover it.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Darkens only the corners that carry text, so the picture shows.
+    private var legibilityShade: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.clear, .clear, .black.opacity(0.75)],
+                startPoint: .top, endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [.black.opacity(0.55), .clear],
+                center: .topTrailing, startRadius: 0, endRadius: 700
+            )
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The background picture, fading slowly into the next; the station's
+/// blurred artwork until the list of pictures loads.
+struct BackgroundPicture: View {
+    @ObservedObject var gallery: BackgroundGallery
+    let fallback: Station
+
+    @Environment(\.displayScale) private var displayScale
+
+    /// Wide enough for a 1080p screen; a 4K picture would push the station
+    /// logos out of the shared image cache (64 MB).
+    private static let pixels: CGFloat = 1920
+
+    var body: some View {
+        if let picture = gallery.current,
+           let url = BackgroundGallery.url(of: picture, pixels: Self.pixels) {
+            ArtworkImage(urls: [url], fade: .easeInOut(duration: 1.6))
+        } else {
+            ArtworkImage(urls: StationArtwork.urls(
+                for: fallback, width: 460, scale: displayScale
+            ))
+            .blur(radius: 60, opaque: true)
+            .overlay(Color.black.opacity(0.5))
+        }
+    }
+}
+
+/// The time, large, and the day under it.
+private struct AmbientClock: View {
+    private static let time: DateFormatter = formatter("HH:mm")
+    private static let day: DateFormatter = formatter("EEEE, d MMMM")
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(Self.time.string(from: context.date))
+                    .font(.system(size: 88, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Text(Self.day.string(from: context.date).capitalizedFirst)
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .shadow(color: .black.opacity(0.4), radius: 12)
+        }
+    }
+
+    private static func formatter(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ro_RO")
+        formatter.dateFormat = format
+        return formatter
+    }
+}
+
+/// What plays: its picture, the song (or the playlist's item), the artist
+/// and the station. A station without a song names itself once, larger,
+/// beside its picture.
+private struct AmbientNowPlaying: View {
+    let station: Station
+    @ObservedObject var player: AudioPlayer
+
+    private static let side: CGFloat = 150
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.lg) {
+            artwork
+                .frame(width: Self.side, height: Self.side)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
+            Group {
+                if namesOnlyTheStation {
+                    stationAlone
+                } else {
+                    songAndStation
+                }
+            }
+            .shadow(color: .black.opacity(0.4), radius: 10)
+            .id(title + artist)
+            .transition(.opacity)
+        }
+        .frame(maxWidth: 1100, alignment: .leading)
+        .animation(.easeInOut(duration: 0.4), value: title + artist)
+        .animation(.easeInOut(duration: 0.3), value: player.wantsToPlay)
+    }
+
+    private var songAndStation: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: Theme.Spacing.sm) {
+                playbackSign(height: 20)
+                Text(station.title.uppercased())
+                    .font(.system(size: 20, weight: .bold))
+                    .tracking(2)
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+            Text(title)
+                .font(.system(size: 44, weight: .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+            if !artist.isEmpty {
+                Text(artist)
+                    .font(.system(size: 28))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    /// The station's name alone, centred on its picture.
+    private var stationAlone: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            playbackSign(height: 30)
+            Text(station.title)
+                .font(.system(size: 56, weight: .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+    }
+
+    @ViewBuilder
+    private func playbackSign(height: CGFloat) -> some View {
+        if player.wantsToPlay {
+            PlayingBars(isPlaying: player.isPlaying, height: height,
+                        color: .white)
+        } else {
+            PausedBadge(size: height * 0.85)
+        }
+    }
+
+    /// No song, or a "song" that is the station's own name.
+    private var namesOnlyTheStation: Bool {
+        artist.isEmpty && title.caseInsensitiveCompare(station.title) == .orderedSame
+    }
+
+    private var title: String {
+        if station.kind == .playlist, let item = player.currentPlaylistItem {
+            return item.title
+        }
+        return station.songTitle.isEmpty ? station.title : station.songTitle
+    }
+
+    private var artist: String {
+        station.kind == .playlist ? "" : station.songArtist
+    }
+
+    @ViewBuilder
+    private var artwork: some View {
+        if station.kind == .playlist,
+           let thumb = player.currentPlaylistItem?.thumbnailUrl,
+           let url = URL(string: thumb) {
+            ArtworkImage(urls: [url])
+                .background(Theme.surfaceVariant)
+        } else {
+            StationArtwork(
+                station: station,
+                cornerRadius: 18,
+                targetSize: CGSize(width: Self.side, height: Self.side)
+            )
+        }
+    }
+}
+
+/// The photographer's name, as the Unsplash License asks politely.
+private struct PictureCredit: View {
+    let picture: BackgroundGallery.Picture?
+
+    var body: some View {
+        if let name = picture?.photographer, !name.isEmpty {
+            Text("Foto: \(name) · Unsplash")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+                .shadow(color: .black.opacity(0.5), radius: 6)
+                .id(name)
+                .transition(.opacity)
+        }
+    }
+}
+
+/// Shows `content` once the remote has rested `delay` seconds and
+/// `condition` holds, until the next press or swipe, which only wakes the
+/// screen (see `ActivityMonitor.swallowsNextInput`).
+struct IdleOverlay<Content: View>: View {
+    let delay: TimeInterval
+    var isEnabled: Bool
+    /// Checked when the delay is up, then every 15 s: the screensaver
+    /// waits for something to play.
+    var condition: () -> Bool
+    /// The press or swipe that ended it, instead of only hiding it: the
+    /// home screen's screensaver opens the player.
+    var onWake: (() -> Void)?
+    @ViewBuilder let content: () -> Content
+
+    @ObservedObject private var activity = ActivityMonitor.shared
+    @State private var isShowing: Bool
+
+    /// - Parameter startsShowing: shown at once, then faded out: the
+    ///   player opened from the screensaver goes on from the same picture
+    ///   and brings its controls in.
+    init(
+        delay: TimeInterval,
+        isEnabled: Bool = true,
+        startsShowing: Bool = false,
+        condition: @escaping () -> Bool = { true },
+        onWake: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.delay = delay
+        self.isEnabled = isEnabled
+        self.condition = condition
+        self.onWake = onWake
+        self.content = content
+        _isShowing = State(initialValue: startsShowing)
+    }
+
+    private struct Wait: Equatable {
+        let since: Date
+        let delay: TimeInterval
+        let isEnabled: Bool
+    }
+
+    var body: some View {
+        ZStack {
+            if isShowing {
+                content().transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.8), value: isShowing)
+        .task(id: Wait(since: activity.lastActivity, delay: delay,
+                       isEnabled: isEnabled)) {
+            await waitThenShow()
+        }
+        .onChange(of: activity.lastActivity) { _, _ in
+            guard isShowing else { return }
+            isShowing = false
+            onWake?()
+        }
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled { hide() }
+        }
+        .onAppear(perform: fadeOutIfShown)
+        .onDisappear(perform: hide)
+    }
+
+    /// Opened showing: the controls fade in once the screen is on.
+    private func fadeOutIfShown() {
+        guard isShowing else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            isShowing = false
+        }
+    }
+
+    private func waitThenShow() async {
+        guard isEnabled, delay > 0 else { return }
+        let left = activity.lastActivity.addingTimeInterval(delay)
+            .timeIntervalSinceNow
+        try? await Task.sleep(for: .seconds(max(0, left)))
+        while !Task.isCancelled {
+            if condition() {
+                activity.swallowsNextInput = true
+                isShowing = true
+                return
+            }
+            try? await Task.sleep(for: .seconds(15))
+        }
+    }
+
+    private func hide() {
+        if isShowing { activity.swallowsNextInput = false }
+        isShowing = false
+    }
+}
+
+private extension String {
+    /// "sâmbătă, 6 decembrie" → "Sâmbătă, 6 decembrie".
+    var capitalizedFirst: String {
+        prefix(1).uppercased() + dropFirst()
+    }
+}

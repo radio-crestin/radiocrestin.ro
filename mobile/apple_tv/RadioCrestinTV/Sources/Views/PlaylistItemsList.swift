@@ -1,0 +1,259 @@
+import SwiftUI
+
+/// A playlist station's items, listed under its player's controls. Up and
+/// down move between them, a press plays one at once, and left or right
+/// moves to the station before or after, another playlist included.
+///
+/// The YouTube-only playlist lists its clips the same way; there a press
+/// opens one in the YouTube app.
+struct PlaylistItemsList: View {
+    var heading = "Listă de redare"
+    let stationId: Int
+    let items: [PlaylistItem]
+    /// The item that plays; -1 for none.
+    let currentIndex: Int
+    let isPlaying: Bool
+    /// Rows shown at once; the list scrolls past them. A half row peeks
+    /// under the last one, so the list shows it goes on.
+    var visibleRows: CGFloat = 4.5
+    let onPlay: (Int) -> Void
+    let onPrevStation: () -> Void
+    let onNextStation: () -> Void
+    /// Any move of the focus in the list: keeps the video overlay up.
+    var onFocusMove: () -> Void = {}
+    /// The item the focus moved to (not called when it leaves the list).
+    var onFocusItem: (PlaylistItem) -> Void = { _ in }
+    /// Set when left or right in the list moved to another station: the
+    /// next station's list, here or in another layout, takes the focus
+    /// on its current item, so the next press moves on again.
+    var carriesFocus: Binding<Bool> = .constant(false)
+
+    @FocusState private var focusedItem: Int?
+
+    static let rowHeight: CGFloat = 76
+    private static let rowSpacing: CGFloat = 8
+    /// Room around the rows for the focused one's lift, which a scroll
+    /// view would cut off.
+    private static let focusRoom: CGFloat = 18
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text(heading)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: Self.rowSpacing) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) {
+                            index, item in
+                            row(item, at: index)
+                        }
+                    }
+                    .padding(Self.focusRoom)
+                }
+                .frame(height: listHeight)
+                .onAppear { proxy.scrollTo(currentId, anchor: .center) }
+                .onChange(of: currentIndex) { _, _ in
+                    // The focused row stays in view: only a list the
+                    // listener is not in follows the item that plays.
+                    guard focusedItem == nil else { return }
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        proxy.scrollTo(currentId, anchor: .center)
+                    }
+                }
+            }
+            // Down from the controls lands on the item that plays, not on
+            // whichever row lies under the focused button.
+            .focusSection()
+            .defaultFocus($focusedItem, currentId, priority: .userInitiated)
+            // The rows line up with the column; their room hangs outside.
+            .padding(.horizontal, -Self.focusRoom)
+        }
+        .onChange(of: focusedItem) { _, id in
+            onFocusMove()
+            if let item = items.first(where: { $0.id == id }) {
+                onFocusItem(item)
+            }
+        }
+        .onChange(of: stationId) { _, _ in takeCarriedFocus() }
+        .onAppear(perform: takeCarriedFocus)
+    }
+
+    private var currentId: Int? {
+        items.indices.contains(currentIndex) ? items[currentIndex].id : nil
+    }
+
+    private var listHeight: CGFloat {
+        let rows = min(CGFloat(items.count), visibleRows)
+        return rows * (Self.rowHeight + Self.rowSpacing) - Self.rowSpacing
+            + 2 * Self.focusRoom
+    }
+
+    private func row(_ item: PlaylistItem, at index: Int) -> some View {
+        let isCurrent = index == currentIndex
+        return PlaylistItemRow(
+            item: item,
+            position: index + 1,
+            isCurrent: isCurrent,
+            isPlaying: isPlaying,
+            isFocused: focusedItem == item.id
+        )
+        .focusable()
+        .focused($focusedItem, equals: item.id)
+        // Select on the Siri Remote fires the tap of the focused view.
+        .onTapGesture { onPlay(index) }
+        .onMoveCommand(perform: switchStation)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.title)
+        .accessibilityValue(isCurrent ? "Se redă acum" : item.kindAndLength)
+        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default) { onPlay(index) }
+        .id(item.id)
+    }
+
+    private func switchStation(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .left:
+            carriesFocus.wrappedValue = true
+            onPrevStation()
+        case .right:
+            carriesFocus.wrappedValue = true
+            onNextStation()
+        default: break
+        }
+    }
+
+    private func takeCarriedFocus() {
+        guard carriesFocus.wrappedValue else { return }
+        Task { @MainActor in
+            // The new rows must be on screen before one can take focus,
+            // and this comes after the layouts seat it on play/pause
+            // (40-50 ms), so the list keeps it.
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            focusedItem = currentId ?? items.first?.id
+            carriesFocus.wrappedValue = false
+        }
+    }
+}
+
+/// One item: its place or the playing mark, its picture, its title, and
+/// whether it is a video or audio and how long.
+private struct PlaylistItemRow: View {
+    let item: PlaylistItem
+    let position: Int
+    let isCurrent: Bool
+    let isPlaying: Bool
+    let isFocused: Bool
+
+    @Environment(\.displayScale) private var displayScale
+
+    private static let thumbnailSide: CGFloat = 56
+    private static let cornerRadius: CGFloat = 14
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            marker
+                .frame(width: 36)
+            thumbnail
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                Text(item.kindAndLength)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .frame(height: PlaylistItemsList.rowHeight)
+        .background(
+            RoundedRectangle(cornerRadius: Self.cornerRadius).fill(background)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Self.cornerRadius)
+                .stroke(Color.white.opacity(0.85), lineWidth: isFocused ? 3 : 0)
+        )
+        .scaleEffect(isFocused ? 1.035 : 1)
+        .shadow(
+            color: .black.opacity(isFocused ? 0.5 : 0),
+            radius: 14, x: 0, y: 6
+        )
+        .animation(.spring(response: 0.28, dampingFraction: 0.72),
+                   value: isFocused)
+        .animation(.easeInOut(duration: 0.25), value: isCurrent)
+    }
+
+    private var background: Color {
+        if isFocused { return Color.white.opacity(0.2) }
+        if isCurrent { return Theme.primary.opacity(0.22) }
+        return Color.white.opacity(0.06)
+    }
+
+    /// The item that plays shows moving bars (or a pause while paused) in
+    /// place of its number.
+    @ViewBuilder
+    private var marker: some View {
+        if isCurrent && isPlaying {
+            PlayingBars(isPlaying: true, height: 22)
+        } else if isCurrent {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Theme.primaryBright)
+        } else {
+            Text("\(position)")
+                .font(.system(size: 22, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textTertiary)
+        }
+    }
+
+    private var thumbnail: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Theme.surfaceVariant)
+            Image(systemName: item.symbolName)
+                .font(.system(size: 22))
+                .foregroundStyle(Theme.textTertiary)
+        }
+        .overlay {
+            if let url = item.thumbnailUrl.flatMap(URL.init(string:)) {
+                ArtworkImage(urls: [
+                    ArtworkURL.sized(
+                        url, pixels: Self.thumbnailSide * displayScale
+                    ),
+                ])
+            }
+        }
+        .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+extension PlaylistItem {
+    /// "Video · 0:52", "Audio · 6:12", or the kind alone while the
+    /// length is unknown.
+    var kindAndLength: String {
+        guard let seconds = durationSeconds, seconds > 0 else { return kindName }
+        return "\(kindName) · \(PlaybackTime.format(Double(seconds)))"
+    }
+
+    private var kindName: String {
+        switch type.lowercased() {
+        case "video": "Video"
+        case "audio": "Audio"
+        case "youtube": "Se deschide în YouTube"
+        case "youtube_playlist": "Playlist · se deschide în YouTube"
+        default: "Clip"
+        }
+    }
+
+    /// Its placeholder picture's symbol, until or unless it has one.
+    var symbolName: String {
+        if isYouTube { return "play.rectangle.fill" }
+        return isVideo ? "film" : "music.note"
+    }
+}

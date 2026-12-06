@@ -1,0 +1,91 @@
+import UIKit
+
+/// Opens a playlist's YouTube item in the official YouTube app, which
+/// plays it there: tvOS cannot embed YouTube in this app.
+///
+/// YouTube documents no tvOS link format, and the one its app accepts has
+/// changed over the years, so the app tries the known forms in turn:
+/// `youtube://www.youtube.com/watch?v=<id>` (reported to open the video on
+/// a real Apple TV, where `https://` YouTube links are refused), then
+/// `youtube://watch/<id>`. Check both on a real Apple TV after a YouTube
+/// update: the simulator has no YouTube app.
+enum YouTubeLink {
+    /// The app links to try for `item`, the likeliest first; none for an
+    /// item that is no YouTube video or playlist.
+    static func appURLs(for item: PlaylistItem) -> [URL] {
+        let candidates: [String]
+        switch item.type.lowercased() {
+        case "youtube":
+            guard let id = videoId(in: item.url) else { return [] }
+            candidates = [
+                "youtube://www.youtube.com/watch?v=\(id)",
+                "youtube://watch/\(id)",
+            ]
+        case "youtube_playlist":
+            guard let id = playlistId(in: item.url) else { return [] }
+            candidates = ["youtube://www.youtube.com/playlist?list=\(id)"]
+        default:
+            return []
+        }
+        return candidates.compactMap(URL.init(string:))
+    }
+
+    /// Opens `item` in the YouTube app. False when no link opened it: the
+    /// app is not installed, or it took none of the forms.
+    @MainActor
+    static func open(_ item: PlaylistItem) async -> Bool {
+        for url in appURLs(for: item) {
+            if await UIApplication.shared.open(url) { return true }
+        }
+        return false
+    }
+
+    /// The video id of a `watch?v=`, `youtu.be/`, `/live/`, `/shorts/` or
+    /// `/embed/` link.
+    static func videoId(in link: String) -> String? {
+        guard let components = URLComponents(string: link),
+              let host = components.host?.lowercased()
+        else { return nil }
+        let path = components.path.split(separator: "/").map(String.init)
+        if host.hasSuffix("youtu.be") { return validId(path.first) }
+        guard host.hasSuffix("youtube.com") else { return nil }
+        if path.first == "watch" {
+            return validId(queryValue("v", in: components))
+        }
+        if path.count >= 2, ["live", "shorts", "embed"].contains(path[0]) {
+            return validId(path[1])
+        }
+        return nil
+    }
+
+    /// The `list=` id of a YouTube playlist link.
+    static func playlistId(in link: String) -> String? {
+        guard let components = URLComponents(string: link),
+              components.host?.lowercased().hasSuffix("youtube.com") == true
+        else { return nil }
+        return validId(queryValue("list", in: components))
+    }
+
+    private static func queryValue(
+        _ name: String,
+        in components: URLComponents
+    ) -> String? {
+        components.queryItems?.first { $0.name == name }?.value
+    }
+
+    /// YouTube ids are letters, digits, `-` and `_`: anything else would
+    /// change the meaning of the link it goes into.
+    private static func validId(_ id: String?) -> String? {
+        guard let id, !id.isEmpty,
+              id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber
+                  || $0 == "-" || $0 == "_") })
+        else { return nil }
+        return id
+    }
+}
+
+extension PlaylistItem {
+    var isYouTube: Bool {
+        ["youtube", "youtube_playlist"].contains(type.lowercased())
+    }
+}

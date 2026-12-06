@@ -29,10 +29,11 @@ CC1AD845
 This is the correct App ID to paste into CaCTool's **Receiver App ID**
 field. No Cast SDK Developer Console registration is required.
 
-> If you ever bring back the custom receiver at `cast.radiocrestin.ro`
-> (source in `cast_receiver/`), register it in the Cast SDK Console, put
-> the target Cast device in developer mode, and substitute its assigned
-> App ID here.
+> The custom receiver at `cast.radiocrestin.ro` (source in `cast_receiver/index.html`) shows the
+> Apple TV's resting screen: background pictures from `/api/v1/background-images/` (night ones after
+> dusk), the clock, and the station with its song. To use it, register it in the Cast SDK Developer
+> Console (receiver URL `https://cast.radiocrestin.ro/`), put the test Cast device in developer mode,
+> set the App ID it gets in `CastService._customReceiverAppId`, and use that App ID here.
 
 ## Launch Flow
 

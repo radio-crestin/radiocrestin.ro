@@ -3,13 +3,15 @@ import SwiftUI
 /// What takes focus at the top of the home screen: the buttons of the
 /// station the hero shows, the one that plays (the station before it,
 /// play or pause, the station after it, favorite, the full player), and
-/// Settings at the end of their line.
+/// Settings in the top right corner, on the line of the brand.
 ///
-/// Settings stood in the screen's top right corner at first, over the
-/// buttons: up from any of them went to it. Up from a card lands on the
-/// play button, and a swipe that went on a little landed on Settings
-/// instead: the buttons were hard to stop on. In one line, left and
-/// right move among them all, and nothing lies over them.
+/// Settings stood in that corner at first, within the focus's reach: up
+/// from any button went to it, and a swipe up from a card that went on a
+/// little landed on it instead of the play button. Then it stood at the
+/// end of the buttons' line. Now it is back in the corner, out of the
+/// focus's reach except from the last button: right from the full
+/// player's button reaches it, and left or down from it comes back there.
+/// Up never lands on it.
 ///
 /// The buttons are Now Playing's round ones, without words: the name of
 /// the one in focus shows under it, as there.
@@ -68,7 +70,7 @@ struct HomeChrome: View {
                     .padding(.leading, HomeLayout.heroTextLeading)
                     .padding(.top, HomeLayout.heroControlsTop)
             }
-            settings
+            settings(hasButtons: hero != nil)
             bridge
         }
         .frame(
@@ -105,14 +107,31 @@ struct HomeChrome: View {
 
     // MARK: - Settings
 
-    /// At the right end of the buttons' line: right from the last of
-    /// them reaches it, across the room between.
-    private var settings: some View {
-        named("Setări") {
-            control(.settings, "gearshape", "Setări", action: onOpenSettings)
+    /// In the top right corner, on the brand's line. Within the focus's
+    /// reach only next to the last button (or without a hero, from the
+    /// cards), so up from the buttons never lands on it.
+    private func settings(hasButtons: Bool) -> some View {
+        let reachable = !hasButtons
+            || focused == .player || focused == .settings
+        return named("Setări") {
+            CircleControl(
+                icon: "gearshape",
+                label: "Setări",
+                isFocusable: takesFocus && reachable,
+                restsOnShadow: false,
+                onFocusChange: nameFocusChanged,
+                action: onOpenSettings
+            )
+            .focused($focused, equals: .settings)
+            .onMoveCommand { direction in
+                // Back to the buttons, which stand down and to the left.
+                if hasButtons, direction == .left || direction == .down {
+                    focused = .player
+                }
+            }
         }
         .padding(.trailing, HomeLayout.margin)
-        .padding(.top, HomeLayout.heroControlsTop)
+        .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
     }
 
@@ -183,6 +202,11 @@ struct HomeChrome: View {
                 ) {
                     onCommand(.openPlayer(station))
                 }
+                // Right from the last button: Settings, up in the corner,
+                // which no other move reaches.
+                .onMoveCommand { direction in
+                    if direction == .right { focused = .settings }
+                }
             }
         }
     }
@@ -245,7 +269,8 @@ struct HomeChrome: View {
         Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: HomeLayout.bridgeHeight)
-            .focusable(takesFocus)
+            // Not from Settings: down from it goes back to the buttons.
+            .focusable(takesFocus && focused != .settings)
             .focused($focused, equals: .bridge)
             .padding(.top, HomeLayout.bridgeTop)
             // Not a stop for VoiceOver: the buttons and the cards are.

@@ -58,7 +58,9 @@ struct CircleControl: View {
                 .foregroundStyle(isPrimary ? .white : tint)
         }
         .frame(width: 72, height: 72)
-        .scaleEffect(isFocused ? 1.08 : 1.0)
+        // A little larger in focus. A scale, not a size: nothing around
+        // the button moves.
+        .scaleEffect(isFocused ? 1.12 : 1.0)
         .shadow(
             color: isFocused
                 ? (isPrimary

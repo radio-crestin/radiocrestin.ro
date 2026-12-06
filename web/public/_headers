@@ -41,3 +41,7 @@
 
 /robots.txt
   Content-Type: text/plain; charset=utf-8
+
+# Universal links (iOS): Apple reads this file without an extension and wants JSON.
+/.well-known/apple-app-site-association
+  Content-Type: application/json

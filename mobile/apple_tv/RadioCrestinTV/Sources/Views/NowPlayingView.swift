@@ -14,6 +14,13 @@ struct NowPlayingView: View {
     @ObservedObject var songHistory: SongHistoryStore
     /// The listener's likes and dislikes, kept per song across launches.
     @ObservedObject var songRatings: SongRatings
+    /// When the screen rests into its idle mode (see `AmbientView`).
+    @ObservedObject var ambient: AmbientSettings
+    /// The background pictures behind the player and its idle mode.
+    let gallery: BackgroundGallery
+    /// Opened from the home screen's screensaver: the idle screen shows
+    /// first and the controls fade in over the same picture.
+    var opensResting = false
 
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
@@ -21,6 +28,13 @@ struct NowPlayingView: View {
     let onNext: () -> Void
 
     @State private var isSharing = false
+    @State private var youTubeStatus: YouTubeOpenStatus?
+    /// Left or right in a playlist's list moved to another station; its
+    /// list takes the focus (see `PlaylistItemsList.carriesFocus`).
+    @State private var listCarriesFocus = false
+    /// The YouTube clip the QR code opens on the phone: the one focused
+    /// last, else the first.
+    @State private var phoneClip: PlaylistItem?
     @State private var focusedAction: String?
 
     /// Focus scope used to mark the play/pause button as the preferred
@@ -56,7 +70,8 @@ struct NowPlayingView: View {
                 // A live sync removed every playable item mid-session.
                 unavailableLayout(
                     icon: "rectangle.on.rectangle.slash",
-                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu."
+                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu.",
+                    phoneURL: nil
                 )
             } else if station.hasOnlyUnplayableItems
                         && player.currentPlaylistItem == nil {
@@ -67,7 +82,9 @@ struct NowPlayingView: View {
                 // and playback starts.)
                 unavailableLayout(
                     icon: "play.rectangle.on.rectangle",
-                    message: "Acest playlist conține doar elemente care nu pot fi redate pe TV (de exemplu clipuri YouTube). Deschide aplicația Radio Creștin pe telefon pentru a le urmări."
+                    message: "Clipurile YouTube nu pot fi redate aici. Alege unul ca să-l deschizi în aplicația YouTube, sau scanează codul cu telefonul.",
+                    phoneURL: shareURL,
+                    youTubeItems: youTubeItems
                 )
             } else if player.isVideoContent {
                 // TV station or a playlist video item — full-bleed video
@@ -75,6 +92,7 @@ struct NowPlayingView: View {
                 VideoNowPlaying(
                     station: station,
                     player: player,
+                    listCarriesFocus: $listCarriesFocus,
                     isFavorite: isFavorite,
                     onBack: onBack,
                     onToggleFavorite: onToggleFavorite,
@@ -105,6 +123,8 @@ struct NowPlayingView: View {
             // restart (or stop) the poller to match the new kind.
             player.stopPlaylistSync()
             startPlaylistSyncIfNeeded()
+            // A radio has no list to take the focus carried to it.
+            if station.kind != .playlist { listCarriesFocus = false }
         }
     }
 
@@ -172,6 +192,14 @@ struct NowPlayingView: View {
                 )
                 .transition(.opacity)
             }
+
+            IdleOverlay(
+                delay: ambient.playerIdleDelay,
+                isEnabled: !isSharing,
+                startsShowing: opensResting
+            ) {
+                AmbientView(station: station, player: player, gallery: gallery)
+            }
         }
         // Default focus is owned by the play/pause button rather than the
         // back button — the user wants pause/resume to be the canonical
@@ -192,31 +220,152 @@ struct NowPlayingView: View {
 
     // MARK: - Unavailable fallback (YouTube-only / emptied playlist)
 
+    /// Why nothing plays, beside a code that opens the station on the
+    /// phone (`phoneURL`), where YouTube plays. Left and right still move
+    /// to the station before or after, so a run through the playlists
+    /// does not stop here.
     private func unavailableLayout(
         icon: String,
-        message: String
+        message: String,
+        phoneURL: URL?,
+        youTubeItems: [PlaylistItem] = []
     ) -> some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            VStack(spacing: Theme.Spacing.lg) {
-                Image(systemName: icon)
-                    .font(.system(size: 90))
-                    .foregroundStyle(Theme.textTertiary)
-                Text(station.title)
-                    .font(.system(size: 34, weight: .bold))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(message)
-                    .font(.system(size: 24))
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 900)
-                    .lineSpacing(6)
-                Button("Înapoi la posturi", action: onBack)
-                    .buttonStyle(.card)
-                    .padding(.top, Theme.Spacing.md)
+            backgroundArtwork.ignoresSafeArea()
+            HStack(alignment: .center, spacing: 96) {
+                unavailableExplanation(
+                    icon: icon,
+                    message: message,
+                    youTubeItems: youTubeItems
+                )
+                if let phoneURL {
+                    phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
+                }
             }
             .padding(Theme.Spacing.xxl)
         }
+    }
+
+    private func unavailableExplanation(
+        icon: String,
+        message: String,
+        youTubeItems: [PlaylistItem]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Image(systemName: icon)
+                .font(.system(size: 64, weight: .semibold))
+                .foregroundStyle(Theme.primaryBright)
+                .accessibilityHidden(true)
+            Text(station.title)
+                .font(.system(size: 48, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+            Text(message)
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.textSecondary)
+                .lineSpacing(8)
+                .fixedSize(horizontal: false, vertical: true)
+            if !youTubeItems.isEmpty {
+                PlaylistItemsList(
+                    heading: "Clipuri",
+                    stationId: station.id,
+                    items: youTubeItems,
+                    currentIndex: -1,
+                    isPlaying: false,
+                    visibleRows: 3.5,
+                    onPlay: { openInYouTube(youTubeItems[$0]) },
+                    onPrevStation: onPrev,
+                    onNextStation: onNext,
+                    onFocusItem: { phoneClip = $0 },
+                    carriesFocus: $listCarriesFocus
+                )
+                youTubeStatusLine
+            }
+            Button(action: onBack) {
+                // The `.card` label has almost no padding of its own: a
+                // short string sat cramped against its focused edges.
+                Label("Înapoi la posturi", systemImage: "chevron.left")
+                    .font(.system(size: 26, weight: .semibold))
+                    .padding(.horizontal, Theme.Spacing.xl)
+                    .padding(.vertical, Theme.Spacing.md)
+            }
+            .buttonStyle(.card)
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: onPrev()
+                case .right: onNext()
+                default: break
+                }
+            }
+            .padding(.top, Theme.Spacing.md)
+        }
+        .frame(maxWidth: 760, alignment: .leading)
+    }
+
+    /// Says that a clip is opening in YouTube, or that it could not.
+    private var youTubeStatusLine: some View {
+        Text(youTubeStatus?.message ?? " ")
+            .font(.system(size: 22, weight: .medium))
+            .foregroundStyle(
+                youTubeStatus == .failed
+                    ? Color.yellow : Theme.textSecondary
+            )
+            .lineLimit(2)
+            // Two lines held whether it says something or not, so the
+            // button under it never moves.
+            .frame(height: 60, alignment: .topLeading)
+            .animation(.easeInOut(duration: 0.25), value: youTubeStatus)
+    }
+
+    private func openInYouTube(_ item: PlaylistItem) {
+        youTubeStatus = .opening
+        Task {
+            let opened = await YouTubeLink.open(item)
+            youTubeStatus = opened ? nil : .failed
+        }
+    }
+
+    private var youTubeItems: [PlaylistItem] {
+        (station.playlistItems ?? []).filter(\.isYouTube)
+    }
+
+    /// The clip the QR code opens: the one focused last, while it is still
+    /// in this station's list, else the first.
+    private func shownClip(of items: [PlaylistItem]) -> PlaylistItem? {
+        if let phoneClip, items.contains(phoneClip) { return phoneClip }
+        return items.first
+    }
+
+    /// The QR code on its white plate (scanners need the contrast), with
+    /// what it opens under it. With a `clip`, it opens the playlist at that
+    /// clip and follows the focus through the list.
+    private func phoneCode(for page: URL, clip: PlaylistItem?) -> some View {
+        let link = clip.flatMap {
+            StationLink.playlistItem(slug: station.slug, item: $0)
+        } ?? page
+        return VStack(spacing: Theme.Spacing.md) {
+            QRCodeView(string: link.absoluteString)
+                .frame(width: 300, height: 300)
+                .padding(Theme.Spacing.lg)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24))
+                .accessibilityLabel(
+                    "Cod QR pentru \(clip?.title ?? station.title)"
+                )
+            Text("Scanează cu telefonul")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text(clip.map { "Deschide „\($0.title)”" } ?? station.title)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Theme.primaryBright)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: clip?.id)
+            Text("în aplicația Radio Creștin")
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(width: 348)
     }
 
     // MARK: - Artwork
@@ -305,6 +454,10 @@ struct NowPlayingView: View {
     /// URLs, so the picture comes from memory instead of a second download
     /// and decoding at another size.
     private var backgroundArtwork: some View {
+        PlayerBackdrop(gallery: gallery, station: station) { blurredArtwork }
+    }
+
+    private var blurredArtwork: some View {
         Theme.background
             .overlay {
                 ArtworkImage(
@@ -421,6 +574,7 @@ struct NowPlayingView: View {
     private var playlistMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             HStack(spacing: Theme.Spacing.md) {
+                PlayingBars(isPlaying: player.isPlaying, height: 20)
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
                     .tracking(2)
@@ -438,7 +592,8 @@ struct NowPlayingView: View {
             Text(player.currentPlaylistItem?.title ?? station.title)
                 .font(.system(size: 52, weight: .heavy))
                 .foregroundStyle(Theme.textPrimary)
-                .lineLimit(3)
+                // Two lines leave the room under the controls to the list.
+                .lineLimit(2)
 
             if player.vodDuration > 0 {
                 VodProgressBar(
@@ -452,6 +607,19 @@ struct NowPlayingView: View {
                 .padding(.top, Theme.Spacing.sm)
 
             statusLine
+
+            if player.playlistCount > 0 {
+                PlaylistItemsList(
+                    stationId: station.id,
+                    items: player.playlistItems,
+                    currentIndex: player.playlistIndex,
+                    isPlaying: player.wantsToPlay,
+                    onPlay: player.playItem(at:),
+                    onPrevStation: onPrev,
+                    onNextStation: onNext,
+                    carriesFocus: $listCarriesFocus
+                )
+            }
         }
         .frame(maxWidth: 900, alignment: .leading)
     }
@@ -535,6 +703,7 @@ struct NowPlayingView: View {
 
     private func stationLineItems(namesStation: Bool) -> some View {
         HStack(spacing: Theme.Spacing.md) {
+            PlayingBars(isPlaying: player.isPlaying, height: 20)
             if namesStation {
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
@@ -824,7 +993,7 @@ struct NowPlayingView: View {
     }
 
     private var shareURL: URL? {
-        URL(string: "https://www.radiocrestin.ro/radio/\(station.slug)")
+        StationLink.page(slug: station.slug)
     }
 
     @ViewBuilder
@@ -898,6 +1067,40 @@ struct NowPlayingView: View {
     /// How often "Melodii recente" works its times out again: at most this
     /// late on the minute a time turns.
     private static let songAgeRefresh: TimeInterval = 10
+}
+
+/// Where opening a clip in the YouTube app stands.
+private enum YouTubeOpenStatus {
+    case opening
+    /// No form of the link opened it: YouTube is not installed, or took
+    /// none of them.
+    case failed
+
+    var message: String {
+        switch self {
+        case .opening: "Se deschide în YouTube…"
+        case .failed: "Nu am putut deschide YouTube. Instalează aplicația YouTube din App Store sau scanează codul."
+        }
+    }
+}
+
+/// The player's backdrop: the background picture, dimmed under the
+/// controls; until the pictures load, the station's blurred artwork.
+private struct PlayerBackdrop<Fallback: View>: View {
+    @ObservedObject var gallery: BackgroundGallery
+    let station: Station
+    @ViewBuilder let fallback: () -> Fallback
+
+    var body: some View {
+        if gallery.current != nil {
+            BackgroundPicture(gallery: gallery, fallback: station)
+                // As dark as the artwork's backdrop (#383838 at most), so
+                // the grey captions keep their contrast.
+                .overlay(Color.black.opacity(0.7))
+        } else {
+            fallback()
+        }
+    }
 }
 
 /// Single row in the "Melodii recente" list. Renders an empty (but
@@ -1071,6 +1274,7 @@ enum PlaybackTime {
 private struct VideoNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
+    @Binding var listCarriesFocus: Bool
     let isFavorite: Bool
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
@@ -1174,6 +1378,26 @@ private struct VideoNowPlaying: View {
                 }
                 controls
                     .padding(.top, Theme.Spacing.sm)
+                if isPlaylist, player.playlistCount > 1 {
+                    PlaylistItemsList(
+                        stationId: station.id,
+                        items: player.playlistItems,
+                        currentIndex: player.playlistIndex,
+                        isPlaying: player.wantsToPlay,
+                        // Most of the screen stays the video's.
+                        visibleRows: 3.5,
+                        onPlay: { index in
+                            player.playItem(at: index)
+                            scheduleHide()
+                        },
+                        onPrevStation: onPrevStation,
+                        onNextStation: onNextStation,
+                        onFocusMove: scheduleHide,
+                        carriesFocus: $listCarriesFocus
+                    )
+                    .frame(maxWidth: 900, alignment: .leading)
+                    .padding(.top, Theme.Spacing.sm)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Spacing.xxl)

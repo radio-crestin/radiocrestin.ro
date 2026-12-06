@@ -806,4 +806,87 @@ final class AudioPlayerTests: XCTestCase {
         XCTAssertTrue(rig.player.followsHlsAudio)
         XCTAssertNil(rig.player.hlsHeardDate)
     }
+
+    // MARK: - Playlist items picked from the list
+
+    /// Two on-demand items on the discard port: AVPlayer keeps
+    /// connecting, so the engine stays where the test puts it.
+    private func playlistStation() -> Station {
+        let items = (1...2).map { n in
+            PlaylistItem(
+                id: n, order: 3 - n, type: "audio",
+                url: "http://127.0.0.1:9/item\(n).mp3", title: "Item \(n)",
+                thumbnailUrl: nil, durationSeconds: 60
+            )
+        }
+        return Station(
+            id: 7,
+            slug: "playlist",
+            title: "Playlist",
+            order: 0,
+            thumbnailUrl: nil,
+            totalListeners: nil,
+            stationStreams: [],
+            uptime: nil,
+            nowPlaying: nil,
+            reviewsStats: nil,
+            stationType: "playlist",
+            playlistItems: items,
+            hlsDvrStreamUrl: nil
+        )
+    }
+
+    func test_a_playlist_lists_its_items_and_plays_the_first() {
+        let player = makePlayer()
+
+        player.play(playlistStation())
+
+        XCTAssertEqual(player.playlistItems.map(\.id), [1, 2])
+        XCTAssertEqual(player.playlistIndex, 0)
+        XCTAssertEqual(player.state, .connecting("Playlist"))
+    }
+
+    func test_picking_another_item_starts_it() {
+        let player = makePlayer()
+        player.play(playlistStation())
+
+        player.playItem(at: 1)
+
+        XCTAssertEqual(player.playlistIndex, 1)
+        XCTAssertEqual(player.currentPlaylistItem?.id, 2)
+        XCTAssertEqual(player.state, .connecting("Playlist"))
+    }
+
+    func test_picking_the_paused_item_resumes_it() {
+        let player = makePlayer()
+        player.play(playlistStation())
+        let item = player.avPlayer.currentItem
+        player.togglePlayPause()
+        XCTAssertEqual(player.state, .paused("Playlist"))
+
+        player.playItem(at: 0)
+
+        XCTAssertTrue(player.wantsToPlay)
+        // The same item goes on where it was, not loaded again.
+        XCTAssertTrue(player.avPlayer.currentItem === item)
+    }
+
+    func test_picking_the_item_that_plays_leaves_it_alone() {
+        let player = makePlayer()
+        player.play(playlistStation())
+        let item = player.avPlayer.currentItem
+
+        player.playItem(at: 0)
+
+        XCTAssertTrue(player.avPlayer.currentItem === item)
+    }
+
+    func test_an_index_outside_the_list_is_ignored() {
+        let player = makePlayer()
+        player.play(playlistStation())
+
+        player.playItem(at: 5)
+
+        XCTAssertEqual(player.playlistIndex, 0)
+    }
 }

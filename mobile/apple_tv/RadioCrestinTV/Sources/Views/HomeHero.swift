@@ -128,17 +128,19 @@ struct HomeHero: View {
     /// under it jumped up and down as the song went and came. Last, an
     /// empty song line leaves room over the buttons and moves nothing.
     ///
-    /// One sign for the line, playing or not. It turned into a waveform
-    /// while the station played: with every station started it changed
-    /// twice in a second (connecting, then playing), which read as a
-    /// flicker. The line over the name says what plays.
+    /// One sign for the line, playing or not: bars that move while the
+    /// station plays and settle while it connects or is paused. A note
+    /// that turned into a waveform changed twice in a second as a station
+    /// started (connecting, then playing), which read as a flicker; the
+    /// bars only change their pace.
     private func songLine(_ song: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: "music.note")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(Theme.primary)
-                .frame(width: 34)
-                .accessibilityHidden(true)
+            PlayingBars(
+                isPlaying: playback == .playing && !isConnecting,
+                height: 26,
+                color: Theme.primary
+            )
+            .frame(width: 34)
             Text(song)
                 .font(.system(size: Self.songSize))
                 .foregroundStyle(Theme.textPrimary.opacity(0.92))

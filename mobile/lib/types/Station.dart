@@ -129,6 +129,14 @@ class Station {
     return items.map(PlaylistItem.fromRaw).toList(growable: false);
   }
 
+  /// The position of the playlist item [itemId] in [playlistItems]; 0 for
+  /// none, or one the playlist no longer has.
+  int playlistIndexOf(int? itemId) {
+    if (itemId == null) return 0;
+    final index = playlistItems.indexWhere((item) => item.id == itemId);
+    return index < 0 ? 0 : index;
+  }
+
   ImageCacheService? get _imageCacheService {
     try {
       return GetIt.instance<ImageCacheService>();

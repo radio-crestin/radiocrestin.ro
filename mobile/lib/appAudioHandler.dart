@@ -2744,10 +2744,13 @@ class AppAudioHandler extends BaseAudioHandler {
       !station.isTv &&
       !isCasting;
 
+  /// Plays [station]. A playlist starts at the item [startPlaylistItemId]
+  /// (a link's `?item=`) when it still has it, else at its first item.
   Future<void> playStation(
     Station station, {
     bool? fromFavorites,
     String? fromGroup,
+    int? startPlaylistItemId,
   }) async {
     _log('playStation(${station.slug}, fromFavorites=$fromFavorites, '
         'fromGroup=$fromGroup)');
@@ -2903,7 +2906,10 @@ class AppAudioHandler extends BaseAudioHandler {
       _isConnecting = false;
       // The playlist's items play on their own: no silence to keep.
       _stopSilenceKeepAlive();
-      return _playlistController.startPlaylist(station);
+      return _playlistController.startPlaylist(
+        station,
+        startIndex: station.playlistIndexOf(startPlaylistItemId),
+      );
     }
 
     if (Platform.isAndroid) {

@@ -253,13 +253,17 @@ enum ArtworkURL {
 /// dimmed for a moment.
 struct ArtworkImage: View {
     let urls: [URL]
+    /// How the next picture fades in: the app's content-change fade, or a
+    /// slower one for the background pictures.
+    var fade: Animation = ArtworkImage.contentFade
 
     /// The pictures on screen, the newest on top: one, or two while the
     /// newest fades in.
     @State private var layers: [UIImage]
 
-    init(urls: [URL]) {
+    init(urls: [URL], fade: Animation = ArtworkImage.contentFade) {
         self.urls = urls
+        self.fade = fade
         // Only for a new view: one already on screen keeps its pictures
         // while the next `urls` load.
         _layers = State(
@@ -269,7 +273,7 @@ struct ArtworkImage: View {
     }
 
     /// The app's content-change fade.
-    private static let fade = Animation.easeInOut(duration: 0.25)
+    static let contentFade = Animation.easeInOut(duration: 0.25)
 
     var body: some View {
         Color.clear
@@ -293,11 +297,11 @@ struct ArtworkImage: View {
     private func show(_ image: UIImage?) {
         guard let image else {
             // Nothing loads for these URLs: what is behind shows again.
-            withAnimation(Self.fade) { layers = [] }
+            withAnimation(fade) { layers = [] }
             return
         }
         guard image !== layers.last else { return }
-        withAnimation(Self.fade) {
+        withAnimation(fade) {
             // A picture back before the one over it finished fading in
             // (next, then previous at once) moves to the top: twice in
             // the list, its id would name two layers.

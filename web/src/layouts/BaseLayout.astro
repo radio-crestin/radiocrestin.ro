@@ -121,6 +121,23 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
 
     {extraHead && <Fragment set:html={extraHead} />}
 
+    <!-- A YouTube clip of a playlist, from the Apple TV's QR code (`?item=…&yt=…`):
+         a phone without the app lands here, so it goes on to the clip on YouTube.
+         The app, when installed, opens the link itself. -->
+    <script is:inline>
+      (function() {
+        var params = new URLSearchParams(location.search);
+        var id = /^[A-Za-z0-9_-]{6,64}$/;
+        var video = params.get('yt');
+        var list = params.get('ytlist');
+        if (video && id.test(video)) {
+          location.replace('https://www.youtube.com/watch?v=' + video);
+        } else if (list && id.test(list)) {
+          location.replace('https://www.youtube.com/playlist?list=' + list);
+        }
+      })();
+    </script>
+
     <!-- Pre-paint theme flag (prevents FOUC) -->
     <script is:inline>
       (function() {
