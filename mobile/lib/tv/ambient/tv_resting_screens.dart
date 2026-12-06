@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_marquee_text.dart';
 import '../widgets/tv_playing_bars.dart';
 import 'tv_ambient_settings.dart';
@@ -26,9 +27,10 @@ class TvRestingNowPlaying {
 }
 
 /// The resting screen, as Apple TV's `AmbientView`: a large landscape
-/// picture, the clock and the date top right, the station and its song
-/// bottom left, the photographer bottom right. Everything comes in with
-/// [appear]: the picture painted with an alpha, the words faded (small).
+/// picture, the brand top left where the main screen has it, the clock and
+/// the date top right, the station and its song bottom left, the
+/// photographer bottom right. Everything comes in with [appear]: the
+/// picture painted with an alpha, the words faded (small).
 class TvRestingScreen extends StatelessWidget {
   const TvRestingScreen({
     super.key,
@@ -84,6 +86,7 @@ class TvRestingScreen extends StatelessWidget {
               ],
             ),
           ),
+          TvBrandInCorner(opacity: appear),
         ],
       ),
     );
@@ -163,6 +166,8 @@ class TvVerseScreen extends StatelessWidget {
             ),
           ),
         ),
+        // Dimmed all over already: no shade of its own.
+        TvBrandInCorner(opacity: appear),
       ],
     );
   }
@@ -206,6 +211,19 @@ class _Shade extends StatelessWidget {
                   radius: 0.9,
                   colors: [
                     Colors.black.withValues(alpha: 0.55 * a),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+            // The brand's, so it reads on bright pictures.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment.topLeft,
+                  radius: 0.55,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.45 * a),
                     Colors.transparent,
                   ],
                 ),

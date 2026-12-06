@@ -121,11 +121,7 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        const Positioned(
-          top: TvLook.topBarTop + 5,
-          left: TvLook.margin,
-          child: TvBrandMark(),
-        ),
+        const TvBrandInCorner(),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
