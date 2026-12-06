@@ -71,13 +71,16 @@ class _PlayerList extends StatelessWidget {
           height: _rowHeight * _visibleRows,
           child: rows.isEmpty
               ? (isWaiting ? const _Waiting() : const _Empty())
-              : ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  clipBehavior: Clip.none,
-                  children: [
-                    ...rows,
-                    if (model.isLoadingOlderSongs) const _LoadingRow(),
-                  ],
+              : ClipRect(
+                  clipper: const _RowsClip(),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    clipBehavior: Clip.none,
+                    children: [
+                      ...rows,
+                      if (model.isLoadingOlderSongs) const _LoadingRow(),
+                    ],
+                  ),
                 ),
         ),
       ],
@@ -148,6 +151,22 @@ class _PlayerList extends StatelessWidget {
     final s = (seconds % 60).toString().padLeft(2, '0');
     return '$kind · $m:$s';
   }
+}
+
+/// The list's edges: the rows scroll out under the title and the sheet's
+/// bottom, while the row in focus, a little larger, still overhangs the
+/// sides.
+class _RowsClip extends CustomClipper<Rect> {
+  const _RowsClip();
+
+  static const _overhang = 16.0;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-_overhang, 0, size.width + _overhang, size.height);
+
+  @override
+  bool shouldReclip(_RowsClip oldClipper) => false;
 }
 
 /// The songs on their way, where the list will be: it holds the focus,
