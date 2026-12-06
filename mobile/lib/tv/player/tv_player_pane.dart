@@ -11,6 +11,11 @@ import '../widgets/tv_marquee_text.dart';
 import 'tv_player_model.dart';
 import 'tv_playlist_scrubber.dart';
 
+/// The player's words stay readable over a bright picture or video.
+const heroTextShadow = [
+  Shadow(color: Color(0x99000000), blurRadius: 10, offset: Offset(0, 1)),
+];
+
 /// Where a focusable of the player stands.
 enum TvSpot { control, corner, scrubber }
 
@@ -96,26 +101,35 @@ class TvPlayerPane extends StatelessWidget {
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
-  /// The player's height: at rest only the first row shows under it.
-  static const height = 320.0;
+  /// The player's height: at rest only the first row shows under it, low
+  /// on the screen with room between them.
+  static const height = 365.0;
 
-  /// The top fifth stays clear, so a video behind shows.
-  static const contentTop = 108.0;
+  /// The top of the screen and more stays clear, so a video behind shows.
+  static const contentTop = 120.0;
   static const artworkSide = 200.0;
-  static const gap = 32.0;
-  static const linesWidth = 360.0;
+  static const gap = 36.0;
 
-  /// The artwork and the lines stand in the middle of the screen: the
-  /// page is the station that plays.
-  static const leading = (960 - artworkSide - gap - linesWidth) / 2;
+  /// The artwork a little in from the screen's margin.
+  static const leading = TvLook.margin + 36;
   static const textLeading = leading + artworkSide + gap;
 
-  /// The buttons, under the lines; they reach over the first row's title
-  /// line, as on Apple TV.
-  static const controlsTop = contentTop + artworkSide;
+  /// The lines run to the screen's right margin.
+  static const linesWidth = 960 - TvLook.margin - textLeading;
+
+  /// The lines' height: the station's line (16) and its gap (4), the
+  /// title (a 28 dp line), its gap (3) and the artist's line (20).
+  static const linesHeight = 16 + 4 + 33 + 3 + 20;
+
+  /// The buttons, left-aligned with the lines, in the middle of the room
+  /// between the artist's line and the artwork's bottom.
+  static const controlsTop = _linesBottom +
+      (_artworkBottom - _linesBottom - TvLook.playerPlaySide) ~/ 2;
+  static const _linesBottom = contentTop + linesHeight;
+  static const _artworkBottom = contentTop + artworkSide;
 
   /// The middle of a playlist item's progress track, over the buttons.
-  static const scrubberTrack = controlsTop - 31;
+  static const scrubberTrack = controlsTop - 25;
 
   @override
   Widget build(BuildContext context) {
@@ -165,9 +179,8 @@ class TvPlayerPane extends StatelessWidget {
 }
 
 /// The top right corner, left to right: the recent songs (a playlist's
-/// items), favorite, share, the screensaver and Settings, each in a slot
-/// with its name under it. The slots touch: the names keep the buttons
-/// apart.
+/// items), favorite, share, the screensaver and Settings, at the buttons'
+/// usual spacing; the selected one's name shows under it.
 class _Corner extends StatelessWidget {
   const _Corner({required this.pane});
 
@@ -194,6 +207,7 @@ class _Corner extends StatelessWidget {
         );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: TvLook.buttonGap,
       children: [
         if (model.station != null) ...[
           slot(
@@ -231,7 +245,8 @@ class _Corner extends StatelessWidget {
   }
 }
 
-/// A corner button, its name under it: secondary at rest, white in focus.
+/// A corner button; its name shows under it only while it is selected,
+/// hanging below without widening it, so the buttons keep their spacing.
 class _CornerSlot extends StatelessWidget {
   const _CornerSlot({
     super.key,
@@ -250,45 +265,55 @@ class _CornerSlot extends StatelessWidget {
   final VoidCallback onPressed;
   final Color? tint;
 
-  /// Apple TV's 150 points: wide enough for the longest name.
-  static const width = 75.0;
+  /// Room on each side for a name wider than its button.
+  static const _nameOverhang = 60.0;
 
   @override
   Widget build(BuildContext context) {
     final node = pane.focus.corner[index];
-    return SizedBox(
-      width: width,
-      child: Column(
-        children: [
-          TvCircleButton(
-            icon: icon,
-            label: name,
-            size: TvLook.cornerButtonSide,
-            tint: tint,
-            focusNode: node,
-            onArrow: (to) => pane.actions.onArrow(TvSpot.corner, index, to),
-            onPressed: onPressed,
-          ),
-          const SizedBox(height: 7),
-          ListenableBuilder(
-            listenable: node,
-            builder: (context, _) => AnimatedDefaultTextStyle(
-              duration: TvLook.focusChange,
-              style: TextStyle(
-                color: node.hasFocus ? Colors.white : TvColors.textSecondary,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-              child: ExcludeSemantics(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(name, maxLines: 1),
+    const side = TvLook.cornerButtonSide;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        TvCircleButton(
+          icon: icon,
+          label: name,
+          size: side,
+          tint: tint,
+          focusNode: node,
+          onArrow: (to) => pane.actions.onArrow(TvSpot.corner, index, to),
+          onPressed: onPressed,
+        ),
+        Positioned(
+          top: side + 9,
+          left: -_nameOverhang,
+          right: -_nameOverhang,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: ListenableBuilder(
+                listenable: node,
+                builder: (context, _) => AnimatedOpacity(
+                  opacity: node.hasFocus ? 1 : 0,
+                  duration: TvLook.focusChange,
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      shadows: [
+                        Shadow(color: Color(0x99000000), blurRadius: 6),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -366,6 +391,7 @@ class _Info extends StatelessWidget {
               color: Colors.white,
               fontSize: 28,
               fontWeight: FontWeight.w800,
+              shadows: heroTextShadow,
             ),
           ),
         ),
@@ -381,7 +407,10 @@ class _Info extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                  color: TvColors.textSecondary, fontSize: 15.5),
+                color: TvColors.textSecondary,
+                fontSize: 15.5,
+                shadows: heroTextShadow,
+              ),
             ),
           ),
         ),
@@ -407,6 +436,7 @@ class _StationLine extends StatelessWidget {
     fontSize: 11.5,
     fontWeight: FontWeight.w700,
     letterSpacing: 1,
+    shadows: heroTextShadow,
   );
 
   @override

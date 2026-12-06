@@ -101,8 +101,13 @@ abstract final class TvLook {
   static const double buttonGap = 13;
 
   // The rows of station cards.
-  static const double tileSide = 104;
+  /// Eight and a half fit on a line, so the cut one tells the row goes
+  /// on; small enough that the rows stay under the player.
+  static const double tileSide = 88;
   static const double tileSpacing = 20;
+
+  /// How visible the rows stay while the player holds the focus.
+  static const double quietRows = 0.6;
 
   /// How much a card in focus grows: lifted and enlarged, as on Apple TV.
   static const double tileFocusScale = 1.2;
@@ -131,7 +136,7 @@ abstract final class TvLook {
   static const double playerPlaySide = 50;
   static const double playerButtonSide = 40;
   static const double playerSmallSide = 32;
-  static const double playerGroupGap = 28;
+  static const double playerGroupGap = 20;
   static const double playerColumnMaxWidth = 450;
 
   /// The home screen's backdrop, charcoal as Apple TV's Home Screen.

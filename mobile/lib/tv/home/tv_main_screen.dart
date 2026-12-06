@@ -88,7 +88,7 @@ class TvMainScreenState extends State<TvMainScreen> {
   bool _hasPlayed = false;
   TvRest _rest = TvRest.none;
 
-  static const _perGridLine = 7;
+  static const _perGridLine = 8;
 
   @override
   void initState() {
@@ -590,6 +590,7 @@ class TvMainScreenState extends State<TvMainScreen> {
       fit: StackFit.expand,
       children: [
         _Backdrop(model: _player, rowsOpen: _onRows),
+        _PlayerShade(isShown: !chromeHidden),
         TvIdleLayer(
           inputs: _idleInputs,
           restNow: _restNow,
@@ -784,6 +785,59 @@ class _Backdrop extends StatelessWidget {
   }
 }
 
+/// Darker behind the player and the corner, whatever shows behind them, as
+/// Apple TV's `PlayerShade`: a bright picture or video left the song and
+/// the buttons hard to read. Painted colours; it goes with the chrome when
+/// a video rests.
+class _PlayerShade extends StatelessWidget {
+  const _PlayerShade({required this.isShown});
+
+  final bool isShown;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: isShown ? 1 : 0),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+        builder: (context, a, _) => a == 0
+            ? const SizedBox.shrink()
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        // Apple's 50 % / 40 %, radius 900 of 1080 points.
+                        center: const Alignment(0, -0.2),
+                        radius: 0.83,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.45 * a),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: const Alignment(0, -0.6),
+                        colors: [
+                          Colors.black.withValues(alpha: 0.35 * a),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
 /// A row: its title, then its cards side by side.
 class _ShelfRow extends StatelessWidget {
   const _ShelfRow({
@@ -796,7 +850,7 @@ class _ShelfRow extends StatelessWidget {
   final TvShelf shelf;
 
   /// While the player holds the focus the rows keep out of the eye, as
-  /// Apple TV's at 30 %: the title fades (a small area), the cards dim
+  /// Apple TV's at 60 %: the title fades (a small area), the cards dim
   /// themselves ([TvStationTile.isQuiet]).
   final bool isQuiet;
   final ScrollController scroll;
@@ -819,7 +873,7 @@ class _ShelfRow extends StatelessWidget {
             child: SizedBox(
               height: TvLook.rowTitleHeight,
               child: AnimatedOpacity(
-                opacity: isQuiet ? _quietOpacity : 1,
+                opacity: isQuiet ? TvLook.quietRows : 1,
                 duration: _quietChange,
                 curve: Curves.easeInOut,
                 child: _ShelfTitle(shelf: shelf),
@@ -831,7 +885,6 @@ class _ShelfRow extends StatelessWidget {
     );
   }
 
-  static const _quietOpacity = 0.3;
   static const _quietChange = Duration(milliseconds: 350);
 
   Widget _cards() {
