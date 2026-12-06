@@ -83,7 +83,9 @@ final class AppState: ObservableObject {
         didSet { defaults.set(seekMode.rawValue, forKey: Keys.seekMode) }
     }
 
-    @Published var currentStation: Station?
+    @Published var currentStation: Station? {
+        didSet { HeardSongCategories.shared.update(from: currentStation) }
+    }
     let songHistory = SongHistoryStore()
 
     /// True while the listener has the current station paused. Set by
@@ -786,6 +788,7 @@ final class AppState: ObservableObject {
                 startedAt: startedAt,
                 thumbnailUrl: station.songThumbnailUrl,
                 hasLyrics: station.songHasLyrics,
+                categories: station.songCategories,
                 for: station.slug
             )
         }
@@ -813,6 +816,7 @@ final class AppState: ObservableObject {
             startedAt: station.songStartDate,
             thumbnailUrl: station.songThumbnailUrl,
             hasLyrics: station.songHasLyrics,
+            categories: station.songCategories,
             heardAt: songClock(for: station).heardAt,
             for: station.slug
         )
@@ -1284,7 +1288,8 @@ final class AppState: ObservableObject {
                 songId: song.id,
                 timestamp: item.date,
                 thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl,
-                hasLyrics: song.hasLyrics
+                hasLyrics: song.hasLyrics,
+                categories: song.categories
             )
         }
     }
@@ -1778,7 +1783,8 @@ private extension NowPlaying {
                 artist: play.artist.isEmpty
                     ? nil
                     : Artist(id: 0, name: play.artist, thumbnailUrl: nil),
-                hasLyrics: play.hasLyrics
+                hasLyrics: play.hasLyrics,
+                categories: play.categories
             )
         )
     }

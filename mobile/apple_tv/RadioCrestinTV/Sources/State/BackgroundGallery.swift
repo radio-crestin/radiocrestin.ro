@@ -4,6 +4,8 @@ import Foundation
 /// screensaver: the backend's list (`/api/v1/background-images/`), in an
 /// order of this TV's own, one after the other. While it is dark outside
 /// (`SolarClock`) only the night pictures show, by day only the others.
+/// While the song heard has categories (moods), the pictures sharing one
+/// come up more often (`weightedPick`).
 ///
 /// The list is kept for the next launch, so the pictures show before the
 /// API answers, and also without it.
@@ -16,9 +18,12 @@ final class BackgroundGallery: ObservableObject {
         let photographer: String
         /// "day", "night" or "any"; nil from a list saved before it.
         var timeOfDay: String?
+        /// The moods it suits ("craciun", "linistit"); nil from an API or
+        /// a saved list before them.
+        var categories: [String]?
 
         enum CodingKeys: String, CodingKey {
-            case id, url, description, photographer
+            case id, url, description, photographer, categories
             case timeOfDay = "time_of_day"
         }
 
@@ -48,17 +53,26 @@ final class BackgroundGallery: ObservableObject {
     private let defaults: UserDefaults
     private let fetch: () async throws -> [Picture]
     private let isDark: () -> Bool
+    private let songCategories: () -> Set<String>
+    /// A whole number in 0..<its argument, at random.
+    private let roll: (Int) -> Int
 
     init(
         defaults: UserDefaults = .standard,
         fetch: (() async throws -> [Picture])? = nil,
-        isDark: (() -> Bool)? = nil
+        isDark: (() -> Bool)? = nil,
+        songCategories: (() -> Set<String>)? = nil,
+        roll: @escaping (Int) -> Int = { Int.random(in: 0..<$0) }
     ) {
         self.defaults = defaults
         self.fetch = fetch ?? Self.fetchFromAPI
         self.isDark = isDark ?? {
             SolarClock.isDark(at: Date(), in: SolarClock.place(for: .current))
         }
+        self.songCategories = songCategories ?? {
+            HeardSongCategories.shared.categories
+        }
+        self.roll = roll
         if let data = defaults.data(forKey: Self.cacheKey),
            let saved = try? JSONDecoder().decode([Picture].self, from: data) {
             adopt(saved)
@@ -100,19 +114,36 @@ final class BackgroundGallery: ObservableObject {
     }
 
     /// The next picture; after the last, the list in a new order. At dusk
-    /// and at dawn the other time of day's pictures take over.
+    /// and at dawn the other time of day's pictures take over. While the
+    /// song heard shares a category with some of the hour's pictures, a
+    /// weighted draw picks it instead (`weightedPick`).
     func advance() {
         if showsNightNow != showsNight {
             adopt(all)
             return
         }
         guard !pictures.isEmpty else { return }
+        if let picked = Self.weightedPick(
+            from: pictures, songCategories: songCategories(),
+            after: current, roll: roll
+        ) {
+            current = picked
+            return
+        }
+        stepOrder()
+        // A draw may have shown the order's next picture already.
+        if pictures[index] == current, pictures.count > 1 {
+            stepOrder()
+        }
+        current = pictures[index]
+    }
+
+    private func stepOrder() {
         index += 1
         if index >= pictures.count {
             pictures = Self.reshuffled(pictures, after: current)
             index = 0
         }
-        current = pictures[index]
     }
 
     private func adopt(_ list: [Picture]) {
@@ -133,6 +164,45 @@ final class BackgroundGallery: ObservableObject {
     }
 
     private var showsNightNow: Bool { forcesNight || isDark() }
+
+    /// How much a category shared with the song heard adds to a picture's
+    /// weight of 1: one shared makes it 5 times as likely as a picture
+    /// sharing none, which still keeps its chance.
+    static let weightPerSharedCategory = 4
+
+    static func weight(
+        of picture: Picture,
+        songCategories: Set<String>
+    ) -> Int {
+        let shared = songCategories.intersection(picture.categories ?? [])
+        return 1 + weightPerSharedCategory * shared.count
+    }
+
+    /// The next picture for a song of `songCategories`: any of `pictures`
+    /// but `shown`, in proportion to its `weight`. Nil when the song has no
+    /// categories or no picture shares one: the shuffled order goes on.
+    ///
+    /// - Parameter roll: a whole number in 0..<its argument, at random.
+    static func weightedPick(
+        from pictures: [Picture],
+        songCategories: Set<String>,
+        after shown: Picture?,
+        roll: (Int) -> Int
+    ) -> Picture? {
+        guard !songCategories.isEmpty else { return nil }
+        let others = pictures.filter { $0 != shown }
+        let candidates = others.isEmpty ? pictures : others
+        let weights = candidates.map {
+            weight(of: $0, songCategories: songCategories)
+        }
+        guard weights.contains(where: { $0 > 1 }) else { return nil }
+        var remaining = roll(weights.reduce(0, +))
+        for (picture, weight) in zip(candidates, weights) {
+            if remaining < weight { return picture }
+            remaining -= weight
+        }
+        return candidates.last
+    }
 
     /// A new order whose first picture is not the one on screen.
     static func reshuffled(
