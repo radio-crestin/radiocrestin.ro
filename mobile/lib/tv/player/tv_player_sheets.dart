@@ -42,7 +42,8 @@ Future<void> showTvShareSheet(BuildContext context, Station station) {
               data: url,
               size: 180,
               padding: EdgeInsets.zero,
-              semanticsLabel: 'Cod QR pentru ${station.title}',
+              // The address is never written: only TalkBack reads it.
+              semanticsLabel: 'Cod QR pentru ${station.title}: $url',
             ),
           ),
           const SizedBox(height: 12),
