@@ -90,7 +90,8 @@ struct HomeChrome: View {
                 )
                 .focused($focused, equals: .scrubber)
                 .disabled(!takesFocus)
-                .frame(width: HomeLayout.heroLinesWidth)
+                // From the lines' left edge, under the title.
+                .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
                 .padding(.leading, HomeLayout.heroTextLeading)
                 .padding(.top, HomeLayout.heroControlsTop - 66)
             }

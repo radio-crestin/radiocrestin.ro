@@ -11,15 +11,20 @@ enum HomeLayout {
     // The player on top. Tall enough that, at rest, only the first row
     // shows under it, low on the screen with room between them: the
     // second row's title starts below the screen.
-    static let heroHeight: CGFloat = 730
+    static let heroHeight: CGFloat = 770
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 70
-    /// From the top of the screen to the player's artwork: the top fifth
-    /// of the screen and more stays clear, so what is behind (a video)
-    /// shows.
-    static let heroContentTop: CGFloat = 240
+    /// From the top of the screen to the player's artwork, which stands
+    /// in the middle of the free room: the station that plays is the page.
+    static let heroContentTop: CGFloat = {
+        // In the middle of the room between the corner buttons and the
+        // resting rows' title.
+        let top = topBarTop + cornerButtonSide
+        let bottom = heroHeight + rowTopInset + restingRowsDrop
+        return ((top + bottom) / 2 - heroArtworkSide / 2).rounded()
+    }()
     /// As large as on the player it replaced.
-    static let heroArtworkSide: CGFloat = 400
+    static let heroArtworkSide: CGFloat = 440
     static let heroGap: CGFloat = 72
     /// The artwork a little in from the screen's margin.
     static let heroLeading: CGFloat = margin + 72
@@ -50,6 +55,10 @@ enum HomeLayout {
     static let bridgeHeight: CGFloat = 24
 
     // The rows.
+    /// How much lower the rows rest while the player holds the focus:
+    /// only the top half of the first row's cards shows, and the page is
+    /// the station that plays. Down slides them up into view.
+    static let restingRowsDrop: CGFloat = 130
     /// A station's artwork: eight and a half fit, so the cut one tells
     /// the row goes on. Small enough that the rows stay under the player.
     static let tileSide: CGFloat = 176
@@ -671,15 +680,18 @@ private struct PictureBackdrop: View {
     }
 }
 
-/// The rows keep out of the eye while the player holds the focus: faded,
-/// until the focus comes down to them.
+/// The rows keep out of the eye while the player holds the focus: lower,
+/// half under the screen's edge, and faded; the focus coming down to them
+/// slides them up into view. An offset, not a layout change: the focus
+/// engine and the page's scrolling see the rows where they stand in view.
 private struct QuietUntilFocused: ViewModifier {
     @ObservedObject var focus: HomeFocus
 
     func body(content: Content) -> some View {
         content
+            .offset(y: focus.isOnCard ? 0 : HomeLayout.restingRowsDrop)
             .opacity(focus.isOnCard ? 1 : 0.6)
-            .animation(.easeInOut(duration: 0.35), value: focus.isOnCard)
+            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: focus.isOnCard)
     }
 }
 

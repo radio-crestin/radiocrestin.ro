@@ -371,6 +371,11 @@ final class AudioPlayer: ObservableObject {
         self.reportError = reportError
         self.originHosts = Set(originHosts.map { $0.lowercased() })
         self.isHoldProxyEnabled = isHoldProxyEnabled
+        #if targetEnvironment(simulator)
+        // Silent in the simulator, where tests and agents play on the Mac's
+        // speakers; RC_SOUND=1 in the scheme's environment brings it back.
+        player.isMuted = ProcessInfo.processInfo.environment["RC_SOUND"] != "1"
+        #endif
         holdProxy = HlsHoldProxy(
             allowedHosts: originHosts,
             onEvent: { event in
