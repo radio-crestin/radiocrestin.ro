@@ -507,8 +507,8 @@ struct HomeChrome: View {
     }
 }
 
-/// A button of the top right corner, its name under it: the corner's
-/// buttons say what they do without being focused.
+/// A button of the top right corner, its name under it while it is
+/// selected.
 private struct CornerSlot<Content: View>: View {
     let name: String
     let isFocused: Bool
@@ -521,11 +521,14 @@ private struct CornerSlot<Content: View>: View {
     var body: some View {
         VStack(spacing: 14) {
             content
+            // Only the selected one's: its room is kept, nothing moves.
             Text(name)
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(Theme.textPrimary)
+                .shadow(color: .black.opacity(0.6), radius: 6)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .opacity(isFocused ? 1 : 0)
                 .accessibilityHidden(true)
         }
         .frame(width: Self.width)

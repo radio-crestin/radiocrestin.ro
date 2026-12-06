@@ -393,6 +393,32 @@ struct WakeCatcher: View {
 /// The night modes over a screen (`NightModes`): dimmed in the night
 /// hours; darker after a while without a press, which brightens it and
 /// does nothing else; black once the sleep timer ran out, until a press.
+/// Dark over the screen once the remote has rested for `delay`, gone at
+/// the next press. Unlike `IdleOverlay`, the press that brightens the
+/// screen also does what it does: the screen stays readable, not asleep.
+private struct DimWhileResting: View {
+    let opacity: Double
+    let delay: TimeInterval
+
+    @ObservedObject private var activity = ActivityMonitor.shared
+    @State private var isResting = false
+
+    var body: some View {
+        Color.black.opacity(isResting ? opacity : 0)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .animation(
+                isResting ? .easeInOut(duration: 1.6) : .easeOut(duration: 0.3),
+                value: isResting
+            )
+            .task(id: activity.lastActivity) {
+                isResting = false
+                try? await Task.sleep(for: .seconds(delay))
+                if !Task.isCancelled { isResting = true }
+            }
+    }
+}
+
 struct NightCurtain: View {
     @ObservedObject var modes: NightModes
     /// Off under a full-screen cover, which draws its own.
@@ -402,11 +428,10 @@ struct NightCurtain: View {
 
     var body: some View {
         ZStack {
-            // The night hours: dimmed all the time, under the rest.
+            // The night hours: dimmed while the remote rests, under the
+            // rest; bright again at once while the listener moves around.
             if isEnabled, modes.isNightTime {
-                Color.black.opacity(modes.nightDim)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                DimWhileResting(opacity: modes.nightDim, delay: NightModes.dimDelay)
                     .transition(.opacity)
             }
             IdleOverlay(

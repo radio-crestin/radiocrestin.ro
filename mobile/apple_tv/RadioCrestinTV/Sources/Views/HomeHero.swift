@@ -97,6 +97,8 @@ struct HomeHero: View {
                 .padding(.top, 6)
         }
         .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
+        // Readable over a bright picture or video.
+        .shadow(color: .black.opacity(0.6), radius: 10, y: 2)
         .animation(Self.songChange, value: itemTitle ?? HomeHeroText.title(station))
     }
 
@@ -113,6 +115,10 @@ struct HomeHero: View {
     // its text is set smaller to fit.
     static let titleHeight = lineHeight(titleSize, .heavy)
     private static let songHeight = lineHeight(songSize, .regular)
+
+    /// The lines' height, from the station's line to the artist's:
+    /// the buttons stand in the middle of the room under them.
+    static let linesHeight = statusHeight + titleGap + titleHeight + 6 + songHeight
 
     private static func lineHeight(
         _ size: CGFloat,

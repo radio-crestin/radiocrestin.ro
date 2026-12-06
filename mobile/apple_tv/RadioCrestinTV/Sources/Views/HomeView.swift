@@ -9,8 +9,9 @@ enum HomeLayout {
     static let margin: CGFloat = 80
 
     // The player on top. Tall enough that, at rest, only the first row
-    // shows under it: the second row's title starts below the screen.
-    static let heroHeight: CGFloat = 640
+    // shows under it, low on the screen with room between them: the
+    // second row's title starts below the screen.
+    static let heroHeight: CGFloat = 700
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 44
     /// From the top of the screen to the player's artwork: the top fifth
@@ -18,26 +19,27 @@ enum HomeLayout {
     static let heroContentTop: CGFloat = 216
     /// As large as on the player it replaced.
     static let heroArtworkSide: CGFloat = 400
-    static let heroGap: CGFloat = 64
-    /// The player's lines and buttons, beside the artwork.
-    static let heroLinesWidth: CGFloat = 720
-    /// The artwork and the lines stand in the middle of the screen: the
-    /// page is the station that plays.
-    static let heroLeading: CGFloat = (screenWidth - heroArtworkSide - heroGap - heroLinesWidth) / 2
+    static let heroGap: CGFloat = 56
+    /// The artwork at the screen's margin, as on the player it replaced.
+    static let heroLeading: CGFloat = margin
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
-    /// From the top of the screen to the hero's buttons, under its lines.
-    /// Their bottom in line with the artwork's, under the lines with room
-    /// of their own.
-    static let heroControlsTop: CGFloat = heroContentTop + heroArtworkSide
-        - heroPlaySide
+    /// The player's lines, up to the screen's right margin.
+    static let heroLinesWidth: CGFloat = screenWidth - margin - heroTextLeading
+    /// From the top of the screen to the hero's buttons: in the middle of
+    /// the room between the artist's line and the artwork's bottom.
+    static let heroControlsTop: CGFloat = {
+        let linesBottom = heroContentTop + HomeHero.linesHeight
+        let artworkBottom = heroContentTop + heroArtworkSide
+        return (linesBottom + (artworkBottom - linesBottom - heroPlaySide) / 2).rounded()
+    }()
     /// The play button, larger than the buttons beside it.
     static let heroPlaySide: CGFloat = 100
     /// The same sizes as on Now Playing.
     static let heroButtonSide: CGFloat = 80
     /// The song's like and dislike, after playback.
     static let heroSmallSide: CGFloat = 64
-    static let heroGroupGap: CGFloat = 56
+    static let heroGroupGap: CGFloat = 40
     /// The buttons in the top right corner.
     static let cornerButtonSide: CGFloat = 64
     /// From the top of the screen to the strip that hands focus between
@@ -47,9 +49,9 @@ enum HomeLayout {
     static let bridgeHeight: CGFloat = 24
 
     // The rows.
-    /// A station's artwork: seven and a half fit, so the cut one tells
-    /// the row goes on.
-    static let tileSide: CGFloat = 208
+    /// A station's artwork: eight and a half fit, so the cut one tells
+    /// the row goes on. Small enough that the rows stay under the player.
+    static let tileSide: CGFloat = 176
     static let tileSpacing: CGFloat = 40
     /// How much the system enlarges the focused artwork
     /// (`.hoverEffect(.highlight)`): 208 pt came to 246 pt on the tvOS 27
@@ -245,6 +247,7 @@ struct HomeView: View {
                 HomeBackdrop()
                 PictureBackdrop(gallery: gallery)
                 VideoBackdrop(player: player)
+                PlayerShade()
             }
         }
         .ignoresSafeArea()
@@ -674,7 +677,28 @@ private struct QuietUntilFocused: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(focus.isOnCard ? 1 : 0.3)
+            .opacity(focus.isOnCard ? 1 : 0.6)
             .animation(.easeInOut(duration: 0.35), value: focus.isOnCard)
+    }
+}
+
+/// Darker behind the player and the corner, whatever shows behind them:
+/// a bright picture or video left the song and the buttons hard to read.
+private struct PlayerShade: View {
+    var body: some View {
+        ZStack {
+            RadialGradient(
+                colors: [.black.opacity(0.45), .clear],
+                center: UnitPoint(x: 0.5, y: 0.4),
+                startRadius: 0, endRadius: 900
+            )
+            LinearGradient(
+                colors: [.black.opacity(0.35), .clear],
+                startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)
+            )
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
