@@ -53,8 +53,10 @@ struct NowPlayingView: View {
     /// `FocusState` set in `.task` deterministically wins.
     enum ControlFocus: Hashable {
         case play
-        /// The favorite, on the station's line over the title.
+        /// The favorite, in the top-right corner.
         case favorite
+        /// The next station, on a playlist with nothing to play here.
+        case next
         /// The Share button, which gets focus back when the share sheet
         /// closes: left to itself, the focus engine picked the back button
         /// in the top-left corner.
@@ -245,9 +247,9 @@ struct NowPlayingView: View {
     // MARK: - Unavailable fallback (YouTube-only / emptied playlist)
 
     /// Why nothing plays, beside a code that opens the station on the
-    /// phone (`phoneURL`), where YouTube plays. Left and right still move
-    /// to the station before or after, so a run through the playlists
-    /// does not stop here.
+    /// phone (`phoneURL`), where YouTube plays. The station buttons come
+    /// first and hold the focus, so a run through the stations goes on
+    /// past this one; down from them, the clips.
     private func unavailableLayout(
         icon: String,
         message: String,
@@ -268,6 +270,41 @@ struct NowPlayingView: View {
                 }
             }
             .padding(Theme.Spacing.xxl)
+            .focusSection()
+            VStack {
+                HStack {
+                    backButton
+                    Spacer()
+                }
+                .focusSection()
+                Spacer()
+            }
+            .padding(Theme.Spacing.lg)
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            controlFocus = .next
+        }
+    }
+
+    /// The station before and after: this one has nothing to play.
+    private var stationSkipButtons: some View {
+        HStack(spacing: CircleControl.gap) {
+            CircleControl(
+                icon: "backward.fill",
+                label: "Postul anterior",
+                onFocusChange: controlFocusChanged,
+                action: onPrev
+            )
+            .onMoveCommand(perform: controlMoved)
+            CircleControl(
+                icon: "forward.fill",
+                label: "Postul următor",
+                onFocusChange: controlFocusChanged,
+                action: onNext
+            )
+            .focused($controlFocus, equals: .next)
+            .onMoveCommand(perform: controlMoved)
         }
     }
 
@@ -290,6 +327,7 @@ struct NowPlayingView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(8)
                 .fixedSize(horizontal: false, vertical: true)
+            stationSkipButtons
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
                     heading: "Clipuri",
@@ -308,23 +346,6 @@ struct NowPlayingView: View {
                 )
                 youTubeStatusLine
             }
-            Button(action: onBack) {
-                // The `.card` label has almost no padding of its own: a
-                // short string sat cramped against its focused edges.
-                Label("Înapoi la posturi", systemImage: "chevron.left")
-                    .font(.system(size: 26, weight: .semibold))
-                    .padding(.horizontal, Theme.Spacing.xl)
-                    .padding(.vertical, Theme.Spacing.md)
-            }
-            .buttonStyle(.card)
-            .onMoveCommand { direction in
-                switch direction {
-                case .left: onPrev()
-                case .right: onNext()
-                default: break
-                }
-            }
-            .padding(.top, Theme.Spacing.md)
         }
         .frame(maxWidth: 760, alignment: .leading)
     }
@@ -676,10 +697,10 @@ struct NowPlayingView: View {
         HStack(alignment: .center, spacing: CircleControl.gap) {
             controlSlot {
                 CircleControl(
-                    icon: "gobackward.10",
-                    label: "Înapoi 10s",
+                    icon: "backward.fill",
+                    label: "Anterior",
                     onFocusChange: controlFocusChanged
-                ) { player.seek(by: -10) }
+                ) { PlaylistStep.previous(player, orStation: onPrev) }
                 .onMoveCommand { direction in
                     goBackButton(direction)
                     controlMoved(direction)
@@ -710,10 +731,10 @@ struct NowPlayingView: View {
             }
             controlSlot {
                 CircleControl(
-                    icon: "goforward.10",
-                    label: "Înainte 10s",
+                    icon: "forward.fill",
+                    label: "Următorul",
                     onFocusChange: controlFocusChanged
-                ) { player.seek(by: 10) }
+                ) { PlaylistStep.next(player, orStation: onNext) }
                 .onMoveCommand(perform: lastControlMoved)
             }
         }
@@ -1459,28 +1480,17 @@ private struct VideoNowPlaying: View {
     // tooltips.
     private var controls: some View {
         HStack(spacing: CircleControl.gap) {
-            if isPlaylist {
-                iconControl("gobackward.10", label: "Înapoi 10s") {
-                    player.seek(by: -10)
-                }
-                .onMoveCommand(perform: goBackButton)
-            } else {
-                iconControl("backward.fill", label: "Postul anterior") {
-                    onPrevStation()
-                }
-                .onMoveCommand(perform: goBackButton)
+            // As on a radio's player: a playlist's previous and next go
+            // through its items, then on to the station before or after.
+            iconControl("backward.fill", label: isPlaylist ? "Anterior" : "Postul anterior") {
+                PlaylistStep.previous(player, orStation: onPrevStation)
             }
+            .onMoveCommand(perform: goBackButton)
 
             playControl
 
-            if isPlaylist {
-                iconControl("goforward.10", label: "Înainte 10s") {
-                    player.seek(by: 10)
-                }
-            } else {
-                iconControl("forward.fill", label: "Postul următor") {
-                    onNextStation()
-                }
+            iconControl("forward.fill", label: isPlaylist ? "Următorul" : "Postul următor") {
+                PlaylistStep.next(player, orStation: onNextStation)
             }
 
             iconControl(
@@ -1760,6 +1770,28 @@ private struct SubtitlesButton: View {
                     onClose: { isChoosing = false }
                 )
             }
+        }
+    }
+}
+
+/// The on-screen previous and next of a playlist, as the remote's (see
+/// `PlaybackCoordinator`): its items, and past either end the station
+/// before or after.
+@MainActor
+enum PlaylistStep {
+    static func next(_ player: AudioPlayer, orStation nextStation: () -> Void) {
+        if player.playlistCount > 0, !player.isOnLastPlaylistItem {
+            player.nextItem()
+        } else {
+            nextStation()
+        }
+    }
+
+    static func previous(_ player: AudioPlayer, orStation previousStation: () -> Void) {
+        if player.playlistCount > 0, !player.isOnFirstPlaylistItem {
+            player.previousItem()
+        } else {
+            previousStation()
         }
     }
 }
