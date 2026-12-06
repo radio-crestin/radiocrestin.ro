@@ -5,6 +5,9 @@ import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
+import 'package:radio_crestin/tv/home/tv_station_tile.dart';
+import 'package:radio_crestin/tv/player/tv_player_pane.dart';
+import 'package:radio_crestin/tv/tv_theme.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
@@ -213,6 +216,57 @@ void main() {
   });
 
   group('Moving around the player', () {
+    test(
+        'a station played from the third row: that row rests under the '
+        'player, and Down goes back to it', (app) async {
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
+          reason: 'the focus to reach the rows', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      final slug = app.focusedCardSlug;
+      expect(slug, isNotNull, reason: 'a card of the third row in focus');
+      final playedAt = DateTime.now();
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () =>
+              app.audio.currentStation.valueOrNull?.slug == slug &&
+              app.audio.playbackState.value.playing,
+          reason: 'the third row\'s station to play',
+          timeout: const Duration(seconds: 30));
+      expect(DateTime.now().difference(playedAt),
+          lessThan(const Duration(seconds: 30)));
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'the press on the card brings the focus up to play');
+
+      // Its cards where the first row's stand at rest: the top half under
+      // the player.
+      const restingCardsTop = TvPlayerPane.height +
+          TvLook.rowTitleHeight +
+          TvLook.rowTitleGap +
+          TvLook.rowFocusRoom;
+      bool restsUnderPlayer() => find
+          .byWidgetPredicate(
+              (w) => w is TvStationTile && w.station.slug == slug)
+          .evaluate()
+          .any((e) {
+        final top = app.tester.getTopLeft(find.byWidget(e.widget)).dy;
+        return (top - restingCardsTop).abs() < 6;
+      });
+      await app.waitFor(restsUnderPlayer,
+          reason: 'the third row to rest under the player');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedCardSlug, slug,
+          reason: 'Down from the player goes back to the third row, on the '
+              'card that was played');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(app.focusedCardSlug, isNotNull,
+          reason: 'Up from the third row goes to the row over it, not to '
+              'play');
+    });
+
     test('Up from the first row goes to play, whichever button had the '
         'focus', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
