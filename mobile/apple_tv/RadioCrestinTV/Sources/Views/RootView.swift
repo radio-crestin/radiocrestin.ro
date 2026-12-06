@@ -282,11 +282,11 @@ private struct SettingsScreen: View {
             SettingsView(
                 seekMode: $seekMode,
                 ambient: ambient,
-                playback: playback
+                playback: playback,
+                onBack: onBack
             )
         }
         .preferredColorScheme(.dark)
-        .tint(Theme.primary)
         .onExitCommand(perform: onBack)
         // The home screen's handler does not reach into a cover.
         .onPlayPauseCommand { playback.togglePlayback() }

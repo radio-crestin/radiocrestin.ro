@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Settings, opened from the home screen's corner: how far behind live
-/// radio plays, version info and a couple of legal documents shown via QR
-/// codes so users can read them on their phone (Apple TV has no browser to
-/// open URLs into).
+/// Settings, opened from the home screen's corner, in Apple TV's own
+/// style: a list of rows, each with its value on the right; a press opens
+/// that setting's choices on their own (`ChoiceSheet`), or a page as a QR
+/// code to read on the phone (Apple TV has no browser to open URLs into).
 struct SettingsView: View {
     /// How far behind live radio plays (`AppState.seekMode`). The page
     /// shows nothing else of the app's state, so it takes this binding
@@ -17,9 +17,11 @@ struct SettingsView: View {
     /// The coordinator rather than a closure: the root would hand over a
     /// new closure on every render, and SwiftUI then redraws the page.
     let playback: PlaybackCoordinator
+    let onBack: () -> Void
 
     @State private var openLink: LegalLink?
     @State private var showContact = false
+    @State private var openChoice: Setting?
 
     /// A page opened as a QR code.
     private struct LegalLink: Identifiable {
@@ -30,31 +32,71 @@ struct SettingsView: View {
         let url: URL
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                Text("Setări")
-                    .font(.system(size: 56, weight: .heavy))
-                    .foregroundStyle(Theme.textPrimary)
-                    .padding(.bottom, Theme.Spacing.md)
+    /// A setting whose choices open on their own.
+    private enum Setting: String, Identifiable {
+        case seekMode, playerIdle, screensaver, pictures
+        var id: String { rawValue }
+    }
 
-                seekModeSection
-                idleSection
-                aboutSection
-                contactSection
-                legalSection
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            HStack(spacing: Theme.Spacing.lg) {
+                BackButton(action: onBack)
+                Text("Setări")
+                    .font(.system(size: 48, weight: .heavy))
+                    .foregroundStyle(Theme.textPrimary)
             }
-            .padding(.horizontal, Theme.Spacing.xxl)
-            .padding(.top, Theme.Spacing.xl)
-            .padding(.bottom, Theme.Spacing.xxl)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            List {
+                Section("Redare") {
+                    valueRow("Încărcare în avans", icon: "clock.arrow.circlepath",
+                             value: seekMode.label) { openChoice = .seekMode }
+                }
+                Section("Ecran de repaus") {
+                    valueRow("În player", icon: "play.rectangle",
+                             value: DelayLabel.text(ambient.playerIdleDelay)) {
+                        openChoice = .playerIdle
+                    }
+                    valueRow("Pe ecranul principal", icon: "sparkles.tv",
+                             value: DelayLabel.text(ambient.screensaverDelay)) {
+                        openChoice = .screensaver
+                    }
+                    valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
+                             value: DelayLabel.text(ambient.pictureInterval)) {
+                        openChoice = .pictures
+                    }
+                }
+                Section("Contact") {
+                    valueRow("Scrie-ne pe WhatsApp", icon: "message.fill",
+                             value: "Cod QR", action: openContact)
+                }
+                Section("Legal") {
+                    valueRow("Termeni și condiții", icon: "doc.text",
+                             value: "Cod QR", action: openTerms)
+                    valueRow("Politica de confidențialitate", icon: "lock.shield",
+                             value: "Cod QR", action: openPrivacy)
+                    valueRow("Site web", icon: "globe",
+                             value: "radiocrestin.ro", action: openWebsite)
+                }
+                Section("Despre aplicație") {
+                    // A row like the others, so the focus reaches the end
+                    // of the list; it does nothing.
+                    valueRow("Versiune", icon: "info.circle",
+                             value: appVersionString, action: {})
+                }
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.xxl)
+        .padding(.top, Theme.Spacing.xl)
+        .sheet(item: $openChoice) { setting in
+            choiceSheet(for: setting)
+                .onPlayPauseCommand { playback.togglePlayback() }
         }
         // Modal, like Now Playing. An overlay left the rows in the focus
         // hierarchy: a swipe took focus behind the sheet, Menu could then
         // close the page with the sheet still open, and closing it sent
         // focus to the first row. A cover takes them out while it is up
-        // and gives focus back to the row that opened it. The sheets dim the page themselves,
-        // so the cover stays see-through.
+        // and gives focus back to the row that opened it. The sheets dim
+        // the page themselves, so the cover stays see-through.
         .fullScreenCover(item: $openLink) { link in
             ShareSheet(
                 heading: link.title,
@@ -71,178 +113,80 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Sections
+    // MARK: - Rows
 
-    /// "Încărcare în avans", as on the phone: one row per choice, the
-    /// chosen one checked. Each row says what the choice does, since the
-    /// TV has no room for the phone's toast after a change.
-    private var seekModeSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            sectionHeader("Încărcare în avans")
-            ForEach(SeekMode.allCases) { mode in
-                Button { choose(mode) } label: {
-                    seekModeRow(mode, isChosen: mode == seekMode)
-                }
-                .buttonStyle(.card)
+    /// A row of the list: its icon and name, and its value or what a press
+    /// opens on the right, as in Apple TV's Settings.
+    private func valueRow(
+        _ title: String,
+        icon: String,
+        value: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Spacing.md) {
+                Image(systemName: icon)
+                    .foregroundStyle(Theme.primary)
+                    .frame(width: 44)
+                Text(title)
+                Spacer(minLength: Theme.Spacing.md)
+                Text(value)
+                    .foregroundStyle(.secondary)
             }
+            .font(.system(size: 28, weight: .medium))
         }
     }
 
-    /// "Ecran de repaus": when the player and the home screen rest into
-    /// the picture, the song and the clock, and how often the picture
-    /// changes. Left and right pick a value in a row.
-    private var idleSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            sectionHeader("Ecran de repaus")
-            DelayChoiceRow(
-                icon: "play.rectangle",
-                title: "În player",
-                subtitle: "Ascunde butoanele și arată imaginea, melodia și ora",
+    @ViewBuilder
+    private func choiceSheet(for setting: Setting) -> some View {
+        switch setting {
+        case .seekMode:
+            ChoiceSheet(
+                title: "Încărcare în avans",
+                explanation: "Cât de departe în urma transmisiunii live se ascultă radioul.",
+                choices: SeekMode.allCases.map {
+                    .init(value: $0, label: $0.label, detail: $0.explanation)
+                },
+                selection: Binding(get: { seekMode }, set: choose),
+                onClose: { openChoice = nil }
+            )
+        case .playerIdle:
+            delaySheet(
+                "În player",
+                explanation: "După cât timp fără să apeși vreun buton playerul își ascunde butoanele și arată imaginea, melodia și ora.",
                 choices: AmbientSettings.playerIdleChoices,
                 value: $ambient.playerIdleDelay
             )
-            DelayChoiceRow(
-                icon: "sparkles.tv",
-                title: "Pe ecranul principal",
-                subtitle: "Cât timp se ascultă ceva fără să apeși vreun buton",
+        case .screensaver:
+            delaySheet(
+                "Pe ecranul principal",
+                explanation: "După cât timp fără să apeși vreun buton, cât se ascultă ceva, ecranul principal trece în ecranul de repaus.",
                 choices: AmbientSettings.screensaverChoices,
                 value: $ambient.screensaverDelay
             )
-            DelayChoiceRow(
-                icon: "photo.on.rectangle",
-                title: "Schimbă imaginea de fundal",
-                subtitle: "O altă imagine apare treptat la acest interval",
+        case .pictures:
+            delaySheet(
+                "Schimbă imaginea de fundal",
+                explanation: "La ce interval apare treptat o altă imagine.",
                 choices: AmbientSettings.pictureChoices,
                 value: $ambient.pictureInterval
             )
         }
     }
 
-    private var aboutSection: some View {
-        section(title: "Despre aplicație", rows: [
-            Row(icon: "radio", title: "Radio Crestin",
-                subtitle: "Ascultă radiouri creștine din România",
-                action: nil),
-            Row(icon: "tv", title: "Platformă",
-                subtitle: "Apple TV — tvOS",
-                action: nil),
-            Row(icon: "info.circle", title: "Versiune",
-                subtitle: appVersionString,
-                action: nil)
-        ])
-    }
-
-    private var contactSection: some View {
-        section(title: "Contact", rows: [
-            Row(icon: "message.fill",
-                title: "Contactează-ne pe WhatsApp",
-                subtitle: "Scanează codul QR cu telefonul pentru a ne scrie",
-                action: { openContact() })
-        ])
-    }
-
-    private var legalSection: some View {
-        section(title: "Legal", rows: [
-            Row(icon: "doc.text",
-                title: "Termeni și condiții",
-                subtitle: "Apasă pentru a deschide pe telefon",
-                action: { openTerms() }),
-            Row(icon: "lock.shield",
-                title: "Politica de confidențialitate",
-                subtitle: "Apasă pentru a deschide pe telefon",
-                action: { openPrivacy() }),
-            Row(icon: "globe",
-                title: "Site web",
-                subtitle: "www.radiocrestin.ro",
-                action: { openWebsite() })
-        ])
-    }
-
-    // MARK: - Row plumbing
-
-    private struct Row: Identifiable {
-        /// The title, unique on the page. It must stay the same across
-        /// renders: a fresh `UUID()` on each made `ForEach` replace every
-        /// row, and the focused one took focus with it to the top of the
-        /// page (the page was then redrawn on every metadata sync).
-        var id: String { title }
-        let icon: String
-        let title: String
-        let subtitle: String
-        let action: (() -> Void)?
-    }
-
-    @ViewBuilder
-    private func section(title: String, rows: [Row]) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            sectionHeader(title)
-            ForEach(rows) { row in
-                // Every row is a focusable Button so the D-pad can move
-                // through the whole page. Informational rows (no
-                // `action`) still take focus — they just no-op on
-                // select. Without this, focus could only land on the
-                // Legal rows and the user couldn't traverse the page.
-                Button(action: row.action ?? {}) {
-                    rowContent(row)
-                }
-                .buttonStyle(.card)
-            }
-        }
-    }
-
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 28, weight: .bold))
-            .foregroundStyle(Theme.textSecondary)
-            .padding(.bottom, Theme.Spacing.xs)
-    }
-
-    /// A choice's mark, name and explanation.
-    ///
-    /// No fill of its own: the `.card` platter behind it is the focus cue,
-    /// lighter on the focused row. An opaque fill hid it, so the focused
-    /// row differed only by a slight lift.
-    private func seekModeRow(_ mode: SeekMode, isChosen: Bool) -> some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 30))
-                .foregroundStyle(isChosen ? Theme.primary : Theme.textTertiary)
-                .frame(width: 48)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(mode.label)
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                SettingsRowSubtitle(text: mode.explanation)
-            }
-            Spacer()
-        }
-        .padding(Theme.Spacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// A row's icon, title and subtitle, and a chevron when it opens
-    /// something. No fill of its own either, as `seekModeRow` explains.
-    private func rowContent(_ row: Row) -> some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Image(systemName: row.icon)
-                .font(.system(size: 30))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 48)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(row.title)
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                SettingsRowSubtitle(text: row.subtitle)
-            }
-            Spacer()
-            if row.action != nil {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-        }
-        .padding(Theme.Spacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private func delaySheet(
+        _ title: String,
+        explanation: String,
+        choices: [TimeInterval],
+        value: Binding<TimeInterval>
+    ) -> some View {
+        ChoiceSheet(
+            title: title,
+            explanation: explanation,
+            choices: choices.map { .init(value: $0, label: DelayLabel.text($0)) },
+            selection: value,
+            onClose: { openChoice = nil }
+        )
     }
 
     // MARK: - Actions
@@ -293,109 +237,71 @@ struct SettingsView: View {
     }
 }
 
-/// A Settings row's second line.
-///
-/// A view of its own so it can read the row's focus: inside a `Button`'s
-/// label, `\.isFocused` describes that button. The focused `.card`
-/// platter is lighter than the unfocused one, so the line brightens with
-/// it to keep its contrast, as on the station cards (see
-/// `Theme.cardSubtitleFocused`).
-private struct SettingsRowSubtitle: View {
-    let text: String
-
-    @Environment(\.isFocused) private var isFocused
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 20))
-            .foregroundStyle(
-                isFocused ? Theme.cardSubtitleFocused : Theme.cardSubtitle
-            )
+/// One setting's choices, on their own: its name, what it does, and a row
+/// per choice, the chosen one checked. A press chooses and closes; Back
+/// closes without a change.
+private struct ChoiceSheet<Value: Hashable>: View {
+    struct Choice: Identifiable {
+        let value: Value
+        let label: String
+        var detail: String? = nil
+        var id: String { label }
     }
-}
 
-/// A setting with a few delays to choose from, in one line: its icon and
-/// name, then the choices, the chosen one filled. Left and right move
-/// among them, a press chooses.
-private struct DelayChoiceRow: View {
-    let icon: String
     let title: String
-    let subtitle: String
-    let choices: [TimeInterval]
-    @Binding var value: TimeInterval
+    let explanation: String
+    let choices: [Choice]
+    @Binding var selection: Value
+    let onClose: () -> Void
+
+    @FocusState private var focused: String?
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Image(systemName: icon)
-                .font(.system(size: 30))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 48)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(subtitle)
-                    .font(.system(size: 20))
-                    .foregroundStyle(Theme.cardSubtitle)
-            }
-            Spacer(minLength: Theme.Spacing.lg)
-            HStack(spacing: Theme.Spacing.sm) {
-                ForEach(choices, id: \.self) { choice in
-                    ChoiceChip(
-                        label: DelayLabel.text(choice),
-                        isChosen: choice == value
-                    ) { value = choice }
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Text(title)
+                .font(.system(size: 44, weight: .heavy))
+            Text(explanation)
+                .font(.system(size: 24))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: Theme.Spacing.sm) {
+                ForEach(choices) { choice in
+                    Button {
+                        selection = choice.value
+                        onClose()
+                    } label: {
+                        row(choice)
+                    }
+                    .focused($focused, equals: choice.id)
                 }
             }
-            .focusSection()
+            .padding(.top, Theme.Spacing.sm)
         }
-        .padding(Theme.Spacing.lg)
-        .background(
-            RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.05))
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(title)
+        .frame(width: 900, alignment: .leading)
+        .padding(Theme.Spacing.xxl)
+        // The chosen one has the focus when the sheet opens.
+        .defaultFocus($focused, choices.first { $0.value == selection }?.id)
     }
-}
 
-/// One choice of a `DelayChoiceRow`: a capsule, pink when chosen, lifted
-/// with a white ring when focused (drawn by itself, as `CircleControl`,
-/// so tvOS adds no platter around it).
-private struct ChoiceChip: View {
-    let label: String
-    let isChosen: Bool
-    let action: () -> Void
-
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        Text(label)
-            .font(.system(size: 22, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(isChosen ? .white : Theme.textPrimary)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 12)
-            .background(
-                Capsule().fill(
-                    isChosen ? Theme.primary : Color.white.opacity(
-                        isFocused ? 0.25 : 0.1
-                    )
-                )
-            )
-            .overlay(
-                Capsule().stroke(Color.white, lineWidth: isFocused ? 3 : 0)
-            )
-            .scaleEffect(isFocused ? 1.1 : 1)
-            .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 10, y: 5)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                       value: isFocused)
-            .focusable()
-            .focused($isFocused)
-            .onTapGesture(perform: action)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(.default, action)
+    private func row(_ choice: Choice) -> some View {
+        HStack(spacing: Theme.Spacing.md) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(choice.label)
+                    .font(.system(size: 28, weight: .semibold))
+                if let detail = choice.detail {
+                    Text(detail)
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: Theme.Spacing.md)
+            Image(systemName: "checkmark")
+                .font(.system(size: 26, weight: .bold))
+                .opacity(choice.value == selection ? 1 : 0)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
     }
 }
