@@ -526,6 +526,9 @@ private struct HomeScreensaver: View {
                         gallery: gallery, ambient: ambient, verses: verses)
                 .nightDimmed(by: nightModes)
         }
+        // Its focus catcher holds the focus, out of the home screen's
+        // handler: Play/Pause plays or pauses here, the screen resting on.
+        .onPlayPauseCommand { playback.togglePlayback() }
     }
 }
 
