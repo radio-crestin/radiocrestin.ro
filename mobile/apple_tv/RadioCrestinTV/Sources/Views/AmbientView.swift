@@ -33,6 +33,7 @@ struct AmbientView: View {
             .padding(.horizontal, 80)
             .padding(.vertical, 60)
         }
+        .brandInCorner()
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
     }
@@ -47,6 +48,11 @@ struct AmbientView: View {
             RadialGradient(
                 colors: [.black.opacity(0.55), .clear],
                 center: .topTrailing, startRadius: 0, endRadius: 700
+            )
+            // The brand's.
+            RadialGradient(
+                colors: [.black.opacity(0.45), .clear],
+                center: .topLeading, startRadius: 0, endRadius: 600
             )
         }
         .accessibilityHidden(true)

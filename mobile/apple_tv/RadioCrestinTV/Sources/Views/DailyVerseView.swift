@@ -57,6 +57,7 @@ struct DailyVerseView: View {
             .padding(.horizontal, 80)
             .padding(.vertical, 60)
         }
+        .brandInCorner()
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.8), value: verse)
         .onAppear { anyPicture = gallery.anyPicture() }

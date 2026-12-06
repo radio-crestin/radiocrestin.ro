@@ -593,6 +593,19 @@ struct BrandMark: View {
     }
 }
 
+extension View {
+    /// The brand in the top left corner, where the main screen shows it:
+    /// the resting screens keep it in its place, so they read as the app's.
+    func brandInCorner() -> some View {
+        overlay(alignment: .topLeading) {
+            BrandMark()
+                .padding(.leading, HomeLayout.margin)
+                .padding(.top, HomeLayout.topBarTop + 10)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private extension Station {
     /// A playlist of YouTube clips, which Apple TV cannot play: its own
     /// screen opens them in the YouTube app. Everything else, videos and

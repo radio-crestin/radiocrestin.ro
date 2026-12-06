@@ -82,10 +82,6 @@ struct HomeChrome: View {
     var body: some View {
         let hero = appState.homeHero(in: shelves)
         ZStack(alignment: .topLeading) {
-            BrandMark()
-                .padding(.leading, HomeLayout.margin)
-                // On the middle of the line Settings stood in.
-                .padding(.top, HomeLayout.topBarTop + 10)
             if let hero, hasScrubber(hero.station) {
                 VodScrubber(
                     position: player.vodPosition,
@@ -124,6 +120,8 @@ struct HomeChrome: View {
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
+        // On the middle of the corner buttons' line.
+        .brandInCorner()
         .opacity(isHidden ? 0 : 1)
         .accessibilityHidden(isOut)
         .animation(HomeTop.change, value: isHidden)
