@@ -43,7 +43,7 @@ final class AmbientSettings: ObservableObject {
         playerIdleDelay = defaults.object(forKey: Keys.playerIdleDelay)
             as? TimeInterval ?? 30
         screensaverDelay = defaults.object(forKey: Keys.screensaverDelay)
-            as? TimeInterval ?? 60
+            as? TimeInterval ?? 300
         pictureInterval = defaults.object(forKey: Keys.pictureInterval)
             as? TimeInterval ?? 60
         verseDelay = defaults.object(forKey: Keys.verseDelay)

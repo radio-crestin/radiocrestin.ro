@@ -35,6 +35,9 @@ struct PlaylistItemsList: View {
     /// next station's list, here or in another layout, takes the focus
     /// on its current item, so the next press moves on again.
     var carriesFocus: Binding<Bool> = .constant(false)
+    /// Changed to give the focus back to the item that plays, as the
+    /// controls come back from the resting screen.
+    var refocus: Int = 0
 
     @FocusState private var focusedItem: Int?
 
@@ -86,6 +89,13 @@ struct PlaylistItemsList: View {
             }
         }
         .onChange(of: stationId) { _, _ in takeCarriedFocus() }
+        .onChange(of: refocus) { _, _ in
+            Task { @MainActor in
+                // Once the resting screen's own focus target has gone.
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                focusedItem = currentId ?? items.first?.id
+            }
+        }
         .onAppear(perform: takeCarriedFocus)
     }
 
