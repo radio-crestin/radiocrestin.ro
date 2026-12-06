@@ -410,55 +410,36 @@ final class HomeLayoutTests: XCTestCase {
 /// What a press on a station's card does.
 final class StationPressTests: XCTestCase {
 
-    func test_a_radio_that_is_not_tuned_in_plays_in_place() {
+    func test_a_station_plays_in_place_and_the_rows_stay() {
+        for wantsToPlay in [false, true] {
+            XCTAssertEqual(
+                StationPress.action(showsFullScreen: false, isCurrent: false, wantsToPlay: wantsToPlay),
+                .tuneIn
+            )
+        }
+    }
+
+    func test_a_press_on_the_station_that_plays_lets_it_play() {
         XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: false, wantsToPlay: false
-            ),
+            StationPress.action(showsFullScreen: false, isCurrent: true, wantsToPlay: true),
             .tuneIn
         )
     }
 
-    /// Another station plays: the press changes the station, and the
-    /// listener stays on the home screen.
-    func test_a_press_on_another_radio_changes_the_station_in_place() {
+    func test_a_press_on_the_paused_station_plays_it_again() {
         XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: false, wantsToPlay: true
-            ),
-            .tuneIn
-        )
-    }
-
-    func test_a_press_on_the_radio_that_plays_opens_now_playing() {
-        XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: true, wantsToPlay: true
-            ),
-            .openPlayer
-        )
-    }
-
-    func test_a_press_on_the_paused_radio_plays_it_again() {
-        XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: true, wantsToPlay: false
-            ),
+            StationPress.action(showsFullScreen: false, isCurrent: true, wantsToPlay: false),
             .resume
         )
     }
 
-    /// Their picture and controls are on Now Playing.
-    func test_tv_and_playlist_stations_open_now_playing_at_once() {
-        for kind in [StationKind.tv, .playlist] {
-            for isCurrent in [false, true] {
-                XCTAssertEqual(
-                    StationPress.action(
-                        kind: kind, isCurrent: isCurrent, wantsToPlay: false
-                    ),
-                    .openPlayer
-                )
-            }
+    /// TV and videos are watched full screen.
+    func test_a_station_to_watch_opens_the_full_screen_player() {
+        for isCurrent in [false, true] {
+            XCTAssertEqual(
+                StationPress.action(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
+                .openPlayer
+            )
         }
     }
 }
@@ -487,26 +468,10 @@ final class HomeHeroTextTests: XCTestCase {
 
     /// The card's hint for VoiceOver.
     func test_a_press_is_named_by_what_it_does() {
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .radio, playback: .notCurrent),
-            "Apasă pentru a asculta"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .radio, playback: .playing),
-            "Apasă pentru a deschide playerul"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .radio, playback: .paused),
-            "Apasă pentru a relua"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .tv, playback: .notCurrent),
-            "Apasă pentru a deschide"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .playlist, playback: .playing),
-            "Apasă pentru a deschide"
-        )
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .notCurrent), "Apasă pentru a asculta")
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .playing), "Se redă")
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .paused), "Apasă pentru a relua")
+        XCTAssertEqual(HomeHeroText.press(kind: .tv, playback: .notCurrent), "Apasă pentru a reda")
     }
 
     func test_the_play_button_says_what_it_does_to_a_radio() {
@@ -519,17 +484,12 @@ final class HomeHeroTextTests: XCTestCase {
         XCTAssertEqual(pauses, [false, true, false])
     }
 
-    /// Their picture and controls are on Now Playing: the button opens
-    /// it, also while the station plays.
-    func test_the_play_button_opens_tv_and_playlist_stations() {
+    /// Every station plays on the main screen: the button plays and
+    /// pauses a TV or a playlist too.
+    func test_the_play_button_plays_and_pauses_tv_and_playlists() {
         for kind in [StationKind.tv, .playlist] {
-            XCTAssertEqual(
-                HomeHeroText.playButton(kind: kind, playback: .playing),
-                "Deschide"
-            )
-            XCTAssertFalse(
-                HomeHeroText.playButtonPauses(kind: kind, playback: .playing)
-            )
+            XCTAssertEqual(HomeHeroText.playButton(kind: kind, playback: .notCurrent), "Redă")
+            XCTAssertTrue(HomeHeroText.playButtonPauses(kind: kind, playback: .playing))
         }
     }
 

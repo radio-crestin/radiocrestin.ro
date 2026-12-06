@@ -18,6 +18,11 @@ struct HomeHero: View {
     let isFavorite: Bool
     /// The categories the station is filed under, the first ones.
     let categories: [String]
+    /// The playlist's item that plays, which the title names.
+    var itemTitle: String? = nil
+    /// A video plays behind the screen (`VideoBackdrop`): no blurred
+    /// artwork over it.
+    var showsVideo = false
 
     @Environment(\.displayScale) private var displayScale
 
@@ -34,6 +39,8 @@ struct HomeHero: View {
                     width: HomeLayout.tilePictureWidth,
                     scale: displayScale
                 ))
+                .opacity(showsVideo ? 0 : 1)
+                .animation(.easeInOut(duration: 0.6), value: showsVideo)
             }
             // One element: VoiceOver reads the station as a whole.
             .accessibilityElement(children: .combine)
@@ -79,101 +86,42 @@ struct HomeHero: View {
         .padding(.top, HomeLayout.heroContentTop)
     }
 
+    /// As on the player: the station's line (its name always, listeners,
+    /// rating), the song in one line that slides when long, its artist.
+    /// Without a song the title is the station's name, said twice.
     private var lines: some View {
-        let onAir = HomeHeroText.onAir(station)
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(HomeHeroText.status(
-                kind: station.kind,
-                playback: playback,
-                isConnecting: isConnecting,
-                wasHeardLast: wasHeardLast,
-                isFavorite: isFavorite
-            ))
-            .font(.system(size: 23, weight: .bold))
-            .tracking(2.4)
-            .foregroundStyle(Theme.primaryBright)
-            .frame(height: Self.statusHeight, alignment: .leading)
-            // "ÎN PAUZĂ" fades in over "SE AUDE ACUM", in place.
-            .contentTransition(.opacity)
-            .animation(Self.songChange, value: playback)
-            .animation(Self.songChange, value: isConnecting)
-
-            Self.title(station.title)
+        VStack(alignment: .leading, spacing: 0) {
+            StationInfoLine(station: station, size: 23)
+                .frame(height: Self.statusHeight, alignment: .leading)
+            MarqueeText(text: itemTitle ?? HomeHeroText.title(station),
+                        font: .system(size: Self.titleSize, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(height: Self.titleHeight, alignment: .leading)
                 .padding(.top, Self.titleGap)
-
-            Text(HomeHeroText.details(
-                listeners: station.totalListeners,
-                categories: categories
-            ))
-            .font(.system(size: Self.detailsSize))
-            .foregroundStyle(Theme.textSecondary)
-            .lineLimit(1)
-            .frame(height: Self.detailsHeight, alignment: .leading)
-            .padding(.top, 10)
-
-            songLine(onAir)
-                .padding(.top, 16)
-        }
-    }
-
-    /// What is on air: the song and its artist, last, over the buttons.
-    ///
-    /// Every line has its place whether it has anything to show: a
-    /// station's song is known a moment after it starts, and some report
-    /// none. The song stood under the name, and the line of listeners
-    /// under it jumped up and down as the song went and came. Last, an
-    /// empty song line leaves room over the buttons and moves nothing.
-    ///
-    /// One sign for the line, playing or not: bars that move while the
-    /// station plays and settle while it connects or is paused. A note
-    /// that turned into a waveform changed twice in a second as a station
-    /// started (connecting, then playing), which read as a flicker; the
-    /// bars only change their pace.
-    private func songLine(_ song: String) -> some View {
-        HStack(spacing: 14) {
-            PlayingBars(
-                isPlaying: playback == .playing && !isConnecting,
-                height: 26,
-                color: Theme.primary
-            )
-            .frame(width: 34)
-            Text(song)
+            Text(HomeHeroText.subtitle(station, categories: categories))
                 .font(.system(size: Self.songSize))
-                .foregroundStyle(Theme.textPrimary.opacity(0.92))
+                .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
-                // The next song fades in over the last, in place.
                 .contentTransition(.opacity)
+                .frame(height: Self.songHeight, alignment: .leading)
+                .padding(.top, 6)
         }
-        .opacity(song.isEmpty ? 0 : 1)
-        .frame(height: Self.songHeight, alignment: .leading)
-        .animation(Self.songChange, value: song)
-        .accessibilityHidden(song.isEmpty)
+        .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
+        .animation(Self.songChange, value: itemTitle ?? HomeHeroText.title(station))
     }
 
     /// The app's content-change fade.
     private static let songChange: Animation = .easeInOut(duration: 0.25)
 
-    /// The station's name, at its full height.
-    private static func title(_ name: String) -> some View {
-        Text(name)
-            .font(.system(size: titleSize, weight: .heavy))
-            .foregroundStyle(Theme.textPrimary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .frame(height: titleHeight, alignment: .leading)
-    }
-
     static let titleGap: CGFloat = 8
-    static let statusHeight = lineHeight(23, .bold)
+    static let statusHeight = lineHeight(23, .bold) + 6
 
-    private static let titleSize: CGFloat = 76
-    private static let detailsSize: CGFloat = 25
+    private static let titleSize: CGFloat = 64
     private static let songSize: CGFloat = 31
 
     // A line's height at its full size, kept when the line is empty or
     // its text is set smaller to fit.
     static let titleHeight = lineHeight(titleSize, .heavy)
-    private static let detailsHeight = lineHeight(detailsSize, .regular)
     private static let songHeight = lineHeight(songSize, .regular)
 
     private static func lineHeight(
@@ -224,39 +172,48 @@ enum HomeHeroText {
         kind: StationKind,
         playback: StationCard.Playback
     ) -> String {
-        switch (kind, playback) {
-        case (.radio, .notCurrent): "Ascultă"
-        case (.radio, .playing): "Pauză"
-        case (.radio, .paused): "Reia"
-        // Its picture and its controls are on Now Playing.
-        case (.tv, _), (.playlist, _): "Deschide"
+        switch playback {
+        case .notCurrent: kind == .radio ? "Ascultă" : "Redă"
+        case .playing: "Pauză"
+        case .paused: "Reia"
         }
     }
 
-    /// Whether that button shows the pause sign: only for the radio
-    /// that plays.
+    /// Whether that button shows the pause sign: for the station that
+    /// plays, whatever its kind (all of them play on this screen).
     static func playButtonPauses(
         kind: StationKind,
         playback: StationCard.Playback
     ) -> Bool {
-        kind == .radio && playback == .playing
+        playback == .playing
     }
 
     /// What a press on the station's card does, as `StationPress` has
-    /// it: a radio plays where the listener is and opens Now Playing at
-    /// the second press; a TV or playlist station opens it at once. The
-    /// card's hint for VoiceOver. The hero said it too, in a line under
+    /// it: every station plays where the listener is. The card's hint for
+    /// VoiceOver. The hero said it too, in a line under
     /// the listeners, until it got buttons of its own (`HomeChrome`).
     static func press(
         kind: StationKind,
         playback: StationCard.Playback
     ) -> String {
-        switch (kind, playback) {
-        case (.radio, .notCurrent): "Apasă pentru a asculta"
-        case (.radio, .paused): "Apasă pentru a relua"
-        case (.radio, .playing): "Apasă pentru a deschide playerul"
-        case (.tv, _), (.playlist, _): "Apasă pentru a deschide"
+        switch playback {
+        case .notCurrent: kind == .radio ? "Apasă pentru a asculta" : "Apasă pentru a reda"
+        case .paused: "Apasă pentru a relua"
+        case .playing: "Se redă"
         }
+    }
+
+    /// The title line: the song on air, else the station's name.
+    static func title(_ station: Station) -> String {
+        station.kind == .radio && !station.songTitle.isEmpty ? station.songTitle : station.title
+    }
+
+    /// Under the title: the artist; without a song, what the station is
+    /// (a playlist's items, or its categories).
+    static func subtitle(_ station: Station, categories: [String]) -> String {
+        if station.kind == .radio, !station.songTitle.isEmpty { return station.songArtist }
+        if station.kind != .radio { return station.cardSubtitle }
+        return categories.joined(separator: " · ")
     }
 
     /// What the station plays: a radio's song with its artist ("Psalmul

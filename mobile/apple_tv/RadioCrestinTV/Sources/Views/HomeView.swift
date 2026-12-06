@@ -20,6 +20,12 @@ enum HomeLayout {
     static let heroGap: CGFloat = 44
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap
+    /// The column on the hero's right: the station's last songs, or a
+    /// playlist's items.
+    static let sideColumnLeading: CGFloat = 1220
+    static let sideColumnWidth: CGFloat = screenWidth - margin - sideColumnLeading
+    /// The hero's lines, up to the column.
+    static let heroLinesWidth: CGFloat = sideColumnLeading - heroTextLeading - 56
     /// From the top of the screen to the hero's buttons, under its lines.
     /// Their bottom in line with the artwork's, under the lines with room
     /// of their own.
@@ -29,6 +35,9 @@ enum HomeLayout {
     static let heroPlaySide: CGFloat = 100
     /// The same sizes as on Now Playing.
     static let heroButtonSide: CGFloat = 80
+    /// The song's like and dislike, after playback.
+    static let heroSmallSide: CGFloat = 64
+    static let heroGroupGap: CGFloat = 56
     /// The full player and Settings, in the top right corner.
     static let cornerButtonSide: CGFloat = 68
     /// From the top of the screen to the strip that hands focus between
@@ -137,8 +146,10 @@ enum HomeCommand {
     /// The hero's previous / next button: the station `by` places from
     /// the one it shows plays.
     case skip(from: Station, by: Int)
-    /// The hero's last button: Now Playing opens on the station.
+    /// Opens the full-screen player: a video or TV station.
     case openPlayer(Station)
+    /// The corner's screensaver button: the resting screen at once.
+    case restNow
 }
 
 /// The home screen, one page that scrolls: at its top the station that
@@ -172,6 +183,11 @@ struct HomeView: View {
     /// that held focus before takes it back. Left to itself, the focus
     /// went to the card nearest the middle of the screen.
     var refocus: UUID? = nil
+
+    /// The current station's audio, for a playlist's items on top.
+    let player: AudioPlayer
+    let songRatings: SongRatings
+    let nightModes: NightModes
 
     /// A card was pressed, or one of the hero's buttons.
     let onCommand: (HomeCommand) -> Void
@@ -210,6 +226,9 @@ struct HomeView: View {
                 top: top,
                 shelves: shelves,
                 isLocked: favoriteMove != nil,
+                player: player,
+                songRatings: songRatings,
+                nightModes: nightModes,
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
                 onLeave: { focusCard(in: first) }
@@ -217,7 +236,12 @@ struct HomeView: View {
             .modifier(MovesWithPage(scroll: scroll))
             HomeTopFade(top: top)
         }
-        .background(HomeBackdrop())
+        .background {
+            ZStack {
+                HomeBackdrop()
+                VideoBackdrop(player: player)
+            }
+        }
         .ignoresSafeArea()
         .focusScope(focusScope)
         .modifier(BackToTop(top: top) { backToTop(first) })
@@ -242,7 +266,7 @@ struct HomeView: View {
             // moves it by exactly that. Each row still builds only the
             // cards on screen.
             VStack(alignment: .leading, spacing: 0) {
-                PlayingStationHero(appState: appState, shelves: shelves)
+                PlayingStationHero(appState: appState, player: player, shelves: shelves)
                     .frame(height: HomeLayout.heroHeight)
                 ForEach(HomeShelves.lines(
                     of: shelves, perLine: HomeLayout.cardsPerLine
@@ -531,6 +555,7 @@ final class HomeTop: ObservableObject {
 /// not the rows.
 private struct PlayingStationHero: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var player: AudioPlayer
     let shelves: [StationShelf]
 
     /// The station has been connecting for long enough to say so (see
@@ -558,7 +583,9 @@ private struct PlayingStationHero: View {
                     isFavorite: appState.isFavorite(station),
                     categories: HomeShelves.categoryNames(
                         of: station.id, in: shelves
-                    )
+                    ),
+                    itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
+                    showsVideo: isCurrent && player.isVideoContent
                 )
             } else {
                 Color.clear
@@ -592,4 +619,25 @@ private struct PlayingStationHero: View {
 
     /// The app's content-change fade.
     private static let stationChange: Animation = .easeInOut(duration: 0.25)
+}
+
+/// The video of the station that plays, a TV or a playlist's video, behind
+/// the whole screen, darkened under the player's lines and the rows.
+private struct VideoBackdrop: View {
+    @ObservedObject var player: AudioPlayer
+
+    var body: some View {
+        ZStack {
+            if player.isVideoContent {
+                VideoSurfaceView(player: player.avPlayer)
+                LinearGradient(
+                    colors: [.black.opacity(0.8), .black.opacity(0.35), .black.opacity(0.9)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.6), value: player.isVideoContent)
+        .accessibilityHidden(true)
+    }
 }

@@ -9,26 +9,24 @@ enum StationPress: Equatable {
     /// Opens Now Playing.
     case openPlayer
 
-    /// A radio plays where the listener is: changing the station takes
-    /// one press, as on the phone, and the home screen says what plays.
-    /// Every press opened Now Playing at first, which had to be closed
-    /// to pick another station. A second press, on the station that
-    /// plays, opens it.
-    ///
-    /// A TV or a playlist station opens Now Playing at once: its picture
-    /// and its controls are there.
+    /// The app is one screen: the player on top, the stations under it.
+    /// A press plays the station and leaves the listener in the rows, as
+    /// the user asked ("when selecting a station, keep the list open");
+    /// the station that plays again goes on, a paused one plays again.
+    /// A station with a picture to watch (TV, a playlist of videos,
+    /// YouTube clips to open) opens the full-screen player.
     ///
     /// - Parameters:
+    ///   - showsFullScreen: the station's picture is watched full screen.
     ///   - isCurrent: the station is the one tuned in.
     ///   - wantsToPlay: the audio plays or is on its way (see
     ///     `AudioPlayer.wantsToPlay`).
     static func action(
-        kind: StationKind,
+        showsFullScreen: Bool,
         isCurrent: Bool,
         wantsToPlay: Bool
     ) -> StationPress {
-        guard kind == .radio else { return .openPlayer }
-        guard isCurrent else { return .tuneIn }
-        return wantsToPlay ? .openPlayer : .resume
+        if showsFullScreen { return .openPlayer }
+        return isCurrent && !wantsToPlay ? .resume : .tuneIn
     }
 }

@@ -39,16 +39,34 @@ struct HomeChrome: View {
     /// the card being moved leaves it where it is.
     var isLocked = false
 
+    /// The player of the station on top, for a playlist's items.
+    @ObservedObject var player: AudioPlayer
+    /// The song's like and dislike.
+    @ObservedObject var songRatings: SongRatings
+    /// The moon button's night modes.
+    let nightModes: NightModes
+
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
     /// Focus leaves the top downwards: a card of the first row takes it.
     let onLeave: () -> Void
 
     private enum Control: Hashable {
-        case settings, previous, play, next, player
+        case favorite, share, rest, night, settings
+        case previous, play, next, like, dislike
+        /// A playlist item's progress, over the buttons.
+        case scrubber
         /// The strip between the buttons and the rows.
         case bridge
+
+        var isInCorner: Bool {
+            [.favorite, .share, .rest, .night, .settings].contains(self)
+        }
     }
+
+    @State private var isSharing = false
+    @State private var choosesNightModes = false
+    @State private var songOnYouTube: SongEntry?
 
     @FocusState private var focused: Control?
     /// The top right corner (the full player, Settings) is within the
@@ -64,13 +82,47 @@ struct HomeChrome: View {
                 .padding(.leading, HomeLayout.margin)
                 // On the middle of the line Settings stood in.
                 .padding(.top, HomeLayout.topBarTop + 10)
+            if let hero, hasScrubber(hero.station) {
+                VodScrubber(
+                    position: player.vodPosition,
+                    duration: player.vodDuration,
+                    onSeek: player.seek(by:),
+                    onPress: player.togglePlayPause
+                )
+                .focused($focused, equals: .scrubber)
+                .onMoveCommand { direction in
+                    if direction == .up { reachCorner() }
+                }
+                .disabled(!takesFocus)
+                .frame(width: HomeLayout.heroLinesWidth)
+                .padding(.leading, HomeLayout.heroTextLeading)
+                .padding(.top, HomeLayout.heroControlsTop - 84)
+            }
             if let hero {
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)
                     .padding(.top, HomeLayout.heroControlsTop)
+                sideColumn(for: hero.station)
+                    .frame(width: HomeLayout.sideColumnWidth, alignment: .topLeading)
+                    .padding(.leading, HomeLayout.sideColumnLeading)
+                    .padding(.top, HomeLayout.heroContentTop - 18)
+                    .disabled(!takesFocus)
             }
             corner(hero: hero?.station)
             bridge
+        }
+        .fullScreenCover(isPresented: $isSharing) {
+            if let station = hero?.station, let url = StationLink.page(slug: station.slug) {
+                ShareSheet(stationTitle: station.title, url: url, onDismiss: { isSharing = false })
+                    .presentationBackground(.clear)
+            }
+        }
+        .fullScreenCover(item: $songOnYouTube) { song in
+            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
+                .presentationBackground(.clear)
+        }
+        .sheet(isPresented: $choosesNightModes) {
+            NightModesSheet(modes: nightModes, onClose: { choosesNightModes = false })
         }
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
@@ -106,49 +158,61 @@ struct HomeChrome: View {
 
     // MARK: - The top right corner
 
-    /// The full player and Settings, on the brand's line. Within the
-    /// focus's reach once a button asks for it (or without a hero, from
-    /// the cards).
+    /// The station's favorite, sharing, the screensaver now and the night
+    /// modes, then Settings, on the brand's line. Within the focus's reach
+    /// once a button asks for it (or without a hero, from the cards).
     private func corner(hero station: Station?) -> some View {
         let hasButtons = station != nil
-        let reachable = !hasButtons || cornerReachable
+        let reachable = takesFocus && (!hasButtons || cornerReachable)
         return HStack(alignment: .top, spacing: CircleControl.gap) {
             if let station {
-                slot(width: HomeLayout.cornerButtonSide) {
-                    CircleControl(
-                        icon: "arrow.up.left.and.arrow.down.right",
-                        label: "Deschide playerul",
-                        isFocusable: takesFocus && reachable,
-                        size: HomeLayout.cornerButtonSide,
-                    ) {
-                        onCommand(.openPlayer(station))
-                    }
-                    .focused($focused, equals: .player)
-                    .onMoveCommand { direction in
-                        // Back to the buttons, down and to the left.
-                        if direction == .left || direction == .down {
-                            focused = .next
-                        }
-                    }
+                let isFavorite = appState.isFavorite(station)
+                cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
+                             isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
+                             tint: isFavorite ? Theme.primary : Theme.textPrimary,
+                             isFocusable: reachable) {
+                    appState.toggleFavorite(station)
                 }
+                cornerButton(.share, "square.and.arrow.up", "Distribuie",
+                             isFocusable: reachable) { isSharing = true }
+                cornerButton(.rest, "sparkles.tv", "Ecran de repaus",
+                             isFocusable: reachable) { onCommand(.restNow) }
+                let nightOn = nightModes.dimsScreen || nightModes.sleepsAt != nil
+                cornerButton(.night, nightOn ? "moon.zzz.fill" : "moon.zzz", "Moduri de noapte",
+                             tint: nightOn ? Theme.primary : Theme.textPrimary,
+                             isFocusable: reachable) { choosesNightModes = true }
+                    .padding(.trailing, 30)
             }
-            slot(width: HomeLayout.cornerButtonSide) {
-                CircleControl(
-                    icon: "gearshape",
-                    label: "Setări",
-                    isFocusable: takesFocus && reachable,
-                    size: HomeLayout.cornerButtonSide,
-                    action: onOpenSettings
-                )
-                .focused($focused, equals: .settings)
-                .onMoveCommand { direction in
-                    if hasButtons, direction == .down { focused = .next }
-                }
-            }
+            cornerButton(.settings, "gearshape", "Setări",
+                         isFocusable: reachable, action: onOpenSettings)
         }
         .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
+    }
+
+    private func cornerButton(
+        _ control: Control,
+        _ symbol: String,
+        _ name: String,
+        tint: Color = Theme.textPrimary,
+        isFocusable: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        CircleControl(
+            icon: symbol,
+            tint: tint,
+            isSelected: tint == Theme.primary,
+            label: name,
+            isFocusable: isFocusable,
+            size: HomeLayout.cornerButtonSide,
+            action: action
+        )
+        .focused($focused, equals: control)
+        .onMoveCommand { direction in
+            // Down: back to playback.
+            if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
+        }
     }
 
     /// Up from a button, or right from the last: the corner takes the focus.
@@ -157,7 +221,7 @@ struct HomeChrome: View {
         Task { @MainActor in
             // Focusable first: the focus engine must see it.
             try? await Task.sleep(for: .milliseconds(30))
-            focused = .player
+            focused = .favorite
         }
     }
 
@@ -201,30 +265,101 @@ struct HomeChrome: View {
                     onCommand(.skip(from: station, by: 1))
                 }
             }
+            // The song's, set apart from playback.
+            let rating = songRatings.rating(of: station)
+            control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                    "Apreciază", side: HomeLayout.heroSmallSide,
+                    tint: rating == .liked ? Theme.primary : Theme.textPrimary) {
+                songRatings.press(.liked, for: station)
+            }
+            .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
+            control(.dislike, rating == .disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
+                    "Nu îmi place", side: HomeLayout.heroSmallSide,
+                    tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
+                songRatings.press(.disliked, for: station)
+            }
         }
     }
 
-    /// Up from a button, or right from the last one: the corner, which no
-    /// other move reaches.
-    private func move(_ direction: MoveCommandDirection, from control: Control) {
+    // MARK: - The column on the right
+
+    /// The station's last songs, or a playlist's items: Right from the
+    /// last button reaches it, Left from it comes back.
+    @ViewBuilder
+    private func sideColumn(for station: Station) -> some View {
+        if station.kind == .playlist {
+            let isCurrent = appState.currentStation?.id == station.id
+            PlaylistItemsList(
+                stationId: station.id,
+                items: isCurrent ? player.playlistItems : (station.playlistItems ?? []),
+                currentIndex: isCurrent ? player.playlistIndex : -1,
+                isPlaying: isCurrent && player.wantsToPlay,
+                visibleRows: 3.5,
+                onPlay: { index in
+                    if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
+                },
+                onPrevStation: { onCommand(.skip(from: station, by: -1)) },
+                onNextStation: { onCommand(.skip(from: station, by: 1)) }
+            )
+            .onMoveCommand(perform: columnMoved)
+        } else {
+            let entries = SongTimeline.before(
+                shownTitle: station.songTitle,
+                artist: station.songArtist,
+                in: appState.songHistory.entries(for: station.slug)
+            )
+            RecentSongsList(
+                entries: entries,
+                heardNow: appState.heardClock.heardNow(at:),
+                onOpen: { songOnYouTube = $0 }
+            )
+            .opacity(entries.isEmpty ? 0 : 1)
+            .animation(.easeInOut(duration: 0.25), value: entries.isEmpty)
+            .onMoveCommand(perform: columnMoved)
+        }
+    }
+
+    /// Up from the column: the corner; left: back to the buttons.
+    private func columnMoved(_ direction: MoveCommandDirection) {
         switch direction {
         case .up: reachCorner()
-        case .right where control == .next: reachCorner()
+        case .left: focused = .dislike
         default: break
         }
+    }
+
+    /// Up from a button: the corner, which no other move reaches. Right
+    /// from the last one: the column, where the focus engine finds it.
+    private func move(_ direction: MoveCommandDirection, from control: Control) {
+        guard direction == .up else { return }
+        if let station = appState.homeHero(in: shelves)?.station, hasScrubber(station) {
+            focused = .scrubber
+        } else {
+            reachCorner()
+        }
+    }
+
+    /// The playing item of a playlist has a length to move through.
+    private func hasScrubber(_ station: Station) -> Bool {
+        station.kind == .playlist && appState.currentStation?.id == station.id
+            && player.currentPlaylistItem != nil
     }
 
     private func control(
         _ control: Control,
         _ symbol: String,
         _ name: String,
+        side: CGFloat = HomeLayout.heroButtonSide,
+        tint: Color = Theme.textPrimary,
         action: @escaping () -> Void
     ) -> some View {
         CircleControl(
             icon: symbol,
+            tint: tint,
+            isSelected: tint == Theme.primary,
             label: name,
             isFocusable: takesFocus,
-            size: HomeLayout.heroButtonSide,
+            size: side,
             action: action
         )
         .focused($focused, equals: control)
@@ -257,9 +392,9 @@ struct HomeChrome: View {
     private func focusMoved(to control: Control?, hasButtons: Bool) {
         switch control {
         case .bridge:
-            if lastControl == .player || lastControl == .settings {
-                // Down from the corner: back to the last button.
-                focused = .next
+            if lastControl?.isInCorner == true {
+                // Down from the corner: back to playback.
+                focused = .play
             } else if focus.isOnCard {
                 // Up from a card.
                 focused = hasButtons ? .play : .settings
@@ -268,7 +403,7 @@ struct HomeChrome: View {
             }
         case .some(let control):
             lastControl = control
-            if control != .player, control != .settings { cornerReachable = false }
+            if !control.isInCorner { cornerReachable = false }
             focus.controlsTookFocus()
             top.controlsTookFocus()
         case nil:

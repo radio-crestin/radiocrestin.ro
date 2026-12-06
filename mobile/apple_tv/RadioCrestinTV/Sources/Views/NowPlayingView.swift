@@ -785,44 +785,7 @@ struct NowPlayingView: View {
     }
 
     private var stationLineItems: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Text(station.title.uppercased())
-                .font(.system(size: 20, weight: .bold))
-                .tracking(2)
-                .foregroundStyle(Theme.textSecondary)
-            if let listeners = station.totalListeners, listeners > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "headphones")
-                    // A new count rolls in place, as the rest of the screen
-                    // eases its changes. With proportional digits 74 to 73
-                    // was narrower, and the stars after it moved.
-                    Text("\(listeners)")
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(listeners)))
-                }
-                .font(.system(size: 21))
-                .foregroundStyle(Theme.textSecondary)
-                // One element: the icon alone read as "Audiobook".
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    RomanianCount.phrase(
-                        listeners, one: "ascultător", many: "ascultători"
-                    )
-                )
-            }
-            if station.averageRating > 0 {
-                RatingStars(
-                    rating: station.averageRating,
-                    count: station.reviewCount,
-                    size: 21
-                )
-            }
-        }
-        // Over the whole line: a count that gains or loses a digit (99 to
-        // 100) moves the stars, which then slide as it rolls. Eased with
-        // the count only, they jumped in one frame, and 100 to 99 drew its
-        // last 0 against the first star.
-        .animation(.easeInOut(duration: 0.25), value: station.totalListeners)
+        StationInfoLine(station: station)
     }
 
     /// Fixed-height status line that surfaces the connection spinner (or

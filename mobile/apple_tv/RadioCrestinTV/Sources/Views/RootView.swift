@@ -32,6 +32,8 @@ struct RootView: View {
     @StateObject private var gallery = BackgroundGallery()
     @StateObject private var verses = DailyVerseStore()
     @StateObject private var nightModes = NightModes()
+    /// Counts the corner's screensaver presses.
+    @State private var restNow = 0
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -65,7 +67,8 @@ struct RootView: View {
                 verses: verses,
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented,
-                onWake: openPlayerFromScreensaver
+                showRequest: restNow,
+                onWake: wakeFromScreensaver
             )
             NightCurtain(
                 modes: nightModes,
@@ -135,6 +138,9 @@ struct RootView: View {
                 appState: appState,
                 focusRequest: focusRequest,
                 refocus: homeRefocus,
+                player: playback.player,
+                songRatings: songRatings,
+                nightModes: nightModes,
                 onCommand: handle,
                 onOpenSettings: { isSettingsPresented = true }
             )
@@ -155,24 +161,36 @@ struct RootView: View {
             // The hero shows the station that plays, or after a launch
             // the one that will: its button starts that one.
             let wasCurrent = tuneIn(station)
-            if station.kind != .radio {
+            if station.showsFullScreen {
                 present(from: nil, station)
             } else if wasCurrent {
                 playback.togglePlayback()
             }
         case let .skip(station, step):
-            let next = step > 0
-                ? appState.nextStation(after: station)
-                : appState.previousStation(before: station)
-            guard let next else { return }
-            tuneIn(next)
-            if next.kind != .radio {
-                present(from: nil, next)
+            // A playlist's items first, then the station before or after.
+            let toStation = { skipStation(from: station, by: step) }
+            if station.kind == .playlist, appState.currentStation?.id == station.id {
+                step > 0
+                    ? PlaylistStep.next(playback.player, orStation: toStation)
+                    : PlaylistStep.previous(playback.player, orStation: toStation)
+            } else {
+                toStation()
             }
         case let .openPlayer(station):
             tuneIn(station)
             present(from: nil, station)
+        case .restNow:
+            restNow += 1
         }
+    }
+
+    private func skipStation(from station: Station, by step: Int) {
+        let next = step > 0
+            ? appState.nextStation(after: station)
+            : appState.previousStation(before: station)
+        guard let next else { return }
+        tuneIn(next)
+        if next.showsFullScreen { present(from: nil, next) }
     }
 
     /// A press on the card of `station`, in `shelf`: the row as it is
@@ -180,14 +198,12 @@ struct RootView: View {
     private func pressed(_ station: Station, in shelf: StationShelf) {
         let wasCurrent = tuneIn(station, order: shelf.stations.map(\.id))
         switch StationPress.action(
-            kind: station.kind,
+            showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
             wantsToPlay: playback.wantsToPlay
         ) {
         case .tuneIn: break
         case .resume: playback.resume()
-        // Also a TV or a playlist station at once: its picture and its
-        // controls are on Now Playing.
         case .openPlayer: present(from: shelf, station)
         }
     }
@@ -229,20 +245,10 @@ struct RootView: View {
     /// A press on the screensaver: the player of the station that plays,
     /// in place, without the cover's slide. It changes nothing of the
     /// playback, so the audio goes on.
-    private func openPlayerFromScreensaver() {
-        // Resting with nothing playing, the press only brings the home
-        // screen back, with the focus where it was.
-        guard playback.wantsToPlay,
-              let station = appState.currentStation else {
-            homeRefocus = UUID()
-            return
-        }
-        opensFromScreensaver = true
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) {
-            present(from: nil, station)
-        }
+    /// The screensaver ends: the screen comes back with the focus where it
+    /// was; the player is on it.
+    private func wakeFromScreensaver() {
+        homeRefocus = UUID()
     }
 
     /// Now Playing closed: the card it was opened from takes focus back.
@@ -404,12 +410,16 @@ private struct HomeScreensaver: View {
     let gallery: BackgroundGallery
     let verses: DailyVerseStore
     let isEnabled: Bool
+    let showRequest: Int
     let onWake: () -> Void
 
     var body: some View {
         IdleOverlay(
-            delay: ambient.screensaverDelay,
+            // A video rests into itself sooner: only the picture shows.
+            delay: playback.player.isVideoContent
+                ? ambient.playerIdleDelay : ambient.screensaverDelay,
             isEnabled: isEnabled,
+            showRequest: showRequest,
             // Also while nothing plays: the picture and the clock, in
             // place of tvOS's own screensaver (`SystemScreensaverGuard`).
             condition: { true },
@@ -436,7 +446,12 @@ private struct HomeAmbient: View {
 
     var body: some View {
         ZStack {
-            if showsVerse, let verse = verses.verse {
+            if player.isVideoContent {
+                // Resting over a video: the video alone, full screen.
+                VideoSurfaceView(player: player.avPlayer)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            } else if showsVerse, let verse = verses.verse {
                 DailyVerseView(verse: verse, gallery: gallery,
                                background: ambient.verseBackground)
                     .transition(.opacity)
@@ -572,4 +587,11 @@ struct BrandMark: View {
                 .foregroundStyle(Theme.textPrimary)
         }
     }
+}
+
+private extension Station {
+    /// A playlist of YouTube clips, which Apple TV cannot play: its own
+    /// screen opens them in the YouTube app. Everything else, videos and
+    /// TV included, plays on the main screen.
+    var showsFullScreen: Bool { hasOnlyUnplayableItems }
 }
