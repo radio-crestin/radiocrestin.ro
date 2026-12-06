@@ -210,12 +210,8 @@ struct NowPlayingView: View {
             // otherwise land on the back button behind it.
             .disabled(isSharing)
 
-            if isSharing, let url = shareURL {
-                ShareSheet(
-                    stationTitle: station.title,
-                    url: url,
-                    onDismiss: closeShareSheet
-                )
+            if isSharing {
+                StationShareSheet(station: station, onDismiss: closeShareSheet)
                 .transition(.opacity)
             }
 
