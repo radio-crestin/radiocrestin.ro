@@ -60,8 +60,9 @@ function RadioContent({ showReviews, initialStationId, initialReviews }: RadioCo
 
   return (
     <NoInternetConnection>
-      {ctx.selectedStation && <SharedSong />}
       {ctx.selectedStation ? <Header /> : <HeaderHomepage />}
+      {/* Under the station, above its announcements and the stations. */}
+      {ctx.selectedStation && <SharedSong />}
       <Stations />
       <DownloadAppBanner />
       {showReviews && ctx.selectedStation && (

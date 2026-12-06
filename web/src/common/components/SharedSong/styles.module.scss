@@ -1,7 +1,8 @@
 @use "public/styles/mixinHelper";
 
-// Sits above the station header, in its frame: same width, surface and
-// rounding family, so it reads as part of the page rather than a banner.
+// Sits under the station header, above its announcements, in its frame:
+// same width, surface and rounding family, so it reads as part of the
+// page rather than a banner.
 .card {
   position: relative;
   max-width: 1350px;
@@ -179,6 +180,17 @@
     padding-right: 0;
     gap: 8px;
     margin-right: -22px;
+  }
+
+  // A phone: one button a line, the full width, easy to tap.
+  @include mixinHelper.onMobile {
+    flex-direction: column;
+    margin-right: 0;
+
+    .button {
+      width: 100%;
+      min-height: 46px;
+    }
   }
 }
 

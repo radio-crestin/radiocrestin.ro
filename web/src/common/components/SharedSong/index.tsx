@@ -25,6 +25,16 @@ export default function SharedSong() {
   const station: IStation | null = ctx.selectedStation;
   const shared = useSharedSong();
   const [dismissed, setDismissed] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const isLoaded = shared.status === "ready";
+
+  // The page opens on the station; the song the link is about is brought
+  // into view once it has loaded.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cardRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  }, [isLoaded]);
 
   if (shared.status === "none" || dismissed) return null;
   if (!station || station.slug !== shared.link.stationSlug) return null;
@@ -36,7 +46,7 @@ export default function SharedSong() {
   };
 
   return (
-    <section className={styles.card} aria-label="Melodie distribuită">
+    <section ref={cardRef} className={styles.card} aria-label="Melodie distribuită">
       {shared.status === "loading" ? (
         <Skeleton />
       ) : (
