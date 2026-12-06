@@ -12,6 +12,7 @@ from .delete_old_announcement_events import delete_old_announcement_events
 from .trigger_web_deploy import trigger_web_deploy
 from .notify_contact_message import notify_contact_message
 from .update_announcement_stat_buckets import update_announcement_stat_buckets
+from .sync_daily_verses import sync_daily_verses
 
 __all__ = [
     'delete_stale_listening_sessions',
@@ -24,4 +25,5 @@ __all__ = [
     'trigger_web_deploy',
     'notify_contact_message',
     'update_announcement_stat_buckets',
+    'sync_daily_verses',
 ]

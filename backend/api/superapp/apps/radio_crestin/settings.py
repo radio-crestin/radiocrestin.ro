@@ -199,6 +199,8 @@ def extend_superapp_settings(main_settings):
     
     if setup_scheduled_tasks:
         from celery.schedules import crontab
+        from django_celery_beat.tzcrontab import TzAwareCrontab
+        from zoneinfo import ZoneInfo
 
         # Initialize CELERY_BEAT_SCHEDULE if it doesn't exist
         if 'CELERY_BEAT_SCHEDULE' not in main_settings:
@@ -225,6 +227,11 @@ def extend_superapp_settings(main_settings):
             'update-announcement-stat-buckets': {
                 'task': 'superapp.apps.radio_crestin.tasks.update_announcement_stat_buckets.update_announcement_stat_buckets',
                 'schedule': crontab(minute='*/5'),  # Every 5 minutes
+            },
+            'sync-daily-verses': {
+                'task': 'superapp.apps.radio_crestin.tasks.sync_daily_verses.sync_daily_verses',
+                # 7 am in Romania, whatever the season.
+                'schedule': TzAwareCrontab(hour=7, minute=0, tz=ZoneInfo('Europe/Bucharest')),
             },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',

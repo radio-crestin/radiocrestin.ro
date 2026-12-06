@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from django.core.management.base import BaseCommand
+from django.db.models import F
 
 from superapp.apps.radio_crestin.models import DailyVerse
 
@@ -22,12 +23,22 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         created = updated = 0
         for entry in json.loads(DATA.read_text()):
-            _, was_created = DailyVerse.objects.update_or_create(
-                reference=entry['reference'],
-                defaults={'text': entry['text'], 'translation': entry['translation']},
-            )
+            was_created = self.upsert(entry)
             created += was_created
             updated += not was_created
         self.stdout.write(self.style.SUCCESS(
             f"Daily verses: {created} added, {updated} already there."
         ))
+
+    def upsert(self, entry):
+        """Updates the seed's own verse, also once an admin gave it a date; a verse the morning sync
+        brought (another translation) is not ours. Returns whether the verse was created."""
+        own = DailyVerse.objects.filter(reference=entry['reference'], translation=entry['translation'])
+        verse = own.order_by(F('date').asc(nulls_first=True), 'id').first()
+        if verse is None:
+            DailyVerse.objects.create(
+                reference=entry['reference'], text=entry['text'], translation=entry['translation'])
+            return True
+        verse.text = entry['text']
+        verse.save(update_fields=['text', 'updated_at'])
+        return False

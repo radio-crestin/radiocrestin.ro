@@ -7,11 +7,11 @@ class DailyVerse(models.Model):
 
     A verse with a date shows on that day (Romanian time); on the other days every app gets the
     same verse, picked from the enabled verses without a date. Served by /api/v1/daily-verse/.
+    The dated ones come from versete-biblice.ro every morning (`services/daily_verse_sync.py`), so
+    a reference is unique only among the verses without a date: a day may repeat one of them.
     """
 
-    reference = models.CharField(
-        _("Reference"), max_length=100, unique=True, help_text=_('For example "Ioan 3:16".'),
-    )
+    reference = models.CharField(_("Reference"), max_length=100, help_text=_('For example "Ioan 3:16".'))
     text = models.TextField(_("Text"))
     translation = models.CharField(
         _("Translation"), max_length=20, default='RCCV',
@@ -33,6 +33,12 @@ class DailyVerse(models.Model):
         managed = True
         db_table = 'daily_verses'
         ordering = (models.F('date').asc(nulls_last=True), 'id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['reference'], condition=models.Q(date__isnull=True),
+                name='daily_verses_undated_reference_unique',
+            ),
+        ]
         verbose_name = _("Daily verse")
         verbose_name_plural = _("Daily verses")
 
