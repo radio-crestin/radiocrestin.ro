@@ -59,6 +59,10 @@ enum HomeLayout {
     /// only the top half of the first row's cards shows, and the page is
     /// the station that plays. Down slides them up into view.
     static let restingRowsDrop: CGFloat = 130
+    /// The rows in focus, a little larger.
+    static let focusedRowsScale: CGFloat = 1.04
+    /// The player and its buttons while the focus is in the rows.
+    static let steppedBackOpacity: Double = 0.55
     /// A station's artwork: eight and a half fit, so the cut one tells
     /// the row goes on. Small enough that the rows stay under the player.
     static let tileSide: CGFloat = 176
@@ -286,6 +290,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PlayingStationHero(appState: appState, player: player, shelves: shelves)
                     .frame(height: HomeLayout.heroHeight)
+                    .modifier(StepsBackForRows(focus: focus))
                 VStack(alignment: .leading, spacing: 0) {
                 ForEach(HomeShelves.lines(
                     of: shelves, perLine: HomeLayout.cardsPerLine
@@ -690,8 +695,25 @@ private struct QuietUntilFocused: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(y: focus.isOnCard ? 0 : HomeLayout.restingRowsDrop)
+            // A little larger in focus: the rows are the page now.
+            .scaleEffect(focus.isOnCard ? HomeLayout.focusedRowsScale : 1, anchor: .topLeading)
             .opacity(focus.isOnCard ? 1 : 0.6)
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: focus.isOnCard)
+    }
+}
+
+/// The player steps back while the focus is in the rows: faded, and full
+/// again once the focus comes back up. One focus at a time on the page.
+struct StepsBackForRows: ViewModifier {
+    @ObservedObject var focus: HomeFocus
+
+    func body(content: Content) -> some View {
+        content
+            // One layer, faded whole: faded alone, the artwork let its
+            // placeholder under it show through.
+            .compositingGroup()
+            .opacity(focus.isOnCard ? HomeLayout.steppedBackOpacity : 1)
+            .animation(.easeInOut(duration: 0.35), value: focus.isOnCard)
     }
 }
 
