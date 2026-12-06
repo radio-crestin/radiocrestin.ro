@@ -119,12 +119,14 @@ abstract final class TvLook {
   /// them.
   static const double openRowsScale = 1.04;
 
-  /// How visible the player stays while the focus is on the rows.
-  static const double quietPlayer = 0.55;
+  /// How far the page scrolls over the player before the player is gone
+  /// behind it: faded but seen at the first row, gone further down (Apple
+  /// TV's 228 + 120 points, halved).
+  static const double playerFadeDistance = restingRowsDrop + 60;
 
-  /// How small the player gets while the focus is on the rows, towards
+  /// How much smaller the player gets as it fades behind the rows, towards
   /// its artwork's top left corner.
-  static const double steppedBackScale = 0.85;
+  static const double playerFadeShrink = 0.12;
 
   /// How much a card in focus grows: lifted and enlarged, as on Apple TV.
   static const double tileFocusScale = 1.2;

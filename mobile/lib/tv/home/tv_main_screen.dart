@@ -66,7 +66,7 @@ class TvMainScreen extends StatefulWidget {
 typedef _FavoriteMove = ({int stationId, List<String> original});
 
 class TvMainScreenState extends State<TvMainScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _audio = GetIt.instance<AppAudioHandler>();
 
   /// 0 while the rows rest low under the player, 1 once the focus came
@@ -84,6 +84,10 @@ class TvMainScreenState extends State<TvMainScreen>
   final _playerFocus = TvPlayerFocus();
   final _rowsFocus = TvHomeFocus();
   final _page = ScrollController();
+
+  /// How far the rows scrolled over the player, 0 to 1
+  /// ([TvLook.playerFadeDistance]): the player fades and shrinks with it.
+  late final _playerFading = AnimationController(vsync: this);
   final _restNow = ValueNotifier<int>(0);
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
@@ -106,6 +110,7 @@ class TvMainScreenState extends State<TvMainScreen>
   @override
   void initState() {
     super.initState();
+    _page.addListener(_followPage);
     _ordered = _data.orderedStations.value;
     _favorites = _data.favoriteStationSlugs.value;
     _hidden = _data.hiddenStationSlugs.value;
@@ -200,6 +205,7 @@ class TvMainScreenState extends State<TvMainScreen>
     _playerFocus.dispose();
     _rowsFocus.dispose();
     _page.dispose();
+    _playerFading.dispose();
     _restNow.dispose();
     _rowsOpen.dispose();
     super.dispose();
@@ -430,7 +436,8 @@ class TvMainScreenState extends State<TvMainScreen>
   /// The page's scroll that shows [row], open ([_RowsMotion]), as Apple
   /// TV's: every focused row's cards stand where the first row's do once
   /// the page scrolled up [TvLook.restingRowsDrop] from its top. The player
-  /// and the corner scroll with the page.
+  /// and the corner stay behind, fading as the rows scroll over them
+  /// ([_playerFading]).
   double _rowOffset(int row) =>
       _openCardsTop(row) -
       _focusedCardsTop +
@@ -716,7 +723,13 @@ class TvMainScreenState extends State<TvMainScreen>
                     child: CircularProgressIndicator(
                         color: TvColors.primary, strokeWidth: 2.5),
                   )
-                : _pageView(context),
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _fixedPlayer(context),
+                      _pageView(context),
+                    ],
+                  ),
           ),
         ),
       ],
@@ -731,16 +744,10 @@ class TvMainScreenState extends State<TvMainScreen>
       // row under or over.
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       slivers: [
+        // The player's room: the player stays behind, the rows scroll up
+        // over it.
         SliverToBoxAdapter(
-          child: SizedBox(
-            height: _playerHeight(context),
-            // The buttons reach under it, over the first row's title line.
-            child: ListenableBuilder(
-              listenable: TvNightModes.instance,
-              builder: (context, _) => _playerPane(),
-            ),
-          ),
-        ),
+            child: SizedBox(height: _playerHeight(context))),
         SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, row) => _row(row),
@@ -758,6 +765,23 @@ class TvMainScreenState extends State<TvMainScreen>
     );
   }
 
+  void _followPage() =>
+      _playerFading.value = _page.offset / TvLook.playerFadeDistance;
+
+  /// The player, fixed at the top behind the page.
+  Widget _fixedPlayer(BuildContext context) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: _playerHeight(context),
+      child: ListenableBuilder(
+        listenable: TvNightModes.instance,
+        builder: (context, _) => _playerPane(),
+      ),
+    );
+  }
+
   Widget _playerPane() {
     final youtube = _player.youtubeItem;
     return Stack(
@@ -768,7 +792,7 @@ class TvMainScreenState extends State<TvMainScreen>
           focus: _playerFocus,
           nightModesOn: TvNightModes.instance.anyOn,
           showsBody: youtube == null,
-          stepBack: _rowsOpen,
+          fading: _playerFading,
           actions: TvPlayerActions(
             onArrow: _playerArrow,
             onList: () => showTvPlayerList(context, _player),
@@ -787,13 +811,17 @@ class TvMainScreenState extends State<TvMainScreen>
                 TvPlayerPane.contentTop, TvLook.margin, 0),
             child: Align(
               alignment: Alignment.topLeft,
-              child: TvYoutubeUpNextCard(
-                // A fresh card per item, so focus starts on its skip button.
-                key: ValueKey(youtube.id),
-                item: youtube,
-                countdown: widget.youtubeCountdown,
-                onSkip: () => GetIt.instance<PlaylistController>()
-                    .notifyYoutubeItemEnded(itemId: youtube.id),
+              child: FadeTransition(
+                opacity: ReverseAnimation(_playerFading),
+                child: TvYoutubeUpNextCard(
+                  // A fresh card per item, so focus starts on its skip
+                  // button.
+                  key: ValueKey(youtube.id),
+                  item: youtube,
+                  countdown: widget.youtubeCountdown,
+                  onSkip: () => GetIt.instance<PlaylistController>()
+                      .notifyYoutubeItemEnded(itemId: youtube.id),
+                ),
               ),
             ),
           ),

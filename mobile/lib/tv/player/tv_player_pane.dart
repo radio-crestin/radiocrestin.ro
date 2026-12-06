@@ -88,16 +88,16 @@ class TvPlayerPane extends StatelessWidget {
     required this.actions,
     required this.nightModesOn,
     this.showsBody = true,
-    this.stepBack = kAlwaysDismissedAnimation,
+    this.fading = kAlwaysDismissedAnimation,
   });
 
   final TvPlayerModel model;
 
-  /// 0 while the player holds the focus, 1 once the focus is on the rows:
-  /// the player, its buttons, the brand and the corner step back, smaller
-  /// towards the artwork's top left corner and faded, as Apple TV's
-  /// `StepsBackForRows`.
-  final Animation<double> stepBack;
+  /// 0 with the page at its top, 1 once the rows scrolled over the player
+  /// far enough ([TvLook.playerFadeDistance]): the player, its buttons,
+  /// the brand and the corner fade and get a little smaller towards the
+  /// artwork's top left corner, as Apple TV's.
+  final Animation<double> fading;
 
   /// False while a YouTube clip's "up next" card stands in for the
   /// player's lines.
@@ -145,11 +145,11 @@ class TvPlayerPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final station = model.station;
     final body = station != null && showsBody;
-    final fade = stepBack.drive(const _StepBackFade());
+    final fade = ReverseAnimation(fading);
     return AnimatedBuilder(
-      animation: stepBack,
+      animation: fading,
       builder: (context, child) => Transform.scale(
-        scale: 1 - (1 - TvLook.steppedBackScale) * stepBack.value,
+        scale: 1 - TvLook.playerFadeShrink * fading.value,
         alignment: Alignment.topLeft,
         origin: const Offset(leading, contentTop),
         child: child,
@@ -206,19 +206,10 @@ class TvPlayerPane extends StatelessWidget {
   }
 }
 
-/// The player's opacity for how far it stepped back: the spring may pass
-/// its ends a little, an opacity may not.
-class _StepBackFade extends Animatable<double> {
-  const _StepBackFade();
-
-  @override
-  double transform(double t) =>
-      (1 - (1 - TvLook.quietPlayer) * t).clamp(TvLook.quietPlayer, 1.0);
-}
-
-/// A part of the player that steps back while the focus is on the rows,
-/// as Apple TV's: each part fades on its own, small layers rather than
-/// one the size of the player.
+/// A part of the player that fades as the rows scroll over it: each part
+/// fades on its own, small layers rather than one the size of the player
+/// (Apple TV draws it as one layer; a large live layer costs too much on
+/// a TV's GPU).
 class _Recede extends StatelessWidget {
   const _Recede({required this.fade, required this.child});
 
