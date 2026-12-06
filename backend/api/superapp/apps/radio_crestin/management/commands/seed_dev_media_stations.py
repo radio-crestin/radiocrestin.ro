@@ -32,6 +32,13 @@ MUX_HLS_VOD = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 # Always-on public LIVE HLS (Red Bull TV) with plain TS segments, H.264+AAC
 # — decodes fast in libmpv, unlike fMP4/SCTE-35 demo streams.
 RED_BULL_TV_LIVE_HLS = 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8'
+
+
+def unsplash(photo_id):
+    """A square picture of the background-pictures list, sized for artwork."""
+    return f'https://images.unsplash.com/photo-{photo_id}?w=600&h=600&fit=crop&q=80&fm=jpg'
+
+
 # Apple's HLS samples with subtitle renditions (WebVTT), to check that the
 # apps show the stream's subtitles: English, and many languages.
 APPLE_BIPBOP_SUBTITLES_HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'
@@ -78,6 +85,7 @@ def _bcev_live_playlist_items():
 SEED_STATIONS = [
     {
         'slug': 'test-media-mix-dev',
+        'thumbnail_url': unsplash('1444044205806-38f3ed106c10'),
         'title': 'Test: Media Mix (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9001,
@@ -94,21 +102,21 @@ SEED_STATIONS = [
                 'type': PlaylistItemType.YOUTUBE_PLAYLIST,
                 'url': YOUTUBE_PLAYLIST_URL,
                 'title': 'YouTube IFrame API Docs Demo Playlist',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1476362555312-ab9e108a0b7e'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': BIG_BUCK_BUNNY_MP4,
                 'title': 'Big Buck Bunny (720p MP4, 10s)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1510554310709-f60fc3cf34e6'),
                 'duration_seconds': 10,
             },
             {
                 'type': PlaylistItemType.AUDIO,
                 'url': SOUNDHELIX_MP3,
                 'title': 'SoundHelix Song 1 (MP3)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1596124006538-6d7594009d37'),
                 'duration_seconds': 372,
             },
         ],
@@ -116,6 +124,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-video-hls-mp4-dev',
+        'thumbnail_url': unsplash('1475767239063-103c472f2c63'),
         'title': 'Test: Video HLS+MP4 (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9002,
@@ -125,14 +134,14 @@ SEED_STATIONS = [
                 'type': PlaylistItemType.VIDEO,
                 'url': MUX_HLS_VOD,
                 'title': 'Big Buck Bunny (HLS VOD, mux test stream)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1512923927402-a9867a68180e'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': SINTEL_TRAILER_MP4,
                 'title': 'Sintel Trailer (MP4)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1446104838475-bc6508184f08'),
                 'duration_seconds': 52,
             },
         ],
@@ -140,6 +149,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-subtitles-dev',
+        'thumbnail_url': unsplash('1552152370-fb05b25ff17d'),
         'title': 'Test: Subtitrări HLS (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9005,
@@ -149,21 +159,21 @@ SEED_STATIONS = [
                 'type': PlaylistItemType.VIDEO,
                 'url': APPLE_BIPBOP_SUBTITLES_HLS,
                 'title': 'Bipbop (subtitrări în engleză, fMP4)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1603661798607-3268d6a5def0'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': APPLE_MULTILANGUAGE_SUBTITLES_HLS,
                 'title': 'Apple sample (subtitrări în mai multe limbi)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1562448610-af579836b14d'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': APPLE_BIPBOP_SUBTITLES_TS_HLS,
                 'title': 'Bipbop (subtitrări în engleză, TS)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1657626625832-2c0851cdaa9b'),
                 'duration_seconds': None,
             },
         ],
@@ -171,6 +181,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-tv-dev',
+        'thumbnail_url': unsplash('1534568292380-49954e6859e8'),
         'title': 'Test: TV HLS (Dev)',
         'station_type': StationKind.TV,
         'station_order': 9003,
@@ -186,6 +197,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-bcev-live-dev',
+        'thumbnail_url': unsplash('1448518340475-e3c680e9b4be'),
         'title': 'Test: BCEV Live (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9004,
@@ -262,6 +274,7 @@ class Command(BaseCommand):
             'station_type': spec['station_type'],
             'station_order': spec['station_order'],
             'stream_url': spec['stream_url'],
+            'thumbnail_url': spec['thumbnail_url'],
             'is_public': False,
             'disabled': False,
             # Keep uptime probes and transcoding pods away from test stations
