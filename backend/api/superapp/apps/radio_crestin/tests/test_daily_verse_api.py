@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone as dt_timezone
 from unittest import mock
 
 from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from ..models import DailyVerse
@@ -121,6 +122,25 @@ class DailyVerseApiTests(TestCase):
 
         self.assertEqual(before['verse']['reference'], 'Ioan 3:16')
         self.assertEqual(after['verse']['reference'], 'Romani 8:28')
+
+    def test_seed_loads_a_verse_a_day_and_keeps_admin_choices(self):
+        call_command('seed_daily_verses', stdout=open('/dev/null', 'w'))
+        self.assertEqual(DailyVerse.objects.count(), 366)
+        john = DailyVerse.objects.get(reference='Ioan 3:16')
+        self.assertTrue(john.text.startswith('Fiindcă atât de mult a iubit Dumnezeu lumea'))
+        self.assertEqual(john.translation, 'RCCV')
+        john.enabled = False
+        john.date = date(2026, 12, 25)
+        john.text = 'edited'
+        john.save()
+
+        call_command('seed_daily_verses', stdout=open('/dev/null', 'w'))
+
+        self.assertEqual(DailyVerse.objects.count(), 366)
+        john.refresh_from_db()
+        self.assertFalse(john.enabled)
+        self.assertEqual(john.date, date(2026, 12, 25))
+        self.assertTrue(john.text.startswith('Fiindcă'))
 
     def test_a_timestamp_to_step_past_caches_is_ignored(self):
         DailyVerse.objects.create(reference='Ioan 3:16', text='...', date=date(2026, 12, 6))
