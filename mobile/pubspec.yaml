@@ -100,6 +100,10 @@ dependencies:
     path: packages/flutter_chrome_cast
   flutter_airplay:
     path: packages/flutter_airplay
+  # A station's positive audio gain on a direct stream, on Android: a
+  # LoudnessEnhancer created only while it is needed (lib/services/station_gain.dart).
+  loudness_boost:
+    path: packages/loudness_boost
   # Video playback engine for TV channels and video playlist items. media_kit
   # (libmpv) plays HLS/MP4 video with perfect audio+video sync in the app's
   # "video mode". media_kit_libs_video (above) already ships the native libs.
@@ -114,6 +118,9 @@ dependencies:
   visibility_detector: ^0.4.0+2
   markdown: ^7.3.1
   webview_flutter: ^4.14.1
+  # Story videos (short uploaded MP4 teasers): AVPlayer on iOS, where
+  # libmpv can't decode on the simulator, and ExoPlayer on Android.
+  video_player: ^2.14.1
 
 dev_dependencies:
   dependency_validator: ^5.0.3

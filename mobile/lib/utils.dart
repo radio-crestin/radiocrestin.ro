@@ -18,6 +18,7 @@ import 'globals.dart';
 import 'seek_mode_manager.dart';
 import 'services/network_service.dart';
 import 'services/store_review_prompt.dart';
+import 'services/story_deep_link.dart';
 import 'tv/tv_platform.dart';
 import 'widgets/retrying_network_image.dart';
 
@@ -126,6 +127,8 @@ class Utils {
   /// leak into it. The custom `radiocrestin://<slug>` scheme carries the
   /// slug as the host.
   static String stationSlugFromUri(Uri uri) {
+    // A story's link (`/story/<slug>`) names no station.
+    if (storySlugFromUri(uri) != null) return '';
     final firstSegment = uri.pathSegments
         .firstWhere((s) => s.isNotEmpty, orElse: () => '');
     if (uri.scheme == 'http' || uri.scheme == 'https') return firstSegment;
@@ -540,8 +543,6 @@ class Utils {
             _pendingReviewThresholds(prefs, actionsMade).isNotEmpty) {
           _scheduleReviewDialog(prefs);
         }
-
-        // Share dialog disabled
       }
     } catch (e) {
       developer.log('Error incrementing actions_made: $e');
@@ -619,12 +620,6 @@ class Utils {
         await prefs.remove(_reviewDialogShownKey(threshold));
       }
       await prefs.remove(_systemReviewVersionKey);
-
-      // Share dialog intervals: 40, 150, 250, 600, 800, 1000
-      List<int> shareIntervals = [40, 150, 250, 600, 800, 1000];
-      for (int interval in shareIntervals) {
-        await prefs.remove('share_dialog_shown_at_$interval');
-      }
       
       // Reset cancellation tracking
       String? reviewStatusJson = prefs.getString('_reviewStatus');
@@ -660,14 +655,6 @@ class Utils {
           threshold: prefs.getBool(_reviewDialogShownKey(threshold)) ?? false,
       };
       status['rating_dialogs_shown'] = ratingDialogsShown;
-      
-      // Check which share dialogs have been shown
-      List<int> shareIntervals = [40, 150, 250, 600, 800, 1000];
-      Map<int, bool> shareDialogsShown = {};
-      for (int interval in shareIntervals) {
-        shareDialogsShown[interval] = prefs.getBool('share_dialog_shown_at_$interval') ?? false;
-      }
-      status['share_dialogs_shown'] = shareDialogsShown;
       
       return status;
     } catch (e) {
