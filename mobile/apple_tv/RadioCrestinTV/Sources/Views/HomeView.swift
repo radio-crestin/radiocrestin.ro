@@ -254,6 +254,9 @@ struct HomeView: View {
     /// Play takes the focus: after a tune-in (`playFocus`), or Up from the
     /// first row (`StationShelfRow.onUp`).
     @State private var chromePlayFocus: UUID?
+    /// A card was pressed: the rows fade out while the page goes back to
+    /// the player, which fades in behind them, then come back resting.
+    @State private var rowsStepAside = false
 
     var body: some View {
         let shelves = appState.homeShelves
@@ -292,7 +295,14 @@ struct HomeView: View {
             }
         }
         .ignoresSafeArea()
-        .onChange(of: playFocus) { _, request in chromePlayFocus = request }
+        .onChange(of: playFocus) { _, request in
+            withAnimation(.easeOut(duration: 0.25)) { rowsStepAside = true }
+            chromePlayFocus = request
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                withAnimation(.easeIn(duration: 0.4)) { rowsStepAside = false }
+            }
+        }
         .focusScope(focusScope)
         .modifier(BackCommand(
             top: top,
@@ -354,6 +364,7 @@ struct HomeView: View {
                 }
                 }
                 .modifier(QuietUntilFocused(focus: focus))
+                .opacity(rowsStepAside ? 0 : 1)
             }
             // Where the scroller's top stands with the page at its top:
             // scrolled to, the page is back at its top.
@@ -831,7 +842,8 @@ private struct BackToPageTop: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: focus.isOnCard) { _, onCard in
             guard !onCard else { return }
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) {
+            // Slow enough that the player fades in behind as it comes.
+            withAnimation(.easeInOut(duration: 0.6)) {
                 scrollToTop()
             }
         }

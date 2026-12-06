@@ -66,6 +66,12 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
         super.init(target: target, action: action)
         cancelsTouchesInView = true
         delaysTouchesBegan = false
+        // The remote's touch surface sends indirect touches: said outright,
+        // so a swipe wakes the resting screen as a click does.
+        allowedTouchTypes = [
+            NSNumber(value: UITouch.TouchType.indirect.rawValue),
+            NSNumber(value: UITouch.TouchType.direct.rawValue)
+        ]
         // Every press type (the default): it must take part in every
         // input, as the others wait for it while the screen rests.
     }
@@ -77,6 +83,13 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        handleInput(swallowable: true)
+    }
+
+    /// A swipe whose start went to the focus engine still wakes the
+    /// screen as it moves.
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard state == .possible else { return }
         handleInput(swallowable: true)
     }
 
