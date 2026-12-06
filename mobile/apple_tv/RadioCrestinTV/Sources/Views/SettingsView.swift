@@ -12,6 +12,8 @@ struct SettingsView: View {
     @Binding var seekMode: SeekMode
     /// The idle mode's delays and the background pictures' pace.
     @ObservedObject var ambient: AmbientSettings
+    /// The night hours: dimmed, night pictures only.
+    @ObservedObject var nightModes: NightModes
     /// Toggles playback on the Siri Remote's Play/Pause while a sheet is
     /// up: the page's own handler does not reach into a full-screen cover.
     /// The coordinator rather than a closure: the root would hand over a
@@ -22,6 +24,9 @@ struct SettingsView: View {
     @State private var openLink: LegalLink?
     @State private var showContact = false
     @State private var openChoice: Setting?
+    @State private var confirmsReset = false
+    /// The page opens on its first row, as Apple TV's Settings does.
+    @FocusState private var firstRowFocused: Bool
 
     /// A page opened as a QR code.
     private struct LegalLink: Identifiable {
@@ -30,73 +35,93 @@ struct SettingsView: View {
         /// the sheet shows a page, not a station to share.
         let title: String
         let url: URL
+        /// The terms and the privacy policy show as text on the TV.
+        var readsOnTV = false
     }
 
     /// A setting whose choices open on their own.
     private enum Setting: String, Identifiable {
         case seekMode, playerIdle, screensaver, pictures, verseDelay, verseBackground
+        case nightHours, nightStart, nightEnd, nightDim
         var id: String { rawValue }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            HStack(spacing: Theme.Spacing.lg) {
-                BackButton(action: onBack)
-                Text("Setări")
-                    .font(.system(size: 48, weight: .heavy))
-                    .foregroundStyle(Theme.textPrimary)
+        // Apple TV's Settings: the page's icon and name on the left, the
+        // rows on the right in groups, each a filled plate that turns
+        // white in focus.
+        HStack(alignment: .center, spacing: 80) {
+            pageMark
+            ScrollView {
+                VStack(alignment: .leading, spacing: 44) {
+                    group("Redare") {
+                        valueRow("Încărcare în avans", icon: "clock.arrow.circlepath",
+                                 value: seekMode.label) { openChoice = .seekMode }
+                            .focused($firstRowFocused)
+                    }
+                    group("Mod de noapte", footer: nightFooter) {
+                        valueRow("Orele de noapte", icon: "moon.stars",
+                                 value: nightHoursLabel) { openChoice = .nightHours }
+                        if nightModes.hasNightHours {
+                            valueRow("Începe la", icon: "sunset",
+                                     value: DelayLabel.hour(nightModes.nightStart)) { openChoice = .nightStart }
+                            valueRow("Se termină la", icon: "sunrise",
+                                     value: DelayLabel.hour(nightModes.nightEnd)) { openChoice = .nightEnd }
+                            valueRow("Întunecare", icon: "circle.lefthalf.filled",
+                                     value: Self.dimLabel(nightModes.nightDim)) { openChoice = .nightDim }
+                        }
+                    }
+                    group("Ecran de repaus") {
+                        valueRow("În player", icon: "play.rectangle",
+                                 value: DelayLabel.text(ambient.playerIdleDelay)) { openChoice = .playerIdle }
+                        valueRow("Pe ecranul principal", icon: "sparkles.tv",
+                                 value: DelayLabel.text(ambient.screensaverDelay)) { openChoice = .screensaver }
+                        valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
+                                 value: DelayLabel.text(ambient.pictureInterval)) { openChoice = .pictures }
+                    }
+                    group("Versetul zilei") {
+                        valueRow("Arată versetul", icon: "book",
+                                 value: DelayLabel.text(ambient.verseDelay)) { openChoice = .verseDelay }
+                        valueRow("Fundal", icon: "photo",
+                                 value: ambient.verseBackground.label) { openChoice = .verseBackground }
+                    }
+                    group("Contact") {
+                        valueRow("Scrie-ne pe WhatsApp", icon: "message.fill",
+                                 value: "Cod QR", action: openContact)
+                    }
+                    group("Legal") {
+                        valueRow("Termeni și condiții", icon: "doc.text",
+                                 value: "", action: openTerms)
+                        valueRow("Politica de confidențialitate", icon: "lock.shield",
+                                 value: "", action: openPrivacy)
+                        valueRow("Site web", icon: "globe",
+                                 value: "radiocrestin.ro", action: openWebsite)
+                    }
+                    group("Despre aplicație") {
+                        valueRow("Versiune", icon: "info.circle",
+                                 value: appVersionString, showsChevron: false, action: {})
+                        valueRow("Valori implicite", icon: "arrow.counterclockwise",
+                                 value: "", action: { confirmsReset = true })
+                    }
+                }
+                .padding(.vertical, 60)
+                .padding(.horizontal, 24)
             }
-            List {
-                Section("Redare") {
-                    valueRow("Încărcare în avans", icon: "clock.arrow.circlepath",
-                             value: seekMode.label) { openChoice = .seekMode }
-                }
-                Section("Ecran de repaus") {
-                    valueRow("În player", icon: "play.rectangle",
-                             value: DelayLabel.text(ambient.playerIdleDelay)) {
-                        openChoice = .playerIdle
-                    }
-                    valueRow("Pe ecranul principal", icon: "sparkles.tv",
-                             value: DelayLabel.text(ambient.screensaverDelay)) {
-                        openChoice = .screensaver
-                    }
-                    valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
-                             value: DelayLabel.text(ambient.pictureInterval)) {
-                        openChoice = .pictures
-                    }
-                }
-                Section("Versetul zilei") {
-                    valueRow("Arată versetul", icon: "book",
-                             value: DelayLabel.text(ambient.verseDelay)) {
-                        openChoice = .verseDelay
-                    }
-                    valueRow("Fundal", icon: "photo",
-                             value: ambient.verseBackground.label) {
-                        openChoice = .verseBackground
-                    }
-                }
-                Section("Contact") {
-                    valueRow("Scrie-ne pe WhatsApp", icon: "message.fill",
-                             value: "Cod QR", action: openContact)
-                }
-                Section("Legal") {
-                    valueRow("Termeni și condiții", icon: "doc.text",
-                             value: "Cod QR", action: openTerms)
-                    valueRow("Politica de confidențialitate", icon: "lock.shield",
-                             value: "Cod QR", action: openPrivacy)
-                    valueRow("Site web", icon: "globe",
-                             value: "radiocrestin.ro", action: openWebsite)
-                }
-                Section("Despre aplicație") {
-                    // A row like the others, so the focus reaches the end
-                    // of the list; it does nothing.
-                    valueRow("Versiune", icon: "info.circle",
-                             value: appVersionString, action: {})
-                }
-            }
+            .scrollClipDisabled()
+            .frame(width: 1000)
         }
-        .padding(.horizontal, Theme.Spacing.xxl)
-        .padding(.top, Theme.Spacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) {
+            BackButton(action: onBack)
+                .padding(Theme.Spacing.lg)
+        }
+        .defaultFocus($firstRowFocused, true)
+        .alert("Revii la valorile implicite?", isPresented: $confirmsReset) {
+            Button("Revino", role: .destructive, action: resetToDefaults)
+            Button("Anulează", role: .cancel) {}
+        } message: {
+            Text("Setările de redare, de repaus, ale versetului și de noapte. Favoritele rămân.")
+        }
         .sheet(item: $openChoice) { setting in
             choiceSheet(for: setting)
                 .onPlayPauseCommand { playback.togglePlayback() }
@@ -108,11 +133,13 @@ struct SettingsView: View {
         // and gives focus back to the row that opened it. The sheets dim
         // the page themselves, so the cover stays see-through.
         .fullScreenCover(item: $openLink) { link in
-            ShareSheet(
-                heading: link.title,
-                url: link.url,
-                onDismiss: { openLink = nil }
-            )
+            Group {
+                if link.readsOnTV {
+                    LegalTextSheet(title: link.title, url: link.url, onClose: { openLink = nil })
+                } else {
+                    ShareSheet(heading: link.title, url: link.url, onDismiss: { openLink = nil })
+                }
+            }
             .presentationBackground(.clear)
             .onPlayPauseCommand { playback.togglePlayback() }
         }
@@ -125,25 +152,99 @@ struct SettingsView: View {
 
     // MARK: - Rows
 
-    /// A row of the list: its icon and name, and its value or what a press
-    /// opens on the right, as in Apple TV's Settings.
+    /// The page's icon and name, large, as Apple TV's Settings shows its
+    /// own on the left.
+    private var pageMark: some View {
+        VStack(spacing: Theme.Spacing.lg) {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 150, weight: .regular))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 300, height: 300)
+                .background(
+                    LinearGradient(colors: [Color(white: 0.45), Color(white: 0.25)],
+                                   startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 64)
+                )
+                .accessibilityHidden(true)
+            Text("Setări")
+                .font(.system(size: 48, weight: .bold))
+                .foregroundStyle(Theme.textPrimary)
+        }
+        .frame(width: 560)
+    }
+
+    /// A group of rows under its title, with a note under them.
+    private func group<Rows: View>(
+        _ title: String,
+        footer: String? = nil,
+        @ViewBuilder rows: () -> Rows
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.leading, 20)
+                .accessibilityAddTraits(.isHeader)
+            rows()
+            if let footer {
+                Text(footer)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20)
+            }
+        }
+    }
+
+    /// A row: its icon and name, and its value on the right with a chevron
+    /// to what a press opens, on a filled plate, as in Apple TV's Settings.
     private func valueRow(
         _ title: String,
         icon: String,
         value: String,
+        showsChevron: Bool = true,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: Theme.Spacing.md) {
                 Image(systemName: icon)
-                    .foregroundStyle(Theme.primary)
                     .frame(width: 44)
                 Text(title)
                 Spacer(minLength: Theme.Spacing.md)
                 Text(value)
                     .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .opacity(showsChevron ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .font(.system(size: 28, weight: .medium))
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 16))
+    }
+
+    private var nightHoursLabel: String {
+        nightModes.hasNightHours
+            ? "\(DelayLabel.hour(nightModes.nightStart)) – \(DelayLabel.hour(nightModes.nightEnd))"
+            : "Oprit"
+    }
+
+    private var nightFooter: String {
+        nightModes.hasNightHours
+            ? "Între aceste ore ecranul e mai întunecat și apar doar imagini de noapte."
+            : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
+    }
+
+    static func dimLabel(_ level: Double) -> String {
+        switch level {
+        case ..<0.3: "Ușoară"
+        case ..<0.45: "Medie"
+        case ..<0.6: "Puternică"
+        default: "Foarte puternică"
         }
     }
 
@@ -191,6 +292,29 @@ struct SettingsView: View {
                 selection: $ambient.verseBackground,
                 onClose: { openChoice = nil }
             )
+        case .nightHours:
+            ChoiceSheet(
+                title: "Orele de noapte",
+                explanation: "Între orele alese ecranul e mai întunecat și apar doar imagini de noapte.",
+                choices: [
+                    .init(value: true, label: "Pornit"),
+                    .init(value: false, label: "Oprit"),
+                ],
+                selection: $nightModes.hasNightHours,
+                onClose: { openChoice = nil }
+            )
+        case .nightStart:
+            hourSheet("Începe la", choices: NightModes.startChoices, value: $nightModes.nightStart)
+        case .nightEnd:
+            hourSheet("Se termină la", choices: NightModes.endChoices, value: $nightModes.nightEnd)
+        case .nightDim:
+            ChoiceSheet(
+                title: "Întunecare",
+                explanation: "Cât de întunecat e ecranul în orele de noapte.",
+                choices: NightModes.dimLevels.map { .init(value: $0, label: Self.dimLabel($0)) },
+                selection: $nightModes.nightDim,
+                onClose: { openChoice = nil }
+            )
         case .pictures:
             delaySheet(
                 "Schimbă imaginea de fundal",
@@ -199,6 +323,16 @@ struct SettingsView: View {
                 value: $ambient.pictureInterval
             )
         }
+    }
+
+    private func hourSheet(_ title: String, choices: [Int], value: Binding<Int>) -> some View {
+        ChoiceSheet(
+            title: title,
+            explanation: "Orele de noapte trec de miezul nopții.",
+            choices: choices.map { .init(value: $0, label: DelayLabel.hour($0)) },
+            selection: value,
+            onClose: { openChoice = nil }
+        )
     }
 
     private func delaySheet(
@@ -229,6 +363,13 @@ struct SettingsView: View {
         seekMode = mode
     }
 
+    private func resetToDefaults() {
+        SettingsDefaults.reset()
+        seekMode = .default
+        ambient.resetToDefaults()
+        nightModes.resetToDefaults()
+    }
+
     private func openContact() {
         // Same event name the iPhone app fires (`SettingsPage.dart`).
         Analytics.capture("whatsapp_contact", properties: ["platform": "apple_tv"])
@@ -239,14 +380,16 @@ struct SettingsView: View {
         guard let url = URL(string: "https://www.radiocrestin.ro/terms-of-service/") else { return }
         openLink = LegalLink(id: "terms",
                              title: "Termeni și condiții",
-                             url: url)
+                             url: url,
+                             readsOnTV: true)
     }
 
     private func openPrivacy() {
         guard let url = URL(string: "https://www.radiocrestin.ro/privacy-policy/") else { return }
         openLink = LegalLink(id: "privacy",
                              title: "Politica de confidențialitate",
-                             url: url)
+                             url: url,
+                             readsOnTV: true)
     }
 
     private func openWebsite() {
@@ -265,8 +408,8 @@ struct SettingsView: View {
 }
 
 /// One setting's choices, on their own: its name, what it does, and a row
-/// per choice, the chosen one checked. A press chooses and closes; Back
-/// closes without a change.
+/// per choice, the chosen one checked. A press chooses and closes;
+/// "Anulează" or Back closes without a change.
 struct ChoiceSheet<Value: Hashable>: View {
     struct Choice: Identifiable {
         let value: Value
@@ -307,8 +450,13 @@ struct ChoiceSheet<Value: Hashable>: View {
                 .padding(Theme.Spacing.md)
             }
             .scrollClipDisabled()
-            .frame(maxHeight: 620)
+            .frame(maxHeight: 560)
             .fixedSize(horizontal: false, vertical: choices.count <= 6)
+            Button("Anulează", action: onClose)
+                .font(.system(size: 26, weight: .semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(width: 900, alignment: .leading)
         .padding(Theme.Spacing.xxl)
@@ -341,9 +489,10 @@ struct ChoiceSheet<Value: Hashable>: View {
 
 /// The player's night modes, in one sheet: a dimmed screen while the
 /// remote rests, and a sleep timer. A press sets a mode and keeps the
-/// sheet open; Back closes it.
+/// sheet open; "Gata" or Back closes it.
 struct NightModesSheet: View {
     @ObservedObject var modes: NightModes
+    let onClose: () -> Void
 
     private enum Row: Hashable {
         case dim(Bool)
@@ -370,6 +519,12 @@ struct NightModesSheet: View {
                     }
                 }
             }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button("Gata", action: onClose)
+                .font(.system(size: 26, weight: .semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
         }
         .frame(width: 1100, alignment: .leading)
         .padding(Theme.Spacing.xxl)

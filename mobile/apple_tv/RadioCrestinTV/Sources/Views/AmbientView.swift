@@ -384,9 +384,9 @@ struct WakeCatcher: View {
     }
 }
 
-/// The night modes over a screen (`NightModes`): dimmed after a while
-/// without a press, which brightens it and does nothing else; black once
-/// the sleep timer ran out, until a press.
+/// The night modes over a screen (`NightModes`): dimmed in the night
+/// hours; darker after a while without a press, which brightens it and
+/// does nothing else; black once the sleep timer ran out, until a press.
 struct NightCurtain: View {
     @ObservedObject var modes: NightModes
     /// Off under a full-screen cover, which draws its own.
@@ -396,6 +396,13 @@ struct NightCurtain: View {
 
     var body: some View {
         ZStack {
+            // The night hours: dimmed all the time, under the rest.
+            if isEnabled, modes.isNightTime {
+                Color.black.opacity(modes.nightDim)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
             IdleOverlay(
                 delay: NightModes.dimDelay,
                 isEnabled: isEnabled && modes.dimsScreen && !modes.isAsleep
@@ -410,6 +417,8 @@ struct NightCurtain: View {
             }
         }
         .animation(.easeInOut(duration: 1.2), value: modes.isAsleep)
+        .animation(.easeInOut(duration: 2), value: modes.isNightTime)
+        .animation(.easeInOut(duration: 0.4), value: modes.nightDim)
         .onChange(of: activity.lastActivity) { _, _ in
             if modes.isAsleep { modes.wake() }
         }

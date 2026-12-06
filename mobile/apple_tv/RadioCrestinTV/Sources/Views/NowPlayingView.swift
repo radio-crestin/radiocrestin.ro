@@ -478,7 +478,7 @@ struct NowPlayingView: View {
             .onMoveCommand(perform: cornerMoved)
         }
         .sheet(isPresented: $choosesNightModes) {
-            NightModesSheet(modes: nightModes)
+            NightModesSheet(modes: nightModes, onClose: { choosesNightModes = false })
         }
     }
 

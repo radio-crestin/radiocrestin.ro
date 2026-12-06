@@ -41,6 +41,9 @@ final class BackgroundGallery: ObservableObject {
     private var pictures: [Picture] = []
     private var index = 0
     private var showsNight = false
+    /// Night pictures only, whatever the sun: the night mode's hours
+    /// (`NightModes.isNightTime`).
+    private var forcesNight = false
     private var rotation: Task<Void, Never>?
     private let defaults: UserDefaults
     private let fetch: () async throws -> [Picture]
@@ -99,7 +102,7 @@ final class BackgroundGallery: ObservableObject {
     /// The next picture; after the last, the list in a new order. At dusk
     /// and at dawn the other time of day's pictures take over.
     func advance() {
-        if isDark() != showsNight {
+        if showsNightNow != showsNight {
             adopt(all)
             return
         }
@@ -114,13 +117,22 @@ final class BackgroundGallery: ObservableObject {
 
     private func adopt(_ list: [Picture]) {
         all = list
-        showsNight = isDark()
+        showsNight = showsNightNow
         let ofTheHour = list.filter { $0.shows(atNight: showsNight) }
         // A list without a picture for the hour shows what it has.
         pictures = (ofTheHour.isEmpty ? list : ofTheHour).shuffled()
         index = 0
         current = pictures.first
     }
+
+    /// Night pictures only while `on`; the change shows at once.
+    func forceNight(_ on: Bool) {
+        guard on != forcesNight else { return }
+        forcesNight = on
+        if !all.isEmpty { adopt(all) }
+    }
+
+    private var showsNightNow: Bool { forcesNight || isDark() }
 
     /// A new order whose first picture is not the one on screen.
     static func reshuffled(

@@ -52,6 +52,15 @@ final class AmbientSettings: ObservableObject {
             .flatMap(VerseBackground.init(rawValue:)) ?? .dayAndNight
     }
 
+    /// Settings' "Valori implicite".
+    func resetToDefaults() {
+        playerIdleDelay = 30
+        screensaverDelay = 300
+        pictureInterval = 60
+        verseDelay = 300
+        verseBackground = .dayAndNight
+    }
+
     private enum Keys {
         static let playerIdleDelay = "tv.playerIdleDelay"
         static let screensaverDelay = "tv.screensaverDelay"
@@ -90,8 +99,38 @@ enum VerseBackground: String, CaseIterable, Identifiable {
     }
 }
 
+/// The listener's settings back to their defaults: once, when the
+/// defaults change (a stored choice kept an old default, such as a 60 s
+/// screensaver), and from Settings' "Valori implicite". Favorites,
+/// ratings and history stay.
+enum SettingsDefaults {
+    /// Raise it when a default changes, so every TV takes the new ones.
+    static let version = 2
+    static let keys = [
+        "tv.seekMode", "tv.subtitleLanguage",
+        "tv.playerIdleDelay", "tv.screensaverDelay", "tv.backgroundPictureInterval",
+        "tv.verseDelay", "tv.verseBackground",
+        "tv.dimsScreen", "tv.hasNightHours", "tv.nightStart", "tv.nightEnd", "tv.nightDim",
+    ]
+    private static let versionKey = "tv.settingsVersion"
+
+    /// Before any state reads them: at launch.
+    static func resetIfOutdated(_ defaults: UserDefaults = .standard) {
+        guard defaults.integer(forKey: versionKey) < version else { return }
+        reset(defaults)
+        defaults.set(version, forKey: versionKey)
+    }
+
+    static func reset(_ defaults: UserDefaults = .standard) {
+        keys.forEach(defaults.removeObject(forKey:))
+    }
+}
+
 /// How a delay reads in Settings: "Oprit", "30 s", "1 min", "2 min".
 enum DelayLabel {
+    /// "21:00".
+    static func hour(_ hour: Int) -> String { String(format: "%02d:00", hour) }
+
     static func text(_ seconds: TimeInterval) -> String {
         if seconds <= 0 { return "Oprit" }
         if seconds < 60 { return "\(Int(seconds)) s" }
@@ -99,19 +138,39 @@ enum DelayLabel {
     }
 }
 
-/// The night modes, set from the player's moon button (`NightModesSheet`):
-/// a dimmed screen while the remote rests, and a sleep timer that pauses
-/// the audio and turns the screen black.
+/// The night modes: the night hours (by default 21:00 to 06:00), when the
+/// screen is dimmed and only night pictures show, set in Settings; and,
+/// from the player's moon button (`NightModesSheet`), a darker screen
+/// while the remote rests and a sleep timer that pauses the audio and
+/// turns the screen black.
 @MainActor
 final class NightModes: ObservableObject {
     static let sleepChoices: [TimeInterval] = [0, 900, 1800, 2700, 3600, 5400, 7200]
     /// Seconds without a press before the dimmed screen darkens.
     static let dimDelay: TimeInterval = 10
+    static let startChoices = [19, 20, 21, 22, 23]
+    static let endChoices = [5, 6, 7, 8]
+    /// How dark the night hours make the screen: the black laid over it.
+    static let dimLevels: [Double] = [0.25, 0.4, 0.55, 0.7]
 
     /// Kept across launches, as the other screen settings.
     @Published var dimsScreen: Bool {
-        didSet { UserDefaults.standard.set(dimsScreen, forKey: Self.dimsScreenKey) }
+        didSet { defaults.set(dimsScreen, forKey: Keys.dimsScreen) }
     }
+    @Published var hasNightHours: Bool {
+        didSet { defaults.set(hasNightHours, forKey: Keys.hasNightHours); updateNightTime() }
+    }
+    @Published var nightStart: Int {
+        didSet { defaults.set(nightStart, forKey: Keys.nightStart); updateNightTime() }
+    }
+    @Published var nightEnd: Int {
+        didSet { defaults.set(nightEnd, forKey: Keys.nightEnd); updateNightTime() }
+    }
+    @Published var nightDim: Double {
+        didSet { defaults.set(nightDim, forKey: Keys.nightDim) }
+    }
+    /// Within the night hours now (checked every minute).
+    @Published private(set) var isNightTime = false
     /// The chosen sleep delay while its timer runs; 0 when off.
     @Published private(set) var sleepDelay: TimeInterval = 0
     @Published private(set) var sleepsAt: Date?
@@ -120,10 +179,42 @@ final class NightModes: ObservableObject {
     @Published private(set) var isAsleep = false
 
     private var sleepTask: Task<Void, Never>?
-    private static let dimsScreenKey = "tv.dimsScreen"
+    private var clock: Task<Void, Never>?
+    private let defaults: UserDefaults
 
-    init() {
-        dimsScreen = UserDefaults.standard.bool(forKey: Self.dimsScreenKey)
+    private enum Keys {
+        static let dimsScreen = "tv.dimsScreen"
+        static let hasNightHours = "tv.hasNightHours"
+        static let nightStart = "tv.nightStart"
+        static let nightEnd = "tv.nightEnd"
+        static let nightDim = "tv.nightDim"
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        dimsScreen = defaults.bool(forKey: Keys.dimsScreen)
+        hasNightHours = defaults.object(forKey: Keys.hasNightHours) as? Bool ?? true
+        nightStart = defaults.object(forKey: Keys.nightStart) as? Int ?? 21
+        nightEnd = defaults.object(forKey: Keys.nightEnd) as? Int ?? 6
+        nightDim = defaults.object(forKey: Keys.nightDim) as? Double ?? 0.4
+        updateNightTime()
+        clock = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                self?.updateNightTime()
+            }
+        }
+    }
+
+    /// Whether `hour` (0-23) falls in the night hours, which cross midnight.
+    static func isNight(hour: Int, start: Int, end: Int) -> Bool {
+        start > end ? (hour >= start || hour < end) : (hour >= start && hour < end)
+    }
+
+    private func updateNightTime(now: Date = Date()) {
+        let hour = Calendar.current.component(.hour, from: now)
+        let night = hasNightHours && Self.isNight(hour: hour, start: nightStart, end: nightEnd)
+        if night != isNightTime { isNightTime = night }
     }
 
     func setSleep(after delay: TimeInterval) {
@@ -139,6 +230,15 @@ final class NightModes: ObservableObject {
     }
 
     func wake() { isAsleep = false }
+
+    /// Settings' "Valori implicite".
+    func resetToDefaults() {
+        dimsScreen = false
+        hasNightHours = true
+        nightStart = 21
+        nightEnd = 6
+        nightDim = 0.4
+    }
 
     private func fallAsleep() {
         sleepDelay = 0

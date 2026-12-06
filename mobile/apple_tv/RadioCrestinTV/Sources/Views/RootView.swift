@@ -76,6 +76,9 @@ struct RootView: View {
         .onChange(of: nightModes.isAsleep) { _, asleep in
             if asleep { fallAsleep() }
         }
+        .onChange(of: nightModes.isNightTime, initial: true) { _, night in
+            gallery.forceNight(night)
+        }
         .fullScreenCover(
             isPresented: $isNowPlayingPresented,
             onDismiss: nowPlayingClosed
@@ -96,6 +99,7 @@ struct RootView: View {
             SettingsScreen(
                 seekMode: $appState.seekMode,
                 ambient: ambient,
+                nightModes: nightModes,
                 playback: playback,
                 onBack: { isSettingsPresented = false }
             )
@@ -308,6 +312,7 @@ private struct OpenedCard {
 private struct SettingsScreen: View {
     @Binding var seekMode: SeekMode
     let ambient: AmbientSettings
+    let nightModes: NightModes
     let playback: PlaybackCoordinator
     let onBack: () -> Void
 
@@ -317,10 +322,13 @@ private struct SettingsScreen: View {
             SettingsView(
                 seekMode: $seekMode,
                 ambient: ambient,
+                nightModes: nightModes,
                 playback: playback,
                 onBack: onBack
             )
         }
+        // Over Settings too, which the root's curtain cannot reach.
+        .overlay { NightCurtain(modes: nightModes) }
         .preferredColorScheme(.dark)
         .onExitCommand(perform: onBack)
         // The home screen's handler does not reach into a cover.
