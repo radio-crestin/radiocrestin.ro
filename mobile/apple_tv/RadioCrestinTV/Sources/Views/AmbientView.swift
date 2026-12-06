@@ -155,11 +155,9 @@ private struct AmbientNowPlaying: View {
                     .foregroundStyle(.white.opacity(0.85))
                 playbackSign(height: 20)
             }
-            Text(title)
-                .font(.system(size: 44, weight: .heavy))
+            // One line: the block keeps its height from song to song.
+            MarqueeText(text: title, font: .system(size: 44, weight: .heavy))
                 .foregroundStyle(.white)
-                // One line: the block keeps its height from song to song.
-                .lineLimit(1)
             if !artist.isEmpty {
                 Text(artist)
                     .font(.system(size: 28))

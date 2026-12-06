@@ -640,13 +640,10 @@ struct NowPlayingView: View {
         VStack(alignment: .leading, spacing: 12) {
             stationLine
             VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.system(size: 56, weight: .heavy))
+                // One line at one size: nothing under it or beside it
+                // moves from song to song. A long one slides now and then.
+                MarqueeText(text: title, font: .system(size: 56, weight: .heavy))
                     .foregroundStyle(Theme.textPrimary)
-                    // One line at one size, cut short when long: nothing
-                    // under it or beside it moves from song to song.
-                    .lineLimit(1)
-                    .truncationMode(.tail)
                 if !artist.isEmpty {
                     Text(artist)
                         .font(.system(size: 28))
@@ -676,12 +673,13 @@ struct NowPlayingView: View {
                 }
             }
 
-            Text(player.currentPlaylistItem?.title ?? station.title)
-                .font(.system(size: 52, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                // One line: the buttons and the list under it keep their
-                // place from item to item.
-                .lineLimit(1)
+            // One line: the buttons and the list under it keep their place
+            // from item to item. A long one slides now and then.
+            MarqueeText(
+                text: player.currentPlaylistItem?.title ?? station.title,
+                font: .system(size: 52, weight: .heavy)
+            )
+            .foregroundStyle(Theme.textPrimary)
 
             playlistControls
                 .padding(.top, Theme.Spacing.sm)
