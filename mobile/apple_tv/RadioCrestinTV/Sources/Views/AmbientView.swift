@@ -516,10 +516,9 @@ struct WakeCatcher: View {
     }
 }
 
-/// The night modes over a screen (`NightModes`): darker after a while
-/// without a press when the listener chose it, which a press brightens
-/// and does nothing else; black once the sleep timer ran out, until a
-/// press. The night hours dim only the resting screens (`nightDimmed`).
+/// The sleep timer over a screen (`NightModes`): black once it ran out,
+/// until a press. The night hours dim only the resting screens
+/// (`nightDimmed`); there is no other darkening.
 struct NightCurtain: View {
     @ObservedObject var modes: NightModes
     /// Off under a full-screen cover, which draws its own.
@@ -530,14 +529,6 @@ struct NightCurtain: View {
     var body: some View {
         ZStack {
             // The night hours dim only the resting screens (`nightDimmed`).
-            IdleOverlay(
-                delay: NightModes.dimDelay,
-                isEnabled: isEnabled && modes.dimsScreen && !modes.isAsleep
-            ) {
-                Color.black.opacity(0.8)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
             if isEnabled, modes.isAsleep {
                 Color.black.ignoresSafeArea()
                 WakeCatcher()

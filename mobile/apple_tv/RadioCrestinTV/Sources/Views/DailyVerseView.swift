@@ -23,32 +23,15 @@ struct DailyVerseView: View {
                 colors: [.black.opacity(0.62), .black.opacity(0.38)],
                 center: .center, startRadius: 0, endRadius: 1100
             )
-            VStack(spacing: Theme.Spacing.xl) {
-                Text("VERSETUL ZILEI")
-                    .font(.system(size: 22, weight: .bold))
-                    .tracking(4)
-                    .foregroundStyle(.white.opacity(0.75))
-                Text("„\(verse.text)”")
-                    .font(.system(size: textSize, weight: .medium, design: .serif))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(10)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: 1400)
-                Text(verse.reference)
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(Theme.primaryBright)
-            }
-            .shadow(color: .black.opacity(0.5), radius: 16)
-            .padding(.horizontal, 160)
-            .id(verse.date)
-            .transition(.opacity)
-            VStack {
+            // The verse in the middle of the room between the clock and
+            // the picture's credit.
+            VStack(spacing: 0) {
                 HStack {
                     Spacer()
                     AmbientClock()
                 }
-                Spacer()
+                verseBlock
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack {
                     Spacer()
                     PictureCredit(picture: credited)
@@ -66,6 +49,29 @@ struct DailyVerseView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Versetul zilei: \(verse.text), \(verse.reference)")
+    }
+
+    private var verseBlock: some View {
+        VStack(spacing: Theme.Spacing.xl) {
+            Text("VERSETUL ZILEI")
+                .font(.system(size: 22, weight: .bold))
+                .tracking(4)
+                .foregroundStyle(.white.opacity(0.75))
+            Text("„\(verse.text)”")
+                .font(.system(size: textSize, weight: .medium, design: .serif))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineSpacing(10)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: 1400)
+            Text(verse.reference)
+                .font(.system(size: 32, weight: .semibold))
+                .foregroundStyle(Theme.primaryBright)
+        }
+        .shadow(color: .black.opacity(0.5), radius: 16)
+        .padding(.horizontal, 80)
+        .id(verse.date)
+        .transition(.opacity)
     }
 
     /// Smaller for a long verse, so it fits in a few lines.

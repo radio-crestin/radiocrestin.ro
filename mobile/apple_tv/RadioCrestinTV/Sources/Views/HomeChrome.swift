@@ -214,7 +214,7 @@ struct HomeChrome: View {
     /// Settings opens a menu first: the sleep timer and the darker screen
     /// at hand, all the settings last. Pink while a night mode is on.
     private func settingsMenu(isFocusable: Bool) -> some View {
-        let nightOn = nightModes.dimsScreen || nightModes.sleepsAt != nil
+        let nightOn = nightModes.sleepsAt != nil
         return Menu {
             Menu {
                 ForEach(NightModes.sleepChoices, id: \.self) { delay in
@@ -230,9 +230,6 @@ struct HomeChrome: View {
                 }
             } label: {
                 Label(sleepTitle, systemImage: "moon.zzz")
-            }
-            Toggle(isOn: $nightModes.dimsScreen) {
-                Label("Ecran întunecat", systemImage: "circle.lefthalf.filled")
             }
             Divider()
             Button(action: onOpenSettings) {

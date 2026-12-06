@@ -558,7 +558,6 @@ struct NightModesSheet: View {
     let onClose: () -> Void
 
     private enum Row: Hashable {
-        case dim(Bool)
         case sleep(TimeInterval)
     }
 
@@ -568,13 +567,6 @@ struct NightModesSheet: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             Text("Moduri de noapte")
                 .font(.system(size: 44, weight: .heavy))
-            section(
-                "Ecran întunecat",
-                explanation: "După \(Int(NightModes.dimDelay)) secunde fără să apeși vreun buton, ecranul se întunecă; o apăsare îl luminează."
-            ) {
-                row("Oprit", isChosen: !modes.dimsScreen, id: .dim(false)) { modes.dimsScreen = false }
-                row("Pornit", isChosen: modes.dimsScreen, id: .dim(true)) { modes.dimsScreen = true }
-            }
             section("Somn", explanation: sleepExplanation) {
                 ForEach(NightModes.sleepChoices, id: \.self) { delay in
                     row(DelayLabel.text(delay), isChosen: modes.sleepDelay == delay, id: .sleep(delay)) {

@@ -486,7 +486,7 @@ struct NowPlayingView: View {
     }
 
     private var nightModesOn: Bool {
-        nightModes.dimsScreen || nightModes.sleepsAt != nil
+        nightModes.sleepsAt != nil
     }
 
     /// Down from the corner: back to playback.

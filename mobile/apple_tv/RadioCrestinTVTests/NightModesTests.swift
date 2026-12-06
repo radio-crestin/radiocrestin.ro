@@ -18,7 +18,6 @@ final class NightModesTests: XCTestCase {
         XCTAssertEqual(modes.nightStart, 21)
         XCTAssertEqual(modes.nightEnd, 6)
         XCTAssertEqual(modes.nightDim, 0.4)
-        XCTAssertFalse(modes.dimsScreen)
     }
 
     func test_outdated_settings_go_back_to_defaults_once_and_keep_favorites() {

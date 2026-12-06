@@ -129,23 +129,18 @@ enum DelayLabel {
 
 /// The night modes: the night hours (by default 21:00 to 06:00), when the
 /// screen is dimmed and only night pictures show, set in Settings; and,
-/// from the player's moon button (`NightModesSheet`), a darker screen
-/// while the remote rests and a sleep timer that pauses the audio and
-/// turns the screen black.
+/// from the player's moon button (`NightModesSheet`): a sleep timer that
+/// pauses the audio and turns the screen black; and the night hours,
+/// which dim the resting screens.
 @MainActor
 final class NightModes: ObservableObject {
     static let sleepChoices: [TimeInterval] = [0, 900, 1800, 2700, 3600, 5400, 7200]
-    /// Seconds without a press before the dimmed screen darkens.
-    static let dimDelay: TimeInterval = 10
     static let startChoices = [19, 20, 21, 22, 23]
     static let endChoices = [5, 6, 7, 8]
     /// How dark the night hours make the screen: the black laid over it.
     static let dimLevels: [Double] = [0.25, 0.4, 0.55, 0.7]
 
     /// Kept across launches, as the other screen settings.
-    @Published var dimsScreen: Bool {
-        didSet { defaults.set(dimsScreen, forKey: Keys.dimsScreen) }
-    }
     @Published var hasNightHours: Bool {
         didSet { defaults.set(hasNightHours, forKey: Keys.hasNightHours); updateNightTime() }
     }
@@ -172,7 +167,6 @@ final class NightModes: ObservableObject {
     private let defaults: UserDefaults
 
     private enum Keys {
-        static let dimsScreen = "tv.dimsScreen"
         static let hasNightHours = "tv.hasNightHours"
         static let nightStart = "tv.nightStart"
         static let nightEnd = "tv.nightEnd"
@@ -181,7 +175,6 @@ final class NightModes: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        dimsScreen = defaults.bool(forKey: Keys.dimsScreen)
         hasNightHours = defaults.object(forKey: Keys.hasNightHours) as? Bool ?? true
         nightStart = defaults.object(forKey: Keys.nightStart) as? Int ?? 21
         nightEnd = defaults.object(forKey: Keys.nightEnd) as? Int ?? 6
@@ -222,7 +215,6 @@ final class NightModes: ObservableObject {
 
     /// Settings' "Valori implicite".
     func resetToDefaults() {
-        dimsScreen = false
         hasNightHours = true
         nightStart = 21
         nightEnd = 6
