@@ -130,6 +130,13 @@ class Utils {
   static int? playlistItemIdFromUri(Uri uri) =>
       int.tryParse(uri.queryParameters['item'] ?? '');
 
+  /// Where in that item a link starts (`&t=<seconds>`), or null: Android
+  /// TV's "Continue watching" row resumes where the listener stopped.
+  static Duration? playlistPositionFromUri(Uri uri) {
+    final seconds = int.tryParse(uri.queryParameters['t'] ?? '');
+    return seconds == null || seconds <= 0 ? null : Duration(seconds: seconds);
+  }
+
   static String stationSlugFromUri(Uri uri) {
     final firstSegment = uri.pathSegments
         .firstWhere((s) => s.isNotEmpty, orElse: () => '');

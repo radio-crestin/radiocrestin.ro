@@ -1,9 +1,6 @@
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
-import 'package:get_it/get_it.dart';
-
-import '../../services/playlist_controller.dart';
 import '../../types/Station.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
@@ -12,16 +9,24 @@ import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
 import '../widgets/tv_marquee_text.dart';
 import 'tv_player_model.dart';
+import 'tv_playlist_scrubber.dart';
+
+/// The player's words stay readable over a bright picture or video.
+const heroTextShadow = [
+  Shadow(color: Color(0x99000000), blurRadius: 10, offset: Offset(0, 1)),
+];
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner }
+enum TvSpot { control, corner, scrubber }
 
-/// The player's focus: its buttons and its corner.
+/// The player's focus: its buttons, a playlist item's progress bar over
+/// them, and its corner.
 class TvPlayerFocus {
-  final controls = List.generate(5, (i) => FocusNode(debugLabel: 'control-$i'),
+  final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final corner = List.generate(5, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
+  final scrubber = FocusNode(debugLabel: 'scrubber');
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -31,6 +36,7 @@ class TvPlayerFocus {
   static const next = 2;
   static const like = 3;
   static const dislike = 4;
+  static const lyrics = 5;
 
   static const list = 0;
   static const favorite = 1;
@@ -39,7 +45,7 @@ class TvPlayerFocus {
   static const settings = 4;
 
   void dispose() {
-    for (final node in [...controls, ...corner]) {
+    for (final node in [...controls, ...corner, scrubber]) {
       node.dispose();
     }
   }
@@ -50,6 +56,7 @@ class TvPlayerActions {
   const TvPlayerActions({
     required this.onArrow,
     required this.onList,
+    required this.onLyrics,
     required this.onShare,
     required this.onRestNow,
     required this.onSettings,
@@ -58,6 +65,7 @@ class TvPlayerActions {
   final KeyEventResult Function(TvSpot spot, int index, TraversalDirection to)
       onArrow;
   final VoidCallback onList;
+  final VoidCallback onLyrics;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
   final VoidCallback onSettings;
@@ -67,8 +75,8 @@ class TvPlayerActions {
 /// brand top left; recent songs, favorite, share, screensaver and Settings
 /// top right, each named under it; in the middle the artwork, the station
 /// line (name, listeners, rating), one title line that slides when long,
-/// the artist, and one line of buttons (previous, play, next, then like
-/// and dislike).
+/// the artist, and one line of buttons (previous, play, next, then like,
+/// dislike and the song's lyrics).
 ///
 /// Laid out from the top at fixed places, so nothing moves from one
 /// station or song to the next.
@@ -93,23 +101,35 @@ class TvPlayerPane extends StatelessWidget {
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
-  /// The player's height: at rest only the first row shows under it.
-  static const height = 320.0;
+  /// The player's height: at rest only the first row shows under it, low
+  /// on the screen with room between them.
+  static const height = 365.0;
 
-  /// The top fifth stays clear, so a video behind shows.
-  static const contentTop = 108.0;
+  /// The top of the screen and more stays clear, so a video behind shows.
+  static const contentTop = 120.0;
   static const artworkSide = 200.0;
-  static const gap = 32.0;
-  static const linesWidth = 360.0;
+  static const gap = 36.0;
 
-  /// The artwork and the lines stand in the middle of the screen: the
-  /// page is the station that plays.
-  static const leading = (960 - artworkSide - gap - linesWidth) / 2;
+  /// The artwork a little in from the screen's margin.
+  static const leading = TvLook.margin + 36;
   static const textLeading = leading + artworkSide + gap;
 
-  /// The buttons, under the lines; they reach over the first row's title
-  /// line, as on Apple TV.
-  static const controlsTop = contentTop + artworkSide;
+  /// The lines run to the screen's right margin.
+  static const linesWidth = 960 - TvLook.margin - textLeading;
+
+  /// The lines' height: the station's line (16) and its gap (4), the
+  /// title (a 28 dp line), its gap (3) and the artist's line (20).
+  static const linesHeight = 16 + 4 + 33 + 3 + 20;
+
+  /// The buttons, left-aligned with the lines, in the middle of the room
+  /// between the artist's line and the artwork's bottom.
+  static const controlsTop = _linesBottom +
+      (_artworkBottom - _linesBottom - TvLook.playerPlaySide) ~/ 2;
+  static const _linesBottom = contentTop + linesHeight;
+  static const _artworkBottom = contentTop + artworkSide;
+
+  /// The middle of a playlist item's progress track, over the buttons.
+  static const scrubberTrack = controlsTop - 25;
 
   @override
   Widget build(BuildContext context) {
@@ -118,11 +138,7 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        const Positioned(
-          top: TvLook.topBarTop + 5,
-          left: TvLook.margin,
-          child: TvBrandMark(),
-        ),
+        const TvBrandInCorner(),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
@@ -141,11 +157,15 @@ class TvPlayerPane extends StatelessWidget {
             child: _Info(pane: this, station: station),
           ),
           if (model.isPlaylist)
-            const Positioned(
-              top: controlsTop - 33,
+            Positioned(
+              top: scrubberTrack - TvPlaylistScrubber.trackCenter,
               left: textLeading,
               width: linesWidth,
-              child: _Progress(),
+              child: TvPlaylistScrubber(
+                focusNode: focus.scrubber,
+                onArrow: (to) => actions.onArrow(TvSpot.scrubber, 0, to),
+                onPress: model.togglePlayback,
+              ),
             ),
           Positioned(
             top: controlsTop,
@@ -158,61 +178,9 @@ class TvPlayerPane extends StatelessWidget {
   }
 }
 
-/// A playlist item's progress over the buttons: a thin track, the time
-/// played and the length.
-class _Progress extends StatelessWidget {
-  const _Progress();
-
-  static String _time(Duration d) {
-    final m = d.inMinutes;
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final playlist = GetIt.instance<PlaylistController>();
-    return StreamBuilder<Duration>(
-      stream: playlist.position.stream,
-      initialData: playlist.position.value,
-      builder: (context, snapshot) {
-        final length = playlist.duration.value ?? Duration.zero;
-        if (length <= Duration.zero) return const SizedBox.shrink();
-        final at = snapshot.data ?? Duration.zero;
-        final share =
-            (at.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0);
-        const style = TextStyle(color: TvColors.textSecondary, fontSize: 10);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: share,
-                minHeight: 4,
-                color: TvColors.primary,
-                backgroundColor: const Color(0x33FFFFFF),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(_time(at), style: style),
-                const Spacer(),
-                Text(_time(length), style: style),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 /// The top right corner, left to right: the recent songs (a playlist's
-/// items), favorite, share, the screensaver and Settings, each in a slot
-/// with its name under it. The slots touch: the names keep the buttons
-/// apart.
+/// items), favorite, share, the screensaver and Settings, at the buttons'
+/// usual spacing; the selected one's name shows under it.
 class _Corner extends StatelessWidget {
   const _Corner({required this.pane});
 
@@ -227,6 +195,9 @@ class _Corner extends StatelessWidget {
     Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
             {Color? tint}) =>
         _CornerSlot(
+          // Keyed: the four slots that come with a station go in before
+          // Settings, which must keep its own button (and its focus look).
+          key: ValueKey(i),
           pane: pane,
           index: i,
           icon: icon,
@@ -236,6 +207,7 @@ class _Corner extends StatelessWidget {
         );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: TvLook.buttonGap,
       children: [
         if (model.station != null) ...[
           slot(
@@ -273,9 +245,11 @@ class _Corner extends StatelessWidget {
   }
 }
 
-/// A corner button, its name under it: secondary at rest, white in focus.
+/// A corner button; its name shows under it only while it is selected,
+/// hanging below without widening it, so the buttons keep their spacing.
 class _CornerSlot extends StatelessWidget {
   const _CornerSlot({
+    super.key,
     required this.pane,
     required this.index,
     required this.icon,
@@ -291,45 +265,55 @@ class _CornerSlot extends StatelessWidget {
   final VoidCallback onPressed;
   final Color? tint;
 
-  /// Apple TV's 150 points: wide enough for the longest name.
-  static const width = 75.0;
+  /// Room on each side for a name wider than its button.
+  static const _nameOverhang = 60.0;
 
   @override
   Widget build(BuildContext context) {
     final node = pane.focus.corner[index];
-    return SizedBox(
-      width: width,
-      child: Column(
-        children: [
-          TvCircleButton(
-            icon: icon,
-            label: name,
-            size: TvLook.cornerButtonSide,
-            tint: tint,
-            focusNode: node,
-            onArrow: (to) => pane.actions.onArrow(TvSpot.corner, index, to),
-            onPressed: onPressed,
-          ),
-          const SizedBox(height: 7),
-          ListenableBuilder(
-            listenable: node,
-            builder: (context, _) => AnimatedDefaultTextStyle(
-              duration: TvLook.focusChange,
-              style: TextStyle(
-                color: node.hasFocus ? Colors.white : TvColors.textSecondary,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-              child: ExcludeSemantics(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(name, maxLines: 1),
+    const side = TvLook.cornerButtonSide;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        TvCircleButton(
+          icon: icon,
+          label: name,
+          size: side,
+          tint: tint,
+          focusNode: node,
+          onArrow: (to) => pane.actions.onArrow(TvSpot.corner, index, to),
+          onPressed: onPressed,
+        ),
+        Positioned(
+          top: side + 9,
+          left: -_nameOverhang,
+          right: -_nameOverhang,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: ListenableBuilder(
+                listenable: node,
+                builder: (context, _) => AnimatedOpacity(
+                  opacity: node.hasFocus ? 1 : 0,
+                  duration: TvLook.focusChange,
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      shadows: [
+                        Shadow(color: Color(0x99000000), blurRadius: 6),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -407,6 +391,7 @@ class _Info extends StatelessWidget {
               color: Colors.white,
               fontSize: 28,
               fontWeight: FontWeight.w800,
+              shadows: heroTextShadow,
             ),
           ),
         ),
@@ -422,7 +407,10 @@ class _Info extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                  color: TvColors.textSecondary, fontSize: 15.5),
+                color: TvColors.textSecondary,
+                fontSize: 15.5,
+                shadows: heroTextShadow,
+              ),
             ),
           ),
         ),
@@ -448,6 +436,7 @@ class _StationLine extends StatelessWidget {
     fontSize: 11.5,
     fontWeight: FontWeight.w700,
     letterSpacing: 1,
+    shadows: heroTextShadow,
   );
 
   @override
@@ -587,8 +576,55 @@ class _Buttons extends StatelessWidget {
               onArrow: from(TvPlayerFocus.dislike),
               onPressed: model.toggleDislike,
             ),
+            const SizedBox(width: TvLook.buttonGap),
+            _LyricsButton(
+              shows: model.hasLyrics,
+              focusNode: focus.controls[TvPlayerFocus.lyrics],
+              onArrow: from(TvPlayerFocus.lyrics),
+              onPressed: actions.onLyrics,
+            ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Opens the heard song's lyrics, as Apple TV's `LyricsButton`. It keeps
+/// its place when the song has none, empty and out of the focus's reach,
+/// so nothing beside it moves from song to song.
+class _LyricsButton extends StatelessWidget {
+  const _LyricsButton({
+    required this.shows,
+    required this.focusNode,
+    required this.onArrow,
+    required this.onPressed,
+  });
+
+  final bool shows;
+  final FocusNode focusNode;
+  final KeyEventResult Function(TraversalDirection) onArrow;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      excluding: !shows,
+      child: ExcludeSemantics(
+        excluding: !shows,
+        child: AnimatedOpacity(
+          opacity: shows ? 1 : 0,
+          duration: TvLook.contentChange,
+          curve: Curves.easeInOut,
+          child: TvCircleButton(
+            icon: Icons.lyrics_outlined,
+            label: 'Versuri',
+            size: TvLook.playerSmallSide,
+            focusNode: focusNode,
+            onArrow: onArrow,
+            onPressed: onPressed,
+          ),
+        ),
       ),
     );
   }

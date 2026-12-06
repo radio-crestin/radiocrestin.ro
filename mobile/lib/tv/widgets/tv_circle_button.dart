@@ -5,7 +5,8 @@ import 'tv_focusable.dart';
 
 /// A round button of the Android TV app, as Apple TV draws its own.
 ///
-/// At rest a translucent disc with a white symbol; in focus it turns
+/// At rest a dark translucent disc with a thin light edge and a white
+/// symbol, which reads over bright pictures and dark ones; in focus it turns
 /// white, grows and casts a shadow, its symbol dark (pink on the primary
 /// button, which is pink at rest). No name under it: TalkBack reads
 /// [label]. Mirrors `CircleControl.swift` on Apple TV.
@@ -67,6 +68,10 @@ class TvCircleButton extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: _fill(focused),
+            // A thin light edge: the dark disc still shows on a dark screen.
+            border: Border.all(
+              color: focused || isPrimary ? Colors.transparent : _restEdge,
+            ),
             boxShadow: focused
                 ? const [
                     BoxShadow(
@@ -83,9 +88,14 @@ class TvCircleButton extends StatelessWidget {
     );
   }
 
+  /// At rest a dark disc, not a white veil: a white symbol on a white
+  /// veil vanished over a bright picture or video.
+  static const _restFill = Color(0x8C1C1C1E);
+  static const _restEdge = Color(0x40FFFFFF);
+
   Color _fill(bool focused) {
     if (focused) return Colors.white;
-    return isPrimary ? TvColors.primary : TvLook.buttonFill;
+    return isPrimary ? TvColors.primary : _restFill;
   }
 
   Color _symbolColor(bool focused) {

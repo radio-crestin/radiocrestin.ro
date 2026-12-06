@@ -79,6 +79,18 @@ class Station {
   String get songTitle => rawStationData.now_playing?.song?.name ?? "";
   String get songArtist => rawStationData.now_playing?.song?.artist?.name ?? "";
 
+  /// Whether the song has lyrics (`/songs/<id>/lyrics/`); false when the
+  /// API doesn't say.
+  bool get songHasLyrics =>
+      rawStationData.now_playing?.song?.has_lyrics ?? false;
+
+  /// When the song started on the station's broadcast timeline; null when
+  /// unknown.
+  DateTime? get songStartedAt {
+    final timestamp = rawStationData.now_playing?.timestamp;
+    return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
+  }
+
   /// The song as the station's row shows it, "Title - Artist", or empty
   /// without a title.
   String get songLine => songTitle.isEmpty

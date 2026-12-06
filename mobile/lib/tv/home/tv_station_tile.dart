@@ -81,7 +81,7 @@ class TvStationTile extends StatelessWidget {
             ),
             const SizedBox(height: TvLook.captionGap),
             AnimatedOpacity(
-              opacity: isQuiet ? 0.3 : 1,
+              opacity: isQuiet ? TvLook.quietRows : 1,
               duration: _quietChange,
               curve: Curves.easeInOut,
               child: _Caption(station: station, focused: focused),
@@ -152,7 +152,7 @@ class _Artwork extends StatelessWidget {
           ),
           if (moveSides case final sides?) _MoveArrows(sides: sides),
           TweenAnimationBuilder<double>(
-            tween: Tween(end: isQuiet ? 0.7 : 0),
+            tween: Tween(end: isQuiet ? 1 - TvLook.quietRows : 0),
             duration: TvStationTile._quietChange,
             curve: Curves.easeInOut,
             builder: (context, a, _) => a == 0

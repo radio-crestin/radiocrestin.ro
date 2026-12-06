@@ -62,6 +62,28 @@ class LiveHlsStream {
     return '${lines.join('\n')}\n';
   }
 
+  /// A playlist item's audio clip, as a finite HLS stream: [segments] of
+  /// this stream's audio from the start, which a player can seek in.
+  static String vodPlaylist({int segments = 50}) {
+    final seconds = segmentDuration.inMicroseconds / 1e6;
+    final lines = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:6',
+      '#EXT-X-TARGETDURATION:7',
+      '#EXT-X-PLAYLIST-TYPE:VOD',
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      for (var sequence = 0; sequence < segments; sequence++) ...[
+        '#EXTINF:${seconds.toStringAsFixed(3)},',
+        '$vodSegmentPrefix$sequence.aac',
+      ],
+      '#EXT-X-ENDLIST',
+    ];
+    return '${lines.join('\n')}\n';
+  }
+
+  static const vodPlaylistFile = 'vod.m3u8';
+  static const vodSegmentPrefix = 'vod-';
+
   /// Segment [sequence]: its timestamp, then the audio.
   Uint8List segment(int sequence) {
     final pts = sequence * segmentDuration.inMicroseconds * 9 ~/ 100;

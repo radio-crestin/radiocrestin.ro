@@ -88,6 +88,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   Timer? _dim;
   bool _dimmed = false;
 
+  /// The night hours' dim: on once the remote has rested a while.
+  Timer? _nightRest;
+  bool _nightResting = false;
+
   static const _sleepAllowedAfter = Duration(hours: 1);
   static const _recheck = Duration(seconds: 15);
 
@@ -99,6 +103,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     _night.addListener(_onNight);
     widget.restNow.addListener(_onRestNow);
     _schedule();
+    _scheduleNightRest();
   }
 
   @override
@@ -109,6 +114,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     widget.restNow.removeListener(_onRestNow);
     _due?.cancel();
     _dim?.cancel();
+    _nightRest?.cancel();
     _appear.dispose();
     _catcher.dispose();
     unawaited(TvScreenOn.keep(false));
@@ -117,8 +123,24 @@ class _TvIdleLayerState extends State<TvIdleLayer>
 
   void _onNight() {
     _scheduleDim();
+    _scheduleNightRest();
     if (_night.isAsleep) _catch();
     setState(() {});
+  }
+
+  /// The night hours dim the screen only once the remote has rested for
+  /// [TvNightModes.nightDimDelay]; a press brightens it at once and still
+  /// acts, as nothing catches it. While navigating nothing is dimmed.
+  void _scheduleNightRest() {
+    _nightRest?.cancel();
+    if (_nightResting) setState(() => _nightResting = false);
+    if (!_night.isNightTime) return;
+    final left = _activity.lastActivity
+        .add(TvNightModes.nightDimDelay)
+        .difference(DateTime.now());
+    _nightRest = Timer(left.isNegative ? Duration.zero : left, () {
+      if (mounted) setState(() => _nightResting = true);
+    });
   }
 
   void _onActivity() {
@@ -129,6 +151,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     if (_rest != TvRest.none) _wake();
     if (caught) _release();
     _schedule();
+    _scheduleNightRest();
   }
 
   /// Whether a press now only wakes the screen.
@@ -235,11 +258,18 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     final left = _activity.lastActivity
         .add(TvNightModes.dimDelay)
         .difference(DateTime.now());
-    _dim = Timer(left.isNegative ? Duration.zero : left, () {
-      if (!mounted || !_night.dimsScreen) return;
-      setState(() => _dimmed = true);
-      _catch();
-    });
+    _dim = Timer(left.isNegative ? Duration.zero : left, _dimIfDue);
+  }
+
+  void _dimIfDue() {
+    if (!mounted || !_night.dimsScreen) return;
+    // Not under a page (the lyrics): it would take their focus.
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _dim = Timer(_recheck, _dimIfDue);
+      return;
+    }
+    setState(() => _dimmed = true);
+    _catch();
   }
 
   KeyEventResult _swallow(FocusNode node, KeyEvent event) {
@@ -283,20 +313,32 @@ class _TvIdleLayerState extends State<TvIdleLayer>
             onKeyEvent: _swallow,
             child: const SizedBox.expand(),
           ),
-        IgnorePointer(child: _Curtain(night: _night, dimmed: _dimmed)),
+        IgnorePointer(
+          child: _Curtain(
+            night: _night,
+            dimmed: _dimmed,
+            nightResting: _nightResting,
+          ),
+        ),
       ],
     );
   }
 }
 
-/// The night modes over everything: the night hours' constant dim, the
-/// darker screen after 10 s without a press, black once the sleep timer
-/// ran out. Plain colours, painted, never a layer.
+/// The night modes over everything: the night hours' dim once the remote
+/// rests, the darker screen after 10 s without a press, black once the
+/// sleep timer ran out. Plain colours, painted, never a layer. It darkens
+/// slowly and brightens at once.
 class _Curtain extends StatelessWidget {
-  const _Curtain({required this.night, required this.dimmed});
+  const _Curtain({
+    required this.night,
+    required this.dimmed,
+    required this.nightResting,
+  });
 
   final TvNightModes night;
   final bool dimmed;
+  final bool nightResting;
 
   @override
   Widget build(BuildContext context) {
@@ -304,12 +346,18 @@ class _Curtain extends StatelessWidget {
         ? 1.0
         : dimmed
             ? 0.8
-            : night.isNightTime
+            : night.isNightTime && nightResting
                 ? night.nightDim
                 : 0.0;
+    final brightens = alpha == 0;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: alpha),
-      duration: Duration(milliseconds: night.isAsleep ? 1200 : 1000),
+      duration: Duration(
+          milliseconds: night.isAsleep
+              ? 1200
+              : brightens
+                  ? 300
+                  : 1600),
       curve: Curves.easeInOut,
       builder: (context, a, _) => a <= 0
           ? const SizedBox.shrink()

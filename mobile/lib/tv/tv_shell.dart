@@ -18,6 +18,7 @@ import '../services/playlist_controller.dart';
 import '../services/station_data_service.dart';
 import '../services/station_deep_link.dart';
 import '../types/Station.dart';
+import '../utils.dart';
 import 'ambient/tv_activity.dart';
 import 'ambient/tv_ambient_settings.dart';
 import 'ambient/tv_background_gallery.dart';
@@ -365,21 +366,27 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       slug = segments.isNotEmpty ? segments.last : '';
     }
 
-    if (slug.isEmpty) return;
+    if (slug.isEmpty || _desktopLinks.isDuplicate(uri)) return;
+    unawaited(_playLinked(slug, uri));
+  }
 
-    // Find and play the station
-    final allStations = _stationDataService.stations.value;
-    final station = allStations.cast<Station?>().firstWhere(
-      (s) => s!.slug == slug,
-      orElse: () => null,
-    );
-
-    if (station != null) {
-      _autoPlayDone = true;
-      _audioHandler.playStation(station, fromFavorites: false);
-    } else {
+  /// Plays the station a link names once the list has loaded (a launch
+  /// from the TV's home screen comes before it); a playlist at the item
+  /// and the moment the link names ("Continue watching").
+  Future<void> _playLinked(String slug, Uri uri) async {
+    final station = await _desktopLinks.stationFor(slug);
+    if (!mounted) return;
+    if (station == null) {
       developer.log('Station not found for slug: $slug', name: 'TvShell');
+      return;
     }
+    _autoPlayDone = true;
+    await _audioHandler.playStation(
+      station,
+      fromFavorites: false,
+      startPlaylistItemId: Utils.playlistItemIdFromUri(uri),
+      startPlaylistPosition: Utils.playlistPositionFromUri(uri),
+    );
   }
 
   void _openSettings() {

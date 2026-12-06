@@ -84,6 +84,14 @@ class _TvFocusableState extends State<TvFocusable> {
   Timer? _holdTimer;
 
   @override
+  void didUpdateWidget(TvFocusable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another node, handed over without a focus change to report: the
+    // look follows the new node, not the old one's focus.
+    if (oldWidget.focusNode != widget.focusNode) _focused = _node.hasFocus;
+  }
+
+  @override
   void dispose() {
     _holdTimer?.cancel();
     _ownNode?.dispose();

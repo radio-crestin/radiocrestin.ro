@@ -14,7 +14,10 @@ import androidx.tvprovider.media.tv.PreviewChannel
 import androidx.tvprovider.media.tv.PreviewChannelHelper
 import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
+import androidx.tvprovider.media.tv.WatchNextProgram
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -24,6 +27,23 @@ data class StationDto(
     val title: String,
     val thumbnailUrl: String?,
     val songTitle: String?
+)
+
+/**
+ * A playlist item or video the listener stopped partway through, for the
+ * launcher's "Continue watching" row (Watch Next).
+ */
+data class WatchNextDto(
+    /** Stable per item, so the row keeps one entry for it. */
+    val id: String,
+    val title: String,
+    val description: String?,
+    val posterUrl: String?,
+    val isVideo: Boolean,
+    val positionMs: Long,
+    val durationMs: Long,
+    /** Opens the app on the item at the position (`radiocrestin://<slug>?item=<id>&t=<s>`). */
+    val intentUri: String
 )
 
 class TvChannelManager(private val context: Context) {
@@ -37,6 +57,10 @@ class TvChannelManager(private val context: Context) {
         // process (a new manager is created for every sync call).
         @Volatile
         private var legacyPostersDeleted = false
+
+        // One Watch Next write at a time (a new manager serves every call):
+        // two publishes at once would both miss the stored row and add two.
+        private val watchNextLock = Mutex()
     }
 
     /** The launcher-visible fields of a stored program, diffed before updating. */
@@ -138,6 +162,99 @@ class TvChannelManager(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete channel", e)
         }
+    }
+
+    // ── Watch Next ("Continue watching") ────────────────────────────────
+
+    /** The stored Watch Next row of an item, and whether the launcher shows it. */
+    private data class StoredWatchNext(val id: Long, val browsable: Boolean)
+
+    /**
+     * Puts [item] in the launcher's "Continue watching" row, or moves its
+     * entry to the new position. An entry the listener removed from the row
+     * comes back only through this, after they played the item again.
+     */
+    suspend fun publishWatchNext(item: WatchNextDto): Unit = watchNextLock.withLock {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@withLock
+        try {
+            val program = buildWatchNext(item)
+            val stored = findWatchNext(item.id)
+            withContext(Dispatchers.IO) {
+                if (stored != null && stored.browsable) {
+                    helper.updateWatchNextProgram(program, stored.id)
+                } else {
+                    // Removed by the listener: a new entry shows again.
+                    stored?.let { deleteWatchNextRow(it.id) }
+                    helper.publishWatchNextProgram(program)
+                }
+            }
+            Log.d(TAG, "Watch Next: ${item.id} at ${item.positionMs / 1000}s")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to publish Watch Next ${item.id}", e)
+        }
+    }
+
+    /** Takes [id] out of "Continue watching": it was played to the end. */
+    suspend fun removeWatchNext(id: String): Unit = watchNextLock.withLock {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@withLock
+        try {
+            val stored = findWatchNext(id) ?: return@withLock
+            withContext(Dispatchers.IO) { deleteWatchNextRow(stored.id) }
+            Log.d(TAG, "Watch Next: $id removed")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to remove Watch Next $id", e)
+        }
+    }
+
+    private fun deleteWatchNextRow(rowId: Long) {
+        context.contentResolver.delete(
+            TvContractCompat.buildWatchNextProgramUri(rowId), null, null
+        )
+    }
+
+    /** The provider lists only this app's rows. */
+    private suspend fun findWatchNext(internalId: String): StoredWatchNext? =
+        withContext(Dispatchers.IO) {
+            context.contentResolver.query(
+                TvContractCompat.WatchNextPrograms.CONTENT_URI,
+                arrayOf(
+                    TvContractCompat.WatchNextPrograms._ID,
+                    TvContractCompat.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID,
+                    TvContractCompat.WatchNextPrograms.COLUMN_BROWSABLE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == internalId) {
+                        return@withContext StoredWatchNext(
+                            id = cursor.getLong(0),
+                            browsable = cursor.getInt(2) == 1
+                        )
+                    }
+                }
+                null
+            }
+        }
+
+    private fun buildWatchNext(item: WatchNextDto): WatchNextProgram {
+        // The launcher fetches the poster itself: a URL, never a local file.
+        val posterUri = item.posterUrl?.takeIf { it.startsWith("http") }?.let { Uri.parse(it) }
+        return WatchNextProgram.Builder()
+            .setWatchNextType(TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE)
+            .setType(TvContractCompat.WatchNextPrograms.TYPE_CLIP)
+            .setTitle(item.title)
+            .setDescription(item.description)
+            .setPosterArtUri(posterUri)
+            .setPosterArtAspectRatio(
+                if (item.isVideo) TvContractCompat.WatchNextPrograms.ASPECT_RATIO_16_9
+                else TvContractCompat.WatchNextPrograms.ASPECT_RATIO_1_1
+            )
+            .setLastEngagementTimeUtcMillis(System.currentTimeMillis())
+            .setLastPlaybackPositionMillis(item.positionMs.toInt())
+            .setDurationMillis(item.durationMs.toInt())
+            .setInternalProviderId(item.id)
+            .setIntentUri(Uri.parse(item.intentUri))
+            .build()
     }
 
     private suspend fun getOrCreateChannel(): Long? {

@@ -1,0 +1,177 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
+import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
+import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'harness/fake_radio_server.dart';
+import 'harness/radio_app.dart';
+import 'harness/station_catalog.dart';
+
+/// The Android TV app, driven with the remote. Its own file, run on an
+/// Android TV emulator (`flutter test integration_test/tv_test.dart -d
+/// <atv id>`): the TV launches its own screen, not the phone's.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  late FakeRadioServer server;
+  setUpAll(() async => server = await FakeRadioServer.start());
+  tearDownAll(() => server.close());
+
+  void test(String description, Future<void> Function(RadioApp app) body) =>
+      e2eTest(description, body, server: () => server);
+
+  PlaylistController playlist() => GetIt.instance<PlaylistController>();
+
+  Future<void> expectPlays(RadioApp app, FakeStation station,
+      {required DateTime since}) {
+    return app.waitFor(
+      () =>
+          app.audio.currentStation.valueOrNull?.slug == station.slug &&
+          app.audio.playbackState.value.playing &&
+          (station.isPlaylist ||
+              server.mediaBytesSent(station, since: since) > 0),
+      reason: '${station.title} to play',
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  String? focusedButton(RadioApp app) => app.focusedIn<TvCircleButton>()?.label;
+
+  group('Lyrics', () {
+    test('the lyrics button opens the heard song\'s lyrics, Back closes them',
+        (app) async {
+      final pressedAt = await app.pressCard(Stations.beta);
+      await expectPlays(app, Stations.beta, since: pressedAt);
+      // Up from the rows: the player's buttons; the lyrics come after the
+      // like and the dislike.
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Versuri',
+          reason: 'the focus to reach the lyrics button');
+      await app.pressRemote(LogicalKeyboardKey.select);
+
+      final firstLine = StationCatalog.lyricLines(Stations.beta).first;
+      await app.waitFor(
+        () =>
+            find.byType(TvSyncedLyrics).evaluate().isNotEmpty &&
+            find.text(firstLine).evaluate().isNotEmpty,
+        reason: 'the synced lyrics to show',
+      );
+      // Down moves through the lines; the song keeps playing.
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: app.describe());
+
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(
+        () =>
+            find.byType(TvLyricsPage).evaluate().isEmpty &&
+            focusedButton(app) == 'Versuri',
+        reason: 'Back to close the lyrics, the focus on their button',
+      );
+    });
+
+    test('a song without lyrics has no lyrics button in reach', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Nu îmi place',
+          reason: 'the focus to reach the dislike button');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Nu îmi place',
+          reason: 'the empty lyrics place takes no focus');
+    });
+  });
+
+  group('Scrubbing a playlist item', () {
+    test(
+        'Up from the buttons reaches the progress bar; Left and Right, held '
+        'or pressed, and the fast-forward key move through the clip',
+        (app) async {
+      final pressedAt = await app.pressCard(Stations.audioPlaylist);
+      await expectPlays(app, Stations.audioPlaylist, since: pressedAt);
+      await app.waitFor(
+        () =>
+            (playlist().duration.value ?? Duration.zero) > Duration.zero &&
+            playlist().position.value > const Duration(seconds: 1),
+        reason: 'the clip to play',
+      );
+      // Up, row by row, to the player's buttons, then once more.
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => app.focusedIn<TvPlaylistScrubber>() != null,
+          reason: 'the focus to reach the progress bar', presses: 12);
+
+      Future<void> expectMoved(Duration from, Duration atLeast,
+          {required String reason}) {
+        return app.waitFor(
+          () => playlist().position.value >= from + atLeast,
+          reason: reason,
+          timeout: const Duration(seconds: 15),
+        );
+      }
+
+      var from = playlist().position.value;
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      await expectMoved(from, const Duration(seconds: 9),
+          reason: 'a press on Right to jump 10 s');
+
+      from = playlist().position.value;
+      await app.holdRemote(
+          LogicalKeyboardKey.arrowRight, const Duration(seconds: 3));
+      await expectMoved(from, const Duration(seconds: 45),
+          reason: 'Right held for 3 s to run faster than presses');
+
+      from = playlist().position.value;
+      await app.pressRemote(LogicalKeyboardKey.mediaFastForward);
+      await expectMoved(from, const Duration(seconds: 9),
+          reason: 'fast-forward to jump 10 s in the clip');
+      expect(app.audio.currentStation.valueOrNull?.slug,
+          Stations.audioPlaylist.slug,
+          reason: 'fast-forward stays in the clip');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), isNotNull,
+          reason: 'Down from the bar goes back to the buttons');
+    });
+
+    test('on a radio, fast-forward still changes the station', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.mediaFastForward);
+      await app.waitFor(
+        () => app.audio.currentStation.valueOrNull?.slug != Stations.alpha.slug,
+        reason: 'fast-forward to tune in the next station',
+      );
+    });
+  });
+
+  group('Continue watching', () {
+    // The entry's link, opened as the TV's home screen does: an Android
+    // VIEW intent the app receives as a new intent.
+    test('its link resumes the item where the listener stopped', (app) async {
+      const station = Stations.audioPlaylist;
+      final link = Uri.parse('radiocrestin://${station.slug}'
+          '?item=${station.audioItemId}&t=125');
+      final opened =
+          await launchUrl(link, mode: LaunchMode.externalApplication);
+      expect(opened, isTrue, reason: 'the link to open the app');
+      await app.waitFor(
+        () =>
+            app.audio.currentStation.valueOrNull?.slug == station.slug &&
+            playlist().currentItem.valueOrNull?.id == station.audioItemId &&
+            app.audio.playbackState.value.playing &&
+            playlist().position.value >= const Duration(seconds: 125),
+        reason: 'the item to play from 2:05',
+        timeout: const Duration(seconds: 30),
+      );
+      expect(playlist().position.value, lessThan(const Duration(seconds: 140)),
+          reason: 'it resumed at 2:05, not further');
+    });
+  });
+}

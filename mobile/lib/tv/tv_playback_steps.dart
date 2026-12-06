@@ -53,15 +53,6 @@ abstract final class TvPlaybackSteps {
       _audio.isPlaylistMode && (_playlist.duration.value ?? Duration.zero) >
           Duration.zero;
 
-  /// Jumps [by] in the clip, within its length.
-  static Future<void> seekBy(Duration by) async {
-    final length = _playlist.duration.value ?? Duration.zero;
-    var to = _playlist.position.value + by;
-    if (to < Duration.zero) to = Duration.zero;
-    if (to > length) to = length;
-    await _audio.seek(to);
-  }
-
   /// Play or pause, as the remote's play/pause key.
   static Future<void> togglePlayPause() {
     final state = _audio.playbackState.value;

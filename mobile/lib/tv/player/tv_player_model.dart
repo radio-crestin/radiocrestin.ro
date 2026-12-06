@@ -8,6 +8,7 @@ import '../../appAudioHandler.dart';
 import '../../services/playlist_controller.dart';
 import '../../services/song_history_service.dart';
 import '../../services/song_like_service.dart';
+import '../../services/song_lyrics_service.dart';
 import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
@@ -44,10 +45,12 @@ class TvPlayerModel extends ChangeNotifier {
     playlistIndex = _playlist.currentIndex.value;
     _readLike();
     _loadRecentSongs();
+    _prefetchLyrics();
     _on(_audio.currentStation.stream, (Station? s) {
       station = s;
       _readLike();
       _loadRecentSongs();
+      _prefetchLyrics();
     });
     _on(_data.favoriteStationSlugs.stream, (List<String> f) => favorites = f);
     _on(_audio.isVideoMode.stream, (bool v) => isVideoMode = v);
@@ -139,6 +142,18 @@ class TvPlayerModel extends ChangeNotifier {
     await _audio.customAction(action);
     _readLike();
     notifyListeners();
+  }
+
+  /// Whether the song heard has lyrics: the lyrics button shows.
+  bool get hasLyrics {
+    final s = station;
+    return s != null && SongLyricsStore.hasLyrics(s);
+  }
+
+  /// Fetches the heard song's lyrics as soon as its button shows, so they
+  /// open at once.
+  void _prefetchLyrics() {
+    if (hasLyrics) unawaited(SongLyricsStore.instance.load(station!.songId));
   }
 
   void _readLike() {
