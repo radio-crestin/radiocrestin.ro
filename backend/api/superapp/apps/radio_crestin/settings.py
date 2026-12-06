@@ -233,6 +233,11 @@ def extend_superapp_settings(main_settings):
                 # 7 am in Romania, whatever the season.
                 'schedule': TzAwareCrontab(hour=7, minute=0, tz=ZoneInfo('Europe/Bucharest')),
             },
+            'fill-in-song-lyrics': {
+                'task': 'superapp.apps.radio_crestin.tasks.fill_in_song_lyrics.fill_in_song_lyrics',
+                # Reaches lrclib.net, which the egress proxy must allow; until then each run stops at once.
+                'schedule': crontab(minute='*/10'),
+            },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute

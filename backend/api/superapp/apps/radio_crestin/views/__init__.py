@@ -17,3 +17,4 @@ from .forms_api import FormPageView, FormResultsView, FormSubmitView
 from .contact_api import ContactMessageView
 from .background_images_api import BackgroundImageListView
 from .daily_verse_api import DailyVerseView
+from .song_lyrics_api import SongLyricsView

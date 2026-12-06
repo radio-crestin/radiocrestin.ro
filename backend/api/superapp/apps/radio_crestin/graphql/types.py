@@ -58,7 +58,8 @@ class ArtistType:
         return proxy_image_url(raw, width=250, format="webp")
 
 
-@strawberry_django.type(model=Songs, fields="__all__")
+# The lyrics have their own endpoint (/api/v1/songs/<id>/lyrics/); only `has_lyrics` rides along.
+@strawberry_django.type(model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_checked_at"])
 class SongType:
     id: int = strawberry_django.field()
     artist_id: Optional[int] = strawberry_django.field()
@@ -469,6 +470,8 @@ class StationMetadataSongType:
     name: str
     thumbnail_url: Optional[str]
     artist: Optional["StationMetadataArtistType"]
+    # Whether /api/v1/songs/<id>/lyrics/ has words for it.
+    has_lyrics: bool = False
 
 
 @strawberry.type

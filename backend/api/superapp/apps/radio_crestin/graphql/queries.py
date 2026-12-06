@@ -118,7 +118,7 @@ _METADATA_STATION_FIELDS = (
     'latest_station_uptime__timestamp',
 )
 _SONG_FIELDS = (
-    'song__id', 'song__name', 'song__thumbnail_url',
+    'song__id', 'song__name', 'song__thumbnail_url', 'song__has_lyrics',
     'song__artist__id', 'song__artist__name', 'song__artist__thumbnail_url',
 )
 _HISTORY_ROW_FIELDS = (
@@ -622,6 +622,7 @@ class Query:
                 name=song.name,
                 thumbnail_url=metadata_song_thumbnail_url(song.thumbnail_url) if hasattr(song, 'thumbnail_url') else None,
                 artist=artist,
+                has_lyrics=song.has_lyrics,
             )
 
         def _build_metadata(station, np_override=None, internal_listeners=None):
@@ -878,6 +879,7 @@ class Query:
                 name=song.name,
                 thumbnail_url=metadata_song_thumbnail_url(song.thumbnail_url) if hasattr(song, 'thumbnail_url') else None,
                 artist=artist,
+                has_lyrics=song.has_lyrics,
             )
 
         history = [

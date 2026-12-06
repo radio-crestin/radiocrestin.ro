@@ -8,18 +8,28 @@ from unfold.contrib.filters.admin import AutocompleteSelectFilter
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..models import Songs
+from ..models import LyricsSource, Songs
 from ..services import AutocompleteService
 
 
 @admin.register(Songs, site=superapp_admin_site)
 class SongsAdmin(SuperAppModelAdmin):
-    list_display = ['name', 'artist_link', 'thumbnail_preview', 'created_at']
-    list_filter = ['dirty_metadata', 'created_at', 'updated_at', ('artist', AutocompleteSelectFilter)]
+    list_display = ['name', 'artist_link', 'thumbnail_preview', 'has_lyrics', 'created_at']
+    list_filter = ['dirty_metadata', 'has_lyrics', 'lyrics_source', 'created_at', 'updated_at',
+                   ('artist', AutocompleteSelectFilter)]
     search_fields = ['name', 'artist__name']
     autocomplete_fields = ['artist']
-    readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview']
-    fields = ['dirty_metadata', 'name', 'artist', 'thumbnail', 'thumbnail_preview', 'thumbnail_url', 'created_at', 'updated_at']
+    readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
+                       'lyrics_source', 'lyrics_checked_at']
+    fieldsets = (
+        (None, {'fields': ['dirty_metadata', 'name', 'artist', 'thumbnail', 'thumbnail_preview', 'thumbnail_url',
+                           'created_at', 'updated_at']}),
+        (_("Lyrics"), {
+            'description': _("Shown in the apps from a button on the player. Synced lyrics follow the song line "
+                             "by line; with only plain lyrics, listeners scroll through them."),
+            'fields': ['lyrics', 'synced_lyrics', 'lyrics_source', 'lyrics_checked_at'],
+        }),
+    )
 
     # Optimization for large datasets
     list_per_page = 25
@@ -46,6 +56,12 @@ class SongsAdmin(SuperAppModelAdmin):
             )
         return _("No image")
     thumbnail_preview.short_description = _("Preview")
+
+    def save_model(self, request, obj, form, change):
+        # Lyrics edited here are ours: the LRCLIB fill-in never replaces them.
+        if {'lyrics', 'synced_lyrics'} & set(form.changed_data):
+            obj.lyrics_source = LyricsSource.MANUAL if (obj.lyrics.strip() or obj.synced_lyrics.strip()) else ''
+        super().save_model(request, obj, form, change)
 
     def get_queryset(self, request):
         # Optimize queryset for performance
