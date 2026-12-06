@@ -115,6 +115,7 @@ struct RootView: View {
         .task {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
+            ChannelButtonRecognizer.installOnAllWindows { playback.step(by: $0) }
             playback.start(appState: appState, songRatings: songRatings)
             topShelf.follow(appState)
             gallery.rotate(every: ambient.pictureInterval)

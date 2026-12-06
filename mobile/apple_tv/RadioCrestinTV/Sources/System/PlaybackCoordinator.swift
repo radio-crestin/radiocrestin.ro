@@ -156,6 +156,21 @@ final class PlaybackCoordinator: ObservableObject {
         return true
     }
 
+    /// Previous / next as the player's buttons go: through a playlist's
+    /// items (`PlaylistStep`), then on to the station before or after.
+    /// Returns false when there is nothing that way.
+    @discardableResult
+    func step(by step: Int) -> Bool {
+        guard let station = appState?.currentStation else { return false }
+        guard station.kind == .playlist else { return skip(by: step) }
+        var moved = true
+        let toStation = { moved = self.skip(by: step) }
+        step > 0
+            ? PlaylistStep.next(player, orStation: toStation)
+            : PlaylistStep.previous(player, orStation: toStation)
+        return moved
+    }
+
     // MARK: - Private
 
     private func connectMetadataSync(appState: AppState, player: AudioPlayer) {
@@ -234,21 +249,15 @@ extension PlaybackCoordinator: RemoteCommandHandling {
             if player.wantsToPlay { player.togglePlayPause() }
         case .next:
             // Among a playlist's items; after its last, the next station.
-            if station.kind == .playlist, player.playlistCount > 0,
-               !player.isOnLastPlaylistItem {
-                player.nextItem()
-            } else {
-                return skip(by: 1) ? .success : .noSuchContent
-            }
+            return step(by: 1) ? .success : .noSuchContent
         case .previous:
-            if station.kind == .playlist, player.playlistCount > 0,
-               !player.isOnFirstPlaylistItem {
-                player.previousItem()
-            } else {
-                return skip(by: -1) ? .success : .noSuchContent
-            }
+            return step(by: -1) ? .success : .noSuchContent
         case .skip(let seconds):
-            guard station.kind == .playlist else { return .commandFailed }
+            // A live station has nothing to skip through: fast-forward
+            // and rewind change the station, as on Android TV.
+            guard station.kind == .playlist else {
+                return skip(by: seconds > 0 ? 1 : -1) ? .success : .noSuchContent
+            }
             player.seek(by: seconds)
         case .seek(let position):
             guard station.kind == .playlist else { return .commandFailed }
