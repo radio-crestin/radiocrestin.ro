@@ -79,6 +79,16 @@ class Station {
   String get songTitle => rawStationData.now_playing?.song?.name ?? "";
   String get songArtist => rawStationData.now_playing?.song?.artist?.name ?? "";
 
+  /// The song a share of the station sends with it: the one heard, as
+  /// [songId]. Null without a song, or when the station names itself in
+  /// place of one: the station alone is shared then.
+  int? get shareableSongId {
+    final song = songTitle.trim();
+    final namesItself =
+        song.toLowerCase() == rawStationData.title.trim().toLowerCase();
+    return songId > 0 && song.isNotEmpty && !namesItself ? songId : null;
+  }
+
   /// Whether the song has lyrics (`/songs/<id>/lyrics/`); false when the
   /// API doesn't say.
   bool get songHasLyrics =>

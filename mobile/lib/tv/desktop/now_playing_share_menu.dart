@@ -33,9 +33,9 @@ class DesktopShareContent {
   factory DesktopShareContent.of({Station? station, ShareLinkData? link}) {
     final String? slug = station?.slug;
     final String? stationName = station?.title;
-    final int? songId = station?.songId;
+    final int? songId = station?.shareableSongId;
     final fallbackUrl = slug != null && slug.isNotEmpty
-        ? 'https://www.radiocrestin.ro/$slug'
+        ? stationPageUrl(slug, songId: songId)
         : _appUrl;
     return DesktopShareContent(
       url: link?.generateShareUrl(
@@ -52,8 +52,8 @@ class DesktopShareContent {
               songId: songId,
             ),
       stationName: stationName,
-      songName: station?.songTitle,
-      songArtist: station?.songArtist,
+      songName: songId != null ? station?.songTitle : null,
+      songArtist: songId != null ? station?.songArtist : null,
       songId: songId,
     );
   }

@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // An assets-only Worker: there is no `main`, so every request is served from
-  // Cloudflare's asset store and edge cache, with no Worker invocation or CPU time.
+  // Static assets, served from Cloudflare's asset store and edge cache with no Worker
+  // invocation or CPU time. The Worker (`main`) runs only for the song links that
+  // `run_worker_first` lists, to give their previews the song (worker/index.ts).
   // Workers Builds runs `npm run build`, then `npx wrangler deploy` (root: web/); for a
   // pull request's branch it runs `npx wrangler preview` instead (see `previews`).
   "name": "radiocrestin-ro",
@@ -13,8 +14,13 @@
   "workers_dev": true,
   "preview_urls": true,
   "routes": [{ "pattern": "www.radiocrestin.ro/*", "zone_name": "radiocrestin.ro" }],
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist/",
+    "binding": "ASSETS",
+    // A song shared from the apps: /<station-slug>/melodie/<song-id>/. Everything else
+    // stays assets-only (free); keep this list narrow.
+    "run_worker_first": ["/*/melodie/*"],
     // dist/404.html, with a 404 status, for any path without a file.
     "not_found_handling": "404-page",
     // /radio-gosen -> 308 -> /radio-gosen/, as the canonical URLs and sitemap expect.

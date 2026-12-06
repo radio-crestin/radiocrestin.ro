@@ -110,21 +110,31 @@ class ShareLinkData {
         'share_section_title': shareSectionTitle,
       };
 
+  /// The listener's link to [stationSlug]'s page, or to song [songId]
+  /// heard on it, which counts the friends who open it (`?s=`).
+  ///
+  /// The share host keeps the path when it redirects to the website.
   String generateShareUrl({String? stationSlug, int? songId}) {
-    final baseUrl = url;
-    final params = <String>['s=$shareId'];
-    if (songId != null && songId > 0) {
-      params.add('song=$songId');
-    }
-    final query = '?${params.join('&')}';
-
+    final query = '?s=$shareId';
     if (stationSlug != null && stationSlug.isNotEmpty) {
-      return '$baseUrl/$stationSlug$query';
+      return '$url${stationPath(stationSlug, songId: songId)}$query';
     }
-
-    return '$baseUrl$query';
+    return '$url$query';
   }
 }
+
+/// The path of [stationSlug]'s page on radiocrestin.ro, or of song
+/// [songId] heard on it, `/<slug>/melodie/<id>`: the station's page with
+/// the song above it, which previews as the song.
+String stationPath(String stationSlug, {int? songId}) =>
+    songId != null && songId > 0
+        ? '/$stationSlug/melodie/$songId'
+        : '/$stationSlug';
+
+/// The plain link to [stationSlug]'s page or song [songId] heard on it,
+/// for a listener without a personal link.
+String stationPageUrl(String stationSlug, {int? songId}) =>
+    'https://www.radiocrestin.ro${stationPath(stationSlug, songId: songId)}/';
 
 /// The last share link the API returned, kept on disk.
 ///

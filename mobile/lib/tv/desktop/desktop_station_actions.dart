@@ -205,8 +205,9 @@ class DesktopStationActions {
   /// counts the friends who open it, else the plain one.
   static String stationLink(Station station, ShareLinkData? data) {
     final String slug = station.slug;
-    if (data == null) return 'https://www.radiocrestin.ro/$slug';
-    return data.generateShareUrl(stationSlug: slug, songId: station.songId);
+    final songId = station.shareableSongId;
+    if (data == null) return stationPageUrl(slug, songId: songId);
+    return data.generateShareUrl(stationSlug: slug, songId: songId);
   }
 
   /// The listener's personal link: the one fetched before, at once, while

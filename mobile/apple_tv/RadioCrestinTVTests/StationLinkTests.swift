@@ -52,4 +52,74 @@ final class StationLinkTests: XCTestCase {
             link?.absoluteString, "https://www.radiocrestin.ro/mix/?item=3"
         )
     }
+
+    // MARK: - Sharing the song heard
+
+    private func station(
+        slug: String = "radio-gosen",
+        title: String = "Radio Gosen",
+        songId: Int = 2558,
+        song: String? = "Chiar dacă munții",
+        artist: String? = "Diana Scridon"
+    ) -> Station {
+        Station(
+            id: 1, slug: slug, title: title, order: 0, thumbnailUrl: nil,
+            totalListeners: nil, stationStreams: [],
+            uptime: nil,
+            nowPlaying: song.map {
+                NowPlaying(
+                    id: 9, timestamp: nil,
+                    song: Song(
+                        id: songId, name: $0, thumbnailUrl: nil,
+                        artist: artist.map { Artist(id: 3, name: $0, thumbnailUrl: nil) }
+                    )
+                )
+            },
+            reviewsStats: nil, stationType: nil, playlistItems: nil,
+            hlsDvrStreamUrl: nil
+        )
+    }
+
+    func test_a_song_has_its_page_under_the_station() {
+        XCTAssertEqual(
+            StationLink.song(slug: "radio-gosen", songId: 2558)?.absoluteString,
+            "https://www.radiocrestin.ro/radio-gosen/melodie/2558/"
+        )
+        XCTAssertNil(StationLink.song(slug: "radio-gosen", songId: 0))
+        XCTAssertNil(StationLink.song(slug: "", songId: 2558))
+    }
+
+    func test_sharing_a_station_shares_the_song_heard_on_it() {
+        let share = StationShare(station: station())
+        XCTAssertEqual(
+            share?.url.absoluteString,
+            "https://www.radiocrestin.ro/radio-gosen/melodie/2558/"
+        )
+        XCTAssertEqual(share?.song, .init(title: "Chiar dacă munții", artist: "Diana Scridon"))
+        XCTAssertEqual(share?.stationTitle, "Radio Gosen")
+    }
+
+    func test_without_a_song_the_station_alone_is_shared() {
+        for station in [
+            station(song: nil),
+            station(song: "  "),
+            station(songId: 0),
+            // Stations that report no songs name themselves instead
+            station(song: "RADIO GOSEN"),
+        ] {
+            let share = StationShare(station: station)
+            XCTAssertEqual(share?.url.absoluteString, "https://www.radiocrestin.ro/radio-gosen/")
+            XCTAssertNil(share?.song)
+        }
+        XCTAssertNil(StationShare(station: station(slug: "")))
+    }
+
+    func test_a_song_without_its_artist_names_the_station_alone_under_it() {
+        XCTAssertEqual(
+            ShareSheet.songByline(artist: "Diana Scridon", station: "Radio Gosen"),
+            "Diana Scridon · Radio Gosen"
+        )
+        XCTAssertEqual(ShareSheet.songByline(artist: "", station: "Radio Gosen"), "Radio Gosen")
+        XCTAssertEqual(StationShare(station: station(artist: nil))?.song?.artist, "")
+    }
 }

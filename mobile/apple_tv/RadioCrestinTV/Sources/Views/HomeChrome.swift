@@ -100,8 +100,8 @@ struct HomeChrome: View {
             bridge
         }
         .fullScreenCover(isPresented: $isSharing) {
-            if let station = hero?.station, let url = StationLink.page(slug: station.slug) {
-                ShareSheet(stationTitle: station.title, url: url, onDismiss: { isSharing = false })
+            if let station = hero?.station {
+                StationShareSheet(station: station, onDismiss: { isSharing = false })
                     .presentationBackground(.clear)
             }
         }
