@@ -1130,6 +1130,11 @@ final class AppState: ObservableObject {
         // station's song follows its audio (`tunedInPlay`). The station
         // already playing keeps its value, which every merge keeps fresh.
         if station.id != previous?.id {
+            // The audio fetches' cursor is the station before's moment: a
+            // diff from it leaves out this station, whose song has not
+            // changed since. The refresh at the tune-in reset it, and
+            // when that failed the first fetch here missed the song.
+            lastOffsetFetchTimestamp = 0
             tunedInPlay = station.songStartDate.map { (station.id, $0) }
             let tunedIn = merged(
                 station, live: nil, offset: nil,
