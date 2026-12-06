@@ -25,26 +25,30 @@ struct CircleControl: View {
     /// False takes the control out of the focus's reach: the home
     /// screen's buttons while its page is scrolled (see `HomeChrome`).
     var isFocusable: Bool = true
+    /// Its diameter: `side`, larger for a main play button, smaller for
+    /// secondary ones.
+    var size: CGFloat = CircleControl.side
     var onFocusChange: ((_ label: String, _ isFocused: Bool) -> Void)? = nil
     let action: () -> Void
 
     @FocusState private var isFocused: Bool
 
     static let side: CGFloat = 80
-    /// The symbol's square inside the platter the system draws around it.
-    private static let symbolSide: CGFloat = 52
+    /// Between two of them: the focused one lifts and grows, and must
+    /// show whole beside its neighbours.
+    static let gap: CGFloat = 26
 
     var body: some View {
         styled(
             Button(action: action) {
                 Image(systemName: systemPause ? "pause.fill" : icon)
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.system(size: size * 0.375, weight: .bold))
                     .foregroundStyle(symbolColor)
-                    .frame(width: Self.symbolSide, height: Self.symbolSide)
+                    .frame(width: size * 0.65, height: size * 0.65)
             }
         )
         .buttonBorderShape(.circle)
-        .frame(width: Self.side, height: Self.side)
+        .frame(width: size, height: size)
         // Not `focusable(_:)`: around a button it made a second focus
         // target, which took the focus without the button's own effect.
         .disabled(!isFocusable)

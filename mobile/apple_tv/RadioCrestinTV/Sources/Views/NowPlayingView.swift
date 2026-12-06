@@ -617,7 +617,7 @@ struct NowPlayingView: View {
     }
 
     private var playlistControls: some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+        HStack(alignment: .top, spacing: CircleControl.gap) {
             labeled("Înapoi 10s") {
                 CircleControl(
                     icon: "gobackward.10",
@@ -808,10 +808,10 @@ struct NowPlayingView: View {
         let favorite = isFavorite
             ? "Elimină din favorite"
             : "Adaugă la favorite"
-        // By their lower edges: the groups with a name over them are
-        // taller, and the buttons stand in one line.
-        return HStack(alignment: .bottom, spacing: Self.groupGap) {
-            controlGroup {
+        // Playback on the first line, with a larger play button; the
+        // song's and the station's smaller buttons on the line under it.
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .center, spacing: CircleControl.gap) {
                 labeled("Postul anterior") {
                     CircleControl(
                         icon: "backward.fill",
@@ -821,12 +821,13 @@ struct NowPlayingView: View {
                     )
                     .onMoveCommand(perform: goBackButton)
                 }
-                labeled(playPauseLabel) {
+                labeled(playPauseLabel, width: Self.playSide) {
                     CircleControl(
                         icon: "play.fill",
                         isPrimary: true,
                         systemPause: player.wantsToPlay,
                         label: playPauseLabel,
+                        size: Self.playSide,
                         onFocusChange: controlFocusChanged
                     ) {
                         player.togglePlayPause()
@@ -851,20 +852,20 @@ struct NowPlayingView: View {
                     )
                 }
             }
-            groupDivider
-            controlGroup("Piesă") {
-                labeled("Apreciază") {
+            HStack(alignment: .center, spacing: CircleControl.gap) {
+                labeled("Apreciază", width: Self.smallSide) {
                     CircleControl(
                         icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                         tint: liked ? Theme.primary : Theme.textPrimary,
                         isSelected: liked,
                         label: "Apreciază",
+                        size: Self.smallSide,
                         onFocusChange: controlFocusChanged
                     ) {
                         songRatings.press(.liked, for: station)
                     }
                 }
-                labeled("Nu îmi place") {
+                labeled("Nu îmi place", width: Self.smallSide) {
                     CircleControl(
                         icon: disliked
                             ? "hand.thumbsdown.fill"
@@ -872,26 +873,25 @@ struct NowPlayingView: View {
                         tint: disliked ? Theme.primary : Theme.textPrimary,
                         isSelected: disliked,
                         label: "Nu îmi place",
+                        size: Self.smallSide,
                         onFocusChange: controlFocusChanged
                     ) {
                         songRatings.press(.disliked, for: station)
                     }
                 }
-            }
-            groupDivider
-            controlGroup("Post") {
-                labeled(favorite) {
+                labeled(favorite, width: Self.smallSide) {
                     CircleControl(
                         icon: isFavorite ? "heart.fill" : "heart",
                         tint: isFavorite ? Theme.primary : Theme.textPrimary,
                         label: favorite,
+                        size: Self.smallSide,
                         onFocusChange: controlFocusChanged
                     ) {
                         onToggleFavorite()
                     }
                 }
                 if shareURL != nil {
-                    labeled("Distribuie") {
+                    labeled("Distribuie", width: Self.smallSide) {
                         shareButton
                     }
                 }
@@ -899,51 +899,15 @@ struct NowPlayingView: View {
         }
     }
 
-    /// Buttons that belong together, close to one another, under what
-    /// they are about (none for playback, which needs no name).
-    private func controlGroup<Content: View>(
-        _ name: String? = nil,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(spacing: 10) {
-            if let name {
-                Text(name.uppercased())
-                    .font(.system(size: 16, weight: .bold))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.textSecondary)
-                    // The group says it for VoiceOver.
-                    .accessibilityHidden(true)
-            }
-            // Tight, so a group reads as one cluster.
-            HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-                content()
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(name ?? "Redare")
-    }
-
-    /// A thin line between two groups, at the height of the buttons'
-    /// middle.
-    private var groupDivider: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.18))
-            .frame(width: 2, height: Self.dividerHeight)
-            .padding(
-                .bottom,
-                Self.labelGap + Self.labelHeight
-                    + (Self.controlSide - Self.dividerHeight) / 2
-            )
-            .accessibilityHidden(true)
-    }
+    /// The play button, larger than the others on its line.
+    private static let playSide: CGFloat = 100
+    /// The song's and the station's buttons, under playback.
+    private static let smallSide: CGFloat = 64
 
     private static let controlSide = CircleControl.side
     /// Between a button and the room for its name, and that room.
     private static let labelGap: CGFloat = 12
     private static let labelHeight: CGFloat = 24
-    private static let dividerHeight: CGFloat = 40
-    /// Between a group and the line next to it.
-    private static let groupGap: CGFloat = 22
 
     /// Stacks a `CircleControl` over a fixed-height label slot. The
     /// column's layout width is pinned to the button width so the
@@ -955,6 +919,7 @@ struct NowPlayingView: View {
     @ViewBuilder
     private func labeled<Content: View>(
         _ label: String,
+        width: CGFloat = controlSide,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(spacing: Self.labelGap) {
@@ -970,7 +935,7 @@ struct NowPlayingView: View {
                 .animation(.easeInOut(duration: 0.18), value: focusedAction)
                 .frame(height: Self.labelHeight, alignment: .top)
         }
-        .frame(width: Self.controlSide)
+        .frame(width: width)
     }
 
     /// Shows the label of the control that took focus, and hides it once
@@ -999,6 +964,7 @@ struct NowPlayingView: View {
             CircleControl(
                 icon: "square.and.arrow.up",
                 label: "Distribuie",
+                size: Self.smallSide,
                 onFocusChange: controlFocusChanged
             ) {
                 isSharing = true
@@ -1603,7 +1569,7 @@ private struct VideoNowPlaying: View {
     // Labels as in the audio layout, for VoiceOver: the overlay shows no
     // tooltips.
     private var controls: some View {
-        HStack(spacing: Theme.Spacing.md) {
+        HStack(spacing: CircleControl.gap) {
             if isPlaylist {
                 iconControl("gobackward.10", label: "Înapoi 10s") {
                     player.seek(by: -10)

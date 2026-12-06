@@ -21,7 +21,7 @@ final class AmbientSettings: ObservableObject {
     }
 
     static let playerIdleChoices: [TimeInterval] = [0, 15, 30, 60, 120]
-    static let screensaverChoices: [TimeInterval] = [0, 120, 300, 600, 900]
+    static let screensaverChoices: [TimeInterval] = [0, 60, 120, 300, 600, 900]
     static let pictureChoices: [TimeInterval] = [30, 60, 120, 300]
 
     private let defaults: UserDefaults
@@ -31,7 +31,7 @@ final class AmbientSettings: ObservableObject {
         playerIdleDelay = defaults.object(forKey: Keys.playerIdleDelay)
             as? TimeInterval ?? 30
         screensaverDelay = defaults.object(forKey: Keys.screensaverDelay)
-            as? TimeInterval ?? 300
+            as? TimeInterval ?? 60
         pictureInterval = defaults.object(forKey: Keys.pictureInterval)
             as? TimeInterval ?? 60
     }

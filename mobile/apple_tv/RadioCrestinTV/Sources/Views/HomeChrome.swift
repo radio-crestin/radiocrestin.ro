@@ -151,7 +151,7 @@ struct HomeChrome: View {
         let favorite = isFavorite
             ? "Elimină din favorite"
             : "Adaugă la favorite"
-        return HStack(alignment: .top, spacing: Theme.Spacing.md) {
+        return HStack(alignment: .top, spacing: CircleControl.gap) {
             named("Postul anterior") {
                 control(.previous, "backward.fill", "Postul anterior") {
                     onCommand(.skip(from: station, by: -1))
