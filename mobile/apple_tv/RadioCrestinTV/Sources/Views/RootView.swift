@@ -34,6 +34,7 @@ struct RootView: View {
     @StateObject private var nightModes = NightModes()
     /// Counts the corner's screensaver presses.
     @State private var restNow = 0
+    @State private var isLyricsShown = false
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -66,7 +67,7 @@ struct RootView: View {
                 gallery: gallery,
                 verses: verses,
                 // Now Playing has its own idle mode; Settings none.
-                isEnabled: !isNowPlayingPresented && !isSettingsPresented,
+                isEnabled: !isNowPlayingPresented && !isSettingsPresented && !isLyricsShown,
                 showRequest: restNow,
                 onWake: wakeFromScreensaver
             )
@@ -181,6 +182,8 @@ struct RootView: View {
             present(from: nil, station)
         case .restNow:
             restNow += 1
+        case let .lyricsShown(shown):
+            isLyricsShown = shown
         }
     }
 

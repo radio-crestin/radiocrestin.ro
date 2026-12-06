@@ -1,7 +1,16 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from .artists import Artists
 from ...storage.config import get_public_storage
+
+
+class LyricsSource(models.TextChoices):
+    MANUAL = 'manual', _('Typed in the admin')
+    LRCLIB = 'lrclib', _('LRCLIB (lrclib.net)')
+
+
+LYRICS_FIELDS = ('lyrics', 'synced_lyrics')
 
 
 class Songs(models.Model):
@@ -18,6 +27,24 @@ class Songs(models.Model):
     )
     thumbnail_url = models.URLField(_("Thumbnail URL"), blank=True, null=True)
     dirty_metadata = models.BooleanField(_("Dirty Metadata"), default=False, help_text=_("Created from automatic metadata scraping (eligible for cleanup)"))
+    lyrics = models.TextField(
+        _("Lyrics"), blank=True, default='',
+        help_text=_("The words of the song, one line per line, a blank line between verses."),
+    )
+    synced_lyrics = models.TextField(
+        _("Synced lyrics"), blank=True, default='',
+        help_text=_('LRC: each line starts with when it is sung, as in "[01:23.45] Doamne, Tu ești"; '
+                    'the apps light up each line as it is sung.'),
+    )
+    lyrics_source = models.CharField(
+        _("Lyrics source"), max_length=16, choices=LyricsSource.choices, blank=True, default='',
+    )
+    lyrics_checked_at = models.DateTimeField(
+        _("Lyrics looked up at"), null=True, blank=True,
+        help_text=_("When LRCLIB was last asked for this song's lyrics."),
+    )
+    # Kept with the song so the now-playing payloads can say so without loading the lyrics.
+    has_lyrics = models.BooleanField(_("Has lyrics"), default=False, editable=False)
 
     class Meta:
         managed = True
@@ -42,7 +69,17 @@ class Songs(models.Model):
         artist_name = self.artist.name if self.artist else "Unknown Artist"
         return f"{self.name} - {artist_name}"
 
+    def clean(self):
+        from ..services.song_lyrics import parse_lrc
+        if self.synced_lyrics.strip() and not parse_lrc(self.synced_lyrics):
+            raise ValidationError({'synced_lyrics': _(
+                'No line has a time. Start each line with one, as in "[01:23.45] Doamne, Tu ești".')})
+
     def save(self, *args, **kwargs):
         if self.thumbnail:
             self.thumbnail_url = self.thumbnail.url
+        self.has_lyrics = bool(self.lyrics.strip() or self.synced_lyrics.strip())
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and set(update_fields) & set(LYRICS_FIELDS):
+            kwargs['update_fields'] = {*update_fields, 'has_lyrics'}
         super(Songs, self).save(*args, **kwargs)

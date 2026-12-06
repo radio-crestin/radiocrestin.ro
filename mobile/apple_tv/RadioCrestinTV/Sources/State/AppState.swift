@@ -733,6 +733,7 @@ final class AppState: ObservableObject {
                 songId: nowPlaying.song?.id ?? 0,
                 startedAt: startedAt,
                 thumbnailUrl: station.songThumbnailUrl,
+                hasLyrics: station.songHasLyrics,
                 for: station.slug
             )
         }
@@ -759,6 +760,7 @@ final class AppState: ObservableObject {
             songId: station.nowPlaying?.song?.id ?? 0,
             startedAt: station.songStartDate,
             thumbnailUrl: station.songThumbnailUrl,
+            hasLyrics: station.songHasLyrics,
             heardAt: songClock(for: station).heardAt,
             for: station.slug
         )
@@ -965,6 +967,9 @@ final class AppState: ObservableObject {
                 // aligned payload can bring for a song shown from the
                 // history.
                 o.nowPlaying?.song?.id != n.nowPlaying?.song?.id ||
+                // The lyrics button: a payload can bring the lyrics of a
+                // song shown from the history, or ones added meanwhile.
+                o.songHasLyrics != n.songHasLyrics ||
                 o.totalListeners != n.totalListeners ||
                 o.isUp != n.isUp ||
                 // Private stations refresh wholesale from the private
@@ -1109,7 +1114,8 @@ final class AppState: ObservableObject {
                 artist: song.artist?.name ?? "",
                 songId: song.id,
                 timestamp: item.date,
-                thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl
+                thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl,
+                hasLyrics: song.hasLyrics
             )
         }
         songHistory.seed(entries, for: slug)
@@ -1551,7 +1557,8 @@ private extension NowPlaying {
                 thumbnailUrl: play.thumbnailUrl,
                 artist: play.artist.isEmpty
                     ? nil
-                    : Artist(id: 0, name: play.artist, thumbnailUrl: nil)
+                    : Artist(id: 0, name: play.artist, thumbnailUrl: nil),
+                hasLyrics: play.hasLyrics
             )
         )
     }

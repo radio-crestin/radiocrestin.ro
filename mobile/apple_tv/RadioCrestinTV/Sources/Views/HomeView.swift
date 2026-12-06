@@ -150,6 +150,8 @@ enum HomeCommand {
     case openPlayer(Station)
     /// The corner's screensaver button: the resting screen at once.
     case restNow
+    /// The lyrics opened or closed: the screensaver waits while they show.
+    case lyricsShown(Bool)
 }
 
 /// The home screen, one page that scrolls: at its top the station that

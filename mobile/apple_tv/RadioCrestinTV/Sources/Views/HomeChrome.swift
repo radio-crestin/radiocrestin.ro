@@ -67,6 +67,7 @@ struct HomeChrome: View {
     @State private var isSharing = false
     @State private var choosesNightModes = false
     @State private var songOnYouTube: SongEntry?
+    @State private var showsLyrics = false
 
     @FocusState private var focused: Control?
     /// The top right corner (the full player, Settings) is within the
@@ -278,7 +279,17 @@ struct HomeChrome: View {
                     tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
                 songRatings.press(.disliked, for: station)
             }
+            // Its place stays when the song has none: nothing moves.
+            LyricsButton(
+                station: station,
+                heardClock: appState.heardClock,
+                isPresented: $showsLyrics,
+                size: HomeLayout.heroSmallSide
+            )
+            .disabled(!takesFocus)
+            .onMoveCommand { if $0 == .up { reachCorner() } }
         }
+        .onChange(of: showsLyrics) { _, shown in onCommand(.lyricsShown(shown)) }
     }
 
     // MARK: - The column on the right
