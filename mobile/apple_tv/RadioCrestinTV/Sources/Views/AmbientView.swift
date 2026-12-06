@@ -119,10 +119,12 @@ private struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
 
-    private static let side: CGFloat = 150
+    private static let side: CGFloat = 220
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.lg) {
+        // The text stands on the picture's lower edge, as the whole block
+        // stands in the screen's lower left corner.
+        HStack(alignment: .bottom, spacing: Theme.Spacing.lg) {
             artwork
                 .frame(width: Self.side, height: Self.side)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -167,7 +169,7 @@ private struct AmbientNowPlaying: View {
         }
     }
 
-    /// The station's name alone, centred on its picture.
+    /// The station's name alone, on its picture's lower edge.
     private var stationAlone: some View {
         HStack(spacing: Theme.Spacing.md) {
             Text(station.title)
