@@ -90,12 +90,12 @@ List<VideoQuality> distinctVideoQualities(List<VideoTrack> tracks) {
   return result;
 }
 
-/// YouTube-style controls layer drawn on top of the media_kit video surface.
+/// YouTube-style controls layer drawn on top of the fullscreen video.
 ///
-/// Pure and stream-driven (no `media_kit` dependency) so it is fully
-/// widget-testable: pass playing/buffering/position/duration streams and the
-/// transport callbacks. [VideoPlayerStage] wires it to a real
-/// [VideoPlaybackService] and the media_kit fullscreen route.
+/// Only the fullscreen view overlays controls: inline, the picture stays
+/// clean and the player's own controls sit around it. Stream-driven: pass
+/// playing/buffering/position/duration streams and the transport callbacks.
+/// [VideoPlayerStage] wires it to a real [VideoPlaybackService].
 ///
 /// Behavior:
 ///   - Auto-hides ~3s after playback starts; any tap on the surface toggles it.
@@ -394,15 +394,10 @@ class _VideoOverlayControlsState extends State<VideoOverlayControls>
   Future<void> _openQualityPicker(List<VideoQuality> qualities) async {
     _hideTimer?.cancel();
     setState(() => _visible = true);
-    final selectedId = _selectedTrack?.id ?? 'auto';
-    final chosen = await showModalBottomSheet<VideoTrack>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      showDragHandle: true,
-      builder: (ctx) => _QualitySheet(
-        qualities: qualities,
-        selectedId: selectedId,
-      ),
+    final chosen = await showVideoQualitySheet(
+      context,
+      qualities: qualities,
+      selectedId: _selectedTrack?.id ?? 'auto',
     );
     if (chosen != null) widget.onSelectQuality?.call(chosen);
     if (mounted && _playing && !_buffering) _scheduleHide();
@@ -847,8 +842,31 @@ class _QualityButton extends StatelessWidget {
   }
 }
 
+/// Opens the sheet listing "Auto" and each of [qualities], with
+/// [selectedId] checked. Returns the chosen [VideoTrack] ([VideoTrack.auto]
+/// for Auto), or null when dismissed.
+Future<VideoTrack?> showVideoQualitySheet(
+  BuildContext context, {
+  required List<VideoQuality> qualities,
+  required String selectedId,
+}) {
+  return showModalBottomSheet<VideoTrack>(
+    context: context,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    showDragHandle: true,
+    // A live master often offers 7+ qualities, more than the default
+    // half-screen sheet holds; past the screen's height (e.g. in fullscreen,
+    // turned sideways) the list scrolls.
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => _QualitySheet(
+      qualities: qualities,
+      selectedId: selectedId,
+    ),
+  );
+}
+
 /// Material 3 bottom sheet listing "Auto" + each distinct video quality.
-/// Returns the chosen [VideoTrack] (or [VideoTrack.auto] for Auto).
 class _QualitySheet extends StatelessWidget {
   const _QualitySheet({required this.qualities, required this.selectedId});
 
@@ -871,18 +889,27 @@ class _QualitySheet extends StatelessWidget {
                       ?.copyWith(fontWeight: FontWeight.w700)),
             ),
           ),
-          _QualityTile(
-            label: 'Auto',
-            selected: selectedId == 'auto',
-            onTap: () => Navigator.of(context).pop(VideoTrack.auto()),
-          ),
-          for (final q in qualities)
-            _QualityTile(
-              label: q.label,
-              selected: q.track.id == selectedId,
-              onTap: () => Navigator.of(context).pop(q.track),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                children: [
+                  _QualityTile(
+                    label: 'Auto',
+                    selected: selectedId == 'auto',
+                    onTap: () =>
+                        Navigator.of(context).pop(VideoTrack.auto()),
+                  ),
+                  for (final q in qualities)
+                    _QualityTile(
+                      label: q.label,
+                      selected: q.track.id == selectedId,
+                      onTap: () => Navigator.of(context).pop(q.track),
+                    ),
+                ],
+              ),
             ),
-          const SizedBox(height: 8),
+          ),
         ],
       ),
     );
@@ -1015,18 +1042,36 @@ class _SeekRipple extends StatelessWidget {
   }
 }
 
-/// Composes [PlayerVideoSurface] with [VideoOverlayControls] and wires the
-/// media_kit fullscreen route.
+/// Opens a [VideoPlayerStage]'s fullscreen view from a button outside it.
 ///
-/// This is the widget the full player embeds for media_kit video (TV channels
-/// and video playlist items). It reads the reactive streams straight off
-/// [videoService] and drives the fullscreen button through the library's
-/// context-based `toggleFullscreen` — which re-runs this same controls builder
-/// inside the fullscreen route, so the overlay is identical there.
-class VideoPlayerStage extends StatelessWidget {
+/// Each stage owns its `Video` key, because two stages briefly coexist
+/// while a playlist crossfades from one video to the next and a shared key
+/// would clash; the stage built last attaches itself here.
+class VideoFullscreenHandle {
+  GlobalKey<VideoState>? _videoKey;
+
+  /// Opens the fullscreen view of the attached stage, if any.
+  Future<void> enter() async => _videoKey?.currentState?.enterFullscreen();
+
+  void _attach(GlobalKey<VideoState> key) => _videoKey = key;
+
+  /// Lets go of [key] unless a newer stage has attached since.
+  void _detach(GlobalKey<VideoState> key) {
+    if (_videoKey == key) _videoKey = null;
+  }
+}
+
+/// The media_kit video for TV channels and video playlist items.
+///
+/// Inline it shows the picture only: the full player lays the title and
+/// every control around it, and [fullscreen] lets its fullscreen button open
+/// the landscape view. Only that view overlays [VideoOverlayControls], as a
+/// fullscreen player does, with an exit button that restores the layout.
+class VideoPlayerStage extends StatefulWidget {
   const VideoPlayerStage({
     super.key,
     required this.videoService,
+    required this.fullscreen,
     required this.title,
     required this.onPlay,
     required this.onPause,
@@ -1036,11 +1081,13 @@ class VideoPlayerStage extends StatelessWidget {
     this.onSkipPrevious,
     this.onSeek,
     this.fallbackDuration,
-    this.allowFullscreen = true,
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
   });
 
   final VideoPlaybackService videoService;
+  final VideoFullscreenHandle fullscreen;
+
+  /// Shown over the fullscreen view only.
   final String title;
   final bool isLive;
   final bool showTransport;
@@ -1053,44 +1100,89 @@ class VideoPlayerStage extends StatelessWidget {
   final VoidCallback? onSkipNext;
   final VoidCallback? onSkipPrevious;
   final ValueChanged<Duration>? onSeek;
-  final bool allowFullscreen;
   final BorderRadius borderRadius;
+
+  @override
+  State<VideoPlayerStage> createState() => _VideoPlayerStageState();
+}
+
+class _VideoPlayerStageState extends State<VideoPlayerStage> {
+  final _videoKey = GlobalKey<VideoState>();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.fullscreen._attach(_videoKey);
+  }
+
+  @override
+  void didUpdateWidget(VideoPlayerStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fullscreen != widget.fullscreen) {
+      oldWidget.fullscreen._detach(_videoKey);
+      widget.fullscreen._attach(_videoKey);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.fullscreen._detach(_videoKey);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return PlayerVideoSurface(
-      videoService: videoService,
+      videoService: widget.videoService,
+      videoKey: _videoKey,
       fit: BoxFit.contain,
-      borderRadius: borderRadius,
+      borderRadius: widget.borderRadius,
+      // media_kit runs this same builder inside its fullscreen route, where
+      // `isFullscreen` is true.
       controls: (state) => Builder(
-        builder: (ctx) => VideoOverlayControls(
-          playingStream: videoService.playingStream,
-          initialPlaying: videoService.isPlaying,
-          bufferingStream: videoService.bufferingStream,
-          initialBuffering: videoService.isBuffering,
-          positionStream: videoService.positionStream,
-          initialPosition: videoService.position,
-          durationStream: videoService.durationStream,
-          initialDuration: videoService.duration,
-          fallbackDuration: fallbackDuration,
-          title: title,
-          isLive: isLive,
-          showTransport: showTransport,
-          isFullscreen: isFullscreen(ctx),
-          onPlay: onPlay,
-          onPause: onPause,
-          onSkipNext: onSkipNext,
-          onSkipPrevious: onSkipPrevious,
-          onSeek: onSeek,
-          onToggleFullscreen:
-              allowFullscreen ? () => toggleFullscreen(ctx) : null,
-          videoTracksStream: videoService.videoTracksStream,
-          initialVideoTracks: videoService.videoTracks,
-          selectedVideoTrackStream: videoService.selectedVideoTrackStream,
-          initialSelectedVideoTrack: videoService.selectedVideoTrack,
-          onSelectQuality: videoService.setVideoQuality,
-        ),
+        builder: (ctx) => isFullscreen(ctx)
+            ? _FullscreenControls(stage: widget)
+            : const SizedBox.shrink(),
       ),
+    );
+  }
+}
+
+/// [VideoOverlayControls] over the fullscreen view, wired to the stage's
+/// service and callbacks, its fullscreen button turned into an exit.
+class _FullscreenControls extends StatelessWidget {
+  const _FullscreenControls({required this.stage});
+
+  final VideoPlayerStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = stage.videoService;
+    return VideoOverlayControls(
+      playingStream: service.playingStream,
+      initialPlaying: service.isPlaying,
+      bufferingStream: service.bufferingStream,
+      initialBuffering: service.isBuffering,
+      positionStream: service.positionStream,
+      initialPosition: service.position,
+      durationStream: service.durationStream,
+      initialDuration: service.duration,
+      fallbackDuration: stage.fallbackDuration,
+      title: stage.title,
+      isLive: stage.isLive,
+      showTransport: stage.showTransport,
+      isFullscreen: true,
+      onPlay: stage.onPlay,
+      onPause: stage.onPause,
+      onSkipNext: stage.onSkipNext,
+      onSkipPrevious: stage.onSkipPrevious,
+      onSeek: stage.onSeek,
+      onToggleFullscreen: () => exitFullscreen(context),
+      videoTracksStream: service.videoTracksStream,
+      initialVideoTracks: service.videoTracks,
+      selectedVideoTrackStream: service.selectedVideoTrackStream,
+      initialSelectedVideoTrack: service.selectedVideoTrack,
+      onSelectQuality: service.setVideoQuality,
     );
   }
 }

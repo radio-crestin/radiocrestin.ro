@@ -182,11 +182,20 @@ class VideoPlaybackService {
     }));
     // Available/selected video tracks for the quality picker. HLS variants show
     // up here (each with its own width/height) once libmpv probes the master.
-    _subs.add(player.stream.tracks.listen((t) => _videoTracks.add(t.video)));
+    _subs.add(player.stream.tracks.listen((t) => _onVideoTracks(t.video)));
     _subs.add(
         player.stream.track.listen((t) => _selectedVideoTrack.add(t.video)));
 
     return controller;
+  }
+
+  /// Keeps the current media's variants: while it switches to a chosen
+  /// quality, libmpv reports a list without them, which would hide the
+  /// quality selector, and the way back to "Auto", for good. [open] resets
+  /// the list for the next media.
+  void _onVideoTracks(List<VideoTrack> tracks) {
+    final hasVariants = tracks.any((t) => t.id != 'auto' && t.id != 'no');
+    if (hasVariants || _videoTracks.value.isEmpty) _videoTracks.add(tracks);
   }
 
   void _recomputeHasFrame() {

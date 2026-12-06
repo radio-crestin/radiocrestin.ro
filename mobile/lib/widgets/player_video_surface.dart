@@ -123,6 +123,7 @@ class PlayerVideoSurface extends StatelessWidget {
   const PlayerVideoSurface({
     super.key,
     required this.videoService,
+    this.videoKey,
     this.showLivePill = false,
     this.fit = BoxFit.contain,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
@@ -130,6 +131,9 @@ class PlayerVideoSurface extends StatelessWidget {
   });
 
   final VideoPlaybackService videoService;
+
+  /// Reaches the `Video`'s state, to open its fullscreen view from outside.
+  final GlobalKey<VideoState>? videoKey;
   final bool showLivePill;
   final BoxFit fit;
   final BorderRadius borderRadius;
@@ -158,6 +162,7 @@ class PlayerVideoSurface extends StatelessWidget {
                   return const _SurfaceSpinner();
                 }
                 return Video(
+                  key: videoKey,
                   controller: controller,
                   controls: controls ?? NoVideoControls,
                   fit: fit,

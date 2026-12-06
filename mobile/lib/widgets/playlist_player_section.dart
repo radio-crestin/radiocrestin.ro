@@ -14,6 +14,7 @@ import 'animated_play_button.dart';
 import 'bottom_toast.dart';
 import 'player_video_surface.dart';
 import 'video_overlay_controls.dart';
+import 'video_toolbar.dart';
 import 'youtube_iframe_player.dart';
 
 /// Formats a duration as `m:ss` (or `h:mm:ss` past an hour) for the VOD
@@ -79,11 +80,17 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
   Set<int> _failedIds = const {};
   OverlayEntry? _skipToast;
 
-  /// The persistent below-video scrubber is shown only for audio items: video
-  /// items carry their scrubber on the video overlay, and YouTube items use the
-  /// native iframe controls (both would otherwise be a confusing duplicate).
+  final _videoFullscreen = VideoFullscreenHandle();
+
+  /// The scrubber under the media shows for audio and video items; YouTube
+  /// items use the iframe's own controls.
   bool get _showBelowScrubber =>
-      _currentItem?.type == PlaylistItemType.audio;
+      !_isYoutubeContent &&
+      (_currentItem?.type == PlaylistItemType.audio ||
+          _currentItem?.type == PlaylistItemType.video);
+
+  /// The quality and fullscreen buttons, under a media_kit video only.
+  bool get _showVideoToolbar => _isVideoContent && !_isYoutubeContent;
 
   @override
   void initState() {
@@ -173,9 +180,22 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
             isYoutubeContent: _isYoutubeContent,
             audioOnlyFallback: _audioOnlyFallback,
             panelExpanded: widget.panelExpanded,
+            videoFullscreen: _videoFullscreen,
           ),
         ),
-        const SizedBox(height: 14),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+          child: _showVideoToolbar
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                  child: VideoToolbar(
+                    videoService: widget.audioHandler.videoService,
+                    fullscreen: _videoFullscreen,
+                  ),
+                )
+              : const SizedBox(width: double.infinity, height: 14),
+        ),
         // Current item title. The old "n / total" counter row was removed to
         // give the track list more vertical room; the highlighted current row
         // in the list below already conveys position.
@@ -199,8 +219,7 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
           ),
         ),
         const SizedBox(height: 10),
-        // Persistent scrubber for audio items only (video → overlay scrubber,
-        // YouTube → native controls). Same styling as the overlay seek bar.
+        // Scrubber for audio and video items (YouTube → native controls).
         if (_showBelowScrubber)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -210,9 +229,8 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
             ),
           ),
         const SizedBox(height: 6),
-        // Transport: prev | play/pause | next. Duplicates the video overlay for
-        // accessibility (always visible even when the overlay auto-hides).
-        // Play/pause routes through the handler for every item type.
+        // Transport: prev | play/pause | next. Play/pause routes through the
+        // handler for every item type.
         _Transport(
           audioHandler: widget.audioHandler,
           playButtonKey: _playButtonKey,
@@ -252,6 +270,7 @@ class _MediaSurface extends StatelessWidget {
     required this.isYoutubeContent,
     required this.audioOnlyFallback,
     required this.panelExpanded,
+    required this.videoFullscreen,
   });
 
   final AppAudioHandler audioHandler;
@@ -265,6 +284,7 @@ class _MediaSurface extends StatelessWidget {
   /// failed — overlays a subtle "Doar audio" chip on the artwork.
   final bool audioOnlyFallback;
   final bool panelExpanded;
+  final VideoFullscreenHandle videoFullscreen;
 
   @override
   Widget build(BuildContext context) {
@@ -289,10 +309,11 @@ class _MediaSurface extends StatelessWidget {
       );
     } else if (isVideoContent) {
       kind = 'video-${item?.id}';
-      // Big video with the YouTube-style overlay: draggable seek bar, prev/next,
-      // double-tap ±10s and fullscreen. VOD (playlist items are not live).
+      // The picture only; the title, scrubber and transport sit under it,
+      // and its fullscreen view overlays them. VOD (items are not live).
       child = VideoPlayerStage(
         videoService: audioHandler.videoService,
+        fullscreen: videoFullscreen,
         title: item?.title ?? station.displayTitle,
         isLive: false,
         showTransport: true,

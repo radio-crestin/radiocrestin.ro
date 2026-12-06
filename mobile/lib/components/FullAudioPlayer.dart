@@ -33,6 +33,7 @@ import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/song_actions_button.dart';
 import '../widgets/song_search_tip.dart';
 import '../widgets/video_overlay_controls.dart';
+import '../widgets/video_toolbar.dart';
 
 /// Responsive sizing for the full-screen player, derived from the screen size.
 @immutable
@@ -239,6 +240,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   final List _subscriptions = [];
   List<String> _favoriteSlugs = [];
   final _playButtonKey = GlobalKey<AnimatedPlayButtonState>();
+  final _videoFullscreen = VideoFullscreenHandle();
   // Lets the copy confirmation rise just above the bottom action row.
   final _actionRowKey = GlobalKey();
   // Replaced for every station: LikeButton plays its "liked" burst whenever
@@ -582,9 +584,10 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   /// Size of the landscape left media slot as `(width, height)`.
   ///
   /// Audio artwork is square and fills the available height, capped so the
-  /// info column keeps room. Video is 16:9 and capped so the column keeps at
-  /// least ~45% of the width. Every `clamp` upper bound is floored at its lower
-  /// bound so the math is well-formed even mid-drag / split-screen (see the
+  /// info column keeps room. Video is 16:9, with its toolbar under it, and
+  /// capped so the column keeps at least ~45% of the width. Every `clamp`
+  /// upper bound is floored at its lower bound so the math is well-formed
+  /// even mid-drag / split-screen (see the
   /// crash guard on [computePlayerLayout]).
   (double, double) _landscapeMediaSize({
     required double maxWidth,
@@ -596,13 +599,14 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       // info column always keeps >=45%.
       final maxVideoWidth =
           (maxWidth * 0.55).clamp(140.0, double.infinity).toDouble();
-      var videoH = maxHeight.clamp(120.0, 360.0).toDouble();
+      var videoH =
+          (maxHeight - _videoToolbarHeight).clamp(120.0, 360.0).toDouble();
       var videoW = videoH * 16.0 / 9.0;
       if (videoW > maxVideoWidth) {
         videoW = maxVideoWidth;
         videoH = videoW * 9.0 / 16.0;
       }
-      return (videoW, videoH);
+      return (videoW, videoH + _videoToolbarHeight);
     }
 
     // Square artwork a little shorter than the row, so it doesn't crowd the
@@ -991,14 +995,18 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     );
   }
 
+  /// Height of the [VideoToolbar] under the video.
+  static const double _videoToolbarHeight = 48.0;
+
   /// Crossfades between the square station thumbnail and a 16:9 live video
   /// surface (for TV stations in video mode).
   Widget _buildArtwork(BuildContext context, double thumbSize) {
     if (_isVideoMode) {
-      // Big, edge-to-edge (minus a ~12px margin) 16:9 video with the
-      // YouTube-style overlay controls. TV channels are live, so the overlay
-      // shows the LIVE pill and no scrubber.
+      // Big, edge-to-edge (minus a ~12px margin) 16:9 video showing the
+      // picture only; the station, song and controls stay around it as for
+      // a radio, with the quality and fullscreen buttons right under it.
       final isLive = currentStation?.isTv ?? false;
+      final videoService = widget.audioHandler.videoService;
       return AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         transitionBuilder: (child, animation) =>
@@ -1006,17 +1014,29 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         child: Padding(
           key: const ValueKey('player-video-surface'),
           padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: VideoPlayerStage(
-              videoService: widget.audioHandler.videoService,
-              title: currentStation?.displayTitle ?? '',
-              isLive: isLive,
-              showTransport: false,
-              onPlay: widget.audioHandler.play,
-              onPause: widget.audioHandler.pause,
-              onSeek: isLive ? null : widget.audioHandler.seek,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: VideoPlayerStage(
+                  videoService: videoService,
+                  fullscreen: _videoFullscreen,
+                  title: currentStation?.displayTitle ?? '',
+                  isLive: isLive,
+                  onPlay: widget.audioHandler.play,
+                  onPause: widget.audioHandler.pause,
+                  onSeek: isLive ? null : widget.audioHandler.seek,
+                ),
+              ),
+              SizedBox(
+                height: _videoToolbarHeight,
+                child: VideoToolbar(
+                  videoService: videoService,
+                  fullscreen: _videoFullscreen,
+                ),
+              ),
+            ],
           ),
         ),
       );
