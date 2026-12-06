@@ -389,6 +389,7 @@ class _NowPlaying extends StatelessWidget {
                 : _SongAndStation(
                     key: ValueKey('$title/$artist'),
                     station: station.title as String,
+                    listeners: (station.totalListeners as int?) ?? 0,
                     title: title,
                     artist: artist,
                     isPlaying: playing.isPlaying),
@@ -436,15 +437,27 @@ class _SongAndStation extends StatelessWidget {
   const _SongAndStation({
     super.key,
     required this.station,
+    required this.listeners,
     required this.title,
     required this.artist,
     required this.isPlaying,
   });
 
   final String station;
+
+  /// Who listens, after the name as on the player; no stars here.
+  final int listeners;
   final String title;
   final String artist;
   final bool isPlaying;
+
+  static const _stationStyle = TextStyle(
+    color: Color(0xD9FFFFFF),
+    fontSize: 10,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1,
+    shadows: _textShadow,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -454,14 +467,16 @@ class _SongAndStation extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(station.toUpperCase(),
-                style: const TextStyle(
-                  color: Color(0xD9FFFFFF),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                  shadows: _textShadow,
-                )),
+            Text(station.toUpperCase(), style: _stationStyle),
+            if (listeners > 0) ...[
+              const SizedBox(width: 8),
+              const Icon(Icons.headphones_rounded,
+                  size: 10.5, color: Color(0xD9FFFFFF)),
+              const SizedBox(width: 3),
+              Text('$listeners',
+                  style: _stationStyle.copyWith(letterSpacing: 0)),
+            ],
+            // The paused badge after the line: before it, it moved it.
             const SizedBox(width: 8),
             TvPlayingBars(isPlaying: isPlaying, height: 10),
           ],

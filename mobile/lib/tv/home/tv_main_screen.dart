@@ -11,6 +11,7 @@ import '../../queries/getStations.graphql.dart';
 import '../../services/playlist_controller.dart';
 import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
+import '../../widgets/snapshot_page_transitions.dart';
 import '../ambient/tv_activity.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../ambient/tv_background_gallery.dart';
@@ -51,12 +52,17 @@ class TvMainScreen extends StatefulWidget {
     super.key,
     required this.onOpenSettings,
     required this.youtubeCountdown,
+    required this.linkPlayed,
   });
 
   final VoidCallback onOpenSettings;
 
   /// The shell's YouTube auto-advance, shown by the "up next" card.
   final ValueListenable<TvYoutubeCountdown?> youtubeCountdown;
+
+  /// Notifies when a station opened from the TV's home screen (its row,
+  /// "Continue watching"): the playing screen comes once it plays.
+  final Listenable linkPlayed;
 
   @override
   State<TvMainScreen> createState() => TvMainScreenState();
@@ -85,9 +91,15 @@ class TvMainScreenState extends State<TvMainScreen>
   final _rowsFocus = TvHomeFocus();
   final _page = ScrollController();
 
-  /// How far the rows scrolled over the player, 0 to 1
-  /// ([TvLook.playerFadeDistance]): the player fades and shrinks with it.
+  /// How far the rows scrolled over the player, 0 to 1, gone once the
+  /// first row is in focus ([TvLook.restingRowsDrop]): the player fades and
+  /// shrinks with it, and the first row's title comes in.
   late final _playerFading = AnimationController(vsync: this);
+
+  /// The rows, shown; out for a moment after a station is picked
+  /// ([_rowsStepAside]).
+  late final _rowsShown = AnimationController(vsync: this, value: 1);
+  Timer? _rowsBack;
   final _restNow = ValueNotifier<int>(0);
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
@@ -101,8 +113,9 @@ class TvMainScreenState extends State<TvMainScreen>
   /// Whether the focus is on the rows: Back then comes up to the player.
   bool _onRows = false;
 
-  /// Something played since the app opened (the verse waits for none).
-  bool _hasPlayed = false;
+  /// Until the first key: the page opens on play once there is a station
+  /// to show, which may come after the first frame; never on the rows.
+  bool _opening = true;
   TvRest _rest = TvRest.none;
 
   static const _perGridLine = 6;
@@ -115,13 +128,13 @@ class TvMainScreenState extends State<TvMainScreen>
     _favorites = _data.favoriteStationSlugs.value;
     _hidden = _data.hiddenStationSlugs.value;
     _groups = _data.stationGroups.value;
-    _hasPlayed = _audio.playbackState.value.playing;
     _rebuildShelves();
     _listen(_data.orderedStations.stream, (s) => _ordered = s);
     _listen(_data.favoriteStationSlugs.stream, (s) => _favorites = s);
     _listen(_data.hiddenStationSlugs.stream, (s) => _hidden = s);
     _listen(_data.stationGroups.stream, (s) => _groups = s);
     _player.addListener(_onPlayer);
+    widget.linkPlayed.addListener(_restOncePlaying);
     TvActivity.instance.addListener(_onActivity);
     for (final (i, node) in _playerFocus.controls.indexed) {
       node.addListener(() {
@@ -135,7 +148,10 @@ class TvMainScreenState extends State<TvMainScreen>
     }
     TvNightModes.instance.addListener(_onNightModes);
     TvBackgroundGallery.instance.forceNight(TvNightModes.instance.isNightTime);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusPlay());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusPlay();
+      if (_player.station != null) _opening = false;
+    });
   }
 
   void _listen<T>(Stream<T> stream, void Function(T) apply) {
@@ -164,7 +180,11 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   void _onPlayer() {
-    if (_player.isPlaying) _hasPlayed = true;
+    if (_restsOncePlaying && _player.isPlaying) _restNowPlaying();
+    if (_opening && _player.station != null) {
+      _opening = false;
+      _focusPlayButton();
+    }
     _keepControlFocusShown();
     if (mounted) setState(() {});
   }
@@ -199,6 +219,8 @@ class TvMainScreenState extends State<TvMainScreen>
     }
     TvNightModes.instance.removeListener(_onNightModes);
     TvActivity.instance.removeListener(_onActivity);
+    widget.linkPlayed.removeListener(_restOncePlaying);
+    _linkRest?.cancel();
     _tuneInRest?.cancel();
     _player.removeListener(_onPlayer);
     _player.dispose();
@@ -206,6 +228,8 @@ class TvMainScreenState extends State<TvMainScreen>
     _rowsFocus.dispose();
     _page.dispose();
     _playerFading.dispose();
+    _rowsBack?.cancel();
+    _rowsShown.dispose();
     _restNow.dispose();
     _rowsOpen.dispose();
     super.dispose();
@@ -284,8 +308,54 @@ class TvMainScreenState extends State<TvMainScreen>
     }
     // Up to play, the rows back to their rest; and a while later, with no
     // press, the screen rests too.
+    _rowsStepAside();
     _focusPlayButton();
     _restAfterTuneIn();
+  }
+
+  /// A station was picked: the rows fade out while the page goes back to
+  /// the player, which fades in behind them, then they come back resting,
+  /// as Apple TV's.
+  void _rowsStepAside() {
+    _rowsShown.animateTo(0,
+        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    _rowsBack?.cancel();
+    _rowsBack = Timer(const Duration(milliseconds: 700), _rowsComeBack);
+  }
+
+  void _rowsComeBack() {
+    _rowsBack?.cancel();
+    if (!mounted || _rowsShown.value == 1) return;
+    _rowsShown.animateTo(1,
+        duration: const Duration(milliseconds: 400), curve: Curves.easeIn);
+  }
+
+  /// Opened from the TV's home screen to listen or watch: the playing
+  /// screen (the video alone, or the radio's) once it plays, as Apple
+  /// TV's Top Shelf; not if it hasn't started within half a minute.
+  bool _restsOncePlaying = false;
+  Timer? _linkRest;
+
+  /// The link is being tuned in: from 400 ms on (a station playing before
+  /// has stopped by then, as Apple TV waits) the first moment it plays.
+  void _restOncePlaying() {
+    _focusPlayButton();
+    _linkRest?.cancel();
+    _linkRest = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      _restsOncePlaying = true;
+      _linkRest = Timer(const Duration(seconds: 30),
+          () => _restsOncePlaying = false);
+      if (_player.isPlaying) _restNowPlaying();
+    });
+  }
+
+  void _restNowPlaying() {
+    _restsOncePlaying = false;
+    _linkRest?.cancel();
+    if (_rest != TvRest.none) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _restNow.value++;
   }
 
   /// After a tune-in from a card, how long without a press before the
@@ -303,8 +373,17 @@ class TvMainScreenState extends State<TvMainScreen>
     });
   }
 
-  /// Any press keeps the screen awake after a tune-in.
-  void _onActivity() => _tuneInRest?.cancel();
+  /// Any press keeps the screen awake after a tune-in; a key ends the
+  /// opening's wait for a station ([_opening]).
+  void _onActivity() {
+    _tuneInRest?.cancel();
+    if (TvActivity.instance.lastKey != null) _opening = false;
+  }
+
+  /// Up from the first row: play, which stands far over it, faded
+  /// behind the page (the corner's settings with no station).
+  void _focusPlayFromRows() =>
+      _player.station == null ? _focusPlay() : _focusPlayButton();
 
   void _focusPlayButton() {
     _playerFocus.lastControl = TvPlayerFocus.play;
@@ -476,9 +555,12 @@ class TvMainScreenState extends State<TvMainScreen>
     if (!_page.hasClients) return;
     final target = offset.clamp(0.0, _page.position.maxScrollExtent);
     if ((target - _page.offset).abs() < 1) return;
+    // Back to the top slowly enough that the player fades in behind as it
+    // comes, as Apple TV's.
+    final toTop = target == 0;
     _page.animateTo(target,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic);
+        duration: Duration(milliseconds: toTop ? 600 : 350),
+        curve: toTop ? Curves.easeInOut : Curves.easeOutCubic);
   }
 
   void _scrollRowTo(String rowId, int index) {
@@ -501,6 +583,8 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   void _cardFocused(int row, int index) {
+    // Down again before the rows came back from a pick.
+    _rowsComeBack();
     final shelf = _shelves[row];
     _rowsFocus.remembered[shelf.id] = index;
     _focusedRowId = shelf.id;
@@ -528,7 +612,7 @@ class TvMainScreenState extends State<TvMainScreen>
         }
       case TraversalDirection.up:
         if (_move != null) break;
-        row > 0 ? _focusRow(row - 1, fromX: x) : _focusPlay();
+        row > 0 ? _focusRow(row - 1, fromX: x) : _focusPlayFromRows();
       case TraversalDirection.down:
         if (_move != null) break;
         if (row + 1 < _shelves.length) _focusRow(row + 1, fromX: x);
@@ -607,8 +691,8 @@ class TvMainScreenState extends State<TvMainScreen>
 
   // MARK: - The corner's menus
 
-  /// Settings opens a menu first, as on Apple TV: the sleep timer and the
-  /// darker screen at hand, all the settings last.
+  /// Settings opens a menu first, as on Apple TV: the sleep timer at hand,
+  /// all the settings after it.
   void _openSettingsMenu() {
     final modes = TvNightModes.instance;
     showTvMenu(context, title: 'Setări', items: [
@@ -616,12 +700,6 @@ class TvMainScreenState extends State<TvMainScreen>
         label: _sleepTitle(modes),
         icon: Icons.bedtime_outlined,
         onSelect: _openSleepMenu,
-      ),
-      TvMenuItem(
-        label: 'Ecran întunecat',
-        icon: Icons.contrast_rounded,
-        isChecked: modes.dimsScreen,
-        onSelect: () => modes.setDimsScreen(!modes.dimsScreen),
       ),
       TvMenuItem(
         label: 'Toate setările',
@@ -686,8 +764,10 @@ class TvMainScreenState extends State<TvMainScreen>
   TvIdleInputs _idleInputs() {
     final station = _player.station;
     return TvIdleInputs(
-      hasPlayed: _hasPlayed,
-      isPlaying: _player.isPlaying,
+      onPlayer: _playerFocus.controls.any((node) => node.hasFocus) ||
+          _playerFocus.scrubber.hasFocus,
+      // Playing, starting or just pressed: what the listener wants.
+      isPlaying: _player.showsPause,
       isVideo: _player.isVideoMode,
       onRows: _onRows,
       nowPlaying: station == null
@@ -711,6 +791,7 @@ class TvMainScreenState extends State<TvMainScreen>
         TvIdleLayer(
           inputs: _idleInputs,
           restNow: _restNow,
+          playback: _player,
           onRestChanged: (rest) => setState(() => _rest = rest),
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
@@ -727,7 +808,12 @@ class TvMainScreenState extends State<TvMainScreen>
                     fit: StackFit.expand,
                     children: [
                       _fixedPlayer(context),
-                      _pageView(context),
+                      // The rows fade as an image: they fill the screen.
+                      SnapshotFadeTransition(
+                        opacity: _rowsShown,
+                        allowSnapshotting: true,
+                        child: _pageView(context),
+                      ),
                     ],
                   ),
           ),
@@ -766,7 +852,7 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   void _followPage() =>
-      _playerFading.value = _page.offset / TvLook.playerFadeDistance;
+      _playerFading.value = _page.offset / TvLook.restingRowsDrop;
 
   /// The player, fixed at the top behind the page.
   Widget _fixedPlayer(BuildContext context) {
@@ -790,7 +876,7 @@ class TvMainScreenState extends State<TvMainScreen>
         TvPlayerPane(
           model: _player,
           focus: _playerFocus,
-          nightModesOn: TvNightModes.instance.anyOn,
+          sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
           showsBody: youtube == null,
           fading: _playerFading,
           actions: TvPlayerActions(
@@ -844,6 +930,7 @@ class TvMainScreenState extends State<TvMainScreen>
       height: _rowHeight(shelf),
       child: _ShelfRow(
         shelf: shelf,
+        revealsTitleWith: row == 0 ? _playerFading : null,
         isQuiet: !_onRows,
         scroll: _rowsFocus.row(shelf.id),
         tile: (index) {
@@ -1030,12 +1117,18 @@ class _PlayerShade extends StatelessWidget {
 class _ShelfRow extends StatelessWidget {
   const _ShelfRow({
     required this.shelf,
+    this.revealsTitleWith,
     required this.isQuiet,
     required this.scroll,
     required this.tile,
   });
 
   final TvShelf shelf;
+
+  /// How far the page scrolled to the first row, which brings its title
+  /// in: out of sight while the rows rest under the player. Null: always
+  /// shown.
+  final Animation<double>? revealsTitleWith;
 
   /// While the player holds the focus the rows keep out of the eye, as
   /// Apple TV's at 60 %: the title fades (a small area), the cards dim
@@ -1060,11 +1153,14 @@ class _ShelfRow extends StatelessWidget {
                 left: TvLook.margin, bottom: TvLook.rowTitleGap),
             child: SizedBox(
               height: TvLook.rowTitleHeight,
-              child: AnimatedOpacity(
-                opacity: isQuiet ? TvLook.quietRows : 1,
-                duration: _quietChange,
-                curve: Curves.easeInOut,
-                child: _ShelfTitle(shelf: shelf),
+              child: _RevealsWithPage(
+                shown: revealsTitleWith,
+                child: AnimatedOpacity(
+                  opacity: isQuiet ? TvLook.quietRows : 1,
+                  duration: _quietChange,
+                  curve: Curves.easeInOut,
+                  child: _ShelfTitle(shelf: shelf),
+                ),
               ),
             ),
           ),
@@ -1098,6 +1194,32 @@ class _ShelfRow extends StatelessWidget {
         final i = shelf.stations.indexWhere((s) => s.id == id);
         return i < 0 ? null : i;
       },
+    );
+  }
+}
+
+/// Comes in as the page scrolls to the first row, faded and 8 dp lower
+/// until then (Apple TV's 16 points, halved). A title: a small layer.
+class _RevealsWithPage extends StatelessWidget {
+  const _RevealsWithPage({required this.shown, required this.child});
+
+  /// Null: always shown.
+  final Animation<double>? shown;
+  final Widget child;
+
+  static const _rise = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = this.shown;
+    if (shown == null) return child;
+    return AnimatedBuilder(
+      animation: shown,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, _rise * (1 - shown.value)),
+        child: child,
+      ),
+      child: FadeTransition(opacity: shown, child: child),
     );
   }
 }

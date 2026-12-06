@@ -16,10 +16,12 @@ class TvHome extends StatefulWidget {
     super.key,
     required this.onOpenSettings,
     required this.youtubeCountdown,
+    required this.linkPlayed,
   });
 
   final VoidCallback onOpenSettings;
   final ValueListenable<TvYoutubeCountdown?> youtubeCountdown;
+  final Listenable linkPlayed;
 
   @override
   State<TvHome> createState() => _TvHomeState();
@@ -44,6 +46,7 @@ class _TvHomeState extends State<TvHome> {
         key: _screen,
         onOpenSettings: widget.onOpenSettings,
         youtubeCountdown: widget.youtubeCountdown,
+        linkPlayed: widget.linkPlayed,
       ),
     );
   }

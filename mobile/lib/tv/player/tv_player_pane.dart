@@ -86,15 +86,15 @@ class TvPlayerPane extends StatelessWidget {
     required this.model,
     required this.focus,
     required this.actions,
-    required this.nightModesOn,
+    required this.sleepTimerRuns,
     this.showsBody = true,
     this.fading = kAlwaysDismissedAnimation,
   });
 
   final TvPlayerModel model;
 
-  /// 0 with the page at its top, 1 once the rows scrolled over the player
-  /// far enough ([TvLook.playerFadeDistance]): the player, its buttons,
+  /// 0 with the page at its top, 1 once the first row is in focus
+  /// ([TvLook.restingRowsDrop]): the player, its buttons,
   /// the brand and the corner fade and get a little smaller towards the
   /// artwork's top left corner, as Apple TV's.
   final Animation<double> fading;
@@ -104,7 +104,8 @@ class TvPlayerPane extends StatelessWidget {
   final bool showsBody;
   final TvPlayerFocus focus;
   final TvPlayerActions actions;
-  final bool nightModesOn;
+  /// The sleep timer runs: the Settings button is pink.
+  final bool sleepTimerRuns;
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
@@ -131,15 +132,24 @@ class TvPlayerPane extends StatelessWidget {
   /// title (a 28 dp line), its gap (3) and the artist's line (20).
   static const linesHeight = 16 + 4 + 33 + 3 + 20;
 
-  /// The buttons, left-aligned with the lines, in the middle of the room
-  /// between the artist's line and the artwork's bottom.
-  static const controlsTop = _linesBottom +
-      (_artworkBottom - _linesBottom - TvLook.playerPlaySide) ~/ 2;
-  static const _linesBottom = contentTop + linesHeight;
-  static const _artworkBottom = contentTop + artworkSide;
+  // The lines and the buttons, one group in the middle of the artwork's
+  // height, as Apple TV's: as much room over it as under it, and the
+  // golden ratio's smaller part of that between the lines and the buttons.
+  static const _goldenRatio = 1.618;
+  static const _groupRoom = artworkSide - linesHeight - TvLook.playerPlaySide;
+
+  /// From the artwork's top to the station's line.
+  static final linesInset = (_groupRoom / (2 + 1 / _goldenRatio)).roundToDouble();
+
+  /// From the artist's line to the buttons.
+  static final linesToControls = (linesInset / _goldenRatio).roundToDouble();
+
+  /// From the top of the pane to the buttons.
+  static final controlsTop =
+      contentTop + linesInset + linesHeight + linesToControls;
 
   /// The middle of a playlist item's progress track, over the buttons.
-  static const scrubberTrack = controlsTop - 25;
+  static final scrubberTrack = controlsTop - 25;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +185,7 @@ class TvPlayerPane extends StatelessWidget {
             child: _Recede(fade: fade, child: _Artwork(model: model)),
           ),
           Positioned(
-            top: contentTop,
+            top: contentTop + linesInset,
             left: textLeading,
             width: linesWidth,
             child: _Recede(
@@ -235,7 +245,7 @@ class _Corner extends StatelessWidget {
     final model = pane.model;
     final actions = pane.actions;
     final isPlaylist = model.isPlaylist;
-    final nightOn = pane.nightModesOn;
+    final nightOn = pane.sleepTimerRuns;
     Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
             {Color? tint}) =>
         _CornerSlot(
@@ -274,7 +284,7 @@ class _Corner extends StatelessWidget {
           slot(TvPlayerFocus.share, Icons.ios_share_rounded, 'Distribuie',
               actions.onShare),
           slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
-              'Ecran de repaus', actions.onRestNow),
+              'Ecran de redare', actions.onRestNow),
         ],
         // Pink while a night mode is on: its menu holds them.
         slot(
