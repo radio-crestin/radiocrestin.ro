@@ -10,24 +10,30 @@ enum HomeLayout {
 
     // The hero. Its lines and buttons stood closer at first (480 pt in
     // all): they read as one block of text, tight over the first row.
-    static let heroHeight: CGFloat = 540
+    static let heroHeight: CGFloat = 580
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 44
     /// From the top of the screen to the hero's artwork: as far under
     /// the brand's line as its bottom is over the first row's title.
-    static let heroContentTop: CGFloat = 188
-    static let heroArtworkSide: CGFloat = 300
+    static let heroContentTop: CGFloat = 168
+    static let heroArtworkSide: CGFloat = 350
     static let heroGap: CGFloat = 44
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap
     /// From the top of the screen to the hero's buttons, under its lines.
-    /// Their bottom in line with the artwork's.
+    /// Their bottom in line with the artwork's, under the lines with room
+    /// of their own.
     static let heroControlsTop: CGFloat = heroContentTop + heroArtworkSide
-        - CircleControl.side
+        - heroPlaySide
+    /// The play button, larger than the buttons beside it.
+    static let heroPlaySide: CGFloat = 96
+    static let heroButtonSide: CGFloat = 68
+    /// The favorite, after the station's name.
+    static let heroFavoriteSide: CGFloat = 60
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
-    static let bridgeTop: CGFloat = heroControlsTop + CircleControl.side + 12
+    static let bridgeTop: CGFloat = heroControlsTop + heroPlaySide + 12
     static let bridgeHeight: CGFloat = 24
 
     // The rows.

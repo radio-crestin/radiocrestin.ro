@@ -179,14 +179,20 @@ private struct AmbientNowPlaying: View {
         }
     }
 
-    @ViewBuilder
+    /// The bars while it plays, "În pauză" while paused. Both are laid
+    /// out all the time, one of them hidden: the badge is taller than the
+    /// bars, and swapping them changed the line's height, which moved the
+    /// title under it at every play or pause.
     private func playbackSign(height: CGFloat) -> some View {
-        if player.wantsToPlay {
+        ZStack(alignment: .leading) {
             PlayingBars(isPlaying: player.isPlaying, height: height,
                         color: .white)
-        } else {
+                .opacity(player.wantsToPlay ? 1 : 0)
             PausedBadge(size: height * 0.85)
+                .opacity(player.wantsToPlay ? 0 : 1)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(player.wantsToPlay ? "Se redă" : "În pauză")
     }
 
     /// No song, or a "song" that is the station's own name.
@@ -358,6 +364,9 @@ private struct WakeCatcher: View {
             .focused($isFocused)
             .onMoveCommand { _ in ActivityMonitor.shared.wake() }
             .onTapGesture { ActivityMonitor.shared.wake() }
+            // Back only wakes the screen too: it closed the player, or
+            // left the app from the home screen, with the picture still up.
+            .onExitCommand { ActivityMonitor.shared.wake() }
             .accessibilityHidden(true)
             .task {
                 // Once it is on screen the focus engine can give it the focus.

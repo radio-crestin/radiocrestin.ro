@@ -54,6 +54,11 @@ struct HomeChrome: View {
     }
 
     @FocusState private var focused: Control?
+    /// The top right corner (the full player, Settings) is within the
+    /// focus's reach: Right from the last button opened it.
+    @State private var cornerReachable = false
+    /// The last of the controls here to hold the focus.
+    @State private var lastControl: Control?
 
     /// The name of the button in focus, shown under it.
     @State private var focusedName: String?
@@ -66,11 +71,15 @@ struct HomeChrome: View {
                 // On the middle of the line Settings stood in.
                 .padding(.top, HomeLayout.topBarTop + 10)
             if let hero {
+                favorite(for: hero.station)
+                    .padding(.leading, HomeLayout.heroTextLeading)
+                    .padding(.trailing, HomeLayout.margin)
+                    .padding(.top, HomeLayout.heroContentTop + HomeHero.titleTop)
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)
                     .padding(.top, HomeLayout.heroControlsTop)
             }
-            settings(hasButtons: hero != nil)
+            corner(hero: hero?.station)
             bridge
         }
         .frame(
@@ -105,33 +114,91 @@ struct HomeChrome: View {
 
     private var takesFocus: Bool { !isOut && !isLocked }
 
-    // MARK: - Settings
+    // MARK: - The top right corner
 
-    /// In the top right corner, on the brand's line. Within the focus's
-    /// reach only next to the last button (or without a hero, from the
-    /// cards), so up from the buttons never lands on it.
-    private func settings(hasButtons: Bool) -> some View {
-        let reachable = !hasButtons
-            || focused == .player || focused == .settings
-        return named("Setări") {
-            CircleControl(
-                icon: "gearshape",
-                label: "Setări",
-                isFocusable: takesFocus && reachable,
-                onFocusChange: nameFocusChanged,
-                action: onOpenSettings
-            )
-            .focused($focused, equals: .settings)
-            .onMoveCommand { direction in
-                // Back to the buttons, which stand down and to the left.
-                if hasButtons, direction == .left || direction == .down {
-                    focused = .player
+    /// The full player and Settings, on the brand's line. Within the
+    /// focus's reach only from the last button, by Right (or without a
+    /// hero, from the cards), so up from the buttons never lands on them.
+    private func corner(hero station: Station?) -> some View {
+        let hasButtons = station != nil
+        let reachable = !hasButtons || cornerReachable
+        return HStack(alignment: .top, spacing: CircleControl.gap) {
+            if let station {
+                named("Deschide playerul", width: HomeLayout.heroButtonSide) {
+                    CircleControl(
+                        icon: "arrow.up.left.and.arrow.down.right",
+                        label: "Deschide playerul",
+                        isFocusable: takesFocus && reachable,
+                        size: HomeLayout.heroButtonSide,
+                        onFocusChange: nameFocusChanged
+                    ) {
+                        onCommand(.openPlayer(station))
+                    }
+                    .focused($focused, equals: .player)
+                    .onMoveCommand { direction in
+                        // Back to the buttons, down and to the left.
+                        if direction == .left || direction == .down {
+                            focused = .next
+                        }
+                    }
+                }
+            }
+            named("Setări", width: HomeLayout.heroButtonSide) {
+                CircleControl(
+                    icon: "gearshape",
+                    label: "Setări",
+                    isFocusable: takesFocus && reachable,
+                    size: HomeLayout.heroButtonSide,
+                    onFocusChange: nameFocusChanged,
+                    action: onOpenSettings
+                )
+                .focused($focused, equals: .settings)
+                .onMoveCommand { direction in
+                    if hasButtons, direction == .down { focused = .next }
                 }
             }
         }
         .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
+    }
+
+    /// Right from the last button: the corner takes the focus.
+    private func reachCorner() {
+        cornerReachable = true
+        Task { @MainActor in
+            // Focusable first: the focus engine must see it.
+            try? await Task.sleep(for: .milliseconds(30))
+            focused = .player
+        }
+    }
+
+    // MARK: - The favorite
+
+    /// After the station's name: the same name, hidden, puts it there
+    /// (`HomeHero` leaves the room). Up from the buttons reaches it.
+    private func favorite(for station: Station) -> some View {
+        let isFavorite = appState.isFavorite(station)
+        let name = isFavorite ? "Elimină din favorite" : "Adaugă la favorite"
+        return HStack(spacing: HomeHero.favoriteGap) {
+            HomeHero.title(station.title)
+                .hidden()
+                .accessibilityHidden(true)
+            CircleControl(
+                icon: isFavorite ? "heart.fill" : "heart",
+                tint: isFavorite ? Theme.primary : Theme.textPrimary,
+                isSelected: isFavorite,
+                label: name,
+                isFocusable: takesFocus,
+                size: HomeLayout.heroFavoriteSide,
+                onFocusChange: nameFocusChanged
+            ) {
+                appState.toggleFavorite(station)
+            }
+            .focused($focused, equals: .favorite)
+            .frame(height: HomeHero.titleHeight)
+            Spacer(minLength: 0)
+        }
     }
 
     // MARK: - The hero's buttons
@@ -147,17 +214,14 @@ struct HomeChrome: View {
         let play = HomeHeroText.playButton(
             kind: station.kind, playback: playback
         )
-        let isFavorite = appState.isFavorite(station)
-        let favorite = isFavorite
-            ? "Elimină din favorite"
-            : "Adaugă la favorite"
-        return HStack(alignment: .top, spacing: CircleControl.gap) {
-            named("Postul anterior") {
+        // Centred on one line: the play button is the larger one.
+        return HStack(alignment: .center, spacing: CircleControl.gap) {
+            named("Postul anterior", width: HomeLayout.heroButtonSide) {
                 control(.previous, "backward.fill", "Postul anterior") {
                     onCommand(.skip(from: station, by: -1))
                 }
             }
-            named(play) {
+            named(play, width: HomeLayout.heroPlaySide) {
                 CircleControl(
                     icon: "play.fill",
                     isPrimary: true,
@@ -166,45 +230,30 @@ struct HomeChrome: View {
                     ),
                     label: play,
                     isFocusable: takesFocus,
-                        onFocusChange: nameFocusChanged
+                    size: HomeLayout.heroPlaySide,
+                    onFocusChange: nameFocusChanged
                 ) {
                     onCommand(.playPause(station))
                 }
                 .focused($focused, equals: .play)
+                .onMoveCommand { move($0, from: .play) }
             }
-            named("Postul următor") {
+            named("Postul următor", width: HomeLayout.heroButtonSide) {
                 control(.next, "forward.fill", "Postul următor") {
                     onCommand(.skip(from: station, by: 1))
                 }
             }
-            named(favorite) {
-                CircleControl(
-                    icon: isFavorite ? "heart.fill" : "heart",
-                    tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                    isSelected: isFavorite,
-                    label: favorite,
-                    isFocusable: takesFocus,
-                        onFocusChange: nameFocusChanged
-                ) {
-                    appState.toggleFavorite(station)
-                }
-                .focused($focused, equals: .favorite)
-            }
-            .padding(.leading, Theme.Spacing.lg)
-            named("Deschide playerul") {
-                control(
-                    .player,
-                    "arrow.up.left.and.arrow.down.right",
-                    "Deschide playerul"
-                ) {
-                    onCommand(.openPlayer(station))
-                }
-                // Right from the last button: Settings, up in the corner,
-                // which no other move reaches.
-                .onMoveCommand { direction in
-                    if direction == .right { focused = .settings }
-                }
-            }
+        }
+    }
+
+    /// Up from a button: the favorite after the name, which can stand too
+    /// far to the right for the focus engine to find. Right from the last
+    /// one: the corner, which no other move reaches.
+    private func move(_ direction: MoveCommandDirection, from control: Control) {
+        switch direction {
+        case .up: focused = .favorite
+        case .right where control == .next: reachCorner()
+        default: break
         }
     }
 
@@ -218,10 +267,12 @@ struct HomeChrome: View {
             icon: symbol,
             label: name,
             isFocusable: takesFocus,
+            size: HomeLayout.heroButtonSide,
             onFocusChange: nameFocusChanged,
             action: action
         )
         .focused($focused, equals: control)
+        .onMoveCommand { move($0, from: control) }
     }
 
     /// A button over the room for its name, which shows while the button
@@ -229,6 +280,7 @@ struct HomeChrome: View {
     /// the name runs past it at both sides, as no other one shows.
     private func named<Content: View>(
         _ name: String,
+        width: CGFloat = CircleControl.side,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(spacing: 12) {
@@ -244,7 +296,7 @@ struct HomeChrome: View {
                 .animation(.easeInOut(duration: 0.18), value: focusedName)
                 .frame(height: 24, alignment: .top)
         }
-        .frame(width: CircleControl.side)
+        .frame(width: width)
     }
 
     private func nameFocusChanged(_ name: String, isFocused: Bool) {
@@ -265,8 +317,9 @@ struct HomeChrome: View {
         Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: HomeLayout.bridgeHeight)
-            // Not from Settings: down from it goes back to the buttons.
-            .focusable(takesFocus && focused != .settings)
+            // From the corner too: down from it, the strip hands the focus
+            // back to the buttons (`focusMoved`).
+            .focusable(takesFocus)
             .focused($focused, equals: .bridge)
             .padding(.top, HomeLayout.bridgeTop)
             // Not a stop for VoiceOver: the buttons and the cards are.
@@ -276,13 +329,21 @@ struct HomeChrome: View {
     private func focusMoved(to control: Control?, hasButtons: Bool) {
         switch control {
         case .bridge:
-            if focus.isOnCard {
+            if lastControl == .favorite {
+                // Down from the favorite, over the buttons: to them.
+                focused = .play
+            } else if lastControl == .player || lastControl == .settings {
+                // Down from the corner: back to the last button.
+                focused = .next
+            } else if focus.isOnCard {
                 // Up from a card.
                 focused = hasButtons ? .play : .settings
             } else {
                 leave()
             }
-        case .some:
+        case .some(let control):
+            lastControl = control
+            if control != .player, control != .settings { cornerReachable = false }
             focus.controlsTookFocus()
             top.controlsTookFocus()
         case nil:

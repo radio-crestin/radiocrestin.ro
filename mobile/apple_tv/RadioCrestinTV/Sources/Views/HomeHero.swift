@@ -92,18 +92,21 @@ struct HomeHero: View {
             .font(.system(size: 23, weight: .bold))
             .tracking(2.4)
             .foregroundStyle(Theme.primaryBright)
+            .frame(height: Self.statusHeight, alignment: .leading)
             // "ÎN PAUZĂ" fades in over "SE AUDE ACUM", in place.
             .contentTransition(.opacity)
             .animation(Self.songChange, value: playback)
             .animation(Self.songChange, value: isConnecting)
 
-            Text(station.title)
-                .font(.system(size: Self.titleSize, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(height: Self.titleHeight, alignment: .leading)
-                .padding(.top, 8)
+            // Room after the name for the favorite, which `HomeChrome`
+            // draws there (only it can take focus).
+            HStack(spacing: Self.favoriteGap) {
+                Self.title(station.title)
+                Color.clear.frame(
+                    width: HomeLayout.heroFavoriteSide, height: Self.titleHeight
+                )
+            }
+            .padding(.top, Self.titleGap)
 
             Text(HomeHeroText.details(
                 listeners: station.totalListeners,
@@ -157,13 +160,30 @@ struct HomeHero: View {
     /// The app's content-change fade.
     private static let songChange: Animation = .easeInOut(duration: 0.25)
 
+    /// The station's name as the hero draws it, at its height; the chrome
+    /// lays out the same text, hidden, to put the favorite after it.
+    static func title(_ name: String) -> some View {
+        Text(name)
+            .font(.system(size: titleSize, weight: .heavy))
+            .foregroundStyle(Theme.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(height: titleHeight, alignment: .leading)
+    }
+
+    static let favoriteGap: CGFloat = 20
+    static let titleGap: CGFloat = 8
+    /// From the hero's top to its name.
+    static let titleTop: CGFloat = statusHeight + titleGap
+    static let statusHeight = lineHeight(23, .bold)
+
     private static let titleSize: CGFloat = 76
     private static let detailsSize: CGFloat = 25
     private static let songSize: CGFloat = 31
 
     // A line's height at its full size, kept when the line is empty or
     // its text is set smaller to fit.
-    private static let titleHeight = lineHeight(titleSize, .heavy)
+    static let titleHeight = lineHeight(titleSize, .heavy)
     private static let detailsHeight = lineHeight(detailsSize, .regular)
     private static let songHeight = lineHeight(songSize, .regular)
 
