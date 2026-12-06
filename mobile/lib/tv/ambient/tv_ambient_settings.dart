@@ -42,22 +42,17 @@ class TvAmbientSettings extends ChangeNotifier {
 
   static final instance = TvAmbientSettings._();
 
-  static const playerIdleChoices = [0, 15, 30, 60, 120];
-  static const screensaverChoices = [0, 60, 120, 300, 600, 900];
+  static const screensaverChoices = [0, 30, 60, 120, 300, 600, 900];
   static const pictureChoices = [30, 60, 120, 300];
   static const verseChoices = [0, 180, 300, 600, 900];
 
-  static const _playerIdleKey = 'tv.playerIdleDelay';
   static const _screensaverKey = 'tv.screensaverDelay';
   static const _pictureKey = 'tv.backgroundPictureInterval';
   static const _verseDelayKey = 'tv.verseDelay';
   static const _verseBackgroundKey = 'tv.verseBackground';
 
-  /// After how long without a press the player rests into the picture.
-  late Duration playerIdleDelay;
-
-  /// After how long without a press, while something plays or not, the
-  /// rows rest into the screensaver.
+  /// After how long without a press the screen rests ("Pornește după"),
+  /// on every screen: into the picture, or a video into itself alone.
   late Duration screensaverDelay;
 
   /// How often another picture fades in.
@@ -70,7 +65,6 @@ class TvAmbientSettings extends ChangeNotifier {
   void _load() {
     Duration secs(String key, int fallback) =>
         Duration(seconds: _prefs.getInt(key) ?? fallback);
-    playerIdleDelay = secs(_playerIdleKey, 30);
     screensaverDelay = secs(_screensaverKey, 300);
     pictureInterval = secs(_pictureKey, 60);
     verseDelay = secs(_verseDelayKey, 300);
@@ -79,9 +73,6 @@ class TvAmbientSettings extends ChangeNotifier {
       orElse: () => TvVerseBackground.dayAndNight,
     );
   }
-
-  void setPlayerIdleDelay(int seconds) =>
-      _setSeconds(_playerIdleKey, seconds, (d) => playerIdleDelay = d);
 
   void setScreensaverDelay(int seconds) =>
       _setSeconds(_screensaverKey, seconds, (d) => screensaverDelay = d);
@@ -266,6 +257,8 @@ abstract final class TvSettingsDefaults {
   static const _versionKey = 'tv.settingsVersion';
 
   static const keys = [
+    // No longer read ("În player", now one delay for every screen): a
+    // reset still clears what it left.
     'tv.playerIdleDelay',
     'tv.screensaverDelay',
     'tv.backgroundPictureInterval',

@@ -215,7 +215,11 @@ void main() {
           reason: 'Down from the corner comes back to play');
     });
 
-    test('Left from the Settings rows closes Settings', (app) async {
+  });
+
+  group('Settings', () {
+    /// From the rows up to the corner's Settings, and its menu open.
+    Future<void> openSettingsMenu(RadioApp app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
@@ -223,20 +227,85 @@ void main() {
           LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
           reason: 'the focus to reach Settings', presses: 12);
       await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Somn',
+          reason: 'the menu to open on its first item');
+    }
+
+    Future<void> openSettingsPage(RadioApp app) async {
+      await openSettingsMenu(app);
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
           () => app.focusedLabel == 'Toate setările',
           reason: 'the menu to reach "Toate setările"', presses: 4);
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
           reason: 'Settings to open');
+    }
+
+    test('the menu ends with "Înapoi", which closes it', (app) async {
+      await openSettingsMenu(app);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Înapoi',
+          reason: 'the menu\'s last item to be "Înapoi"', presses: 5);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Setări',
+          reason: '"Înapoi" to close the menu');
+    });
+
+    test(
+        'Left from the rows reaches "Înapoi" and Right comes back to the '
+        'row; "Înapoi" closes Settings', (app) async {
+      await openSettingsPage(app);
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      final row = app.focusedLabel;
+      expect(row, isNotNull, reason: app.describe());
 
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(app.focusedLabel, 'Înapoi',
+          reason: 'Left reaches "Înapoi", Settings stay open');
+      expect(find.byType(TvSettings), findsOneWidget);
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(app.focusedLabel, row,
+          reason: 'Right from "Înapoi" comes back to the same row');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(
         () =>
             find.byType(TvSettings).evaluate().isEmpty &&
             focusedButton(app) == 'Setări',
-        reason: 'Left to close Settings, the focus back on its button',
+        reason: '"Înapoi" to close Settings, the focus back on its button',
       );
+    });
+
+    test(
+        'a section opens in its own modal, its choices over it, and '
+        '"Gata" closes it', (app) async {
+      await openSettingsPage(app);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel?.startsWith('Ecran de repaus') ?? false,
+          reason: 'the focus to reach "Ecran de repaus"', presses: 6);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel?.startsWith('Pornește după') ?? false,
+          reason: 'the section to open on "Pornește după"');
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowUp, () => app.focusedLabel == '30 s',
+          reason: 'the choices to offer 30 s', presses: 8);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Pornește după, 30 s',
+          reason: 'the choice to close back onto the section, which shows '
+              'it');
+
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
+          reason: 'the section to end with "Gata"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ecran de repaus, 30 s',
+          reason: '"Gata" to close the section, back on its row');
     });
   });
 

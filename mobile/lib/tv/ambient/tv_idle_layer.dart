@@ -39,10 +39,10 @@ class TvIdleInputs {
 /// - Nothing played since the app opened: the verse of the day after
 ///   "Arată versetul" (5 min), else the picture after the screensaver's
 ///   time.
-/// - Otherwise the picture, the clock and the station after "Pe ecranul
-///   principal" (5 min).
-/// - A video or a TV rests after "În player" (30 s) by hiding everything
-///   but the picture ([TvRest.chromeHidden]).
+/// - Otherwise the picture, the clock and the station after "Pornește
+///   după" (5 min), on every screen.
+/// - A video or a TV rests after the same time by hiding everything but
+///   the picture ([TvRest.chromeHidden]).
 ///
 /// The picture fades in slowly (1.6 s). The first press only wakes it:
 /// it goes back to the control that had the focus, and Back delivered
@@ -172,7 +172,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
 
   (TvRest, Duration) _restFor(TvIdleInputs inputs) {
     if (inputs.isVideo) {
-      return (TvRest.chromeHidden, _settings.playerIdleDelay);
+      return (TvRest.chromeHidden, _settings.screensaverDelay);
     }
     if (!inputs.hasPlayed) {
       return _settings.verseDelay > Duration.zero
