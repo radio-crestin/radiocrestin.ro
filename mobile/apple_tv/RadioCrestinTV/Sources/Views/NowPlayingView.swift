@@ -169,7 +169,9 @@ struct NowPlayingView: View {
             // The artwork, and beside it the station, the song and the
             // buttons, from the artwork's top edge.
             HStack(alignment: .top, spacing: Theme.Spacing.xxl) {
+                // A little under the column's top, level with the title.
                 artwork
+                    .padding(.top, Self.artworkDrop)
                 metadataAndControls
             }
             // Full-width focus sections, here and around the top bar: the
@@ -183,8 +185,11 @@ struct NowPlayingView: View {
             .defaultFocus($controlFocus, .play, priority: .userInitiated)
             .padding(.horizontal, Theme.Spacing.xxl)
             .padding(.bottom, Theme.Spacing.xxl)
-            .padding(.top, 100)   // leave room for the back button row
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .padding(.top, Self.contentTop)
+            // From the top, not centred: a radio's column and a playlist's
+            // differ in height, and centred, the artwork and the station's
+            // name moved from one station to the next.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             // The back button in the top-left corner, reached only by
             // Left from the first button (see `backButton`).
@@ -443,8 +448,12 @@ struct NowPlayingView: View {
 
     /// Square artwork slot shared by both branches of `artwork`, so a
     /// playlist item's cover and a station logo occupy the same space.
-    private static let artworkSide: CGFloat = 460
+    private static let artworkSide: CGFloat = 400
     private static let artworkCornerRadius: CGFloat = 28
+    /// From the screen's top to the artwork and the column, under the
+    /// back button's row.
+    private static let contentTop: CGFloat = 200
+    private static let artworkDrop: CGFloat = 24
 
     @ViewBuilder
     private var artwork: some View {
@@ -525,23 +534,19 @@ struct NowPlayingView: View {
 
     private var radioMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            // Room for the tallest song, two title lines and an artist,
-            // with the song at its top: the station line and the title's
-            // first line stay where they are whatever comes next, one
-            // title line or two, an artist or none, the station's name
-            // until its song arrives, and the controls under the room keep
-            // their place. With the song at the bottom of the room, the
-            // station line and the title jumped by up to 108 pt at such
-            // changes, as when a tune-in showed the station's name and its
-            // song a moment later.
+            // Room for a song, its title line and an artist, with the song
+            // at its top: the station line and the title stay where they
+            // are whatever comes next, an artist or none, the station's
+            // name until its song arrives, and the controls under the room
+            // keep their place. One title line: room for a second one left
+            // a gap over the controls for most songs.
             ZStack(alignment: .topLeading) {
-                stationAndSong(title: "\n", artist: " ", namesStation: true)
+                stationAndSong(title: " ", artist: " ")
                     .hidden()
                     .accessibilityHidden(true)
                 stationAndSong(
                     title: displaySongTitle,
-                    artist: station.songArtist,
-                    namesStation: hasSong
+                    artist: station.songArtist
                 )
                 // Added to the last block rather than laid over it while
                 // the two cross (see `compositingGroup` below): what both
@@ -580,22 +585,22 @@ struct NowPlayingView: View {
         .frame(maxWidth: 900, alignment: .leading)
     }
 
-    /// The station line over the song title (two lines at most) and its
-    /// artist.
+    /// The station line over the song title (one line, set smaller to fit)
+    /// and its artist.
     private func stationAndSong(
         title: String,
-        artist: String,
-        namesStation: Bool
+        artist: String
     ) -> some View {
         // The station line close over the title, one heading: 24 pt
         // apart, the two read as separate blocks.
         VStack(alignment: .leading, spacing: 12) {
-            stationLine(namesStation: namesStation)
+            stationLine
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(.system(size: 56, weight: .heavy))
                     .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 if !artist.isEmpty {
                     Text(artist)
                         .font(.system(size: 28))
@@ -711,20 +716,17 @@ struct NowPlayingView: View {
         }
     }
 
-    /// The station's name, listeners and rating. Without a song the title
-    /// under the line is the station's name, so the line leaves it out
-    /// rather than say it twice (`namesStation`); its height stays, so the
-    /// title does not move when a song arrives.
-    private func stationLine(namesStation: Bool) -> some View {
+    /// The station's name, listeners and rating, always in the same
+    /// place: without a song the title under it says the name again.
+    private var stationLine: some View {
         ZStack(alignment: .leading) {
             // The height of the listener count, the line's tallest text,
-            // also when the line holds nothing: a station without
-            // listeners or reviews shows none before its song.
+            // also on a station without listeners or reviews.
             Text(" ")
                 .font(.system(size: 21))
                 .hidden()
                 .accessibilityHidden(true)
-            stationLineItems(namesStation: namesStation)
+            stationLineItems
                 // One line at its natural width, far narrower than the
                 // column. Laid out in the song block's reserved space, the
                 // line could be offered a few points less and wrap the
@@ -736,14 +738,12 @@ struct NowPlayingView: View {
         }
     }
 
-    private func stationLineItems(namesStation: Bool) -> some View {
+    private var stationLineItems: some View {
         HStack(spacing: Theme.Spacing.md) {
-            if namesStation {
-                Text(station.title.uppercased())
-                    .font(.system(size: 20, weight: .bold))
-                    .tracking(2)
-                    .foregroundStyle(Theme.textSecondary)
-            }
+            Text(station.title.uppercased())
+                .font(.system(size: 20, weight: .bold))
+                .tracking(2)
+                .foregroundStyle(Theme.textSecondary)
             if let listeners = station.totalListeners, listeners > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: "headphones")
