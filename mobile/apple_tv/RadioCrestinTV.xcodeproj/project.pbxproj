@@ -92,6 +92,7 @@
 		BA987B093984195A617938F9 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E592E11076A5B16D4E76C5E /* TestSupport.swift */; };
 		BD1EC12F792E7D676F7C3DB3 /* NowPlayingSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFB54BE5EC2A846D3AB40422 /* NowPlayingSnapshotTests.swift */; };
 		C0F76C552C6BB0648070D3E7 /* NetworkPathWatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF66FEFB2092155C8A3FFCB /* NetworkPathWatcherTests.swift */; };
+		C5BBC98E5865C4733918C855 /* RecentSongsList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3144AF7A28BC24E9CFB93D93 /* RecentSongsList.swift */; };
 		CA8E8067B2FD384FBACDCDC1 /* HomeHeroStation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D936EB99E71C0FC491F38AB1 /* HomeHeroStation.swift */; };
 		CD31E5E9DE0C9D06EFF6C231 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE42B02A6F27AD11E369F759 /* Analytics.swift */; };
 		CD55B9EFAFC54CCE2849157F /* HlsHoldProxyExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54ED3FFB9CCECA89D9275263 /* HlsHoldProxyExchange.swift */; };
@@ -153,6 +154,7 @@
 		2B0936A6AE22F15E63C9A0D1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2B34184BDA723FD353CCD253 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		2EB3B73FCCB9195DEBF667DA /* PlaybackCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackCoordinator.swift; sourceTree = "<group>"; };
+		3144AF7A28BC24E9CFB93D93 /* RecentSongsList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentSongsList.swift; sourceTree = "<group>"; };
 		32858C06578DBB5EC712E2F3 /* ReviewService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewService.swift; sourceTree = "<group>"; };
 		349DC7ACCFD3F3E54F706FBB /* ReviewStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewStub.swift; sourceTree = "<group>"; };
 		361E525FBF619D04F14DCE8E /* StationMetadataMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationMetadataMergeTests.swift; sourceTree = "<group>"; };
@@ -435,6 +437,7 @@
 				6FD73BDF7730DFFDBA407CB7 /* PlaylistItemsList.swift */,
 				B3C89071A1406162E69A5794 /* QRCodeView.swift */,
 				91CB5D5C822ED753150F891A /* RatingStars.swift */,
+				3144AF7A28BC24E9CFB93D93 /* RecentSongsList.swift */,
 				BDBD9DAE58C471ED674C749B /* RomanianCount.swift */,
 				0054B91C15491A977EC8F554 /* RootView.swift */,
 				2B0936A6AE22F15E63C9A0D1 /* SettingsView.swift */,
@@ -597,6 +600,7 @@
 				19041A779B1D9300E486A247 /* QRCodeView.swift in Sources */,
 				5DBB1850674E6F2E53982783 /* RadioCrestinTVApp.swift in Sources */,
 				4BEC4D93814DC8F4CB9A71FC /* RatingStars.swift in Sources */,
+				C5BBC98E5865C4733918C855 /* RecentSongsList.swift in Sources */,
 				02321D27BAA99C442C4F6BB3 /* RetryBackoff.swift in Sources */,
 				5AF02E3D3074CFA1BF3258F5 /* ReviewService.swift in Sources */,
 				8250BF426C58595A216E8E30 /* RomanianCount.swift in Sources */,

@@ -28,6 +28,8 @@ struct NowPlayingView: View {
     let onNext: () -> Void
 
     @State private var isSharing = false
+    /// A song of "Melodii recente" whose YouTube search shows as a code.
+    @State private var songOnYouTube: SongEntry?
     @State private var youTubeStatus: YouTubeOpenStatus?
     /// Left or right in a playlist's list moved to another station; its
     /// list takes the focus (see `PlaylistItemsList.carriesFocus`).
@@ -105,6 +107,18 @@ struct NowPlayingView: View {
         }
         .onExitCommand {
             if isSharing { closeShareSheet() } else { onBack() }
+        }
+        .fullScreenCover(item: $songOnYouTube) { song in
+            if let url = YouTubeLink.search(title: song.title, artist: song.artist) {
+                ShareSheet(
+                    heading: "Caută pe YouTube",
+                    stationTitle: [song.title, song.artist]
+                        .filter { !$0.isEmpty }.joined(separator: " — "),
+                    url: url,
+                    onDismiss: { songOnYouTube = nil }
+                )
+                .presentationBackground(.clear)
+            }
         }
         // Live playlist sync lifecycle: poll every 5s while this screen
         // shows a playlist station and the scene is active; stop on
@@ -992,44 +1006,24 @@ struct NowPlayingView: View {
             artist: station.songArtist,
             in: songHistory.entries(for: station.slug)
         )
-        let hasEntries = !entries.isEmpty
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Melodii recente")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(Theme.textSecondary)
-                .opacity(hasEntries ? 1 : 0)
-                .accessibilityHidden(!hasEntries)
-            // Drawn again as the minutes pass, not only when a sync or a
-            // song changes the screen: the times ran up to a minute late.
-            TimelineView(.periodic(from: .now, by: Self.songAgeRefresh)) {
-                context in
+        return Group {
+            if !entries.isEmpty {
                 // The times count back from what the listener hears, where
                 // the title's clock puts the audio: in the 2 and 5 minute
-                // modes a song they have just reached aired minutes ago, and
-                // read "acum 2 min" against the wall clock, connecting and
-                // paused included.
-                let heardNow = heardClock.heardNow(at: context.date)
-                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    ForEach(0..<3, id: \.self) { idx in
-                        _SongHistoryRow(
-                            entry: entries.dropFirst(idx).first,
-                            heardNow: heardNow
-                        )
-                    }
-                }
+                // modes a song they have just reached aired minutes ago.
+                RecentSongsList(
+                    entries: entries,
+                    heardNow: heardClock.heardNow(at:),
+                    onOpen: { songOnYouTube = $0 }
+                )
+                .transition(.opacity)
             }
         }
-        // The header and the first rows appear together when the history
-        // loads (or leave when the next station has none), and each row
-        // fades to its new song as the title fades to the next; 250 ms is
-        // the app's content-change fade, so they ease in instead of
-        // popping.
-        .animation(.easeInOut(duration: 0.25), value: entries.map(\.id))
+        // The list appears when the history loads (or leaves when the next
+        // station has none), with the app's content-change fade.
+        .animation(.easeInOut(duration: 0.25), value: entries.isEmpty)
     }
 
-    /// How often "Melodii recente" works its times out again: at most this
-    /// late on the minute a time turns.
-    private static let songAgeRefresh: TimeInterval = 10
 }
 
 /// Where opening a clip in the YouTube app stands.
@@ -1066,73 +1060,6 @@ private struct PlayerBackdrop<Fallback: View>: View {
     }
 }
 
-/// Single row in the "Melodii recente" list. Renders an empty (but
-/// space-reserving) row when `entry` is nil so the layout is stable
-/// before the API call completes.
-private struct _SongHistoryRow: View {
-    let entry: SongEntry?
-    /// The broadcast moment the listener hears; the time counts back
-    /// from it.
-    let heardNow: Date
-
-    @Environment(\.displayScale) private var displayScale
-
-    private static let thumbnailSide: CGFloat = 48
-
-    // The title at tvOS's smallest text style (Caption 2, 23 pt), artist
-    // and time just under it in the secondary colour: at 18/16/14 pt and
-    // half white they were hard to read from the couch over a light
-    // station's backdrop.
-    var body: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            placeholderArt
-                .overlay {
-                    if let url = entry?.thumbnailUrl.flatMap(URL.init(string:)) {
-                        ArtworkImage(urls: [
-                            ArtworkURL.sized(
-                                url,
-                                pixels: Self.thumbnailSide * displayScale
-                            ),
-                        ])
-                    }
-                }
-                .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry?.title ?? " ")
-                    .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Text(entry?.artist ?? " ")
-                    .font(.system(size: 21))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Text(entry.map {
-                SongAge.phrase(startedAt: $0.timestamp, heardNow: heardNow)
-            } ?? " ")
-                .font(.system(size: 21))
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .opacity(entry == nil ? 0 : 1)
-        .frame(height: 54)
-        // One element per song for VoiceOver: title, artist and time.
-        .accessibilityElement(children: .combine)
-        .accessibilityHidden(entry == nil)
-    }
-
-    private var placeholderArt: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Theme.surfaceVariant)
-            Image(systemName: "music.note")
-                .foregroundStyle(Theme.textTertiary)
-                .font(.system(size: 20))
-        }
-    }
-}
 
 /// How long before the moment heard a song started, as "Melodii recente"
 /// says it: "acum", "acum 5 min", then hours and days spelled out as on

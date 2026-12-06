@@ -42,6 +42,15 @@ enum YouTubeLink {
 
     /// The video id of a `watch?v=`, `youtu.be/`, `/live/`, `/shorts/` or
     /// `/embed/` link.
+    /// YouTube's search for a song, "title artist": the phone that scans
+    /// it opens the YouTube app on the results.
+    static func search(title: String, artist: String) -> URL? {
+        var components = URLComponents(string: "https://www.youtube.com/results")
+        let query = [title, artist].filter { !$0.isEmpty }.joined(separator: " ")
+        components?.queryItems = [URLQueryItem(name: "search_query", value: query)]
+        return components?.url
+    }
+
     static func videoId(in link: String) -> String? {
         guard let components = URLComponents(string: link),
               let host = components.host?.lowercased()
