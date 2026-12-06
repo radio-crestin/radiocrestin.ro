@@ -264,6 +264,8 @@ final class AudioPlayer: ObservableObject {
 
     /// Periodic time observer feeding `vodPosition` for playlist VOD items.
     private var timeObserver: Any?
+    /// The subtitles of the video that plays.
+    let subtitles = SubtitleSelection()
     /// Where a seek that has not landed yet goes: the next press of the
     /// remote seeks on from there, so three quick presses jump 30 s, and
     /// the progress bar does not slide back to the old time meanwhile.
@@ -1008,6 +1010,7 @@ final class AudioPlayer: ObservableObject {
             attachDateRangeCollector(to: item)
         }
         player.replaceCurrentItem(with: item)
+        subtitles.attach(to: currentStation?.kind == .tv ? item : nil)
         player.play()
     }
 
@@ -1329,6 +1332,7 @@ final class AudioPlayer: ObservableObject {
         songBoundaries = SongBoundaries()
         player.pause()
         player.replaceCurrentItem(with: nil)
+        subtitles.attach(to: nil)
         currentStreamType = nil
     }
 
@@ -1379,6 +1383,7 @@ final class AudioPlayer: ObservableObject {
             self?.handlePlaylistItemEvent(event)
         }
         player.replaceCurrentItem(with: item)
+        subtitles.attach(to: playlistItem.isVideo ? item : nil)
         addTimeObserver()
     }
 

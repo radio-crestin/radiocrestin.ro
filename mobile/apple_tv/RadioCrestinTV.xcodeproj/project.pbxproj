@@ -13,6 +13,7 @@
 		0D4CE248A0B7C9C8928C0132 /* BackgroundAudioKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E42B586BC93A538ADA43E5D9 /* BackgroundAudioKeeper.swift */; };
 		1063214FE9C8CF6CCBA756EA /* VideoSurfaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897F5FA3EAF65D4BBACA9ED7 /* VideoSurfaceView.swift */; };
 		19041A779B1D9300E486A247 /* QRCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C89071A1406162E69A5794 /* QRCodeView.swift */; };
+		1DE06A27320B76697598093F /* SubtitleSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29933BAD2EA0AD3628A71DA9 /* SubtitleSelection.swift */; };
 		2669BAEC2E4B700D751F1EB0 /* AppStateListOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62AE67F18D59AF993C523EA /* AppStateListOrderTests.swift */; };
 		26EB9DB4A133F5693FE7B8DC /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4804A680D602D313E3B83192 /* NowPlayingView.swift */; };
 		28F08BE14BE7E3DED3C5D58F /* YouTubeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB05C110B86F363913466385 /* YouTubeLink.swift */; };
@@ -147,6 +148,7 @@
 		269B67C8908EFAF83BE1CE01 /* SongHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongHistory.swift; sourceTree = "<group>"; };
 		284C31FD5B5263AFB0279E5B /* NetworkPathWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPathWatcher.swift; sourceTree = "<group>"; };
 		285FE865EC46EDDBAB99DD57 /* SolarClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolarClock.swift; sourceTree = "<group>"; };
+		29933BAD2EA0AD3628A71DA9 /* SubtitleSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleSelection.swift; sourceTree = "<group>"; };
 		2AD560E7E6D6C8284CA44870 /* HlsHoldProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxy.swift; sourceTree = "<group>"; };
 		2B0936A6AE22F15E63C9A0D1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2B34184BDA723FD353CCD253 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -396,6 +398,7 @@
 				DDBAAA8BEE84E88356E3158D /* RetryBackoff.swift */,
 				17B5DD9DF9F37606DF599A0E /* SeekMode.swift */,
 				FABA4381FBAB58F3B5750577 /* SongBoundaries.swift */,
+				29933BAD2EA0AD3628A71DA9 /* SubtitleSelection.swift */,
 				B7D2FE3BD65D86A23A1AD869 /* SystemPlaybackEvents.swift */,
 			);
 			path = Audio;
@@ -615,6 +618,7 @@
 				7F081E2384A840C5D0160341 /* StationRepository.swift in Sources */,
 				2E59F4869F9444F11C070128 /* StationShelfRow.swift in Sources */,
 				2EA9FA0983EF4A5BB5818E37 /* StationSort.swift in Sources */,
+				1DE06A27320B76697598093F /* SubtitleSelection.swift in Sources */,
 				7D5FF1826882D1980D7792C7 /* SystemPlaybackEvents.swift in Sources */,
 				77FFD0188532CF4A9FDFC780 /* Theme.swift in Sources */,
 				1063214FE9C8CF6CCBA756EA /* VideoSurfaceView.swift in Sources */,

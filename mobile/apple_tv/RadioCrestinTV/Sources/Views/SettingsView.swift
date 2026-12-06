@@ -240,7 +240,7 @@ struct SettingsView: View {
 /// One setting's choices, on their own: its name, what it does, and a row
 /// per choice, the chosen one checked. A press chooses and closes; Back
 /// closes without a change.
-private struct ChoiceSheet<Value: Hashable>: View {
+struct ChoiceSheet<Value: Hashable>: View {
     struct Choice: Identifiable {
         let value: Value
         let label: String
@@ -264,18 +264,24 @@ private struct ChoiceSheet<Value: Hashable>: View {
                 .font(.system(size: 24))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: Theme.Spacing.sm) {
-                ForEach(choices) { choice in
-                    Button {
-                        selection = choice.value
-                        onClose()
-                    } label: {
-                        row(choice)
+            // Scrolls when there are many (a video's subtitle languages).
+            ScrollView {
+                VStack(spacing: Theme.Spacing.sm) {
+                    ForEach(choices) { choice in
+                        Button {
+                            selection = choice.value
+                            onClose()
+                        } label: {
+                            row(choice)
+                        }
+                        .focused($focused, equals: choice.id)
                     }
-                    .focused($focused, equals: choice.id)
                 }
+                .padding(Theme.Spacing.md)
             }
-            .padding(.top, Theme.Spacing.sm)
+            .scrollClipDisabled()
+            .frame(maxHeight: 620)
+            .fixedSize(horizontal: false, vertical: choices.count <= 6)
         }
         .frame(width: 900, alignment: .leading)
         .padding(Theme.Spacing.xxl)
