@@ -155,6 +155,10 @@ struct HomeView: View {
     /// Moves focus to one card, e.g. the card Now Playing was opened from
     /// once it closes.
     let focusRequest: CardFocusRequest?
+    /// Changed when the screensaver ends with nothing playing: the card
+    /// that held focus before takes it back. Left to itself, the focus
+    /// went to the card nearest the middle of the screen.
+    var refocus: UUID? = nil
 
     /// A card was pressed, or one of the hero's buttons.
     let onCommand: (HomeCommand) -> Void
@@ -210,6 +214,7 @@ struct HomeView: View {
         .onChange(of: focusRequest) { _, request in
             cardFocus = request
         }
+        .onChange(of: refocus) { _, _ in focusLastCard() }
     }
 
     // MARK: - The page
@@ -282,6 +287,17 @@ struct HomeView: View {
               let station = target.stations.first
         else { return }
         cardFocus = CardFocusRequest(shelf: target.id, stationId: station.id)
+    }
+
+    /// Back to the card that held focus last, once the screensaver's own
+    /// focus target has gone.
+    private func focusLastCard() {
+        guard focus.isOnCard, let shelf = focus.lastShelf else { return }
+        let target = appState.homeShelves.first { $0.id == shelf }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            focusCard(in: target)
+        }
     }
 
     /// Gives focus to a card of `shelf`: the one that held it last there,
@@ -428,6 +444,8 @@ final class HomeFocus: ObservableObject {
     /// The card that held focus last in each row: where focus goes back
     /// to in that row.
     private(set) var lastCard: [StationShelf.ID: Int] = [:]
+    /// The row of the card that held focus last.
+    private(set) var lastShelf: StationShelf.ID?
 
     /// False while Settings or one of the hero's buttons holds focus.
     private(set) var isOnCard = true
@@ -435,6 +453,7 @@ final class HomeFocus: ObservableObject {
     func cardTookFocus(stationId: Int, in shelf: StationShelf.ID) {
         isOnCard = true
         lastCard[shelf] = stationId
+        lastShelf = shelf
         // Published once: a move from card to card redraws nothing.
         if !hasReachedCard {
             hasReachedCard = true

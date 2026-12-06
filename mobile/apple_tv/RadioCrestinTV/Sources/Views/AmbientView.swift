@@ -5,7 +5,9 @@ import SwiftUI
 /// bottom left one. The player shows it after its idle delay, the home
 /// screen as its screensaver; any press brings the screen back.
 struct AmbientView: View {
-    let station: Station
+    /// What plays; none on the home screen's screensaver while nothing
+    /// plays, which then shows the picture and the clock alone.
+    let station: Station?
     @ObservedObject var player: AudioPlayer
     @ObservedObject var gallery: BackgroundGallery
 
@@ -21,7 +23,9 @@ struct AmbientView: View {
                 }
                 Spacer()
                 HStack(alignment: .bottom) {
-                    AmbientNowPlaying(station: station, player: player)
+                    if let station {
+                        AmbientNowPlaying(station: station, player: player)
+                    }
                     Spacer(minLength: Theme.Spacing.xxl)
                     PictureCredit(picture: gallery.current)
                 }
@@ -30,9 +34,6 @@ struct AmbientView: View {
             .padding(.vertical, 60)
         }
         .ignoresSafeArea()
-        // The app's own screensaver: the system's would cover it.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .accessibilityElement(children: .contain)
     }
 
@@ -56,7 +57,7 @@ struct AmbientView: View {
 /// blurred artwork until the list of pictures loads.
 struct BackgroundPicture: View {
     @ObservedObject var gallery: BackgroundGallery
-    let fallback: Station
+    let fallback: Station?
 
     @Environment(\.displayScale) private var displayScale
 
@@ -68,12 +69,17 @@ struct BackgroundPicture: View {
         if let picture = gallery.current,
            let url = BackgroundGallery.url(of: picture, pixels: Self.pixels) {
             ArtworkImage(urls: [url], fade: .easeInOut(duration: 1.6))
-        } else {
+        } else if let fallback {
             ArtworkImage(urls: StationArtwork.urls(
                 for: fallback, width: 460, scale: displayScale
             ))
             .blur(radius: 60, opaque: true)
             .overlay(Color.black.opacity(0.5))
+        } else {
+            LinearGradient(
+                colors: [Theme.primary.opacity(0.35), Theme.background],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
         }
     }
 }
