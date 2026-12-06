@@ -33,7 +33,6 @@ import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/song_actions_button.dart';
 import '../widgets/song_search_tip.dart';
 import '../widgets/video_overlay_controls.dart';
-import '../widgets/video_toolbar.dart';
 
 /// Responsive sizing for the full-screen player, derived from the screen size.
 @immutable
@@ -411,11 +410,6 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       textScale: MediaQuery.textScalerOf(context).scale(1.0),
     );
 
-    // Under the wider video, the song info spans the side margins instead.
-    final infoWidth = _isVideoMode
-        ? math.max(screen.width - 2 * _artworkSideMargin, 0.0)
-        : layout.infoWidth;
-
     return _PlayerPanel(
       bottomInset: widget.bottomInset,
       child: Column(
@@ -423,14 +417,11 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           _buildDragHandle(context),
           const SizedBox(height: 6.0),
           _buildHeader(context),
-          // Video mode pulls the media high on the screen ("video dominates
-          // the top"); the audio layout lets the artwork breathe.
-          _isVideoMode ? const SizedBox(height: 12) : const Spacer(flex: 2),
-          // Artwork — crossfades between the station thumbnail and the live
-          // video surface (TV stations) when video mode engages.
-          _buildArtwork(context, layout.thumbSize),
+          const Spacer(flex: 2),
+          _buildMediaSlot(context,
+              thumbSize: layout.thumbSize, width: screen.width),
           const Spacer(flex: 3),
-          SizedBox(width: infoWidth, child: _buildSongInfo(context)),
+          SizedBox(width: layout.infoWidth, child: _buildSongInfo(context)),
           const Spacer(flex: 4),
           _buildTransportControls(
             context,
@@ -510,7 +501,9 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         SizedBox(
           width: slotW,
           height: slotH,
-          child: Center(child: _buildArtwork(context, slotW)),
+          child: Center(
+            child: _buildArtwork(context, slotW, videoWidth: slotW),
+          ),
         ),
         const SizedBox(width: _landscapeMediaGap),
         Expanded(
@@ -584,8 +577,8 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   /// Size of the landscape left media slot as `(width, height)`.
   ///
   /// Audio artwork is square and fills the available height, capped so the
-  /// info column keeps room. Video is 16:9, with its toolbar under it, and
-  /// capped so the column keeps at least ~45% of the width. Every `clamp`
+  /// info column keeps room. Video is 16:9, its controls over it, and capped
+  /// so the column keeps at least ~45% of the width. Every `clamp`
   /// upper bound is floored at its lower bound so the math is well-formed
   /// even mid-drag / split-screen (see the
   /// crash guard on [computePlayerLayout]).
@@ -599,14 +592,13 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       // info column always keeps >=45%.
       final maxVideoWidth =
           (maxWidth * 0.55).clamp(140.0, double.infinity).toDouble();
-      var videoH =
-          (maxHeight - _videoToolbarHeight).clamp(120.0, 360.0).toDouble();
+      var videoH = maxHeight.clamp(120.0, 360.0).toDouble();
       var videoW = videoH * 16.0 / 9.0;
       if (videoW > maxVideoWidth) {
         videoW = maxVideoWidth;
         videoH = videoW * 9.0 / 16.0;
       }
-      return (videoW, videoH + _videoToolbarHeight);
+      return (videoW, videoH);
     }
 
     // Square artwork a little shorter than the row, so it doesn't crowd the
@@ -995,48 +987,61 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     );
   }
 
-  /// Height of the [VideoToolbar] under the video.
-  static const double _videoToolbarHeight = 48.0;
+  /// Gap between the screen edges and the video: almost the whole width,
+  /// as in the YouTube app.
+  static const double _videoSideMargin = 8.0;
 
-  /// Crossfades between the square station thumbnail and a 16:9 live video
-  /// surface (for TV stations in video mode).
-  Widget _buildArtwork(BuildContext context, double thumbSize) {
+  /// The artwork, or in video mode the video, in a slot of the artwork's
+  /// height, so the title and the controls under it stay in place between a
+  /// radio and a video. The 16:9 video spans the [width] but its margins,
+  /// and is centered in the slot (narrower when the slot is too short).
+  Widget _buildMediaSlot(
+    BuildContext context, {
+    required double thumbSize,
+    required double width,
+  }) {
+    final videoWidth = math.max(
+      math.min(width - 2 * _videoSideMargin, thumbSize * 16 / 9),
+      0.0,
+    );
+    return SizedBox(
+      width: width,
+      height: thumbSize,
+      child: Center(
+        child: _buildArtwork(context, thumbSize, videoWidth: videoWidth),
+      ),
+    );
+  }
+
+  /// Crossfades between the square station thumbnail of [thumbSize] and,
+  /// in video mode, the 16:9 video, [videoWidth] wide.
+  Widget _buildArtwork(
+    BuildContext context,
+    double thumbSize, {
+    required double videoWidth,
+  }) {
     if (_isVideoMode) {
-      // Big, edge-to-edge (minus a ~12px margin) 16:9 video showing the
-      // picture only; the station, song and controls stay around it as for
-      // a radio, with the quality and fullscreen buttons right under it.
+      // The picture with its controls over it, as in the YouTube app; the
+      // station, song and transport stay around it as for a radio.
       final isLive = currentStation?.isTv ?? false;
-      final videoService = widget.audioHandler.videoService;
       return AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         transitionBuilder: (child, animation) =>
             FadeTransition(opacity: animation, child: child),
-        child: Padding(
+        child: SizedBox(
           key: const ValueKey('player-video-surface'),
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: VideoPlayerStage(
-                  videoService: videoService,
-                  fullscreen: _videoFullscreen,
-                  title: currentStation?.displayTitle ?? '',
-                  isLive: isLive,
-                  onPlay: widget.audioHandler.play,
-                  onPause: widget.audioHandler.pause,
-                  onSeek: isLive ? null : widget.audioHandler.seek,
-                ),
-              ),
-              SizedBox(
-                height: _videoToolbarHeight,
-                child: VideoToolbar(
-                  videoService: videoService,
-                  fullscreen: _videoFullscreen,
-                ),
-              ),
-            ],
+          width: videoWidth,
+          height: videoWidth * 9 / 16,
+          child: VideoPlayerStage(
+            videoService: widget.audioHandler.videoService,
+            fullscreen: _videoFullscreen,
+            title: currentStation?.displayTitle ?? '',
+            isLive: isLive,
+            onPlay: widget.audioHandler.play,
+            onPause: widget.audioHandler.pause,
+            onSeek: isLive ? null : widget.audioHandler.seek,
+            borderRadius:
+                const BorderRadius.all(Radius.circular(AppRadius.artwork)),
           ),
         ),
       );

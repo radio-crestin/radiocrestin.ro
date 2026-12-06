@@ -14,7 +14,6 @@ import 'animated_play_button.dart';
 import 'bottom_toast.dart';
 import 'player_video_surface.dart';
 import 'video_overlay_controls.dart';
-import 'video_toolbar.dart';
 import 'youtube_iframe_player.dart';
 
 /// Formats a duration as `m:ss` (or `h:mm:ss` past an hour) for the VOD
@@ -88,9 +87,6 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
       !_isYoutubeContent &&
       (_currentItem?.type == PlaylistItemType.audio ||
           _currentItem?.type == PlaylistItemType.video);
-
-  /// The quality and fullscreen buttons, under a media_kit video only.
-  bool get _showVideoToolbar => _isVideoContent && !_isYoutubeContent;
 
   @override
   void initState() {
@@ -168,9 +164,10 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Edge-to-edge (minus a ~12px margin) 16:9 media area.
+        // Edge-to-edge (minus an 8px margin) 16:9 media area; a video's
+        // controls sit over it.
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
+          padding: const EdgeInsets.symmetric(horizontal: 8.0),
           child: _MediaSurface(
             audioHandler: widget.audioHandler,
             controller: _controller,
@@ -183,19 +180,7 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
             videoFullscreen: _videoFullscreen,
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          child: _showVideoToolbar
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: VideoToolbar(
-                    videoService: widget.audioHandler.videoService,
-                    fullscreen: _videoFullscreen,
-                  ),
-                )
-              : const SizedBox(width: double.infinity, height: 14),
-        ),
+        const SizedBox(height: 14),
         // Current item title. The old "n / total" counter row was removed to
         // give the track list more vertical room; the highlighted current row
         // in the list below already conveys position.

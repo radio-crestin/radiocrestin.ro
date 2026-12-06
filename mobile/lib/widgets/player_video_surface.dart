@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_airplay/flutter_airplay.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:radio_crestin/theme.dart';
 
@@ -161,10 +162,18 @@ class PlayerVideoSurface extends StatelessWidget {
                 if (controller == null) {
                   return const _SurfaceSpinner();
                 }
+                final overlay = controls ?? NoVideoControls;
                 return Video(
                   key: videoKey,
                   controller: controller,
-                  controls: controls ?? NoVideoControls,
+                  // Under the controls, which keep working on AirPlay.
+                  controls: (state) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _AirPlayPlaceholder(videoService: videoService),
+                      overlay(state),
+                    ],
+                  ),
                   fit: fit,
                   fill: Colors.black,
                   onEnterFullscreen: enterVideoFullscreenChrome,
@@ -189,6 +198,64 @@ class PlayerVideoSurface extends StatelessWidget {
                 left: 8,
                 child: LivePill(),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the phone shows while the video plays on an Apple TV over AirPlay:
+/// the AirPlay sign and the device's name, on black.
+class _AirPlayPlaceholder extends StatelessWidget {
+  const _AirPlayPlaceholder({required this.videoService});
+
+  final VideoPlaybackService videoService;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<bool>(
+      stream: videoService.onAirPlayStream,
+      initialData: videoService.isOnAirPlay,
+      builder: (context, snapshot) {
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: snapshot.data == true
+              ? const _AirPlayNotice(key: ValueKey('airplay'))
+              : const SizedBox.shrink(key: ValueKey('phone')),
+        );
+      },
+    );
+  }
+}
+
+class _AirPlayNotice extends StatelessWidget {
+  const _AirPlayNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final route = AirPlayRouteState.instance;
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.airplay_rounded, color: Colors.white70, size: 40),
+            const SizedBox(height: 10),
+            StreamBuilder<String?>(
+              stream: route.routeNameStream,
+              initialData: route.routeName,
+              builder: (context, snapshot) => Text(
+                'Se redă pe ${snapshot.data ?? 'Apple TV'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ],
         ),
       ),

@@ -3130,7 +3130,9 @@ class AppAudioHandler extends BaseAudioHandler {
       // background handoff does.
       final backgrounded = _lifecycleState == AppLifecycleState.paused ||
           _lifecycleState == AppLifecycleState.hidden;
-      if (backgrounded && !_playlistMode) return _handoffTvVideoToAudio();
+      if (backgrounded && !_playlistMode && !videoService.isOnAirPlay) {
+        return _handoffTvVideoToAudio();
+      }
       _trace('play: resuming video mode');
       _disconnectTimer?.cancel();
       stationDataService.resumePolling();
@@ -5472,7 +5474,10 @@ class AppAudioHandler extends BaseAudioHandler {
     if (backgrounded) {
       // A paused TV channel stays paused in video mode: the handoff would
       // start its audio in the background. play() hands off later instead.
-      if (_videoMode && _hasBeenPlayed) unawaited(_handoffTvVideoToAudio());
+      // On an Apple TV over AirPlay the video keeps playing there.
+      if (_videoMode && _hasBeenPlayed && !videoService.isOnAirPlay) {
+        unawaited(_handoffTvVideoToAudio());
+      }
     } else if (state == AppLifecycleState.resumed) {
       final station = currentStation.valueOrNull;
       if (!_videoMode &&

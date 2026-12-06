@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_airplay/flutter_airplay.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:rxdart/rxdart.dart';
@@ -20,6 +22,12 @@ import 'package:rxdart/rxdart.dart';
 /// This service is deliberately unaware of `MediaItem`/`playbackState`: it only
 /// plays pixels and audio and exposes playback streams. [AppAudioHandler] is
 /// responsible for mapping these events onto the notification/lock-screen.
+///
+/// On iPhone, while the audio goes to an AirPlay device (an Apple TV), the
+/// video plays there instead, picture and sound, through iOS's AVPlayer
+/// ([AirPlayVideoOutput]): libmpv draws into a Flutter texture, which
+/// AirPlay can't carry, so only its sound would reach the TV. libmpv stops
+/// meanwhile, and the streams and controls follow the AirPlay player.
 class VideoPlaybackService {
   VideoPlaybackService();
 
@@ -60,6 +68,13 @@ class VideoPlaybackService {
   /// picker's checkmark.
   final BehaviorSubject<VideoTrack> _selectedVideoTrack =
       BehaviorSubject<VideoTrack>.seeded(const VideoTrack('auto', null, null));
+
+  /// The media last opened, to move it to AirPlay and back.
+  String? _url;
+  bool _live = false;
+
+  /// True while the video plays on an AirPlay device ([AirPlayVideoOutput]).
+  final BehaviorSubject<bool> _onAirPlay = BehaviorSubject<bool>.seeded(false);
 
   /// Demuxer cache size (bytes). 64 MB — double media_kit's 32 MB default so a
   /// live TV stream keeps several seconds of video buffered against jitter.
@@ -103,6 +118,11 @@ class VideoPlaybackService {
 
   /// Whether the current media has rendered a first video frame yet.
   bool get hasRenderedFrame => _hasFrame.value;
+
+  /// True while the video plays on an AirPlay device (an Apple TV) rather
+  /// than on the phone.
+  Stream<bool> get onAirPlayStream => _onAirPlay.stream;
+  bool get isOnAirPlay => _onAirPlay.value;
 
   /// Available video tracks (HLS variants) for the current media.
   Stream<List<VideoTrack>> get videoTracksStream => _videoTracks.stream;
@@ -159,11 +179,12 @@ class VideoPlaybackService {
     final controller = VideoController(player);
     _controller = controller;
 
-    _subs.add(player.stream.position.listen(_position.add));
-    _subs.add(player.stream.duration.listen(_duration.add));
-    _subs.add(player.stream.buffering.listen(_buffering.add));
-    _subs.add(player.stream.playing.listen(_playing.add));
-    _subs.add(player.stream.completed.listen(_completed.add));
+    // On AirPlay these come from the AirPlay player (_onAirPlayState).
+    _subs.add(player.stream.position.listen(_fromPhone(_position)));
+    _subs.add(player.stream.duration.listen(_fromPhone(_duration)));
+    _subs.add(player.stream.buffering.listen(_fromPhone(_buffering)));
+    _subs.add(player.stream.playing.listen(_fromPhone(_playing)));
+    _subs.add(player.stream.completed.listen(_fromPhone(_completed)));
     _subs.add(player.stream.error.listen((e) {
       debugPrint('VideoPlaybackService: player error: $e');
       _error.add(e);
@@ -185,8 +206,90 @@ class VideoPlaybackService {
     _subs.add(player.stream.tracks.listen((t) => _onVideoTracks(t.video)));
     _subs.add(
         player.stream.track.listen((t) => _selectedVideoTrack.add(t.video)));
+    _watchAirPlay();
 
     return controller;
+  }
+
+  /// Passes libmpv's events on to [subject] while the phone plays.
+  void Function(T) _fromPhone<T>(BehaviorSubject<T> subject) =>
+      (value) {
+        if (!_onAirPlay.value) subject.add(value);
+      };
+
+  // ── AirPlay ─────────────────────────────────────────────────────────────
+
+  /// Whether the audio goes to an AirPlay device now.
+  bool get _airPlayRouteActive {
+    if (!Platform.isIOS) return false;
+    try {
+      return AirPlayRouteState.instance.isActive;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Moves the video to the AirPlay device when the listener picks one, and
+  /// back to the phone when they leave it.
+  void _watchAirPlay() {
+    if (!Platform.isIOS) return;
+    try {
+      _subs.add(AirPlayRouteState.instance.isActiveStream.listen((active) {
+        if (active && !_onAirPlay.value && _url != null) {
+          unawaited(_moveToAirPlay());
+        } else if (!active && _onAirPlay.value) {
+          unawaited(_moveToPhone());
+        }
+      }));
+      _subs.add(AirPlayVideoOutput.instance.states.listen(_onAirPlayState));
+    } catch (e) {
+      debugPrint('VideoPlaybackService: AirPlay unavailable: $e');
+    }
+  }
+
+  Future<void> _moveToAirPlay() async {
+    final player = _player;
+    final url = _url;
+    if (player == null || url == null) return;
+    final play = player.state.playing;
+    final position = _live ? Duration.zero : player.state.position;
+    debugPrint('VideoPlaybackService: to AirPlay at $position');
+    await _startOnAirPlay(url, position: position, play: play);
+    // The phone draws nothing meanwhile: no decoding, no download.
+    await player.stop();
+  }
+
+  Future<void> _startOnAirPlay(
+    String url, {
+    required Duration position,
+    required bool play,
+  }) async {
+    _onAirPlay.add(true);
+    // The TV shows the picture: the video-to-audio fallback must not fire.
+    _hasFrame.add(true);
+    _playing.add(play);
+    await AirPlayVideoOutput.instance.start(url, position: position, play: play);
+  }
+
+  Future<void> _moveToPhone() async {
+    final url = _url;
+    final play = _playing.value;
+    final position = await AirPlayVideoOutput.instance.stop();
+    _onAirPlay.add(false);
+    debugPrint('VideoPlaybackService: back to the phone at $position');
+    if (url == null) return;
+    // A live stream starts again at its live edge.
+    await _openOnPhone(url,
+        live: _live, autoPlay: play, startPosition: _live ? null : position);
+  }
+
+  void _onAirPlayState(AirPlayVideoState state) {
+    if (!_onAirPlay.value) return;
+    if (_playing.value != state.playing) _playing.add(state.playing);
+    if (_buffering.value != state.buffering) _buffering.add(state.buffering);
+    if (_duration.value != state.duration) _duration.add(state.duration);
+    _position.add(state.position);
+    if (state.completed && !_completed.value) _completed.add(true);
   }
 
   /// Keeps the current media's variants: while it switches to a chosen
@@ -268,6 +371,33 @@ class VideoPlaybackService {
     Duration? startPosition,
   }) async {
     await ensureInitialized();
+    _url = url;
+    _live = live;
+    if (_airPlayRouteActive) {
+      _completed.add(false);
+      _videoTracks.add(const []);
+      _selectedVideoTrack.add(VideoTrack.auto());
+      await _player?.stop();
+      await _startOnAirPlay(url,
+          position: live ? Duration.zero : startPosition ?? Duration.zero,
+          play: autoPlay);
+      return;
+    }
+    if (_onAirPlay.value) {
+      _onAirPlay.add(false);
+      await AirPlayVideoOutput.instance.stop();
+    }
+    await _openOnPhone(url,
+        live: live, autoPlay: autoPlay, startPosition: startPosition);
+  }
+
+  /// Opens [url] in libmpv, on the phone.
+  Future<void> _openOnPhone(
+    String url, {
+    required bool live,
+    required bool autoPlay,
+    Duration? startPosition,
+  }) async {
     final player = _player!;
     _completed.add(false);
     // Reset first-frame tracking for the new media so the watchdog re-arms.
@@ -289,18 +419,30 @@ class VideoPlaybackService {
     }
   }
 
-  Future<void> play() async => _player?.play();
+  Future<void> play() async => _onAirPlay.value
+      ? AirPlayVideoOutput.instance.play()
+      : _player?.play();
 
-  Future<void> pause() async => _player?.pause();
+  Future<void> pause() async => _onAirPlay.value
+      ? AirPlayVideoOutput.instance.pause()
+      : _player?.pause();
 
   /// Stops playback and clears the current media, but keeps the player and
   /// video texture alive for a fast subsequent [open].
   Future<void> stop() async {
     _completed.add(false);
+    _url = null;
+    if (_onAirPlay.value) {
+      _onAirPlay.add(false);
+      _playing.add(false);
+      await AirPlayVideoOutput.instance.stop();
+    }
     await _player?.stop();
   }
 
-  Future<void> seek(Duration position) async => _player?.seek(position);
+  Future<void> seek(Duration position) async => _onAirPlay.value
+      ? AirPlayVideoOutput.instance.seek(position)
+      : _player?.seek(position);
 
   /// Sets volume in the 0..1 range (media_kit uses 0..100 internally).
   Future<void> setVolume(double volume) async {
@@ -331,5 +473,6 @@ class VideoPlaybackService {
     await _hasFrame.close();
     await _videoTracks.close();
     await _selectedVideoTrack.close();
+    await _onAirPlay.close();
   }
 }
