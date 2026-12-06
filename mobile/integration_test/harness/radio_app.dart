@@ -6,6 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
@@ -18,6 +19,9 @@ import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
+import 'package:radio_crestin/tv/home/tv_main_screen.dart';
+import 'package:radio_crestin/tv/home/tv_station_tile.dart';
+import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_radio_server.dart';
@@ -141,10 +145,97 @@ class RadioApp {
   }
 
   Future<void> _waitForStationList() => waitFor(
-        () => find.byKey(_rowKey(Stations.alpha)).evaluate().isNotEmpty,
+        () => TvPlatform.isAndroidTV
+            ? _tvShowsStations
+            : find.byKey(_rowKey(Stations.alpha)).evaluate().isNotEmpty,
         reason: 'the station list to show',
         timeout: const Duration(seconds: 30),
       );
+
+  /// Android TV: its one screen, with the server's stations in its rows.
+  bool get _tvShowsStations =>
+      find.byType(TvMainScreen).evaluate().isNotEmpty &&
+      find
+          .byWidgetPredicate((widget) =>
+              widget is TvStationTile &&
+              widget.station.slug == Stations.alpha.slug)
+          .evaluate()
+          .isNotEmpty;
+
+  // ── Android TV: the remote ────────────────────────────────────────────
+
+  /// Presses [key] on the remote, as a short press: down, then up.
+  Future<void> pressRemote(LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key, platform: 'android');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// Holds [key] for [duration], with Android's key repeats while it is
+  /// down, then lets it go.
+  Future<void> holdRemote(LogicalKeyboardKey key, Duration duration) async {
+    await tester.sendKeyDownEvent(key, platform: 'android');
+    final end = DateTime.now().add(duration);
+    while (DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.sendKeyRepeatEvent(key, platform: 'android');
+    }
+    await tester.sendKeyUpEvent(key, platform: 'android');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// The widget of type [T] around the control in focus, if any.
+  T? focusedIn<T extends Widget>() =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<T>();
+
+  /// Presses [key] until [condition] holds, as a listener moves the focus
+  /// until it reaches what they look for.
+  Future<void> pressRemoteUntil(
+    LogicalKeyboardKey key,
+    bool Function() condition, {
+    required String reason,
+    int presses = 20,
+  }) async {
+    for (var n = 0; n < presses && !condition(); n++) {
+      await pressRemote(key);
+    }
+    if (!condition()) fail('$reason after $presses presses; ${describe()}');
+  }
+
+  /// The station card in focus on Android TV, if any.
+  String? get focusedCardSlug => focusedIn<TvStationTile>()?.station.slug;
+
+  /// Moves along a row with [arrow] until its end, or [station]'s card.
+  Future<void> _moveToRowEnd(
+      LogicalKeyboardKey arrow, FakeStation station) async {
+    String? before;
+    while (focusedCardSlug != station.slug && focusedCardSlug != before) {
+      before = focusedCardSlug;
+      await pressRemote(arrow);
+    }
+  }
+
+  /// Android TV: brings the focus down to the rows, onto [station]'s card,
+  /// and presses it, as the listener does with the remote.
+  Future<DateTime> pressCard(FakeStation station) async {
+    await pressRemoteUntil(
+        LogicalKeyboardKey.arrowDown, () => focusedCardSlug != null,
+        reason: 'the focus to reach the rows', presses: 3);
+    // Each row from its start to its end, then down to the next one.
+    for (var row = 0; row < 12 && focusedCardSlug != station.slug; row++) {
+      await _moveToRowEnd(LogicalKeyboardKey.arrowLeft, station);
+      await _moveToRowEnd(LogicalKeyboardKey.arrowRight, station);
+      if (focusedCardSlug != station.slug) {
+        await pressRemote(LogicalKeyboardKey.arrowDown);
+      }
+    }
+    if (focusedCardSlug != station.slug) {
+      fail("the focus didn't reach ${station.title}'s card; ${describe()}");
+    }
+    final pressedAt = DateTime.now();
+    await pressRemote(LogicalKeyboardKey.select);
+    return pressedAt;
+  }
 
   Future<void> _launch(Future<void> Function()? beforeLaunch) async {
     await _wipeAppData();

@@ -7,6 +7,8 @@ class FakeStation {
     this.hasHls = true,
     this.hasMp3 = true,
     this.youtubePlaylistId,
+    this.hasAudioItem = false,
+    this.songHasLyrics = false,
   });
 
   final int id;
@@ -22,8 +24,16 @@ class FakeStation {
   /// Set for a playlist station: its one item, a whole YouTube playlist.
   final String? youtubePlaylistId;
 
-  bool get isPlaylist => youtubePlaylistId != null;
+  /// Set for a playlist station whose one item is an audio clip of
+  /// [StationCatalog.audioItemLength]: a finite HLS stream it can seek in.
+  final bool hasAudioItem;
 
+  /// Whether its song has lyrics ([StationCatalog.lyricsResponse]).
+  final bool songHasLyrics;
+
+  bool get isPlaylist => youtubePlaylistId != null || hasAudioItem;
+
+  int get songId => id * 100;
   String get songTitle => 'Song of $title';
   String get songArtist => 'Artist of $title';
 }
@@ -34,8 +44,10 @@ class FakeStation {
 /// The tests play the first four. The rest fill the list to the size the
 /// app trusts: it rejects a catalog of fewer than 10 stations as broken.
 abstract final class Stations {
-  static const alpha = FakeStation(id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha');
-  static const beta = FakeStation(id: 9002, slug: 'e2e-beta', title: 'E2E Beta');
+  static const alpha =
+      FakeStation(id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha');
+  static const beta = FakeStation(
+      id: 9002, slug: 'e2e-beta', title: 'E2E Beta', songHasLyrics: true);
   static const gamma = FakeStation(
       id: 9003, slug: 'e2e-gamma', title: 'E2E Gamma', hasHls: false);
   static const delta = FakeStation(id: 9004, slug: 'e2e-delta', title: 'E2E Delta');
@@ -51,6 +63,17 @@ abstract final class Stations {
     youtubePlaylistId: 'PLNc6Yf0WBybl9EfntZafveKMipp8aPq9Y',
   );
 
+  /// A playlist station whose one item is an audio clip, as a sermon or an
+  /// album track: its progress bar can be scrubbed.
+  static const audioPlaylist = FakeStation(
+    id: 9014,
+    slug: 'e2e-audio-playlist',
+    title: 'E2E Audio Playlist',
+    hasHls: false,
+    hasMp3: false,
+    hasAudioItem: true,
+  );
+
   static final all = [
     alpha,
     beta,
@@ -59,6 +82,7 @@ abstract final class Stations {
     for (var n = 5; n <= 12; n++)
       FakeStation(id: 9000 + n, slug: 'e2e-filler-$n', title: 'E2E Filler $n'),
     youtubePlaylist,
+    audioPlaylist,
   ];
 
   static FakeStation bySlug(String slug) =>
@@ -76,6 +100,14 @@ class StationCatalog {
 
   String hlsUrl(FakeStation station) =>
       '$baseUrl/hls/${station.slug}/index.m3u8';
+
+  /// A playlist's audio clip: a finite HLS stream of the station's
+  /// segments ([LiveHlsStream.vodPlaylist]).
+  String audioItemUrl(FakeStation station) =>
+      '$baseUrl/hls/${station.slug}/vod.m3u8';
+
+  /// How long the audio clip of a playlist station lasts: 50 segments.
+  static const audioItemLength = Duration(seconds: 300);
   String mp3Url(FakeStation station) => '$baseUrl/mp3/${station.slug}.mp3';
   String imageUrl(String name) => '$baseUrl/images/$name.png';
 
@@ -130,6 +162,17 @@ class StationCatalog {
             'thumbnail_url': null,
             'duration_seconds': null,
           },
+        if (station.hasAudioItem)
+          {
+            '__typename': 'StationPlaylistItemType',
+            'id': station.id * 10 + 2,
+            'order': 0,
+            'type': 'audio',
+            'url': audioItemUrl(station),
+            'title': '${station.title} sermon',
+            'thumbnail_url': null,
+            'duration_seconds': audioItemLength.inSeconds,
+          },
       ];
 
   /// `GET /api/v1/stations-metadata`.
@@ -150,6 +193,28 @@ class StationCatalog {
           ],
         },
       };
+
+  /// The synced lines of the songs with lyrics: one every 4 s from the
+  /// song's start, long enough for any test.
+  static List<String> lyricLines(FakeStation station) =>
+      [for (var n = 1; n <= 60; n++) '${station.title} line $n'];
+
+  /// `GET /api/v1/songs/<id>/lyrics/`, as the backend answers it; null for
+  /// a song the catalog doesn't have.
+  Map<String, Object?>? lyricsResponse(int songId) {
+    final station = stations.where((s) => s.songId == songId).firstOrNull;
+    if (station == null) return null;
+    final lines = station.songHasLyrics ? lyricLines(station) : null;
+    return {
+      'id': songId,
+      'lyrics': lines?.join('\n'),
+      'synced': [
+        for (final (n, text) in (lines ?? const <String>[]).indexed)
+          {'time': n * 4.0, 'text': text},
+      ],
+      'source': lines == null ? null : 'manual',
+    };
+  }
 
   /// `GET /api/v1/share-links/<device id>/`.
   Map<String, Object?> shareLinkResponse(String deviceId) => {
@@ -235,9 +300,10 @@ class StationCatalog {
       'timestamp': DateTime.now().toUtc().toIso8601String(),
       'song': {
         ...type('SongType'),
-        'id': station.id * 100,
+        'id': station.songId,
         'name': station.songTitle,
         'thumbnail_url': imageUrl('cover-${station.slug}'),
+        'has_lyrics': station.songHasLyrics,
         'artist': {
           ...type('ArtistType'),
           'id': station.id * 1000,

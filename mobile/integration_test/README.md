@@ -14,6 +14,7 @@ flutter test integration_test/launch_test.dart -d <device id>   # what a launch 
 flutter test integration_test/launch_without_screen_test.dart -d <device id>   # Android: started for the player alone, then opened
 flutter test integration_test/play_without_screen_test.dart -d <device id>     # Android: the car's play before a station is chosen
 flutter test integration_test/app_test.dart -d <device id> --plain-name "Announcements" --dart-define=E2E_WIDTH=375   # one group, on a 375 px wide screen
+flutter test integration_test/tv_test.dart -d <Android TV emulator id>   # Android TV, driven with the remote
 ```
 
 `E2E_WIDTH` lays the app out that many logical pixels wide, for a phone narrower than the simulator
@@ -45,8 +46,10 @@ app back on its home screen, silent, on a healthy network.
     player shows it with a pause button.
   - `expectSilent`: nothing plays, and the mini player offers to play.
 - **`harness/station_catalog.dart`** lists the stations: three with HLS and an MP3 fallback, as most real
-  stations have, one with only MP3, and a playlist station whose only item is a real, public YouTube
-  playlist (its test needs the internet, as the YouTube player can't be faked).
+  stations have, one with only MP3, a playlist station whose only item is a real, public YouTube
+  playlist (its test needs the internet, as the YouTube player can't be faked), and a playlist station
+  whose item is a 5-minute audio clip, a finite HLS stream it can seek in. Beta's song has lyrics, which
+  the server serves as the backend does (`/songs/<id>/lyrics/`).
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
 
@@ -64,6 +67,14 @@ waits with `waitForLaunchWithoutScreen()`, acts as the car or a headset with `pr
 `pressPauseOutsideApp()`, and opens the app with `showApp()`. `RadioApp.leaveLastStation` (in
 `beforeLaunch`) leaves a last station with auto-start on; the tests wait for the server's stations before
 anything can start one, as the bundled list streams from the real internet.
+
+## Android TV
+
+`tv_test.dart` runs on an Android TV emulator, where the app opens its TV screen instead of the phone's: the
+harness waits for its rows (`TvMainScreen`) in place of the station list. A test acts with the remote:
+`pressRemote` and `holdRemote` (with Android's key repeats), `pressRemoteUntil` to move the focus until a
+condition holds, `pressCard` to reach a station's card through the rows and press it, and `focusedIn<T>()`
+to ask what holds the focus.
 
 ## Not covered yet
 

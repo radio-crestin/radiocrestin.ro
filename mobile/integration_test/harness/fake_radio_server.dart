@@ -233,6 +233,8 @@ class FakeRadioServer {
           .firstOrNull,
       _ when path.startsWith('/api/v1/share-links/') =>
         catalog.shareLinkResponse(uri.pathSegments[3]),
+      _ when path.startsWith('/api/v1/songs/') && path.endsWith('/lyrics/') =>
+        catalog.lyricsResponse(int.tryParse(uri.pathSegments[3]) ?? -1),
       '/api/v1/stations' => catalog.stationsResponse(),
       '/api/v1/stations-metadata' => catalog.metadataResponse(),
       '/api/v1/station-playlist' =>
@@ -317,6 +319,17 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
     final stream = _hls[connection.served.station];
     final file = uri.pathSegments.last;
     if (stream == null) return connection.status(HttpStatus.notFound);
+    if (file == LiveHlsStream.vodPlaylistFile) {
+      return connection.send(utf8.encode(LiveHlsStream.vodPlaylist()),
+          'application/vnd.apple.mpegurl');
+    }
+    if (file.startsWith(LiveHlsStream.vodSegmentPrefix)) {
+      final sequence = int.tryParse(file
+          .replaceFirst(LiveHlsStream.vodSegmentPrefix, '')
+          .replaceAll('.aac', ''));
+      if (sequence == null) return connection.status(HttpStatus.notFound);
+      return connection.send(stream.segment(sequence), 'audio/aac');
+    }
     if (file.endsWith('.m3u8')) {
       final start = _startVariants[file];
       if (start == null) return connection.status(HttpStatus.notFound);
