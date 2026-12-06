@@ -327,6 +327,35 @@ final class SongClockTests: XCTestCase {
         XCTAssertEqual(appState.currentStation?.songTitle, "M")
     }
 
+    /// A live diff names a station only in the minute or two after its
+    /// song changed, before a listener two minutes behind gets there. The
+    /// title still moves on when the audio reaches the song, with no fetch
+    /// at the audio's moment (reported on Radio Vocea Creștinilor: the
+    /// title stayed on "Esti Domnul Meu").
+    func test_the_live_song_shows_once_the_audio_reaches_it_after_the_diffs_dropped_it() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 600)])
+        await appState.loadStations()
+        let before = StubAPIProtocol.requestedURLs.count
+        appState.selectStation(try XCTUnwrap(appState.stations.first))
+        let refreshed = await tuneInRefreshed(appState, after: before)
+        XCTAssertTrue(refreshed)
+
+        play(try XCTUnwrap(appState.currentStation), in: appState,
+             heardLag: 120)
+        try StubAPIProtocol.serveMetadata([live(song: "M", startedAgo: 60)])
+        await appState.enqueueSync(.periodic)
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+
+        // The next diffs leave the station out; the audio reaches "M".
+        try StubAPIProtocol.serveMetadata([])
+        play(try XCTUnwrap(appState.currentStation), in: appState,
+             heardLag: 30)
+        await appState.enqueueSync(.periodic)
+
+        XCTAssertEqual(appState.currentStation?.songTitle, "M")
+    }
+
     /// Two minutes behind live, a song that started a minute ago, after
     /// the tune-in, is still ahead of the listener: no song, rather than
     /// one that flips back.
