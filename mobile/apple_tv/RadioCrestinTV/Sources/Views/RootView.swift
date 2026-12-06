@@ -31,6 +31,7 @@ struct RootView: View {
     @StateObject private var ambient = AmbientSettings()
     @StateObject private var gallery = BackgroundGallery()
     @StateObject private var verses = DailyVerseStore()
+    @StateObject private var nightModes = NightModes()
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -55,7 +56,7 @@ struct RootView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             content
-            SystemScreensaverGuard(player: playback.player)
+            SystemScreensaverGuard(player: playback.player, nightModes: nightModes)
             HomeScreensaver(
                 appState: appState,
                 playback: playback,
@@ -66,8 +67,15 @@ struct RootView: View {
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented,
                 onWake: openPlayerFromScreensaver
             )
+            NightCurtain(
+                modes: nightModes,
+                isEnabled: !isNowPlayingPresented && !isSettingsPresented
+            )
         }
         .preferredColorScheme(.dark)
+        .onChange(of: nightModes.isAsleep) { _, asleep in
+            if asleep { fallAsleep() }
+        }
         .fullScreenCover(
             isPresented: $isNowPlayingPresented,
             onDismiss: nowPlayingClosed
@@ -80,6 +88,7 @@ struct RootView: View {
                 ambient: ambient,
                 gallery: gallery,
                 opensResting: opensFromScreensaver,
+                nightModes: nightModes,
                 onBack: { isNowPlayingPresented = false }
             )
         }
@@ -249,6 +258,14 @@ struct RootView: View {
         focusRequest = CardFocusRequest(shelf: opened.shelf, stationId: target)
     }
 
+    /// The sleep timer ran out: the audio pauses and the screen turns
+    /// black (`NightCurtain`); the press that wakes it does nothing else.
+    private func fallAsleep() {
+        if playback.player.wantsToPlay { playback.player.togglePlayPause() }
+        isSettingsPresented = false
+        ActivityMonitor.shared.swallowsNextInput = true
+    }
+
     private func handleScenePhase(_ phase: ScenePhase) {
         // Opening the app is using it: the idle time starts again. Left
         // from before the app went to the background, it showed the
@@ -324,6 +341,7 @@ private struct NowPlayingScreen: View {
     let ambient: AmbientSettings
     let gallery: BackgroundGallery
     let opensResting: Bool
+    @ObservedObject var nightModes: NightModes
     let onBack: () -> Void
 
     var body: some View {
@@ -339,6 +357,7 @@ private struct NowPlayingScreen: View {
                     ambient: ambient,
                     gallery: gallery,
                     opensResting: opensResting,
+                    nightModes: nightModes,
                     onBack: onBack,
                     onToggleFavorite: { appState.toggleFavorite(station) },
                     onPrev: { playback.skip(by: -1) },
@@ -358,6 +377,8 @@ private struct NowPlayingScreen: View {
                     .onExitCommand(perform: onBack)
             }
         }
+        // Over the player, which the root's curtain cannot reach.
+        .overlay { NightCurtain(modes: nightModes) }
         .preferredColorScheme(.dark)
     }
 }
@@ -449,6 +470,7 @@ private struct HomeAmbient: View {
 /// go to sleep.
 private struct SystemScreensaverGuard: View {
     @ObservedObject var player: AudioPlayer
+    @ObservedObject var nightModes: NightModes
     @ObservedObject private var activity = ActivityMonitor.shared
 
     private static let sleepAfter: Duration = .seconds(3600)
@@ -456,6 +478,7 @@ private struct SystemScreensaverGuard: View {
     private struct Idle: Equatable {
         let since: Date
         let isPlaying: Bool
+        let isAsleep: Bool
     }
 
     var body: some View {
@@ -463,7 +486,13 @@ private struct SystemScreensaverGuard: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: Idle(since: activity.lastActivity,
-                           isPlaying: player.wantsToPlay)) {
+                           isPlaying: player.wantsToPlay,
+                           isAsleep: nightModes.isAsleep)) {
+                // Asleep, the TV may go to sleep too.
+                guard !nightModes.isAsleep else {
+                    UIApplication.shared.isIdleTimerDisabled = false
+                    return
+                }
                 UIApplication.shared.isIdleTimerDisabled = true
                 guard !player.wantsToPlay else { return }
                 try? await Task.sleep(for: Self.sleepAfter)

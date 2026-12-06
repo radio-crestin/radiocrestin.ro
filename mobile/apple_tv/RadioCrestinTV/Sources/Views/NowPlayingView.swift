@@ -21,6 +21,8 @@ struct NowPlayingView: View {
     /// Opened from the home screen's screensaver: the idle screen shows
     /// first and the controls fade in over the same picture.
     var opensResting = false
+    /// The dimmed screen and the sleep timer, set from the moon button.
+    @ObservedObject var nightModes: NightModes
 
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
@@ -28,6 +30,10 @@ struct NowPlayingView: View {
     let onNext: () -> Void
 
     @State private var isSharing = false
+    @State private var choosesNightModes = false
+    /// Counts the presses on the screensaver button: each shows the
+    /// resting screen at once.
+    @State private var restNow = 0
     /// Whether the playlist's items held the focus last, not the controls.
     @State private var focusWasInList = false
     @State private var listRefocus = 0
@@ -57,6 +63,7 @@ struct NowPlayingView: View {
         case favorite
         /// The next station, on a playlist with nothing to play here.
         case next
+        case nightModes
         /// The Share button, which gets focus back when the share sheet
         /// closes: left to itself, the focus engine picked the back button
         /// in the top-left corner.
@@ -212,8 +219,9 @@ struct NowPlayingView: View {
 
             IdleOverlay(
                 delay: ambient.playerIdleDelay,
-                isEnabled: !isSharing,
+                isEnabled: !isSharing && !choosesNightModes,
                 startsShowing: opensResting,
+                showRequest: restNow,
                 onWake: focusAfterRest
             ) {
                 AmbientView(station: station, player: player, gallery: gallery)
@@ -451,7 +459,31 @@ struct NowPlayingView: View {
             .onMoveCommand(perform: cornerMoved)
             shareButton
                 .onMoveCommand(perform: cornerMoved)
+            CircleControl(
+                icon: "sparkles.tv",
+                label: "Ecran de repaus",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) { restNow += 1 }
+            .onMoveCommand(perform: cornerMoved)
+            CircleControl(
+                icon: nightModesOn ? "moon.zzz.fill" : "moon.zzz",
+                tint: nightModesOn ? Theme.primary : Theme.textPrimary,
+                isSelected: nightModesOn,
+                label: "Moduri de noapte",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) { choosesNightModes = true }
+            .focused($controlFocus, equals: .nightModes)
+            .onMoveCommand(perform: cornerMoved)
         }
+        .sheet(isPresented: $choosesNightModes) {
+            NightModesSheet(modes: nightModes)
+        }
+    }
+
+    private var nightModesOn: Bool {
+        nightModes.dimsScreen || nightModes.sleepsAt != nil
     }
 
     /// Down from the corner: back to playback.

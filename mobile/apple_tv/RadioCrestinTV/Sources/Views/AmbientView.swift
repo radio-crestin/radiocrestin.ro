@@ -253,6 +253,8 @@ struct IdleOverlay<Content: View>: View {
     /// The press or swipe that ended it, instead of only hiding it: the
     /// home screen's screensaver opens the player.
     var onWake: (() -> Void)?
+    /// A change shows it at once: the player's screensaver button.
+    var showRequest = 0
     @ViewBuilder let content: () -> Content
 
     @ObservedObject private var activity = ActivityMonitor.shared
@@ -265,6 +267,7 @@ struct IdleOverlay<Content: View>: View {
         delay: TimeInterval,
         isEnabled: Bool = true,
         startsShowing: Bool = false,
+        showRequest: Int = 0,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
@@ -274,6 +277,7 @@ struct IdleOverlay<Content: View>: View {
         self.condition = condition
         self.onWake = onWake
         self.content = content
+        self.showRequest = showRequest
         _isShowing = State(initialValue: startsShowing)
     }
 
@@ -306,6 +310,11 @@ struct IdleOverlay<Content: View>: View {
         }
         .onChange(of: isEnabled) { _, enabled in
             if !enabled { hide() }
+        }
+        .onChange(of: showRequest) { _, _ in
+            guard isEnabled else { return }
+            activity.swallowsNextInput = true
+            isShowing = true
         }
         .onAppear(perform: fadeOutIfShown)
         .onDisappear(perform: hide)
@@ -354,7 +363,7 @@ private extension String {
 /// a swipe moved the focus among the views behind the picture instead. It
 /// fills the screen, so no view lies beyond it to move to: every move
 /// comes to it.
-private struct WakeCatcher: View {
+struct WakeCatcher: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -374,5 +383,37 @@ private struct WakeCatcher: View {
                 try? await Task.sleep(for: .milliseconds(50))
                 isFocused = true
             }
+    }
+}
+
+/// The night modes over a screen (`NightModes`): dimmed after a while
+/// without a press, which brightens it and does nothing else; black once
+/// the sleep timer ran out, until a press.
+struct NightCurtain: View {
+    @ObservedObject var modes: NightModes
+    /// Off under a full-screen cover, which draws its own.
+    var isEnabled = true
+
+    @ObservedObject private var activity = ActivityMonitor.shared
+
+    var body: some View {
+        ZStack {
+            IdleOverlay(
+                delay: NightModes.dimDelay,
+                isEnabled: isEnabled && modes.dimsScreen && !modes.isAsleep
+            ) {
+                Color.black.opacity(0.8)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+            if isEnabled, modes.isAsleep {
+                Color.black.ignoresSafeArea()
+                WakeCatcher()
+            }
+        }
+        .animation(.easeInOut(duration: 1.2), value: modes.isAsleep)
+        .onChange(of: activity.lastActivity) { _, _ in
+            if modes.isAsleep { modes.wake() }
+        }
     }
 }

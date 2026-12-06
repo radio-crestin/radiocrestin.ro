@@ -338,3 +338,95 @@ struct ChoiceSheet<Value: Hashable>: View {
         .accessibilityAddTraits(choice.value == selection ? .isSelected : [])
     }
 }
+
+/// The player's night modes, in one sheet: a dimmed screen while the
+/// remote rests, and a sleep timer. A press sets a mode and keeps the
+/// sheet open; Back closes it.
+struct NightModesSheet: View {
+    @ObservedObject var modes: NightModes
+
+    private enum Row: Hashable {
+        case dim(Bool)
+        case sleep(TimeInterval)
+    }
+
+    @FocusState private var focused: Row?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Text("Moduri de noapte")
+                .font(.system(size: 44, weight: .heavy))
+            section(
+                "Ecran întunecat",
+                explanation: "După \(Int(NightModes.dimDelay)) secunde fără să apeși vreun buton, ecranul se întunecă; o apăsare îl luminează."
+            ) {
+                row("Oprit", isChosen: !modes.dimsScreen, id: .dim(false)) { modes.dimsScreen = false }
+                row("Pornit", isChosen: modes.dimsScreen, id: .dim(true)) { modes.dimsScreen = true }
+            }
+            section("Somn", explanation: sleepExplanation) {
+                ForEach(NightModes.sleepChoices, id: \.self) { delay in
+                    row(DelayLabel.text(delay), isChosen: modes.sleepDelay == delay, id: .sleep(delay)) {
+                        modes.setSleep(after: delay)
+                    }
+                }
+            }
+        }
+        .frame(width: 1100, alignment: .leading)
+        .padding(Theme.Spacing.xxl)
+        .defaultFocus($focused, .sleep(modes.sleepDelay))
+    }
+
+    private var sleepExplanation: String {
+        guard let sleepsAt = modes.sleepsAt else {
+            return "După cât timp se oprește redarea și ecranul se stinge."
+        }
+        return "Redarea se oprește și ecranul se stinge la \(sleepsAt.formatted(date: .omitted, time: .shortened))."
+    }
+
+    private func section<Rows: View>(
+        _ title: String,
+        explanation: String,
+        @ViewBuilder rows: () -> Rows
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text(title)
+                .font(.system(size: 30, weight: .bold))
+            Text(explanation)
+                .font(.system(size: 22))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            // One line of choices: the whole sheet fits without scrolling.
+            HStack(spacing: Theme.Spacing.sm) { rows() }
+                .padding(.vertical, Theme.Spacing.sm)
+        }
+    }
+
+    private func row(
+        _ label: String,
+        isChosen: Bool,
+        id: Row,
+        action: @escaping () -> Void
+    ) -> some View {
+        styled(
+            Button(action: action) {
+                Text(label)
+                    .font(.system(size: 24, weight: isChosen ? .bold : .medium))
+                    .padding(.horizontal, Theme.Spacing.sm)
+            },
+            isChosen: isChosen
+        )
+        .buttonBorderShape(.capsule)
+        .focused($focused, equals: id)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    /// The chosen one filled in the brand's pink, as the play button.
+    @ViewBuilder
+    private func styled(_ button: some View, isChosen: Bool) -> some View {
+        if isChosen {
+            button.buttonStyle(.borderedProminent).tint(Theme.primary)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+}

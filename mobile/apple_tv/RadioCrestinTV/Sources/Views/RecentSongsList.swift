@@ -33,8 +33,7 @@ struct RecentSongsList: View {
                             Button { onOpen(entry) } label: {
                                 RecentSongRow(entry: entry, heardNow: now)
                             }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle(radius: 14))
+                            .buttonStyle(QuietRowStyle())
                             .accessibilityHint("Deschide căutarea pe YouTube")
                         }
                     }
@@ -52,6 +51,34 @@ struct RecentSongsList: View {
         let rows = min(CGFloat(entries.count), Self.visibleRows)
         return rows * (PlaylistItemsList.rowHeight + Self.rowSpacing)
             - Self.rowSpacing + 2 * Self.focusRoom
+    }
+}
+
+/// A row that keeps out of the way until it has the focus: no plate and
+/// softer text at rest; in focus, a light plate, lifted, as tvOS's own.
+private struct QuietRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        QuietRow(configuration: configuration)
+    }
+
+    private struct QuietRow: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, 16)
+                .frame(height: PlaylistItemsList.rowHeight)
+                .foregroundStyle(isFocused ? Color.black : Color.white)
+                .opacity(isFocused ? 1 : 0.6)
+                .background(
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color.white.opacity(isFocused ? 0.95 : 0))
+                )
+                .scaleEffect(isFocused ? 1.03 : 1)
+                .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 14, y: 8)
+                .animation(.easeOut(duration: 0.18), value: isFocused)
+        }
     }
 }
 

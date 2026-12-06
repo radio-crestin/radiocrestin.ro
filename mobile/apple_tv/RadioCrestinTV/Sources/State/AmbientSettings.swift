@@ -98,3 +98,51 @@ enum DelayLabel {
         return "\(Int(seconds / 60)) min"
     }
 }
+
+/// The night modes, set from the player's moon button (`NightModesSheet`):
+/// a dimmed screen while the remote rests, and a sleep timer that pauses
+/// the audio and turns the screen black.
+@MainActor
+final class NightModes: ObservableObject {
+    static let sleepChoices: [TimeInterval] = [0, 900, 1800, 2700, 3600, 5400, 7200]
+    /// Seconds without a press before the dimmed screen darkens.
+    static let dimDelay: TimeInterval = 10
+
+    /// Kept across launches, as the other screen settings.
+    @Published var dimsScreen: Bool {
+        didSet { UserDefaults.standard.set(dimsScreen, forKey: Self.dimsScreenKey) }
+    }
+    /// The chosen sleep delay while its timer runs; 0 when off.
+    @Published private(set) var sleepDelay: TimeInterval = 0
+    @Published private(set) var sleepsAt: Date?
+    /// The timer ran out: the audio paused and the screen is black until
+    /// a press.
+    @Published private(set) var isAsleep = false
+
+    private var sleepTask: Task<Void, Never>?
+    private static let dimsScreenKey = "tv.dimsScreen"
+
+    init() {
+        dimsScreen = UserDefaults.standard.bool(forKey: Self.dimsScreenKey)
+    }
+
+    func setSleep(after delay: TimeInterval) {
+        sleepTask?.cancel()
+        sleepDelay = delay
+        sleepsAt = delay > 0 ? Date().addingTimeInterval(delay) : nil
+        guard delay > 0 else { return }
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.fallAsleep()
+        }
+    }
+
+    func wake() { isAsleep = false }
+
+    private func fallAsleep() {
+        sleepDelay = 0
+        sleepsAt = nil
+        isAsleep = true
+    }
+}
