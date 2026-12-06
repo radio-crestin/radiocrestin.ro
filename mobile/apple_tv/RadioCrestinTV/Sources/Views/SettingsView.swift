@@ -29,6 +29,7 @@ struct SettingsView: View {
     @FocusState private var firstRowFocused: Bool
     /// The page's left side, which a move left from the rows reaches.
     @FocusState private var leftSideFocused: Bool
+    @FocusState private var backFocused: Bool
 
     /// A page opened as a QR code.
     private struct LegalLink: Identifiable {
@@ -43,7 +44,7 @@ struct SettingsView: View {
 
     /// A setting whose choices open on their own.
     private enum Setting: String, Identifiable {
-        case seekMode, playerIdle, screensaver, pictures, verseDelay, verseBackground
+        case seekMode, screensaver, pictures, verseDelay, verseBackground
         case nightHours, nightStart, nightEnd, nightDim
         var id: String { rawValue }
     }
@@ -55,7 +56,9 @@ struct SettingsView: View {
         HStack(alignment: .center, spacing: 80) {
             pageMark
                 .frame(maxHeight: .infinity)
-                .overlay { backOnArrival }
+                // Under "Înapoi", not behind it: a move from the button
+                // must not land on it and come back.
+                .overlay { backOnArrival.padding(.top, 150) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 44) {
                     group("Redare") {
@@ -76,9 +79,7 @@ struct SettingsView: View {
                         }
                     }
                     group("Ecran de repaus") {
-                        valueRow("În player", icon: "play.rectangle",
-                                 value: DelayLabel.text(ambient.playerIdleDelay)) { openChoice = .playerIdle }
-                        valueRow("Pe ecranul principal", icon: "sparkles.tv",
+                        valueRow("Pornește după", icon: "sparkles.tv",
                                  value: DelayLabel.text(ambient.screensaverDelay)) { openChoice = .screensaver }
                         valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
                                  value: DelayLabel.text(ambient.pictureInterval)) { openChoice = .pictures }
@@ -113,10 +114,13 @@ struct SettingsView: View {
             }
             .scrollClipDisabled()
             .frame(width: 1000)
+            // Right from "Înapoi", over the rows' top, reaches them.
+            .focusSection()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topLeading) {
             BackButton(action: onBack)
+                .focused($backFocused)
                 .padding(Theme.Spacing.lg)
         }
         .defaultFocus($firstRowFocused, true)
@@ -156,17 +160,17 @@ struct SettingsView: View {
 
     // MARK: - Rows
 
-    /// Left from the rows, by a swipe or a click, goes back, as Apple TV's
-    /// own pages do: the left side takes the focus, out of sight, and the
-    /// page closes. A swipe sends no move command, only the focus engine
-    /// moves, so something there must take the focus.
+    /// Left from the rows, by a swipe or a click, reaches "Înapoi": the
+    /// left side takes the focus, out of sight, and hands it up to the
+    /// button, which a press then uses. A swipe sends no move command,
+    /// only the focus engine moves, so something there must take it.
     private var backOnArrival: some View {
         Color.clear
             .contentShape(Rectangle())
             .focusable()
             .focused($leftSideFocused)
             .onChange(of: leftSideFocused) { _, arrived in
-                if arrived { onBack() }
+                if arrived { backFocused = true }
             }
             .accessibilityHidden(true)
     }
@@ -280,17 +284,10 @@ struct SettingsView: View {
                 selection: Binding(get: { seekMode }, set: choose),
                 onClose: { openChoice = nil }
             )
-        case .playerIdle:
-            delaySheet(
-                "În player",
-                explanation: "După cât timp fără să apeși vreun buton playerul își ascunde butoanele și arată imaginea, melodia și ora.",
-                choices: AmbientSettings.playerIdleChoices,
-                value: $ambient.playerIdleDelay
-            )
         case .screensaver:
             delaySheet(
-                "Pe ecranul principal",
-                explanation: "După cât timp fără să apeși vreun buton, cât se ascultă ceva, ecranul principal trece în ecranul de repaus.",
+                "Ecran de repaus",
+                explanation: "După cât timp fără să apeși vreun buton aplicația trece în ecranul de repaus: imaginea, melodia și ora.",
                 choices: AmbientSettings.screensaverChoices,
                 value: $ambient.screensaverDelay
             )

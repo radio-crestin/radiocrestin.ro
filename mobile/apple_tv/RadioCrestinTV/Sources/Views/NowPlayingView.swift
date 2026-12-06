@@ -220,7 +220,7 @@ struct NowPlayingView: View {
             }
 
             IdleOverlay(
-                delay: ambient.playerIdleDelay,
+                delay: ambient.screensaverDelay,
                 isEnabled: !isSharing && !choosesNightModes && !showsLyrics,
                 startsShowing: opensResting,
                 showRequest: restNow,

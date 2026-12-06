@@ -1,17 +1,11 @@
 import Foundation
 
-/// The idle mode's settings, kept across launches: when the player hides
-/// its controls, when the home screen's screensaver starts, and how often
-/// the background picture changes.
+/// The idle mode's settings, kept across launches: when the screensaver
+/// starts, on every screen, and how often the background picture changes.
 @MainActor
 final class AmbientSettings: ObservableObject {
-    /// Seconds without a press before the player shows only its picture,
-    /// the song and the clock; 0 turns it off.
-    @Published var playerIdleDelay: TimeInterval {
-        didSet { defaults.set(playerIdleDelay, forKey: Keys.playerIdleDelay) }
-    }
-    /// Seconds without a press, while something plays, before the home
-    /// screen's screensaver; 0 turns it off.
+    /// Seconds without a press before the screensaver, on every screen;
+    /// 0 turns it off.
     @Published var screensaverDelay: TimeInterval {
         didSet { defaults.set(screensaverDelay, forKey: Keys.screensaverDelay) }
     }
@@ -32,16 +26,13 @@ final class AmbientSettings: ObservableObject {
 
     static let verseChoices: [TimeInterval] = [0, 180, 300, 600, 900]
 
-    static let playerIdleChoices: [TimeInterval] = [0, 15, 30, 60, 120]
-    static let screensaverChoices: [TimeInterval] = [0, 60, 120, 300, 600, 900]
+    static let screensaverChoices: [TimeInterval] = [0, 30, 60, 120, 300, 600, 900]
     static let pictureChoices: [TimeInterval] = [30, 60, 120, 300]
 
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        playerIdleDelay = defaults.object(forKey: Keys.playerIdleDelay)
-            as? TimeInterval ?? 30
         screensaverDelay = defaults.object(forKey: Keys.screensaverDelay)
             as? TimeInterval ?? 300
         pictureInterval = defaults.object(forKey: Keys.pictureInterval)
@@ -54,7 +45,6 @@ final class AmbientSettings: ObservableObject {
 
     /// Settings' "Valori implicite".
     func resetToDefaults() {
-        playerIdleDelay = 30
         screensaverDelay = 300
         pictureInterval = 60
         verseDelay = 300
@@ -62,7 +52,6 @@ final class AmbientSettings: ObservableObject {
     }
 
     private enum Keys {
-        static let playerIdleDelay = "tv.playerIdleDelay"
         static let screensaverDelay = "tv.screensaverDelay"
         static let pictureInterval = "tv.backgroundPictureInterval"
         static let verseDelay = "tv.verseDelay"

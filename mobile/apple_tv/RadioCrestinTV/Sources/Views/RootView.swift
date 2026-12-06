@@ -458,9 +458,7 @@ private struct HomeScreensaver: View {
 
     var body: some View {
         IdleOverlay(
-            // A video rests into itself sooner: only the picture shows.
-            delay: playback.player.isVideoContent
-                ? ambient.playerIdleDelay : ambient.screensaverDelay,
+            delay: ambient.screensaverDelay,
             isEnabled: isEnabled,
             showRequest: showRequest,
             // Also while nothing plays: the picture and the clock, in

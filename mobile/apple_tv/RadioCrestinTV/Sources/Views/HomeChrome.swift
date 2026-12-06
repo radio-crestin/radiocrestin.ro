@@ -224,6 +224,10 @@ struct HomeChrome: View {
             Button(action: onOpenSettings) {
                 Label("Toate setările", systemImage: "gearshape")
             }
+            // Closes the menu, as Back does.
+            Button {} label: {
+                Label("Înapoi", systemImage: "chevron.left")
+            }
         } label: {
             Image(systemName: nightOn ? "gearshape.fill" : "gearshape")
                 .font(.system(size: HomeLayout.cornerButtonSide * 0.375, weight: .bold))
