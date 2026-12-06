@@ -15,8 +15,6 @@ struct StationCard: View {
     let station: Station
     let playback: Playback
     let isFavorite: Bool
-    /// Off in "Favorite", where the heart would mark every card.
-    var showsFavoriteBadge = true
     /// While the card is being moved along "Favorite" (see
     /// `FavoriteMove`): the sides it can still go to, each marked by an
     /// arrow on the artwork. Nil for any other card.
@@ -100,8 +98,7 @@ struct StationCard: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
-        // The value says "favorit" in "Favorite" too, where the heart is
-        // not drawn.
+        // The value says "favorit", as the heart shows it.
         .accessibilityValue(Self.accessibilityState(
             playback: playback,
             isFavorite: isFavorite,
@@ -116,7 +113,8 @@ struct StationCard: View {
         )
     }
 
-    private var showsHeart: Bool { isFavorite && showsFavoriteBadge }
+    /// In "Favorite" too: the listener asked to see it on every favorite.
+    private var showsHeart: Bool { isFavorite }
 
     /// The card's height at `width`: the square artwork, then the caption.
     /// A row gives its scroller this height up front. Left to measure its

@@ -229,7 +229,6 @@ struct StationShelfRow: View {
                 isPaused: appState.isPlaybackPaused
             ),
             isFavorite: isFavorite,
-            showsFavoriteBadge: shelf.id != .favorites,
             moveSides: isMoving ? moveSides(of: station) : nil,
             // A press leaves the card being moved where it stands.
             onSelect: { isMoving ? endMove() : onSelect(station) }
