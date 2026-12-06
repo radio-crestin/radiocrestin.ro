@@ -110,6 +110,16 @@ abstract final class TvLook {
   /// How visible the rows stay while the player holds the focus.
   static const double quietRows = 0.6;
 
+  /// How much lower the rows rest while the player holds the focus, as an
+  /// offset: Apple TV's 130 points, halved.
+  static const double restingRowsDrop = 65;
+
+  /// How much the rows grow, from their top, once the focus is on them.
+  static const double openRowsScale = 1.04;
+
+  /// How visible the player stays while the focus is on the rows.
+  static const double quietPlayer = 0.55;
+
   /// How much a card in focus grows: lifted and enlarged, as on Apple TV.
   static const double tileFocusScale = 1.2;
   static const double tileRadius = 8;

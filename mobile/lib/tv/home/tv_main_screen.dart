@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get_it/get_it.dart';
 
@@ -64,8 +65,20 @@ class TvMainScreen extends StatefulWidget {
 /// The favorite being moved, and the order to go back to on Back.
 typedef _FavoriteMove = ({int stationId, List<String> original});
 
-class TvMainScreenState extends State<TvMainScreen> {
+class TvMainScreenState extends State<TvMainScreen>
+    with SingleTickerProviderStateMixin {
   final _audio = GetIt.instance<AppAudioHandler>();
+
+  /// 0 while the rows rest low under the player, 1 once the focus came
+  /// down to them; a spring, so it may pass 1 a little.
+  late final _rowsOpen = AnimationController.unbounded(vsync: this);
+
+  /// Apple TV's `.spring(response: 0.5, dampingFraction: 0.85)`.
+  static final _rowsSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 157.9, // (2π / 0.5 s)²
+    ratio: 0.85,
+  );
   final _data = GetIt.instance<StationDataService>();
   final _player = TvPlayerModel();
   final _playerFocus = TvPlayerFocus();
@@ -185,6 +198,7 @@ class TvMainScreenState extends State<TvMainScreen> {
     _rowsFocus.dispose();
     _page.dispose();
     _restNow.dispose();
+    _rowsOpen.dispose();
     super.dispose();
   }
 
@@ -335,7 +349,20 @@ class TvMainScreenState extends State<TvMainScreen> {
   void _playerFocused({int? control}) {
     if (control != null) _playerFocus.lastControl = control;
     _scrollPage(0);
-    if (_onRows) setState(() => _onRows = false);
+    _setOnRows(false);
+  }
+
+  /// The focus came down to the rows, or went back up: the rows spring up
+  /// into view or sink back to their peek, and the player fades with them.
+  void _setOnRows(bool onRows) {
+    if (onRows == _onRows) return;
+    setState(() => _onRows = onRows);
+    _rowsOpen.animateWith(SpringSimulation(
+      _rowsSpring,
+      _rowsOpen.value,
+      onRows ? 1 : 0,
+      _rowsOpen.velocity,
+    ));
   }
 
   void _focusRow(int row, {double? fromX}) {
@@ -364,12 +391,28 @@ class TvMainScreenState extends State<TvMainScreen> {
     return best;
   }
 
-  /// The page's scroll that shows [row]: the first where it stands under
-  /// the player, which stays whole, as on Apple TV; another at the top,
-  /// over it only the empty gap that ends the row before, so no caption
-  /// is cut by the screen's edge.
-  double _rowOffset(int row) =>
-      row == 0 ? 0 : _rowTop(row) - TvLook.rowBottomGap;
+  /// The page's scroll that shows [row], open ([_RowsMotion]): the first
+  /// under the player, lifted only as much as its captions need to stay on
+  /// the screen; another at the top, over it only the empty gap that ends
+  /// the row before, so no caption is cut by the screen's edge.
+  double _rowOffset(int row) {
+    if (row > 0) return _openRowTop(row) - TvLook.rowBottomGap;
+    if (_shelves.isEmpty) return 0;
+    const margin = 8.0;
+    final captionsBottom = _openRowTop(0) +
+        (_rowHeight(_shelves.first) - TvLook.rowBottomGap) *
+            TvLook.openRowsScale;
+    final over = captionsBottom + margin - MediaQuery.sizeOf(context).height;
+    // Never so far that the corner buttons are cut by the screen's top.
+    return over.clamp(0.0, TvLook.topBarTop);
+  }
+
+  /// Where [row] stands once the rows are open: they grow from the first
+  /// row's top, so each lower row moves down with the growth above it.
+  double _openRowTop(int row) {
+    final first = _playerHeight(context);
+    return first + (_rowTop(row) - first) * TvLook.openRowsScale;
+  }
 
   void _scrollPage(double offset) {
     if (!_page.hasClients) return;
@@ -405,7 +448,7 @@ class TvMainScreenState extends State<TvMainScreen> {
     _focusedRowId = shelf.id;
     _scrollPage(_rowOffset(row));
     _scrollRowTo(shelf.id, index);
-    if (!_onRows) setState(() => _onRows = true);
+    _setOnRows(true);
   }
 
   KeyEventResult _cardArrow(int row, int index, TraversalDirection to) {
@@ -666,6 +709,7 @@ class TvMainScreenState extends State<TvMainScreen> {
           focus: _playerFocus,
           nightModesOn: TvNightModes.instance.anyOn,
           showsBody: youtube == null,
+          recedes: _onRows,
           actions: TvPlayerActions(
             onArrow: _playerArrow,
             onList: () => showTvPlayerList(context, _player),
@@ -700,8 +744,16 @@ class TvMainScreenState extends State<TvMainScreen> {
 
   Widget _row(int row) {
     final shelf = _shelves[row];
-    return SizedBox(
+    return _RowsMotion(
       key: ValueKey(shelf.id),
+      open: _rowsOpen,
+      top: _rowTop(row) - _playerHeight(context),
+      child: _rowContent(row, shelf),
+    );
+  }
+
+  Widget _rowContent(int row, TvShelf shelf) {
+    return SizedBox(
       height: _rowHeight(shelf),
       child: _ShelfRow(
         shelf: shelf,
@@ -728,6 +780,50 @@ class TvMainScreenState extends State<TvMainScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// A row of the page, moved with the others as Apple TV's rows move: while
+/// the player holds the focus they rest [TvLook.restingRowsDrop] lower, so
+/// only the top of the first row's cards shows; the focus coming down
+/// springs them up into place, a little larger ([TvLook.openRowsScale],
+/// all the rows together, from their top).
+///
+/// A transform, not a layout change: the page's scrolling and the focus
+/// see each row where it stands in view.
+class _RowsMotion extends StatelessWidget {
+  const _RowsMotion({
+    super.key,
+    required this.open,
+    required this.top,
+    required this.child,
+  });
+
+  /// 0 at rest, 1 open ([TvMainScreenState._rowsOpen]).
+  final Animation<double> open;
+
+  /// This row's top under the first row's: the rows grow as one, so a
+  /// row lower down moves down with the growth above it.
+  final double top;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: open,
+      child: child,
+      builder: (context, child) {
+        final t = open.value;
+        final scale = 1 + (TvLook.openRowsScale - 1) * t;
+        final dy = TvLook.restingRowsDrop * (1 - t) + top * (scale - 1);
+        return Transform(
+          alignment: Alignment.topCenter,
+          transform: Matrix4.translationValues(0, dy, 0)
+            ..scaleByDouble(scale, scale, 1, 1),
+          child: child,
+        );
+      },
     );
   }
 }
