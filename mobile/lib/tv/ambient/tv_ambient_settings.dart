@@ -111,9 +111,10 @@ class TvAmbientSettings extends ChangeNotifier {
   }
 }
 
-/// The night modes: night hours (a constant dim and night pictures), a
-/// screen that darkens after 10 s without a press, and a sleep timer that
-/// pauses and turns the screen black. Apple TV's `NightModes`.
+/// The night modes: night hours (darker resting screens, [TvNightDim],
+/// and night pictures), a screen that darkens after 10 s without a press,
+/// and a sleep timer that pauses and turns the screen black. Apple TV's
+/// `NightModes`.
 class TvNightModes extends ChangeNotifier {
   TvNightModes._() {
     _load();
@@ -129,11 +130,6 @@ class TvNightModes extends ChangeNotifier {
 
   /// After how long without a press the screen darkens.
   static const dimDelay = Duration(seconds: 10);
-
-  /// After how long without a press the night hours dim the screen: long
-  /// enough to read the song and the rows at ease. The next press brings
-  /// it back at once and still does what it does.
-  static const nightDimDelay = Duration(seconds: 30);
 
   static const _dimsScreenKey = 'tv.dimsScreen';
   static const _hasNightHoursKey = 'tv.hasNightHours';

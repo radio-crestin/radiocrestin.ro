@@ -1,11 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
+import 'package:radio_crestin/tv/widgets/tv_sheet.dart';
+import 'package:radio_crestin/tv/widgets/tv_youtube_search_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'harness/fake_radio_server.dart';
@@ -66,6 +70,12 @@ void main() {
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: app.describe());
+      // Left reaches "Gata" under the song, Right goes back to the words.
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(app.focusedLabel, 'Gata', reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(app.focusedIn<TvSyncedLyrics>(), isNotNull,
+          reason: 'Right from "Gata" goes back to the words');
 
       await app.tester.binding.handlePopRoute();
       await app.waitFor(
@@ -73,6 +83,18 @@ void main() {
             find.byType(TvLyricsPage).evaluate().isEmpty &&
             focusedButton(app) == 'Versuri',
         reason: 'Back to close the lyrics, the focus on their button',
+      );
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedIn<TvSyncedLyrics>() != null,
+          reason: 'the lyrics to open again, on their words');
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+        () =>
+            find.byType(TvLyricsPage).evaluate().isEmpty &&
+            focusedButton(app) == 'Versuri',
+        reason: '"Gata" to close the lyrics',
       );
     });
 
@@ -84,8 +106,137 @@ void main() {
           () => focusedButton(app) == 'Nu îmi place',
           reason: 'the focus to reach the dislike button');
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(focusedButton(app), 'Nu îmi place',
-          reason: 'the empty lyrics place takes no focus');
+      expect(focusedButton(app), 'Melodii recente',
+          reason: 'the empty lyrics place takes no focus: Right goes on to '
+              'the corner');
+    });
+  });
+
+  group('Melodii recente', () {
+    /// When the song in focus in the list started.
+    DateTime? focusedSongStart(RadioApp app) => StationCatalog.historySongStart(
+        app.focusedLabel?.split(',').first ?? '');
+
+    test(
+        'a song\'s YouTube search opens over the list and comes back to it; '
+        'going down, the list runs back an hour at a time to the end of the '
+        'station\'s history', (app) async {
+      final pressedAt = await app.pressCard(Stations.delta);
+      await expectPlays(app, Stations.delta, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Melodii recente',
+          reason: 'the focus to reach "Melodii recente"');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedSongStart(app) != null,
+          reason: 'the list to open on its newest song');
+      expect(DateTime.now().difference(focusedSongStart(app)!),
+          lessThan(const Duration(minutes: 20)),
+          reason: 'the newest song first');
+      expect(find.text('Gata'), findsNothing,
+          reason: 'the list has no "Gata": Back closes it');
+
+      // The YouTube search over the list, and back to the same song.
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      final chosen = app.focusedLabel;
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => find.byType(TvYoutubeSearchSheet).evaluate().isNotEmpty,
+          reason: 'the song\'s YouTube search to open');
+      expect(find.byType(TvSheetPanel), findsOneWidget,
+          reason: 'the list stays open under it');
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(
+        () =>
+            find.byType(TvYoutubeSearchSheet).evaluate().isEmpty &&
+            app.focusedLabel == chosen,
+        reason: 'Back to come back to the list, on the same song',
+      );
+
+      // Down to the end: older hours come in under the last song.
+      String? before;
+      var stillFor = 0;
+      for (var n = 0; n < 200 && stillFor < 15; n++) {
+        await app.pressRemote(LogicalKeyboardKey.arrowDown);
+        final label = app.focusedLabel;
+        if (label == before) {
+          stillFor++;
+          await app.tester.pump(const Duration(milliseconds: 300));
+        } else {
+          stillFor = 0;
+        }
+        before = label;
+      }
+      final oldest = focusedSongStart(app);
+      expect(oldest, isNotNull, reason: app.describe());
+      final age = DateTime.now().difference(oldest!);
+      expect(age,
+          greaterThan(StationCatalog.historyDepth - const Duration(minutes: 5)),
+          reason: 'the list to reach the oldest song, $age ago');
+      expect(
+          find.descendant(
+              of: find.byType(TvSheetPanel),
+              matching: find.byType(CircularProgressIndicator)),
+          findsNothing,
+          reason: 'empty hours further back end the list, no spinner left');
+
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(
+        () =>
+            find.byType(TvSheetPanel).evaluate().isEmpty &&
+            focusedButton(app) == 'Melodii recente',
+        reason: 'Back to close the list',
+      );
+    });
+  });
+
+  group('Moving around the player', () {
+    test(
+        'Right past the last button reaches the corner, Up does not; Down '
+        'from the corner comes back to play', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), isNotNull,
+          reason: 'Up from the rows reaches the buttons');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), isNot('Melodii recente'),
+          reason: 'Up from the buttons no longer reaches the corner');
+
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Melodii recente',
+          reason: 'Right past the last button to reach the corner');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Adaugă la favorite', reason: app.describe());
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'Down from the corner comes back to play');
+    });
+
+    test('Left from the Settings rows closes Settings', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
+          reason: 'the focus to reach Settings', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Toate setările',
+          reason: 'the menu to reach "Toate setările"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
+          reason: 'Settings to open');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.waitFor(
+        () =>
+            find.byType(TvSettings).evaluate().isEmpty &&
+            focusedButton(app) == 'Setări',
+        reason: 'Left to close Settings, the focus back on its button',
+      );
     });
   });
 

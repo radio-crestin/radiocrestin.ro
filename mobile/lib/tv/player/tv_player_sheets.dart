@@ -42,7 +42,8 @@ Future<void> showTvShareSheet(BuildContext context, Station station) {
               data: url,
               size: 180,
               padding: EdgeInsets.zero,
-              semanticsLabel: 'Cod QR pentru ${station.title}',
+              // The address is never written: only TalkBack reads it.
+              semanticsLabel: 'Cod QR pentru ${station.title}: $url',
             ),
           ),
           const SizedBox(height: 12),
@@ -52,9 +53,8 @@ Future<void> showTvShareSheet(BuildContext context, Station station) {
             style: TextStyle(color: TvColors.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 16),
-          TvPillButton(
-            label: 'Închide',
-            autofocus: true,
+          TvDoneButton(
+            isOnlyControl: true,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],

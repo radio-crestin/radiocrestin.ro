@@ -139,8 +139,7 @@ class _SongDetails extends StatelessWidget {
             children: [
               _OpenButton(onOpen: onOpen),
               const SizedBox(width: TvSpacing.md),
-              // Back closes it too; the button says so.
-              _CloseButton(onClose: () => Navigator.of(context).pop()),
+              _DoneButton(onDone: () => Navigator.of(context).pop()),
             ],
           ),
           const SizedBox(height: TvSpacing.md),
@@ -219,16 +218,17 @@ class _OpenButton extends StatelessWidget {
   }
 }
 
-/// "Închide", a bordered capsule beside the pink one, as Apple TV's.
-class _CloseButton extends StatelessWidget {
-  const _CloseButton({required this.onClose});
+/// "Gata", a bordered capsule beside the pink one, as Apple TV's sheets
+/// end; Back closes the sheet too.
+class _DoneButton extends StatelessWidget {
+  const _DoneButton({required this.onDone});
 
-  final VoidCallback onClose;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
-      onSelect: onClose,
+      onSelect: onDone,
       builder: FocusEffects.scaleWithBorder(
         scale: 1.06,
         borderColor: Colors.white,
@@ -236,26 +236,19 @@ class _CloseButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
       ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
         decoration: BoxDecoration(
           color: const Color(0x26FFFFFF),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: const Color(0x4DFFFFFF)),
         ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.close_rounded, size: 22, color: Colors.white),
-            SizedBox(width: 10),
-            Text(
-              'Închide',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        child: const Text(
+          'Gata',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

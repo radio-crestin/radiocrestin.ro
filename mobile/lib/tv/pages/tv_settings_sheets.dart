@@ -168,7 +168,7 @@ Future<bool> showTvConfirm(
   return ok ?? false;
 }
 
-/// A QR code to open [url] on the phone, with its heading and "Închide".
+/// A QR code to open [url] on the phone, with its heading and "Gata".
 Future<void> showTvQrSheet(
   BuildContext context, {
   required String title,
@@ -216,9 +216,8 @@ Future<void> showTvQrSheet(
                     color: TvColors.textTertiary, fontSize: 11)),
           ],
           const SizedBox(height: 16),
-          TvPillButton(
-            label: 'Închide',
-            autofocus: true,
+          TvDoneButton(
+            isOnlyControl: true,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -229,7 +228,7 @@ Future<void> showTvQrSheet(
 
 /// A legal page of the website, read on the TV: its text fetched from the
 /// page, paragraph by paragraph (each takes the focus, so the remote reads
-/// down the page), with "Închide" and a QR code to read it on the phone.
+/// down the page), with "Gata" and a QR code to read it on the phone.
 /// Apple TV's `LegalTextSheet`.
 Future<void> showTvLegalText(
   BuildContext context, {
@@ -263,6 +262,23 @@ class _LegalText extends StatefulWidget {
 
 class _LegalTextState extends State<_LegalText> {
   List<_LegalBlock>? _blocks;
+  final _done = FocusNode(debugLabel: 'legal-done');
+  final _firstParagraph = FocusNode(debugLabel: 'legal-first');
+
+  @override
+  void dispose() {
+    _done.dispose();
+    _firstParagraph.dispose();
+    super.dispose();
+  }
+
+  /// The text came while "Gata" held the focus for it: the page opens on
+  /// its first paragraph, as if it had been there from the start.
+  void _focusText() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _done.hasFocus) _firstParagraph.requestFocus();
+    });
+  }
   bool _failed = false;
 
   @override
@@ -281,6 +297,7 @@ class _LegalTextState extends State<_LegalText> {
           : const <_LegalBlock>[];
       if (!mounted) return;
       setState(() => blocks.isEmpty ? _failed = true : _blocks = blocks);
+      if (blocks.isNotEmpty) _focusText();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -338,9 +355,11 @@ class _LegalTextState extends State<_LegalText> {
               child: Column(
                 children: [
                   const SizedBox(height: 44),
-                  TvPillButton(
-                    label: 'Închide',
-                    autofocus: _blocks == null,
+                  // The text takes the focus once it is in; until then,
+                  // or when it can't come, "Gata" is all there is.
+                  TvDoneButton(
+                    isOnlyControl: true,
+                    focusNode: _done,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   const SizedBox(height: 16),
@@ -380,7 +399,7 @@ class _LegalTextState extends State<_LegalText> {
         itemCount: blocks.length,
         itemBuilder: (context, i) => _Paragraph(
           block: blocks[i],
-          autofocus: i == 0,
+          focusNode: i == 0 ? _firstParagraph : null,
         ),
       );
     }
@@ -402,15 +421,15 @@ class _LegalTextState extends State<_LegalText> {
 }
 
 class _Paragraph extends StatelessWidget {
-  const _Paragraph({required this.block, required this.autofocus});
+  const _Paragraph({required this.block, this.focusNode});
 
   final _LegalBlock block;
-  final bool autofocus;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     return TvFocusable(
-      autofocus: autofocus,
+      focusNode: focusNode,
       scrollIntoView: true,
       onSelect: () {},
       semanticLabel: block.text,

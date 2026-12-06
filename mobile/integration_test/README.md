@@ -49,7 +49,9 @@ app back on its home screen, silent, on a healthy network.
   stations have, one with only MP3, a playlist station whose only item is a real, public YouTube
   playlist (its test needs the internet, as the YouTube player can't be faked), and a playlist station
   whose item is a 5-minute audio clip, a finite HLS stream it can seek in. Beta's song has lyrics, which
-  the server serves as the backend does (`/songs/<id>/lyrics/`).
+  the server serves as the backend does (`/songs/<id>/lyrics/`). Delta played a song every 4 minutes for
+  the last 5 hours (`stations-metadata-history`, any window, each song named after its start); the other
+  stations have no history.
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
 
@@ -74,7 +76,7 @@ anything can start one, as the bundled list streams from the real internet.
 harness waits for its rows (`TvMainScreen`) in place of the station list. A test acts with the remote:
 `pressRemote` and `holdRemote` (with Android's key repeats), `pressRemoteUntil` to move the focus until a
 condition holds, `pressCard` to reach a station's card through the rows and press it, and `focusedIn<T>()`
-to ask what holds the focus. The "Continue watching" test opens its entry's link as the TV's home screen
+and `focusedLabel` (what TalkBack reads for it) to ask what holds the focus. The "Continue watching" test opens its entry's link as the TV's home screen
 does, with an Android VIEW intent (`url_launcher`); that the entry shows in the home screen's **Play Next**
 row is checked by hand (`flutter run integration_test/tv_test.dart`, which leaves the app installed, then
 Home).

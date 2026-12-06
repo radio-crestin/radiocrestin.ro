@@ -14,10 +14,12 @@ import 'tv_player_model.dart';
 /// "Melodii recente" (a playlist's "Listă de redare") in a sheet, as Apple
 /// TV's from the top right corner: the page stays the station that plays.
 ///
-/// A song closes the sheet, then opens its YouTube search (two sheets
-/// never stand at once); an item plays and closes it.
-Future<void> showTvPlayerList(BuildContext context, TvPlayerModel model) async {
-  final song = await showTvSheet<TvRecentSong>(
+/// A song opens its YouTube search over the sheet, which stays under it:
+/// "Gata" or Back there comes back to the list, on the same song. An item
+/// plays and closes the sheet. No "Gata" of its own: the list fills the
+/// sheet and runs on, and Back closes it.
+Future<void> showTvPlayerList(BuildContext context, TvPlayerModel model) {
+  return showTvSheet<void>(
     context,
     builder: (context) => TvSheetPanel(
       width: _width,
@@ -27,23 +29,34 @@ Future<void> showTvPlayerList(BuildContext context, TvPlayerModel model) async {
       ),
     ),
   );
-  if (song == null || !context.mounted) return;
-  await showTvYoutubeSearch(context, title: song.title, artist: song.artist);
 }
 
-// Apple TV's sheet, halved: 900 points wide, about 6.5 rows.
+// Apple TV's sheet, halved: 900 points wide; the list fills its height,
+// about 8.5 rows.
 const _width = 450.0;
 const _rowHeight = 48.0;
-const _visibleRows = 6.5;
+const _visibleRows = 8.5;
 
 class _PlayerList extends StatelessWidget {
   const _PlayerList({required this.model});
 
   final TvPlayerModel model;
 
+  /// The songs that fill the sheet, and a few to spare below: fewer, and
+  /// an older hour is fetched without waiting for the focus to go down.
+  static final _rowsToFill = _visibleRows.ceil() + 3;
+
+  /// How near the end the focus comes before an older hour is fetched.
+  static const _rowsAhead = 4;
+
   @override
   Widget build(BuildContext context) {
     final rows = model.isPlaylist ? _items(context) : _songs(context);
+    if (!model.isPlaylist) _keepFilled();
+    final isWaiting = !model.isPlaylist &&
+        (model.recentSongs == null ||
+            model.isLoadingOlderSongs ||
+            (rows.isEmpty && model.hasOlderSongs));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,24 +70,45 @@ class _PlayerList extends StatelessWidget {
         SizedBox(
           height: _rowHeight * _visibleRows,
           child: rows.isEmpty
-              ? const _Empty()
-              : ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  clipBehavior: Clip.none,
-                  children: rows,
+              ? (isWaiting ? const _Waiting() : const _Empty())
+              : ClipRect(
+                  clipper: const _RowsClip(),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    clipBehavior: Clip.none,
+                    children: [
+                      ...rows,
+                      if (model.isLoadingOlderSongs) const _LoadingRow(),
+                    ],
+                  ),
                 ),
         ),
       ],
     );
   }
 
+  /// Too few songs to fill the sheet: the hour before, after this frame.
+  void _keepFilled() {
+    final songs = model.recentSongs;
+    if (songs == null || songs.length >= _rowsToFill) return;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => model.loadOlderSongs());
+  }
+
   List<Widget> _songs(BuildContext context) {
     final heardNow = model.heardNow();
+    final songs = model.recentSongs ?? const [];
     return [
-      for (final (i, song) in (model.recentSongs ?? const []).indexed)
+      for (final (i, song) in songs.indexed)
         _QuietRow(
+          key: ValueKey(song.startedAt),
           autofocus: i == 0,
-          onSelect: () => Navigator.of(context).pop(song),
+          // Near the end: the hour before comes in under it.
+          onFocused: i >= songs.length - _rowsAhead
+              ? model.loadOlderSongs
+              : null,
+          onSelect: () => showTvYoutubeSearch(context,
+              title: song.title, artist: song.artist),
           thumbnailUrl: song.thumbnailUrl,
           title: song.title,
           subtitle: song.artist,
@@ -89,6 +123,7 @@ class _PlayerList extends StatelessWidget {
     return [
       for (final (i, item) in model.playlistItems.indexed)
         _QuietRow(
+          key: ValueKey(item.id),
           autofocus: i == (current < 0 ? 0 : current),
           onSelect: () {
             GetIt.instance<PlaylistController>().playItemAt(i);
@@ -118,16 +153,71 @@ class _PlayerList extends StatelessWidget {
   }
 }
 
-/// No songs yet: the sheet says so and keeps its size; Back or the
-/// barrier closes it.
+/// The list's edges: the rows scroll out under the title and the sheet's
+/// bottom, while the row in focus, a little larger, still overhangs the
+/// sides.
+class _RowsClip extends CustomClipper<Rect> {
+  const _RowsClip();
+
+  static const _overhang = 16.0;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-_overhang, 0, size.width + _overhang, size.height);
+
+  @override
+  bool shouldReclip(_RowsClip oldClipper) => false;
+}
+
+/// The songs on their way, where the list will be: it holds the focus,
+/// so Back closes the sheet.
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Focus(
+      autofocus: true,
+      child: Center(child: _Spinner()),
+    );
+  }
+}
+
+/// Under the last song while the hour before it loads.
+class _LoadingRow extends StatelessWidget {
+  const _LoadingRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: _rowHeight,
+      child: Center(child: _Spinner()),
+    );
+  }
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.square(
+      dimension: 18,
+      child: CircularProgressIndicator(
+          color: TvColors.primary, strokeWidth: 2.5),
+    );
+  }
+}
+
+/// No songs: the sheet says so and keeps its size; Back closes it.
 class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
+    return const Focus(
       autofocus: true,
-      child: const Center(
+      child: Center(
         child: Text(
           'Încă nu știm ce s-a cântat înainte.',
           style: TextStyle(color: TvColors.textSecondary, fontSize: 13),
@@ -142,6 +232,7 @@ class _Empty extends StatelessWidget {
 /// item that plays stands on a pink plate.
 class _QuietRow extends StatelessWidget {
   const _QuietRow({
+    super.key,
     required this.autofocus,
     required this.onSelect,
     required this.thumbnailUrl,
@@ -151,10 +242,14 @@ class _QuietRow extends StatelessWidget {
     this.focusSign,
     this.isCurrent = false,
     this.isPlaying = false,
+    this.onFocused,
   });
 
   final bool autofocus;
   final VoidCallback onSelect;
+
+  /// Called each time it takes the focus.
+  final VoidCallback? onFocused;
   final String? thumbnailUrl;
   final String title;
   final String subtitle;
@@ -168,6 +263,9 @@ class _QuietRow extends StatelessWidget {
     return TvFocusable(
       autofocus: autofocus,
       onSelect: onSelect,
+      onFocusChange: (focused) {
+        if (focused) onFocused?.call();
+      },
       scrollIntoView: true,
       semanticLabel: '$title, $subtitle',
       builder: (context, focused, _) {

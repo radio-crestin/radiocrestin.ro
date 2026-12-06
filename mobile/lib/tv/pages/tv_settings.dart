@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../appAudioHandler.dart';
@@ -16,7 +17,7 @@ import 'tv_settings_sheets.dart';
 /// page's icon and "Setări" on the left; on the right, grouped sections of
 /// filled rows (icon, name, value, chevron), the first one in focus. A
 /// press opens the setting's choices on their own ([showTvChoiceSheet]).
-/// "Înapoi" and Back close it.
+/// "Înapoi", Back and Left from the rows close it.
 class TvSettings extends StatelessWidget {
   const TvSettings({super.key, required this.onClose});
 
@@ -48,13 +49,16 @@ class TvSettings extends StatelessWidget {
               children: [
                 const SizedBox(width: 340, child: _PageMark()),
                 Expanded(
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([
-                      TvAmbientSettings.instance,
-                      TvNightModes.instance,
-                      SeekModeManager.seekMode,
-                    ]),
-                    builder: (context, _) => const _Groups(),
+                  child: _LeftGoesBack(
+                    onBack: onClose,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([
+                        TvAmbientSettings.instance,
+                        TvNightModes.instance,
+                        SeekModeManager.seekMode,
+                      ]),
+                      builder: (context, _) => const _Groups(),
+                    ),
                   ),
                 ),
               ],
@@ -67,6 +71,31 @@ class TvSettings extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Left from the rows goes back, as on Apple TV's own pages: nothing
+/// stands to their left but the page's icon.
+class _LeftGoesBack extends StatelessWidget {
+  const _LeftGoesBack({required this.onBack, required this.child});
+
+  final VoidCallback onBack;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, event) {
+        if (event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+          return KeyEventResult.ignored;
+        }
+        if (event is KeyDownEvent) onBack();
+        return KeyEventResult.handled;
+      },
+      child: child,
     );
   }
 }
@@ -226,8 +255,8 @@ class _Groups extends StatelessWidget {
       : 'Oprit';
 
   static String _nightFooter(TvNightModes night) => night.hasNightHours
-      ? 'Între aceste ore ecranul e mai întunecat și apar doar imagini de '
-          'noapte.'
+      ? 'Între aceste ore ecranul de repaus e mai întunecat și apar doar '
+          'imagini de noapte.'
       : 'Pornește-le ca ecranul să se întunece seara și să apară doar '
           'imagini de noapte.';
 
@@ -278,8 +307,8 @@ class _Groups extends StatelessWidget {
   void _chooseNightHours(BuildContext context) => showTvChoiceSheet<bool>(
         context,
         title: 'Orele de noapte',
-        explanation: 'Între orele alese ecranul e mai întunecat și apar doar '
-            'imagini de noapte.',
+        explanation: 'Între orele alese ecranul de repaus e mai întunecat și '
+            'apar doar imagini de noapte.',
         selected: TvNightModes.instance.hasNightHours,
         choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
         onChoose: TvNightModes.instance.setHasNightHours,
