@@ -146,12 +146,16 @@ private struct RecentSongRow: View {
 struct YouTubeSearchSheet: View {
     let song: SongEntry
     let onDismiss: () -> Void
+    /// Dark over the whole screen; false in a sheet, which has its own.
+    var fillsScreen = true
 
     @State private var status: YouTubeOpenStatus?
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.88).ignoresSafeArea()
+            if fillsScreen {
+                Color.black.opacity(0.88).ignoresSafeArea()
+            }
             HStack(alignment: .center, spacing: 96) {
                 details
                 if let url = YouTubeLink.search(title: song.title, artist: song.artist) {

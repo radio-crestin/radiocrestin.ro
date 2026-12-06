@@ -68,10 +68,6 @@ struct HomeChrome: View {
     }
 
     @State private var isSharing = false
-    @State private var songOnYouTube: SongEntry?
-    /// Chosen in the recent songs sheet: its YouTube search opens once the
-    /// sheet has gone, two covers can't stand at once.
-    @State private var songChosenInList: SongEntry?
     @State private var showsLyrics = false
     @State private var showsList = false
 
@@ -114,10 +110,6 @@ struct HomeChrome: View {
                 ShareSheet(stationTitle: station.title, url: url, onDismiss: { isSharing = false })
                     .presentationBackground(.clear)
             }
-        }
-        .fullScreenCover(item: $songOnYouTube) { song in
-            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
-                .presentationBackground(.clear)
         }
 
         .frame(
@@ -363,10 +355,7 @@ struct HomeChrome: View {
                 .accessibilityHidden(true)
         }
         .onChange(of: showsLyrics) { _, shown in onCommand(.lyricsShown(shown)) }
-        .sheet(isPresented: $showsList, onDismiss: {
-            songOnYouTube = songChosenInList
-            songChosenInList = nil
-        }) { listSheet(for: station) }
+        .sheet(isPresented: $showsList) { listSheet(for: station) }
         // The history of the station shown at launch, not tuned in yet:
         // only a tune-in fetched it.
         .task(id: station.slug) {
@@ -403,24 +392,7 @@ struct HomeChrome: View {
                 artist: station.songArtist,
                 in: appState.songHistory.entries(for: station.slug)
             )
-            RecentSongsList(
-                entries: entries,
-                heardNow: appState.heardClock.heardNow(at:),
-                onOpen: { song in
-                    songChosenInList = song
-                    showsList = false
-                },
-                visibleRows: 6.5
-            )
-            .frame(width: 900)
-            .padding(Theme.Spacing.xxl)
-            .overlay {
-                if entries.isEmpty {
-                    Text("Încă nu știm ce s-a cântat înainte.")
-                        .font(.system(size: 26))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
+            RecentSongsSheet(entries: entries, heardNow: appState.heardClock.heardNow(at:))
         }
     }
 
@@ -550,5 +522,36 @@ private struct CornerSlot<Content: View>: View {
                     .allowsHitTesting(false)
             }
             .animation(.easeInOut(duration: 0.2), value: isFocused)
+    }
+}
+
+/// The station's last songs in a sheet. A song's YouTube search opens in
+/// a sheet over it, and closing that one comes back to the list.
+private struct RecentSongsSheet: View {
+    let entries: [SongEntry]
+    let heardNow: (Date) -> Date
+
+    @State private var songOnYouTube: SongEntry?
+
+    var body: some View {
+        RecentSongsList(
+            entries: entries,
+            heardNow: heardNow,
+            onOpen: { songOnYouTube = $0 },
+            visibleRows: 6.5
+        )
+        .frame(width: 900)
+        .padding(Theme.Spacing.xxl)
+        .overlay {
+            if entries.isEmpty {
+                Text("Încă nu știm ce s-a cântat înainte.")
+                    .font(.system(size: 26))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .sheet(item: $songOnYouTube) { song in
+            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil },
+                               fillsScreen: false)
+        }
     }
 }
