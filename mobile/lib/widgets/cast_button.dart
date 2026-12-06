@@ -72,13 +72,21 @@ class _SheetSurface extends StatelessWidget {
 // Active route tracking
 // ═══════════════════════════════════════════════════════════════════
 
-/// Tracks whether audio plays on a Chromecast or an AirPlay device.
+/// Tracks whether audio plays on a Chromecast or an AirPlay device, and the
+/// AirPlay details the device sheet shows (the device's name, and whether
+/// iOS sees any nearby).
 mixin _CastRouteTracker<T extends StatefulWidget> on State<T> {
   final List<StreamSubscription> _routeSubs = [];
 
   bool _chromecastCasting = false;
   bool _airPlayActive = false;
   bool _castServiceReady = false;
+
+  /// iOS sees other audio routes nearby (AirPlay or Bluetooth devices).
+  bool _airPlayAvailable = false;
+
+  /// The AirPlay device audio plays on ("Dormitor"), when iOS names it.
+  String? _airPlayRouteName;
 
   @override
   void initState() {
@@ -95,9 +103,15 @@ mixin _CastRouteTracker<T extends StatefulWidget> on State<T> {
       try {
         final ap = AirPlayRouteState.instance;
         _airPlayActive = ap.isActive;
-        _routeSubs.add(ap.isActiveStream.listen((v) {
-          if (mounted) setState(() => _airPlayActive = v);
-        }));
+        _airPlayAvailable = ap.isAvailable;
+        _airPlayRouteName = ap.routeName;
+        _routeSubs.addAll([
+          ap.isActiveStream.listen((v) => _setRoute(() => _airPlayActive = v)),
+          ap.isAvailableStream
+              .listen((v) => _setRoute(() => _airPlayAvailable = v)),
+          ap.routeNameStream
+              .listen((v) => _setRoute(() => _airPlayRouteName = v)),
+        ]);
       } catch (e, st) {
         debugPrint('$runtimeType: AirPlayRouteState init failed: $e\n$st');
       }
@@ -116,9 +130,16 @@ mixin _CastRouteTracker<T extends StatefulWidget> on State<T> {
       return;
     }
     _castServiceReady = true;
-    _routeSubs.add(GetIt.instance<CastService>().isCasting.listen((v) {
-      if (mounted) setState(() => _chromecastCasting = v);
-    }));
+    final casting = GetIt.instance<CastService>().isCasting;
+    // Read now: the stream may replay its value only after the first
+    // frame, which would show "not casting" for a frame (the sheet).
+    _chromecastCasting = casting.value;
+    _routeSubs.add(
+        casting.listen((v) => _setRoute(() => _chromecastCasting = v)));
+  }
+
+  void _setRoute(VoidCallback change) {
+    if (mounted) setState(change);
   }
 
   @override
@@ -276,21 +297,30 @@ class _CastButtonState extends State<CastButton>
 // Device bottom sheet — live-updating, unified
 // ═══════════════════════════════════════════════════════════════════
 
-/// What the Chromecast card shows.
-enum _CastCardState {
+/// What the sheet's card shows: where the audio plays, or where it can go.
+enum _CardContent {
   /// Audio plays on a Chromecast; the card offers to disconnect it.
-  connected,
+  chromecast,
 
+  /// Audio plays on an AirPlay device; the card opens iOS's picker.
+  airPlay,
+
+  /// Audio plays on this phone; the card lists where it can go.
+  devices,
+}
+
+/// How the Chromecast scan stands, on the device list's last line.
+enum _ScanStatus {
   /// iOS blocks the local network, so no Chromecast can be found.
   blocked,
 
-  /// The scan found Chromecasts on the Wi-Fi.
-  found,
-
-  /// The scan runs and has found nothing yet.
+  /// The scan runs; the devices it finds join the list as they come.
   searching,
 
-  /// The scan ended without finding anything.
+  /// The scan ended; the list holds what it found.
+  done,
+
+  /// The scan ended without finding any Chromecast.
   empty,
 }
 
@@ -302,7 +332,8 @@ class _DeviceSheet extends StatefulWidget {
   State<_DeviceSheet> createState() => _DeviceSheetState();
 }
 
-class _DeviceSheetState extends State<_DeviceSheet> {
+class _DeviceSheetState extends State<_DeviceSheet>
+    with _CastRouteTracker<_DeviceSheet> {
   /// How long a scan shows as running: mDNS can take up to 15s.
   static const _searchDuration = Duration(seconds: 15);
 
@@ -310,7 +341,6 @@ class _DeviceSheetState extends State<_DeviceSheet> {
   Timer? _searchTimer;
 
   List<GoogleCastDevice> _devices = [];
-  bool _chromecastCasting = false;
   String? _connectedDeviceName;
   bool _searching = true;
 
@@ -319,14 +349,18 @@ class _DeviceSheetState extends State<_DeviceSheet> {
   LocalNetworkAccess? _localNetwork;
   bool _deniedReported = false;
 
-  _CastCardState get _cardState {
-    if (_chromecastCasting) return _CastCardState.connected;
+  _CardContent get _cardContent {
+    // A Chromecast plays the stream itself, whatever the phone's route.
+    if (_chromecastCasting) return _CardContent.chromecast;
+    if (_airPlayActive) return _CardContent.airPlay;
+    return _CardContent.devices;
+  }
+
+  _ScanStatus get _scanStatus {
     // Retrying won't help until the user allows it in Settings.
-    if (_localNetwork == LocalNetworkAccess.denied) {
-      return _CastCardState.blocked;
-    }
-    if (_devices.isNotEmpty) return _CastCardState.found;
-    return _searching ? _CastCardState.searching : _CastCardState.empty;
+    if (_localNetwork == LocalNetworkAccess.denied) return _ScanStatus.blocked;
+    if (_searching) return _ScanStatus.searching;
+    return _devices.isEmpty ? _ScanStatus.empty : _ScanStatus.done;
   }
 
   @override
@@ -337,7 +371,6 @@ class _DeviceSheetState extends State<_DeviceSheet> {
     final cs = widget.castService;
     if (cs != null) {
       _devices = cs.devices.value;
-      _chromecastCasting = cs.isCasting.value;
       _connectedDeviceName = cs.connectedDeviceName.value;
 
       // Discovery runs continuously from app init (or from the first
@@ -349,13 +382,10 @@ class _DeviceSheetState extends State<_DeviceSheet> {
       // in-flight probes and forces the whole cycle to start over,
       // which makes the sheet look empty when devices were seconds
       // away from publishing. Manual refresh is available via the
-      // "Caută din nou" buttons on the card.
+      // "Caută din nou" button on the card.
 
       _subs.add(cs.devices.listen((d) {
         if (mounted) setState(() => _devices = d);
-      }));
-      _subs.add(cs.isCasting.listen((v) {
-        if (mounted) setState(() => _chromecastCasting = v);
       }));
       _subs.add(cs.connectedDeviceName.listen((name) {
         if (mounted) setState(() => _connectedDeviceName = name);
@@ -421,6 +451,7 @@ class _DeviceSheetState extends State<_DeviceSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final content = _cardContent;
     return SafeArea(
       // Scrolls only when large text makes it taller than the screen.
       child: SingleChildScrollView(
@@ -430,19 +461,26 @@ class _DeviceSheetState extends State<_DeviceSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _SheetHeader(),
-            _CastCard(
-              state: _cardState,
-              devices: _devices,
-              searching: _searching,
-              connectedDeviceName: _connectedDeviceName,
-              onConnect: _connect,
-              onDisconnect: _disconnect,
-              onRescan: _rescan,
-              onOpenSettings: _openAppSettings,
+            _SheetCard(
+              contentKey: content,
+              child: switch (content) {
+                _CardContent.chromecast => _ConnectedChromecast(
+                    deviceName: _connectedDeviceName,
+                    onDisconnect: _disconnect,
+                  ),
+                _CardContent.airPlay =>
+                  _ConnectedAirPlay(routeName: _airPlayRouteName),
+                _CardContent.devices => _DeviceList(
+                    devices: _devices,
+                    airPlayNearby: _airPlayAvailable,
+                    scanStatus: _scanStatus,
+                    onConnect: _connect,
+                    onRescan: _rescan,
+                    onOpenSettings: _openAppSettings,
+                  ),
+              },
             ),
             const _SectionLabel('SAU'),
-            // AirPlay — native picker (handles connect & disconnect)
-            if (Platform.isIOS) const _AirPlayRow(),
             _DeviceRow(
               icon: Icons.tv_rounded,
               title: 'Aplicația pe televizor',
@@ -544,87 +582,24 @@ class _SheetHeader extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// Chromecast card
+// Sheet card: the device audio plays on, or the device list
 // ═══════════════════════════════════════════════════════════════════
 
-/// The Chromecast card: the scan, the devices it found, why it found none,
-/// or the device audio plays on.
-///
-/// It keeps at least [minHeight], so the sheet keeps its height as a scan
-/// starts, finds devices or ends.
-class _CastCard extends StatelessWidget {
-  static const double minHeight = 212;
+/// The sheet's rounded card. It grows and cross-fades as its content
+/// changes (a device found, a cast started), so nothing jumps.
+class _SheetCard extends StatelessWidget {
+  /// Changes when [child] shows something else, which starts the fade.
+  final Object contentKey;
+  final Widget child;
 
-  final _CastCardState state;
-  final List<GoogleCastDevice> devices;
-  final bool searching;
-  final String? connectedDeviceName;
-  final ValueChanged<GoogleCastDevice> onConnect;
-  final VoidCallback onDisconnect;
-  final VoidCallback onRescan;
-  final VoidCallback onOpenSettings;
-
-  const _CastCard({
-    required this.state,
-    required this.devices,
-    required this.searching,
-    required this.connectedDeviceName,
-    required this.onConnect,
-    required this.onDisconnect,
-    required this.onRescan,
-    required this.onOpenSettings,
-  });
+  const _SheetCard({required this.contentKey, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).deviceSheetColors;
-    final content = switch (state) {
-      _CastCardState.connected => _ConnectedChromecast(
-          deviceName: connectedDeviceName,
-          onDisconnect: onDisconnect,
-        ),
-      _CastCardState.blocked => _CardMessage(
-          leading: _IconBubble(
-            icon: Icons.lock_outline_rounded,
-            background: colors.tint,
-            color: colors.accent,
-            size: 44,
-          ),
-          title: 'Permite accesul la rețeaua locală',
-          body: 'Așa găsim televizorul sau boxa din Wi-Fi-ul tău.',
-          button: _CardButton(
-            label: 'Deschide Setările',
-            icon: Icons.north_east_rounded,
-            iconAlignment: IconAlignment.end,
-            onPressed: onOpenSettings,
-          ),
-        ),
-      _CastCardState.found => _FoundDevices(
-          devices: devices,
-          searching: searching,
-          onConnect: onConnect,
-          onRescan: onRescan,
-        ),
-      _CastCardState.searching => const _CardMessage(
-          leading: _PulsingCastIcon(),
-          title: 'Căutăm televizoare și boxe',
-          body: 'în rețeaua ta Wi-Fi · durează câteva secunde',
-        ),
-      _CastCardState.empty => _CardMessage(
-          title: 'Nu am găsit niciun dispozitiv',
-          body: 'Verifică dacă telefonul și televizorul sunt conectate la '
-              'același Wi-Fi și dacă televizorul e pornit.',
-          button: _CardButton(
-            label: 'Caută din nou',
-            icon: Icons.refresh_rounded,
-            onPressed: onRescan,
-          ),
-        ),
-    };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
-        color: colors.card,
+        color: Theme.of(context).deviceSheetColors.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         clipBehavior: Clip.antiAlias,
         child: AnimatedSize(
@@ -639,7 +614,7 @@ class _CastCard extends StatelessWidget {
               alignment: Alignment.topCenter,
               children: [...previous, if (current != null) current],
             ),
-            child: KeyedSubtree(key: ValueKey(state), child: content),
+            child: KeyedSubtree(key: ValueKey(contentKey), child: child),
           ),
         ),
       ),
@@ -647,164 +622,81 @@ class _CastCard extends StatelessWidget {
   }
 }
 
-/// A centered message on the card: what happens or went wrong, and the
-/// button that helps.
-class _CardMessage extends StatelessWidget {
-  final Widget? leading;
-  final String title;
-  final String body;
-  final Widget? button;
-
-  const _CardMessage({
-    this.leading,
-    required this.title,
-    required this.body,
-    this.button,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final leading = this.leading;
-    final button = this.button;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _CastCard.minHeight),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (leading != null) ...[leading, const SizedBox(height: 16)],
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: theme.deviceSheetColors.textSecondary,
-                ),
-              ),
-              if (button != null) ...[const SizedBox(height: 14), button],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The card's filled pink button ("Caută din nou", "Deschide Setările").
-class _CardButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final IconAlignment iconAlignment;
-  final VoidCallback onPressed;
-
-  const _CardButton({
-    required this.label,
-    required this.icon,
-    this.iconAlignment = IconAlignment.start,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 18),
-      iconAlignment: iconAlignment,
-      label: Text(label),
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.deviceAction,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-}
-
-/// The Chromecasts the scan found, each one tap from playing.
-class _FoundDevices extends StatelessWidget {
+/// Where the audio can go, shown at once while the Chromecast scan runs
+/// under it: AirPlay first (iOS), then each Chromecast as it is found, and
+/// a last line on how the scan stands.
+class _DeviceList extends StatelessWidget {
   final List<GoogleCastDevice> devices;
-  final bool searching;
+  final bool airPlayNearby;
+  final _ScanStatus scanStatus;
   final ValueChanged<GoogleCastDevice> onConnect;
   final VoidCallback onRescan;
+  final VoidCallback onOpenSettings;
 
-  const _FoundDevices({
+  const _DeviceList({
     required this.devices,
-    required this.searching,
+    required this.airPlayNearby,
+    required this.scanStatus,
     required this.onConnect,
     required this.onRescan,
+    required this.onOpenSettings,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).deviceSheetColors;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _CastCard.minHeight),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SectionLabel(
-            'GĂSITE ÎN WI-FI-UL TĂU',
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
-            // The scan keeps looking for more; once it ends, the user can
-            // start it again for a device that's missing.
-            trailing: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 150),
-              child: searching
-                  ? SizedBox.square(
-                      key: const ValueKey('searching'),
-                      dimension: 44,
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: colors.pulse,
-                            semanticsLabel: 'Se caută',
-                          ),
-                        ),
-                      ),
-                    )
-                  : IconButton(
-                      key: const ValueKey('rescan'),
-                      onPressed: onRescan,
-                      tooltip: 'Caută din nou',
-                      constraints:
-                          const BoxConstraints.tightFor(width: 44, height: 44),
-                      padding: EdgeInsets.zero,
-                      icon: Icon(
-                        Icons.refresh_rounded,
-                        size: 20,
-                        color: colors.label,
-                      ),
-                    ),
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionLabel(
+          'DISPOZITIVE',
+          padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+        ),
+        if (Platform.isIOS) _AirPlayRow(devicesNearby: airPlayNearby),
+        for (final device in devices)
+          _ChromecastRow(
+            key: ValueKey(device.deviceID),
+            device: device,
+            onTap: () => onConnect(device),
           ),
-          for (final device in devices)
-            _ChromecastRow(device: device, onTap: () => onConnect(device)),
-          const SizedBox(height: 8),
-        ],
-      ),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: _ScanStatusLine(
+            key: ValueKey(scanStatus),
+            status: scanStatus,
+            onRescan: onRescan,
+            onOpenSettings: onOpenSettings,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// AirPlay and Bluetooth, first in the device list.
+///
+/// iOS lists those devices only in its own picker, never to the app, so the
+/// row is one entry that opens the picker; [devicesNearby] says when iOS
+/// sees some, so the listener knows their Apple TV or HomePod is there.
+class _AirPlayRow extends StatelessWidget {
+  final bool devicesNearby;
+
+  const _AirPlayRow({required this.devicesNearby});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _CardDeviceRow(
+          icon: Icons.airplay_rounded,
+          title: 'AirPlay și Bluetooth',
+          subtitle: devicesNearby
+              ? 'Găsite în apropiere · Apple TV, HomePod, căști'
+              : 'Apple TV, HomePod, căști, boxe',
+          action: 'Alege',
+        ),
+        const _AirPlayPickerOverlay(source: 'device_list'),
+      ],
     );
   }
 }
@@ -814,7 +706,38 @@ class _ChromecastRow extends StatelessWidget {
   final GoogleCastDevice device;
   final VoidCallback onTap;
 
-  const _ChromecastRow({required this.device, required this.onTap});
+  const _ChromecastRow({super.key, required this.device, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return _CardDeviceRow(
+      icon: _chromecastIcon(device),
+      title: device.friendlyName,
+      subtitle: device.modelName,
+      action: 'Conectează',
+      onTap: onTap,
+    );
+  }
+}
+
+/// A device on the card: its icon in a circle, its name, and a pill that
+/// says what a tap on the row does.
+class _CardDeviceRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String action;
+
+  /// `null` when a native view over the row takes the tap (AirPlay).
+  final VoidCallback? onTap;
+
+  const _CardDeviceRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -828,39 +751,248 @@ class _ChromecastRow extends StatelessWidget {
           child: Row(
             children: [
               _IconBubble(
-                icon: _chromecastIcon(device),
+                icon: icon,
                 background: colors.cardInner,
                 color: colors.icon,
               ),
               const SizedBox(width: 14),
-              Expanded(
-                child: _RowTexts(
-                  title: device.friendlyName,
-                  subtitle: device.modelName,
-                ),
-              ),
+              Expanded(child: _RowTexts(title: title, subtitle: subtitle)),
               const SizedBox(width: 8),
-              // The whole row connects; the pill says what a tap does.
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: colors.cardInner,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  'Conectează',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: colors.accent,
-                  ),
-                ),
-              ),
+              _Pill(action),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The pink-on-grey pill at the end of a row ("Conectează", "Schimbă").
+class _Pill extends StatelessWidget {
+  final String label;
+
+  const _Pill(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).deviceSheetColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: colors.cardInner,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: colors.accent,
+        ),
+      ),
+    );
+  }
+}
+
+/// An invisible AirPlay picker over a row, in a [Stack].
+///
+/// A tap opens iOS's own list of AirPlay and Bluetooth devices, where the
+/// listener connects one, switches to another or comes back to the iPhone.
+class _AirPlayPickerOverlay extends StatelessWidget {
+  /// Which row opened the picker, for analytics.
+  final String source;
+
+  const _AirPlayPickerOverlay({required this.source});
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: AirPlayRoutePickerView(
+        tintColor: Colors.transparent,
+        activeTintColor: Colors.transparent,
+        backgroundColor: Colors.transparent,
+        onShowPickerView: () => AnalyticsService.instance
+            .capture('airplay_picker_opened', {'source': source}),
+      ),
+    );
+  }
+}
+
+/// The device list's last line: how the Chromecast scan stands, and the
+/// button that helps when it found nothing or can't run.
+class _ScanStatusLine extends StatelessWidget {
+  final _ScanStatus status;
+  final VoidCallback onRescan;
+  final VoidCallback onOpenSettings;
+
+  const _ScanStatusLine({
+    super.key,
+    required this.status,
+    required this.onRescan,
+    required this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).deviceSheetColors;
+    final rescan = _LineButton(label: 'Caută din nou', onPressed: onRescan);
+    return switch (status) {
+      _ScanStatus.searching => _StatusLine(
+          leading: SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: colors.spinner,
+            ),
+          ),
+          text: 'Căutăm Chromecast în Wi-Fi…',
+        ),
+      _ScanStatus.done => _StatusLine(
+          leading: Icon(Icons.wifi_rounded, size: 18, color: colors.label),
+          text: 'Lipsește un Chromecast?',
+          button: rescan,
+        ),
+      _ScanStatus.empty => _StatusLine(
+          leading: Icon(Icons.wifi_rounded, size: 18, color: colors.label),
+          text: 'Niciun Chromecast găsit. Telefonul și televizorul trebuie '
+              'să fie în același Wi-Fi.',
+          button: rescan,
+        ),
+      _ScanStatus.blocked => _StatusLine(
+          leading: Icon(
+            Icons.lock_outline_rounded,
+            size: 18,
+            color: colors.accent,
+          ),
+          text: 'Permite accesul la rețeaua locală, ca să găsim Chromecast '
+              'în Wi-Fi.',
+          button: _LineButton(
+            label: 'Setări',
+            icon: Icons.north_east_rounded,
+            onPressed: onOpenSettings,
+          ),
+        ),
+    };
+  }
+}
+
+/// A slim line: a small icon where the rows' icons stand, a short text and
+/// an optional button.
+class _StatusLine extends StatelessWidget {
+  final Widget leading;
+  final String text;
+  final Widget? button;
+
+  const _StatusLine({required this.leading, required this.text, this.button});
+
+  @override
+  Widget build(BuildContext context) {
+    final button = this.button;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 4, 6),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            SizedBox(width: 40, child: Center(child: leading)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.35,
+                    color: Theme.of(context).deviceSheetColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            if (button != null) button else const SizedBox(width: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A pink text button at the end of a status line.
+class _LineButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback onPressed;
+
+  const _LineButton({required this.label, this.icon, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = this.icon;
+    final style = TextButton.styleFrom(
+      foregroundColor: Theme.of(context).deviceSheetColors.accent,
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    );
+    if (icon == null) {
+      return TextButton(onPressed: onPressed, style: style, child: Text(label));
+    }
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: style,
+      icon: Icon(icon, size: 16),
+      iconAlignment: IconAlignment.end,
+      label: Text(label),
+    );
+  }
+}
+
+/// The device audio plays on, with [action] to stop or change it.
+class _ConnectedDevice extends StatelessWidget {
+  final IconData icon;
+  final String name;
+  final Widget action;
+
+  const _ConnectedDevice({
+    required this.icon,
+    required this.name,
+    required this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionLabel(
+          'CONECTAT',
+          padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 12, 16),
+          child: Row(
+            children: [
+              _IconBubble(
+                icon: icon,
+                background: AppColors.deviceAction,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: _RowTexts(
+                  title: name,
+                  titleWeight: FontWeight.w600,
+                  subtitle: 'Se aude acum',
+                  subtitleColor: Theme.of(context).deviceSheetColors.accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              action,
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -878,151 +1010,45 @@ class _ConnectedChromecast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).deviceSheetColors;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _ConnectedDevice(
+      icon: Icons.cast_connected_rounded,
+      name: deviceName ?? 'Chromecast',
+      action: TextButton(
+        onPressed: onDisconnect,
+        style: TextButton.styleFrom(
+          backgroundColor: colors.cardInner,
+          foregroundColor: colors.accent,
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        child: const Text('Deconectează'),
+      ),
+    );
+  }
+}
+
+/// The AirPlay device audio plays on ("Dormitor").
+///
+/// A tap opens iOS's picker, the only place to switch to another AirPlay
+/// device or back to the iPhone: the app can't change the route itself.
+class _ConnectedAirPlay extends StatelessWidget {
+  final String? routeName;
+
+  const _ConnectedAirPlay({required this.routeName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
       children: [
-        const _SectionLabel(
-          'CONECTAT',
-          padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+        _ConnectedDevice(
+          icon: Icons.airplay_rounded,
+          name: routeName ?? 'AirPlay',
+          action: const _Pill('Schimbă'),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 12, 16),
-          child: Row(
-            children: [
-              const _IconBubble(
-                icon: Icons.cast_connected_rounded,
-                background: AppColors.deviceAction,
-                color: Colors.white,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: _RowTexts(
-                  title: deviceName ?? 'Chromecast',
-                  titleWeight: FontWeight.w600,
-                  subtitle: 'Se aude acum',
-                  subtitleColor: colors.accent,
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: onDisconnect,
-                style: TextButton.styleFrom(
-                  backgroundColor: colors.cardInner,
-                  foregroundColor: colors.accent,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: const StadiumBorder(),
-                  textStyle: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                child: const Text('Deconectează'),
-              ),
-            ],
-          ),
-        ),
+        const _AirPlayPickerOverlay(source: 'connected_card'),
       ],
-    );
-  }
-}
-
-/// The cast icon in a pink circle, with rings spreading out of it while the
-/// scan runs. Reduce Motion keeps it still.
-class _PulsingCastIcon extends StatefulWidget {
-  const _PulsingCastIcon();
-
-  @override
-  State<_PulsingCastIcon> createState() => _PulsingCastIconState();
-}
-
-class _PulsingCastIconState extends State<_PulsingCastIcon>
-    with SingleTickerProviderStateMixin {
-  static const double _size = 56;
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ringColor = Theme.of(context).deviceSheetColors.pulse;
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: _size,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (!MediaQuery.disableAnimationsOf(context))
-              for (final phase in const [0.0, 0.5])
-                Positioned.fill(
-                  child: _PulseRing(
-                    animation: _controller,
-                    phase: phase,
-                    color: ringColor,
-                  ),
-                ),
-            const Positioned.fill(
-              child: _IconBubble(
-                icon: Icons.cast_rounded,
-                background: AppColors.deviceAction,
-                color: Colors.white,
-                size: _size,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One ring that grows out of the searching icon and fades as it goes.
-class _PulseRing extends AnimatedWidget {
-  /// Where in the loop this ring starts, so two rings take turns.
-  final double phase;
-  final Color color;
-
-  const _PulseRing({
-    required Animation<double> animation,
-    required this.phase,
-    required this.color,
-  }) : super(listenable: animation);
-
-  Animation<double> get _progress => listenable as Animation<double>;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = (_progress.value + phase) % 1;
-    return Transform.scale(
-      scale: 1 + 1.1 * Curves.easeOut.transform(t),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: color.withValues(alpha: 0.55 * (1 - t)),
-            width: 2,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1031,42 +1057,32 @@ class _PulseRing extends AnimatedWidget {
 // Row widgets
 // ═══════════════════════════════════════════════════════════════════
 
-/// A small all-caps label over a group of rows, with an optional control
-/// at its end.
+/// A small all-caps label over a group of rows.
 class _SectionLabel extends StatelessWidget {
   final String text;
   final EdgeInsetsGeometry padding;
-  final Widget? trailing;
 
   const _SectionLabel(
     this.text, {
     this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 4),
-    this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
-    final trailing = this.trailing;
-    final label = Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
-          color: Theme.of(context).deviceSheetColors.label,
-        ),
-      ),
-    );
     return Padding(
       padding: padding,
-      child: trailing == null
-          ? label
-          : ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(children: [Expanded(child: label), trailing]),
-            ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.6,
+            color: Theme.of(context).deviceSheetColors.label,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1076,20 +1092,18 @@ class _IconBubble extends StatelessWidget {
   final IconData icon;
   final Color background;
   final Color color;
-  final double size;
 
   const _IconBubble({
     required this.icon,
     required this.background,
     required this.color,
-    this.size = 40,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: size,
-      height: size,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(color: background, shape: BoxShape.circle),
       child: Icon(icon, size: 22, color: color),
     );
@@ -1228,34 +1242,6 @@ class _BetaBadge extends StatelessWidget {
           color: colors.accent,
         ),
       ),
-    );
-  }
-}
-
-/// AirPlay row with native picker overlay — always shows, handles both connect & disconnect.
-class _AirPlayRow extends StatelessWidget {
-  const _AirPlayRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        const _DeviceRow(
-          icon: Icons.airplay_rounded,
-          title: 'AirPlay și Bluetooth',
-          subtitle: 'Căști, boxe, HomePod, Apple TV',
-        ),
-        Positioned.fill(
-          child: AirPlayRoutePickerView(
-            tintColor: Colors.transparent,
-            activeTintColor: Colors.transparent,
-            backgroundColor: Colors.transparent,
-            onShowPickerView: () {
-              AnalyticsService.instance.capture('airplay_picker_opened');
-            },
-          ),
-        ),
-      ],
     );
   }
 }
