@@ -58,6 +58,9 @@ struct HomeChrome: View {
         case scrubber
         /// The strip between the buttons and the rows.
         case bridge
+        /// Out of sight right of the last button: Right from there takes
+        /// the focus up to the corner.
+        case toCorner
 
         var isInCorner: Bool {
             [.list, .favorite, .share, .rest, .settings].contains(self)
@@ -73,6 +76,9 @@ struct HomeChrome: View {
     @State private var showsList = false
 
     @FocusState private var focused: Control?
+    /// The corner is within the focus's reach: Right past the last button
+    /// opened it.
+    @State private var cornerReachable = false
     /// The last of the controls here to hold the focus.
     @State private var lastControl: Control?
 
@@ -87,9 +93,6 @@ struct HomeChrome: View {
                     onPress: player.togglePlayPause
                 )
                 .focused($focused, equals: .scrubber)
-                .onMoveCommand { direction in
-                    if direction == .up { reachCorner() }
-                }
                 .disabled(!takesFocus)
                 .frame(width: HomeLayout.heroLinesWidth)
                 .padding(.leading, HomeLayout.heroTextLeading)
@@ -169,10 +172,10 @@ struct HomeChrome: View {
     /// The station's favorite, sharing, the screensaver now and the night
     /// modes, then Settings, on the brand's line.
     private func corner(hero station: Station?) -> some View {
-        // Always within reach: a swipe on the remote, unlike a click on
-        // its edge, sends no move command, and only the focus engine,
-        // guided by the corner's focus section, takes it up here.
-        let reachable = takesFocus
+        // Reached by going right past the last button, not by Up: the
+        // corner turns focusable once `toCorner` asks for it (or with no
+        // buttons, at once).
+        let reachable = takesFocus && (station == nil || cornerReachable)
         return HStack(alignment: .top, spacing: CircleControl.gap) {
             if let station {
                 let isPlaylist = station.kind == .playlist
@@ -279,8 +282,9 @@ struct HomeChrome: View {
         }
     }
 
-    /// Up from a button, or right from the last: the corner takes the focus.
+    /// Right past the last button: the corner takes the focus.
     private func reachCorner() {
+        cornerReachable = true
         Task { @MainActor in
             // Focusable first: the focus engine must see it.
             try? await Task.sleep(for: .milliseconds(30))
@@ -349,7 +353,14 @@ struct HomeChrome: View {
                 size: HomeLayout.heroSmallSide
             )
             .disabled(!takesFocus)
-            .onMoveCommand { if $0 == .up { reachCorner() } }
+            // Right of the last button: a swipe or a click there goes up
+            // to the corner (`focusMoved`).
+            Color.clear
+                .frame(width: 160, height: HomeLayout.heroPlaySide)
+                .contentShape(Rectangle())
+                .focusable(takesFocus)
+                .focused($focused, equals: .toCorner)
+                .accessibilityHidden(true)
         }
         .onChange(of: showsLyrics) { _, shown in onCommand(.lyricsShown(shown)) }
         .sheet(isPresented: $showsList, onDismiss: {
@@ -413,14 +424,13 @@ struct HomeChrome: View {
         }
     }
 
-    /// Up from a button: the corner, which no other move reaches. 
+    /// Up from a button: a playlist item's scrubber. Not the corner,
+    /// which Right past the last button reaches. 
     private func move(_ direction: MoveCommandDirection, from control: Control) {
-        guard direction == .up else { return }
-        if let station = appState.homeHero(in: shelves)?.station, hasScrubber(station) {
-            focused = .scrubber
-        } else {
-            reachCorner()
-        }
+        guard direction == .up,
+              let station = appState.homeHero(in: shelves)?.station,
+              hasScrubber(station) else { return }
+        focused = .scrubber
     }
 
     /// The playing item of a playlist has a length to move through.
@@ -485,8 +495,16 @@ struct HomeChrome: View {
             } else {
                 leave()
             }
+        case .toCorner:
+            if lastControl?.isInCorner == true {
+                // Down from the corner: back to playback.
+                focused = .play
+            } else {
+                reachCorner()
+            }
         case .some(let control):
             lastControl = control
+            if !control.isInCorner { cornerReachable = false }
             focus.controlsTookFocus()
             top.controlsTookFocus()
         case nil:

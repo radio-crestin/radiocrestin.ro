@@ -27,6 +27,8 @@ struct SettingsView: View {
     @State private var confirmsReset = false
     /// The page opens on its first row, as Apple TV's Settings does.
     @FocusState private var firstRowFocused: Bool
+    /// The page's left side, which a move left from the rows reaches.
+    @FocusState private var leftSideFocused: Bool
 
     /// A page opened as a QR code.
     private struct LegalLink: Identifiable {
@@ -52,6 +54,8 @@ struct SettingsView: View {
         // white in focus.
         HStack(alignment: .center, spacing: 80) {
             pageMark
+                .frame(maxHeight: .infinity)
+                .overlay { backOnArrival }
             ScrollView {
                 VStack(alignment: .leading, spacing: 44) {
                     group("Redare") {
@@ -151,6 +155,21 @@ struct SettingsView: View {
     }
 
     // MARK: - Rows
+
+    /// Left from the rows, by a swipe or a click, goes back, as Apple TV's
+    /// own pages do: the left side takes the focus, out of sight, and the
+    /// page closes. A swipe sends no move command, only the focus engine
+    /// moves, so something there must take the focus.
+    private var backOnArrival: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .focusable()
+            .focused($leftSideFocused)
+            .onChange(of: leftSideFocused) { _, arrived in
+                if arrived { onBack() }
+            }
+            .accessibilityHidden(true)
+    }
 
     /// The page's icon and name, large, as Apple TV's Settings shows its
     /// own on the left.
