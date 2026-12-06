@@ -191,8 +191,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   StreamSubscription? _connectionErrorSub;
   StreamSubscription? _playbackStateSub;
   StreamSubscription? _stationChangeSub;
-  StreamSubscription? _videoModeSub;
-  StreamSubscription? _videoContentSub;
+  StreamSubscription? _videoKeySub;
 
   /// Identity of the video item for which the user explicitly collapsed the
   /// full player. While it matches the currently-starting video, auto-open is
@@ -295,17 +294,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     });
 
-    // Auto-open the full player whenever video content starts playing (TV video
-    // mode, or a playlist advancing/resuming into a video item) so the picture
-    // is immediately visible. Tap-to-open is handled in StationsList; these
-    // cover auto-advance and background→foreground resume. `.distinct()` +
-    // reacting only to the true transition avoids re-opening on every emit.
-    _videoModeSub = _audioHandler.isVideoMode
-        .distinct()
-        .listen((on) => _maybeAutoOpenForVideo(on));
-    _videoContentSub = _playlistController.isVideoContent
-        .distinct()
-        .listen((on) => _maybeAutoOpenForVideo(on));
+    // Opens the full player each time another video starts (a TV channel,
+    // a video or YouTube playlist item; by a tap, next/previous, a playlist
+    // advancing or a resume), so its picture is never left hidden behind the
+    // mini player. Keyed on the video's identity, not a video-mode flag: going
+    // from one TV channel to the next keeps the flag on.
+    _videoKeySub = Rx.merge<Object?>([
+      _audioHandler.isVideoMode,
+      _audioHandler.currentStation,
+      _playlistController.currentItem,
+      _playlistController.isVideoContent,
+      _playlistController.isYoutubeContent,
+    ]).map((_) => _currentVideoKey()).distinct().listen(_maybeAutoOpenForVideo);
 
     // Defer non-critical work to after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -479,7 +479,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Playlist video items are keyed by item id; TV channels by station slug.
   String? _currentVideoKey() {
     if (_playlistController.isActive &&
-        _playlistController.isVideoContent.value) {
+        (_playlistController.isVideoContent.value ||
+            _playlistController.isYoutubeContent.value)) {
       final id = _playlistController.currentItem.value?.id;
       return id == null ? null : 'pl-$id';
     }
@@ -490,12 +491,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return null;
   }
 
-  /// Opens the full player when [videoStarting] is true, unless the user
-  /// already collapsed the panel for this exact video item.
-  void _maybeAutoOpenForVideo(bool videoStarting) {
-    if (!videoStarting || !mounted) return;
-    final key = _currentVideoKey();
-    if (key == null) return;
+  /// Opens the full player for the video [key] that just started, unless
+  /// the user already collapsed the panel for this exact video.
+  void _maybeAutoOpenForVideo(String? key) {
+    if (key == null || !mounted) return;
     if (key == _suppressVideoAutoOpenKey) return; // user chose the mini player
     final panel = slidingUpPanelController;
     if (panel.isAttached && panel.isPanelClosed) {
@@ -600,8 +599,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _connectionErrorSub?.cancel();
     _playbackStateSub?.cancel();
     _stationChangeSub?.cancel();
-    _videoModeSub?.cancel();
-    _videoContentSub?.cancel();
+    _videoKeySub?.cancel();
     _customEventSub?.cancel();
     _imageCachePruneTimer?.cancel();
     _announcementsSub?.cancel();
