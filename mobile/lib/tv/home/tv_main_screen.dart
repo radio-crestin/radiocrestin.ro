@@ -21,6 +21,7 @@ import '../player/tv_player_list_sheet.dart';
 import '../player/tv_player_model.dart';
 import '../player/tv_player_pane.dart';
 import '../player/tv_player_sheets.dart';
+import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_auto_advance.dart';
 import '../widgets/tv_blurred_artwork.dart';
@@ -108,7 +109,7 @@ class TvMainScreenState extends State<TvMainScreen> {
         if (node.hasFocus) _playerFocused(control: i);
       });
     }
-    for (final node in _playerFocus.corner) {
+    for (final node in [..._playerFocus.corner, _playerFocus.scrubber]) {
       node.addListener(() {
         if (node.hasFocus) _playerFocused();
       });
@@ -150,10 +151,15 @@ class TvMainScreenState extends State<TvMainScreen> {
   }
 
   /// A song without lyrics empties the lyrics button's place: its focus
-  /// goes to the button before it.
+  /// goes to the button before it. A radio after a playlist has no
+  /// progress bar: its focus goes to play.
   void _keepControlFocusShown() {
     final controls = _playerFocus.controls;
     final shown = _shownControls;
+    if (_playerFocus.scrubber.hasFocus && !_player.isPlaylist) {
+      controls[TvPlayerFocus.play].requestFocus();
+      return;
+    }
     if (!controls[TvPlayerFocus.lyrics].hasFocus) return;
     if (shown.contains(TvPlayerFocus.lyrics)) return;
     final before = shown.contains(TvPlayerFocus.dislike)
@@ -441,6 +447,9 @@ class TvMainScreenState extends State<TvMainScreen> {
     ];
   }
 
+  /// The playing item of a playlist has a length to move through.
+  bool get _hasScrubber => _player.isPlaylist && TvPlaybackSteps.canSeek;
+
   KeyEventResult _playerArrow(TvSpot spot, int index, TraversalDirection to) {
     final corner = _playerFocus.corner;
     final hasStation = _player.station != null;
@@ -458,11 +467,23 @@ class TvMainScreenState extends State<TvMainScreen> {
             _playerFocus.controls[shown[at - 1]].requestFocus();
           case TraversalDirection.right when at < shown.length - 1:
             _playerFocus.controls[shown[at + 1]].requestFocus();
-          // Up: the corner's first button, "Melodii recente".
+          // Up: a playlist item's progress bar, else the corner's first
+          // button, "Melodii recente".
+          case TraversalDirection.up:
+            _hasScrubber
+                ? _playerFocus.scrubber.requestFocus()
+                : corner[first].requestFocus();
+          case TraversalDirection.down:
+            rows();
+          default:
+            break;
+        }
+      case TvSpot.scrubber:
+        switch (to) {
           case TraversalDirection.up:
             corner[first].requestFocus();
           case TraversalDirection.down:
-            rows();
+            _playerFocus.controls[_playerFocus.lastControl].requestFocus();
           default:
             break;
         }

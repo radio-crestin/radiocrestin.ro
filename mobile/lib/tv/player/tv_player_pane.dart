@@ -1,9 +1,6 @@
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
-import 'package:get_it/get_it.dart';
-
-import '../../services/playlist_controller.dart';
 import '../../types/Station.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
@@ -12,16 +9,19 @@ import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
 import '../widgets/tv_marquee_text.dart';
 import 'tv_player_model.dart';
+import 'tv_playlist_scrubber.dart';
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner }
+enum TvSpot { control, corner, scrubber }
 
-/// The player's focus: its buttons and its corner.
+/// The player's focus: its buttons, a playlist item's progress bar over
+/// them, and its corner.
 class TvPlayerFocus {
   final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final corner = List.generate(5, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
+  final scrubber = FocusNode(debugLabel: 'scrubber');
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -40,7 +40,7 @@ class TvPlayerFocus {
   static const settings = 4;
 
   void dispose() {
-    for (final node in [...controls, ...corner]) {
+    for (final node in [...controls, ...corner, scrubber]) {
       node.dispose();
     }
   }
@@ -114,6 +114,9 @@ class TvPlayerPane extends StatelessWidget {
   /// line, as on Apple TV.
   static const controlsTop = contentTop + artworkSide;
 
+  /// The middle of a playlist item's progress track, over the buttons.
+  static const scrubberTrack = controlsTop - 31;
+
   @override
   Widget build(BuildContext context) {
     final station = model.station;
@@ -140,11 +143,15 @@ class TvPlayerPane extends StatelessWidget {
             child: _Info(pane: this, station: station),
           ),
           if (model.isPlaylist)
-            const Positioned(
-              top: controlsTop - 33,
+            Positioned(
+              top: scrubberTrack - TvPlaylistScrubber.trackCenter,
               left: textLeading,
               width: linesWidth,
-              child: _Progress(),
+              child: TvPlaylistScrubber(
+                focusNode: focus.scrubber,
+                onArrow: (to) => actions.onArrow(TvSpot.scrubber, 0, to),
+                onPress: model.togglePlayback,
+              ),
             ),
           Positioned(
             top: controlsTop,
@@ -153,57 +160,6 @@ class TvPlayerPane extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// A playlist item's progress over the buttons: a thin track, the time
-/// played and the length.
-class _Progress extends StatelessWidget {
-  const _Progress();
-
-  static String _time(Duration d) {
-    final m = d.inMinutes;
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final playlist = GetIt.instance<PlaylistController>();
-    return StreamBuilder<Duration>(
-      stream: playlist.position.stream,
-      initialData: playlist.position.value,
-      builder: (context, snapshot) {
-        final length = playlist.duration.value ?? Duration.zero;
-        if (length <= Duration.zero) return const SizedBox.shrink();
-        final at = snapshot.data ?? Duration.zero;
-        final share =
-            (at.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0);
-        const style = TextStyle(color: TvColors.textSecondary, fontSize: 10);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: share,
-                minHeight: 4,
-                color: TvColors.primary,
-                backgroundColor: const Color(0x33FFFFFF),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(_time(at), style: style),
-                const Spacer(),
-                Text(_time(length), style: style),
-              ],
-            ),
-          ],
-        );
-      },
     );
   }
 }

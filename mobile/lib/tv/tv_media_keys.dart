@@ -4,13 +4,14 @@ import 'package:get_it/get_it.dart';
 
 import '../appAudioHandler.dart';
 import 'tv_playback_steps.dart';
+import 'tv_seek_scrub.dart';
 
 /// The remote's media keys, on every Android TV screen.
 ///
 /// Play/pause, play and pause; next and previous (through a playlist's
 /// items, then the stations, see [TvPlaybackSteps]); fast-forward and
-/// rewind jump 10 s in a clip and change the station on a radio; the
-/// channel keys change the station. It sits under the D-pad navigator,
+/// rewind jump 10 s in a clip, faster while held ([TvSeekScrub]), and
+/// change the station on a radio; the channel keys change the station. It sits under the D-pad navigator,
 /// whose own shortcuts would otherwise take next and previous to move
 /// the focus.
 class TvMediaKeys extends StatelessWidget {
@@ -30,6 +31,8 @@ class TvMediaKeys extends StatelessWidget {
 
   /// Acts on a media key; ignores every other key.
   static KeyEventResult handle(KeyEvent event) {
+    final direction = _seekKeys[event.logicalKey];
+    if (direction != null) return _seek(event, direction);
     final action = _actions[event.logicalKey];
     if (action == null) return KeyEventResult.ignored;
     if (event is KeyDownEvent) action();
@@ -47,11 +50,24 @@ class TvMediaKeys extends StatelessWidget {
     LogicalKeyboardKey.mediaTrackPrevious: TvPlaybackSteps.previous,
     LogicalKeyboardKey.channelUp: TvPlaybackSteps.next,
     LogicalKeyboardKey.channelDown: TvPlaybackSteps.previous,
-    LogicalKeyboardKey.mediaFastForward: () => TvPlaybackSteps.canSeek
-        ? TvPlaybackSteps.seekBy(TvPlaybackSteps.jump)
-        : TvPlaybackSteps.next(),
-    LogicalKeyboardKey.mediaRewind: () => TvPlaybackSteps.canSeek
-        ? TvPlaybackSteps.seekBy(-TvPlaybackSteps.jump)
-        : TvPlaybackSteps.previous(),
   };
+
+  static final Map<LogicalKeyboardKey, int> _seekKeys = {
+    LogicalKeyboardKey.mediaFastForward: 1,
+    LogicalKeyboardKey.mediaRewind: -1,
+  };
+
+  /// Fast-forward and rewind: through the clip, or on a radio to the
+  /// station after or before.
+  static KeyEventResult _seek(KeyEvent event, int direction) {
+    final scrub = TvSeekScrub.instance;
+    if (event is KeyUpEvent) {
+      scrub.release();
+    } else if (TvPlaybackSteps.canSeek) {
+      scrub.step(direction, isRepeat: event is KeyRepeatEvent);
+    } else if (event is KeyDownEvent) {
+      direction > 0 ? TvPlaybackSteps.next() : TvPlaybackSteps.previous();
+    }
+    return KeyEventResult.handled;
+  }
 }
