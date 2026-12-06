@@ -73,9 +73,6 @@ struct HomeChrome: View {
     @State private var showsList = false
 
     @FocusState private var focused: Control?
-    /// The top right corner (the full player, Settings) is within the
-    /// focus's reach: Right from the last button opened it.
-    @State private var cornerReachable = false
     /// The last of the controls here to hold the focus.
     @State private var lastControl: Control?
 
@@ -101,7 +98,10 @@ struct HomeChrome: View {
             if let hero {
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, HomeLayout.heroControlsTop)
+                    // Down from anywhere in the corner lands on them.
+                    .focusSection()
             }
             corner(hero: hero?.station)
             bridge
@@ -167,12 +167,13 @@ struct HomeChrome: View {
     // MARK: - The top right corner
 
     /// The station's favorite, sharing, the screensaver now and the night
-    /// modes, then Settings, on the brand's line. Within the focus's reach
-    /// once a button asks for it (or without a hero, from the cards).
+    /// modes, then Settings, on the brand's line.
     private func corner(hero station: Station?) -> some View {
-        let hasButtons = station != nil
-        let reachable = takesFocus && (!hasButtons || cornerReachable)
-        return HStack(alignment: .top, spacing: 0) {
+        // Always within reach: a swipe on the remote, unlike a click on
+        // its edge, sends no move command, and only the focus engine,
+        // guided by the corner's focus section, takes it up here.
+        let reachable = takesFocus
+        return HStack(alignment: .top, spacing: CircleControl.gap) {
             if let station {
                 let isPlaylist = station.kind == .playlist
                 cornerButton(.list, isPlaylist ? "list.bullet" : "music.note.list",
@@ -197,6 +198,8 @@ struct HomeChrome: View {
         .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
+        // Across the screen: Up from anywhere under it lands here.
+        .focusSection()
     }
 
     /// Settings opens a menu first: the sleep timer and the darker screen
@@ -234,7 +237,7 @@ struct HomeChrome: View {
                        height: HomeLayout.cornerButtonSide * 0.65)
         }
         .menuStyle(.button)
-        .buttonStyle(.bordered)
+        .circleButtonStyle()
         .buttonBorderShape(.circle)
         .frame(width: HomeLayout.cornerButtonSide, height: HomeLayout.cornerButtonSide)
         .disabled(!isFocusable)
@@ -278,7 +281,6 @@ struct HomeChrome: View {
 
     /// Up from a button, or right from the last: the corner takes the focus.
     private func reachCorner() {
-        cornerReachable = true
         Task { @MainActor in
             // Focusable first: the focus engine must see it.
             try? await Task.sleep(for: .milliseconds(30))
@@ -485,7 +487,6 @@ struct HomeChrome: View {
             }
         case .some(let control):
             lastControl = control
-            if !control.isInCorner { cornerReachable = false }
             focus.controlsTookFocus()
             top.controlsTookFocus()
         case nil:
@@ -508,30 +509,28 @@ struct HomeChrome: View {
 }
 
 /// A button of the top right corner, its name under it while it is
-/// selected.
+/// selected. The name hangs under the button without widening it, so
+/// the buttons stand at their usual spacing.
 private struct CornerSlot<Content: View>: View {
     let name: String
     let isFocused: Bool
     @ViewBuilder let content: Content
 
-    /// Wide enough for the longest name on one line; the slots touch, so
-    /// the names keep the buttons apart.
-    static var width: CGFloat { 150 }
-
     var body: some View {
-        VStack(spacing: 14) {
-            content
-            // Only the selected one's: its room is kept, nothing moves.
-            Text(name)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .shadow(color: .black.opacity(0.6), radius: 6)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .opacity(isFocused ? 1 : 0)
-                .accessibilityHidden(true)
-        }
-        .frame(width: Self.width)
-        .animation(.easeInOut(duration: 0.2), value: isFocused)
+        content
+            .overlay(alignment: .top) {
+                // Only the selected one's: nothing moves.
+                Text(name)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .shadow(color: .black.opacity(0.6), radius: 6)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .offset(y: HomeLayout.cornerButtonSide + 18)
+                    .opacity(isFocused ? 1 : 0)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            .animation(.easeInOut(duration: 0.2), value: isFocused)
     }
 }

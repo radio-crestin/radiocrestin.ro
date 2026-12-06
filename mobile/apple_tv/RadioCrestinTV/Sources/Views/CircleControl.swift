@@ -88,11 +88,7 @@ struct CircleControl: View {
     /// The brand's pink play button; the system's gray for the others.
     @ViewBuilder
     private func styled(_ button: some View) -> some View {
-        if isPrimary {
-            button.buttonStyle(.borderedProminent).tint(Theme.primary)
-        } else {
-            button.buttonStyle(.bordered)
-        }
+        button.circleButtonStyle(isPrimary: isPrimary)
     }
 
     /// A pink symbol (the favorite, a liked song) stays pink; the others
@@ -102,5 +98,24 @@ struct CircleControl: View {
         if isPrimary { return AnyShapeStyle(isFocused ? Theme.primary : .white) }
         if tint != Theme.textPrimary { return AnyShapeStyle(tint) }
         return AnyShapeStyle(.primary)
+    }
+}
+
+extension View {
+    /// Apple TV's own round button: Liquid Glass from tvOS 26 (the play
+    /// button's tinted pink), the system's bordered button before.
+    @ViewBuilder
+    func circleButtonStyle(isPrimary: Bool = false) -> some View {
+        if #available(tvOS 26.0, *) {
+            if isPrimary {
+                buttonStyle(.glassProminent).tint(Theme.primary)
+            } else {
+                buttonStyle(.glass)
+            }
+        } else if isPrimary {
+            buttonStyle(.borderedProminent).tint(Theme.primary)
+        } else {
+            buttonStyle(.bordered)
+        }
     }
 }

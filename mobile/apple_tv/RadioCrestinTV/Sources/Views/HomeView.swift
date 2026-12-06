@@ -11,17 +11,18 @@ enum HomeLayout {
     // The player on top. Tall enough that, at rest, only the first row
     // shows under it, low on the screen with room between them: the
     // second row's title starts below the screen.
-    static let heroHeight: CGFloat = 700
+    static let heroHeight: CGFloat = 730
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 44
     /// From the top of the screen to the player's artwork: the top fifth
-    /// of the screen stays clear, so what is behind (a video) shows.
-    static let heroContentTop: CGFloat = 216
+    /// of the screen and more stays clear, so what is behind (a video)
+    /// shows.
+    static let heroContentTop: CGFloat = 240
     /// As large as on the player it replaced.
     static let heroArtworkSide: CGFloat = 400
-    static let heroGap: CGFloat = 56
-    /// The artwork at the screen's margin, as on the player it replaced.
-    static let heroLeading: CGFloat = margin
+    static let heroGap: CGFloat = 72
+    /// The artwork a little in from the screen's margin.
+    static let heroLeading: CGFloat = margin + 72
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
     /// The player's lines, up to the screen's right margin.

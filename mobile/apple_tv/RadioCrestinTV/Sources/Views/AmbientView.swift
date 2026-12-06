@@ -431,7 +431,7 @@ struct NightCurtain: View {
             // The night hours: dimmed while the remote rests, under the
             // rest; bright again at once while the listener moves around.
             if isEnabled, modes.isNightTime {
-                DimWhileResting(opacity: modes.nightDim, delay: NightModes.dimDelay)
+                DimWhileResting(opacity: modes.nightDim, delay: NightModes.nightDimDelay)
                     .transition(.opacity)
             }
             IdleOverlay(
