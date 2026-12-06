@@ -15,3 +15,4 @@ from .playlist_update_api import StationPlaylistUpdateView
 from .announcements_api import AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView
 from .forms_api import FormPageView, FormResultsView, FormSubmitView
 from .contact_api import ContactMessageView
+from .background_images_api import BackgroundImageListView

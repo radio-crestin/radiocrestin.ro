@@ -1,3 +1,4 @@
+from .background_images import BackgroundImageAdmin
 from .app_users import AppUsersAdmin
 from .announcement_categories import AnnouncementCategoryAdmin
 from .announcement_settings import AnnouncementSettingsAdmin
