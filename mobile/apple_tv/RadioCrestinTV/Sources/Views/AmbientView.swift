@@ -154,11 +154,9 @@ private struct AmbientNowPlaying: View {
     private var songAndStation: some View {
         VStack(alignment: .leading, spacing: 8) {
             // The paused badge after the name: before it, it moved the name.
+            // As on the player: its name, who listens, its rating.
             HStack(spacing: Theme.Spacing.sm) {
-                Text(station.title.uppercased())
-                    .font(.system(size: 20, weight: .bold))
-                    .tracking(2)
-                    .foregroundStyle(.white.opacity(0.85))
+                StationInfoLine(station: station, size: 21, showsRating: false)
                 playbackSign(height: 20)
             }
             // One line: the block keeps its height from song to song.
@@ -268,9 +266,13 @@ struct IdleOverlay<Content: View>: View {
     /// Back on it is the system's, which leaves the app (the home screen's
     /// resting screen), instead of waking the screen.
     var backLeaves = false
+    /// Shows after `RestDelay.onPlayer` while the main screen's focus is
+    /// on the player (`PlayerFocus`).
+    var restsSoonOnPlayer = false
     @ViewBuilder let content: () -> Content
 
     @ObservedObject private var activity = ActivityMonitor.shared
+    @ObservedObject private var playerFocus = PlayerFocus.shared
     @State private var isShowing: Bool
     /// Woken: it goes once the waking press is up and the focus is back.
     @State private var isWaking = false
@@ -289,6 +291,7 @@ struct IdleOverlay<Content: View>: View {
         showRequest: Int = 0,
         restSoonRequest: Int = 0,
         backLeaves: Bool = false,
+        restsSoonOnPlayer: Bool = false,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
@@ -301,6 +304,7 @@ struct IdleOverlay<Content: View>: View {
         self.showRequest = showRequest
         self.restSoonRequest = restSoonRequest
         self.backLeaves = backLeaves
+        self.restsSoonOnPlayer = restsSoonOnPlayer
         _isShowing = State(initialValue: startsShowing)
     }
 
@@ -311,7 +315,8 @@ struct IdleOverlay<Content: View>: View {
     }
 
     private var currentDelay: TimeInterval {
-        RestDelay.current(delay: delay, afterTuneIn: restsSoon)
+        RestDelay.current(delay: delay, afterTuneIn: restsSoon,
+                          onPlayer: restsSoonOnPlayer && playerFocus.isOnPlayer)
     }
 
     var body: some View {
@@ -321,9 +326,9 @@ struct IdleOverlay<Content: View>: View {
                 WakeCatcher(backLeaves: backLeaves)
             }
         }
-        // Comes in slowly over the screen, goes at once on a press.
+        // Comes in slowly over the screen, goes softly on a press.
         .animation(
-            isShowing ? .easeInOut(duration: 1.6) : .easeOut(duration: 0.5),
+            isShowing ? .easeInOut(duration: 2.4) : .easeInOut(duration: 1.0),
             value: isShowing
         )
         .task(id: Wait(since: activity.lastActivity, delay: currentDelay,
@@ -426,6 +431,7 @@ struct IdleOverlay<Content: View>: View {
     private func hide() {
         if isShowing {
             activity.swallowsNextInput = false
+            activity.swallowsUntil = Date().addingTimeInterval(0.5)
             if backLeaves { activity.backLeavesRest = false }
         }
         isWaking = false
@@ -439,11 +445,34 @@ enum RestDelay {
     /// After a station is tuned in from a card: long enough to see what
     /// plays, short enough that the video or the resting screen follows.
     static let afterTuneIn: TimeInterval = 8
+    /// While the focus rests on the player's buttons: the station plays
+    /// and nothing else is being looked at.
+    static let onPlayer: TimeInterval = 5
 
-    /// The listener's delay, shorter after a tune-in. None when the
-    /// listener turned the screensaver off.
-    static func current(delay: TimeInterval, afterTuneIn: Bool) -> TimeInterval {
-        afterTuneIn && delay > 0 ? min(delay, Self.afterTuneIn) : delay
+    /// The listener's delay, shorter after a tune-in or on the player.
+    /// None when the listener turned the screensaver off.
+    static func current(
+        delay: TimeInterval,
+        afterTuneIn: Bool,
+        onPlayer: Bool = false
+    ) -> TimeInterval {
+        guard delay > 0 else { return delay }
+        if onPlayer { return min(delay, Self.onPlayer) }
+        return afterTuneIn ? min(delay, Self.afterTuneIn) : delay
+    }
+}
+
+/// Whether the main screen's focus is on the player's buttons (not the
+/// corner, not the rows): the screensaver then comes after
+/// `RestDelay.onPlayer`.
+@MainActor
+final class PlayerFocus: ObservableObject {
+    static let shared = PlayerFocus()
+
+    @Published private(set) var isOnPlayer = false
+
+    func set(_ onPlayer: Bool) {
+        if isOnPlayer != onPlayer { isOnPlayer = onPlayer }
     }
 }
 

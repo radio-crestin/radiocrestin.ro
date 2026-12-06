@@ -281,6 +281,7 @@ struct HomeView: View {
                 onCommand: onCommand,
                 refocus: refocus,
                 playFocus: chromePlayFocus,
+                focusScope: focusScope,
                 onLeave: { focusCard(in: first) }
             )
             .modifier(StaysBehindPage(scroll: scroll))
@@ -348,7 +349,8 @@ struct HomeView: View {
                         move: $favoriteMove,
                         focusRequest: cardFocus,
                         focusScope: focusScope,
-                        holdsDefaultFocus: shelf.id == firstShelf
+                        holdsDefaultFocus: appState.homeHero(in: shelves) == nil
+                            && shelf.id == firstShelf
                             && line.isFirst,
                         // The row whole, not the line: previous / next
                         // walk every station of a grid.
@@ -628,6 +630,7 @@ final class HomeFocus: ObservableObject {
 
     func cardTookFocus(stationId: Int, in shelf: StationShelf.ID) {
         if !isOnCard { isOnCard = true }
+        PlayerFocus.shared.set(false)
         lastCard[shelf] = stationId
         lastShelf = shelf
         // Published once: a move from card to card redraws nothing.

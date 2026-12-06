@@ -53,6 +53,8 @@ struct HomeChrome: View {
     var refocus: UUID? = nil
     /// Changed when a card tuned a station in: play takes the focus.
     var playFocus: UUID? = nil
+    /// The page's focus scope, where play holds the default focus.
+    let focusScope: Namespace.ID
     /// Focus leaves the top downwards: a card of the first row takes it.
     let onLeave: () -> Void
 
@@ -115,9 +117,6 @@ struct HomeChrome: View {
         .onChange(of: focused) { _, control in
             focusMoved(to: control, hasButtons: hero != nil)
         }
-        .onChange(of: focus.hasReachedCard) { _, reached in
-            if reached, hero != nil { focusPlayOnceReachable() }
-        }
         .onChange(of: refocus) { _, _ in
             refocusLastControl(hero: hero?.station)
         }
@@ -154,21 +153,10 @@ struct HomeChrome: View {
         )
     }
 
-    /// The page opens on the station that plays: once the launch's focus
-    /// has landed on a card and the buttons are within reach, it moves to
-    /// play, and the rows step back (`QuietUntilFocused`).
-    private func focusPlayOnceReachable() {
-        Task {
-            try? await Task.sleep(for: .milliseconds(150))
-            focused = .play
-        }
-    }
-
-    /// At launch, until a card has taken focus. Within the focus's reach
-    /// from the start, the play button took the launch's focus, which is
-    /// the first card's (the cards come on screen a moment later).
+    /// At launch with no station to show, until a card has taken focus.
+    /// With one, the page opens on its play button (`prefersDefaultFocus`).
     private var isWaiting: Bool {
-        !focus.hasReachedCard
+        !focus.hasReachedCard && appState.homeHero(in: shelves) == nil
     }
 
     /// Not drawn: at launch, and with the page scrolled where it cannot
@@ -347,6 +335,8 @@ struct HomeChrome: View {
                     onCommand(.playPause(station))
                 }
                 .focused($focused, equals: .play)
+                // The page opens on the station that plays, not the rows.
+                .prefersDefaultFocus(true, in: focusScope)
                 .onMoveCommand { move($0, from: .play) }
             }
             slot(width: HomeLayout.heroButtonSide) {
@@ -513,6 +503,7 @@ struct HomeChrome: View {
             }
         case .some(let control):
             lastControl = control
+            PlayerFocus.shared.set(!control.isInCorner && control != .toCorner)
             if !control.isInCorner { cornerReachable = false }
             focus.controlsTookFocus()
             top.controlsTookFocus()

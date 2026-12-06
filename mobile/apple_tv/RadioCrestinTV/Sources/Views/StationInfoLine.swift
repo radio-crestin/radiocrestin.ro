@@ -5,6 +5,8 @@ import SwiftUI
 struct StationInfoLine: View {
     let station: Station
     var size: CGFloat = 21
+    /// The stars: not on the resting screen.
+    var showsRating = true
 
     var body: some View {
         HStack(spacing: Theme.Spacing.md) {
@@ -30,7 +32,7 @@ struct StationInfoLine: View {
                     RomanianCount.phrase(listeners, one: "ascultător", many: "ascultători")
                 )
             }
-            if station.averageRating > 0 {
+            if showsRating, station.averageRating > 0 {
                 RatingStars(rating: station.averageRating, count: station.reviewCount, size: size)
             }
         }

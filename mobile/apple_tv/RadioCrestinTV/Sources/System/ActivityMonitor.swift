@@ -16,12 +16,17 @@ final class ActivityMonitor: ObservableObject {
 
     /// Set while the idle mode or the screensaver shows: the press or swipe
     /// that ends it does nothing else, as with the system's screensaver.
-    /// Play/Pause still plays or pauses.
+    /// Play/Pause plays or pauses without ending it.
     var swallowsNextInput = false
 
     /// Set while the home screen's resting screen shows: Back there is the
     /// system's, which leaves the app, instead of waking the screen.
     var backLeavesRest = false
+
+    /// Until then a press or swipe only finishes the waking: right after
+    /// the screen comes back, a second touch of the same gesture, or a
+    /// click following a swipe, must not act on the button under it.
+    var swallowsUntil = Date.distantPast
 
     /// The press or swipe that woke the screen is still down. The screen
     /// gives its focus back once it is up: moved while the press was down,
@@ -127,13 +132,14 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
             if monitor.swallowsNextInput, isBack, monitor.backLeavesRest {
                 // The system's: out of the app, the resting screen still up.
                 state = .failed
-            } else if monitor.swallowsNextInput {
+            } else if monitor.swallowsNextInput || Date() < monitor.swallowsUntil {
                 // Taken: the press or swipe only wakes the screen.
                 if swallowable {
                     monitor.wakingInputBegan()
                     state = .began
                 } else {
-                    monitor.wake()
+                    // Play/Pause plays or pauses and leaves the screen
+                    // resting: paused, it shows the station marked paused.
                     state = .failed
                 }
             } else {

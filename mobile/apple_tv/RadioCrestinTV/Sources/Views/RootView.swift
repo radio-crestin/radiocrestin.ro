@@ -77,6 +77,7 @@ struct RootView: View {
                 ambient: ambient,
                 gallery: gallery,
                 verses: verses,
+                player: playback.player,
                 nightModes: nightModes,
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented && !isLyricsShown,
@@ -497,7 +498,9 @@ private struct HomeScreensaver: View {
     let playback: PlaybackCoordinator
     @ObservedObject var ambient: AmbientSettings
     let gallery: BackgroundGallery
-    let verses: DailyVerseStore
+    @ObservedObject var verses: DailyVerseStore
+    /// Observed: playing or not decides what it rests into.
+    @ObservedObject var player: AudioPlayer
     let nightModes: NightModes
     let isEnabled: Bool
     let showRequest: Int
@@ -505,16 +508,18 @@ private struct HomeScreensaver: View {
     let onWake: () -> Void
 
     var body: some View {
+        let isPlaying = player.wantsToPlay
         IdleOverlay(
-            delay: ambient.screensaverDelay,
+            // While nothing plays the app does not rest into the playing
+            // screen: the verse of the day comes, after its own delay.
+            delay: isPlaying ? ambient.screensaverDelay : ambient.verseDelay,
             isEnabled: isEnabled,
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
             // Back on it leaves the app.
             backLeaves: true,
-            // Also while nothing plays: the picture and the clock, in
-            // place of tvOS's own screensaver (`SystemScreensaverGuard`).
-            condition: { true },
+            restsSoonOnPlayer: isPlaying,
+            condition: { player.wantsToPlay || verses.verse != nil },
             onWake: onWake
         ) {
             HomeAmbient(appState: appState, player: playback.player,
@@ -524,9 +529,9 @@ private struct HomeScreensaver: View {
     }
 }
 
-/// The idle screen, with the station that plays, if one does; mounted
-/// only while it shows. It turns to the verse of the day once nothing has
-/// been pressed and nothing has played for `AmbientSettings.verseDelay`.
+/// The idle screen, mounted only while it shows: the playing screen (the
+/// video alone, or the radio's picture and song, also paused), or the
+/// verse of the day once nothing has played for its delay.
 private struct HomeAmbient: View {
     @ObservedObject var appState: AppState
     @ObservedObject var player: AudioPlayer
@@ -550,7 +555,9 @@ private struct HomeAmbient: View {
                     .transition(.opacity)
             } else {
                 AmbientView(
-                    station: player.wantsToPlay ? appState.currentStation : nil,
+                    // Paused, it stays, marked paused, until the verse comes.
+                    station: player.wantsToPlay || appState.isPlaybackPaused
+                        ? appState.currentStation : nil,
                     player: player,
                     gallery: gallery
                 )
@@ -558,16 +565,17 @@ private struct HomeAmbient: View {
             }
         }
         .animation(.easeInOut(duration: 1.2), value: showsVerse)
+        // The verse once nothing has been pressed and nothing has played
+        // for its delay: a pause shows the paused station first.
         .task(id: VerseWait(since: activity.lastActivity,
-                            delay: ambient.verseDelay,
+                            stoppedAt: player.stoppedPlayingAt,
                             isPlaying: player.wantsToPlay)) {
             showsVerse = false
             guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
-            // Nothing pressed and nothing played for the whole delay.
             let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
             let left = restingSince
                 .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow
-            try? await Task.sleep(for: .seconds(max(0, left)))
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
             guard !Task.isCancelled else { return }
             showsVerse = true
         }
@@ -575,7 +583,7 @@ private struct HomeAmbient: View {
 
     private struct VerseWait: Equatable {
         let since: Date
-        let delay: TimeInterval
+        let stoppedAt: Date
         let isPlaying: Bool
     }
 }
