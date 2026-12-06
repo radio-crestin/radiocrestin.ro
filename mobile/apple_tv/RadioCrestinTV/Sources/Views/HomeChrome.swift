@@ -370,7 +370,8 @@ struct HomeChrome: View {
     // MARK: - Recent songs, a playlist's items
 
     /// The station's last songs, or a playlist's items, in a sheet: the
-    /// page stays the station that plays.
+    /// page stays the station that plays. The list fills the sheet, with
+    /// no "Gata" under it: Back closes it.
     @ViewBuilder
     private func listSheet(for station: Station) -> some View {
         if station.kind == .playlist {
@@ -380,7 +381,7 @@ struct HomeChrome: View {
                 items: isCurrent ? player.playlistItems : (station.playlistItems ?? []),
                 currentIndex: isCurrent ? player.playlistIndex : -1,
                 isPlaying: isCurrent && player.wantsToPlay,
-                visibleRows: 6.5,
+                visibleRows: 8.5,
                 onPlay: { index in
                     if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
                     showsList = false
@@ -389,16 +390,19 @@ struct HomeChrome: View {
                 onNextStation: {}
             )
             .frame(width: 900)
-            .sheetDoneButton { showsList = false }
             .padding(Theme.Spacing.xxl)
         } else {
-            let entries = SongTimeline.before(
-                shownTitle: station.songTitle,
-                artist: station.songArtist,
-                in: appState.songHistory.entries(for: station.slug)
+            RecentSongsSheet(
+                station: station,
+                songHistory: appState.songHistory,
+                heardNow: appState.heardClock.heardNow(at:),
+                onAppear: {
+                    Task { await appState.loadSongHistoryIfNeeded(for: station.slug) }
+                },
+                onNearEnd: {
+                    Task { await appState.loadOlderSongHistory(for: station.slug) }
+                }
             )
-            RecentSongsSheet(entries: entries, heardNow: appState.heardClock.heardNow(at:),
-                             onClose: { showsList = false })
         }
     }
 
@@ -531,35 +535,66 @@ private struct CornerSlot<Content: View>: View {
     }
 }
 
-/// The station's last songs in a sheet. A song's YouTube search opens in
-/// a sheet over it, and closing that one comes back to the list.
+/// The station's last songs in a sheet, older ones coming in as the
+/// listener moves down. A song's YouTube search opens in a sheet over it,
+/// and closing that one comes back to the list.
 private struct RecentSongsSheet: View {
-    let entries: [SongEntry]
+    let station: Station
+    /// Observed here: older songs come in while the sheet is open.
+    @ObservedObject var songHistory: SongHistoryStore
     let heardNow: (Date) -> Date
-    let onClose: () -> Void
+    /// Fetches the history again when it is old, before the listener
+    /// moves down it: the older songs then run on from it.
+    let onAppear: () -> Void
+    /// Asks for older songs (`AppState.loadOlderSongHistory(for:)`).
+    let onNearEnd: () -> Void
 
     @State private var songOnYouTube: SongEntry?
 
+    /// The songs before the one shown on the main screen, which the
+    /// history lists first once it has it.
+    private var entries: [SongEntry] {
+        SongTimeline.before(
+            shownTitle: station.songTitle,
+            artist: station.songArtist,
+            in: songHistory.entries(for: station.slug)
+        )
+    }
+
     var body: some View {
+        let entries = entries
+        let isLoadingMore = songHistory.isLoadingOlder(for: station.slug)
         RecentSongsList(
             entries: entries,
             heardNow: heardNow,
             onOpen: { songOnYouTube = $0 },
-            visibleRows: 6.5
+            visibleRows: 8.5,
+            isLoadingMore: isLoadingMore,
+            onNearEnd: onNearEnd
         )
         .frame(width: 900)
         .overlay {
-            if entries.isEmpty {
+            if entries.isEmpty && !isLoadingMore {
                 Text("Încă nu știm ce s-a cântat înainte.")
                     .font(.system(size: 26))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
-        .sheetDoneButton(action: onClose)
+        .onAppear {
+            onAppear()
+            loadOlderWhileEmpty()
+        }
+        .onChange(of: songHistory.hasOlder(for: station.slug)) { loadOlderWhileEmpty() }
         .padding(Theme.Spacing.xxl)
         .sheet(item: $songOnYouTube) { song in
             YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil },
                                fillsScreen: false)
         }
+    }
+
+    /// With no song in the last hour, the older hours are looked through
+    /// at once: there is no row to move down to.
+    private func loadOlderWhileEmpty() {
+        if entries.isEmpty { onNearEnd() }
     }
 }

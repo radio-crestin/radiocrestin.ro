@@ -14,6 +14,8 @@ final class StubAPIProtocol: URLProtocol {
     /// before `until` (Unix seconds), when a test serves one.
     private static var pastMetadata: (until: Int, body: Data)?
     private static var historyBody: Data?
+    /// The history of a range, by its `from_timestamp` (Unix seconds).
+    private static var historyRanges: [Int: Data] = [:]
     private static var requests: [URL] = []
     private static var latency: TimeInterval = 0
     private static var unreachablePaths: Set<String> = []
@@ -81,6 +83,18 @@ final class StubAPIProtocol: URLProtocol {
         lock.withLock { historyBody = body }
     }
 
+    /// Serves `/stations-metadata-history` asked for the range starting at
+    /// `from` (its `from_timestamp`) with `entries`, shaped as for
+    /// `serveHistory`. Other ranges get the `serveHistory` payload.
+    static func serveHistory(_ entries: [[String: Any]], from: Date) throws {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "data": ["stations_metadata_history": ["history": entries]],
+        ])
+        lock.withLock {
+            historyRanges[Int(from.timeIntervalSince1970)] = body
+        }
+    }
+
     /// Answers every request `seconds` late, so a test can act while a
     /// sync waits for the API.
     static func answer(after seconds: TimeInterval) {
@@ -110,6 +124,7 @@ final class StubAPIProtocol: URLProtocol {
             metadataBody = emptyMetadata
             pastMetadata = nil
             historyBody = nil
+            historyRanges = [:]
             requests = []
             latency = 0
             unreachablePaths = []
@@ -181,8 +196,11 @@ final class StubAPIProtocol: URLProtocol {
         case "/api/v1/private-stations":
             return (200, Data(#"{"data":{"stations":[]}}"#.utf8))
         case "/api/v1/stations-metadata-history":
-            return lock.withLock { historyBody }.map { (200, $0) }
-                ?? (404, Data("{}".utf8))
+            let from = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "from_timestamp" }?.value
+                .flatMap { Int($0) }
+            return lock.withLock { from.flatMap { historyRanges[$0] } ?? historyBody }
+                .map { (200, $0) } ?? (404, Data("{}".utf8))
         default:
             return (404, Data("{}".utf8))
         }

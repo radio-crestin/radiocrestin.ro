@@ -1237,7 +1237,43 @@ final class AppState: ObservableObject {
         }
         failedSongHistory.remove(slug)
         unansweredSongHistory.remove(slug)
-        let entries: [SongEntry] = history.compactMap { item in
+        songHistory.seed(Self.songEntries(history), for: slug)
+        // The plays can tell the song an HLS listener hears before the
+        // audio-aligned payload does (`StationMetadataMerge.audibleSong`).
+        if slug == currentStation?.slug {
+            applyMerge(live: nil, offset: nil)
+        }
+    }
+
+    /// Adds the older songs of `slug` under "Melodii recente" as the
+    /// listener nears its end: the hour before the oldest one fetched
+    /// (`SongHistoryPaging`), and the ones before it while they bring no
+    /// song, until the paging stops. One request at a time per station; a
+    /// call meanwhile does nothing. A history older than its lifetime is
+    /// fetched again first, so the list runs on from the songs since.
+    func loadOlderSongHistory(for slug: String) async {
+        guard !slug.isEmpty else { return }
+        await loadSongHistoryIfNeeded(for: slug)
+        while let range = songHistory.beginOlderPage(for: slug) {
+            let history: [SongHistoryItem]
+            do {
+                history = try await repository.fetchSongHistory(
+                    stationSlug: slug, from: range.start, to: range.end
+                )
+            } catch {
+                songHistory.olderPageFailed(for: slug)
+                return
+            }
+            let newPlays = songHistory.appendOlder(
+                Self.songEntries(history), covering: range, for: slug
+            )
+            if newPlays > 0 { return }
+        }
+    }
+
+    /// The history's songs as plays; an entry without a song is none.
+    private static func songEntries(_ history: [SongHistoryItem]) -> [SongEntry] {
+        history.compactMap { item in
             guard let song = item.song else { return nil }
             return SongEntry(
                 title: song.name,
@@ -1247,12 +1283,6 @@ final class AppState: ObservableObject {
                 thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl,
                 hasLyrics: song.hasLyrics
             )
-        }
-        songHistory.seed(entries, for: slug)
-        // The plays can tell the song an HLS listener hears before the
-        // audio-aligned payload does (`StationMetadataMerge.audibleSong`).
-        if slug == currentStation?.slug {
-            applyMerge(live: nil, offset: nil)
         }
     }
 

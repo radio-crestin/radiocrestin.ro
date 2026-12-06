@@ -2,7 +2,9 @@ import SwiftUI
 
 /// "Melodii recente": the station's last songs, listed as a playlist's
 /// items are (`PlaylistItemsList`). Up and down move among them; a press
-/// on one opens a code that finds it on YouTube from the phone.
+/// on one opens a code that finds it on YouTube from the phone. With
+/// `onNearEnd`, older songs come in under the last ones as the focus
+/// nears them.
 struct RecentSongsList: View {
     let entries: [SongEntry]
     /// The broadcast moment the listener hears; the times count back from
@@ -13,6 +15,13 @@ struct RecentSongsList: View {
     /// Rows shown at once; a half row peeks under the last one, so the
     /// list shows it goes on.
     var visibleRows: CGFloat = 3.5
+    /// Older songs are on their way: a spinner closes the list.
+    var isLoadingMore = false
+    /// Asks for older songs, when the focus reaches one of the last
+    /// `nearEndRows` rows, or when rows come in while it is there.
+    var onNearEnd: (() -> Void)?
+
+    static let nearEndRows = 3
     private static let rowSpacing: CGFloat = 8
     /// Room around the rows for the focused one's lift.
     private static let focusRoom: CGFloat = 18
@@ -40,6 +49,9 @@ struct RecentSongsList: View {
                             .focused($focusedEntry, equals: entry.id)
                             .accessibilityHint("Deschide căutarea pe YouTube")
                         }
+                        if isLoadingMore {
+                            LoadingMoreRow()
+                        }
                     }
                     .padding(Self.focusRoom)
                 }
@@ -47,15 +59,36 @@ struct RecentSongsList: View {
             }
             .focusSection()
             .defaultFocus($focusedEntry, entries.first?.id, priority: .userInitiated)
+            .onChange(of: focusedEntry) { askIfNearEnd() }
+            .onChange(of: entries.count) { askIfNearEnd() }
             // The rows line up with the column; their room hangs outside.
             .padding(.horizontal, -Self.focusRoom)
         }
     }
 
     private var listHeight: CGFloat {
-        let rows = min(CGFloat(entries.count), visibleRows)
+        let rowCount = entries.count + (isLoadingMore ? 1 : 0)
+        let rows = min(CGFloat(rowCount), visibleRows)
         return rows * (PlaylistItemsList.rowHeight + Self.rowSpacing)
             - Self.rowSpacing + 2 * Self.focusRoom
+    }
+
+    private func askIfNearEnd() {
+        guard let onNearEnd, let focusedEntry,
+              entries.suffix(Self.nearEndRows).contains(where: { $0.id == focusedEntry })
+        else { return }
+        onNearEnd()
+    }
+}
+
+/// The end of the list while older songs load: a spinner where the next
+/// row comes, not focusable.
+private struct LoadingMoreRow: View {
+    var body: some View {
+        ProgressView()
+            .frame(maxWidth: .infinity)
+            .frame(height: PlaylistItemsList.rowHeight)
+            .accessibilityLabel("Se încarcă melodii mai vechi")
     }
 }
 
@@ -241,16 +274,6 @@ struct YouTubeSearchSheet: View {
         Task {
             let urls = YouTubeLink.searchAppURLs(title: song.title, artist: song.artist)
             status = await YouTubeLink.open(urls) ? nil : .failed
-        }
-    }
-}
-
-extension View {
-    /// A sheet's way out, under its content: "Gata" across the sheet.
-    func sheetDoneButton(action: @escaping () -> Void) -> some View {
-        VStack(spacing: Theme.Spacing.xl) {
-            self
-            DoneButton(fillsWidth: true, action: action)
         }
     }
 }

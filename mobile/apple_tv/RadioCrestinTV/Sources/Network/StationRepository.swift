@@ -69,14 +69,36 @@ final class StationRepository {
     /// populated instantly on entry instead of growing as new songs
     /// trickle in via the metadata poll.
     func fetchSongHistory(stationSlug: String) async throws -> [SongHistoryItem] {
+        try await fetchSongHistory(stationSlug: stationSlug, query: [
+            URLQueryItem(name: "timestamp", value: "\(roundedTimestamp())")
+        ])
+    }
+
+    /// Fetches the songs that started on one station between `from` and
+    /// `to` (at most 24 hours), newest first: the older hours "Melodii
+    /// recente" adds as the listener moves down. A range that ended over
+    /// 60 s ago is final and cached by the CDN, so callers ask for whole
+    /// hours (`SongHistoryPaging`).
+    func fetchSongHistory(
+        stationSlug: String,
+        from: Date,
+        to: Date
+    ) async throws -> [SongHistoryItem] {
+        try await fetchSongHistory(stationSlug: stationSlug, query: [
+            URLQueryItem(name: "from_timestamp", value: "\(Int(from.timeIntervalSince1970))"),
+            URLQueryItem(name: "to_timestamp", value: "\(Int(to.timeIntervalSince1970))"),
+        ])
+    }
+
+    private func fetchSongHistory(
+        stationSlug: String,
+        query: [URLQueryItem]
+    ) async throws -> [SongHistoryItem] {
         guard !stationSlug.isEmpty else { return [] }
         guard var components = URLComponents(string: "\(API.base)/stations-metadata-history") else {
             throw APIError.invalidURL
         }
-        components.queryItems = [
-            URLQueryItem(name: "station_slug", value: stationSlug),
-            URLQueryItem(name: "timestamp", value: "\(roundedTimestamp())")
-        ]
+        components.queryItems = [URLQueryItem(name: "station_slug", value: stationSlug)] + query
         guard let url = components.url else { throw APIError.invalidURL }
         let envelope = try await client.get(url, as: HistoryEnvelope.self)
         // The API returns oldest-first; the UI wants newest-first.
