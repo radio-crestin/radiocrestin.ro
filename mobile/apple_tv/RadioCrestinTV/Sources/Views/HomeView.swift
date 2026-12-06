@@ -282,7 +282,8 @@ struct HomeView: View {
                 refocus: refocus,
                 playFocus: chromePlayFocus,
                 focusScope: focusScope,
-                onLeave: { focusCard(in: first) }
+                // Down from the player: the row resting under it.
+                onLeave: { focusRestingRow(in: shelves, else: first) }
             )
             .modifier(StaysBehindPage(scroll: scroll))
             HomeTopFade(top: top)
@@ -336,15 +337,16 @@ struct HomeView: View {
                 // The player's room: it stands behind the page, fixed.
                 Color.clear.frame(height: HomeLayout.heroHeight)
                 VStack(alignment: .leading, spacing: 0) {
-                ForEach(HomeShelves.lines(
-                    of: shelves, perLine: HomeLayout.cardsPerLine
-                )) { line in
+                let lines = HomeShelves.lines(of: shelves, perLine: HomeLayout.cardsPerLine)
+                let restIndex = focus.restingLine.flatMap { id in
+                    lines.firstIndex { $0.id == id }
+                } ?? 0
+                ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                     let shelf = line.shelf
                     StationShelfRow(
                         shelf: line.shown,
                         showsTitle: line.isFirst,
-                        revealsTitleWith: shelf.id == firstShelf && line.isFirst
-                            ? scroll : nil,
+                        revealsTitleWith: index == restIndex ? scroll : nil,
                         appState: appState,
                         move: $favoriteMove,
                         focusRequest: cardFocus,
@@ -354,15 +356,21 @@ struct HomeView: View {
                             && line.isFirst,
                         // The row whole, not the line: previous / next
                         // walk every station of a grid.
-                        onSelect: { onCommand(.press($0, in: shelf)) },
+                        onSelect: {
+                            focus.restingLine = index == 0 ? nil : line.id
+                            onCommand(.press($0, in: shelf))
+                        },
                         onFocus: {
                             focus.cardTookFocus(stationId: $0.id, in: shelf.id)
                             top.cardTookFocus(in: shelf.id)
                         },
                         onEmptied: { focusFirstCard(under: shelf, in: shelves) },
-                        onUp: shelf.id == firstShelf && line.isFirst
-                            ? { chromePlayFocus = UUID() } : nil
+                        onUp: index == 0 ? { chromePlayFocus = UUID() } : nil
                     )
+                    .background(alignment: .top) { restMarker(for: line) }
+                    // The lines over the resting one stay out of sight
+                    // under the player.
+                    .modifier(HiddenWhileResting(focus: focus, isHidden: index < restIndex))
                 }
                 }
                 .modifier(QuietUntilFocused(focus: focus))
@@ -385,8 +393,12 @@ struct HomeView: View {
         // `HomeLayout.scrollerHeight`).
         .scrollClipDisabled()
         .modifier(ReportsScroll(scroll: scroll))
-        .modifier(BackToPageTop(focus: focus) {
-            reader.scrollTo(Self.pageTopID, anchor: .top)
+        .modifier(BackToPageTop(focus: focus, scroll: scroll) {
+            if let line = focus.restingLine {
+                reader.scrollTo(Self.restID(line), anchor: .top)
+            } else {
+                reader.scrollTo(Self.pageTopID, anchor: .top)
+            }
         })
         }
         .padding(.top, HomeLayout.scrollerTop)
@@ -394,6 +406,20 @@ struct HomeView: View {
     }
 
     static let pageTopID = "page-top"
+
+    static func restID(_ line: ShelfLine.ID) -> String {
+        "rest-\(line.shelf)-\(line.index)"
+    }
+
+    /// Where the scroller's top stands with `line` resting under the
+    /// player: as far over the line as the page's top is over the first.
+    private func restMarker(for line: ShelfLine) -> some View {
+        Color.clear
+            .frame(height: 1)
+            .id(Self.restID(line.id))
+            .padding(.top, -(HomeLayout.heroHeight - HomeLayout.scrollerTop))
+            .frame(height: 1, alignment: .top)
+    }
 
     // MARK: - Moving focus
 
@@ -423,6 +449,13 @@ struct HomeView: View {
     private func focusLastCard() {
         guard focus.isOnCard, let shelf = focus.lastShelf else { return }
         focusCard(in: appState.homeShelves.first { $0.id == shelf })
+    }
+
+    private func focusRestingRow(in shelves: [StationShelf], else first: StationShelf?) {
+        guard let line = focus.restingLine,
+              let shelf = shelves.first(where: { $0.id == line.shelf })
+        else { return focusCard(in: first) }
+        focusCard(in: shelf)
     }
 
     /// Gives focus to a card of `shelf`: the one that held it last there,
@@ -487,6 +520,11 @@ final class HomeScroll: ObservableObject {
         if #available(tvOS 18.0, *) { true } else { false }
     }
 
+    /// Where the top of the page stands while the player holds the focus:
+    /// 0, or higher with the row a station was played from resting under
+    /// the player (`HomeFocus.restingLine`).
+    @Published var restTop: CGFloat = 0
+
     func pageMoved(to pageTop: CGFloat) {
         if self.pageTop != pageTop {
             self.pageTop = pageTop
@@ -504,7 +542,7 @@ struct StaysBehindPage: ViewModifier {
     @ObservedObject var scroll: HomeScroll
 
     func body(content: Content) -> some View {
-        let faded = Self.fading(pageTop: scroll.pageTop)
+        let faded = Self.fading(pageTop: scroll.pageTop, restTop: scroll.restTop)
         content
             // Never quite gone: the focus engine skips what can't be seen,
             // and Up from the first row must reach the buttons.
@@ -515,10 +553,10 @@ struct StaysBehindPage: ViewModifier {
             .opacity(max(1 - faded, 0.02))
     }
 
-    /// 0 with the page at its top, 1 once the first row is in focus: the
-    /// rows then have the screen.
-    static func fading(pageTop: CGFloat) -> CGFloat {
-        min(max(-pageTop / HomeLayout.restingRowsDrop, 0), 1)
+    /// 0 with the page at rest, 1 once the row under the player is in
+    /// focus: the rows then have the screen.
+    static func fading(pageTop: CGFloat, restTop: CGFloat = 0) -> CGFloat {
+        min(max((restTop - pageTop) / HomeLayout.restingRowsDrop, 0), 1)
     }
 
     /// Smaller towards the artwork's top left corner.
@@ -627,6 +665,10 @@ final class HomeFocus: ObservableObject {
     /// Published on the change only: the rows fade while the player holds
     /// the focus (`QuietUntilFocused`).
     @Published private(set) var isOnCard = true
+
+    /// The line a station was played from: it rests under the player, and
+    /// Down from the player goes back to it. Nil: the first line.
+    @Published var restingLine: ShelfLine.ID?
 
     func cardTookFocus(stationId: Int, in shelf: StationShelf.ID) {
         if !isOnCard { isOnCard = true }
@@ -840,6 +882,7 @@ private struct PlayerShade: View {
 /// observes the focus the page itself keeps without observing.
 private struct BackToPageTop: ViewModifier {
     @ObservedObject var focus: HomeFocus
+    let scroll: HomeScroll
     let scrollToTop: () -> Void
 
     func body(content: Content) -> some View {
@@ -849,7 +892,27 @@ private struct BackToPageTop: ViewModifier {
             withAnimation(.easeInOut(duration: 0.6)) {
                 scrollToTop()
             }
+            Task {
+                // Once there, where the page rests is where the player
+                // shows whole.
+                try? await Task.sleep(for: .milliseconds(650))
+                withAnimation(.easeIn(duration: 0.3)) {
+                    scroll.restTop = scroll.pageTop
+                }
+            }
         }
+    }
+}
+
+/// Out of sight while the player holds the focus.
+private struct HiddenWhileResting: ViewModifier {
+    @ObservedObject var focus: HomeFocus
+    let isHidden: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isHidden && !focus.isOnCard ? 0 : 1)
+            .animation(.easeInOut(duration: 0.35), value: focus.isOnCard)
     }
 }
 
@@ -871,7 +934,7 @@ struct RevealsWithPage: ViewModifier {
         @ObservedObject var scroll: HomeScroll
 
         func body(content: Content) -> some View {
-            let shown = StaysBehindPage.fading(pageTop: scroll.pageTop)
+            let shown = StaysBehindPage.fading(pageTop: scroll.pageTop, restTop: scroll.restTop)
             content
                 .opacity(shown)
                 .offset(y: 16 * (1 - shown))
