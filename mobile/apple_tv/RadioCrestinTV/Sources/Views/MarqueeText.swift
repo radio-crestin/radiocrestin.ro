@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// One line of text that, when too long for its room, shows its end now
-/// and then: after `startDelay` it slides along to its last word, rests,
-/// slides back, and waits `pause` before the next pass. Short text stays
+/// and then: soon after it appears it slides along to its last word,
+/// rests, slides back, and waits `pause` before the next pass. Short text stays
 /// still. Its height is the line's, whatever the text: nothing moves
 /// around it.
 struct MarqueeText: View {
     let text: String
     let font: Font
-    var startDelay: Duration = .seconds(3)
+    /// Before the first pass: a moment to take in the start.
+    var startDelay: Duration = .seconds(1)
     var pause: Duration = .seconds(15)
 
     @State private var textWidth: CGFloat = 0
@@ -30,7 +31,9 @@ struct MarqueeText: View {
             .fixedSize()
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { textWidth = $0 }
             .offset(x: offset)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // A zero minimum: without one, the frame grew to the text's
+            // width and the text never seemed too long.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { roomWidth = $0 }
             .clipped()
             .accessibilityLabel(text)
@@ -43,9 +46,8 @@ struct MarqueeText: View {
         offset = 0
         guard overflow > 1 else { return }
         let duration = Double(overflow / Self.speed)
+        try? await Task.sleep(for: startDelay)
         while !Task.isCancelled {
-            try? await Task.sleep(for: startDelay)
-            guard !Task.isCancelled else { return }
             withAnimation(.linear(duration: duration)) { offset = -overflow }
             try? await Task.sleep(for: .seconds(duration + 2))
             guard !Task.isCancelled else { return }
