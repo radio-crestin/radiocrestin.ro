@@ -147,8 +147,7 @@ private struct AmbientNowPlaying: View {
 
     private var songAndStation: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // The sign after the name: the bars and the paused badge
-            // differ in width, and before it they moved the name.
+            // The paused badge after the name: before it, it moved the name.
             HStack(spacing: Theme.Spacing.sm) {
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
@@ -181,20 +180,15 @@ private struct AmbientNowPlaying: View {
         }
     }
 
-    /// The bars while it plays, "În pauză" while paused. Both are laid
-    /// out all the time, one of them hidden: the badge is taller than the
-    /// bars, and swapping them changed the line's height, which moved the
-    /// title under it at every play or pause.
+    /// "În pauză" while paused; nothing moves while it plays. Laid out all
+    /// the time, hidden while it plays: shown and removed, it changed the
+    /// line's height, which moved the title under it at every play or
+    /// pause.
     private func playbackSign(height: CGFloat) -> some View {
-        ZStack(alignment: .leading) {
-            PlayingBars(isPlaying: player.isPlaying, height: height,
-                        color: .white)
-                .opacity(player.wantsToPlay ? 1 : 0)
-            PausedBadge(size: height * 0.85)
-                .opacity(player.wantsToPlay ? 0 : 1)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(player.wantsToPlay ? "Se redă" : "În pauză")
+        PausedBadge(size: height * 0.85)
+            .opacity(player.wantsToPlay ? 0 : 1)
+            .accessibilityHidden(player.wantsToPlay)
+            .accessibilityLabel("În pauză")
     }
 
     /// No song, or a "song" that is the station's own name.
@@ -295,7 +289,11 @@ struct IdleOverlay<Content: View>: View {
                 WakeCatcher()
             }
         }
-        .animation(.easeInOut(duration: 0.8), value: isShowing)
+        // Comes in slowly over the screen, goes at once on a press.
+        .animation(
+            isShowing ? .easeInOut(duration: 1.6) : .easeOut(duration: 0.5),
+            value: isShowing
+        )
         .task(id: Wait(since: activity.lastActivity, delay: delay,
                        isEnabled: isEnabled)) {
             await waitThenShow()

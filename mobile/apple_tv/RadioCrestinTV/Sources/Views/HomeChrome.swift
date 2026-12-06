@@ -114,12 +114,12 @@ struct HomeChrome: View {
         let reachable = !hasButtons || cornerReachable
         return HStack(alignment: .top, spacing: CircleControl.gap) {
             if let station {
-                slot(width: HomeLayout.heroButtonSide) {
+                slot(width: HomeLayout.cornerButtonSide) {
                     CircleControl(
                         icon: "arrow.up.left.and.arrow.down.right",
                         label: "Deschide playerul",
                         isFocusable: takesFocus && reachable,
-                        size: HomeLayout.heroButtonSide,
+                        size: HomeLayout.cornerButtonSide,
                     ) {
                         onCommand(.openPlayer(station))
                     }
@@ -132,12 +132,12 @@ struct HomeChrome: View {
                     }
                 }
             }
-            slot(width: HomeLayout.heroButtonSide) {
+            slot(width: HomeLayout.cornerButtonSide) {
                 CircleControl(
                     icon: "gearshape",
                     label: "Setări",
                     isFocusable: takesFocus && reachable,
-                    size: HomeLayout.heroButtonSide,
+                    size: HomeLayout.cornerButtonSide,
                     action: onOpenSettings
                 )
                 .focused($focused, equals: .settings)

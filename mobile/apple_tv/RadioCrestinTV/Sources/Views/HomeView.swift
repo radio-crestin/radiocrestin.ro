@@ -26,8 +26,11 @@ enum HomeLayout {
     static let heroControlsTop: CGFloat = heroContentTop + heroArtworkSide
         - heroPlaySide
     /// The play button, larger than the buttons beside it.
-    static let heroPlaySide: CGFloat = 96
-    static let heroButtonSide: CGFloat = 68
+    static let heroPlaySide: CGFloat = 100
+    /// The same sizes as on Now Playing.
+    static let heroButtonSide: CGFloat = 80
+    /// The full player and Settings, in the top right corner.
+    static let cornerButtonSide: CGFloat = 68
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
