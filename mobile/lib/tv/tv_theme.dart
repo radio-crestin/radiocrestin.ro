@@ -85,8 +85,9 @@ abstract final class TvLook {
   /// Space between the screen's sides and the content.
   static const double margin = 40;
 
-  /// Top of the corner buttons and the brand mark.
-  static const double topBarTop = 22;
+  /// Top of the corner buttons and the brand mark: Apple TV's 70 points,
+  /// halved.
+  static const double topBarTop = 35;
 
   // The home screen's hero: the station that plays, large.
   static const double heroHeight = 290;

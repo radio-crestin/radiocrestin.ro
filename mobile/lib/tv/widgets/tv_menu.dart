@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../tv_theme.dart';
 import 'tv_focusable.dart';
-import 'tv_sheet.dart';
 
 /// One choice of a [showTvMenu].
 class TvMenuItem {
@@ -24,8 +23,9 @@ class TvMenuItem {
 }
 
 /// Opens a small menu over the screen, as holding a card does on Apple TV:
-/// a title, its [items], and "Gata" across it last, as Apple TV's sheets
-/// end. The first item has the focus; Back closes it too.
+/// a title and its [items], the first in focus. Back closes it, as it
+/// closes Apple TV's menus; a menu that wants a way out on screen ends
+/// with an item that does nothing ("Înapoi"), since every item closes it.
 Future<void> showTvMenu(
   BuildContext context, {
   required String title,
@@ -99,11 +99,6 @@ class _TvMenu extends StatelessWidget {
                   autofocus: i == 0,
                   onSelect: () => Navigator.of(context).pop(item),
                 ),
-              const SizedBox(height: 10),
-              TvDoneButton(
-                fillsWidth: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
             ],
           ),
         ),

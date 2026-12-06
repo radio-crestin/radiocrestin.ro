@@ -527,6 +527,12 @@ class TvMainScreenState extends State<TvMainScreen> {
         icon: Icons.settings_rounded,
         onSelect: widget.onOpenSettings,
       ),
+      // Closes the menu, as Back does: Apple TV's menu ends with it.
+      TvMenuItem(
+        label: 'Înapoi',
+        icon: Icons.chevron_left_rounded,
+        onSelect: () {},
+      ),
     ]);
   }
 
