@@ -467,12 +467,13 @@ class TvMainScreenState extends State<TvMainScreen> {
             _playerFocus.controls[shown[at - 1]].requestFocus();
           case TraversalDirection.right when at < shown.length - 1:
             _playerFocus.controls[shown[at + 1]].requestFocus();
-          // Up: a playlist item's progress bar, else the corner's first
-          // button, "Melodii recente".
-          case TraversalDirection.up:
-            _hasScrubber
-                ? _playerFocus.scrubber.requestFocus()
-                : corner[first].requestFocus();
+          // Right past the last button: up to the corner's first button,
+          // "Melodii recente", as on Apple TV.
+          case TraversalDirection.right:
+            corner[first].requestFocus();
+          // Up: a playlist item's progress bar; never the corner.
+          case TraversalDirection.up when _hasScrubber:
+            _playerFocus.scrubber.requestFocus();
           case TraversalDirection.down:
             rows();
           default:
@@ -480,8 +481,6 @@ class TvMainScreenState extends State<TvMainScreen> {
         }
       case TvSpot.scrubber:
         switch (to) {
-          case TraversalDirection.up:
-            corner[first].requestFocus();
           case TraversalDirection.down:
             _playerFocus.controls[_playerFocus.lastControl].requestFocus();
           default:
@@ -493,8 +492,11 @@ class TvMainScreenState extends State<TvMainScreen> {
             corner[index - 1].requestFocus();
           case TraversalDirection.right when index < TvPlayerFocus.settings:
             corner[index + 1].requestFocus();
+          // Down: back to play, whichever button had the focus before.
           case TraversalDirection.down:
-            hasStation ? _focusPlay() : rows();
+            hasStation
+                ? _playerFocus.controls[TvPlayerFocus.play].requestFocus()
+                : rows();
           default:
             break;
         }

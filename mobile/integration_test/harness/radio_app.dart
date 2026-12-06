@@ -22,6 +22,7 @@ import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
+import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_radio_server.dart';
@@ -201,6 +202,10 @@ class RadioApp {
     }
     if (!condition()) fail('$reason after $presses presses; ${describe()}');
   }
+
+  /// What TalkBack reads for the Android TV control in focus: a menu's
+  /// row, a sheet's song, "Gata".
+  String? get focusedLabel => focusedIn<TvFocusable>()?.semanticLabel;
 
   /// The station card in focus on Android TV, if any.
   String? get focusedCardSlug => focusedIn<TvStationTile>()?.station.slug;

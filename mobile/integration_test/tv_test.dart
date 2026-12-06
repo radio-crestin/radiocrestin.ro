@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
@@ -84,8 +85,59 @@ void main() {
           () => focusedButton(app) == 'Nu îmi place',
           reason: 'the focus to reach the dislike button');
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(focusedButton(app), 'Nu îmi place',
-          reason: 'the empty lyrics place takes no focus');
+      expect(focusedButton(app), 'Melodii recente',
+          reason: 'the empty lyrics place takes no focus: Right goes on to '
+              'the corner');
+    });
+  });
+
+  group('Moving around the player', () {
+    test(
+        'Right past the last button reaches the corner, Up does not; Down '
+        'from the corner comes back to play', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), isNotNull,
+          reason: 'Up from the rows reaches the buttons');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), isNot('Melodii recente'),
+          reason: 'Up from the buttons no longer reaches the corner');
+
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Melodii recente',
+          reason: 'Right past the last button to reach the corner');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Adaugă la favorite', reason: app.describe());
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'Down from the corner comes back to play');
+    });
+
+    test('Left from the Settings rows closes Settings', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
+          reason: 'the focus to reach Settings', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Toate setările',
+          reason: 'the menu to reach "Toate setările"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
+          reason: 'Settings to open');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.waitFor(
+        () =>
+            find.byType(TvSettings).evaluate().isEmpty &&
+            focusedButton(app) == 'Setări',
+        reason: 'Left to close Settings, the focus back on its button',
+      );
     });
   });
 
