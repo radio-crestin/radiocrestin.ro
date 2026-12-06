@@ -250,6 +250,12 @@ struct RootView: View {
     }
 
     private func handleScenePhase(_ phase: ScenePhase) {
+        // Opening the app is using it: the idle time starts again. Left
+        // from before the app went to the background, it showed the
+        // screensaver and the verse of the day at once.
+        if phase == .active {
+            ActivityMonitor.shared.wake()
+        }
         switch phase {
         case .background:
             wasInBackground = true
@@ -387,8 +393,8 @@ private struct HomeScreensaver: View {
 }
 
 /// The idle screen, with the station that plays, if one does; mounted
-/// only while it shows. While nothing plays, it turns to the verse of the
-/// day once nothing has been pressed for `AmbientSettings.verseDelay`.
+/// only while it shows. It turns to the verse of the day once nothing has
+/// been pressed and nothing has played for `AmbientSettings.verseDelay`.
 private struct HomeAmbient: View {
     @ObservedObject var appState: AppState
     @ObservedObject var player: AudioPlayer
@@ -420,7 +426,9 @@ private struct HomeAmbient: View {
                             isPlaying: player.wantsToPlay)) {
             showsVerse = false
             guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
-            let left = activity.lastActivity
+            // Nothing pressed and nothing played for the whole delay.
+            let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
+            let left = restingSince
                 .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow
             try? await Task.sleep(for: .seconds(max(0, left)))
             guard !Task.isCancelled else { return }

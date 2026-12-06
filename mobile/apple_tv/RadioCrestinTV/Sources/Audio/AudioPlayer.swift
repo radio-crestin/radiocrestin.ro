@@ -37,7 +37,18 @@ final class AudioPlayer: ObservableObject {
         case failed(String)       // error description
     }
 
-    @Published private(set) var state: PlaybackState = .idle
+    @Published private(set) var state: PlaybackState = .idle {
+        didSet {
+            if Self.wantsToPlay(in: oldValue) && !wantsToPlay {
+                stoppedPlayingAt = Date()
+            }
+        }
+    }
+
+    /// When the audio last stopped (paused, failed or ended): the home
+    /// screen's verse of the day waits for a while without it. Distant past
+    /// until something has played.
+    private(set) var stoppedPlayingAt: Date = .distantPast
 
     /// True while every stream of the live station failed and the engine
     /// waits before trying them again; `state` is `.connecting` meanwhile.
@@ -1572,7 +1583,9 @@ extension AudioPlayer {
     /// included) or playing. Unlike `isPlaying`, it stays true while the
     /// engine brings a station back, so the UI and remote commands can tell
     /// it apart from one the listener paused.
-    var wantsToPlay: Bool {
+    var wantsToPlay: Bool { Self.wantsToPlay(in: state) }
+
+    private static func wantsToPlay(in state: PlaybackState) -> Bool {
         switch state {
         case .connecting, .playing:
             return true
