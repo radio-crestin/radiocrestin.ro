@@ -530,7 +530,31 @@ final class AudioPlayer: ObservableObject {
     func stationDidUpdate(_ station: Station) {
         guard currentStation?.id == station.id else { return }
         currentStation = station
+        // An editor retuned the station's gain: heard at once.
+        applyStationGain()
         adoptStreamsWhileWaiting()
+    }
+
+    /// The loudness gain the app applies to what plays now (see
+    /// `StationGain`): the station's, on a live stream that does not carry
+    /// it already; none on anything else. Internal for tests.
+    var appliedGainDecibels: Double {
+        guard playbackMode == .stream,
+              let station = currentStation,
+              let stream = liveLoad?.stream.source
+        else { return 0 }
+        return StationGain.decibelsToApply(
+            stationGainDb: station.audioGainDb,
+            kind: station.kind,
+            stream: stream,
+            originHosts: originHosts
+        )
+    }
+
+    /// Sets the player's volume to `appliedGainDecibels`.
+    private func applyStationGain() {
+        let volume = StationGain.playerVolume(decibels: appliedGainDecibels)
+        if player.volume != volume { player.volume = volume }
     }
 
     private func pausePlayback() {
@@ -958,6 +982,7 @@ final class AudioPlayer: ObservableObject {
     private func loadLiveItem(attempt: Int) {
         guard let load = liveLoad else { return }
         currentStreamType = load.stream.source.type
+        applyStationGain()
         followListening(to: load)
         guard usesHoldProxy(load) else {
             attachLiveItem(url: load.url, attempt: attempt)
@@ -1380,6 +1405,7 @@ final class AudioPlayer: ObservableObject {
         currentPlaylistItem = playlistItem
         isVideoContent = playlistItem.isVideo
         currentStreamType = nil          // playlist items aren't HLS-synced
+        applyStationGain()               // none: an item plays as it is
         seekTarget = nil
         vodPosition = 0
         vodDuration = playlistItem.durationSeconds.map(Double.init) ?? 0

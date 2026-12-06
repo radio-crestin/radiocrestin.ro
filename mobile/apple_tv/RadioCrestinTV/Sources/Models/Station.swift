@@ -36,6 +36,11 @@ struct Station: Codable, Identifiable, Hashable {
     /// can wire up live rewind without another model migration.
     let hlsDvrStreamUrl: String?
 
+    /// The station's loudness gain in dB (`audio_gain_db`, to about -16
+    /// LUFS), which the app applies to the streams that do not carry it
+    /// already (`StationGain`). Nil before the API sent it.
+    var audioGainDb: Double? = nil
+
     enum CodingKeys: String, CodingKey {
         case id, slug, title, order
         case thumbnailUrl = "thumbnail_url"
@@ -47,6 +52,7 @@ struct Station: Codable, Identifiable, Hashable {
         case stationType = "station_type"
         case playlistItems = "playlist_items"
         case hlsDvrStreamUrl = "hls_dvr_stream_url"
+        case audioGainDb = "audio_gain_db"
     }
 
     /// Whether the station is currently reachable. A **missing** `uptime`

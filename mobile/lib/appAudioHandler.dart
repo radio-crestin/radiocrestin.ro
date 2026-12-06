@@ -42,6 +42,7 @@ import 'package:radio_crestin/services/hls_timeline.dart';
 import 'package:radio_crestin/services/ios_background_task.dart';
 import 'package:radio_crestin/services/song_like_service.dart';
 import 'package:radio_crestin/services/station_data_service.dart';
+import 'package:radio_crestin/services/station_gain.dart';
 import 'package:radio_crestin/services/stream_order.dart';
 import 'package:radio_crestin/stream_failover.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
@@ -762,7 +763,14 @@ class StreamEvent {
 const Duration darwinForwardBuffer = Duration(minutes: 5, seconds: 30);
 
 Future<AppAudioHandler> initAudioService({required graphqlClient}) async {
+  // The gain stage that boosts a quiet station's direct stream (see
+  // StationGain); Android only, the other platforms have none.
+  final loudnessEnhancer =
+      Platform.isAndroid ? AndroidLoudnessEnhancer() : null;
   final AudioPlayer player = AudioPlayer(
+    audioPipeline: loudnessEnhancer == null
+        ? null
+        : AudioPipeline(androidAudioEffects: [loudnessEnhancer]),
     // TODO: enable userAgent to identify users
     // Currently it's disabled because it creates an insecure proxy on localhost to add this header
     // and it's needs more configuration
@@ -811,7 +819,11 @@ Future<AppAudioHandler> initAudioService({required graphqlClient}) async {
   final bool isAndroidTv = TvPlatform.isAndroidTV;
   return await AudioService.init(
     builder: () {
-      return AppAudioHandler(player: player, graphqlClient: graphqlClient);
+      return AppAudioHandler(
+        player: player,
+        graphqlClient: graphqlClient,
+        loudnessEnhancer: loudnessEnhancer,
+      );
     },
     config: AudioServiceConfig(
       androidNotificationChannelId: isAndroidTv
@@ -1328,10 +1340,45 @@ class AppAudioHandler extends BaseAudioHandler {
   /// (TV, video and playlist items).
   Future<void> _applyOutputVolume() async {
     final volume = _sleepFade * listenerVolume.value;
-    await player.setVolume(volume);
+    await player.setVolume(volume * StationGain.attenuation(_streamGainDb));
     if (GetIt.instance.isRegistered<VideoPlaybackService>()) {
       await videoService.setVolume(volume);
     }
+  }
+
+  /// Applies [decibels] of station gain to [player]: an attenuation
+  /// through its volume, a boost through the loudness enhancer where there
+  /// is one.
+  Future<void> _applyStreamGain(double decibels) async {
+    if (decibels == _streamGainDb) return;
+    _streamGainDb = decibels;
+    _trace('stream gain: ${decibels.toStringAsFixed(1)} dB');
+    try {
+      await _applyOutputVolume();
+      final enhancer = _loudnessEnhancer;
+      if (enhancer == null) return;
+      final boost = StationGain.boost(decibels);
+      await enhancer.setTargetGain(boost);
+      await enhancer.setEnabled(boost > 0);
+    } catch (e) {
+      _log('applyStreamGain failed: ${_shortErr(e)}');
+    }
+  }
+
+  /// The station gain in dB for the stream of [streamType] at [streamUrl]
+  /// of the station [item] plays: its own on a live radio station's stream
+  /// that doesn't carry it, from the catalog as it is now.
+  double _streamGainFor(MediaItem item, String? streamType, String streamUrl) {
+    final stationId = item.extras?['station_id'];
+    final station = stationDataService.stations.value
+        .where((s) => s.id == stationId)
+        .firstOrNull;
+    if (station == null || station.isTv || station.isPlaylist) return 0;
+    return StationGain.decibelsToApply(
+      stationGainDb: station.audioGainDb,
+      streamType: streamType,
+      streamUrl: streamUrl,
+    );
   }
 
   PlaylistController get _playlistController =>
@@ -1993,6 +2040,21 @@ class AppAudioHandler extends BaseAudioHandler {
 
   final AudioPlayer player;
 
+  /// Boosts a station's direct stream by its positive gain; null where the
+  /// platform has no gain stage (see [StationGain]).
+  final AndroidLoudnessEnhancer? _loudnessEnhancer;
+
+  /// The station's loudness gain in dB the app applies to the stream
+  /// [player] loads (see [StationGain]); 0 for one that carries it, and
+  /// for anything other than live radio.
+  double _streamGainDb = 0;
+
+  @visibleForTesting
+  double get streamGainDb => _streamGainDb;
+
+  @visibleForTesting
+  AndroidLoudnessEnhancer? get loudnessEnhancer => _loudnessEnhancer;
+
   // ignore: close_sinks
   final BehaviorSubject<List<MediaItem>> _recentSubject = BehaviorSubject.seeded(<MediaItem>[]);
   static const LAST_PLAYED_MEDIA_ITEM = "last_played_media_item";
@@ -2018,7 +2080,11 @@ class AppAudioHandler extends BaseAudioHandler {
   }
   StreamSubscription<bool>? _playCountSub;
 
-  AppAudioHandler({required this.graphqlClient, required this.player}) {
+  AppAudioHandler({
+    required this.graphqlClient,
+    required this.player,
+    AndroidLoudnessEnhancer? loudnessEnhancer,
+  }) : _loudnessEnhancer = loudnessEnhancer {
     stationDataService.getPlayingStationId =
         () => currentStation.valueOrNull?.id;
     stationDataService.isTimeShiftedHlsActive = () => _isLocalLiveHls;
@@ -3371,6 +3437,8 @@ class AppAudioHandler extends BaseAudioHandler {
           unawaited(
               _pollHlsPlaylist(url: streamUrl, generation: hlsGeneration));
         }
+        // Before the load, so no audio comes out at the wrong loudness.
+        await _applyStreamGain(_streamGainFor(item, streamType, streamUrl));
         final loaded = await _loadStreamSource(
           streamUrl,
           isHls: isHls,
@@ -5348,6 +5416,8 @@ class AppAudioHandler extends BaseAudioHandler {
       if (player.playing || player.processingState != ProcessingState.idle) {
         await player.stop();
       }
+      // A playlist item plays as it is.
+      await _applyStreamGain(0);
       await player.setAudioSource(
         AudioSource.uri(Uri.parse(url)),
         preload: true,

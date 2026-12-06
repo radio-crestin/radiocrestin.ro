@@ -140,6 +140,11 @@ class Station {
     return streams.reduce((a, b) => b.order < a.order ? b : a).type == 'HLS';
   }
 
+  /// The station's loudness gain in dB (`audio_gain_db`, to about -16
+  /// LUFS), which the app applies to the streams that don't carry it
+  /// already (`StationGain`); null before the API sent it.
+  double? get audioGainDb => rawStationData.audio_gain_db;
+
   /// Whether this station is a live TV channel.
   bool get isTv => stationType == StationMediaType.tv;
 

@@ -36,6 +36,26 @@ import 'harness/recording_launcher.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
 
+/// Checks that the player applies [decibels] of station gain: an
+/// attenuation in its volume, a boost in Android's loudness enhancer (the
+/// other platforms have none, and play it at 0 dB).
+void expectStreamGain(RadioApp app, double decibels) {
+  final audio = app.audio;
+  expect(audio.streamGainDb, decibels, reason: 'the gain applied');
+  final attenuation = decibels < 0 ? pow(10, decibels / 20) : 1.0;
+  expect(audio.player.volume,
+      closeTo(audio.listenerVolume.value * attenuation, 1e-6),
+      reason: 'the volume turns the station down');
+  final enhancer = audio.loudnessEnhancer;
+  if (!Platform.isAndroid) {
+    expect(enhancer, isNull, reason: 'no gain stage but on Android');
+    return;
+  }
+  expect(enhancer?.enabled, decibels > 0, reason: 'the boost is on');
+  expect(enhancer?.targetGain, decibels > 0 ? decibels : 0,
+      reason: 'the boost');
+}
+
 /// The app's core flows, end to end, on good and bad networks. How the
 /// harness works and how to add a test: README.md next to this file.
 void main() {
@@ -135,6 +155,25 @@ void main() {
       await app.expectPlaying(Stations.gamma, since: tappedAt);
     });
 
+    test("the origin's HLS plays at full volume: it carries the gain",
+        (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      expectStreamGain(app, 0);
+    });
+
+    test('a quiet MP3 station is turned up where the platform can',
+        (app) async {
+      await app.expectPlaying(Stations.gamma,
+          since: await app.tapStation(Stations.gamma));
+      expectStreamGain(app, Stations.gamma.audioGainDb);
+
+      await app.tapStation(Stations.audioPlaylist);
+      await app.waitFor(() => app.audio.streamGainDb == 0,
+          reason: 'a playlist item to play as it is');
+      expectStreamGain(app, 0);
+    });
+
     test('next and previous in the full player switch stations',
         (app) async {
       await app.expectPlaying(Stations.alpha,
@@ -192,6 +231,19 @@ void main() {
         isTrue,
         reason: 'the audio came from the MP3 stream',
       );
+    });
+
+    test('an MP3 fallback is turned down as the HLS it stands in for',
+        (app) async {
+      server.conditions.set(
+        const Link(outage: Outage.serverError),
+        origins: [Origin.hls],
+      );
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      expect(app.audio.loadedStreamType, isNot('HLS'),
+          reason: 'the audio comes from the MP3 stream');
+      expectStreamGain(app, Stations.alpha.audioGainDb);
     });
 
     test('a station with only an MP3 stream plays when it is slow to start',

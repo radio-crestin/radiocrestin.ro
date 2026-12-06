@@ -10,6 +10,7 @@ class FakeStation {
     this.hasAudioItem = false,
     this.songHasLyrics = false,
     this.hasHistory = false,
+    this.audioGainDb = 0,
   });
 
   final int id;
@@ -36,6 +37,10 @@ class FakeStation {
   /// back ([StationCatalog.historyResponse]).
   final bool hasHistory;
 
+  /// Its loudness gain (`audio_gain_db`): the origin's HLS carries it, the
+  /// app applies it to the MP3 stream.
+  final double audioGainDb;
+
   bool get isPlaylist => youtubePlaylistId != null || hasAudioItem;
 
   int get songId => id * 100;
@@ -52,12 +57,18 @@ class FakeStation {
 /// The tests play the first four. The rest fill the list to the size the
 /// app trusts: it rejects a catalog of fewer than 10 stations as broken.
 abstract final class Stations {
-  static const alpha =
-      FakeStation(id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha');
+  /// A loud station, turned down by 6 dB.
+  static const alpha = FakeStation(
+      id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha', audioGainDb: -6);
   static const beta = FakeStation(
       id: 9002, slug: 'e2e-beta', title: 'E2E Beta', songHasLyrics: true);
+  /// A quiet station, turned up by 4 dB.
   static const gamma = FakeStation(
-      id: 9003, slug: 'e2e-gamma', title: 'E2E Gamma', hasHls: false);
+      id: 9003,
+      slug: 'e2e-gamma',
+      title: 'E2E Gamma',
+      hasHls: false,
+      audioGainDb: 4);
   static const delta = FakeStation(
       id: 9004, slug: 'e2e-delta', title: 'E2E Delta', hasHistory: true);
 
@@ -331,6 +342,7 @@ class StationCatalog {
         'proxy_stream_url': null,
         'hls_stream_url': station.hasHls ? hlsUrl(station) : null,
         'hls_dvr_stream_url': null,
+        'audio_gain_db': station.audioGainDb,
         'thumbnail_url': imageUrl(station.slug),
         'total_listeners': 12,
         'radio_crestin_listeners': 0,
