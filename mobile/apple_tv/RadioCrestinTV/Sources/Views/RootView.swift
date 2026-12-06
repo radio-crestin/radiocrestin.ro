@@ -33,8 +33,14 @@ struct RootView: View {
     @StateObject private var verses = DailyVerseStore()
     @StateObject private var nightModes = NightModes()
     /// Counts the asks for the resting screen at once: the corner's
-    /// screensaver button, and over a video a press on its card or Back.
+    /// screensaver button, Back while a station plays, a press on the card
+    /// of the video that plays.
     @State private var restNow = 0
+    /// Counts the tune-ins from a card: the resting screen comes soon after
+    /// (`IdleOverlay.soonDelay`).
+    @State private var restSoon = 0
+    /// Changed when a card tunes a station in: the player takes the focus.
+    @State private var playFocus: UUID?
     @State private var isLyricsShown = false
 
     @Environment(\.scenePhase) private var scenePhase
@@ -75,6 +81,7 @@ struct RootView: View {
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented && !isLyricsShown,
                 showRequest: restNow,
+                restSoonRequest: restSoon,
                 onWake: wakeFromScreensaver
             )
             NightCurtain(
@@ -151,6 +158,7 @@ struct RootView: View {
                 appState: appState,
                 focusRequest: focusRequest,
                 refocus: homeRefocus,
+                playFocus: playFocus,
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
@@ -217,15 +225,24 @@ struct RootView: View {
             showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
             wantsToPlay: playback.wantsToPlay,
-            hasVideo: wasCurrent ? playback.player.isVideoContent : station.startsWithVideo
+            showsVideo: playback.player.isVideoContent
         ) {
-        case .tuneIn: break
-        case .resume: playback.resume()
-        case let .watch(resumes):
-            if resumes { playback.resume() }
-            restNow += 1
+        case .tuneIn: settleOnPlayer()
+        case .resume:
+            playback.resume()
+            settleOnPlayer()
+        case .watch: restNow += 1
         case .openPlayer: present(from: shelf, station)
         }
+    }
+
+    /// After a tune-in from a card: the player takes the focus, so the rows
+    /// go back to their resting place and what plays is easy to see; with
+    /// nothing pressed for a few seconds, the screen rests (the video
+    /// alone, or the radio's resting screen).
+    private func settleOnPlayer() {
+        playFocus = UUID()
+        restSoon += 1
     }
 
     /// A `radiocrestin://<slug>` link, from the Top Shelf: the app opens,
@@ -457,6 +474,7 @@ private struct HomeScreensaver: View {
     let nightModes: NightModes
     let isEnabled: Bool
     let showRequest: Int
+    let restSoonRequest: Int
     let onWake: () -> Void
 
     var body: some View {
@@ -464,6 +482,9 @@ private struct HomeScreensaver: View {
             delay: ambient.screensaverDelay,
             isEnabled: isEnabled,
             showRequest: showRequest,
+            restSoonRequest: restSoonRequest,
+            // Back on it leaves the app.
+            backLeaves: true,
             // Also while nothing plays: the picture and the clock, in
             // place of tvOS's own screensaver (`SystemScreensaverGuard`).
             condition: { true },

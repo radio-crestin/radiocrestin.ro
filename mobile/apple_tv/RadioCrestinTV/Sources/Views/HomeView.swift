@@ -171,7 +171,7 @@ enum HomeCommand {
     /// Opens the full-screen player: a video or TV station.
     case openPlayer(Station)
     /// The resting screen at once: the corner's screensaver button, or
-    /// Back at the top of the page over a video, which then shows alone.
+    /// Back while a station plays (see `HomeBack`).
     case restNow
     /// The lyrics opened or closed: the screensaver waits while they show.
     case lyricsShown(Bool)
@@ -209,6 +209,9 @@ struct HomeView: View {
     /// to itself, the focus went to a card of the first row, wherever it
     /// was before.
     var refocus: UUID? = nil
+    /// Changed when a card tuned a station in: the player's play button
+    /// takes the focus, and the rows go back to their resting place.
+    var playFocus: UUID? = nil
 
     /// The current station's audio, for a playlist's items on top.
     let player: AudioPlayer
@@ -260,6 +263,7 @@ struct HomeView: View {
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
                 refocus: refocus,
+                playFocus: playFocus,
                 onLeave: { focusCard(in: first) }
             )
             .modifier(MovesWithPage(scroll: scroll))
@@ -279,7 +283,7 @@ struct HomeView: View {
             top: top,
             player: player,
             toTop: { backToTop(first) },
-            watchVideo: { onCommand(.restNow) }
+            rest: { onCommand(.restNow) }
         ))
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
@@ -487,49 +491,58 @@ struct MovesWithPage: ViewModifier {
 
 /// What Back does on the home screen (see `HomeBack`).
 ///
-/// A modifier of its own: it alone follows `HomeTop` and the player, so
-/// crossing the first row's edge, or the video coming and going, does
-/// not redraw the rows.
+/// A modifier of its own: it alone follows `HomeTop` and whether a station
+/// plays, so crossing the first row's edge, or playback starting and
+/// stopping, does not redraw the rows.
 private struct BackCommand: ViewModifier {
     @ObservedObject var top: HomeTop
-    @ObservedObject var player: AudioPlayer
+    /// Not observed: it publishes many times a second, and Back's handler
+    /// made again between a press's start and its end let the press
+    /// through to the system, which left the app.
+    let player: AudioPlayer
     let toTop: () -> Void
-    let watchVideo: () -> Void
+    let rest: () -> Void
+
+    @State private var isPlaying = false
 
     func body(content: Content) -> some View {
-        content.onExitCommand(perform: handler)
+        content
+            .onExitCommand(perform: handler)
+            .onReceive(
+                player.$state.map(AudioPlayer.wantsToPlay(in:)).removeDuplicates()
+            ) { isPlaying = $0 }
     }
 
     /// Nil leaves Back to the system, which leaves the app.
     private var handler: (() -> Void)? {
         switch HomeBack.action(
             isPastFirstRow: top.isPastFirstRow,
-            hasVideo: player.isVideoContent
+            isPlaying: isPlaying
         ) {
+        case .rest: rest
         case .toTop: toTop
-        case .watchVideo: watchVideo
         case .leave: nil
         }
     }
 }
 
-/// What Back does on the home screen, as in Apple's apps: from a row
-/// under the first one, back to the top of the page; at the top, out of
-/// the app. Over a video, Back at the top shows the video alone instead,
-/// as the user asked ("when pressing it two times, go directly in the
-/// video"): twice from down the page, once from its top. The next press
-/// brings the screen back, the focus where it was.
+/// What Back does on the home screen. While a station plays, wherever the
+/// focus is, the resting screen at once: the video alone, or the radio's
+/// resting screen, as the user asked ("when pressing it two times, go
+/// directly in the video"; "keep it unitary"). Back there leaves the app,
+/// any other press brings the screen back, the focus where it was. With
+/// nothing playing, as in Apple's apps: from a row under the first one,
+/// back to the top of the page; at the top, out of the app.
 enum HomeBack: Equatable {
+    /// The resting screen (the screensaver).
+    case rest
     case toTop
-    /// The video alone, the screen faded out (the screensaver over a
-    /// video).
-    case watchVideo
     /// The system's: out of the app.
     case leave
 
-    static func action(isPastFirstRow: Bool, hasVideo: Bool) -> HomeBack {
-        if isPastFirstRow { return .toTop }
-        return hasVideo ? .watchVideo : .leave
+    static func action(isPastFirstRow: Bool, isPlaying: Bool) -> HomeBack {
+        if isPlaying { return .rest }
+        return isPastFirstRow ? .toTop : .leave
     }
 }
 

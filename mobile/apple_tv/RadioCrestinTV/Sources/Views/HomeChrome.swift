@@ -51,6 +51,8 @@ struct HomeChrome: View {
     /// Changed when the screensaver ends: the control here that held the
     /// focus before takes it back (see `HomeView.refocus`).
     var refocus: UUID? = nil
+    /// Changed when a card tuned a station in: play takes the focus.
+    var playFocus: UUID? = nil
     /// Focus leaves the top downwards: a card of the first row takes it.
     let onLeave: () -> Void
 
@@ -119,6 +121,24 @@ struct HomeChrome: View {
         }
         .onChange(of: refocus) { _, _ in
             refocusLastControl(hero: hero?.station)
+        }
+        .onChange(of: playFocus) { _, _ in
+            if hero != nil { focusPlayAfterTuneIn() }
+        }
+    }
+
+    /// A card tuned a station in: play takes the focus, from wherever it
+    /// was. From a row down the page the buttons are out of reach: they
+    /// come back within it first (`HomeTop.controlsTookFocus`), and the
+    /// page scrolls back to its top once play holds the focus.
+    private func focusPlayAfterTuneIn() {
+        guard !isLocked, !isWaiting else { return }
+        let wasOut = isOut
+        top.controlsTookFocus()
+        Task { @MainActor in
+            // Focusable first: the focus engine must see it.
+            if wasOut { try? await Task.sleep(for: .milliseconds(50)) }
+            focused = .play
         }
     }
 

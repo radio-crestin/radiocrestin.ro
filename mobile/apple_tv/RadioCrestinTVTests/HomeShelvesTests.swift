@@ -414,26 +414,41 @@ final class StationPressTests: XCTestCase {
         showsFullScreen: Bool = false,
         isCurrent: Bool,
         wantsToPlay: Bool,
-        hasVideo: Bool = false
+        showsVideo: Bool = false
     ) -> StationPress {
         StationPress.action(
             showsFullScreen: showsFullScreen, isCurrent: isCurrent,
-            wantsToPlay: wantsToPlay, hasVideo: hasVideo
+            wantsToPlay: wantsToPlay, showsVideo: showsVideo
         )
     }
 
-    func test_a_station_plays_in_place_and_the_rows_stay() {
+    func test_a_station_plays_in_place() {
         for wantsToPlay in [false, true] {
-            XCTAssertEqual(press(isCurrent: false, wantsToPlay: wantsToPlay), .tuneIn)
+            for showsVideo in [false, true] {
+                XCTAssertEqual(
+                    press(isCurrent: false, wantsToPlay: wantsToPlay, showsVideo: showsVideo),
+                    .tuneIn
+                )
+            }
         }
     }
 
-    func test_a_press_on_the_station_that_plays_lets_it_play() {
+    func test_a_press_on_the_radio_that_plays_lets_it_play() {
         XCTAssertEqual(press(isCurrent: true, wantsToPlay: true), .tuneIn)
     }
 
     func test_a_press_on_the_paused_station_plays_it_again() {
-        XCTAssertEqual(press(isCurrent: true, wantsToPlay: false), .resume)
+        for showsVideo in [false, true] {
+            XCTAssertEqual(
+                press(isCurrent: true, wantsToPlay: false, showsVideo: showsVideo),
+                .resume
+            )
+        }
+    }
+
+    /// "Directly when pressing on a video, open it."
+    func test_a_press_on_the_video_that_plays_shows_it_alone() {
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: true, showsVideo: true), .watch)
     }
 
     /// YouTube clips open the full-screen player, which sends them to the
@@ -446,85 +461,46 @@ final class StationPressTests: XCTestCase {
             )
         }
     }
-
-    /// TV and videos play in place and show alone at once: "directly when
-    /// pressing on a video, open it".
-    func test_a_video_that_plays_shows_alone() {
-        XCTAssertEqual(
-            press(isCurrent: true, wantsToPlay: true, hasVideo: true),
-            .watch(resumes: false)
-        )
-    }
-
-    func test_a_video_station_starts_and_shows_alone() {
-        for wantsToPlay in [false, true] {
-            XCTAssertEqual(
-                press(isCurrent: false, wantsToPlay: wantsToPlay, hasVideo: true),
-                .watch(resumes: false)
-            )
-        }
-    }
-
-    func test_a_paused_video_plays_again_and_shows_alone() {
-        XCTAssertEqual(
-            press(isCurrent: true, wantsToPlay: false, hasVideo: true),
-            .watch(resumes: true)
-        )
-    }
-}
-
-/// Which stations start with a picture to watch.
-final class StationVideoTests: XCTestCase {
-
-    private func station(type: String, items: [String] = []) -> Station {
-        Station(
-            id: 1, slug: "s", title: "S", order: 0, thumbnailUrl: nil,
-            totalListeners: nil, stationStreams: [], uptime: nil,
-            nowPlaying: nil, reviewsStats: nil, stationType: type,
-            playlistItems: items.enumerated().map { index, type in
-                PlaylistItem(
-                    id: index, order: index, type: type,
-                    url: "https://example.com/\(index)", title: "\(index)",
-                    thumbnailUrl: nil, durationSeconds: nil
-                )
-            },
-            hlsDvrStreamUrl: nil
-        )
-    }
-
-    func test_tv_starts_with_a_video() {
-        XCTAssertTrue(station(type: "tv").startsWithVideo)
-    }
-
-    func test_a_radio_does_not() {
-        XCTAssertFalse(station(type: "radio").startsWithVideo)
-    }
-
-    /// The player starts a playlist at its first playable item.
-    func test_a_playlist_starts_with_its_first_playable_item() {
-        XCTAssertTrue(station(type: "playlist", items: ["youtube", "video", "audio"]).startsWithVideo)
-        XCTAssertFalse(station(type: "playlist", items: ["audio", "video"]).startsWithVideo)
-        XCTAssertFalse(station(type: "playlist", items: ["youtube"]).startsWithVideo)
-    }
 }
 
 /// What Back does on the home screen.
 final class HomeBackTests: XCTestCase {
 
-    func test_from_down_the_page_back_goes_to_its_top() {
-        for hasVideo in [false, true] {
-            XCTAssertEqual(HomeBack.action(isPastFirstRow: true, hasVideo: hasVideo), .toTop)
+    /// The same for a video, TV, a playlist and a radio: "keep it unitary".
+    func test_while_a_station_plays_back_rests_the_screen_wherever_the_focus_is() {
+        for isPastFirstRow in [false, true] {
+            XCTAssertEqual(HomeBack.action(isPastFirstRow: isPastFirstRow, isPlaying: true), .rest)
         }
     }
 
-    func test_at_the_top_back_leaves_the_app() {
-        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, hasVideo: false), .leave)
+    func test_with_nothing_playing_back_goes_to_the_top_of_the_page_first() {
+        XCTAssertEqual(HomeBack.action(isPastFirstRow: true, isPlaying: false), .toTop)
     }
 
-    /// "When pressing it two times, go directly in the video": twice from
-    /// down the page, once from its top.
-    func test_at_the_top_over_a_video_back_shows_the_video_alone() {
-        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, hasVideo: true), .watchVideo)
+    func test_with_nothing_playing_at_the_top_back_leaves_the_app() {
+        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, isPlaying: false), .leave)
+    }
+}
+
+/// How long the remote rests before the home screen's resting screen.
+final class RestDelayTests: XCTestCase {
+
+    func test_the_listeners_delay() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
+    }
+
+    /// "If nothing is pressed for about 8 s after that, the UI hides."
+    func test_sooner_after_a_tune_in() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 8)
+    }
+
+    func test_a_shorter_delay_stays() {
+        XCTAssertEqual(RestDelay.current(delay: 5, afterTuneIn: true), 5)
+    }
+
+    /// The screensaver turned off ("Oprit") stays off.
+    func test_never_when_turned_off() {
+        XCTAssertEqual(RestDelay.current(delay: 0, afterTuneIn: true), 0)
     }
 }
 

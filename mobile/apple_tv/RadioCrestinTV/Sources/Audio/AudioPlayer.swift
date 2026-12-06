@@ -1590,7 +1590,7 @@ extension AudioPlayer {
     /// it apart from one the listener paused.
     var wantsToPlay: Bool { Self.wantsToPlay(in: state) }
 
-    private static func wantsToPlay(in state: PlaybackState) -> Bool {
+    static func wantsToPlay(in state: PlaybackState) -> Bool {
         switch state {
         case .connecting, .playing:
             return true
