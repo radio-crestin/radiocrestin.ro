@@ -89,6 +89,7 @@ struct StationCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
                 // Under the lift, so the shadow rides it too.
                 .modifier(CardShadow())
+                .modifier(FocusGrowth())
                 .hoverEffect(.highlight)
                 StationCardCaption(
                     title: station.title,
@@ -517,5 +518,19 @@ private struct StationCardCaption: View {
         return caption.nameHeight
             + lineGap
             + caption.subtitleFont.lineHeight.rounded(.up)
+    }
+}
+
+/// Grows the focused card's artwork a little more than the system's lift
+/// (`HomeLayout.tileFocusGrowth`), in the system's own motion: the
+/// highlight's light and tilt still ride on top.
+private struct FocusGrowth: ViewModifier {
+    /// The card's button: the modifier sits in its label.
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isFocused ? HomeLayout.tileFocusGrowth : 1)
+            .animation(.easeOut(duration: 0.2), value: isFocused)
     }
 }

@@ -44,7 +44,13 @@ enum HomeLayout {
     /// How much the system enlarges the focused artwork
     /// (`.hoverEffect(.highlight)`): 208 pt came to 246 pt on the tvOS 27
     /// simulator.
-    static let tileLift: CGFloat = 1.18
+    static let systemTileLift: CGFloat = 1.18
+    /// How much more the focused artwork grows, under the system's lift
+    /// (`FocusGrowth`): from across the room the system's alone was hard
+    /// to tell from its neighbours.
+    static let tileFocusGrowth: CGFloat = 1.08
+    /// How much the focused artwork is enlarged in all: 208 pt to 265 pt.
+    static let tileLift: CGFloat = systemTileLift * tileFocusGrowth
     /// How far the lift pushes the artwork's lower edge down.
     static let tileLiftOverhang: CGFloat = tileSide * (tileLift - 1) / 2
     /// The width a card's picture is asked of the CDN at. The hero asks
@@ -53,12 +59,12 @@ enum HomeLayout {
     /// A row's title, one line.
     static let titleHeight: CGFloat = 37
     /// Between a row's title and its stations: the focused artwork's
-    /// lift takes 19 pt of it.
-    static let titleGap: CGFloat = 26
+    /// lift takes 28 pt of it.
+    static let titleGap: CGFloat = 35
     static let rowTopInset: CGFloat = 20
     /// Under a row's cards: the focused card's caption moves down into
-    /// it with the lifted artwork (19 pt).
-    static let rowBottomInset: CGFloat = 50
+    /// it with the lifted artwork (28 pt).
+    static let rowBottomInset: CGFloat = 60
 
     /// From the top of the page to the first row's cards.
     static var cardsTop: CGFloat {
