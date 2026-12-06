@@ -187,9 +187,6 @@ struct YouTubeSearchSheet: View {
     /// Dark over the whole screen; false in a sheet, which has its own.
     var fillsScreen = true
 
-    @State private var status: YouTubeOpenStatus?
-    @FocusState private var opensFocused: Bool
-
     var body: some View {
         ZStack {
             if fillsScreen {
@@ -203,8 +200,6 @@ struct YouTubeSearchSheet: View {
             }
             .padding(Theme.Spacing.xxl)
         }
-        // Opening the search is what the sheet is for.
-        .defaultFocus($opensFocused, true)
         .onExitCommand(perform: onDismiss)
     }
 
@@ -227,25 +222,10 @@ struct YouTubeSearchSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            HStack(spacing: Theme.Spacing.lg) {
-                Button(action: openInYouTube) {
-                    Label("Deschide în YouTube", systemImage: "arrow.up.forward.app")
-                        .font(.system(size: 28, weight: .semibold))
-                        .padding(.horizontal, Theme.Spacing.md)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.primary)
-                .focused($opensFocused)
-                DoneButton(action: onDismiss)
-            }
-            .buttonBorderShape(.capsule)
-            .padding(.top, Theme.Spacing.md)
-            Text(status?.message ?? " ")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(status == .failed ? Color.yellow : Theme.textSecondary)
-                .lineLimit(2)
-                // Held whether it says something or not: nothing moves.
-                .frame(height: 60, alignment: .topLeading)
+            // The search on the phone only: the YouTube app on Apple TV
+            // opens for a search link but shows its home, not the results.
+            DoneButton(isOnlyControl: true, action: onDismiss)
+                .padding(.top, Theme.Spacing.md)
         }
         .frame(maxWidth: 760, alignment: .leading)
     }
@@ -267,13 +247,5 @@ struct YouTubeSearchSheet: View {
                 .foregroundStyle(Theme.textSecondary)
         }
         .frame(width: 348)
-    }
-
-    private func openInYouTube() {
-        status = .opening
-        Task {
-            let urls = YouTubeLink.searchAppURLs(title: song.title, artist: song.artist)
-            status = await YouTubeLink.open(urls) ? nil : .failed
-        }
     }
 }

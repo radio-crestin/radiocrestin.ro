@@ -30,16 +30,6 @@ enum YouTubeLink {
         return candidates.compactMap(URL.init(string:))
     }
 
-    /// The YouTube app's search for a song, "title artist", in the same
-    /// forms as a video's link, the likeliest first.
-    static func searchAppURLs(title: String, artist: String) -> [URL] {
-        guard let query = search(title: title, artist: artist)?.query else { return [] }
-        return [
-            "youtube://www.youtube.com/results?\(query)",
-            "youtube://results?\(query)",
-        ].compactMap(URL.init(string:))
-    }
-
     /// Opens `item` in the YouTube app. False when no link opened it: the
     /// app is not installed, or it took none of the forms.
     @MainActor
