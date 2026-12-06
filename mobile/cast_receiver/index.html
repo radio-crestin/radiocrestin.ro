@@ -296,7 +296,10 @@
     }
 
     function loadPictures() {
-      fetch(API).then(function (r) { return r.json(); }).then(function (body) {
+      // The day in the address starts a new cached copy each day, as on
+      // the Apple TV: a stale one lives no longer than a day.
+      var day = Math.floor(Date.now() / 86400000) * 86400;
+      fetch(API + '?timestamp=' + day).then(function (r) { return r.json(); }).then(function (body) {
         all = (body && body.images) || [];
         order = [];
         nextPicture();

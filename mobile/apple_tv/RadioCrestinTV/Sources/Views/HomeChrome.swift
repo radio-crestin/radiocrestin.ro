@@ -248,7 +248,7 @@ struct HomeChrome: View {
                 .animation(.easeInOut(duration: 0.18), value: focusedName)
                 .frame(height: 24, alignment: .top)
         }
-        .frame(width: 72)
+        .frame(width: CircleControl.side)
     }
 
     private func nameFocusChanged(_ name: String, isFocused: Bool) {

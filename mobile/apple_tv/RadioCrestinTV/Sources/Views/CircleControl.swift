@@ -37,6 +37,21 @@ struct CircleControl: View {
 
     @FocusState private var isFocused: Bool
 
+    static let side: CGFloat = 80
+
+    private var fill: Color {
+        if isFocused { return .white }
+        return isPrimary ? Theme.primary : Theme.surfaceVariant
+    }
+
+    /// Dark on the white of the focus; a pink symbol (the favorite, the
+    /// liked song) and the play button keep their pink.
+    private var iconColor: Color {
+        guard isFocused else { return isPrimary ? .white : tint }
+        if isPrimary { return Theme.primary }
+        return tint == Theme.textPrimary ? .black : tint
+    }
+
     var body: some View {
         // We use a focusable view + tap gesture instead of `Button`
         // because tvOS draws a rounded-rectangle halo around any
@@ -44,23 +59,15 @@ struct CircleControl: View {
         // visual ourselves we get a circle that hugs the control
         // (matches Apple Music's playback chrome).
         ZStack {
-            Circle()
-                .fill(isPrimary ? Theme.primary : Theme.surfaceVariant)
-                .overlay(
-                    Circle()
-                        .stroke(
-                            Color.white.opacity(isPrimary ? 0.95 : 0.85),
-                            lineWidth: isFocused ? 3 : 0
-                        )
-                )
+            Circle().fill(fill)
             Image(systemName: systemPause ? "pause.fill" : icon)
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(isPrimary ? .white : tint)
+                .font(.system(size: 33, weight: .bold))
+                .foregroundStyle(iconColor)
         }
-        .frame(width: 72, height: 72)
-        // A little larger in focus. A scale, not a size: nothing around
-        // the button moves.
-        .scaleEffect(isFocused ? 1.12 : 1.0)
+        .frame(width: Self.side, height: Self.side)
+        // In focus, as Apple's own buttons: white, lifted, no border. A
+        // scale, not a size: nothing around the button moves.
+        .scaleEffect(isFocused ? 1.15 : 1.0)
         .shadow(
             color: isFocused
                 ? (isPrimary

@@ -183,11 +183,13 @@ private struct PlaylistItemRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(isFocused ? .black : Theme.textPrimary)
                     .lineLimit(1)
                 Text(item.kindAndLength)
                     .font(.system(size: 20))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(
+                        isFocused ? Color.black.opacity(0.6) : Theme.textSecondary
+                    )
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -197,11 +199,8 @@ private struct PlaylistItemRow: View {
         .background(
             RoundedRectangle(cornerRadius: Self.cornerRadius).fill(background)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: Self.cornerRadius)
-                .stroke(Color.white.opacity(0.85), lineWidth: isFocused ? 3 : 0)
-        )
-        .scaleEffect(isFocused ? 1.035 : 1)
+        // In focus white and lifted, as the round buttons: no border.
+        .scaleEffect(isFocused ? 1.04 : 1)
         .shadow(
             color: .black.opacity(isFocused ? 0.5 : 0),
             radius: 14, x: 0, y: 6
@@ -212,7 +211,7 @@ private struct PlaylistItemRow: View {
     }
 
     private var background: Color {
-        if isFocused { return Color.white.opacity(0.2) }
+        if isFocused { return .white }
         if isCurrent { return Theme.primary.opacity(0.22) }
         return Color.white.opacity(0.06)
     }
@@ -231,7 +230,7 @@ private struct PlaylistItemRow: View {
             Text("\(position)")
                 .font(.system(size: 22, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(isFocused ? Color.black.opacity(0.5) : Theme.textTertiary)
         }
     }
 

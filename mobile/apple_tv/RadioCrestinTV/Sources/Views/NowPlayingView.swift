@@ -167,14 +167,12 @@ struct NowPlayingView: View {
             .padding(.top, 100)   // leave room for the back button row
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 
-            // Persistent top bar — back button on the left, brand mark
-            // on the right so the app identity stays visible from the
-            // station screen too.
+            // The back button in the top-left corner, reached only by
+            // Left from the first button (see `backButton`).
             VStack {
                 HStack(alignment: .center) {
                     backButton
                     Spacer()
-                    BrandMark()
                 }
                 .focusSection()
                 Spacer()
@@ -373,41 +371,33 @@ struct NowPlayingView: View {
     // MARK: - Artwork
 
     @FocusState private var backButtonFocused: Bool
+    /// Up from the buttons does not land on the back button: Left from the
+    /// first of them does (`leadsBack`), as Right from the home screen's
+    /// last button reaches Settings.
+    @State private var backReachable = false
 
     private var backButton: some View {
         Button(action: onBack) {
-            HStack(spacing: 12) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 26, weight: .heavy))
-                Text("Înapoi la posturi")
-                    .font(.system(size: 26, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 32)
-            .padding(.vertical, 20)
-            .background(
-                Capsule().fill(
-                    backButtonFocused ? Theme.primary : Color.black.opacity(0.7)
-                )
-            )
-            .overlay(
-                Capsule().stroke(
-                    backButtonFocused ? Color.white : Color.white.opacity(0.25),
-                    lineWidth: backButtonFocused ? 4 : 1.5
-                )
-            )
-            .scaleEffect(backButtonFocused ? 1.1 : 1.0)
-            .shadow(
-                color: backButtonFocused
-                    ? Theme.primary.opacity(0.7)
-                    : .black.opacity(0.5),
-                radius: backButtonFocused ? 30 : 12, x: 0, y: 8
-            )
-            .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                       value: backButtonFocused)
+            PlayerBackLabel(title: "Înapoi la posturi", isFocused: backButtonFocused)
         }
         .buttonStyle(OwnFocusButtonStyle())
         .focused($backButtonFocused)
+        .disabled(!backReachable)
+        .onChange(of: backButtonFocused) { _, focused in
+            if !focused { backReachable = false }
+        }
+    }
+
+    /// Left from the first button of the row moves to the back button.
+    private func goBackButton(_ direction: MoveCommandDirection) {
+        guard direction == .left else { return }
+        backReachable = true
+        Task { @MainActor in
+            // Enabled first: the focus engine must see it before it can
+            // take the focus.
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            backButtonFocused = true
+        }
     }
 
     /// Square artwork slot shared by both branches of `artwork`, so a
@@ -597,6 +587,10 @@ struct NowPlayingView: View {
                 // Two lines leave the room under the controls to the list.
                 .lineLimit(2)
 
+            playlistControls
+                .padding(.top, Theme.Spacing.sm)
+
+            // Under the buttons: down from them, then on to the list.
             if player.vodDuration > 0 {
                 VodScrubber(
                     position: player.vodPosition,
@@ -604,11 +598,7 @@ struct NowPlayingView: View {
                     onSeek: player.seek(by:),
                     onPress: player.togglePlayPause
                 )
-                .padding(.top, Theme.Spacing.xs)
             }
-
-            playlistControls
-                .padding(.top, Theme.Spacing.sm)
 
             statusLine
 
@@ -637,13 +627,7 @@ struct NowPlayingView: View {
                     label: "Înapoi 10s",
                     onFocusChange: controlFocusChanged
                 ) { player.seek(by: -10) }
-            }
-            labeled("Anterior") {
-                CircleControl(
-                    icon: "backward.fill",
-                    label: "Anterior",
-                    onFocusChange: controlFocusChanged
-                ) { player.previousItem() }
+                .onMoveCommand(perform: goBackButton)
             }
             labeled(playPauseLabel) {
                 CircleControl(
@@ -664,13 +648,6 @@ struct NowPlayingView: View {
                 }
                 .prefersDefaultFocus(true, in: focusScope)
                 .focused($controlFocus, equals: .play)
-            }
-            labeled("Următor") {
-                CircleControl(
-                    icon: "forward.fill",
-                    label: "Următor",
-                    onFocusChange: controlFocusChanged
-                ) { player.nextItem() }
             }
             labeled("Înainte 10s") {
                 CircleControl(
@@ -845,6 +822,7 @@ struct NowPlayingView: View {
                         onFocusChange: controlFocusChanged,
                         action: onPrev
                     )
+                    .onMoveCommand(perform: goBackButton)
                 }
                 labeled(playPauseLabel) {
                     CircleControl(
@@ -962,7 +940,7 @@ struct NowPlayingView: View {
             .accessibilityHidden(true)
     }
 
-    private static let controlSide: CGFloat = 72
+    private static let controlSide = CircleControl.side
     /// Between a button and the room for its name, and that room.
     private static let labelGap: CGFloat = 12
     private static let labelHeight: CGFloat = 24
@@ -1242,11 +1220,17 @@ private extension AudioPlayer {
 struct VodProgressBar: View {
     let position: Double
     let duration: Double
-    /// In focus as a scrubber (`VodScrubber`): a thicker track with a
-    /// knob at the position.
+    /// In focus as a scrubber (`VodScrubber`): a thicker track, a knob at
+    /// the position and, under it, the time in a bubble.
     var isFocused = false
+    /// The jump that Left or Right made a moment ago ("+20 s").
+    var jump: Double? = nil
 
-    private static let knobSide: CGFloat = 22
+    private static let knobSide: CGFloat = 24
+    private static let rowHeight: CGFloat = 44
+
+    @State private var bubbleWidth: CGFloat = 0
+    @State private var durationWidth: CGFloat = 0
 
     private var fraction: Double {
         guard duration > 0 else { return 0 }
@@ -1254,54 +1238,116 @@ struct VodProgressBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(isFocused ? 0.35 : 0.22))
-                    Capsule()
-                        .fill(Theme.primary)
-                        .frame(width: max(6, geo.size.width * fraction))
-                    Circle()
-                        .fill(.white)
-                        .frame(width: Self.knobSide, height: Self.knobSide)
-                        .shadow(color: .black.opacity(0.4), radius: 6)
-                        .offset(x: geo.size.width * fraction - Self.knobSide / 2)
-                        .opacity(isFocused ? 1 : 0)
-                }
-                .frame(height: geo.size.height)
-            }
-            // The track thickens in place: its box keeps the knob's
-            // height, so nothing under it moves.
-            .frame(height: isFocused ? 12 : 8)
-            .frame(height: Self.knobSide)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                       value: isFocused)
-            HStack {
-                Text(PlaybackTime.format(position))
-                Spacer()
-                // How the scrubber works, while it has the focus.
-                HStack(spacing: 10) {
-                    Image(systemName: "chevron.left")
-                    Text("10 secunde")
-                    Image(systemName: "chevron.right")
-                }
-                .foregroundStyle(Theme.textPrimary)
-                .opacity(isFocused ? 1 : 0)
-                .accessibilityHidden(true)
-                Spacer()
-                Text(PlaybackTime.format(duration))
-            }
-            .font(.system(size: 18, weight: .medium))
-            .foregroundStyle(Theme.textSecondary)
-            .monospacedDigit()
+        VStack(alignment: .leading, spacing: 6) {
+            track
+            times
         }
         .frame(maxWidth: 640)
+        .animation(.spring(response: 0.28, dampingFraction: 0.72),
+                   value: isFocused)
+    }
+
+    private var track: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(isFocused ? 0.35 : 0.22))
+                Capsule()
+                    .fill(Theme.primary)
+                    .frame(width: max(6, geo.size.width * fraction))
+                Circle()
+                    .fill(.white)
+                    .frame(width: Self.knobSide, height: Self.knobSide)
+                    .shadow(color: .black.opacity(0.4), radius: 6)
+                    .offset(x: geo.size.width * fraction - Self.knobSide / 2)
+                    .opacity(isFocused ? 1 : 0)
+            }
+            .frame(height: geo.size.height)
+        }
+        // The track thickens in place: its box keeps the knob's height,
+        // so nothing under it moves.
+        .frame(height: isFocused ? 12 : 8)
+        .frame(height: Self.knobSide)
+    }
+
+    /// The elapsed time on the left and the length on the right; in focus
+    /// the elapsed time rides under the knob instead, in a bubble.
+    private var times: some View {
+        HStack {
+            Text(PlaybackTime.format(position))
+                .opacity(isFocused ? 0 : 1)
+            Spacer()
+            Text(PlaybackTime.format(duration))
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                    durationWidth = $0
+                }
+        }
+        .font(.system(size: 18, weight: .medium))
+        .foregroundStyle(Theme.textSecondary)
+        .monospacedDigit()
+        .frame(height: Self.rowHeight)
+        .overlay(alignment: .leading) {
+            GeometryReader { geo in
+                bubble
+                    .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                        bubbleWidth = $0
+                    }
+                    .position(
+                        x: bubbleCenter(in: geo.size.width),
+                        y: geo.size.height / 2
+                    )
+            }
+            .opacity(isFocused ? 1 : 0)
+        }
+    }
+
+    /// Under the knob, but never past the start or over the length.
+    private func bubbleCenter(in width: CGFloat) -> CGFloat {
+        let half = bubbleWidth / 2
+        let lowest = half
+        let highest = max(lowest, width - durationWidth - 16 - half)
+        return min(max(width * fraction, lowest), highest)
+    }
+
+    /// The time, with the arrows that move it, as the remote does.
+    private var bubble: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(.black.opacity(0.45))
+            Text(PlaybackTime.format(position))
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(.black)
+            if let jump {
+                Text(SeekJump.text(jump))
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Theme.primary)
+                    .transition(.opacity)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(.black.opacity(0.45))
+        }
+        .monospacedDigit()
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .background(.white, in: Capsule())
+        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+        .animation(.easeInOut(duration: 0.2), value: jump == nil)
+    }
+}
+
+/// "+30 s" or "−20 s": a jump through a clip.
+enum SeekJump {
+    static func text(_ seconds: Double) -> String {
+        let whole = Int(seconds.magnitude.rounded())
+        return seconds < 0 ? "−\(whole) s" : "+\(whole) s"
     }
 }
 
 /// The progress bar as a control, as in Apple's player: in focus, left
-/// and right on the remote jump 10 s back or on, and a press plays or
-/// pauses.
+/// and right on the remote jump 10 s back or on (quick presses add up,
+/// shown by the time), and a press plays or pauses.
 struct VodScrubber: View {
     let position: Double
     let duration: Double
@@ -1312,32 +1358,51 @@ struct VodScrubber: View {
     static let step: Double = 10
 
     @FocusState private var isFocused: Bool
+    @State private var jump: Double?
+    @State private var jumpReset: Task<Void, Never>?
 
     var body: some View {
-        VodProgressBar(position: position, duration: duration, isFocused: isFocused)
-            .focusable()
-            .focused($isFocused)
-            .onMoveCommand { direction in
-                switch direction {
-                case .left: onSeek(-Self.step)
-                case .right: onSeek(Self.step)
-                default: break
-                }
+        VodProgressBar(
+            position: position,
+            duration: duration,
+            isFocused: isFocused,
+            jump: jump
+        )
+        .focusable()
+        .focused($isFocused)
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: seek(by: -Self.step)
+            case .right: seek(by: Self.step)
+            default: break
             }
-            .onTapGesture(perform: onPress)
-            .onChange(of: isFocused) { _, focused in onFocusChange(focused) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Poziția în clip")
-            .accessibilityValue(
-                "\(PlaybackTime.format(position)) din \(PlaybackTime.format(duration))"
-            )
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: onSeek(Self.step)
-                case .decrement: onSeek(-Self.step)
-                @unknown default: break
-                }
+        }
+        .onTapGesture(perform: onPress)
+        .onChange(of: isFocused) { _, focused in onFocusChange(focused) }
+        .onDisappear { jumpReset?.cancel() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Poziția în clip")
+        .accessibilityValue(
+            "\(PlaybackTime.format(position)) din \(PlaybackTime.format(duration))"
+        )
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: seek(by: Self.step)
+            case .decrement: seek(by: -Self.step)
+            @unknown default: break
             }
+        }
+    }
+
+    private func seek(by seconds: Double) {
+        onSeek(seconds)
+        jump = (jump ?? 0) + seconds
+        jumpReset?.cancel()
+        jumpReset = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            jump = nil
+        }
     }
 }
 
@@ -1381,6 +1446,7 @@ private struct VideoNowPlaying: View {
     /// The parts of the controls that hold the focus: none while a
     /// long-press menu is open, which keeps the controls up.
     @State private var focusHolders: Set<String> = []
+    @State private var backReachable = false
 
     /// The two targets we seat focus on programmatically. Other controls
     /// take focus through normal D-pad navigation.
@@ -1483,6 +1549,9 @@ private struct VideoNowPlaying: View {
                     .font(.system(size: 40, weight: .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                controls
+                    .padding(.top, Theme.Spacing.sm)
+                // Under the buttons: down from them, then on to the list.
                 if isVOD {
                     VodScrubber(
                         position: player.vodPosition,
@@ -1500,8 +1569,6 @@ private struct VideoNowPlaying: View {
                         }
                     )
                 }
-                controls
-                    .padding(.top, Theme.Spacing.sm)
                 if isPlaylist, player.playlistCount > 1 {
                     PlaylistItemsList(
                         stationId: station.id,
@@ -1555,21 +1622,17 @@ private struct VideoNowPlaying: View {
                 iconControl("gobackward.10", label: "Înapoi 10s") {
                     player.seek(by: -10)
                 }
-                iconControl("backward.fill", label: "Anterior") {
-                    player.previousItem()
-                }
+                .onMoveCommand(perform: goBackButton)
             } else {
                 iconControl("backward.fill", label: "Postul anterior") {
                     onPrevStation()
                 }
+                .onMoveCommand(perform: goBackButton)
             }
 
             playControl
 
             if isPlaylist {
-                iconControl("forward.fill", label: "Următor") {
-                    player.nextItem()
-                }
                 iconControl("goforward.10", label: "Înainte 10s") {
                     player.seek(by: 10)
                 }
@@ -1627,18 +1690,25 @@ private struct VideoNowPlaying: View {
 
     private var backButton: some View {
         Button(action: onBack) {
-            HStack(spacing: 10) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 24, weight: .heavy))
-                Text("Înapoi")
-                    .font(.system(size: 24, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 26)
-            .padding(.vertical, 16)
+            PlayerBackLabel(title: "Înapoi", isFocused: focus == .back)
         }
-        .buttonStyle(.card)
+        .buttonStyle(OwnFocusButtonStyle())
         .focused($focus, equals: .back)
+        // Up from the buttons does not land on it; Left from the first
+        // of them does (`goBackButton`).
+        .disabled(!backReachable)
+        .onChange(of: focus) { _, newValue in
+            if newValue != .back { backReachable = false }
+        }
+    }
+
+    private func goBackButton(_ direction: MoveCommandDirection) {
+        guard direction == .left else { return }
+        backReachable = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            focus = .back
+        }
     }
 
     private var livePill: some View {
@@ -1775,10 +1845,7 @@ private struct SeekJumpBadge: View {
         .accessibilityLabel(jumpText)
     }
 
-    private var jumpText: String {
-        let seconds = Int(jump.magnitude.rounded())
-        return jump < 0 ? "−\(seconds) s" : "+\(seconds) s"
-    }
+    private var jumpText: String { SeekJump.text(jump) }
 }
 
 /// The play button's click-and-hold menu, as in Apple's apps: the station
@@ -1809,5 +1876,34 @@ private struct PlayerMenu: View {
                 systemImage: isFavorite ? "heart.slash" : "heart"
             )
         }
+    }
+}
+
+/// The player's back button: a dark capsule, in focus white and lifted,
+/// as the round buttons.
+private struct PlayerBackLabel: View {
+    let title: String
+    let isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 26, weight: .heavy))
+            Text(title)
+                .font(.system(size: 26, weight: .semibold))
+        }
+        .foregroundStyle(isFocused ? .black : .white)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 20)
+        .background(
+            Capsule().fill(isFocused ? Color.white : Color.black.opacity(0.55))
+        )
+        .scaleEffect(isFocused ? 1.1 : 1.0)
+        .shadow(
+            color: .black.opacity(isFocused ? 0.5 : 0.3),
+            radius: isFocused ? 20 : 10, x: 0, y: 8
+        )
+        .animation(.spring(response: 0.28, dampingFraction: 0.72),
+                   value: isFocused)
     }
 }
