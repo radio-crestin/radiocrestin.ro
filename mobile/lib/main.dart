@@ -456,6 +456,9 @@ Future<void> runRadioCrestin([
     platform: Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : Platform.isMacOS ? 'macos' : Platform.isWindows ? 'windows' : Platform.isLinux ? 'linux' : 'other',
   );
 
+  // After identify, so the open reaches the device's person.
+  AnalyticsService.instance.trackAppOpens();
+
   // After identify, so the ANR (a freeze at the last launch, most likely)
   // is attributed to this device.
   unawaited(AnrReporter.reportRecorded());

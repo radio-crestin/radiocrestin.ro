@@ -86,7 +86,7 @@ through `op` at upload time, never from disk.
 make deploy-ios             # build number +1, fresh app-store IPA, upload to TestFlight
                             # as the Apple ID signed in to Xcode (no 1Password/fastlane)
 make deploy-android         # build number +1, fresh release AAB shown in Finder: drag it
-                            # into Play Console -> Production (the command prints the link)
+                            # into Play Console -> Production (the command opens it)
 make deploy                 # build number +1 once, then both (same +N on both stores)
 
 make release-stores         # all of the below in one go: bumps the build number (+1),
@@ -114,9 +114,12 @@ leaves it uncommitted for the `NO_BUMP=1` retry. They refuse other uncommitted
 changes so every upload matches a commit; `ALLOW_DIRTY=1` skips that check. `deploy-ios`
 uploads through the Apple ID signed in to Xcode (Xcode → Settings →
 Accounts), with `ios/ExportOptionsUpload.plist`, so it needs no API key.
-`deploy-android` uploads nothing: it builds only the AAB, shows it in Finder
-and commits the version once it is built; drag it into Play Console →
-Production → Create new release. Only `upload-play-internal` and
+`deploy-android` uploads nothing: it builds only the AAB, shows it in Finder,
+opens Play Console's Production track in the default browser and commits the
+version once it is built; drag it into Create new release. The link opens as
+the Google account `u/$PLAY_CONSOLE_USER` (0 by default), its place in the
+browser's list of signed-in accounts: set `export PLAY_CONSOLE_USER=N` in your
+shell profile to the account that owns the Radio Crestin developer account. Only `upload-play-internal` and
 `release-stores` need the 1Password + fastlane setup below. An upload is
 not a release: submit the TestFlight build for review in App Store Connect.
 

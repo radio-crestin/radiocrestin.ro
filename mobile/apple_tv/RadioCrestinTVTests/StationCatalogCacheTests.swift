@@ -2,7 +2,8 @@ import XCTest
 @testable import RadioCrestinTV
 
 /// The catalog saved for the next launch keeps what describes the
-/// stations, never the song each one played when it was saved.
+/// stations and their categories, never the song each station played
+/// when it was saved.
 final class StationCatalogCacheTests: XCTestCase {
 
     /// A cache in a file of its own, removed after the test.
@@ -43,9 +44,9 @@ final class StationCatalogCacheTests: XCTestCase {
     func test_a_saved_catalog_comes_back_without_its_songs() async throws {
         let cache = makeCache()
 
-        await cache.save([station(1, song: "Psalmul 23"), station(2)])
+        await cache.save(StationCatalog(stations: [station(1, song: "Psalmul 23"), station(2)]))
 
-        let loaded = try XCTUnwrap(cache.load())
+        let loaded = try XCTUnwrap(cache.load()).stations
         XCTAssertEqual(loaded.map(\.id), [1, 2])
         XCTAssertEqual(loaded.map(\.songTitle), ["", ""])
         XCTAssertNil(loaded[0].nowPlaying)
@@ -56,11 +57,11 @@ final class StationCatalogCacheTests: XCTestCase {
 
     func test_a_new_save_replaces_the_last_one() async throws {
         let cache = makeCache()
-        await cache.save([station(1), station(2)])
+        await cache.save(StationCatalog(stations: [station(1), station(2)]))
 
-        await cache.save([station(3)])
+        await cache.save(StationCatalog(stations: [station(3)]))
 
-        XCTAssertEqual(try XCTUnwrap(cache.load()).map(\.id), [3])
+        XCTAssertEqual(try XCTUnwrap(cache.load()).stations.map(\.id), [3])
     }
 
     func test_nothing_saved_loads_nothing() {
@@ -77,17 +78,45 @@ final class StationCatalogCacheTests: XCTestCase {
 
     func test_an_empty_catalog_does_not_replace_the_last_one() async throws {
         let cache = makeCache()
-        await cache.save([station(1)])
+        await cache.save(StationCatalog(stations: [station(1)]))
 
-        await cache.save([])
+        await cache.save(StationCatalog(stations: []))
 
-        XCTAssertEqual(try XCTUnwrap(cache.load()).map(\.id), [1])
+        XCTAssertEqual(try XCTUnwrap(cache.load()).stations.map(\.id), [1])
+    }
+
+    // MARK: - Categories
+
+    func test_the_categories_are_saved_with_the_stations() async throws {
+        let cache = makeCache()
+        let copii = StationGroup(
+            id: 11, slug: "copii", name: "Copii", order: 9,
+            memberships: [.init(stationId: 2)]
+        )
+
+        await cache.save(StationCatalog(
+            stations: [station(1), station(2)], groups: [copii]
+        ))
+
+        XCTAssertEqual(try XCTUnwrap(cache.load()).groups, [copii])
+    }
+
+    /// Versions before the categories saved the stations as a bare list.
+    func test_a_save_from_before_the_categories_loads_without_them() throws {
+        let cache = makeCache()
+        let url = try XCTUnwrap(cache.fileURL)
+        try JSONEncoder().encode([station(1), station(2)]).write(to: url)
+
+        let loaded = try XCTUnwrap(cache.load())
+
+        XCTAssertEqual(loaded.stations.map(\.id), [1, 2])
+        XCTAssertEqual(loaded.groups, [])
     }
 
     func test_without_a_file_nothing_is_kept() async {
         let cache = StationCatalogCache(fileURL: nil)
 
-        await cache.save([station(1)])
+        await cache.save(StationCatalog(stations: [station(1)]))
 
         XCTAssertNil(cache.load())
     }

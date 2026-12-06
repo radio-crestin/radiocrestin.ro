@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:device_info_plus/device_info_plus.dart';
@@ -13,6 +14,19 @@ import 'package:flutter/services.dart';
 /// Android 10 (API 29); on Android 8 and 9 the bar stays as it was.
 abstract final class EdgeToEdge {
   static bool _enabled = false;
+  static AppLifecycleListener? _lifecycle;
+
+  /// Whether the activity showing the app may lack the mode: until Flutter
+  /// answers a call, and again once the activity is gone.
+  static bool _pending = false;
+
+  /// Completes at Flutter's first answer.
+  static final _answered = Completer<void>();
+
+  /// How long [enable] waits for the window to switch, so the first frame
+  /// already has the navigation bar's inset. With a screen, Flutter answers
+  /// in milliseconds.
+  static const _answerTimeout = Duration(seconds: 2);
 
   /// Whether the app is drawn behind the navigation bar.
   static bool get enabled => _enabled;
@@ -21,16 +35,45 @@ abstract final class EdgeToEdge {
   static set enabledForTesting(bool value) => _enabled = value;
 
   /// Switches it on. Call once, before `runApp`.
+  ///
+  /// The mode belongs to the activity, and Flutter drops the call without
+  /// an answer while no activity shows the app: a launch without a screen
+  /// (Bluetooth or Android Auto browsing the stations, the system's media
+  /// controls) waited for it forever, and the app opened after it stayed on
+  /// its splash. So the wait is bounded, and the mode is set again when an
+  /// activity first shows the app: after such a launch, or after Android
+  /// destroyed the last one. Only then: on any other return to the front
+  /// Flutter restores the activity's mode itself, and setting it again
+  /// would drop a full-screen video's immersive mode.
   static Future<void> enable() async {
     if (!Platform.isAndroid) return;
     try {
       final info = await DeviceInfoPlugin().androidInfo;
       if (info.version.sdkInt < 29) return;
+    } catch (e) {
+      debugPrint('Edge-to-edge setup failed: $e');
+      return;
+    }
+    _enabled = true;
+    _pending = true;
+    _lifecycle ??= AppLifecycleListener(
+      onDetach: () => _pending = true,
+      onResume: () {
+        if (_pending) unawaited(_apply());
+      },
+    );
+    unawaited(_apply());
+    await _answered.future.timeout(_answerTimeout, onTimeout: () {});
+  }
+
+  static Future<void> _apply() async {
+    try {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      _enabled = true;
+      _pending = false;
     } catch (e) {
       debugPrint('Edge-to-edge setup failed: $e');
     }
+    if (!_answered.isCompleted) _answered.complete();
   }
 }
 

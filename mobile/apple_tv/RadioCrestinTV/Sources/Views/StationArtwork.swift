@@ -14,19 +14,27 @@ struct StationArtwork: View {
     let cornerRadius: CGFloat
     /// Optional fixed size. When nil, the artwork stretches to fill
     /// whatever frame its parent gives it (e.g. an .aspectRatio(1)
-    /// modifier inside an adaptive grid cell).
+    /// modifier on a station's card).
     var targetSize: CGSize? = nil
     /// How much larger than its slot the artwork is drawn when focused,
-    /// e.g. the lift of a `.card` button: the picture is asked for at that
+    /// e.g. the lift of a focused card: the picture is asked for at that
     /// size, so it stays sharp while focused.
     var focusScale: CGFloat = 1
+    /// The width, in points, the picture is asked of the CDN at, when not
+    /// the slot's own. A view that shows the picture another view shows
+    /// (the home hero, a card's) asks at that view's width and gets it
+    /// from memory, instead of a second download at its own size.
+    var requestWidth: CGFloat? = nil
 
     @Environment(\.displayScale) private var displayScale
+
+    /// Whether the placeholder shows its radio sign (see `signDelay`).
+    @State private var showsSign = false
 
     var body: some View {
         // The placeholder owns the slot's size: the fixed `targetSize`,
         // or (when nil, both dimensions unspecified) whatever the parent
-        // proposes, e.g. an .aspectRatio(1) inside a grid cell. The remote
+        // proposes, e.g. an .aspectRatio(1) on a station's card. The remote
         // picture hangs in an overlay, so its own aspect ratio can never
         // resize the slot, and one clip shape crops both layers.
         placeholder
@@ -37,14 +45,27 @@ struct StationArtwork: View {
                     ArtworkImage(
                         urls: Self.urls(
                             for: station,
-                            width: geometry.size.width * focusScale,
+                            width: (requestWidth ?? geometry.size.width)
+                                * focusScale,
                             scale: displayScale
                         )
                     )
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .task {
+                try? await Task.sleep(for: Self.signDelay)
+                guard !Task.isCancelled else { return }
+                showsSign = true
+            }
     }
+
+    /// How long the placeholder stays plain before it shows its radio
+    /// sign. A picture is usually there within a few tenths of a second:
+    /// the sign came and went under it at every station, which read as
+    /// a wrong picture flashing. It now tells only what it is for, a
+    /// station whose picture does not come.
+    private static let signDelay: Duration = .seconds(1)
 
     /// The picture URLs, in order of preference, that the artwork of
     /// `station` asks for in a slot `width` points wide. A view that wants
@@ -73,6 +94,8 @@ struct StationArtwork: View {
             Image(systemName: "radio.fill")
                 .font(.system(size: (targetSize?.width ?? 280) * 0.35))
                 .foregroundStyle(Theme.textTertiary)
+                .opacity(showsSign ? 1 : 0)
+                .animation(.easeInOut(duration: 0.25), value: showsSign)
         }
         // Decorative, like the picture over it: VoiceOver read it as
         // "Radio With Antenna, Filled" next to Now Playing's title.

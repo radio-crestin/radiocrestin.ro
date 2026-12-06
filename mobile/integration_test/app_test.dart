@@ -161,6 +161,72 @@ void main() {
     });
   });
 
+  group('Station gain', () {
+    // The backend bakes each station's gain into its HLS stream; on the
+    // direct (MP3) stream the app applies it, so both sound the same.
+    double volumeFor(double db) => pow(10, db / 20).toDouble();
+
+    Future<void> expectVolume(RadioApp app, double volume,
+            {required String reason}) =>
+        app.waitFor(
+          () => (app.audio.player.volume - volume).abs() < 0.001,
+          reason: '$reason (volume ${app.audio.player.volume}, '
+              '${app.audio.streamGain})',
+          timeout: const Duration(seconds: 5),
+        );
+
+    test('a station sounds the same on HLS and on its MP3 stream',
+        (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await expectVolume(app, 1.0, reason: 'HLS to play as it is');
+
+      await app.openSettings();
+      await app.toggleSetting('Mod dezvoltator');
+      final mp3At = await app.toggleSetting('Folosește MP3 cu prioritate');
+      await app.expectPlayingFrom(Stations.alpha, Origin.mp3, since: mp3At);
+      await expectVolume(app, volumeFor(Stations.alpha.audioGainDb),
+          reason: 'the MP3 stream to play 6 dB down');
+
+      final hlsAt = await app.toggleSetting('Folosește MP3 cu prioritate');
+      await app.expectPlayingFrom(Stations.alpha, Origin.hls, since: hlsAt);
+      await expectVolume(app, 1.0, reason: 'HLS to play as it is again');
+    });
+
+    test('falling back to the MP3 stream applies the gain', (app) async {
+      server.conditions.set(
+        const Link(outage: Outage.serverError),
+        origins: [Origin.hls],
+      );
+      await app.expectPlayingFrom(Stations.alpha, Origin.mp3,
+          since: await app.tapStation(Stations.alpha));
+      await expectVolume(app, volumeFor(Stations.alpha.audioGainDb),
+          reason: 'the fallback to play 6 dB down');
+    });
+
+    test('a quiet station is boosted on its MP3 stream, never clipped',
+        (app) async {
+      server.conditions.set(
+        const Link(outage: Outage.serverError),
+        origins: [Origin.hls],
+      );
+      await app.expectPlayingFrom(Stations.delta, Origin.mp3,
+          since: await app.tapStation(Stations.delta));
+      // The volume stays at full; the 4 dB above it go to Android's
+      // LoudnessEnhancer (a limiter), and are left out elsewhere.
+      await expectVolume(app, 1.0, reason: 'the volume to stay at full');
+      expect(app.audio.streamGain.boostDb, Stations.delta.audioGainDb,
+          reason: 'the 4 dB boost is asked for');
+
+      final switchedAt = await app.tapStation(Stations.alpha);
+      await app.expectPlayingFrom(Stations.alpha, Origin.mp3,
+          since: switchedAt);
+      await expectVolume(app, volumeFor(Stations.alpha.audioGainDb),
+          reason: "the next station's own gain");
+      expect(app.audio.streamGain.boostDb, 0, reason: 'no boost left');
+    });
+  });
+
   group('Bad network', () {
     test('starts and keeps playing on a slow mobile network', (app) async {
       server.conditions.set(
@@ -485,11 +551,13 @@ void main() {
 
       // A label too long for one line beside "Ascunde": the row wraps.
       await app.tapDismiss();
-      server.announcements.add(AnnouncementFixtures.longButtons());
+      server.announcements.add(AnnouncementFixtures.longButtons(
+          label: AnnouncementFixtures.wrappingPrimary));
       await app.pullToRefresh();
-      await app.waitFor(() => app.showsText(AnnouncementFixtures.longPrimary),
+      await app.waitFor(
+          () => app.showsText(AnnouncementFixtures.wrappingPrimary),
           reason: 'the card with long buttons');
-      button = buttonOf(AnnouncementFixtures.longPrimary);
+      button = buttonOf(AnnouncementFixtures.wrappingPrimary);
       dismiss = rectOf(dismissKey);
       expect(dismiss.top, greaterThanOrEqualTo(button.bottom),
           reason: '"Ascunde" under a button that needs the row');
@@ -3010,9 +3078,95 @@ void main() {
     });
   });
 
-  // Last: it leaves the app in the background, where the tests above could
-  // not drive it. Android doesn't let an app bring itself back.
+  // Last, for its BACK test: it leaves the app in the background, where
+  // the tests above could not drive it. Android doesn't let an app bring
+  // itself back.
   group('Leaving the app', () {
+    // Android's media notification is not the app's to tap: these tests
+    // report its swipe to the app as Android does. That only a paused
+    // player can be swiped, and that it leaves with the app's process, is
+    // checked by hand on a phone.
+    test('the paused player swiped out of the notification bar stops, and '
+        'play starts the station again', skip: !Platform.isAndroid,
+        (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.tapMiniPlayerButton();
+      await app.expectSilent();
+
+      await app.swipeAwayNotification();
+      await app.waitFor(() => app.audio.player.processingState.name == 'idle',
+          reason: 'the player to let go of the stream');
+      await app.expectSilent();
+      expect(app.currentStation, Stations.alpha,
+          reason: 'the mini player keeps the station');
+
+      final playedAt = DateTime.now();
+      await app.tapMiniPlayerButton();
+      await app.expectPlaying(Stations.alpha, since: playedAt);
+    });
+
+    test('after the swipe in the background, play on a headset starts the '
+        'station again', skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+
+      await app.inBackground(() async {
+        await app.pressPauseOutsideApp();
+        await app.swipeAwayNotification();
+        await app.expectSilent();
+
+        final playedAt = app.pressPlayOutsideApp();
+        await app.expectPlaying(Stations.alpha, since: playedAt);
+      });
+    });
+
+    test('a swipe during a call leaves the station to come back after it',
+        skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      app.startCall();
+      await app.expectSilent();
+
+      // A stop here would forget that the call's end resumes the station.
+      await app.swipeAwayNotification();
+      final endedAt = DateTime.now();
+      app.endCall();
+      await app.expectPlaying(Stations.alpha, since: endedAt);
+    });
+
+    test('a swipe reported while the station plays does not stop it',
+        skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+
+      // Android can report a swipe late: the play came in between.
+      final swipedAt = DateTime.now();
+      await app.swipeAwayNotification();
+      await app.expectPlaying(Stations.alpha, since: swipedAt);
+    });
+
+    test('after the swipe in the background, the app no longer asks the API '
+        'for stations', skip: !Platform.isAndroid, (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+
+      await app.inBackground(() async {
+        // While it plays in the background the app keeps the songs fresh;
+        // a pause ends that a minute later, and the swipe comes before.
+        await app.pressPauseOutsideApp();
+        await app.swipeAwayNotification();
+        // A request already on its way may still land.
+        await app.pumpFor(const Duration(seconds: 5));
+
+        // The station sync runs every minute.
+        final settledAt = DateTime.now();
+        await app.pumpFor(const Duration(seconds: 65));
+        expect(server.stationApiRequests(since: settledAt), isEmpty,
+            reason: 'nobody sees the stations: no screen, no notification');
+      });
+    });
+
     test('BACK on Home leaves the station playing in the background',
         skip: !Platform.isAndroid, (app) async {
       await app.expectPlaying(Stations.alpha,

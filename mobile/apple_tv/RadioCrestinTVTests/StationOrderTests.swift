@@ -129,7 +129,7 @@ final class StationOrderTests: XCTestCase {
         )
     }
 
-    /// Review: opened from a one-card Favorite or Recente grid, previous
+    /// Review: opened from a one-card Favorite grid, previous
     /// and next did nothing. They walk "Posturi" instead.
     func test_a_station_alone_in_its_grid_steps_through_posturi() {
         XCTAssertEqual(
@@ -192,17 +192,22 @@ final class StationOrderTests: XCTestCase {
         )
     }
 
-    // MARK: - Grid subtitle
+    // MARK: - Counts in words
 
-    func test_station_count_follows_romanian_plural_rules() {
-        XCTAssertEqual(RootView.stationCount(0), "0 posturi")
-        XCTAssertEqual(RootView.stationCount(1), "1 post")
-        XCTAssertEqual(RootView.stationCount(12), "12 posturi")
-        XCTAssertEqual(RootView.stationCount(19), "19 posturi")
-        XCTAssertEqual(RootView.stationCount(20), "20 de posturi")
-        XCTAssertEqual(RootView.stationCount(64), "64 de posturi")
-        XCTAssertEqual(RootView.stationCount(101), "101 posturi")
-        XCTAssertEqual(RootView.stationCount(119), "119 posturi")
-        XCTAssertEqual(RootView.stationCount(120), "120 de posturi")
+    func test_a_count_follows_romanian_plural_rules() {
+        func listeners(_ count: Int) -> String {
+            RomanianCount.phrase(
+                count, one: "ascultător", many: "ascultători"
+            )
+        }
+        XCTAssertEqual(listeners(0), "0 ascultători")
+        XCTAssertEqual(listeners(1), "1 ascultător")
+        XCTAssertEqual(listeners(12), "12 ascultători")
+        XCTAssertEqual(listeners(19), "19 ascultători")
+        XCTAssertEqual(listeners(20), "20 de ascultători")
+        XCTAssertEqual(listeners(64), "64 de ascultători")
+        XCTAssertEqual(listeners(101), "101 ascultători")
+        XCTAssertEqual(listeners(119), "119 ascultători")
+        XCTAssertEqual(listeners(120), "120 de ascultători")
     }
 }

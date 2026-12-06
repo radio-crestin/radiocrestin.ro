@@ -51,6 +51,8 @@ import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/types/playlist_item.dart';
 import 'package:radio_crestin/seek_mode_manager.dart';
 import 'package:radio_crestin/utils.dart';
+import 'package:loudness_boost/loudness_boost.dart';
+import 'package:radio_crestin/services/station_gain.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -846,8 +848,17 @@ class AppAudioHandler extends BaseAudioHandler {
 
   // Track loaded stream to avoid unnecessary reconnection on pause/resume
   String? _loadedStreamUrl;
-  String? _loadedStreamType;
+  String? _loadedStreamTypeValue;
   String? get loadedStreamType => _loadedStreamType;
+
+  /// The `type` of the stream loaded ('HLS', a direct stream's type), or
+  /// null with nothing loaded. Every change re-evaluates the station's
+  /// gain ([streamGain]): HLS has it baked in, a direct stream gets it here.
+  String? get _loadedStreamType => _loadedStreamTypeValue;
+  set _loadedStreamType(String? type) {
+    _loadedStreamTypeValue = type;
+    _syncStreamGain();
+  }
   // True while play() is loading a new source — keeps broadcast in loading state
   // to prevent spinner flash between setAudioSource() and player.play().
   bool _isConnecting = false;
@@ -1203,6 +1214,16 @@ class AppAudioHandler extends BaseAudioHandler {
   /// the background→audio handoff). Updated by [onAppLifecycleChanged].
   bool get isForeground => _lifecycleState == AppLifecycleState.resumed;
 
+  /// Whether the listener can see the app's screens. Read from the
+  /// binding, as the TV and desktop shells do not report their lifecycle
+  /// here. No state yet (a launch still starting) counts as on the screen.
+  bool get _isOnScreen {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return lifecycle == null ||
+        lifecycle == AppLifecycleState.resumed ||
+        lifecycle == AppLifecycleState.inactive;
+  }
+
   /// Emits true when playback is in video mode. The UI subscribes to know when
   /// to mount `Video(controller: videoService.controller)`.
   final BehaviorSubject<bool> isVideoMode = BehaviorSubject<bool>.seeded(false);
@@ -1308,6 +1329,68 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
 
+  // ── Station gain on direct streams ────────────────────────────────────
+
+  /// The station's loudness correction the radio player applies now: the
+  /// station's `audio_gain_db` on a direct stream, none on HLS (the backend
+  /// already applied it) or with nothing loaded. See [StationGain].
+  StationGain get streamGain => _streamGain;
+  StationGain _streamGain = StationGain.none;
+
+  /// The part of [streamGain] above 0 dB, on Android's LoudnessEnhancer.
+  final LoudnessBoost _loudnessBoost = const LoudnessBoost();
+
+  /// The audio session and boost last handed to [_loudnessBoost].
+  (int?, double)? _appliedBoost;
+
+  StreamSubscription<Station?>? _streamGainStationSub;
+  StreamSubscription<int?>? _audioSessionSub;
+
+  /// Follows the playing station's gain, which the 5 s poll may change,
+  /// and Android's audio session, which the boost is attached to.
+  void _initStreamGain() {
+    _streamGainStationSub =
+        currentStation.stream.listen((_) => _syncStreamGain());
+    if (_loudnessBoost.isSupported) {
+      _audioSessionSub = player.androidAudioSessionIdStream
+          .distinct()
+          .listen((_) => unawaited(_applyGainBoost()));
+    }
+  }
+
+  /// Re-evaluates [streamGain] for the stream loaded and the station
+  /// playing, and applies it when it changed.
+  void _syncStreamGain() {
+    final gain = StationGain.forStream(
+      stationGainDb: currentStation.valueOrNull?.audioGainDb,
+      streamType: _loadedStreamTypeValue,
+    );
+    if (gain == _streamGain) return;
+    _streamGain = gain;
+    _log('stream gain: ${gain.db} dB '
+        '(${_loadedStreamTypeValue ?? 'nothing'} loaded)');
+    unawaited(_applyOutputVolume());
+  }
+
+  /// Hands the boost of [streamGain] to Android's LoudnessEnhancer, once
+  /// per audio session and gain.
+  ///
+  /// Where it can't be applied (iOS, macOS, desktop, or an Android device
+  /// without the effect), the station plays at full volume: the gain is
+  /// clamped at 0 dB.
+  Future<void> _applyGainBoost() async {
+    if (!_loudnessBoost.isSupported) return;
+    final session = player.androidAudioSessionId;
+    final boostDb = _streamGain.boostDb;
+    if (_appliedBoost == (session, boostDb)) return;
+    _appliedBoost = (session, boostDb);
+    final applied =
+        await _loudnessBoost.apply(sessionId: session, gainDb: boostDb);
+    if (!applied && boostDb > 0) {
+      _log('stream gain: +$boostDb dB boost unavailable (session $session)');
+    }
+  }
+
   /// How loud the radio is under a story that plays its own sound: 1 when
   /// no story does.
   double _storyDuck = 1.0;
@@ -1337,12 +1420,19 @@ class AppAudioHandler extends BaseAudioHandler {
     await _applyOutputVolume();
   }
 
-  /// Applies the listener's volume, faded by the sleep timer, to every local
-  /// engine that can be audible: the just_audio radio player and media_kit
-  /// (TV, video and playlist items).
+  /// Applies the listener's volume, faded by the sleep timer and ducked
+  /// under a story with sound ([duckForStory]), to every local engine that
+  /// can be audible: the just_audio radio player and media_kit (TV, video
+  /// and playlist items).
+  ///
+  /// The radio player's volume also carries the station's gain on a direct
+  /// stream ([streamGain]): a cut scales it, a boost goes to the
+  /// LoudnessEnhancer. The listener's volume, the system volume and the
+  /// slider stay as they are.
   Future<void> _applyOutputVolume() async {
     final volume = _sleepFade * _storyDuck * listenerVolume.value;
-    await player.setVolume(volume);
+    await _applyGainBoost();
+    await player.setVolume(volume * _streamGain.volumeFactor);
     if (GetIt.instance.isRegistered<VideoPlaybackService>()) {
       await videoService.setVolume(volume);
     }
@@ -2048,6 +2138,7 @@ class AppAudioHandler extends BaseAudioHandler {
     _initPlayer();
     _initUpdateCurrentStationMetadata();
     _initPlayCounting();
+    _initStreamGain();
     // A volume the listener turned down last time.
     if (listenerVolume.value != 1.0) unawaited(_applyOutputVolume());
   }
@@ -3138,6 +3229,14 @@ class AppAudioHandler extends BaseAudioHandler {
       _trace('play: resuming playlist audio item');
       await _playPlayer();
       return;
+    }
+    // No station chosen yet: Android started the app for its player alone
+    // and Android Auto ("start music automatically"), a headset or the
+    // system's media controls asked it to play. Without a station that
+    // reported playing over silence, and the car's own autoplay, seeing it
+    // playing, did nothing. Android expects the last one to play.
+    if (Platform.isAndroid && mediaItem.valueOrNull == null) {
+      return _playLastStation();
     }
     _disconnectTimer?.cancel();
     stationDataService.resumePolling();
@@ -5490,6 +5589,7 @@ class AppAudioHandler extends BaseAudioHandler {
     _hasBeenPlayed = false;
     AnalyticsService.instance.endListening();
     _disconnectTimer?.cancel();
+    _pausePollingIfUnwatched();
     _bufferingStallTimer?.cancel();
     _stopLiveHlsWatchdog();
     _bufferingStartedAt = null;
@@ -5504,6 +5604,46 @@ class AppAudioHandler extends BaseAudioHandler {
     AnalyticsService.instance.setCurrentStream(url: null, type: null, index: null, total: null);
     await player.stop();
     return super.stop();
+  }
+
+  /// Pauses the periodic station sync when a stop leaves nobody to see
+  /// its songs: the app off the screen, no car, no Cast.
+  ///
+  /// After a pause in the background the disconnect timer does this, and
+  /// [stop] cancels that timer: a stop within its 60 s (the paused player
+  /// swiped out of the notification bar) left the app asking the API for
+  /// stations every minute, for as long as Android kept its process. The
+  /// next play or return to the app resumes the sync. Android only: iOS
+  /// suspends a stopped app in the background, timers included.
+  void _pausePollingIfUnwatched() {
+    if (!Platform.isAndroid || _isOnScreen || isCarConnected || isCasting) {
+      return;
+    }
+    stationDataService.pausePolling();
+  }
+
+  /// Android took the player out of its notification bar: the listener
+  /// swiped it away, which only a paused one allows, or 30 minutes passed
+  /// since the pause. Newer Android versions show the player in Quick
+  /// Settings, where a swipe only hides it (seen on Android 16): there
+  /// only the 30 minutes get here.
+  ///
+  /// Stops, as closing the app does, so that the next song does not post
+  /// the notification again. Not while the player is still in use, which a
+  /// stop would end: playing or casting, a video or a playlist item paused
+  /// on the screen, the car showing it, or a call that gives the audio
+  /// back when it ends. The notification then returns with its next update.
+  @override
+  Future<void> onNotificationDeleted() async {
+    final inUse = playbackState.value.playing ||
+        isCasting ||
+        _videoMode ||
+        _playlistMode ||
+        isCarConnected ||
+        _resumeAfterInterruption;
+    _trace('onNotificationDeleted (inUse=$inUse)');
+    if (inUse) return;
+    await stop();
   }
 
   @override
@@ -5856,6 +5996,8 @@ class AppAudioHandler extends BaseAudioHandler {
     await _castRouteSub?.cancel();
     await _castSessionSub?.cancel();
     await _playCountSub?.cancel();
+    await _streamGainStationSub?.cancel();
+    await _audioSessionSub?.cancel();
     _playCountTracker.dispose();
     await _exitVideoMode(stopVideo: true);
     _loadedStreamUrl = null;
@@ -5961,6 +6103,27 @@ class AppAudioHandler extends BaseAudioHandler {
   // Last played station
   setLastPlayedStation(Station station) async {
     await _prefs.setString(LAST_PLAYED_MEDIA_ITEM, station.slug);
+  }
+
+  /// Plays the last station, for a play that came before any station was
+  /// chosen. A cold start reads the station list in a moment; nothing plays
+  /// if it doesn't load within 10 s, or if a pick or a pause comes first.
+  Future<void> _playLastStation() async {
+    // A station picked a moment ago loads before it has a media item: the
+    // play asks for it.
+    if (_isConnecting) return;
+    final switchId = _stationSwitchId;
+    if (stationDataService.stations.value.isEmpty) {
+      await stationDataService.stations.stream
+          .firstWhere((stations) => stations.isNotEmpty)
+          .timeout(const Duration(seconds: 10), onTimeout: () => <Station>[]);
+    }
+    if (switchId != _stationSwitchId) return;
+    final station = await getLastPlayedStation();
+    if (station == null) return;
+    _trace('play: no station chosen yet, playing the last one '
+        '(${station.slug})');
+    await playStation(station);
   }
 
   Future<Station?> getLastPlayedStation() async {
@@ -6137,17 +6300,12 @@ class AppAudioHandler extends BaseAudioHandler {
     // Rechecks of a lost internet only matter while someone would see or
     // hear the answer: the app on screen, or audio playing or connecting
     // (also on a car screen or a cast device).
-    network.isInternetWanted = () {
-      final lifecycle = WidgetsBinding.instance.lifecycleState;
-      final onScreen = lifecycle == null ||
-          lifecycle == AppLifecycleState.resumed ||
-          lifecycle == AppLifecycleState.inactive;
-      return onScreen ||
-          player.playing ||
-          _isConnecting ||
-          isCasting ||
-          isCarConnected;
-    };
+    network.isInternetWanted = () =>
+        _isOnScreen ||
+        player.playing ||
+        _isConnecting ||
+        isCasting ||
+        isCarConnected;
 
     // Station data poll: update metadata when stations change.
     stationDataService.stations.stream.listen((stations) {

@@ -6,6 +6,46 @@ import XCTest
 /// shown in.
 final class FavoriteListTests: XCTestCase {
 
+    // MARK: - Moving a favorite ("Mută")
+
+    func test_a_favorite_moves_along_the_row_as_shown() {
+        let list = FavoriteList(["a", "b", "c"])
+
+        XCTAssertEqual(
+            list.moving("a", by: 1, amongShown: ["a", "b", "c"])?.slugs,
+            ["b", "a", "c"]
+        )
+        XCTAssertEqual(
+            list.moving("c", by: -1, amongShown: ["a", "b", "c"])?.slugs,
+            ["a", "c", "b"]
+        )
+    }
+
+    /// "Mută pe primul loc" asks for more places than there are.
+    func test_a_move_stops_at_the_rows_ends() {
+        let list = FavoriteList(["a", "b", "c"])
+        let shown = ["a", "b", "c"]
+
+        XCTAssertEqual(
+            list.moving("c", by: -9, amongShown: shown)?.slugs,
+            ["c", "a", "b"]
+        )
+        XCTAssertNil(list.moving("a", by: -1, amongShown: shown))
+        XCTAssertNil(list.moving("c", by: 1, amongShown: shown))
+        XCTAssertNil(list.moving("x", by: 1, amongShown: shown))
+    }
+
+    /// A favorite the catalog no longer lists is not in the row: it
+    /// keeps its place among the saved ones.
+    func test_a_move_leaves_a_favorite_the_row_does_not_show_in_place() {
+        let list = FavoriteList(["a", "gone", "b", "c"])
+
+        XCTAssertEqual(
+            list.moving("c", by: -2, amongShown: ["a", "b", "c"])?.slugs,
+            ["c", "gone", "a", "b"]
+        )
+    }
+
     /// Stations with these slugs, in this order.
     private func catalog(_ slugs: String...) -> [Station] {
         slugs.enumerated().map { station($1, id: $0 + 1) }

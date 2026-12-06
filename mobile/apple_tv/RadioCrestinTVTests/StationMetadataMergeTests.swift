@@ -210,6 +210,54 @@ final class StationMetadataMergeTests: XCTestCase {
         XCTAssertEqual(merged.songTitle, "B")
     }
 
+    // MARK: - The play tuned in to
+
+    /// The user pressed a card that showed B with its picture, and the
+    /// card turned to A, the song the audio was still in, with the
+    /// station's logo, then back to B two minutes later.
+    func test_the_play_tuned_in_to_is_shown_before_the_audio_reaches_it() {
+        let merged = StationMetadataMerge.merged(
+            station(song: "B", start: startB, listeners: 10),
+            shown: nowPlaying("B", start: startB),
+            live: liveB, offset: alignedA,
+            history: nowPlaying("A", start: startA),
+            tunedInAt: startB,
+            clock: audio(-120)
+        )
+        XCTAssertEqual(merged.songTitle, "B")
+        XCTAssertEqual(merged.nowPlaying?.timestamp, stamp(startB))
+    }
+
+    /// Only that play: a song that started after it waits for the audio.
+    func test_a_song_after_the_play_tuned_in_to_waits_for_the_audio() {
+        let startC = startB.addingTimeInterval(60)
+        let merged = StationMetadataMerge.merged(
+            station(song: "C", start: startC, listeners: 10),
+            shown: nowPlaying("B", start: startB),
+            live: payload(song: "C", start: startC, listeners: 30),
+            offset: alignedA,
+            tunedInAt: startB,
+            clock: audio(-20)
+        )
+        XCTAssertEqual(merged.songTitle, "B")
+    }
+
+    /// Past the play tuned in to, the song follows the audio as ever.
+    func test_past_the_play_tuned_in_to_the_song_follows_the_audio() {
+        let startC = startB.addingTimeInterval(60)
+        let liveC = payload(song: "C", start: startC, listeners: 30)
+        let titles = [50.0, 65].map { seconds in
+            StationMetadataMerge.merged(
+                station(song: "C", start: startC, listeners: 10),
+                shown: nowPlaying("B", start: startB),
+                live: liveC, offset: nil,
+                tunedInAt: startB,
+                clock: audio(seconds)
+            ).songTitle
+        }
+        XCTAssertEqual(titles, ["B", "C"])
+    }
+
     func test_listeners_and_uptime_come_from_the_live_payload() {
         let merged = StationMetadataMerge.merged(
             station(song: "A", start: startA, listeners: 10),

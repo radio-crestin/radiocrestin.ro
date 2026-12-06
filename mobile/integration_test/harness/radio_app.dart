@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -12,6 +14,7 @@ import 'package:radio_crestin/app_launch_options.dart';
 import 'package:radio_crestin/components/MiniAudioPlayer.dart';
 import 'package:radio_crestin/globals.dart' as globals;
 import 'package:radio_crestin/main.dart';
+import 'package:radio_crestin/pages/HomePage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/pages/StoryViewerPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
@@ -57,24 +60,60 @@ class RadioApp {
   ///
   /// [beforeLaunch] runs on the fresh install, before the app starts: to
   /// leave on the device what an older version would have.
+  ///
+  /// [withoutScreen] launches it as Android does for its player alone, when
+  /// Bluetooth, Android Auto or the system's media controls bind the
+  /// player's service: no activity has reported a lifecycle state yet, and
+  /// the frames it builds show nowhere, until [showApp]. Android only, and
+  /// only for a fresh install.
   static Future<RadioApp> open(
     WidgetTester tester,
     FakeRadioServer server, {
     Future<void> Function()? beforeLaunch,
+    bool withoutScreen = false,
   }) async {
     var app = _current;
     if (app == null) {
       app = _current = RadioApp._(server)..tester = tester;
+      if (withoutScreen) {
+        // The activity that runs the tests reported itself resumed.
+        tester.binding.resetInternalState();
+        app._shown = false;
+      }
       await app._launch(beforeLaunch);
     } else {
+      assert(!withoutScreen, 'only a fresh install launches without a screen');
       app.tester = tester;
       FlutterError.onError = _appErrorHandler;
       // The test framework emptied the screen after the last test.
       runApp(const RadioCrestinApp(promptsForUpdates: false));
     }
-    await app._waitForStationList();
+    if (!withoutScreen) await app._waitForStationList();
     return app;
   }
+
+  /// Opens the app launched [withoutScreen], as the listener does from the
+  /// launcher: an activity shows it, and it reaches the station list.
+  Future<void> showApp() async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    _shown = true;
+    await _waitForStationList();
+  }
+
+  /// False from a launch [withoutScreen] until [showApp].
+  bool _shown = true;
+
+  /// Waits for what a launch [withoutScreen] gets to: its home page, built
+  /// in the first frame though nothing shows it, and the server's stations
+  /// in place of the app's bundled list (whose streams are on the internet).
+  Future<void> waitForLaunchWithoutScreen() => waitFor(
+        () =>
+            find.byType(HomePage).evaluate().isNotEmpty &&
+            audio.stationDataService.stations.value
+                .any((station) => station.slug == Stations.alpha.slug),
+        reason: 'the home page and the station list, without a screen',
+        timeout: const Duration(seconds: 30),
+      );
 
   /// Builds the app's screens anew, as a launch does: Home loads what the
   /// API serves now. The process, and so its services, stay.
@@ -335,6 +374,41 @@ class RadioApp {
     await prefs.setBool(_autoStartPrefsKey, true);
   }
 
+  /// Leaves on the fresh install what listening to [station] left, with
+  /// Settings' "start the last station" on: what a launch would start.
+  /// For `beforeLaunch`.
+  static Future<void> leaveLastStation(FakeStation station) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_autoStartPrefsKey, true);
+    await prefs.setString(AppAudioHandler.LAST_PLAYED_MEDIA_ITEM, station.slug);
+  }
+
+  /// Presses play in the car, on a headset or in Android's media controls:
+  /// the player's media session hands the app a play, with or without a
+  /// station chosen.
+  DateTime pressPlayOutsideApp() {
+    final at = DateTime.now();
+    unawaited(audio.play());
+    return at;
+  }
+
+  /// Presses pause in the car, on a headset or in Android's media controls.
+  Future<void> pressPauseOutsideApp() => audio.pause();
+
+  /// Swipes the player out of Android's notification bar. Android tells
+  /// the app the same way when it removes the notification by itself, 30
+  /// minutes after a pause.
+  Future<void> swipeAwayNotification() => audio.onNotificationDeleted();
+
+  /// A phone call comes in, as the audio session reports it: an
+  /// interruption that gives the audio back when it ends.
+  void startCall() => audio.debugOnAudioInterruption(
+      AudioInterruptionEvent(true, AudioInterruptionType.pause));
+
+  /// The call ends, and the system lets the app play again.
+  void endCall() => audio.debugOnAudioInterruption(
+      AudioInterruptionEvent(false, AudioInterruptionType.pause));
+
   /// Switches to another app and back, as the system reports it: through
   /// the background and on the screen again.
   Future<void> leaveAndReturn() async {
@@ -351,6 +425,18 @@ class RadioApp {
       AppLifecycleState.paused,
     ]) {
       tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  /// Runs [body] with the app in the background and brings it back
+  /// whatever happens there: the tests after a failed one need it on the
+  /// screen.
+  Future<void> inBackground(Future<void> Function() body) async {
+    goToBackground();
+    try {
+      await body();
+    } finally {
+      await comeBack();
     }
   }
 
@@ -375,6 +461,10 @@ class RadioApp {
   /// none, so waiting must not pump. Not read from [lifecycle], which the
   /// test framework clears after each test.
   bool get _onScreen => SchedulerBinding.instance.framesEnabled;
+
+  /// What the listener sees: a launch [withoutScreen] draws frames that
+  /// nothing shows.
+  bool get _seen => _shown && _onScreen;
 
   /// Waits for [condition] without drawing frames, as a pump would never
   /// return while the app changes between on and off the screen.
@@ -577,7 +667,7 @@ class RadioApp {
 
   /// Expects [station] to play within [within]: the player renders its
   /// audio (its position moves for [listenFor]), its stream was fetched
-  /// from the server, and the mini player shows it playing.
+  /// from the server, and, on the screen, the mini player shows it playing.
   Future<void> expectPlaying(
     FakeStation station, {
     required DateTime since,
@@ -595,6 +685,8 @@ class RadioApp {
       timeout: within,
     );
     await expectAudioAdvances(listenFor);
+    // Off the screen nobody sees the mini player.
+    if (!_seen) return;
     expect(
       find.descendant(of: _miniPlayer, matching: find.text(station.title)),
       findsWidgets,
@@ -672,7 +764,8 @@ class RadioApp {
             '(advanced ${advanced.inMilliseconds} ms); ${describe()}');
   }
 
-  /// Expects silence: no audio rendered for [duration].
+  /// Expects silence: no audio rendered for [duration], and, on the screen,
+  /// the mini player offers to play.
   Future<void> expectSilent({
     Duration duration = const Duration(seconds: 3),
   }) async {
@@ -681,6 +774,7 @@ class RadioApp {
     final advanced = _renderedPosition - from;
     expect(advanced, lessThan(const Duration(milliseconds: 500)),
         reason: 'no audio plays; ${describe()}');
+    if (!_seen) return;
     expect(
       find.descendant(
           of: _miniPlayer, matching: find.byIcon(Icons.play_arrow_rounded)),
@@ -755,14 +849,15 @@ void e2eTest(
   Future<void> Function(RadioApp app) body, {
   required FakeRadioServer Function() server,
   Future<void> Function()? beforeLaunch,
+  bool withoutScreen = false,
   Timeout timeout = const Timeout(Duration(minutes: 3)),
   bool skip = false,
 }) {
   testWidgets(skip: skip, description, (tester) async {
     RadioApp.captureBindingErrorHandler();
     _narrowTo(_e2eWidth, tester.view);
-    final app =
-        await RadioApp.open(tester, server(), beforeLaunch: beforeLaunch);
+    final app = await RadioApp.open(tester, server(),
+        beforeLaunch: beforeLaunch, withoutScreen: withoutScreen);
     try {
       await body(app);
     } finally {

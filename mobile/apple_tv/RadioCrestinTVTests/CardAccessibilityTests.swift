@@ -53,6 +53,16 @@ final class CardAccessibilityTests: XCTestCase {
         )
     }
 
+    /// A card being moved along "Favorite" says so first.
+    func test_a_favourite_being_moved_says_so() {
+        XCTAssertEqual(
+            StationCard.accessibilityState(
+                playback: .notCurrent, isFavorite: true, isBeingMoved: true
+            ),
+            "se mută, favorit"
+        )
+    }
+
     func test_a_paused_favourite_says_both() {
         XCTAssertEqual(
             StationCard.accessibilityState(

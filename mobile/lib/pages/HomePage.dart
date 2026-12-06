@@ -40,6 +40,7 @@ import '../services/announcement_push.dart';
 import '../services/autoplay_hold.dart';
 import '../services/announcements_service.dart';
 import '../services/home_promo_slot.dart';
+import '../services/promo_notification_service.dart';
 import '../services/announcement_actions.dart';
 import '../services/stories_service.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
@@ -123,6 +124,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final AppLinks _appLinks = AppLinks();
 
   var autoPlayProcessed = false;
+
+  /// The launch's autoplay waits for the app to show (see [playerAutoplay]).
+  bool _autoplayWhenShown = false;
 
   /// The last deep link handled and when, to drop its duplicate delivery.
   ///
@@ -541,7 +545,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ]).timeout(const Duration(seconds: 3));
 
       // Refresh share promotion card if it's visible
-      if (_homePromo is SharePromo) {
+      if (_homePromo
+          case NotificationPromo(
+            notification: PromoNotification(kind: PromoKind.share)
+          )) {
         _sharePromotionKey.currentState?.refreshShareLink();
       }
     } catch (e) {
@@ -1031,6 +1038,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _wasBackgrounded = true;
     }
     if (state == AppLifecycleState.resumed) {
+      _autoplayOnceShown();
       // App returned to foreground — check if audio stream was lost in background
       _audioHandler.reconnectIfNeeded(trigger: ReconnectTrigger.lifecycleResumed);
       // Check for pending song history action (from notification button tap)
@@ -1364,20 +1372,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               case NotificationPromo(:final notification)
                               when searchResults == null)
                             SliverToBoxAdapter(
-                              child: PromoNotificationCard(
-                                notification: notification,
-                                onDismiss: _closeHomePromo,
-                              ),
-                            ),
-                          if (_homePromo is SharePromo && searchResults == null)
-                            SliverToBoxAdapter(
-                              child: SharePromotionCard(
-                                key: _sharePromotionKey,
-                                client: _audioHandler.graphqlClient,
-                                currentStationSlug: currentStation?.slug,
-                                currentStationName: currentStation?.title,
-                                onClose: _closeHomePromo,
-                              ),
+                              child: switch (notification.kind) {
+                                PromoKind.car => PromoNotificationCard(
+                                    notification: notification,
+                                    onDismiss: _closeHomePromo,
+                                  ),
+                                PromoKind.share => SharePromotionCard(
+                                    key: _sharePromotionKey,
+                                    client: _audioHandler.graphqlClient,
+                                    fallbackTitle: notification.title,
+                                    fallbackMessage: notification.message,
+                                    currentStationSlug: currentStation?.slug,
+                                    currentStationName: currentStation?.title,
+                                    onClose: _closeHomePromo,
+                                  ),
+                              },
                             ),
                           if (favoriteStations.isNotEmpty)
                             SliverStickyHeader(
@@ -1729,7 +1738,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Whether no activity shows the app: Android started it for its player
+  /// alone, when Bluetooth, Android Auto or the system's media controls
+  /// bound the player's service (also right after an install or update).
+  /// The lifecycle is then unknown or detached until an activity attaches.
+  static bool get _launchedWithoutScreen {
+    if (!Platform.isAndroid) return false;
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.detached;
+  }
+
+  /// The launch's autoplay, once the app shows: the listener opened it.
+  void _autoplayOnceShown() {
+    if (!_autoplayWhenShown) return;
+    _autoplayWhenShown = false;
+    // A station chosen meanwhile (the car's own autoplay, a pick in
+    // Android Auto, a widget, Cast) already decided what plays, and a
+    // pause made since stays.
+    if (_audioHandler.currentStation.valueOrNull != null) {
+      autoPlayProcessed = true;
+      return;
+    }
+    playerAutoplay();
+  }
+
   Future<void> playerAutoplay() async {
+    // Without a screen the listener didn't open the app: starting the last
+    // station then played it on its own, seconds after an install with
+    // Bluetooth on. It starts when they open the app. A connected car
+    // starts its own (CarPlayService), whether the app shows or not.
+    if (!autoPlayProcessed && _launchedWithoutScreen) {
+      _autoplayWhenShown = true;
+      return;
+    }
     if(!autoPlayProcessed) {
       autoPlayProcessed = true;
       await waitForStationsUpdate();

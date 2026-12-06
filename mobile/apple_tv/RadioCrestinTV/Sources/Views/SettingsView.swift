@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Settings tab — how far behind live radio plays, version info and a
-/// couple of legal documents shown via QR codes so users can read them on
-/// their phone (Apple TV has no browser to open URLs into).
+/// Settings, opened from the home screen's corner: how far behind live
+/// radio plays, version info and a couple of legal documents shown via QR
+/// codes so users can read them on their phone (Apple TV has no browser to
+/// open URLs into).
 struct SettingsView: View {
     /// How far behind live radio plays (`AppState.seekMode`). The page
     /// shows nothing else of the app's state, so it takes this binding
@@ -10,8 +11,8 @@ struct SettingsView: View {
     /// it under the listener's focus.
     @Binding var seekMode: SeekMode
     /// Toggles playback on the Siri Remote's Play/Pause while a sheet is
-    /// up: the tabs' own handler does not reach into a full-screen cover.
-    /// The coordinator rather than a closure: the tabs would hand over a
+    /// up: the page's own handler does not reach into a full-screen cover.
+    /// The coordinator rather than a closure: the root would hand over a
     /// new closure on every render, and SwiftUI then redraws the page.
     let playback: PlaybackCoordinator
 
@@ -45,12 +46,11 @@ struct SettingsView: View {
             .padding(.bottom, Theme.Spacing.xxl)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // Modal, like Now Playing. An overlay left the rows and the tab
-        // bar in the focus hierarchy: a swipe took focus behind the sheet
-        // or switched tabs under it, Menu could then leave the app with
-        // the sheet still open, and closing it sent focus to the first
-        // row. A cover takes them out while it is up and gives focus back
-        // to the row that opened it. The sheets dim the page themselves,
+        // Modal, like Now Playing. An overlay left the rows in the focus
+        // hierarchy: a swipe took focus behind the sheet, Menu could then
+        // close the page with the sheet still open, and closing it sent
+        // focus to the first row. A cover takes them out while it is up
+        // and gives focus back to the row that opened it. The sheets dim the page themselves,
         // so the cover stays see-through.
         .fullScreenCover(item: $openLink) { link in
             ShareSheet(
