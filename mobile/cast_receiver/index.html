@@ -5,7 +5,9 @@
     Radio Creștin's Cast receiver (cast.radiocrestin.ro): the Apple TV's resting screen on the
     TV the phone casts to. A large landscape picture, a new one fading in every minute (the
     night ones after dusk), the clock and date top right, and the station with its song bottom
-    left. The audio plays through the Cast player, hidden underneath.
+    left. The audio plays through the Cast player, hidden underneath. The phone's LOAD names the
+    station; while it plays, the page asks the API for the song every 20 s (see fetchSong).
+    Not used until it is registered: docs/cast_testing.md, "Our own receiver".
     Served by worker.js; deploy: see wrangler.toml.
   -->
   <meta charset="UTF-8">
@@ -321,31 +323,43 @@
     var nowPlaying = document.getElementById('now-playing');
     var shown = '';
 
+    function firstImage(metadata) {
+      if (!metadata.images || !metadata.images.length) return '';
+      var first = metadata.images[0];
+      return typeof first === 'string' ? first : (first.url || '');
+    }
+
     /**
-     * The phone sends the station as the title and "song — artist" as the artist
-     * (CastService._buildMediaInfo), the station's name again when there is no song.
+     * Shows what a LOAD carries (CastService._buildMediaInfo). Since 1.6.2 the phone
+     * sends the station in customData, and the song as the title with its artist, the
+     * station being the album (without a song: "Radio Creștin", and the station as the
+     * title). Older apps sent the station as the title and "song — artist" as the artist.
      */
-    function showMetadata(metadata) {
+    function showLoad(media) {
+      var metadata = media.metadata;
       if (!metadata) return;
-      var station = metadata.title || '';
-      var subtitle = metadata.artist || '';
-      var parts = subtitle.split(' — ');
-      var song = parts[0] || '';
-      var artist = parts.slice(1).join(' — ');
-      var alone = !song || song.toLowerCase() === station.toLowerCase();
-      var image = '';
-      if (metadata.images && metadata.images.length) {
-        var first = metadata.images[0];
-        image = typeof first === 'string' ? first : (first.url || '');
+      var data = media.customData || {};
+      if (data.stationSlug) {
+        follow(data.stationSlug, data.stationTitle || '', data.stationArtwork || '');
+        var hasSong = metadata.albumName === station.title;
+        show(station.title, hasSong ? metadata.title : '', hasSong ? (metadata.artist || '') : '',
+          firstImage(metadata) || station.artwork);
+        return;
       }
-      var key = [station, song, artist, image].join('|');
-      if (!station || key === shown) return;
+      var parts = (metadata.artist || '').split(' — ');
+      show(metadata.title || '', parts[0] || '', parts.slice(1).join(' — '), firstImage(metadata));
+    }
+
+    function show(stationTitle, song, artist, image) {
+      var alone = !song || song.toLowerCase() === stationTitle.toLowerCase();
+      var key = [stationTitle, song, artist, image].join('|');
+      if (!stationTitle || key === shown) return;
       shown = key;
       document.getElementById('waiting').classList.add('hidden');
       nowPlaying.classList.add('changing');
       setTimeout(function () {
-        document.getElementById('station').textContent = station;
-        document.getElementById('song').textContent = alone ? station : song;
+        document.getElementById('station').textContent = stationTitle;
+        document.getElementById('song').textContent = alone ? stationTitle : song;
         document.getElementById('artist').textContent = alone ? '' : artist;
         nowPlaying.classList.toggle('alone', alone);
         document.getElementById('artwork').style.backgroundImage = image ? 'url("' + image + '")' : '';
@@ -357,18 +371,67 @@
       }
     }
 
+    // ---- The song, from the API ----
+
+    // The phone sends no new LOAD when the song changes (that would restart the
+    // stream): while the station plays, this page asks the API for its song, as
+    // the website does. One station's metadata is under 1 KB, cached on a 10 s key.
+    var METADATA_API = 'https://api.radiocrestin.ro/api/v1/stations-metadata';
+    var SONG_EVERY_MS = 20 * 1000;
+    var station = { slug: '', title: '', artwork: '' };
+    var songTimer = null;
+
+    function follow(slug, title, artwork) {
+      station = { slug: slug, title: title, artwork: artwork };
+    }
+
+    /** The CDN's 250 px WebP, as the 480 px the artwork needs on a TV. */
+    function large(url) {
+      return url.indexOf('cdn.radiocrestin.ro') < 0 ? url : url.replace('&w=250', '&w=480');
+    }
+
+    function fetchSong() {
+      if (!station.slug) return;
+      var timestamp = Math.floor(Date.now() / 10000) * 10;
+      fetch(METADATA_API + '?timestamp=' + timestamp + '&station_slugs=' + encodeURIComponent(station.slug))
+        .then(function (r) { return r.json(); })
+        .then(function (body) {
+          var list = (body && body.data && body.data.stations_metadata) || [];
+          var found = list.filter(function (s) { return s.slug === station.slug; })[0];
+          if (!found) return;
+          var song = found.now_playing && found.now_playing.song;
+          show(station.title || found.title, song ? song.name : '',
+            song && song.artist ? song.artist.name : '',
+            song && song.thumbnail_url ? large(song.thumbnail_url) : station.artwork);
+        })
+        .catch(function () {});
+    }
+
+    /** Asks for the song only while the station plays. */
+    function followSongs(playing) {
+      if (playing && !songTimer && station.slug) {
+        songTimer = setInterval(fetchSong, SONG_EVERY_MS);
+      } else if (!playing && songTimer) {
+        clearInterval(songTimer);
+        songTimer = null;
+      }
+    }
+
     var context = cast.framework.CastReceiverContext.getInstance();
     var player = context.getPlayerManager();
 
     player.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, function (request) {
-      if (request.media && request.media.metadata) showMetadata(request.media.metadata);
+      if (request.media) {
+        // Android puts customData on the request, iOS on the media.
+        if (!request.media.customData && request.customData) request.media.customData = request.customData;
+        showLoad(request.media);
+      }
       return request;
     });
     player.addEventListener(cast.framework.events.EventType.MEDIA_STATUS, function () {
-      var info = player.getMediaInformation();
-      if (info && info.metadata) showMetadata(info.metadata);
       var state = player.getPlayerState();
       nowPlaying.classList.toggle('paused', state === 'PAUSED' || state === 'IDLE');
+      followSongs(state === 'PLAYING' || state === 'BUFFERING');
     });
     player.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, function () {
       document.getElementById('waiting').classList.remove('hidden');

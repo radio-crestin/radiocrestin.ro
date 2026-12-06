@@ -162,6 +162,10 @@ class PlayerCastButton extends StatefulWidget {
   /// since the header's buttons sit close to the screen edge.
   static const double size = 56;
 
+  /// The icon's size, a little larger than the player's other icons (22 to
+  /// 24), so the way to the TV is easy to find.
+  static const double iconSize = 28;
+
   final VoidCallback onPressed;
 
   const PlayerCastButton({super.key, required this.onPressed});
@@ -195,7 +199,10 @@ class _PlayerCastButtonState extends State<PlayerCastButton>
             : 'Transmite pe alt dispozitiv',
         icon: AnimatedSwitcher(
           duration: const Duration(milliseconds: 150),
-          child: Icon(icon, key: ValueKey(icon), size: 22, color: color),
+          child: Icon(icon,
+              key: ValueKey(icon),
+              size: PlayerCastButton.iconSize,
+              color: color),
         ),
       ),
     );

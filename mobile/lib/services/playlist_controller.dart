@@ -628,7 +628,10 @@ class PlaylistController {
         _handler.updateYoutubePlaybackState(playing: false);
         return;
       }
-      if (item.type == PlaylistItemType.video && _handler.isVideoModeActive) {
+      // On an Apple TV over AirPlay the video keeps playing there.
+      if (item.type == PlaylistItemType.video &&
+          _handler.isVideoModeActive &&
+          !_video.isOnAirPlay) {
         // Hand off video → audio-only (playPlaylistVideoItem re-decides now
         // that isForeground is false), carrying the current position.
         final pos = _video.position;

@@ -90,10 +90,9 @@ List<VideoQuality> distinctVideoQualities(List<VideoTrack> tracks) {
   return result;
 }
 
-/// YouTube-style controls layer drawn on top of the fullscreen video.
-///
-/// Only the fullscreen view overlays controls: inline, the picture stays
-/// clean and the player's own controls sit around it. Stream-driven: pass
+/// YouTube-style controls layer drawn over the video, inline and in full
+/// screen: a tap shows them, and they fade out 3 s later while it plays.
+/// Stream-driven: pass
 /// playing/buffering/position/duration streams and the transport callbacks.
 /// [VideoPlayerStage] wires it to a real [VideoPlaybackService].
 ///
@@ -237,6 +236,16 @@ class _VideoOverlayControlsState extends State<VideoOverlayControls>
   }
 
   bool get _effectiveVisible => _visible || !_playing || _buffering;
+
+  /// "Auto" while the player adapts, else the chosen quality ("720p").
+  String get _qualityLabel {
+    final height = _selectedTrack?.h;
+    if (_selectedTrack == null || _selectedTrack!.id == 'auto' ||
+        height == null) {
+      return 'Auto';
+    }
+    return '${height}p';
+  }
 
   @override
   void initState() {
@@ -425,15 +434,7 @@ class _VideoOverlayControlsState extends State<VideoOverlayControls>
             children: [
               // Top + bottom scrim — guarantees WCAG contrast for the white
               // title and controls over any video frame.
-              IgnorePointer(
-                child: AnimatedOpacity(
-                  key: const ValueKey('video-overlay-scrim'),
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOut,
-                  opacity: _effectiveVisible ? 1.0 : 0.0,
-                  child: const _Scrim(),
-                ),
-              ),
+              IgnorePointer(child: _Scrim(visible: _effectiveVisible)),
               // Double-tap seek ripple (VOD only).
               if (_seekable)
                 _SeekRipple(
@@ -444,15 +445,13 @@ class _VideoOverlayControlsState extends State<VideoOverlayControls>
               // Controls layer. While buffering the play/pause button itself
               // shows the spinner (a single spinner, sized-stable), so the
               // controls stay visible instead of being replaced.
-              AnimatedOpacity(
-                key: const ValueKey('video-overlay-controls'),
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-                opacity: _effectiveVisible ? 1.0 : 0.0,
-                child: IgnorePointer(
+              IgnorePointer(
+                  key: const ValueKey('video-overlay-controls'),
                   ignoring: !_effectiveVisible,
                   child: _ControlsLayer(
-                    title: widget.title,
+                    visible: _effectiveVisible,
+                    title: widget.isFullscreen ? widget.title : null,
+                    qualityLabel: _qualityLabel,
                     isLive: widget.isLive,
                     seekable: _seekable,
                     showTransport: widget.showTransport,
@@ -486,7 +485,6 @@ class _VideoOverlayControlsState extends State<VideoOverlayControls>
                     },
                     onToggleFullscreen: widget.onToggleFullscreen,
                   ),
-                ),
               ),
             ],
           ),
@@ -497,33 +495,75 @@ class _VideoOverlayControlsState extends State<VideoOverlayControls>
 }
 
 /// Top + bottom darkening gradient behind the overlay text and controls.
+///
+/// Fades by tweening the gradient's own alpha rather than with an opacity
+/// layer: it covers the whole video, and an opacity layer that large costs a
+/// low-end GPU ~10 ms a frame (mobile/CLAUDE.md).
 class _Scrim extends StatelessWidget {
-  const _Scrim();
+  const _Scrim({required this.visible});
+
+  final bool visible;
+
+  /// The darkest the gradient gets: ~55% black at the top, ~60% at the
+  /// bottom, ~10% across the middle.
+  static const _alphas = [0.55, 0.10, 0.10, 0.60];
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0x8C000000), // ~55% black at the top (title)
-            Color(0x1A000000),
-            Color(0x1A000000),
-            Color(0x99000000), // ~60% black at the bottom (controls)
-          ],
-          stops: [0.0, 0.28, 0.6, 1.0],
-        ),
-      ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: visible ? 1.0 : 0.0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+      builder: (context, strength, _) {
+        if (strength == 0) return const SizedBox.expand();
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                for (final alpha in _alphas)
+                  Colors.black.withValues(alpha: alpha * strength),
+              ],
+              stops: const [0.0, 0.28, 0.6, 1.0],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Title (top) + play/pause & skips (center) + seek bar / LIVE pill (bottom).
+/// Fades one small group of overlay controls in and out.
+class _ControlsFade extends StatelessWidget {
+  const _ControlsFade({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+      opacity: visible ? 1.0 : 0.0,
+      child: child,
+    );
+  }
+}
+
+/// The overlay's controls, laid out as in the YouTube app: the title (full
+/// screen only) and the quality top right, previous / play / next in the
+/// middle, and along the bottom the time and seek bar (VOD) or the LIVE
+/// pill, with the full-screen button bottom right.
+///
+/// Each group fades on its own: small layers, never one over the whole
+/// video.
 class _ControlsLayer extends StatelessWidget {
   const _ControlsLayer({
+    required this.visible,
     required this.title,
+    required this.qualityLabel,
     required this.isLive,
     required this.seekable,
     required this.showTransport,
@@ -543,7 +583,12 @@ class _ControlsLayer extends StatelessWidget {
     required this.onToggleFullscreen,
   });
 
-  final String title;
+  final bool visible;
+
+  /// Shown along the top in full screen only: inline, the player lays the
+  /// station and song under the video.
+  final String? title;
+  final String qualityLabel;
   final bool isLive;
   final bool seekable;
   final bool showTransport;
@@ -564,79 +609,127 @@ class _ControlsLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final fullscreenButton = onToggleFullscreen == null
+        ? null
+        : _FullscreenButton(
+            isFullscreen: isFullscreen,
+            onTap: onToggleFullscreen!,
+          );
+    return Stack(
       children: [
-        // Top: title.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _ControlsFade(
+            visible: visible,
+            child: _TopBar(
+              title: title,
+              qualityLabel: showQuality ? qualityLabel : null,
+              onOpenQuality: onOpenQuality,
+            ),
           ),
         ),
-        // Center: quality | prev | play/pause | next | fullscreen.
-        Expanded(
-          child: Center(
+        Center(
+          child: _ControlsFade(
+            visible: visible,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showQuality)
-                  _QualityButton(onTap: onOpenQuality),
-                if (showQuality) const SizedBox(width: 22),
-                if (showTransport)
+                if (showTransport) ...[
                   _SkipButton(
                     icon: Icons.skip_previous_rounded,
                     onTap: onSkipPrevious,
                   ),
-                if (showTransport) const SizedBox(width: 26),
+                  const SizedBox(width: 26),
+                ],
                 _PlayPauseButton(
                   showPlaying: showPlaying,
                   buffering: buffering,
                   onTap: onTogglePlay,
                 ),
-                if (showTransport) const SizedBox(width: 26),
-                if (showTransport)
+                if (showTransport) ...[
+                  const SizedBox(width: 26),
                   _SkipButton(
                     icon: Icons.skip_next_rounded,
                     onTap: onSkipNext,
                   ),
-                if (onToggleFullscreen != null) const SizedBox(width: 22),
-                if (onToggleFullscreen != null)
-                  _FullscreenButton(
-                    isFullscreen: isFullscreen,
-                    onTap: onToggleFullscreen!,
-                  ),
+                ],
               ],
             ),
           ),
         ),
-        // Bottom: VOD seek bar or LIVE pill (fullscreen now lives in the row
-        // above, so the bottom bar stays minimal).
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-          child: seekable
-              ? _VodBottomBar(
-                  position: position,
-                  duration: duration,
-                  dragValue: dragValue,
-                  onChanged: onSeekChanged,
-                  onChangeEnd: onSeekEnd,
-                )
-              : _LiveBottomBar(showLivePill: isLive),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: _ControlsFade(
+            visible: visible,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
+              child: seekable
+                  ? _VodBottomBar(
+                      position: position,
+                      duration: duration,
+                      dragValue: dragValue,
+                      onChanged: onSeekChanged,
+                      onChangeEnd: onSeekEnd,
+                      trailing: fullscreenButton,
+                    )
+                  : _LiveBottomBar(
+                      showLivePill: isLive,
+                      trailing: fullscreenButton,
+                    ),
+            ),
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// The title (full screen) on the left and the quality on the right.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.title,
+    required this.qualityLabel,
+    required this.onOpenQuality,
+  });
+
+  final String? title;
+
+  /// Null when the stream offers a single quality.
+  final String? qualityLabel;
+  final VoidCallback? onOpenQuality;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = qualityLabel;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 4, 0),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            Expanded(
+              child: title == null
+                  ? const SizedBox.shrink()
+                  : Text(
+                      title!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+            if (label != null)
+              _QualityButton(label: label, onTap: onOpenQuality),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -732,6 +825,7 @@ class _VodBottomBar extends StatelessWidget {
     required this.dragValue,
     required this.onChanged,
     required this.onChangeEnd,
+    required this.trailing,
   });
 
   final Duration position;
@@ -739,6 +833,9 @@ class _VodBottomBar extends StatelessWidget {
   final double? dragValue;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
+
+  /// The full-screen button, at the right end of the time's row.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -757,12 +854,16 @@ class _VodBottomBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            children: [
-              Text('$elapsed / $total', style: _labelStyle),
-              const Spacer(),
-            ],
+          padding: const EdgeInsets.only(left: 8),
+          child: SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Text('$elapsed / $total', style: _labelStyle),
+                const Spacer(),
+                if (trailing != null) trailing!,
+              ],
+            ),
           ),
         ),
         SliderTheme(
@@ -793,50 +894,55 @@ class _VodBottomBar extends StatelessWidget {
   );
 }
 
-/// LIVE pill (bottom-left). No seek bar — a clean slot for a future DVR
-/// feature. Fullscreen now lives in the center control row.
+/// LIVE pill (bottom left) and the full-screen button (bottom right). No
+/// seek bar — a clean slot for a future DVR feature.
 class _LiveBottomBar extends StatelessWidget {
-  const _LiveBottomBar({required this.showLivePill});
+  const _LiveBottomBar({required this.showLivePill, required this.trailing});
 
   final bool showLivePill;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          if (showLivePill) const LivePill(),
-          const Spacer(),
-        ],
+      padding: const EdgeInsets.only(left: 8, bottom: 4),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            if (showLivePill) const LivePill(),
+            const Spacer(),
+            if (trailing != null) trailing!,
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Small quality (gear) control shown left of the transport for multi-quality
-/// video. Opens the [_QualitySheet].
+/// The quality in use ("Auto", "720p") top right, for a stream with more
+/// than one; opens the [_QualitySheet].
 class _QualityButton extends StatelessWidget {
-  const _QualityButton({required this.onTap});
+  const _QualityButton({required this.label, required this.onTap});
 
+  final String label;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: const Padding(
-          padding: EdgeInsets.all(6),
-          child: Icon(
-            Icons.high_quality_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
+    return Tooltip(
+      message: 'Calitate video',
+      child: TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white,
+          minimumSize: const Size(48, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          textStyle:
+              const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
+        icon: const Icon(Icons.settings_rounded, size: 20),
+        label: Text(label),
       ),
     );
   }
@@ -949,22 +1055,13 @@ class _FullscreenButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Icon(
-            isFullscreen
-                ? Icons.fullscreen_exit_rounded
-                : Icons.fullscreen_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-        ),
+    return IconButton(
+      onPressed: onTap,
+      tooltip: isFullscreen ? 'Ieși din ecran complet' : 'Ecran complet',
+      color: Colors.white,
+      iconSize: 28,
+      icon: Icon(
+        isFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
       ),
     );
   }
@@ -1063,10 +1160,10 @@ class VideoFullscreenHandle {
 
 /// The media_kit video for TV channels and video playlist items.
 ///
-/// Inline it shows the picture only: the full player lays the title and
-/// every control around it, and [fullscreen] lets its fullscreen button open
-/// the landscape view. Only that view overlays [VideoOverlayControls], as a
-/// fullscreen player does, with an exit button that restores the layout.
+/// [VideoOverlayControls] lie over the picture, as in the YouTube app: the
+/// quality top right, play/pause in the middle, the full-screen button
+/// bottom right. Full screen turns the phone sideways with the same
+/// controls, the title along their top. [fullscreen] opens it from outside.
 class VideoPlayerStage extends StatefulWidget {
   const VideoPlayerStage({
     super.key,
@@ -1082,12 +1179,16 @@ class VideoPlayerStage extends StatefulWidget {
     this.onSeek,
     this.fallbackDuration,
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
+    this.artworkUrl,
   });
 
   final VideoPlaybackService videoService;
   final VideoFullscreenHandle fullscreen;
 
-  /// Shown over the fullscreen view only.
+  /// Shown dimmed behind "Se redă pe …" while the video plays on AirPlay.
+  final String? artworkUrl;
+
+  /// Shown along the top of the controls in full screen only.
   final String title;
   final bool isLive;
   final bool showTransport;
@@ -1137,27 +1238,54 @@ class _VideoPlayerStageState extends State<VideoPlayerStage> {
       videoKey: _videoKey,
       fit: BoxFit.contain,
       borderRadius: widget.borderRadius,
+      airPlayArtworkUrl: widget.artworkUrl,
       // media_kit runs this same builder inside its fullscreen route, where
       // `isFullscreen` is true.
       controls: (state) => Builder(
         builder: (ctx) => isFullscreen(ctx)
-            ? _FullscreenControls(stage: widget)
-            : const SizedBox.shrink(),
+            ? _StageControls(
+                stage: widget,
+                isFullscreen: true,
+                onToggleFullscreen: () => exitFullscreen(ctx),
+              )
+            : _StageControls(
+                stage: widget,
+                isFullscreen: false,
+                onToggleFullscreen: state.enterFullscreen,
+              ),
       ),
     );
   }
 }
 
-/// [VideoOverlayControls] over the fullscreen view, wired to the stage's
-/// service and callbacks, its fullscreen button turned into an exit.
-class _FullscreenControls extends StatelessWidget {
-  const _FullscreenControls({required this.stage});
+/// [VideoOverlayControls] over the stage, inline or in full screen, wired
+/// to its service and callbacks.
+class _StageControls extends StatelessWidget {
+  const _StageControls({
+    required this.stage,
+    required this.isFullscreen,
+    required this.onToggleFullscreen,
+  });
 
   final VideoPlayerStage stage;
+  final bool isFullscreen;
+  final VoidCallback onToggleFullscreen;
 
   @override
   Widget build(BuildContext context) {
     final service = stage.videoService;
+    // On AirPlay the preview only says where the video plays: its controls
+    // and seek bar are the player's, under the title.
+    return StreamBuilder<bool>(
+      stream: service.onAirPlayStream,
+      initialData: service.isOnAirPlay,
+      builder: (context, snapshot) => snapshot.data == true
+          ? const SizedBox.shrink()
+          : _overlay(context, service),
+    );
+  }
+
+  Widget _overlay(BuildContext context, VideoPlaybackService service) {
     return VideoOverlayControls(
       playingStream: service.playingStream,
       initialPlaying: service.isPlaying,
@@ -1171,13 +1299,13 @@ class _FullscreenControls extends StatelessWidget {
       title: stage.title,
       isLive: stage.isLive,
       showTransport: stage.showTransport,
-      isFullscreen: true,
+      isFullscreen: isFullscreen,
       onPlay: stage.onPlay,
       onPause: stage.onPause,
       onSkipNext: stage.onSkipNext,
       onSkipPrevious: stage.onSkipPrevious,
       onSeek: stage.onSeek,
-      onToggleFullscreen: () => exitFullscreen(context),
+      onToggleFullscreen: onToggleFullscreen,
       videoTracksStream: service.videoTracksStream,
       initialVideoTracks: service.videoTracks,
       selectedVideoTrackStream: service.selectedVideoTrackStream,

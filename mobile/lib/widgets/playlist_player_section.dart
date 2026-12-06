@@ -14,7 +14,6 @@ import 'animated_play_button.dart';
 import 'bottom_toast.dart';
 import 'player_video_surface.dart';
 import 'video_overlay_controls.dart';
-import 'video_toolbar.dart';
 import 'youtube_iframe_player.dart';
 
 /// Formats a duration as `m:ss` (or `h:mm:ss` past an hour) for the VOD
@@ -82,15 +81,20 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
 
   final _videoFullscreen = VideoFullscreenHandle();
 
-  /// The scrubber under the media shows for audio and video items; YouTube
-  /// items use the iframe's own controls.
-  bool get _showBelowScrubber =>
+  bool _onAirPlay = false;
+
+  /// Audio and video items have a seek bar; YouTube items use the iframe's
+  /// own controls.
+  bool get _hasScrubber =>
       !_isYoutubeContent &&
       (_currentItem?.type == PlaylistItemType.audio ||
           _currentItem?.type == PlaylistItemType.video);
 
-  /// The quality and fullscreen buttons, under a media_kit video only.
-  bool get _showVideoToolbar => _isVideoContent && !_isYoutubeContent;
+  /// The one seek bar: while a video shows on the phone it is the overlay's,
+  /// over the picture; otherwise (audio, a video on AirPlay or fallen back to
+  /// audio) this one under the title. Its place stays, so nothing moves.
+  bool get _showBelowScrubber =>
+      _hasScrubber && (!_isVideoContent || _onAirPlay || _audioOnlyFallback);
 
   @override
   void initState() {
@@ -103,6 +107,12 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
     _isYoutubeContent = c.isYoutubeContent.value;
     _audioOnlyFallback = widget.audioHandler.audioOnlyFallback.value;
     _failedIds = c.failedItemIds.value;
+    final video = widget.audioHandler.videoService;
+    _onAirPlay = video.isOnAirPlay;
+
+    _subs.add(video.onAirPlayStream.listen((v) {
+      if (mounted) setState(() => _onAirPlay = v);
+    }));
 
     _subs.add(c.items.stream.listen((v) {
       if (mounted) setState(() => _items = v);
@@ -168,9 +178,10 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Edge-to-edge (minus a ~12px margin) 16:9 media area.
+        // Edge-to-edge (minus an 8px margin) 16:9 media area; a video's
+        // controls sit over it.
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
+          padding: const EdgeInsets.symmetric(horizontal: 8.0),
           child: _MediaSurface(
             audioHandler: widget.audioHandler,
             controller: _controller,
@@ -183,19 +194,7 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
             videoFullscreen: _videoFullscreen,
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          child: _showVideoToolbar
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: VideoToolbar(
-                    videoService: widget.audioHandler.videoService,
-                    fullscreen: _videoFullscreen,
-                  ),
-                )
-              : const SizedBox(width: double.infinity, height: 14),
-        ),
+        const SizedBox(height: 14),
         // Current item title. The old "n / total" counter row was removed to
         // give the track list more vertical room; the highlighted current row
         // in the list below already conveys position.
@@ -220,12 +219,18 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
         ),
         const SizedBox(height: 10),
         // Scrubber for audio and video items (YouTube → native controls).
-        if (_showBelowScrubber)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: _VodProgressBar(
-              controller: _controller,
-              seekable: true,
+        if (_hasScrubber)
+          Visibility(
+            visible: _showBelowScrubber,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _VodProgressBar(
+                controller: _controller,
+                seekable: true,
+              ),
             ),
           ),
         const SizedBox(height: 6),
@@ -327,6 +332,7 @@ class _MediaSurface extends StatelessWidget {
         fallbackDuration: item?.durationSeconds != null
             ? Duration(seconds: item!.durationSeconds!)
             : null,
+        artworkUrl: item?.thumbnailUrl ?? station.thumbnailUrl,
       );
     } else {
       kind = 'audio-${item?.id}';

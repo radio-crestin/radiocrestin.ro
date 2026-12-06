@@ -29,11 +29,36 @@ CC1AD845
 This is the correct App ID to paste into CaCTool's **Receiver App ID**
 field. No Cast SDK Developer Console registration is required.
 
-> The custom receiver at `cast.radiocrestin.ro` (source in `cast_receiver/index.html`) shows the
-> Apple TV's resting screen: background pictures from `/api/v1/background-images/` (night ones after
-> dusk), the clock, and the station with its song. To use it, register it in the Cast SDK Developer
-> Console (receiver URL `https://cast.radiocrestin.ro/`), put the test Cast device in developer mode,
-> set the App ID it gets in `CastService._customReceiverAppId`, and use that App ID here.
+The Default Media Receiver draws the LOAD's `MusicTrackMediaMetadata`: `albumName` small on top (the
+station), `title` large (the song), `artist`, and `images[0]` (the song's artwork, else the station's).
+Without a song the album is "Radio Creștin" and the station is the title. It takes new metadata only
+with a new LOAD, so the app sends one when the TV's song changes, and the stream restarts for a moment.
+
+### Our own receiver
+
+`cast_receiver/index.html`, served at `https://cast.radiocrestin.ro/` by `cast_receiver/worker.js`,
+shows the Apple TV's resting screen: background pictures from `/api/v1/background-images/` (night ones
+after dusk), the clock, the artwork bottom left with the station, song and artist. It reads the station
+from the LOAD's `customData.stationSlug` and asks `/api/v1/stations-metadata?station_slugs=<slug>` for the
+song every 20 s while it plays, so the phone sends no LOAD per song and the stream never restarts.
+
+A custom receiver needs an App ID, which only the Cast SDK Developer Console gives:
+
+1. Deploy the page: `cd cast_receiver && npx wrangler deploy` (account in `wrangler.toml`); check
+   `https://cast.radiocrestin.ro/health` answers `ok`.
+2. In <https://cast.google.com/publish> (one-time US$5 registration for the Google account), **Add New
+   Application → Custom Receiver**, name "Radio Creștin", receiver URL `https://cast.radiocrestin.ro/`.
+   Note the App ID (8 hex characters).
+3. Until it is published, only registered devices run it: **Add New Device** with the Chromecast's serial
+   number, then restart the Chromecast (takes ~15 minutes to apply).
+4. In the app, set `CastService._radioCrestinReceiverAppId` to the App ID, and add
+   `_<APP_ID>._googlecast._tcp` to `NSBonjourServices` in `ios/Runner/Info.plist` (next to
+   `_CC1AD845._googlecast._tcp`), or iOS won't find the devices.
+5. Test with a registered device (the LOAD payloads below work with the new App ID in CaCTool), then
+   **Publish** the application in the console so every Chromecast can run it, and release the app.
+
+Old app versions keep the Default Media Receiver (their App ID is `CC1AD845`); the page also reads their
+LOAD format (station as `title`, "song — artist" as `artist`).
 
 ## Launch Flow
 
@@ -77,13 +102,14 @@ Target station: `aripi-spre-cer`. Content-type `audio/mpeg` matches what
     "streamType": "LIVE",
     "metadata": {
       "metadataType": 3,
-      "title": "Aripi Spre Cer",
-      "albumName": "Radio Creștin",
-      "artist": "Now Playing — Artist",
+      "albumName": "Aripi Spre Cer",
+      "title": "Stele Calatoare",
+      "artist": "Revers",
       "images": [
         {"url": "https://cdn.radiocrestin.ro/?url=https%3A%2F%2Ffsn1.your-objectstorage.com%2Fprod-rke2-radiocrestin-admin-storage%2Fpublic%2Fstations%2Faripisprecer_61Mv959.jpg&sig=68325911be5dc0004a88a77d38a2af5e805dcfcfe945e060f327dd363cd9f483&w=480&f=jpeg&max_age=2592000"}
       ]
-    }
+    },
+    "customData": {"stationSlug": "aripi-spre-cer", "stationTitle": "Aripi Spre Cer"}
   },
   "autoplay": true
 }
@@ -109,8 +135,9 @@ Same via DevTools console (no JSON parse to trip over):
 Fire a second LOAD with the same URL and a different `title` / `artist`
 / `images` to confirm the receiver re-renders the now-playing overlay.
 Expect a brief audible re-buffer — the progressive MP3 stream restarts.
-The sender does this every time the station poll detects a new song
-while casting.
+With the Default Media Receiver the sender does this when the station
+poll sees a song that changes what the TV shows; with our own receiver
+it never does (the page polls the API).
 
 ## Why the UI fields aren't enough
 

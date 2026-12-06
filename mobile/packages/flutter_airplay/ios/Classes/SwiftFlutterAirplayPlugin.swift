@@ -21,6 +21,9 @@ public class SwiftFlutterAirplayPlugin: NSObject, FlutterPlugin {
         registrar.addMethodCallDelegate(instance, channel: channel)
         methodChannel = channel
 
+        // A video's picture and sound on the Apple TV (AirPlayVideoOutput).
+        AirPlayVideoPlayer.register(messenger: registrar.messenger())
+
         // Start monitoring audio routes
         instance.startRouteMonitoring()
     }
