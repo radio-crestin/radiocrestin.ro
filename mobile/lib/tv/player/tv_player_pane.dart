@@ -1,8 +1,12 @@
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
+import 'package:get_it/get_it.dart';
+
+import '../../services/playlist_controller.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
+import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_brand_mark.dart';
@@ -100,18 +104,28 @@ class TvPlayerPane extends StatelessWidget {
   final TvPlayerActions actions;
   final bool nightModesOn;
 
-  static const contentTop = 96.0;
-  static const artworkSide = 200.0;
-  static const sideWidth = 290.0;
+  // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
+
+  /// The player's height: at rest only the first row shows under it.
+  static const height = 320.0;
+
+  /// The top fifth stays clear, so a video behind shows.
+  static const contentTop = 108.0;
+  static const artworkSide = 160.0;
+  static const textLeading = TvLook.margin + artworkSide + 22;
+  static const sideLeading = 610.0;
+  static const sideWidth = 960 - TvLook.margin - sideLeading;
+  static const linesWidth = sideLeading - textLeading - 28;
+  static const controlsTop = contentTop + artworkSide;
 
   @override
   Widget build(BuildContext context) {
     final station = model.station;
-    final video = model.isVideoMode;
+    final body = station != null && showsBody;
     return Stack(
       children: [
         const Positioned(
-          top: TvLook.topBarTop + 4,
+          top: TvLook.topBarTop + 5,
           left: TvLook.margin,
           child: TvBrandMark(),
         ),
@@ -120,34 +134,92 @@ class TvPlayerPane extends StatelessWidget {
           right: TvLook.margin,
           child: _Corner(pane: this),
         ),
-        if (station != null && showsBody)
+        if (body) ...[
           Positioned(
             top: contentTop,
             left: TvLook.margin,
-            right: TvLook.margin + sideWidth + 32,
-            height: artworkSide,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!video) ...[
-                  _Artwork(model: model),
-                  const SizedBox(width: 28),
-                ],
-                Expanded(child: _Info(pane: this, station: station)),
-              ],
-            ),
+            child: _Artwork(model: model),
           ),
-        if (station != null && showsBody)
           Positioned(
             top: contentTop,
-            right: TvLook.margin,
+            left: textLeading,
+            width: linesWidth,
+            child: _Info(pane: this, station: station),
+          ),
+          if (model.isPlaylist)
+            const Positioned(
+              top: controlsTop - 33,
+              left: textLeading,
+              width: linesWidth,
+              child: _Progress(),
+            ),
+          Positioned(
+            top: controlsTop,
+            left: textLeading,
+            child: _Buttons(pane: this),
+          ),
+          Positioned(
+            top: contentTop - 9,
+            left: sideLeading,
             width: sideWidth,
-            height: artworkSide + 40,
+            height: controlsTop + TvLook.playerPlaySide - contentTop + 9,
             child: model.isPlaylist
                 ? _PlaylistItems(pane: this)
                 : _RecentSongs(pane: this),
           ),
+        ],
       ],
+    );
+  }
+}
+
+/// A playlist item's progress over the buttons: a thin track, the time
+/// played and the length.
+class _Progress extends StatelessWidget {
+  const _Progress();
+
+  static String _time(Duration d) {
+    final m = d.inMinutes;
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playlist = GetIt.instance<PlaylistController>();
+    return StreamBuilder<Duration>(
+      stream: playlist.position.stream,
+      initialData: playlist.position.value,
+      builder: (context, snapshot) {
+        final length = playlist.duration.value ?? Duration.zero;
+        if (length <= Duration.zero) return const SizedBox.shrink();
+        final at = snapshot.data ?? Duration.zero;
+        final share =
+            (at.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0);
+        const style = TextStyle(color: TvColors.textSecondary, fontSize: 10);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: share,
+                minHeight: 4,
+                color: TvColors.primary,
+                backgroundColor: const Color(0x33FFFFFF),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Text(_time(at), style: style),
+                const Spacer(),
+                Text(_time(length), style: style),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -223,7 +295,7 @@ class _Artwork extends StatelessWidget {
       height: TvPlayerPane.artworkSide,
       decoration: BoxDecoration(
         color: TvColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(11),
         boxShadow: const [
           BoxShadow(
               color: Color(0x99000000), blurRadius: 32, offset: Offset(0, 12)),
@@ -258,14 +330,20 @@ class _Info extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = pane.model;
     final item = model.isPlaylist ? model.playlistItem : null;
-    final title = item?.title ??
-        (station.songTitle.isNotEmpty ? station.songTitle : station.title);
-    final artist = model.isPlaylist ? '' : station.songArtist;
+    final isRadio = !station.isTv && !station.isPlaylist;
+    final hasSong = isRadio && station.songTitle.isNotEmpty;
+    // Apple TV's `HomeHeroText.title` and `subtitle`.
+    final title = item?.title ?? (hasSong ? station.songTitle : station.title);
+    final subtitle = hasSong
+        ? station.songArtist
+        : isRadio
+            ? ''
+            : TvHomeText.cardSubtitle(station);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _StationLine(model: model, station: station),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         AnimatedSwitcher(
           duration: TvLook.contentChange,
           layoutBuilder: _topLeft,
@@ -274,29 +352,27 @@ class _Info extends StatelessWidget {
             key: ValueKey(title),
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 26,
+              fontSize: 28,
               fontWeight: FontWeight.w800,
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         SizedBox(
           height: 20,
           child: AnimatedSwitcher(
             duration: TvLook.contentChange,
             layoutBuilder: _topLeft,
             child: Text(
-              artist,
-              key: ValueKey(artist),
+              subtitle,
+              key: ValueKey(subtitle),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(color: TvColors.textSecondary, fontSize: 15),
+              style: const TextStyle(
+                  color: TvColors.textSecondary, fontSize: 15.5),
             ),
           ),
         ),
-        const Spacer(),
-        _Buttons(pane: pane),
       ],
     );
   }

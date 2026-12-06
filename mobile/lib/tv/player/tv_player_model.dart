@@ -169,11 +169,12 @@ class TvPlayerModel extends ChangeNotifier {
     final load = ++_recentLoads;
     SongHistoryService.fetchHistory(slug).then((history) {
       if (load != _recentLoads || _disposed) return;
-      final heard = SongHistoryService.playedBefore(
+      var heard = SongHistoryService.playedBefore(
           history?.history ?? const [], heardNow());
-      if (heard.isNotEmpty && heard.first.songId == s.songId) {
-        heard.removeAt(0);
-      }
+      // The songs before the one shown, as Apple TV's `SongTimeline.before`:
+      // never the shown one, nor one after it.
+      final shown = heard.indexWhere((item) => item.songId == s.songId);
+      if (shown >= 0) heard = heard.sublist(shown + 1);
       recentSongs = [
         for (final item in heard.take(12))
           TvRecentSong(

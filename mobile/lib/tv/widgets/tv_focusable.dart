@@ -52,7 +52,7 @@ class TvFocusable extends StatefulWidget {
   final Widget? child;
 
   /// How long the centre button is held before it counts as held.
-  static const longPressDelay = Duration(milliseconds: 550);
+  static const longPressDelay = Duration(milliseconds: 450);
 
   static final _selectKeys = {
     LogicalKeyboardKey.select,
@@ -145,13 +145,16 @@ class _TvFocusableState extends State<TvFocusable> {
         _endPress();
         if (pressed) widget.onSelect?.call();
       case KeyRepeatEvent():
-        break;
+        // Android repeats a key only while it is held: that is a hold,
+        // whatever the timer says.
+        if (_pressing && !_heldLong) _onHeld();
     }
     return KeyEventResult.handled;
   }
 
   void _onHeld() {
-    if (!_pressing || !mounted) return;
+    if (!_pressing || _heldLong || !mounted) return;
+    _holdTimer?.cancel();
     _heldLong = true;
     widget.onLongPress?.call();
   }

@@ -311,7 +311,7 @@ class _LegalTextState extends State<_LegalText> {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
+    return Material(
       color: const Color(0xFF0B0B0D),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(40, 34, 40, 0),

@@ -39,9 +39,10 @@ class TvIdleInputs {
 /// - Nothing played since the app opened: the verse of the day after
 ///   "Arată versetul" (5 min), else the picture after the screensaver's
 ///   time.
-/// - Otherwise the picture, the clock and the station after "În player"
-///   (30 s), or after "Pe ecranul principal" (5 min) on the rows.
-/// - A video rests by hiding its chrome ([TvRest.chromeHidden]).
+/// - Otherwise the picture, the clock and the station after "Pe ecranul
+///   principal" (5 min).
+/// - A video or a TV rests after "În player" (30 s) by hiding everything
+///   but the picture ([TvRest.chromeHidden]).
 ///
 /// The picture fades in slowly (1.6 s). The first press only wakes it:
 /// it goes back to the control that had the focus, and Back delivered
@@ -178,10 +179,8 @@ class _TvIdleLayerState extends State<TvIdleLayer>
           ? (TvRest.verse, _settings.verseDelay)
           : (TvRest.picture, _settings.screensaverDelay);
     }
-    return (
-      TvRest.picture,
-      inputs.onRows ? _settings.screensaverDelay : _settings.playerIdleDelay,
-    );
+    // A radio rests after the screensaver's time, wherever the focus is.
+    return (TvRest.picture, _settings.screensaverDelay);
   }
 
   void _restIfDue() {

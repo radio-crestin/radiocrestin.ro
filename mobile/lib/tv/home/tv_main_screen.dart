@@ -88,9 +88,6 @@ class TvMainScreenState extends State<TvMainScreen> {
 
   static const _perGridLine = 7;
 
-  /// How much of the first row shows under the player.
-  static const _peek = 100.0;
-
   @override
   void initState() {
     super.initState();
@@ -116,6 +113,7 @@ class TvMainScreenState extends State<TvMainScreen> {
       });
     }
     TvNightModes.instance.addListener(_onNightModes);
+    TvBackgroundGallery.instance.forceNight(TvNightModes.instance.isNightTime);
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusPlay());
   }
 
@@ -126,7 +124,22 @@ class TvMainScreenState extends State<TvMainScreen> {
         apply(value);
         _rebuildShelves();
       });
+      _keepFocusedRowInView();
     }));
+  }
+
+  /// The row of the card in focus, kept up when rows come or go (the
+  /// first favorite adds "Favorite" over the others).
+  String? _focusedRowId;
+
+  void _keepFocusedRowInView() {
+    final id = _focusedRowId;
+    if (!_onRows || id == null) return;
+    final row = _shelves.indexWhere((s) => s.id == id);
+    if (row < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollPage(_rowOffset(row));
+    });
   }
 
   void _onPlayer() {
@@ -178,8 +191,8 @@ class TvMainScreenState extends State<TvMainScreen> {
     );
   }
 
-  double _playerHeight(BuildContext context) =>
-      MediaQuery.sizeOf(context).height - _peek;
+  /// The player's height: at rest only the first row shows under it.
+  double _playerHeight(BuildContext context) => TvPlayerPane.height;
 
   double _rowHeight(TvShelf shelf) => shelf.showsTitle
       ? TvLook.rowHeight
@@ -333,7 +346,7 @@ class TvMainScreenState extends State<TvMainScreen> {
 
   /// The page's scroll that shows [row] near the top, the player's last
   /// lines over it.
-  double _rowOffset(int row) => _rowTop(row) - 90;
+  double _rowOffset(int row) => _rowTop(row) - 40;
 
   void _scrollPage(double offset) {
     if (!_page.hasClients) return;
@@ -366,6 +379,7 @@ class TvMainScreenState extends State<TvMainScreen> {
   void _cardFocused(int row, int index) {
     final shelf = _shelves[row];
     _rowsFocus.remembered[shelf.id] = index;
+    _focusedRowId = shelf.id;
     _scrollPage(_rowOffset(row));
     _scrollRowTo(shelf.id, index);
     if (!_onRows) setState(() => _onRows = true);

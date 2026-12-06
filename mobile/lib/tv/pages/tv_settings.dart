@@ -39,7 +39,8 @@ class TvSettings extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onClose();
       },
-      child: ColoredBox(
+      // A route of its own: Material gives its words their style.
+      child: Material(
         color: const Color(0xFF121214),
         child: Stack(
           children: [

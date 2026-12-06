@@ -75,7 +75,9 @@ class _TvMenu extends StatelessWidget {
             BoxShadow(color: Color(0x80000000), blurRadius: 30),
           ],
         ),
-        child: Column(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -99,6 +101,7 @@ class _TvMenu extends StatelessWidget {
                 onSelect: () => Navigator.of(context).pop(item),
               ),
           ],
+          ),
         ),
       ),
     );

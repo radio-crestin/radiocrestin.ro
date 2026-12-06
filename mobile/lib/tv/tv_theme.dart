@@ -110,7 +110,7 @@ abstract final class TvLook {
   static const double rowTitleHeight = 22;
   static const double rowTitleGap = 14;
   static const double captionGap = 8;
-  static const double captionHeight = 32;
+  static const double captionHeight = 36;
 
   /// Room above and under a row's cards for a card in focus to grow into.
   static const double rowFocusRoom = 14;
