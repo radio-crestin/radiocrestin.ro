@@ -119,7 +119,7 @@ struct HomeChrome: View {
         // On the middle of the corner buttons' line.
         .brandInCorner()
         .opacity(isHidden ? 0 : 1)
-        .modifier(StepsBackForRows(focus: focus))
+        .modifier(StepsBackForRows(focus: focus, height: 1080))
         .accessibilityHidden(isOut)
         .animation(HomeTop.change, value: isHidden)
         .onChange(of: focused) { _, control in

@@ -11,7 +11,7 @@ enum HomeLayout {
     // The player on top. Tall enough that, at rest, only the first row
     // shows under it, low on the screen with room between them: the
     // second row's title starts below the screen.
-    static let heroHeight: CGFloat = 770
+    static let heroHeight: CGFloat = 868
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 70
     /// From the top of the screen to the player's artwork, which stands
@@ -20,7 +20,7 @@ enum HomeLayout {
         // In the middle of the room between the corner buttons and the
         // resting rows' title.
         let top = topBarTop + cornerButtonSide
-        let bottom = heroHeight + rowTopInset + restingRowsDrop
+        let bottom = heroHeight + rowTopInset
         return ((top + bottom) / 2 - heroArtworkSide / 2).rounded()
     }()
     /// As large as on the player it replaced.
@@ -55,18 +55,22 @@ enum HomeLayout {
     static let bridgeHeight: CGFloat = 24
 
     // The rows.
-    /// How much lower the rows rest while the player holds the focus:
-    /// only the top half of the first row's cards shows, and the page is
-    /// the station that plays. Down slides them up into view.
-    static let restingRowsDrop: CGFloat = 130
+    /// How far the page scrolls up when the focus comes down to the
+    /// first row: at rest only the top half of its cards shows under the
+    /// player, and the page is the station that plays.
+    static let restingRowsDrop: CGFloat = 228
+    /// Where a focused row's cards stand on the screen.
+    static var focusedCardsTop: CGFloat { cardsTop - restingRowsDrop }
     /// The rows in focus, a little larger.
     static let focusedRowsScale: CGFloat = 1.04
     /// The player and its buttons while the focus is in the rows.
     static let steppedBackOpacity: Double = 0.55
-    /// A station's artwork: eight and a half fit, so the cut one tells
-    /// the row goes on. Small enough that the rows stay under the player.
-    static let tileSide: CGFloat = 176
-    static let tileSpacing: CGFloat = 40
+    /// How small the player gets while the focus is in the rows.
+    static let steppedBackScale: CGFloat = 0.85
+    /// A station's artwork: six and a half fit, Apple TV's grid for square
+    /// artwork, so the cut one tells the row goes on.
+    static let tileSide: CGFloat = 230
+    static let tileSpacing: CGFloat = 48
     /// How much the system enlarges the focused artwork
     /// (`.hoverEffect(.highlight)`): 208 pt came to 246 pt on the tvOS 27
     /// simulator.
@@ -123,13 +127,15 @@ enum HomeLayout {
     /// From the top of the screen to the scroller: its middle two thirds
     /// lie on the first row's cards when the page stands at its top.
     static var scrollerTop: CGFloat {
-        cardsTop - scrollerEdge
+        focusedCardsTop - scrollerEdge
     }
 
     /// Under the last row: what lets the page scroll until that row
     /// stands where the others do, and no further.
     static var pageBottomInset: CGFloat {
-        scrollerEdge - rowBottomInset
+        // The rows rest lower than they stand in focus: the room they
+        // leave, and some more, so the last line shows whole.
+        scrollerEdge - rowBottomInset + restingRowsDrop + 80
     }
 
     /// The room a row of `count` cards leaves after its last card, from
@@ -282,6 +288,7 @@ struct HomeView: View {
         _ shelves: [StationShelf],
         firstShelf: StationShelf.ID?
     ) -> some View {
+        ScrollViewReader { reader in
         ScrollView(.vertical) {
             // Not lazy, so every row has its height from the start and a
             // row coming in above the focused one (the first favorite)
@@ -290,7 +297,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PlayingStationHero(appState: appState, player: player, shelves: shelves)
                     .frame(height: HomeLayout.heroHeight)
-                    .modifier(StepsBackForRows(focus: focus))
+                    .modifier(StepsBackForRows(focus: focus, height: HomeLayout.heroHeight))
                 VStack(alignment: .leading, spacing: 0) {
                 ForEach(HomeShelves.lines(
                     of: shelves, perLine: HomeLayout.cardsPerLine
@@ -318,6 +325,14 @@ struct HomeView: View {
                 }
                 .modifier(QuietUntilFocused(focus: focus))
             }
+            // Where the scroller's top stands with the page at its top:
+            // scrolled to, the page is back at its top.
+            .background(alignment: .top) {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: HomeLayout.scrollerTop)
+                    Color.clear.frame(height: 1).id(Self.pageTopID)
+                }
+            }
             // The page starts at the screen's top, above the scroller.
             .padding(.top, -HomeLayout.scrollerTop)
             .padding(.bottom, HomeLayout.pageBottomInset)
@@ -327,9 +342,15 @@ struct HomeView: View {
         // `HomeLayout.scrollerHeight`).
         .scrollClipDisabled()
         .modifier(ReportsScroll(scroll: scroll))
+        .modifier(BackToPageTop(focus: focus) {
+            reader.scrollTo(Self.pageTopID, anchor: .top)
+        })
+        }
         .padding(.top, HomeLayout.scrollerTop)
         .frame(maxHeight: .infinity, alignment: .top)
     }
+
+    static let pageTopID = "page-top"
 
     // MARK: - Moving focus
 
@@ -685,16 +706,14 @@ private struct PictureBackdrop: View {
     }
 }
 
-/// The rows keep out of the eye while the player holds the focus: lower,
-/// half under the screen's edge, and faded; the focus coming down to them
-/// slides them up into view. An offset, not a layout change: the focus
-/// engine and the page's scrolling see the rows where they stand in view.
+/// The rows keep out of the eye while the player holds the focus: faded,
+/// half under the screen's edge (`HomeLayout.restingRowsDrop`); the focus
+/// coming down scrolls them up into view, larger.
 private struct QuietUntilFocused: ViewModifier {
     @ObservedObject var focus: HomeFocus
 
     func body(content: Content) -> some View {
         content
-            .offset(y: focus.isOnCard ? 0 : HomeLayout.restingRowsDrop)
             // A little larger in focus: the rows are the page now.
             .scaleEffect(focus.isOnCard ? HomeLayout.focusedRowsScale : 1, anchor: .topLeading)
             .opacity(focus.isOnCard ? 1 : 0.6)
@@ -706,14 +725,24 @@ private struct QuietUntilFocused: ViewModifier {
 /// again once the focus comes back up. One focus at a time on the page.
 struct StepsBackForRows: ViewModifier {
     @ObservedObject var focus: HomeFocus
+    /// The height of what it is applied to: the player smaller towards
+    /// its artwork's top left corner, the same point on the page for the
+    /// hero and for its buttons drawn over it.
+    let height: CGFloat
+
+    private var anchor: UnitPoint {
+        UnitPoint(x: HomeLayout.heroLeading / HomeLayout.screenWidth,
+                  y: HomeLayout.heroContentTop / height)
+    }
 
     func body(content: Content) -> some View {
         content
             // One layer, faded whole: faded alone, the artwork let its
             // placeholder under it show through.
             .compositingGroup()
+            .scaleEffect(focus.isOnCard ? HomeLayout.steppedBackScale : 1, anchor: anchor)
             .opacity(focus.isOnCard ? HomeLayout.steppedBackOpacity : 1)
-            .animation(.easeInOut(duration: 0.35), value: focus.isOnCard)
+            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: focus.isOnCard)
     }
 }
 
@@ -735,5 +764,22 @@ private struct PlayerShade: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Back on the player, the page goes back to its top: the player whole in
+/// the middle, the rows resting under it. A modifier of its own, which
+/// observes the focus the page itself keeps without observing.
+private struct BackToPageTop: ViewModifier {
+    @ObservedObject var focus: HomeFocus
+    let scrollToTop: () -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: focus.isOnCard) { _, onCard in
+            guard !onCard else { return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) {
+                scrollToTop()
+            }
+        }
     }
 }

@@ -384,25 +384,25 @@ final class HomeLayoutTests: XCTestCase {
     /// "Copii", four stations: the room starts where a fifth card would
     /// stand and runs to the screen's edge.
     func test_a_row_that_ends_on_screen_leaves_room_after_its_last_card() {
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 4), 976)
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 1), 1624)
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 4), 728)
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 1), 1562)
     }
 
-    /// Eight cards end before the screen's edge: the ninth card of the
+    /// Six cards end before the screen's edge: the seventh card of the
     /// row above, cut by the edge, has none of them under it.
-    func test_eight_cards_still_leave_room() {
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 8), 112)
+    func test_six_cards_still_leave_room() {
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 6), 172)
     }
 
     /// A line of the grid at the end of the page.
-    func test_eight_whole_cards_stand_side_by_side() {
-        XCTAssertEqual(HomeLayout.cardsPerLine, 8)
+    func test_six_whole_cards_stand_side_by_side() {
+        XCTAssertEqual(HomeLayout.cardsPerLine, 6)
     }
 
-    /// The ninth card is cut by the screen's edge: every place a card
+    /// The seventh card is cut by the screen's edge: every place a card
     /// shows at has a card.
     func test_a_row_that_goes_past_the_edge_leaves_no_room() {
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 9), 0)
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 7), 0)
         XCTAssertEqual(HomeLayout.roomAfter(cards: 70), 0)
     }
 }
