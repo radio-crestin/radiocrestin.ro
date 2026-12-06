@@ -2,7 +2,6 @@ import 'package:dpad/dpad.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../services/analytics_service.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_link.dart';
 
@@ -31,9 +30,13 @@ Future<void> showTvYoutubeSearch(
 }
 
 /// A recent song on YouTube, laid out as Apple TV's: on the left the song
-/// and a button that opens its search in the YouTube app, on the right a
-/// QR code that opens it on the phone. The link itself is never written.
-class TvYoutubeSearchSheet extends StatefulWidget {
+/// and "Gata", on the right a QR code that opens its search on the phone.
+/// The link itself is never written.
+///
+/// No button opens the search in the TV's YouTube app: YouTube's TV app
+/// could not be shown to land on the results (on the emulator it doesn't
+/// run at all), and Apple TV's opened on its home, so it went there too.
+class TvYoutubeSearchSheet extends StatelessWidget {
   const TvYoutubeSearchSheet({
     super.key,
     required this.title,
@@ -44,30 +47,8 @@ class TvYoutubeSearchSheet extends StatefulWidget {
   final String artist;
 
   @override
-  State<TvYoutubeSearchSheet> createState() => _TvYoutubeSearchSheetState();
-}
-
-enum _OpenStatus { opening, failed }
-
-class _TvYoutubeSearchSheetState extends State<TvYoutubeSearchSheet> {
-  _OpenStatus? _status;
-
-  Future<void> _openInYoutube() async {
-    setState(() => _status = _OpenStatus.opening);
-    final opened = await TvYoutubeLink.openSearch(
-        title: widget.title, artist: widget.artist);
-    AnalyticsService.instance.capture('button_clicked', {
-      'button_name': 'tv_song_youtube_open',
-      'song_name': widget.title,
-      'opened': opened,
-    });
-    if (mounted) setState(() => _status = opened ? null : _OpenStatus.failed);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final url =
-        TvYoutubeLink.search(title: widget.title, artist: widget.artist);
+    final url = TvYoutubeLink.search(title: title, artist: artist);
     return Material(
       type: MaterialType.transparency,
       child: Center(
@@ -76,16 +57,9 @@ class _TvYoutubeSearchSheetState extends State<TvYoutubeSearchSheet> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(
-                child: _SongDetails(
-                  title: widget.title,
-                  artist: widget.artist,
-                  status: _status,
-                  onOpen: _openInYoutube,
-                ),
-              ),
+              Flexible(child: _SongDetails(title: title, artist: artist)),
               const SizedBox(width: 64),
-              _PhoneCode(url: url.toString(), title: widget.title),
+              _PhoneCode(url: url.toString(), title: title),
             ],
           ),
         ),
@@ -94,19 +68,12 @@ class _TvYoutubeSearchSheetState extends State<TvYoutubeSearchSheet> {
   }
 }
 
-/// The left column: what is searched, the button and how opening went.
+/// The left column: what is searched, and "Gata".
 class _SongDetails extends StatelessWidget {
-  const _SongDetails({
-    required this.title,
-    required this.artist,
-    required this.status,
-    required this.onOpen,
-  });
+  const _SongDetails({required this.title, required this.artist});
 
   final String title;
   final String artist;
-  final _OpenStatus? status;
-  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -134,16 +101,7 @@ class _SongDetails extends StatelessWidget {
             ),
           ],
           const SizedBox(height: TvSpacing.lg),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _OpenButton(onOpen: onOpen),
-              const SizedBox(width: TvSpacing.md),
-              _DoneButton(onDone: () => Navigator.of(context).pop()),
-            ],
-          ),
-          const SizedBox(height: TvSpacing.md),
-          _StatusLine(status: status),
+          _DoneButton(onDone: () => Navigator.of(context).pop()),
         ],
       ),
     );
@@ -175,51 +133,8 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// The pink "Deschide în YouTube" pill, focused when the sheet opens.
-class _OpenButton extends StatelessWidget {
-  const _OpenButton({required this.onOpen});
-
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return DpadFocusable(
-      autofocus: true,
-      onSelect: onOpen,
-      builder: FocusEffects.scaleWithBorder(
-        scale: 1.06,
-        borderColor: Colors.white,
-        borderWidth: 3,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        decoration: BoxDecoration(
-          color: TvColors.primary,
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.open_in_new_rounded, size: 22, color: Colors.white),
-            SizedBox(width: 10),
-            Text(
-              'Deschide în YouTube',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Gata", a bordered capsule beside the pink one, as Apple TV's sheets
-/// end; Back closes the sheet too.
+/// "Gata", a bordered capsule, as Apple TV's sheets end, focused when the
+/// sheet opens; Back closes the sheet too.
 class _DoneButton extends StatelessWidget {
   const _DoneButton({required this.onDone});
 
@@ -228,6 +143,7 @@ class _DoneButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
+      autofocus: true,
       onSelect: onDone,
       builder: FocusEffects.scaleWithBorder(
         scale: 1.06,
@@ -248,47 +164,6 @@ class _DoneButton extends StatelessWidget {
             color: Colors.white,
             fontSize: 18,
             fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// How opening went, in a line held at the same height whether it says
-/// something or not, so nothing moves.
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.status});
-
-  final _OpenStatus? status;
-
-  @override
-  Widget build(BuildContext context) {
-    final message = switch (status) {
-      _OpenStatus.opening => 'Se deschide în YouTube…',
-      _OpenStatus.failed => 'Nu am putut deschide YouTube. Instalează '
-          'aplicația YouTube sau scanează codul.',
-      null => '',
-    };
-    return SizedBox(
-      height: 44,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topLeft,
-          children: [...previous, if (current != null) current],
-        ),
-        child: Text(
-          message,
-          key: ValueKey(status),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TvTypography.body.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: status == _OpenStatus.failed
-                ? Colors.amber
-                : TvColors.textSecondary,
           ),
         ),
       ),

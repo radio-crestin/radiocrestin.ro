@@ -44,7 +44,7 @@ class TvAmbientSettings extends ChangeNotifier {
 
   static const screensaverChoices = [0, 30, 60, 120, 300, 600, 900];
   static const pictureChoices = [30, 60, 120, 300];
-  static const verseChoices = [0, 180, 300, 600, 900];
+  static const verseChoices = [0, 30, 60, 180, 300, 600, 900];
 
   static const _screensaverKey = 'tv.screensaverDelay';
   static const _pictureKey = 'tv.backgroundPictureInterval';
@@ -67,7 +67,7 @@ class TvAmbientSettings extends ChangeNotifier {
         Duration(seconds: _prefs.getInt(key) ?? fallback);
     screensaverDelay = secs(_screensaverKey, 300);
     pictureInterval = secs(_pictureKey, 60);
-    verseDelay = secs(_verseDelayKey, 300);
+    verseDelay = secs(_verseDelayKey, 60);
     verseBackground = TvVerseBackground.values.firstWhere(
       (v) => v.name == _prefs.getString(_verseBackgroundKey),
       orElse: () => TvVerseBackground.dayAndNight,
@@ -119,10 +119,6 @@ class TvNightModes extends ChangeNotifier {
   static const endChoices = [5, 6, 7, 8];
   static const dimLevels = [0.25, 0.4, 0.55, 0.7];
 
-  /// After how long without a press the screen darkens.
-  static const dimDelay = Duration(seconds: 10);
-
-  static const _dimsScreenKey = 'tv.dimsScreen';
   static const _hasNightHoursKey = 'tv.hasNightHours';
   static const _nightStartKey = 'tv.nightStart';
   static const _nightEndKey = 'tv.nightEnd';
@@ -131,7 +127,6 @@ class TvNightModes extends ChangeNotifier {
   Timer? _clock;
   Timer? _sleep;
 
-  late bool dimsScreen;
   late bool hasNightHours;
   late int nightStart;
   late int nightEnd;
@@ -152,7 +147,6 @@ class TvNightModes extends ChangeNotifier {
   VoidCallback? onFallAsleep;
 
   void _load() {
-    dimsScreen = _prefs.getBool(_dimsScreenKey) ?? false;
     hasNightHours = _prefs.getBool(_hasNightHoursKey) ?? true;
     nightStart = _prefs.getInt(_nightStartKey) ?? 21;
     nightEnd = _prefs.getInt(_nightEndKey) ?? 6;
@@ -170,12 +164,6 @@ class TvNightModes extends ChangeNotifier {
     if (night == isNightTime) return;
     isNightTime = night;
     if (notify) notifyListeners();
-  }
-
-  void setDimsScreen(bool on) {
-    dimsScreen = on;
-    unawaited(_prefs.setBool(_dimsScreenKey, on));
-    notifyListeners();
   }
 
   void setHasNightHours(bool on) {
@@ -232,8 +220,8 @@ class TvNightModes extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether a night mode is on, for the moon button's look.
-  bool get anyOn => dimsScreen || sleepsAt != null;
+  /// Whether the sleep timer runs: the Settings button turns pink.
+  bool get sleepTimerRuns => sleepsAt != null;
 
   /// Back to the defaults, after [TvSettingsDefaults.reset].
   void reload() {
@@ -253,7 +241,8 @@ class TvNightModes extends ChangeNotifier {
 /// implicite" puts them back, and a new [version] puts them back once, so
 /// new defaults reach everyone. Favorites are not settings: they stay.
 abstract final class TvSettingsDefaults {
-  static const version = 2;
+  /// 3: the verse after 1 minute, not 5 (Apple TV's too).
+  static const version = 3;
   static const _versionKey = 'tv.settingsVersion';
 
   static const keys = [
@@ -264,6 +253,8 @@ abstract final class TvSettingsDefaults {
     'tv.backgroundPictureInterval',
     'tv.verseDelay',
     'tv.verseBackground',
+    // No longer read ("Ecran întunecat", removed): a reset still clears
+    // what it left.
     'tv.dimsScreen',
     'tv.hasNightHours',
     'tv.nightStart',

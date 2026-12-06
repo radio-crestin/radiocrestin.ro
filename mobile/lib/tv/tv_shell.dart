@@ -154,10 +154,15 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
     TvNightModes.instance.onFallAsleep = _audioHandler.pause;
   }
 
+  /// A station opened from the TV's home screen: the main screen goes to
+  /// its playing screen once it plays.
+  final _linkPlayed = ValueNotifier<int>(0);
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _youtubeAutoAdvance.dispose();
+    _linkPlayed.dispose();
     for (final sub in _subscriptions) {
       sub.cancel();
     }
@@ -381,6 +386,9 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       return;
     }
     _autoPlayDone = true;
+    // Before the tune-in, whose future may last as long as the item plays:
+    // the main screen waits for it to play.
+    _linkPlayed.value++;
     await _audioHandler.playStation(
       station,
       fromFavorites: false,
@@ -422,6 +430,7 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
           body: TvHome(
             onOpenSettings: _openSettings,
             youtubeCountdown: _youtubeAutoAdvance.countdown,
+            linkPlayed: _linkPlayed,
           ),
         ),
       ),

@@ -213,6 +213,20 @@ void main() {
   });
 
   group('Moving around the player', () {
+    test('Up from the first row goes to play, whichever button had the '
+        'focus', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Postul următor', reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedCardSlug, isNotNull,
+          reason: 'Down from the buttons reaches the first row');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), 'Pauză',
+          reason: 'Up from the first row goes back to play');
+    });
+
     test(
         'Right past the last button reaches the corner, Up does not; Down '
         'from the corner comes back to play', (app) async {
@@ -265,6 +279,8 @@ void main() {
 
     test('the menu ends with "Înapoi", which closes it', (app) async {
       await openSettingsMenu(app);
+      expect(find.text('Ecran întunecat'), findsNothing,
+          reason: 'the darker screen is no longer a mode of its own');
       await app.pressRemoteUntil(
           LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Înapoi',
           reason: 'the menu\'s last item to be "Înapoi"', presses: 5);
@@ -304,8 +320,8 @@ void main() {
         '"Gata" closes it', (app) async {
       await openSettingsPage(app);
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
-          () => app.focusedLabel?.startsWith('Ecran de repaus') ?? false,
-          reason: 'the focus to reach "Ecran de repaus"', presses: 6);
+          () => app.focusedLabel?.startsWith('Ecran de redare') ?? false,
+          reason: 'the focus to reach "Ecran de redare"', presses: 6);
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(
           () => app.focusedLabel?.startsWith('Pornește după') ?? false,
@@ -326,7 +342,7 @@ void main() {
           reason: 'the section to end with "Gata"', presses: 4);
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(
-          () => app.focusedLabel == 'Ecran de repaus, 30 s',
+          () => app.focusedLabel == 'Ecran de redare, 30 s',
           reason: '"Gata" to close the section, back on its row');
     });
   });
@@ -428,11 +444,44 @@ void main() {
       await app.tester.binding.handlePopRoute();
       await app.waitFor(rests, reason: 'Back to rest the screen at once',
           timeout: const Duration(seconds: 2));
-      await wakeWith(app, LogicalKeyboardKey.arrowDown);
+      // A press wakes it, and a second one right after does nothing.
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
       expect(focusedButton(app), 'Postul următor',
-          reason: 'Down only woke the screen, the focus where it was');
+          reason: 'Down only woke the screen and Right right after it did '
+              'nothing: the focus where it was');
       expect(app.audio.currentStation.valueOrNull?.slug, Stations.alpha.slug,
           reason: 'resting changed nothing that plays');
+    });
+
+    test(
+        'on the resting screen Play/Pause pauses and plays, and next '
+        'changes the station, without waking it', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(rests, reason: 'Back to rest the screen at once',
+          timeout: const Duration(seconds: 2));
+
+      await app.pressRemote(LogicalKeyboardKey.mediaPlayPause);
+      await app.waitFor(() => !app.audio.playbackState.value.playing,
+          reason: 'Play/Pause to pause under the resting screen');
+      await app.pumpFor(const Duration(milliseconds: 1500));
+      expect(rests(), isTrue, reason: 'pausing did not wake the screen');
+
+      final playAt = DateTime.now();
+      await app.pressRemote(LogicalKeyboardKey.mediaPlayPause);
+      await expectPlays(app, Stations.alpha, since: playAt);
+      expect(rests(), isTrue, reason: 'playing did not wake the screen');
+
+      await app.pressRemote(LogicalKeyboardKey.mediaTrackNext);
+      await app.waitFor(
+        () => app.audio.currentStation.valueOrNull?.slug != Stations.alpha.slug,
+        reason: 'next to tune in the station after',
+      );
+      await app.pumpFor(const Duration(milliseconds: 1500));
+      expect(rests(), isTrue, reason: 'next did not wake the screen');
     });
   });
 
@@ -501,6 +550,11 @@ void main() {
         reason: 'the item to play from 2:05, not further',
         timeout: const Duration(seconds: 30),
       );
+      await app.waitFor(
+          () => find.byType(TvRestingScreen).evaluate().isNotEmpty,
+          reason: 'the playing screen once it plays, as opened from the '
+              "TV's home screen",
+          timeout: const Duration(seconds: 5));
     });
   });
 }

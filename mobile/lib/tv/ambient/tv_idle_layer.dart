@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/snapshot_page_transitions.dart';
+import '../tv_media_keys.dart';
 import 'tv_activity.dart';
 import 'tv_ambient_settings.dart';
 import 'tv_resting_screens.dart';
@@ -14,15 +16,16 @@ enum TvRest { none, picture, verse, chromeHidden }
 /// What decides when the screen rests, read at every check.
 class TvIdleInputs {
   const TvIdleInputs({
-    required this.hasPlayed,
+    required this.onPlayer,
     required this.isPlaying,
     required this.isVideo,
     required this.onRows,
     required this.nowPlaying,
   });
 
-  /// Something played since the app opened: the verse waits for none.
-  final bool hasPlayed;
+  /// The focus is on the player's buttons (not the corner, not the rows):
+  /// a station that plays rests sooner ([TvIdleLayer.onPlayerDelay]).
+  final bool onPlayer;
   final bool isPlaying;
 
   /// A video or a TV plays full screen: resting only hides the chrome.
@@ -36,31 +39,42 @@ class TvIdleInputs {
 /// Rests the screen after a while without a press, as Apple TV's
 /// `IdleOverlay`s, and lays the night modes over it (`NightCurtain`).
 ///
-/// - Nothing played since the app opened: the verse of the day after
-///   "Arată versetul" (5 min), else the picture after the screensaver's
-///   time.
-/// - Otherwise the picture, the clock and the station after "Pornește
-///   după" (5 min), on every screen.
+/// - While a station plays: the playing screen (the picture, the clock and
+///   the station) after "Pornește după" (5 min), or after 10 s with the
+///   focus on the player's buttons.
 /// - A video or a TV rests after the same time by hiding everything but
 ///   the picture ([TvRest.chromeHidden]).
+/// - While nothing plays, never the playing screen: the verse of the day
+///   after "Arată versetul" (1 min). Paused while resting, the playing
+///   screen stays, marked paused, until that time has passed since the
+///   pause; then the verse takes its place.
 ///
-/// The picture fades in slowly (1.6 s). The first press only wakes it:
-/// it goes back to the control that had the focus, and Back delivered
-/// with that press does nothing else ([TvActivity.justWoke]). While it
-/// shows, the TV's own screensaver is kept away, except after an hour
-/// with nothing playing, when the TV may sleep as usual.
+/// It fades in slowly (2.4 s) and out softly (1 s). Play/Pause plays or
+/// pauses under it, next, previous and the channel keys change the
+/// station; Back on it leaves the app; any other press only wakes
+/// it, the focus back on the control that had it, and the presses of the
+/// next half second do nothing ([TvActivity.woke]). While it shows, the
+/// TV's own screensaver is kept away, except after an hour with nothing
+/// playing, when the TV may sleep as usual.
 class TvIdleLayer extends StatefulWidget {
   const TvIdleLayer({
     super.key,
     required this.inputs,
     required this.restNow,
+    required this.playback,
     required this.onRestChanged,
     required this.child,
   });
 
+  /// With the focus on the player's buttons a station rests this soon.
+  static const onPlayerDelay = Duration(seconds: 10);
+
   final TvIdleInputs Function() inputs;
 
-  /// Each new value shows the picture at once ("Ecran de repaus").
+  /// Notifies when playing starts or stops ([TvIdleInputs.isPlaying]).
+  final Listenable playback;
+
+  /// Each new value shows the picture at once ("Ecran de redare").
   final ValueListenable<int> restNow;
   final ValueChanged<TvRest> onRestChanged;
   final Widget child;
@@ -78,15 +92,22 @@ class _TvIdleLayerState extends State<TvIdleLayer>
 
   late final AnimationController _appear = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
-    reverseDuration: const Duration(milliseconds: 500),
+    duration: const Duration(milliseconds: 2400),
+    reverseDuration: const Duration(milliseconds: 1000),
   );
 
   TvRest _rest = TvRest.none;
+
+  /// The resting screen that shows, kept while it fades out on a wake.
+  TvRest _shown = TvRest.picture;
   FocusNode? _focusBefore;
   Timer? _due;
-  Timer? _dim;
-  bool _dimmed = false;
+
+  /// Playing as last seen, and when it last stopped (nothing played: since
+  /// the app opened).
+  late bool _wasPlaying = widget.inputs().isPlaying;
+  DateTime _stoppedAt = DateTime.now();
+  Timer? _verseDue;
 
   static const _sleepAllowedAfter = Duration(hours: 1);
   static const _recheck = Duration(seconds: 15);
@@ -96,8 +117,12 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     super.initState();
     _activity.addListener(_onActivity);
     _settings.addListener(_schedule);
+    // The delay depends on where the focus is (the player's buttons rest
+    // sooner), and a press moves the focus after it was noted.
+    FocusManager.instance.addListener(_schedule);
     _night.addListener(_onNight);
     widget.restNow.addListener(_onRestNow);
+    widget.playback.addListener(_onPlayback);
     _schedule();
   }
 
@@ -105,10 +130,12 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void dispose() {
     _activity.removeListener(_onActivity);
     _settings.removeListener(_schedule);
+    FocusManager.instance.removeListener(_schedule);
     _night.removeListener(_onNight);
     widget.restNow.removeListener(_onRestNow);
+    widget.playback.removeListener(_onPlayback);
     _due?.cancel();
-    _dim?.cancel();
+    _verseDue?.cancel();
     _appear.dispose();
     _catcher.dispose();
     unawaited(TvScreenOn.keep(false));
@@ -116,7 +143,6 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   }
 
   void _onNight() {
-    _scheduleDim();
     if (_night.isAsleep) _catch();
     setState(() {});
   }
@@ -124,11 +150,18 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void _onActivity() {
     // Back on a resting screen leaves the app (the page's Back does it):
     // the screen stays as it is, not woken for a moment on the way out.
-    if (_rest != TvRest.none && _activity.lastKeyWasBack) return;
+    // Play/Pause, next, previous and the channel keys act under it. The
+    // app coming to the front is no press: a station opened from the TV's
+    // home screen rests into its playing screen and stays there.
+    if (_rest != TvRest.none &&
+        (_activity.lastKey == null ||
+            _activity.lastKeyWasBack ||
+            _activity.lastKeyActsWhileResting)) {
+      return;
+    }
     final caught = _catching;
     if (caught) _activity.woke();
     _night.wake();
-    if (_dimmed) setState(() => _dimmed = false);
     if (_rest != TvRest.none) _wake();
     if (caught) _release();
     _schedule();
@@ -164,10 +197,48 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void _onRestNow() => _show(
       widget.inputs().isVideo ? TvRest.chromeHidden : TvRest.picture);
 
+  /// Playing started or stopped: the delays differ, and a resting screen
+  /// turns to the verse a while after a pause, or back from it on a play.
+  void _onPlayback() {
+    final playing = widget.inputs().isPlaying;
+    if (playing == _wasPlaying) return;
+    _wasPlaying = playing;
+    if (!playing) _stoppedAt = DateTime.now();
+    _schedule();
+    _scheduleVerse();
+  }
+
+  /// While the playing screen rests paused: the verse once nothing has
+  /// been pressed and nothing has played for "Arată versetul". Playing
+  /// again on the verse brings the playing screen back.
+  void _scheduleVerse() {
+    _verseDue?.cancel();
+    final inputs = widget.inputs();
+    if (_rest == TvRest.verse && inputs.isPlaying && !inputs.isVideo) {
+      _turnTo(TvRest.picture);
+      return;
+    }
+    final delay = _settings.verseDelay;
+    if (_rest != TvRest.picture || inputs.isPlaying) return;
+    if (delay <= Duration.zero) return;
+    final last = _activity.lastActivity;
+    final since = last.isAfter(_stoppedAt) ? last : _stoppedAt;
+    final left = since.add(delay).difference(DateTime.now());
+    _verseDue = Timer(left.isNegative ? Duration.zero : left, () {
+      if (!mounted || _rest != TvRest.picture) return;
+      if (!widget.inputs().isPlaying) _turnTo(TvRest.verse);
+    });
+  }
+
+  /// From one resting screen to the other.
+  void _turnTo(TvRest rest) {
+    setState(() => _rest = _shown = rest);
+    widget.onRestChanged(rest);
+  }
+
   /// When the screen rests next, from the last press.
   void _schedule() {
     _due?.cancel();
-    _scheduleDim();
     if (_rest != TvRest.none) return;
     final inputs = widget.inputs();
     final (rest, delay) = _restFor(inputs);
@@ -180,13 +251,14 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     if (inputs.isVideo) {
       return (TvRest.chromeHidden, _settings.screensaverDelay);
     }
-    if (!inputs.hasPlayed) {
-      return _settings.verseDelay > Duration.zero
-          ? (TvRest.verse, _settings.verseDelay)
-          : (TvRest.picture, _settings.screensaverDelay);
-    }
-    // A radio rests after the screensaver's time, wherever the focus is.
-    return (TvRest.picture, _settings.screensaverDelay);
+    // Nothing plays: never the playing screen, the verse after its time.
+    if (!inputs.isPlaying) return (TvRest.verse, _settings.verseDelay);
+    final delay = _settings.screensaverDelay;
+    // The station plays and the player's buttons are all there is to see.
+    final soon = inputs.onPlayer &&
+        delay > Duration.zero &&
+        delay > TvIdleLayer.onPlayerDelay;
+    return (TvRest.picture, soon ? TvIdleLayer.onPlayerDelay : delay);
   }
 
   void _restIfDue() {
@@ -203,7 +275,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void _show(TvRest rest) {
     if (rest == TvRest.none || !mounted) return;
     _due?.cancel();
-    setState(() => _rest = rest);
+    setState(() {
+      _rest = rest;
+      if (rest != TvRest.chromeHidden) _shown = rest;
+    });
     widget.onRestChanged(rest);
     // The first press only wakes the screen, the video's too, and the
     // focus comes back where it was.
@@ -211,9 +286,11 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     if (rest == TvRest.chromeHidden) return;
     _appear.forward(from: 0);
     _keepScreenOn();
+    _scheduleVerse();
   }
 
   void _wake() {
+    _verseDue?.cancel();
     final rest = _rest;
     _rest = TvRest.none;
     widget.onRestChanged(TvRest.none);
@@ -237,29 +314,14 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     });
   }
 
-  void _scheduleDim() {
-    _dim?.cancel();
-    if (!_night.dimsScreen || _dimmed) return;
-    final left = _activity.lastActivity
-        .add(TvNightModes.dimDelay)
-        .difference(DateTime.now());
-    _dim = Timer(left.isNegative ? Duration.zero : left, _dimIfDue);
-  }
-
-  void _dimIfDue() {
-    if (!mounted || !_night.dimsScreen) return;
-    // Not under a page (the lyrics): it would take their focus.
-    if (ModalRoute.of(context)?.isCurrent == false) {
-      _dim = Timer(_recheck, _dimIfDue);
-      return;
-    }
-    setState(() => _dimmed = true);
-    _catch();
-  }
-
   KeyEventResult _swallow(FocusNode node, KeyEvent event) {
-    // The media keys still act; Back on a resting screen goes on to leave
-    // the app; any other key only wakes the screen.
+    // Play/Pause (both ways), next, previous and the channel keys act
+    // here, where the focus is, without waking the screen; the other media
+    // keys still act; Back on a resting screen goes on to leave the app;
+    // any other key only wakes the screen.
+    if (TvActivity.restingKeys.contains(event.logicalKey)) {
+      return TvMediaKeys.handle(event);
+    }
     if (_isMediaKey(event.logicalKey)) return KeyEventResult.ignored;
     final isBack = event.logicalKey == LogicalKeyboardKey.goBack ||
         event.logicalKey == LogicalKeyboardKey.escape;
@@ -291,52 +353,53 @@ class _TvIdleLayerState extends State<TvIdleLayer>
           Focus(
             focusNode: _catcher,
             onKeyEvent: _swallow,
-            child: _rest == TvRest.verse
-                ? TvVerseScreen(appear: _appear)
-                : TvRestingScreen(
-                    appear: _appear, nowPlaying: inputs.nowPlaying),
+            // From the paused playing screen to the verse and back: each
+            // fades as an image, never as a live full-screen layer.
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 1200),
+              transitionBuilder: (child, animation) => SnapshotFadeTransition(
+                opacity: animation,
+                allowSnapshotting: true,
+                child: child,
+              ),
+              child: _shown == TvRest.verse
+                  ? TvVerseScreen(
+                      key: const ValueKey(TvRest.verse), appear: _appear)
+                  : TvRestingScreen(
+                      key: const ValueKey(TvRest.picture),
+                      appear: _appear,
+                      nowPlaying: inputs.nowPlaying),
+            ),
           ),
         if (!showsOverlay &&
-            (_dimmed || _night.isAsleep || _rest == TvRest.chromeHidden))
+            (_night.isAsleep || _rest == TvRest.chromeHidden))
           Focus(
             focusNode: _catcher,
             onKeyEvent: _swallow,
             child: const SizedBox.expand(),
           ),
         IgnorePointer(
-          child: _Curtain(night: _night, dimmed: _dimmed),
+          child: _Curtain(night: _night),
         ),
       ],
     );
   }
 }
 
-/// The night modes over everything: the darker screen after 10 s without
-/// a press ("Ecran întunecat"), black once the sleep timer ran out. Plain
-/// colours, painted, never a layer. It darkens slowly and brightens at
-/// once. The night hours dim only the resting screens ([TvNightDim]).
+/// Black over everything once the sleep timer ran out, until a press. A
+/// plain colour, painted, never a layer. It darkens slowly and brightens
+/// at once. The night hours dim only the resting screens ([TvNightDim]).
 class _Curtain extends StatelessWidget {
-  const _Curtain({required this.night, required this.dimmed});
+  const _Curtain({required this.night});
 
   final TvNightModes night;
-  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
-    final alpha = night.isAsleep
-        ? 1.0
-        : dimmed
-            ? 0.8
-            : 0.0;
-    final brightens = alpha == 0;
+    final alpha = night.isAsleep ? 1.0 : 0.0;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: alpha),
-      duration: Duration(
-          milliseconds: night.isAsleep
-              ? 1200
-              : brightens
-                  ? 300
-                  : 1600),
+      duration: Duration(milliseconds: night.isAsleep ? 1200 : 300),
       curve: Curves.easeInOut,
       builder: (context, a, _) => a <= 0
           ? const SizedBox.shrink()

@@ -107,15 +107,15 @@ class _ScreensaverGroup extends StatelessWidget {
       listenable: _settingsChanges,
       builder: (context, _) {
         final ambient = TvAmbientSettings.instance;
-        return TvSettingsGroup('Ecran de repaus', rows: [
+        return TvSettingsGroup('Ecran de redare', rows: [
           TvSettingsRow('Pornește după', Icons.auto_awesome_rounded,
               tvDelayLabel(ambient.screensaverDelay),
               autofocus: true,
               onPressed: () => _chooseDelay(
                     context,
-                    'Ecran de repaus',
+                    'Ecran de redare',
                     'După cât timp fără să apeși vreun buton aplicația trece în '
-                        'ecranul de repaus: imaginea, melodia și ora.',
+                        'ecranul de redare: imaginea, melodia și ora.',
                     TvAmbientSettings.screensaverChoices,
                     ambient.screensaverDelay,
                     ambient.setScreensaverDelay,
@@ -155,7 +155,7 @@ class _VerseGroup extends StatelessWidget {
                     context,
                     'Arată versetul',
                     'Cât nu se ascultă nimic, după cât timp fără să apeși vreun '
-                        'buton ecranul de repaus arată versetul zilei.',
+                        'buton ecranul de redare arată versetul zilei.',
                     TvAmbientSettings.verseChoices,
                     ambient.verseDelay,
                     ambient.setVerseDelay,
@@ -201,7 +201,7 @@ class _LegalGroup extends StatelessWidget {
 }
 
 String _nightFooter(TvNightModes night) => night.hasNightHours
-    ? 'Între aceste ore ecranul de repaus e mai întunecat și apar doar '
+    ? 'Între aceste ore ecranul de redare e mai întunecat și apar doar '
         'imagini de noapte.'
     : 'Pornește-le ca ecranul să se întunece seara și să apară doar '
         'imagini de noapte.';
@@ -209,7 +209,7 @@ String _nightFooter(TvNightModes night) => night.hasNightHours
 void _chooseNightHours(BuildContext context) => showTvChoiceSheet<bool>(
       context,
       title: 'Orele de noapte',
-      explanation: 'Între orele alese ecranul de repaus e mai întunecat și '
+      explanation: 'Între orele alese ecranul de redare e mai întunecat și '
           'apar doar imagini de noapte.',
       selected: TvNightModes.instance.hasNightHours,
       choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],

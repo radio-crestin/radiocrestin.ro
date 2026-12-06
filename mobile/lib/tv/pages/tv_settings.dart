@@ -18,7 +18,7 @@ import 'tv_settings_sheets.dart';
 /// rows (icon, name, value, chevron), the first one in focus.
 ///
 /// "Încărcare în avans" opens its choices at once; "Mod de noapte",
-/// "Ecran de repaus", "Versetul zilei" and "Legal" open their section in a
+/// "Ecran de redare", "Versetul zilei" and "Legal" open their section in a
 /// modal ([showTvSettingsSection]), whose choices stack over it. Left from
 /// the rows reaches "Înapoi", Right from it comes back; "Înapoi" and Back
 /// close the page.
@@ -192,7 +192,7 @@ class _Groups extends StatelessWidget {
           TvSettingsRow('Mod de noapte', Icons.nights_stay_rounded,
               tvNightHoursLabel(night),
               onPressed: () => open(TvSettingsSection.night)),
-          TvSettingsRow('Ecran de repaus', Icons.auto_awesome_rounded,
+          TvSettingsRow('Ecran de redare', Icons.auto_awesome_rounded,
               tvDelayLabel(ambient.screensaverDelay),
               onPressed: () => open(TvSettingsSection.screensaver)),
           TvSettingsRow('Versetul zilei', Icons.menu_book_rounded,
@@ -279,8 +279,8 @@ class _Groups extends StatelessWidget {
     final ok = await showTvConfirm(
       context,
       title: 'Revii la valorile implicite?',
-      message: 'Setările de repaus, ale versetului și de noapte. Favoritele '
-          'rămân.',
+      message: 'Setările ecranului de redare, ale versetului și de noapte. '
+          'Favoritele rămân.',
       confirm: 'Revino',
     );
     if (ok) await TvSettingsDefaults.reset();
