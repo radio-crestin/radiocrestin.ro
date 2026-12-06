@@ -31,14 +31,8 @@ struct ShareSheet: View {
                     .padding(Theme.Spacing.lg)
                     .background(.white, in: RoundedRectangle(cornerRadius: 24))
                     .accessibilityLabel("Cod QR pentru \(stationTitle ?? heading)")
-
-                Text(url.absoluteString)
-                    .font(.system(size: 22, design: .monospaced))
-                    .foregroundStyle(Theme.textTertiary)
-                    // A URL is no label: the accessibility audit flags it
-                    // as not human-readable. It is the line's value, read
-                    // without its scheme.
-                    .accessibilityLabel("Adresa paginii")
+                    // The link isn't written on screen: VoiceOver reads it
+                    // with the code, without its scheme.
                     .accessibilityValue(Self.spokenAddress(of: url))
 
                 Text("Scanează codul cu telefonul pentru a deschide linkul")
