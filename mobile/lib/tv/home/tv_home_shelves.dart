@@ -1,8 +1,9 @@
 import '../../queries/getStations.graphql.dart';
+import '../../services/station_sort_service.dart';
 import '../../types/Station.dart';
 
 /// Which row a station card stands in.
-enum TvShelfKind { favorites, category, others }
+enum TvShelfKind { favorites, forYou, category, others }
 
 /// One row of the Android TV home screen: a title over stations side by
 /// side, or one line of the closing grid.
@@ -38,10 +39,11 @@ class TvShelf {
 
 /// The rows of the home screen, as Apple TV's `HomeShelves` builds them.
 ///
-/// Top to bottom: "Favorite" (always, even empty), the categories
-/// ([firstGroupSlugs] first, the others in the catalog's order), then the
-/// stations no category holds, in a grid ("Alte posturi"). Every row keeps
-/// [all]'s order. Keep the two in step: `HomeShelves.swift`.
+/// Top to bottom: "Favorite" (always, even empty), "Pentru tine" (every
+/// station), the categories ([firstGroupSlugs] first, the others in the
+/// catalog's order), then the stations no category holds, in a grid
+/// ("Alte posturi"). Every row keeps [all]'s order. Keep the two in step:
+/// `HomeShelves.swift`.
 abstract final class TvHomeShelves {
   static const firstGroupSlugs = [
     'general',
@@ -64,6 +66,11 @@ abstract final class TvHomeShelves {
   /// How many of a station's categories the hero names.
   static const categoriesNamed = 2;
 
+  /// [all] is the phone's "Pentru tine" order
+  /// (`StationDataService.orderedStations`, made once a session by
+  /// `StationSortService`), so its row is [all] itself: the station of the
+  /// day, the five played most (without the favorites), then the rest by
+  /// listeners and reviews, the favorites among them, as on the phone.
   static List<TvShelf> build({
     required List<Station> all,
     required List<Station> favorites,
@@ -82,6 +89,12 @@ abstract final class TvHomeShelves {
         kind: TvShelfKind.favorites,
         title: 'Favorite',
         stations: favorites,
+      ),
+      TvShelf(
+        id: 'for-you',
+        kind: TvShelfKind.forYou,
+        title: StationSortLabels.labels[StationSortOption.recommended]!,
+        stations: all,
       ),
       ...categories,
       ..._gridLines(

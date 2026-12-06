@@ -436,6 +436,44 @@ void main() {
     });
   });
 
+  group('Pentru tine', () {
+    // A new install has no favorites: the first row is "Pentru tine", every
+    // station in the phone's order of that name, and the station after
+    // one pressed there is the next card of the row.
+    test('"Pentru tine" is the first row, in the phone\'s order; the next '
+        'station is the next card', (app) async {
+      final order = [
+        for (final s in app.audio.stationDataService.orderedStations.value)
+          s.slug,
+      ];
+      expect(order, isNotEmpty);
+      expect(find.text('Pentru tine'), findsOneWidget);
+
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
+          reason: 'the focus to reach the rows', presses: 3);
+      final shown = [app.focusedCardSlug];
+      for (var n = 1; n < 4; n++) {
+        await app.pressRemote(LogicalKeyboardKey.arrowRight);
+        shown.add(app.focusedCardSlug);
+      }
+      expect(shown, order.take(4).toList(), reason: app.describe());
+
+      // The fourth card's station, then "Postul următor": the fifth.
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.slug == order[3],
+          reason: 'the pressed card to play');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Postul următor',
+          reason: 'the next station button', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.slug == order[4],
+          reason: 'next to play the row\'s next card, ${order[4]}');
+    });
+  });
+
   group('Continue watching', () {
     // The entry's link, opened as the TV's home screen does: an Android
     // VIEW intent the app receives as a new intent.
