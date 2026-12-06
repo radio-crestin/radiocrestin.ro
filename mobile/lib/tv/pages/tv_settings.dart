@@ -226,8 +226,8 @@ class _Groups extends StatelessWidget {
       : 'Oprit';
 
   static String _nightFooter(TvNightModes night) => night.hasNightHours
-      ? 'Între aceste ore ecranul e mai întunecat și apar doar imagini de '
-          'noapte.'
+      ? 'Între aceste ore ecranul de repaus e mai întunecat și apar doar '
+          'imagini de noapte.'
       : 'Pornește-le ca ecranul să se întunece seara și să apară doar '
           'imagini de noapte.';
 
@@ -278,8 +278,8 @@ class _Groups extends StatelessWidget {
   void _chooseNightHours(BuildContext context) => showTvChoiceSheet<bool>(
         context,
         title: 'Orele de noapte',
-        explanation: 'Între orele alese ecranul e mai întunecat și apar doar '
-            'imagini de noapte.',
+        explanation: 'Între orele alese ecranul de repaus e mai întunecat și '
+            'apar doar imagini de noapte.',
         selected: TvNightModes.instance.hasNightHours,
         choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
         onChoose: TvNightModes.instance.setHasNightHours,

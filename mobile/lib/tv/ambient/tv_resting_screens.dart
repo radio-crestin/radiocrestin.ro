@@ -87,6 +87,7 @@ class TvRestingScreen extends StatelessWidget {
             ),
           ),
           TvBrandInCorner(opacity: appear),
+          TvNightDim(appear: appear),
         ],
       ),
     );
@@ -168,12 +169,48 @@ class TvVerseScreen extends StatelessWidget {
         ),
         // Dimmed all over already: no shade of its own.
         TvBrandInCorner(opacity: appear),
+        TvNightDim(appear: appear),
       ],
     );
   }
 }
 
 const _textShadow = [Shadow(color: Color(0x80000000), blurRadius: 12)];
+
+/// The night hours over a resting screen, as Apple TV's `nightDimmed`:
+/// black at the chosen darkness ("Întunecare") over all of it. Only the
+/// resting screens: never the screens the listener moves around in.
+/// Painted with the screen's alpha, never a layer.
+class TvNightDim extends StatelessWidget {
+  const TvNightDim({super.key, required this.appear});
+
+  final Animation<double> appear;
+
+  @override
+  Widget build(BuildContext context) {
+    final night = TvNightModes.instance;
+    return IgnorePointer(
+      child: ListenableBuilder(
+        listenable: night,
+        builder: (context, _) => TweenAnimationBuilder<double>(
+          tween: Tween(end: night.isNightTime ? night.nightDim : 0),
+          // The night hours begin and end slowly.
+          duration: const Duration(seconds: 2),
+          curve: Curves.easeInOut,
+          builder: (context, dim, _) => AnimatedBuilder(
+            animation: appear,
+            builder: (context, _) {
+              final alpha = dim * appear.value;
+              return alpha <= 0
+                  ? const SizedBox.shrink()
+                  : ColoredBox(color: Colors.black.withValues(alpha: alpha));
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The shade that keeps the words legible on any picture, painted with
 /// the screen's alpha.
