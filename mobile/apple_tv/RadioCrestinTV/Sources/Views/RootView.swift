@@ -90,7 +90,7 @@ struct RootView: View {
         .task {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
-            playback.start(appState: appState)
+            playback.start(appState: appState, songRatings: songRatings)
             gallery.rotate(every: ambient.pictureInterval)
             async let pictures: Void = gallery.refresh()
             await appState.loadStations()

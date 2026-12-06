@@ -34,6 +34,7 @@ final class PlaybackCoordinator: ObservableObject {
     let player = AudioPlayer()
 
     private weak var appState: AppState?
+    private var songRatings: SongRatings?
     private let nowPlaying = NowPlayingCenter()
     private var stationChange: AnyCancellable?
     private var stationUpdate: AnyCancellable?
@@ -42,9 +43,10 @@ final class PlaybackCoordinator: ObservableObject {
     private var connectingChange: AnyCancellable?
 
     /// Wires everything once; later calls do nothing.
-    func start(appState: AppState) {
+    func start(appState: AppState, songRatings: SongRatings) {
         guard self.appState == nil else { return }
         self.appState = appState
+        self.songRatings = songRatings
         connectMetadataSync(appState: appState, player: player)
         // Restart playback only when the *station* changes, not when its
         // metadata does: every metadata merge re-publishes the station,
@@ -94,7 +96,10 @@ final class PlaybackCoordinator: ObservableObject {
         player.onPlaylistFinished = { [weak self] in
             self?.skip(by: 1) ?? false
         }
-        nowPlaying.start(appState: appState, player: player, handler: self)
+        nowPlaying.start(
+            appState: appState, player: player,
+            songRatings: songRatings, handler: self
+        )
     }
 
     /// The Siri Remote Play/Pause press handled in the app (the home
@@ -227,10 +232,33 @@ extension PlaybackCoordinator: RemoteCommandHandling {
             // Connecting counts: pausing cancels a connection or a pending
             // retry, as the on-screen button does.
             if player.wantsToPlay { player.togglePlayPause() }
-        case .nextStation:
-            return skip(by: 1) ? .success : .noSuchContent
-        case .previousStation:
-            return skip(by: -1) ? .success : .noSuchContent
+        case .next:
+            // Among a playlist's items; after its last, the next station.
+            if station.kind == .playlist, player.playlistCount > 0,
+               !player.isOnLastPlaylistItem {
+                player.nextItem()
+            } else {
+                return skip(by: 1) ? .success : .noSuchContent
+            }
+        case .previous:
+            if station.kind == .playlist, player.playlistCount > 0,
+               !player.isOnFirstPlaylistItem {
+                player.previousItem()
+            } else {
+                return skip(by: -1) ? .success : .noSuchContent
+            }
+        case .skip(let seconds):
+            guard station.kind == .playlist else { return .commandFailed }
+            player.seek(by: seconds)
+        case .seek(let position):
+            guard station.kind == .playlist else { return .commandFailed }
+            player.seek(to: position)
+        case .rate(let rating):
+            guard let songRatings, !station.songTitle.isEmpty else {
+                return .commandFailed
+            }
+            songRatings.press(rating, for: station)
+            nowPlaying.ratingChanged(for: station)
         }
         return .success
     }

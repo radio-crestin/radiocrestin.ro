@@ -95,4 +95,30 @@ final class NowPlayingSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.title, "Eldad")
         XCTAssertFalse(snapshot.isLiveStream)
     }
+
+    func test_a_playlist_item_shows_with_its_playlist_and_length() throws {
+        let item = PlaylistItem(
+            id: 3, order: 1, type: "audio", url: "https://a/x.mp3",
+            title: "Predica de duminică", thumbnailUrl: nil, durationSeconds: 600
+        )
+        let snapshot = try XCTUnwrap(NowPlayingSnapshot(
+            station: station(stationType: "playlist"),
+            state: .playing("Eldad"), item: item, duration: 600
+        ))
+        XCTAssertEqual(snapshot.title, "Predica de duminică")
+        XCTAssertEqual(snapshot.album, "Eldad")
+        XCTAssertTrue(snapshot.isOnDemand)
+        XCTAssertEqual(snapshot.duration, 600)
+        XCTAssertFalse(snapshot.canRate)
+    }
+
+    func test_a_radio_song_can_be_rated_and_is_live() throws {
+        let snapshot = try XCTUnwrap(NowPlayingSnapshot(
+            station: station(song: "Ce mare ești", artist: "Corul"),
+            state: .playing("Eldad")
+        ))
+        XCTAssertTrue(snapshot.canRate)
+        XCTAssertFalse(snapshot.isOnDemand)
+        XCTAssertEqual(snapshot.duration, 0)
+    }
 }

@@ -9,8 +9,15 @@ enum RemoteCommand {
     case togglePlayPause
     case play
     case pause
-    case nextStation
-    case previousStation
+    /// The next item of a playlist (the next station after its last), or
+    /// the next station.
+    case next
+    case previous
+    /// Skips an on-demand item by these seconds (negative: back).
+    case skip(TimeInterval)
+    /// Moves an on-demand item to this position (the system's scrubber).
+    case seek(to: TimeInterval)
+    case rate(SongRating)
 }
 
 /// Acts on remote commands. Implemented by `PlaybackCoordinator`, which
@@ -29,6 +36,11 @@ struct NowPlayingSnapshot: Equatable {
     /// Asked of the CDN at `artworkPixels`.
     let artworkURLs: [URL]
     let isLiveStream: Bool
+    /// A playlist's item: its length, 0 until known. The system then
+    /// shows its progress and offers skipping and scrubbing.
+    let duration: TimeInterval
+    /// The song can be liked or disliked: a radio song with a title.
+    let canRate: Bool
     /// The listener wants audio: playing, or connecting to a station (a
     /// stall or a pending retry included). The system then offers Pause,
     /// which cancels the connection, as the on-screen button does; with
@@ -45,7 +57,12 @@ struct NowPlayingSnapshot: Equatable {
     /// A radio song shows as title / artist with the station as album.
     /// Without a song (TV, playlists, a station with no metadata) the
     /// station name is the title and nothing repeats it below.
-    init?(station: Station?, state: AudioPlayer.PlaybackState) {
+    init?(
+        station: Station?,
+        state: AudioPlayer.PlaybackState,
+        item: PlaylistItem? = nil,
+        duration: TimeInterval = 0
+    ) {
         guard let station else { return nil }
         switch state {
         case .idle:
@@ -56,7 +73,12 @@ struct NowPlayingSnapshot: Equatable {
             isPlaying = false
         }
         let song = station.kind == .radio ? station.songTitle : ""
-        if song.isEmpty {
+        if station.kind == .playlist, let item {
+            // The item, from its playlist.
+            title = item.title
+            artist = nil
+            album = station.title
+        } else if song.isEmpty {
             title = station.title
             artist = nil
             album = nil
@@ -70,7 +92,11 @@ struct NowPlayingSnapshot: Equatable {
         }
         // Radio and TV are live broadcasts; playlist items are on demand.
         isLiveStream = station.kind != .playlist
+        self.duration = station.kind == .playlist ? duration : 0
+        canRate = !song.isEmpty
     }
+
+    var isOnDemand: Bool { !isLiveStream }
 }
 
 /// Shows the playing station in the system's Now Playing and answers the
@@ -81,12 +107,22 @@ struct NowPlayingSnapshot: Equatable {
 /// Control Center showed nothing and the Siri Remote could not pause the
 /// app from the Home screen.
 ///
-/// Seeking, skip intervals, rate, repeat / shuffle and feedback commands
-/// are turned off: the streams are live radio.
+/// A playlist's on-demand item shows its progress and takes skips of 10 s
+/// and the scrubber; next and previous move among its items. A radio
+/// song takes the like and the dislike. Rate, repeat and shuffle stay
+/// off.
 @MainActor
 final class NowPlayingCenter {
     private weak var handler: RemoteCommandHandling?
+    private weak var player: AudioPlayer?
     private var subscription: AnyCancellable?
+    private var positionWatch: AnyCancellable?
+    /// The likes and dislikes, for the system's feedback commands.
+    private var songRatings: SongRatings?
+
+    /// Where the system thinks an on-demand item is: what was last
+    /// published, from which it counts on by itself at the playback rate.
+    private var publishedPosition: (seconds: TimeInterval, at: Date)?
 
     /// The snapshot on screen; artwork that finishes loading is attached
     /// only if it still belongs to it.
@@ -102,6 +138,15 @@ final class NowPlayingCenter {
     /// Kept here while the request stands: the loader's memory may let
     /// the picture go, and the info for a pause would then lose it.
     private var artwork: MPMediaItemArtwork?
+
+    private var onDemandCommands: [MPRemoteCommand] {
+        let center = MPRemoteCommandCenter.shared()
+        return [
+            center.skipForwardCommand,
+            center.skipBackwardCommand,
+            center.changePlaybackPositionCommand,
+        ]
+    }
 
     private var playbackCommands: [MPRemoteCommand] {
         let center = MPRemoteCommandCenter.shared()
@@ -120,16 +165,35 @@ final class NowPlayingCenter {
     func start(
         appState: AppState,
         player: AudioPlayer,
+        songRatings: SongRatings,
         handler: RemoteCommandHandling
     ) {
         guard subscription == nil else { return }
         self.handler = handler
+        self.player = player
+        self.songRatings = songRatings
         registerCommands()
-        subscription = appState.$currentStation
-            .combineLatest(player.$state)
-            .map { NowPlayingSnapshot(station: $0, state: $1) }
-            .removeDuplicates()
-            .sink { [weak self] snapshot in self?.show(snapshot) }
+        subscription = Publishers.CombineLatest4(
+            appState.$currentStation,
+            player.$state,
+            player.$currentPlaylistItem,
+            player.$vodDuration.removeDuplicates()
+        )
+        .map { NowPlayingSnapshot(station: $0, state: $1, item: $2, duration: $3) }
+        .removeDuplicates()
+        .sink { [weak self] snapshot in self?.show(snapshot) }
+        // A seek, from the screen or the system, moves the position away
+        // from where the system counts it: it is told again.
+        positionWatch = player.$vodPosition
+            .sink { [weak self] position in self?.positionMoved(to: position) }
+    }
+
+    /// The like and dislike marks follow the song's rating.
+    func ratingChanged(for station: Station?) {
+        let center = MPRemoteCommandCenter.shared()
+        let rating = station.flatMap { songRatings?.rating(of: $0) }
+        center.likeCommand.isActive = rating == .liked
+        center.dislikeCommand.isActive = rating == .disliked
     }
 
     // MARK: - Now Playing info
@@ -139,6 +203,12 @@ final class NowPlayingCenter {
         for command in playbackCommands {
             command.isEnabled = snapshot != nil
         }
+        for command in onDemandCommands {
+            command.isEnabled = snapshot?.isOnDemand == true
+        }
+        let center = MPRemoteCommandCenter.shared()
+        center.likeCommand.isEnabled = snapshot?.canRate == true
+        center.dislikeCommand.isEnabled = snapshot?.canRate == true
         loadArtwork(from: snapshot?.artworkURLs ?? [])
         MPNowPlayingInfoCenter.default().nowPlayingInfo =
             snapshot.map(info(for:))
@@ -159,7 +229,29 @@ final class NowPlayingCenter {
         if let artwork {
             info[MPMediaItemPropertyArtwork] = artwork
         }
+        if snapshot.isOnDemand, let player {
+            let position = player.vodPosition
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
+            if snapshot.duration > 0 {
+                info[MPMediaItemPropertyPlaybackDuration] = snapshot.duration
+            }
+            publishedPosition = (position, Date())
+        } else {
+            publishedPosition = nil
+        }
         return info
+    }
+
+    /// Tells the system the position again when it is more than 1.5 s
+    /// from where the system counts it (a seek, a stall).
+    private func positionMoved(to position: TimeInterval) {
+        guard let shown, shown.isOnDemand, let published = publishedPosition
+        else { return }
+        let rate = shown.isPlaying ? 1.0 : 0.0
+        let expected = published.seconds
+            + Date().timeIntervalSince(published.at) * rate
+        guard abs(position - expected) > 1.5 else { return }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info(for: shown)
     }
 
     /// Follows the artwork candidates of the snapshot being shown.
@@ -200,6 +292,9 @@ final class NowPlayingCenter {
 
     // MARK: - Remote commands
 
+    /// The skip of an on-demand item, as the on-screen buttons skip.
+    private static let skipInterval: TimeInterval = 10
+
     private func registerCommands() {
         let center = MPRemoteCommandCenter.shared()
         let routes: [(MPRemoteCommand, RemoteCommand)] = [
@@ -209,8 +304,12 @@ final class NowPlayingCenter {
             // Stopping live radio is pausing it: pause already drops the
             // stream, and play tunes in again at the live edge.
             (center.stopCommand, .pause),
-            (center.nextTrackCommand, .nextStation),
-            (center.previousTrackCommand, .previousStation),
+            (center.nextTrackCommand, .next),
+            (center.previousTrackCommand, .previous),
+            (center.skipForwardCommand, .skip(Self.skipInterval)),
+            (center.skipBackwardCommand, .skip(-Self.skipInterval)),
+            (center.likeCommand, .rate(.liked)),
+            (center.dislikeCommand, .rate(.disliked)),
         ]
         for (command, action) in routes {
             Self.addTarget(to: command) { [weak self] in
@@ -218,18 +317,27 @@ final class NowPlayingCenter {
             }
             command.isEnabled = false
         }
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
+        center.likeCommand.localizedTitle = "Apreciază"
+        center.dislikeCommand.localizedTitle = "Nu îmi place"
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent
+            else { return .commandFailed }
+            let seconds = event.positionTime
+            return MainActor.assumeIsolated {
+                self?.handler?.handle(.seek(to: seconds))
+                    ?? .noActionableNowPlayingItem
+            }
+        }
+        center.changePlaybackPositionCommand.isEnabled = false
         let unsupported: [MPRemoteCommand] = [
             center.seekForwardCommand,
             center.seekBackwardCommand,
-            center.skipForwardCommand,
-            center.skipBackwardCommand,
-            center.changePlaybackPositionCommand,
             center.changePlaybackRateCommand,
             center.changeRepeatModeCommand,
             center.changeShuffleModeCommand,
             center.ratingCommand,
-            center.likeCommand,
-            center.dislikeCommand,
             center.bookmarkCommand,
         ]
         for command in unsupported {

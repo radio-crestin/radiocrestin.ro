@@ -701,6 +701,16 @@ final class AudioPlayer: ObservableObject {
         startItem(at: (playlistIndex + 1) % playlistItems.count)
     }
 
+    /// Whether the playing item is the playlist's last: next then leaves
+    /// for the next station (see `PlaybackCoordinator`).
+    var isOnLastPlaylistItem: Bool {
+        playbackMode == .playlist && playlistIndex == playlistItems.count - 1
+    }
+
+    var isOnFirstPlaylistItem: Bool {
+        playbackMode == .playlist && playlistIndex == 0
+    }
+
     /// Go to the previous playlist item (wraps to the last).
     func previousItem() {
         guard playbackMode == .playlist, !playlistItems.isEmpty else { return }
@@ -736,10 +746,16 @@ final class AudioPlayer: ObservableObject {
     /// Seek the current VOD item by `seconds` (negative = backward),
     /// clamped to the item bounds. No-op for live streams.
     func seek(by seconds: Double) {
-        guard playbackMode == .playlist, let item = player.currentItem else { return }
         let current = player.currentTime().seconds
         guard current.isFinite else { return }
-        var target = max(0, current + seconds)
+        seek(to: current + seconds)
+    }
+
+    /// Seek the current VOD item to `seconds` from its start (the system's
+    /// scrubber), clamped to the item. No-op for live streams.
+    func seek(to seconds: Double) {
+        guard playbackMode == .playlist, let item = player.currentItem else { return }
+        var target = max(0, seconds)
         let duration = item.duration.seconds
         if duration.isFinite, duration > 0 {
             target = min(target, max(0, duration - 0.5))
