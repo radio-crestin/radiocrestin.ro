@@ -24,7 +24,7 @@ final class AmbientSettings: ObservableObject {
         didSet { defaults.set(verseBackground.rawValue, forKey: Keys.verseBackground) }
     }
 
-    static let verseChoices: [TimeInterval] = [0, 180, 300, 600, 900]
+    static let verseChoices: [TimeInterval] = [0, 30, 60, 180, 300, 600, 900]
 
     static let screensaverChoices: [TimeInterval] = [0, 30, 60, 120, 300, 600, 900]
     static let pictureChoices: [TimeInterval] = [30, 60, 120, 300]
@@ -38,7 +38,7 @@ final class AmbientSettings: ObservableObject {
         pictureInterval = defaults.object(forKey: Keys.pictureInterval)
             as? TimeInterval ?? 60
         verseDelay = defaults.object(forKey: Keys.verseDelay)
-            as? TimeInterval ?? 300
+            as? TimeInterval ?? 60
         verseBackground = defaults.string(forKey: Keys.verseBackground)
             .flatMap(VerseBackground.init(rawValue:)) ?? .dayAndNight
     }
@@ -47,7 +47,7 @@ final class AmbientSettings: ObservableObject {
     func resetToDefaults() {
         screensaverDelay = 300
         pictureInterval = 60
-        verseDelay = 300
+        verseDelay = 60
         verseBackground = .dayAndNight
     }
 
@@ -94,7 +94,7 @@ enum VerseBackground: String, CaseIterable, Identifiable {
 /// ratings and history stay.
 enum SettingsDefaults {
     /// Raise it when a default changes, so every TV takes the new ones.
-    static let version = 2
+    static let version = 3
     static let keys = [
         "tv.seekMode", "tv.subtitleLanguage",
         "tv.playerIdleDelay", "tv.screensaverDelay", "tv.backgroundPictureInterval",
