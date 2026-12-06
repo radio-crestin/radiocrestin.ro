@@ -73,7 +73,7 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   bool _notificationsEnabled = true;
-  bool _autoStartStation = true;
+  bool _autoStartStation = false;
   ThemeMode _themeMode = ThemeManager.themeMode.value;
   SeekMode _seekMode = SeekModeManager.seekMode.value;
   bool _unstableConnection = SeekModeManager.isUnstableConnection;
@@ -210,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void _readStoredPreferences() {
     final prefs = getIt<SharedPreferences>();
     _notificationsEnabled = prefs.getBool('_notificationsEnabled') ?? true;
-    _autoStartStation = prefs.getBool('_autoStartStation') ?? true;
+    _autoStartStation = prefs.getBool('_autoStartStation') ?? false;
     _developerMode = prefs.getBool('developer_mode_enabled') ?? false;
   }
 

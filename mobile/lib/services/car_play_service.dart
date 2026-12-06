@@ -245,7 +245,7 @@ class CarPlayService {
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      final autoStart = prefs.getBool('_autoStartStation') ?? true;
+      final autoStart = prefs.getBool('_autoStartStation') ?? false;
       if (!autoStart) {
         _log("Autoplay disabled in settings, skipping car autoplay");
         _logCarAutoplaySkipped('auto_start_off');

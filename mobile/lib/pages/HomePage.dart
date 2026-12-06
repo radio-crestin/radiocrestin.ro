@@ -1595,7 +1595,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       final prefs = getIt<SharedPreferences>();
-      final autoStart = prefs.getBool('_autoStartStation') ?? true;
+      final autoStart = prefs.getBool('_autoStartStation') ?? false;
       var station = await _audioHandler.getLastPlayedStation();
       if (station == null) return;
 
@@ -1634,7 +1634,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_audioHandler.isCarConnected) return;
 
     final prefs = getIt<SharedPreferences>();
-    final autoStart = prefs.getBool('_autoStartStation') ?? true;
+    final autoStart = prefs.getBool('_autoStartStation') ?? false;
     if (!autoStart) return;
 
     final station = _audioHandler.currentStation.valueOrNull

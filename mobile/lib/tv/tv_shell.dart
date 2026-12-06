@@ -327,7 +327,7 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       _autoPlayDone = true;
       if (station == null) return;
       final prefs = GetIt.instance<SharedPreferences>();
-      if (prefs.getBool('_autoStartStation') ?? true) {
+      if (prefs.getBool('_autoStartStation') ?? false) {
         await _audioHandler.playStation(station);
       } else {
         await _audioHandler.selectStation(station);
