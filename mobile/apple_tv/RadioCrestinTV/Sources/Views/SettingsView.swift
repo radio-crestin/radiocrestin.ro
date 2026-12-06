@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State private var openLink: LegalLink?
     @State private var showContact = false
     @State private var openChoice: Setting?
+    @State private var openSection: Section?
     @State private var confirmsReset = false
     /// The page opens on its first row, as Apple TV's Settings does.
     @FocusState private var firstRowFocused: Bool
@@ -40,6 +41,12 @@ struct SettingsView: View {
         let url: URL
         /// The terms and the privacy policy show as text on the TV.
         var readsOnTV = false
+    }
+
+    /// A group of settings in a modal of its own, opened from its row.
+    private enum Section: String, Identifiable {
+        case night, screensaver, verse, legal
+        var id: String { rawValue }
     }
 
     /// A setting whose choices open on their own.
@@ -66,41 +73,19 @@ struct SettingsView: View {
                                  value: seekMode.label) { openChoice = .seekMode }
                             .focused($firstRowFocused)
                     }
-                    group("Mod de noapte", footer: nightFooter) {
-                        valueRow("Orele de noapte", icon: "moon.stars",
-                                 value: nightHoursLabel) { openChoice = .nightHours }
-                        if nightModes.hasNightHours {
-                            valueRow("Începe la", icon: "sunset",
-                                     value: DelayLabel.hour(nightModes.nightStart)) { openChoice = .nightStart }
-                            valueRow("Se termină la", icon: "sunrise",
-                                     value: DelayLabel.hour(nightModes.nightEnd)) { openChoice = .nightEnd }
-                            valueRow("Întunecare", icon: "circle.lefthalf.filled",
-                                     value: Self.dimLabel(nightModes.nightDim)) { openChoice = .nightDim }
-                        }
+                    group("Afișare") {
+                        valueRow("Mod de noapte", icon: "moon.stars",
+                                 value: nightHoursLabel) { openSection = .night }
+                        valueRow("Ecran de repaus", icon: "sparkles.tv",
+                                 value: DelayLabel.text(ambient.screensaverDelay)) { openSection = .screensaver }
+                        valueRow("Versetul zilei", icon: "book",
+                                 value: DelayLabel.text(ambient.verseDelay)) { openSection = .verse }
                     }
-                    group("Ecran de repaus") {
-                        valueRow("Pornește după", icon: "sparkles.tv",
-                                 value: DelayLabel.text(ambient.screensaverDelay)) { openChoice = .screensaver }
-                        valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
-                                 value: DelayLabel.text(ambient.pictureInterval)) { openChoice = .pictures }
-                    }
-                    group("Versetul zilei") {
-                        valueRow("Arată versetul", icon: "book",
-                                 value: DelayLabel.text(ambient.verseDelay)) { openChoice = .verseDelay }
-                        valueRow("Fundal", icon: "photo",
-                                 value: ambient.verseBackground.label) { openChoice = .verseBackground }
-                    }
-                    group("Contact") {
+                    group("Ajutor") {
                         valueRow("Scrie-ne pe WhatsApp", icon: "message.fill",
                                  value: "Cod QR", action: openContact)
-                    }
-                    group("Legal") {
-                        valueRow("Termeni și condiții", icon: "doc.text",
-                                 value: "", action: openTerms)
-                        valueRow("Politica de confidențialitate", icon: "lock.shield",
-                                 value: "", action: openPrivacy)
-                        valueRow("Site web", icon: "globe",
-                                 value: "radiocrestin.ro", action: openWebsite)
+                        valueRow("Legal", icon: "doc.text",
+                                 value: "") { openSection = .legal }
                     }
                     group("Despre aplicație") {
                         valueRow("Versiune", icon: "info.circle",
@@ -130,26 +115,30 @@ struct SettingsView: View {
         } message: {
             Text("Setările de redare, de repaus, ale versetului și de noapte. Favoritele rămân.")
         }
-        .sheet(item: $openChoice) { setting in
+        // The page's own choice (playback); a section's open over it.
+        .sheet(item: choice(inSection: false)) { setting in
             choiceSheet(for: setting)
                 .onPlayPauseCommand { playback.togglePlayback() }
         }
-        // Modal, like Now Playing. An overlay left the rows in the focus
-        // hierarchy: a swipe took focus behind the sheet, Menu could then
-        // close the page with the sheet still open, and closing it sent
-        // focus to the first row. A cover takes them out while it is up
-        // and gives focus back to the row that opened it. The sheets dim
-        // the page themselves, so the cover stays see-through.
-        .fullScreenCover(item: $openLink) { link in
-            Group {
-                if link.readsOnTV {
-                    LegalTextSheet(title: link.title, url: link.url, onClose: { openLink = nil })
-                } else {
-                    ShareSheet(heading: link.title, url: link.url, onDismiss: { openLink = nil })
+        .sheet(item: $openSection) { section in
+            sectionSheet(section)
+                .onPlayPauseCommand { playback.togglePlayback() }
+                // Opened from the section, over it: it stays underneath.
+                .sheet(item: choice(inSection: true)) { setting in
+                    choiceSheet(for: setting)
+                        .onPlayPauseCommand { playback.togglePlayback() }
                 }
-            }
-            .presentationBackground(.clear)
-            .onPlayPauseCommand { playback.togglePlayback() }
+                .fullScreenCover(item: $openLink) { link in
+                    Group {
+                        if link.readsOnTV {
+                            LegalTextSheet(title: link.title, url: link.url, onClose: { openLink = nil })
+                        } else {
+                            ShareSheet(heading: link.title, url: link.url, onDismiss: { openLink = nil })
+                        }
+                    }
+                    .presentationBackground(.clear)
+                    .onPlayPauseCommand { playback.togglePlayback() }
+                }
         }
         .fullScreenCover(isPresented: $showContact) {
             ContactSheet(onDismiss: { showContact = false })
@@ -194,6 +183,64 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.textPrimary)
         }
         .frame(width: 560)
+    }
+
+    /// The open choice, presented by the page or by the open section:
+    /// one presentation each, so that a choice stacks over its section.
+    private func choice(inSection: Bool) -> Binding<Setting?> {
+        Binding(
+            get: { (openSection != nil) == inSection ? openChoice : nil },
+            set: { openChoice = $0 }
+        )
+    }
+
+    /// A section's settings in a modal: its rows, a note, and "Gata".
+    @ViewBuilder
+    private func sectionSheet(_ section: Section) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            switch section {
+            case .night:
+                group("Mod de noapte", footer: nightFooter) {
+                    valueRow("Orele de noapte", icon: "moon.stars",
+                             value: nightHoursLabel) { openChoice = .nightHours }
+                    if nightModes.hasNightHours {
+                        valueRow("Începe la", icon: "sunset",
+                                 value: DelayLabel.hour(nightModes.nightStart)) { openChoice = .nightStart }
+                        valueRow("Se termină la", icon: "sunrise",
+                                 value: DelayLabel.hour(nightModes.nightEnd)) { openChoice = .nightEnd }
+                        valueRow("Întunecare", icon: "circle.lefthalf.filled",
+                                 value: Self.dimLabel(nightModes.nightDim)) { openChoice = .nightDim }
+                    }
+                }
+            case .screensaver:
+                group("Ecran de repaus") {
+                    valueRow("Pornește după", icon: "sparkles.tv",
+                             value: DelayLabel.text(ambient.screensaverDelay)) { openChoice = .screensaver }
+                    valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
+                             value: DelayLabel.text(ambient.pictureInterval)) { openChoice = .pictures }
+                }
+            case .verse:
+                group("Versetul zilei") {
+                    valueRow("Arată versetul", icon: "book",
+                             value: DelayLabel.text(ambient.verseDelay)) { openChoice = .verseDelay }
+                    valueRow("Fundal", icon: "photo",
+                             value: ambient.verseBackground.label) { openChoice = .verseBackground }
+                }
+            case .legal:
+                group("Legal") {
+                    valueRow("Termeni și condiții", icon: "doc.text",
+                             value: "", action: openTerms)
+                    valueRow("Politica de confidențialitate", icon: "lock.shield",
+                             value: "", action: openPrivacy)
+                    valueRow("Site web", icon: "globe",
+                             value: "radiocrestin.ro", action: openWebsite)
+                }
+            }
+            DoneButton(fillsWidth: true) { openSection = nil }
+                .padding(.top, Theme.Spacing.md)
+        }
+        .frame(width: 900)
+        .padding(Theme.Spacing.xxl)
     }
 
     /// A group of rows under its title, with a note under them.

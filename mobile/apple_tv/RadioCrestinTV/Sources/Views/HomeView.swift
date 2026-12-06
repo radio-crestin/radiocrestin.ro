@@ -13,7 +13,7 @@ enum HomeLayout {
     // second row's title starts below the screen.
     static let heroHeight: CGFloat = 730
     /// From the top of the screen to the brand mark's line.
-    static let topBarTop: CGFloat = 44
+    static let topBarTop: CGFloat = 70
     /// From the top of the screen to the player's artwork: the top fifth
     /// of the screen and more stays clear, so what is behind (a video)
     /// shows.
