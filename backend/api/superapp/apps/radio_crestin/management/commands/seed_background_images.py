@@ -1,6 +1,7 @@
 """Loads the TV apps' starting background pictures (seed_background_images.json).
 
-Fifty calm landscapes from Unsplash (Unsplash License), with their photographers. Safe to
+Seventy calm landscapes from Unsplash (Unsplash License), with their photographers: 32 for
+the night (stars, moon, aurora, dusk), the others for the day. Safe to
 run again: a picture already there keeps its row and its Enabled choice; only its text is
 brought up to date.
 """
@@ -26,6 +27,7 @@ class Command(BaseCommand):
                     'description': entry['description'],
                     'photographer': entry['photographer'],
                     'source_url': entry['source_url'],
+                    'time_of_day': entry['time_of_day'],
                 },
             )
             created += was_created

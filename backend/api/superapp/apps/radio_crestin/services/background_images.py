@@ -15,7 +15,7 @@ def sized_url(image_url: str, width: int) -> str:
 
 
 def payload() -> dict:
-    """Every enabled picture, in admin order; the apps shuffle them themselves."""
+    """Every enabled picture, in admin order; the apps shuffle them and pick day or night themselves."""
     images = BackgroundImage.objects.filter(enabled=True).order_by('id')
     return {
         'images': [
@@ -25,6 +25,7 @@ def payload() -> dict:
                 'description': image.description,
                 'photographer': image.photographer,
                 'source_url': image.source_url,
+                'time_of_day': image.time_of_day,
             }
             for image in images
         ],

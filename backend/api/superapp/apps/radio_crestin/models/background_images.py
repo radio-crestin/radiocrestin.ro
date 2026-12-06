@@ -2,11 +2,17 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 
+class TimeOfDay(models.TextChoices):
+    DAY = 'day', _('Day')
+    NIGHT = 'night', _('Night')
+    ANY = 'any', _('Day and night')
+
+
 class BackgroundImage(models.Model):
     """A picture the TV apps show full screen behind the player and in their screensaver.
 
     The apps load the enabled ones from /api/v1/background-images/, shuffle them and fade
-    from one to the next.
+    from one to the next: the night ones while it is dark outside, the day ones otherwise.
     """
 
     image_url = models.URLField(
@@ -18,6 +24,10 @@ class BackgroundImage(models.Model):
     source_url = models.URLField(
         _("Source page"), max_length=500, blank=True, default='',
         help_text=_("The picture's page (e.g. on Unsplash), for its credit."),
+    )
+    time_of_day = models.CharField(
+        _("Shown"), max_length=8, choices=TimeOfDay.choices, default=TimeOfDay.ANY,
+        help_text=_("Night pictures (stars, dusk, aurora) show while it is dark outside, day ones otherwise."),
     )
     enabled = models.BooleanField(_("Enabled"), default=True, db_index=True)
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)

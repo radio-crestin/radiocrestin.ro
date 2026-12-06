@@ -34,6 +34,7 @@ class BackgroundImagesApiTests(TestCase):
         self.assertEqual(images[0]['url'], 'https://images.unsplash.com/photo-1')
         self.assertEqual(images[0]['photographer'], 'Ana')
         self.assertEqual(images[0]['source_url'], 'https://unsplash.com/photos/a')
+        self.assertEqual(images[0]['time_of_day'], 'any')
 
     def test_is_cached_for_a_day_by_everyone(self):
         response = self.get()
@@ -41,16 +42,18 @@ class BackgroundImagesApiTests(TestCase):
         self.assertIn('max-age=86400', response['Cache-Control'])
         self.assertEqual(response['Access-Control-Allow-Origin'], '*')
 
-    def test_seed_loads_fifty_pictures_and_keeps_a_disabled_one_disabled(self):
+    def test_seed_loads_seventy_pictures_and_keeps_a_disabled_one_disabled(self):
         call_command('seed_background_images', stdout=open('/dev/null', 'w'))
-        self.assertEqual(BackgroundImage.objects.count(), 50)
+        self.assertEqual(BackgroundImage.objects.count(), 70)
+        self.assertTrue(BackgroundImage.objects.filter(time_of_day='night').exists())
+        self.assertTrue(BackgroundImage.objects.filter(time_of_day='day').exists())
         first = BackgroundImage.objects.order_by('id').first()
         first.enabled = False
         first.save()
 
         call_command('seed_background_images', stdout=open('/dev/null', 'w'))
 
-        self.assertEqual(BackgroundImage.objects.count(), 50)
+        self.assertEqual(BackgroundImage.objects.count(), 70)
         first.refresh_from_db()
         self.assertFalse(first.enabled)
 
