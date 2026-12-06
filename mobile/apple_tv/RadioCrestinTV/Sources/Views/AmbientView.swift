@@ -173,7 +173,8 @@ private struct AmbientNowPlaying: View {
         }
     }
 
-    /// The station's name alone, on its picture's lower edge.
+    /// The station's name alone, in the middle of its picture's height:
+    /// on the lower edge, a single line looked dropped.
     private var stationAlone: some View {
         HStack(spacing: Theme.Spacing.md) {
             Text(station.title)
@@ -183,6 +184,7 @@ private struct AmbientNowPlaying: View {
                 .minimumScaleFactor(0.6)
             playbackSign(height: 30)
         }
+        .frame(height: Self.side)
     }
 
     /// "În pauză" while paused; nothing moves while it plays. Laid out all
