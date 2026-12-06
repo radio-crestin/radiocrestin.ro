@@ -16,6 +16,7 @@ import 'package:radio_crestin/components/StationsList.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/theme.dart';
 import 'package:radio_crestin/widgets/announcement_banner.dart';
 import 'package:radio_crestin/widgets/announcement_card.dart';
@@ -2075,6 +2076,29 @@ void main() {
       }
       expect(videos, isNotEmpty,
           reason: "the player holds the playlist's videos");
+    });
+
+    // A stop leaves the playlist only chosen, as a launch restores the
+    // last station: play went down the radio path, to the playlist's
+    // placeholder stream, and never loaded an item.
+    test('play on a stopped playlist starts its items', (app) async {
+      final playlist = GetIt.instance<PlaylistController>();
+      await app.tapStation(Stations.youtubePlaylist);
+      await app.waitFor(() => playlist.currentItem.valueOrNull != null,
+          reason: 'the playlist to start');
+      await app.audio.stop();
+      expect(playlist.currentItem.valueOrNull, isNull,
+          reason: 'a stop leaves the playlist');
+
+      // The play of the mini player, the lock screen or the car: the full
+      // player, open for the clip, covers the mini player here.
+      app.pressPlayOutsideApp();
+      await app.waitFor(
+          () =>
+              playlist.isActive &&
+              playlist.isYoutubeContent.value &&
+              playlist.currentItem.valueOrNull != null,
+          reason: "play to start the playlist's first item");
     });
   });
 
