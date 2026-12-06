@@ -40,7 +40,6 @@ struct NowPlayingView: View {
     /// The YouTube clip the QR code opens on the phone: the one focused
     /// last, else the first.
     @State private var phoneClip: PlaylistItem?
-    @State private var focusedAction: String?
 
     /// Focus scope used to mark the play/pause button as the preferred
     /// default focus target on entry. The user wants pause/resume to be
@@ -193,6 +192,7 @@ struct NowPlayingView: View {
                 HStack(alignment: .center) {
                     backButton
                     Spacer()
+                    cornerActions
                 }
                 .focusSection()
                 Spacer()
@@ -404,43 +404,42 @@ struct NowPlayingView: View {
         if direction == .left { backButtonFocused = true }
     }
 
-    /// Up from a button: the favorite on the station's line, which can
-    /// stand too far to the right for the focus engine to find.
+    /// Up from a button: the back button, which stands too far to the
+    /// left for the focus engine to find. Right from the last one: the
+    /// favorite and share in the opposite corner.
     private func controlMoved(_ direction: MoveCommandDirection) {
-        if direction == .up { controlFocus = .favorite }
+        if direction == .up { backButtonFocused = true }
     }
 
-    /// The favorite after `line`, which is laid out again here, hidden, to
-    /// give its width: the line itself fades from song to song.
-    private func favoriteAfter<Line: View>(
-        @ViewBuilder _ line: () -> Line
-    ) -> some View {
-        HStack(spacing: Theme.Spacing.md) {
-            line()
-                .fixedSize(horizontal: true, vertical: false)
-                .hidden()
-                .accessibilityHidden(true)
+    private func lastControlMoved(_ direction: MoveCommandDirection) {
+        controlMoved(direction)
+        if direction == .right { controlFocus = .favorite }
+    }
+
+    /// The favorite and sharing, in the top-right corner, opposite the
+    /// back button: reached by going right past the last button.
+    private var cornerActions: some View {
+        HStack(spacing: CircleControl.gap) {
             CircleControl(
                 icon: isFavorite ? "heart.fill" : "heart",
                 tint: isFavorite ? Theme.primary : Theme.textPrimary,
                 isSelected: isFavorite,
                 label: isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
-                size: Self.favoriteSide,
+                size: Self.smallSide,
                 onFocusChange: controlFocusChanged,
                 action: onToggleFavorite
             )
             .focused($controlFocus, equals: .favorite)
-            .onMoveCommand { direction in
-                // Up: the back button in the corner; down: to playback.
-                if direction == .up { backButtonFocused = true }
-                if direction == .down { controlFocus = .play }
-            }
-            // Centred on the line, over and under which it reaches.
-            .frame(height: 26)
+            .onMoveCommand(perform: cornerMoved)
+            shareButton
+                .onMoveCommand(perform: cornerMoved)
         }
     }
 
-    private static let favoriteSide: CGFloat = 52
+    /// Down from the corner: back to playback.
+    private func cornerMoved(_ direction: MoveCommandDirection) {
+        if direction == .down { controlFocus = .play }
+    }
 
     /// Square artwork slot shared by both branches of `artwork`, so a
     /// playlist item's cover and a station logo occupy the same space.
@@ -563,11 +562,6 @@ struct NowPlayingView: View {
             .compositingGroup()
             // The app's content-change fade.
             .animation(.easeInOut(duration: 0.25), value: shownSong)
-            // Laid over, not in, the line that fades from song to song: a
-            // button remade at each song lost the focus.
-            .overlay(alignment: .topLeading) {
-                favoriteAfter { stationLineItems(namesStation: hasSong) }
-            }
 
             // Under the room, which only the longest songs fill.
             controls
@@ -617,7 +611,6 @@ struct NowPlayingView: View {
     private var playlistMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             HStack(spacing: Theme.Spacing.md) {
-                PlayingBars(isPlaying: player.isPlaying, height: 20)
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
                     .tracking(2)
@@ -630,7 +623,6 @@ struct NowPlayingView: View {
                         .padding(.vertical, 4)
                         .background(Theme.primary, in: Capsule())
                 }
-                favoriteAfter { EmptyView() }
             }
 
             Text(player.currentPlaylistItem?.title ?? station.title)
@@ -675,7 +667,7 @@ struct NowPlayingView: View {
 
     private var playlistControls: some View {
         HStack(alignment: .center, spacing: CircleControl.gap) {
-            labeled("Înapoi 10s") {
+            controlSlot {
                 CircleControl(
                     icon: "gobackward.10",
                     label: "Înapoi 10s",
@@ -686,7 +678,7 @@ struct NowPlayingView: View {
                     controlMoved(direction)
                 }
             }
-            labeled(playPauseLabel, width: Self.playSide) {
+            controlSlot(width: Self.playSide) {
                 CircleControl(
                     icon: "play.fill",
                     isPrimary: true,
@@ -708,13 +700,13 @@ struct NowPlayingView: View {
                 .focused($controlFocus, equals: .play)
                 .onMoveCommand(perform: controlMoved)
             }
-            labeled("Înainte 10s") {
+            controlSlot {
                 CircleControl(
                     icon: "goforward.10",
                     label: "Înainte 10s",
                     onFocusChange: controlFocusChanged
                 ) { player.seek(by: 10) }
-                .onMoveCommand(perform: controlMoved)
+                .onMoveCommand(perform: lastControlMoved)
             }
         }
     }
@@ -746,7 +738,6 @@ struct NowPlayingView: View {
 
     private func stationLineItems(namesStation: Bool) -> some View {
         HStack(spacing: Theme.Spacing.md) {
-            PlayingBars(isPlaying: player.isPlaying, height: 20)
             if namesStation {
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
@@ -861,9 +852,10 @@ struct NowPlayingView: View {
         let liked = rating == .liked
         let disliked = rating == .disliked
         // One line: playback, its play button the larger, then, set apart
-        // on the right, the song's like and dislike and sharing the station.
+        // on the right, the song's like and dislike. The favorite and
+        // sharing are in the top-right corner (`cornerActions`).
         return HStack(alignment: .center, spacing: CircleControl.gap) {
-            labeled("Postul anterior") {
+            controlSlot {
                 CircleControl(
                     icon: "backward.fill",
                     label: "Postul anterior",
@@ -875,7 +867,7 @@ struct NowPlayingView: View {
                     controlMoved(direction)
                 }
             }
-            labeled(playPauseLabel, width: Self.playSide) {
+            controlSlot(width: Self.playSide) {
                 CircleControl(
                     icon: "play.fill",
                     isPrimary: true,
@@ -898,7 +890,7 @@ struct NowPlayingView: View {
                 .focused($controlFocus, equals: .play)
                 .onMoveCommand(perform: controlMoved)
             }
-            labeled("Postul următor") {
+            controlSlot {
                 CircleControl(
                     icon: "forward.fill",
                     label: "Postul următor",
@@ -908,7 +900,7 @@ struct NowPlayingView: View {
                 .onMoveCommand(perform: controlMoved)
             }
             Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
-            labeled("Apreciază", width: Self.smallSide) {
+            controlSlot(width: Self.smallSide) {
                 CircleControl(
                     icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                     tint: liked ? Theme.primary : Theme.textPrimary,
@@ -921,7 +913,7 @@ struct NowPlayingView: View {
                 }
                 .onMoveCommand(perform: controlMoved)
             }
-            labeled("Nu îmi place", width: Self.smallSide) {
+            controlSlot(width: Self.smallSide) {
                 CircleControl(
                     icon: disliked
                         ? "hand.thumbsdown.fill"
@@ -934,13 +926,7 @@ struct NowPlayingView: View {
                 ) {
                     songRatings.press(.disliked, for: station)
                 }
-                .onMoveCommand(perform: controlMoved)
-            }
-            if shareURL != nil {
-                labeled("Distribuie", width: Self.smallSide) {
-                    shareButton
-                        .onMoveCommand(perform: controlMoved)
-                }
+                .onMoveCommand(perform: lastControlMoved)
             }
         }
     }
@@ -954,42 +940,16 @@ struct NowPlayingView: View {
     private static let smallSide: CGFloat = 64
 
     private static let controlSide = CircleControl.side
-    /// Between a button and the room for its name, and that room.
-    private static let labelGap: CGFloat = 12
-    private static let labelHeight: CGFloat = 24
 
-    /// Stacks a `CircleControl` over a fixed-height label slot. The
-    /// column's layout width is pinned to the button width so the
-    /// HStack stays a tight playback cluster, while `.fixedSize` lets
-    /// the label render at its full natural width — overflowing the
-    /// column into the spacing — so longer descriptors like "Elimină
-    /// din favorite" never truncate. Only one label is visible at a
-    /// time, so the visual overflow doesn't clash with neighbors.
-    @ViewBuilder
-    private func labeled<Content: View>(
-        _ label: String,
+    /// A control in its place on the playback line. No name shows under
+    /// it: the symbols say what they do, and VoiceOver reads their labels.
+    private func controlSlot<Content: View>(
         width: CGFloat = controlSide,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(spacing: Self.labelGap) {
-            content()
-            Text(label)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                // The control above carries this name for VoiceOver.
-                .accessibilityHidden(true)
-                .opacity(focusedAction == label ? 1 : 0)
-                .animation(.easeInOut(duration: 0.18), value: focusedAction)
-                .frame(height: Self.labelHeight, alignment: .top)
-        }
-        .frame(width: width)
+        content().frame(width: width)
     }
 
-    /// Shows the label of the control that took focus, and hides it once
-    /// focus leaves the row (for the back button or the share sheet)
-    /// instead of leaving the last control's label up.
     /// The controls are back from the resting screen: the focus goes to
     /// the play button, or to the item that plays when the list held it.
     private func focusAfterRest() {
@@ -1005,16 +965,6 @@ struct NowPlayingView: View {
 
     private func controlFocusChanged(_ label: String, isFocused: Bool) {
         if isFocused { focusWasInList = false }
-        if isFocused {
-            focusedAction = label
-        } else {
-            // The focus engine reports the loss and the next control's
-            // gain together, in either order: look once both are in. Only
-            // when no control took over is the label still this one.
-            DispatchQueue.main.async {
-                if focusedAction == label { focusedAction = nil }
-            }
-        }
     }
 
     private var shareURL: URL? {
