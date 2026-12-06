@@ -15,15 +15,15 @@ from ..services import AutocompleteService
 @admin.register(Songs, site=superapp_admin_site)
 class SongsAdmin(SuperAppModelAdmin):
     list_display = ['name', 'artist_link', 'thumbnail_preview', 'has_lyrics', 'created_at']
-    list_filter = ['dirty_metadata', 'has_lyrics', 'lyrics_source', 'created_at', 'updated_at',
+    list_filter = ['dirty_metadata', 'has_lyrics', 'lyrics_source', 'categories', 'created_at', 'updated_at',
                    ('artist', AutocompleteSelectFilter)]
     search_fields = ['name', 'artist__name']
-    autocomplete_fields = ['artist']
+    autocomplete_fields = ['artist', 'categories']
     readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
                        'lyrics_source', 'lyrics_checked_at']
     fieldsets = (
-        (None, {'fields': ['dirty_metadata', 'name', 'artist', 'thumbnail', 'thumbnail_preview', 'thumbnail_url',
-                           'created_at', 'updated_at']}),
+        (None, {'fields': ['dirty_metadata', 'name', 'artist', 'categories', 'thumbnail', 'thumbnail_preview',
+                           'thumbnail_url', 'created_at', 'updated_at']}),
         (_("Lyrics"), {
             'description': _("Shown in the apps from a button on the player. Synced lyrics follow the song line "
                              "by line; with only plain lyrics, listeners scroll through them."),

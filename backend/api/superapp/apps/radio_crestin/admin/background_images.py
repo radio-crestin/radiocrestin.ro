@@ -13,16 +13,25 @@ from ..services.background_images import sized_url
 class BackgroundImageAdmin(SuperAppModelAdmin):
     """The TV apps' background pictures: disable one to take it out of every TV within a day."""
 
-    list_display = ['preview', 'description', 'time_of_day', 'photographer', 'enabled', 'updated_at']
+    list_display = ['preview', 'description', 'time_of_day', 'category_names', 'photographer', 'enabled',
+                    'updated_at']
     list_display_links = ['preview', 'description']
     list_editable = ['time_of_day', 'enabled']
-    list_filter = ['enabled', 'time_of_day']
+    list_filter = ['enabled', 'time_of_day', 'categories']
     search_fields = ['description', 'photographer', 'image_url']
+    autocomplete_fields = ['categories']
     readonly_fields = ['large_preview', 'created_at', 'updated_at']
     fields = [
-        'large_preview', 'image_url', 'description', 'time_of_day', 'photographer', 'source_url', 'enabled',
-        'created_at', 'updated_at',
+        'large_preview', 'image_url', 'description', 'time_of_day', 'categories', 'photographer', 'source_url',
+        'enabled', 'created_at', 'updated_at',
     ]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('categories')
+
+    @admin.display(description=_("Categories"))
+    def category_names(self, obj):
+        return ', '.join(category.name for category in obj.categories.all()) or '-'
 
     @admin.display(description=_("Picture"))
     def preview(self, obj):

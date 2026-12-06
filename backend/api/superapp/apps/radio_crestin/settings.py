@@ -50,6 +50,12 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
                 },
                 {
+                    "title": lambda request: _("Song and Picture Categories"),
+                    "icon": "sell",
+                    "link": reverse_lazy("admin:radio_crestin_contentcategory_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_contentcategory"),
+                },
+                {
                     "title": lambda request: _("Song Thumbnail Checks"),
                     "icon": "image_search",
                     "link": reverse_lazy("admin:radio_crestin_songthumbnailchecks_changelist"),
@@ -158,6 +164,12 @@ def extend_superapp_settings(main_settings):
                     "icon": "menu_book",
                     "link": reverse_lazy("admin:radio_crestin_dailyverse_changelist"),
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_dailyverse"),
+                },
+                {
+                    "title": lambda request: _("TV Background Pictures"),
+                    "icon": "wallpaper",
+                    "link": reverse_lazy("admin:radio_crestin_backgroundimage_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_backgroundimage"),
                 },
                 {
                     "title": lambda request: _("Forms"),

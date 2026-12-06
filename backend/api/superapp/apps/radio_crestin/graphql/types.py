@@ -8,6 +8,7 @@ from django.conf import settings
 
 from .scalars import timestamptz, jsonb
 from ..utils.cdn_proxy import proxy_image_url
+from ..services import content_categories
 
 class OrderDirection(Enum):
     asc = "asc"
@@ -59,11 +60,18 @@ class ArtistType:
 
 
 # The lyrics have their own endpoint (/api/v1/songs/<id>/lyrics/); only `has_lyrics` rides along.
-@strawberry_django.type(model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_checked_at"])
+@strawberry_django.type(
+    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_checked_at", "categories"],
+)
 class SongType:
     id: int = strawberry_django.field()
     artist_id: Optional[int] = strawberry_django.field()
     artist: Optional[ArtistType] = strawberry_django.field()
+
+    # Its moods as slugs (e.g. ["craciun"]): the TV apps show pictures of the same ones more often.
+    @strawberry_django.field(prefetch_related=["categories"])
+    def categories(self) -> List[str]:
+        return content_categories.slugs(self)
 
     @strawberry.field(name="thumbnail_url")
     def proxied_thumbnail_url(self) -> Optional[str]:
@@ -472,6 +480,8 @@ class StationMetadataSongType:
     artist: Optional["StationMetadataArtistType"]
     # Whether /api/v1/songs/<id>/lyrics/ has words for it.
     has_lyrics: bool = False
+    # Its moods as slugs (e.g. ["craciun"]): the TV apps show pictures of the same ones more often.
+    categories: List[str] = strawberry.field(default_factory=list)
 
 
 @strawberry.type

@@ -190,6 +190,8 @@ type SongType {
   dirty_metadata: Boolean!
   # Nullable here: older API versions and cached payloads lack it.
   has_lyrics: Boolean
+  # Its moods' slugs ("craciun"); nullable for the same reason.
+  categories: [String!]
 }
 
 type StationGroupType {

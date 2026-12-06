@@ -15,6 +15,9 @@ struct SongEntry: Identifiable, Hashable {
     /// The API has its lyrics: a play standing as the station's song
     /// keeps the player's lyrics button.
     let hasLyrics: Bool
+    /// The song's moods (`Song.categories`): a play standing as the
+    /// station's song keeps steering the background pictures.
+    let categories: [String]
 
     init(
         title: String,
@@ -22,7 +25,8 @@ struct SongEntry: Identifiable, Hashable {
         songId: Int = 0,
         timestamp: Date,
         thumbnailUrl: String? = nil,
-        hasLyrics: Bool = false
+        hasLyrics: Bool = false,
+        categories: [String] = []
     ) {
         self.title = title
         self.artist = artist
@@ -30,6 +34,7 @@ struct SongEntry: Identifiable, Hashable {
         self.timestamp = timestamp
         self.thumbnailUrl = thumbnailUrl
         self.hasLyrics = hasLyrics
+        self.categories = categories
     }
 }
 
@@ -106,6 +111,7 @@ final class SongHistoryStore: ObservableObject {
         startedAt: Date? = nil,
         thumbnailUrl: String? = nil,
         hasLyrics: Bool = false,
+        categories: [String] = [],
         heardAt: Date? = nil,
         for stationSlug: String
     ) {
@@ -118,7 +124,8 @@ final class SongHistoryStore: ObservableObject {
                 songId: songId,
                 timestamp: startedAt ?? Date(),
                 thumbnailUrl: thumbnailUrl,
-                hasLyrics: hasLyrics
+                hasLyrics: hasLyrics,
+                categories: categories
             )
             timelines[stationSlug] = SongTimeline.inserting(
                 entry, into: timelines[stationSlug] ?? []
@@ -453,8 +460,11 @@ enum SongTimeline {
         let thumbnailUrl = older.thumbnailUrl ?? newer.thumbnailUrl
         let songId = older.songId > 0 ? older.songId : newer.songId
         let hasLyrics = older.hasLyrics || newer.hasLyrics
+        let categories = older.categories.isEmpty
+            ? newer.categories : older.categories
         guard thumbnailUrl != older.thumbnailUrl || songId != older.songId
                 || hasLyrics != older.hasLyrics
+                || categories != older.categories
         else { return older }
         return SongEntry(
             title: older.title,
@@ -462,7 +472,8 @@ enum SongTimeline {
             songId: songId,
             timestamp: older.timestamp,
             thumbnailUrl: thumbnailUrl,
-            hasLyrics: hasLyrics
+            hasLyrics: hasLyrics,
+            categories: categories
         )
     }
 }

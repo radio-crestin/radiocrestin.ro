@@ -1855,6 +1855,10 @@ class StationDataService {
       'thumbnail_url': song['thumbnail_url'],
       // The heard song keeps it, so the lyrics button follows that song.
       'has_lyrics': song['has_lyrics'] is bool ? song['has_lyrics'] : null,
+      // And its moods, which the TV's background pictures follow.
+      'categories': song['categories'] is List
+          ? (song['categories'] as List).whereType<String>().toList()
+          : null,
       'artist': hasArtist
           ? {
               '__typename': 'ArtistType',

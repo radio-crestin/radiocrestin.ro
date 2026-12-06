@@ -623,6 +623,13 @@ const documentNodeQueryGetStations = DocumentNode(
                               selectionSet: null,
                             ),
                             FieldNode(
+                              name: NameNode(value: 'categories'),
+                              alias: null,
+                              arguments: [],
+                              directives: [],
+                              selectionSet: null,
+                            ),
+                            FieldNode(
                               name: NameNode(value: 'artist'),
                               alias: null,
                               arguments: [],
@@ -2620,6 +2627,7 @@ class Query$GetStations$stations$now_playing$song {
     required this.name,
     this.thumbnail_url,
     this.has_lyrics,
+    this.categories,
     this.artist,
     this.$__typename = 'SongType',
   });
@@ -2631,6 +2639,7 @@ class Query$GetStations$stations$now_playing$song {
     final l$name = json['name'];
     final l$thumbnail_url = json['thumbnail_url'];
     final l$has_lyrics = json['has_lyrics'];
+    final l$categories = json['categories'];
     final l$artist = json['artist'];
     final l$$__typename = json['__typename'];
     return Query$GetStations$stations$now_playing$song(
@@ -2638,6 +2647,9 @@ class Query$GetStations$stations$now_playing$song {
       name: (l$name as String),
       thumbnail_url: (l$thumbnail_url as String?),
       has_lyrics: (l$has_lyrics as bool?),
+      categories: (l$categories as List<dynamic>?)
+          ?.map((e) => (e as String))
+          .toList(),
       artist: l$artist == null
           ? null
           : Query$GetStations$stations$now_playing$song$artist.fromJson(
@@ -2655,6 +2667,8 @@ class Query$GetStations$stations$now_playing$song {
 
   final bool? has_lyrics;
 
+  final List<String>? categories;
+
   final Query$GetStations$stations$now_playing$song$artist? artist;
 
   final String $__typename;
@@ -2669,6 +2683,8 @@ class Query$GetStations$stations$now_playing$song {
     _resultData['thumbnail_url'] = l$thumbnail_url;
     final l$has_lyrics = has_lyrics;
     _resultData['has_lyrics'] = l$has_lyrics;
+    final l$categories = categories;
+    _resultData['categories'] = l$categories?.map((e) => e).toList();
     final l$artist = artist;
     _resultData['artist'] = l$artist?.toJson();
     final l$$__typename = $__typename;
@@ -2682,6 +2698,7 @@ class Query$GetStations$stations$now_playing$song {
     final l$name = name;
     final l$thumbnail_url = thumbnail_url;
     final l$has_lyrics = has_lyrics;
+    final l$categories = categories;
     final l$artist = artist;
     final l$$__typename = $__typename;
     return Object.hashAll([
@@ -2689,6 +2706,7 @@ class Query$GetStations$stations$now_playing$song {
       l$name,
       l$thumbnail_url,
       l$has_lyrics,
+      l$categories == null ? null : Object.hashAll(l$categories.map((v) => v)),
       l$artist,
       l$$__typename,
     ]);
@@ -2721,6 +2739,22 @@ class Query$GetStations$stations$now_playing$song {
     final l$has_lyrics = has_lyrics;
     final lOther$has_lyrics = other.has_lyrics;
     if (l$has_lyrics != lOther$has_lyrics) {
+      return false;
+    }
+    final l$categories = categories;
+    final lOther$categories = other.categories;
+    if (l$categories != null && lOther$categories != null) {
+      if (l$categories.length != lOther$categories.length) {
+        return false;
+      }
+      for (int i = 0; i < l$categories.length; i++) {
+        final l$categories$entry = l$categories[i];
+        final lOther$categories$entry = lOther$categories[i];
+        if (l$categories$entry != lOther$categories$entry) {
+          return false;
+        }
+      }
+    } else if (l$categories != lOther$categories) {
       return false;
     }
     final l$artist = artist;
@@ -2760,6 +2794,7 @@ abstract class CopyWith$Query$GetStations$stations$now_playing$song<TRes> {
     String? name,
     String? thumbnail_url,
     bool? has_lyrics,
+    List<String>? categories,
     Query$GetStations$stations$now_playing$song$artist? artist,
     String? $__typename,
   });
@@ -2784,6 +2819,7 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing$song<TRes>
     Object? name = _undefined,
     Object? thumbnail_url = _undefined,
     Object? has_lyrics = _undefined,
+    Object? categories = _undefined,
     Object? artist = _undefined,
     Object? $__typename = _undefined,
   }) => _then(
@@ -2798,6 +2834,9 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing$song<TRes>
       has_lyrics: has_lyrics == _undefined
           ? _instance.has_lyrics
           : (has_lyrics as bool?),
+      categories: categories == _undefined
+          ? _instance.categories
+          : (categories as List<String>?),
       artist: artist == _undefined
           ? _instance.artist
           : (artist as Query$GetStations$stations$now_playing$song$artist?),
@@ -2831,6 +2870,7 @@ class _CopyWithStubImpl$Query$GetStations$stations$now_playing$song<TRes>
     String? name,
     String? thumbnail_url,
     bool? has_lyrics,
+    List<String>? categories,
     Query$GetStations$stations$now_playing$song$artist? artist,
     String? $__typename,
   }) => _res;

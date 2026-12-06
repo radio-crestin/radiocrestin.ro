@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from .content_categories import ContentCategory
+
 
 class TimeOfDay(models.TextChoices):
     DAY = 'day', _('Day')
@@ -13,6 +15,7 @@ class BackgroundImage(models.Model):
 
     The apps load the enabled ones from /api/v1/background-images/, shuffle them and fade
     from one to the next: the night ones while it is dark outside, the day ones otherwise.
+    While a song with categories plays, the pictures sharing one come up more often.
     """
 
     image_url = models.URLField(
@@ -28,6 +31,11 @@ class BackgroundImage(models.Model):
     time_of_day = models.CharField(
         _("Shown"), max_length=8, choices=TimeOfDay.choices, default=TimeOfDay.ANY,
         help_text=_("Night pictures (stars, dusk, aurora) show while it is dark outside, day ones otherwise."),
+    )
+    categories = models.ManyToManyField(
+        ContentCategory, verbose_name=_("Categories"), related_name='background_images', blank=True,
+        db_table='background_image_categories',
+        help_text=_("Moods it suits. While a song of the same category plays, the apps show it more often."),
     )
     enabled = models.BooleanField(_("Enabled"), default=True, db_index=True)
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)

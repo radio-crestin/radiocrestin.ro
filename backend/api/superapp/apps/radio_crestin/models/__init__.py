@@ -1,4 +1,5 @@
 from .artists import Artists
+from .content_categories import ContentCategory
 from .songs import Songs, LyricsSource
 from .song_thumbnail_checks import SongThumbnailChecks
 from .station_groups import StationGroups
@@ -33,6 +34,7 @@ from .contact_messages import CLOSED_STATUSES, ContactImageRole, ContactKind, Co
 
 __all__ = [
     'Artists',
+    'ContentCategory',
     'Songs',
     'LyricsSource',
     'SongThumbnailChecks',

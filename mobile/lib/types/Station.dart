@@ -84,6 +84,11 @@ class Station {
   bool get songHasLyrics =>
       rawStationData.now_playing?.song?.has_lyrics ?? false;
 
+  /// The song's moods' slugs ("craciun"), which the TV's background
+  /// pictures follow; empty when the API doesn't say.
+  List<String> get songCategories =>
+      rawStationData.now_playing?.song?.categories ?? const [];
+
   /// When the song started on the station's broadcast timeline; null when
   /// unknown.
   DateTime? get songStartedAt {
