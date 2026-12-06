@@ -117,6 +117,7 @@ class TvMainScreenState extends State<TvMainScreen>
     _listen(_data.hiddenStationSlugs.stream, (s) => _hidden = s);
     _listen(_data.stationGroups.stream, (s) => _groups = s);
     _player.addListener(_onPlayer);
+    TvActivity.instance.addListener(_onActivity);
     for (final (i, node) in _playerFocus.controls.indexed) {
       node.addListener(() {
         if (node.hasFocus) _playerFocused(control: i);
@@ -192,6 +193,8 @@ class TvMainScreenState extends State<TvMainScreen>
       s.cancel();
     }
     TvNightModes.instance.removeListener(_onNightModes);
+    TvActivity.instance.removeListener(_onActivity);
+    _tuneInRest?.cancel();
     _player.removeListener(_onPlayer);
     _player.dispose();
     _playerFocus.dispose();
@@ -258,15 +261,48 @@ class TvMainScreenState extends State<TvMainScreen>
     final fromFavorites = shelf.kind == TvShelfKind.favorites;
     void tuneIn() => _audio.playStation(station,
         fromFavorites: fromFavorites, fromGroup: shelf.groupSlug);
+    final isCurrent = _player.station?.id == station.id;
+    // A playing video's card: straight to the video.
+    if (isCurrent && _player.isVideoMode && _player.showsPause) {
+      _focusPlayButton();
+      _restNow.value++;
+      return;
+    }
     switch (TvStationPress.of(station, _playbackOf(station))) {
       case TvStationPress.tuneIn:
         tuneIn();
       case TvStationPress.resume:
         _audio.play();
       case TvStationPress.openPlayer:
-        if (_player.station?.id != station.id) tuneIn();
-        _focusPlay();
+        if (!isCurrent) tuneIn();
     }
+    // Up to play, the rows back to their rest; and a while later, with no
+    // press, the screen rests too.
+    _focusPlayButton();
+    _restAfterTuneIn();
+  }
+
+  /// After a tune-in from a card, how long without a press before the
+  /// screen rests, as on Apple TV.
+  static const _tuneInRestDelay = Duration(seconds: 8);
+  Timer? _tuneInRest;
+
+  void _restAfterTuneIn() {
+    _tuneInRest?.cancel();
+    _tuneInRest = Timer(_tuneInRestDelay, () {
+      if (!mounted || _rest != TvRest.none) return;
+      // Not over a sheet or a menu opened since.
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      _restNow.value++;
+    });
+  }
+
+  /// Any press keeps the screen awake after a tune-in.
+  void _onActivity() => _tuneInRest?.cancel();
+
+  void _focusPlayButton() {
+    _playerFocus.lastControl = TvPlayerFocus.play;
+    _playerFocus.controls[TvPlayerFocus.play].requestFocus();
   }
 
   void _hold(Station station, TvShelf shelf) {
@@ -615,12 +651,20 @@ class TvMainScreenState extends State<TvMainScreen>
     return 'Somn · până la $time';
   }
 
-  /// Back: ends a move, or brings the rows back to the player. False when
-  /// there is nothing to undo, and Back leaves the app.
+  /// Back, as on Apple TV: on the resting screen (or a video alone) it
+  /// leaves the app; it ends a move; while something plays it rests the
+  /// screen at once, the focus kept for the next press; with nothing
+  /// playing it brings the rows back to the player. False when Back
+  /// leaves the app.
   bool handleBack() {
+    if (_rest != TvRest.none) return false;
     if (TvActivity.instance.justWoke) return true;
     if (_move != null) {
       _giveUpMove();
+      return true;
+    }
+    if (_player.showsPause) {
+      _restNow.value++;
       return true;
     }
     if (_onRows) {

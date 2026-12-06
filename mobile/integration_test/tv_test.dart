@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
@@ -392,6 +393,49 @@ void main() {
     });
   });
 
+  group('Resting', () {
+    bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
+
+    Future<void> wakeWith(RadioApp app, LogicalKeyboardKey key) async {
+      await app.pressRemote(key);
+      await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
+    }
+
+    test(
+        'a tune-in from a card brings the focus to play and rests the '
+        'screen a while later; a press only wakes it', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'the press on the card brings the focus up to play');
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+
+      await app.waitFor(rests,
+          reason: 'the screen to rest about 8 s after the tune-in',
+          timeout: const Duration(seconds: 15));
+      await wakeWith(app, LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Pauză',
+          reason: 'Right only woke the screen, the focus still on pause');
+    });
+
+    test(
+        'Back while a station plays rests the screen at once; the next '
+        'press wakes it, the focus where it was', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Postul următor', reason: app.describe());
+
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(rests, reason: 'Back to rest the screen at once',
+          timeout: const Duration(seconds: 2));
+      await wakeWith(app, LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), 'Postul următor',
+          reason: 'Down only woke the screen, the focus where it was');
+      expect(app.audio.currentStation.valueOrNull?.slug, Stations.alpha.slug,
+          reason: 'resting changed nothing that plays');
+    });
+  });
+
   group('Continue watching', () {
     // The entry's link, opened as the TV's home screen does: an Android
     // VIEW intent the app receives as a new intent.
@@ -402,17 +446,23 @@ void main() {
       final opened =
           await launchUrl(link, mode: LaunchMode.externalApplication);
       expect(opened, isTrue, reason: 'the link to open the app');
+      // Between 2:05 and 2:20: for a moment after the tune-in the position
+      // can still be the radio played before (sampled every 250 ms), far
+      // past it; a resume from anywhere else never gets there.
+      const resumed = Duration(seconds: 125);
+      const notFurther = Duration(seconds: 140);
       await app.waitFor(
-        () =>
-            app.audio.currentStation.valueOrNull?.slug == station.slug &&
-            playlist().currentItem.valueOrNull?.id == station.audioItemId &&
-            app.audio.playbackState.value.playing &&
-            playlist().position.value >= const Duration(seconds: 125),
-        reason: 'the item to play from 2:05',
+        () {
+          final position = playlist().position.value;
+          return app.audio.currentStation.valueOrNull?.slug == station.slug &&
+              playlist().currentItem.valueOrNull?.id == station.audioItemId &&
+              app.audio.playbackState.value.playing &&
+              position >= resumed &&
+              position < notFurther;
+        },
+        reason: 'the item to play from 2:05, not further',
         timeout: const Duration(seconds: 30),
       );
-      expect(playlist().position.value, lessThan(const Duration(seconds: 140)),
-          reason: 'it resumed at 2:05, not further');
     });
   });
 }
