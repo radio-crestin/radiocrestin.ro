@@ -773,13 +773,13 @@ Future<void> _applyDefaultSettings() async {
 
 /// How far behind live a station tapped now is heard: local time-shifted
 /// HLS plays the seek offset plus how far its start trails the live edge
-/// (see [HlsTimeline.approximateLatency]); a Cast receiver and Android TV
-/// (live metadata) play live.
+/// (see [HlsTimeline.approximateLatency]), Android TV included; a Cast
+/// receiver plays live.
 Duration _listeningDelay() {
   final getIt = GetIt.instance;
   final casting =
       getIt.isRegistered<CastService>() && getIt<CastService>().isCasting.value;
-  if (casting || TvPlatform.isAndroidTV) return Duration.zero;
+  if (casting) return Duration.zero;
   final offset = SeekModeManager.currentOffset;
   return HlsTimeline.approximateLatency(
     offset,

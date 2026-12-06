@@ -2025,9 +2025,6 @@ class AppAudioHandler extends BaseAudioHandler {
     stationDataService.isLiveStreamActive =
         () => _loadedStreamType != null && _loadedStreamType != 'HLS';
     stationDataService.getAudibleInstant = _audibleInstant;
-    // TV shows live metadata (not the HLS-buffered song) — see
-    // [StationDataService.preferLiveMetadata].
-    stationDataService.preferLiveMetadata = TvPlatform.isAndroidTV;
     _initPlayer();
     _initUpdateCurrentStationMetadata();
     _initPlayCounting();

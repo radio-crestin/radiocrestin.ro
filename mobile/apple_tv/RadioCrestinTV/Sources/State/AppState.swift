@@ -237,6 +237,26 @@ final class AppState: ObservableObject {
     /// (`recordLiveSongs`), so a merge records only the songs that changed.
     private var recordedLiveSongs: [Int: NowPlaying] = [:]
 
+    /// Each station's newest live song, from the catalog and every live
+    /// payload. A live diff names a station only in the minute or two
+    /// after its song changed, before an HLS listener two or five minutes
+    /// behind live has reached that song; kept here, the song still shows
+    /// once the audio gets there, when no fetch at the audio's moment
+    /// brought it (`StationMetadataMerge.audibleSong`).
+    private var latestLiveSongs: [Int: NowPlaying] = [:]
+
+    /// The listening timeline: each station's song at the moment a tune-in
+    /// to it is heard, `assumedHlsLag` behind live, as of
+    /// `listeningTimestamp`. The cards of the radio stations heard over
+    /// HLS show it, so a station shows the song tapping it plays, and the
+    /// tune-in starts with that song (`tunedInPlay`). The live song ran up
+    /// to the buffer (2 or 5 minutes) ahead of the audio.
+    private var listeningSongs: [Int: NowPlaying] = [:]
+
+    /// The 10 s-rounded moment `listeningSongs` describe; 0 before the
+    /// first fetch. The next one is a diff from it.
+    private var listeningTimestamp: Int = 0
+
     /// Fixed cadence for the periodic safety-net poll.
     private static let periodicInterval: TimeInterval = 60
 
@@ -478,10 +498,13 @@ final class AppState: ObservableObject {
             async let privateRefresh: Void = refreshPrivateStations(
                 reason: reason
             )
+            async let listening: Void = syncListeningTimeline(full: true)
 
             let fresh = try await catalogResult
             let live = (try? await liveMetaResult) ?? [:]
             await privateRefresh
+            await listening
+            rememberLiveSongs(of: fresh.stations)
 
             stations = mergeMetadata(
                 into: withPrivate(fresh.stations), live: live, offset: nil
@@ -660,10 +683,12 @@ final class AppState: ObservableObject {
             async let privateRefresh: Void = refreshPrivateStations(
                 reason: .periodic
             )
+            async let listening: Void = syncListeningTimeline(full: false)
 
             let live = try await liveResult
             let offset = await offsetResult
             await privateRefresh
+            await listening
 
             lastFetchTimestamp = liveTs
             apiAnswered()
@@ -677,6 +702,30 @@ final class AppState: ObservableObject {
         } catch {
             Analytics.captureError(error, context: "periodic_sync")
         }
+    }
+
+    /// Moves the listening timeline to `assumedHlsLag` behind now: a diff
+    /// from its last moment, or the whole list when `full`, before the
+    /// first fetch, or when the moment moved back (a longer buffer was
+    /// chosen). A failed fetch keeps the rows it had.
+    private func syncListeningTimeline(full: Bool) async {
+        let timestamp = roundedTimestamp(
+            at: Date().addingTimeInterval(-assumedHlsLag)
+        )
+        let canDiff = !full && listeningTimestamp > 0
+            && listeningTimestamp <= timestamp
+        guard let fetched = try? await repository.fetchMetadata(
+            timestamp: timestamp,
+            changesFromTimestamp: canDiff ? listeningTimestamp : nil
+        ) else { return }
+        var songs = canDiff ? listeningSongs : [:]
+        for (id, metadata) in fetched {
+            songs[id] = metadata.now_playing.map {
+                NowPlaying(id: 0, timestamp: $0.timestamp, song: $0.song)
+            }
+        }
+        listeningSongs = songs
+        listeningTimestamp = timestamp
     }
 
     /// The playing station's song history, when the fetch at its tune-in
@@ -822,15 +871,17 @@ final class AppState: ObservableObject {
     }
 
     /// Merges each station with its payloads under its `SongClock`:
-    /// the playing HLS station's song follows its audio, every other
-    /// station follows the live timeline, and listeners and uptime always
-    /// come from the live payload when there is one.
+    /// the playing HLS station's song follows its audio, the other radio
+    /// stations heard over HLS the moment a tune-in to them is heard at,
+    /// the rest the live timeline; listeners and uptime always come from
+    /// the live payload when there is one.
     private func mergeMetadata(
         into source: [Station],
         live: [Int: StationMetadata],
         offset: [Int: StationMetadata]?
     ) -> [Station] {
-        source.map { station in
+        rememberLiveSongs(in: live)
+        return source.map { station in
             merged(
                 station,
                 live: live[station.id],
@@ -850,6 +901,13 @@ final class AppState: ObservableObject {
         offset: StationMetadata?,
         clock: SongClock
     ) -> Station {
+        if clock == .live, let listening = listeningSong(of: station) {
+            var copy = StationMetadataMerge.merged(
+                station, live: live, offset: nil, clock: .live
+            )
+            copy.nowPlaying = listening
+            return copy.withoutStaleSong
+        }
         var shown: NowPlaying?
         var heardPlay: NowPlaying?
         if case .audio(let heardAt, let uncertainty) = clock {
@@ -867,12 +925,79 @@ final class AppState: ObservableObject {
             live: live,
             offset: offset,
             history: heardPlay,
+            latestLive: latestLiveSongs[station.id],
             tunedInAt: tunedInPlay.flatMap {
                 $0.stationId == station.id ? $0.startedAt : nil
             },
             clock: clock
         )
         .withoutStaleSong
+    }
+
+    /// The song a tune-in to `station` would be heard in, for a radio
+    /// station heard over HLS that is not the one playing: the newer of its
+    /// listening-timeline song and its live song once that started
+    /// `assumedHlsLag` ago (the listening rows are up to a minute old).
+    /// Nil for the playing station, a direct stream, TV and playlists, and
+    /// before the listening timeline has the station: those show the live
+    /// song.
+    private func listeningSong(of station: Station) -> NowPlaying? {
+        guard station.id != currentStation?.id,
+              startsOnHls(station),
+              let listening = listeningSongs[station.id]
+        else { return nil }
+        return StationMetadataMerge.audibleSong(
+            shown: nil,
+            catalog: nil,
+            live: nil,
+            offset: NowPlayingMetadata(
+                timestamp: listening.timestamp,
+                listeners: nil,
+                song: listening.song
+            ),
+            latestLive: latestLiveSongs[station.id],
+            heardAt: Date().addingTimeInterval(-assumedHlsLag)
+        )
+        .map {
+            NowPlaying(
+                id: station.nowPlaying?.id ?? 0,
+                timestamp: $0.timestamp,
+                song: $0.song
+            )
+        }
+    }
+
+    /// Keeps the catalog's songs, which are the live ones, as the
+    /// stations' newest live songs.
+    private func rememberLiveSongs(of catalog: [Station]) {
+        for station in catalog {
+            rememberLiveSong(station.nowPlaying, for: station.id)
+        }
+    }
+
+    /// Keeps the songs of a live payload as the stations' newest live songs.
+    private func rememberLiveSongs(in live: [Int: StationMetadata]) {
+        for (id, metadata) in live {
+            guard let song = metadata.now_playing else { continue }
+            rememberLiveSong(
+                NowPlaying(id: 0, timestamp: song.timestamp, song: song.song),
+                for: id
+            )
+        }
+    }
+
+    /// `song` as the newest live song of station `id`, unless the one kept
+    /// started later: a catalog copy a cache kept can be older.
+    private func rememberLiveSong(_ song: NowPlaying?, for id: Int) {
+        guard let song else { return }
+        let start = { (play: NowPlaying?) in
+            play?.timestamp.flatMap(SongTimestamp.date(from:))
+        }
+        if let kept = start(latestLiveSongs[id]),
+           let new = start(song), kept > new {
+            return
+        }
+        latestLiveSongs[id] = song
     }
 
     /// Which timeline may set this station's song: the audio's for the
@@ -1391,7 +1516,9 @@ final class AppState: ObservableObject {
 /// Now Playing flip between them and the history read A, B, A.
 enum SongClock: Equatable {
     /// The song follows the live timeline: every station that is not
-    /// playing, and a playing direct (MP3/AAC) stream, which is live.
+    /// playing, and a playing direct (MP3/AAC) stream, which is live. A
+    /// radio station heard over HLS that is not playing then shows the
+    /// song a tune-in to it is heard in (`AppState.listeningSongs`).
     case live
     /// The playing HLS station: its song follows the audio, which is at
     /// `heardAt` on the broadcast timeline — the playhead's
@@ -1441,6 +1568,8 @@ enum StationMetadataMerge {
     ///   - history: the play the song history knows the audio to be in
     ///     (`SongHistoryStore.play(heardAt:uncertainty:for:)`); only the
     ///     `.audio` clock uses it.
+    ///   - latestLive: the station's newest live song, kept from the live
+    ///     payloads that no longer name it; only the `.audio` clock uses it.
     ///   - tunedInAt: the start of the play the listener tuned in to (see
     ///     `audibleSong`); only the `.audio` clock uses it.
     static func merged(
@@ -1449,6 +1578,7 @@ enum StationMetadataMerge {
         live: StationMetadata?,
         offset: StationMetadata?,
         history: NowPlaying? = nil,
+        latestLive: NowPlaying? = nil,
         tunedInAt: Date? = nil,
         clock: SongClock
     ) -> Station {
@@ -1464,6 +1594,7 @@ enum StationMetadataMerge {
                 live: live?.now_playing,
                 offset: offset?.now_playing,
                 history: history,
+                latestLive: latestLive,
                 tunedInAt: tunedInAt,
                 heardAt: heardAt
             )
@@ -1479,8 +1610,14 @@ enum StationMetadataMerge {
     ///
     /// Every source can know it. The audio-aligned payload was asked for
     /// the audio's own moment, so its song is heard by definition; the
-    /// live payload, the catalog, the screen and the song history count
-    /// once the audio has reached their song's start. A song the audio has
+    /// live payload, the catalog, the screen, the song history and the
+    /// newest live song kept from earlier payloads count once the audio has
+    /// reached their song's start. The kept one moves the title on when
+    /// the fetch at the moment the audio reached the song brought nothing:
+    /// a live diff names a station only for a minute or two after its
+    /// change, before a listener two or five minutes behind gets there,
+    /// and without it the title waited up to 5 minutes for the safety-net
+    /// fetch. A song the audio has
     /// not reached is not taken, whoever brought it: the title would run
     /// ahead of the audio and flip back. Ignoring live payloads altogether
     /// instead left the title a song behind whenever no aligned fetch
@@ -1509,6 +1646,7 @@ enum StationMetadataMerge {
         live: NowPlayingMetadata?,
         offset: NowPlayingMetadata?,
         history: NowPlaying? = nil,
+        latestLive: NowPlaying? = nil,
         tunedInAt: Date? = nil,
         heardAt: Date
     ) -> NowPlaying? {
@@ -1519,6 +1657,7 @@ enum StationMetadataMerge {
             catalog.map(AudibleCandidate.init),
             shown.map(AudibleCandidate.init),
             history.map(AudibleCandidate.init),
+            latestLive.map(AudibleCandidate.init),
         ].compactMap { $0 }
         var best: (candidate: AudibleCandidate, start: Date)?
         for candidate in candidates {

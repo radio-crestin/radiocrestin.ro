@@ -258,9 +258,10 @@ class StationDataService {
   Duration Function()? getListeningDelay;
 
   /// When true, show LIVE now-playing metadata for the playing station instead
-  /// of the HLS-buffered (delayed) metadata. Set on Android TV: the buffered
-  /// audio lag is acceptable on a 10-foot UI, and the live song is what users
-  /// expect to see. Mobile leaves this false (delayed/aligned metadata).
+  /// of the HLS-buffered (delayed) metadata. Every platform leaves it false:
+  /// Android TV set it and showed the live song, its picture, its like
+  /// target and "Melodii recente" two minutes ahead of the audio it played
+  /// behind live (the seek offset applies there too). Kept for tests.
   bool preferLiveMetadata = false;
 
   // ---------------------------------------------------------------------------
