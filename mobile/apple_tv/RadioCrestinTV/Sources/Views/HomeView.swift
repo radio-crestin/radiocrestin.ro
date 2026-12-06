@@ -166,7 +166,8 @@ enum HomeCommand {
     case skip(from: Station, by: Int)
     /// Opens the full-screen player: a video or TV station.
     case openPlayer(Station)
-    /// The corner's screensaver button: the resting screen at once.
+    /// The resting screen at once: the corner's screensaver button, or
+    /// Back while a station plays (see `HomeBack`).
     case restNow
     /// The lyrics opened or closed: the screensaver waits while they show.
     case lyricsShown(Bool)
@@ -199,10 +200,14 @@ struct HomeView: View {
     /// Moves focus to one card, e.g. the card Now Playing was opened from
     /// once it closes.
     let focusRequest: CardFocusRequest?
-    /// Changed when the screensaver ends with nothing playing: the card
-    /// that held focus before takes it back. Left to itself, the focus
-    /// went to the card nearest the middle of the screen.
+    /// Changed when the screensaver ends: the card or the button that held
+    /// the focus before takes it back, the page scrolled as it was. Left
+    /// to itself, the focus went to a card of the first row, wherever it
+    /// was before.
     var refocus: UUID? = nil
+    /// Changed when a card tuned a station in: the player's play button
+    /// takes the focus, and the rows go back to their resting place.
+    var playFocus: UUID? = nil
 
     /// The current station's audio, for a playlist's items on top.
     let player: AudioPlayer
@@ -258,6 +263,8 @@ struct HomeView: View {
                 nightModes: nightModes,
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
+                refocus: refocus,
+                playFocus: playFocus,
                 onLeave: { focusCard(in: first) }
             )
             .modifier(StaysBehindPage(scroll: scroll))
@@ -273,7 +280,12 @@ struct HomeView: View {
         }
         .ignoresSafeArea()
         .focusScope(focusScope)
-        .modifier(BackToTop(top: top) { backToTop(first) })
+        .modifier(BackCommand(
+            top: top,
+            player: player,
+            toTop: { backToTop(first) },
+            rest: { onCommand(.restNow) }
+        ))
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
         }
@@ -373,15 +385,13 @@ struct HomeView: View {
         cardFocus = CardFocusRequest(shelf: target.id, stationId: station.id)
     }
 
-    /// Back to the card that held focus last, once the screensaver's own
-    /// focus target has gone.
+    /// Back to the card that held focus last, while the screensaver's own
+    /// focus target still covers the screen (see `IdleOverlay`): the focus
+    /// goes straight there, and the page stays where it was. A button of
+    /// the top takes it back by itself (`HomeChrome`).
     private func focusLastCard() {
         guard focus.isOnCard, let shelf = focus.lastShelf else { return }
-        let target = appState.homeShelves.first { $0.id == shelf }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
-            focusCard(in: target)
-        }
+        focusCard(in: appState.homeShelves.first { $0.id == shelf })
     }
 
     /// Gives focus to a card of `shelf`: the one that held it last there,
@@ -485,17 +495,60 @@ struct StaysBehindPage: ViewModifier {
     }
 }
 
-/// Menu goes back to the top of the page while a row under the first one
-/// holds focus, and is the system's otherwise (it leaves the app).
+/// What Back does on the home screen (see `HomeBack`).
 ///
-/// A modifier of its own: it alone follows `HomeTop`, so crossing the
-/// first row's edge does not redraw the rows.
-private struct BackToTop: ViewModifier {
+/// A modifier of its own: it alone follows `HomeTop` and whether a station
+/// plays, so crossing the first row's edge, or playback starting and
+/// stopping, does not redraw the rows.
+private struct BackCommand: ViewModifier {
     @ObservedObject var top: HomeTop
-    let action: () -> Void
+    /// Not observed: it publishes many times a second, and Back's handler
+    /// made again between a press's start and its end let the press
+    /// through to the system, which left the app.
+    let player: AudioPlayer
+    let toTop: () -> Void
+    let rest: () -> Void
+
+    @State private var isPlaying = false
 
     func body(content: Content) -> some View {
-        content.onExitCommand(perform: top.isPastFirstRow ? action : nil)
+        content
+            .onExitCommand(perform: handler)
+            .onReceive(
+                player.$state.map(AudioPlayer.wantsToPlay(in:)).removeDuplicates()
+            ) { isPlaying = $0 }
+    }
+
+    /// Nil leaves Back to the system, which leaves the app.
+    private var handler: (() -> Void)? {
+        switch HomeBack.action(
+            isPastFirstRow: top.isPastFirstRow,
+            isPlaying: isPlaying
+        ) {
+        case .rest: rest
+        case .toTop: toTop
+        case .leave: nil
+        }
+    }
+}
+
+/// What Back does on the home screen. While a station plays, wherever the
+/// focus is, the resting screen at once: the video alone, or the radio's
+/// resting screen, as the user asked ("when pressing it two times, go
+/// directly in the video"; "keep it unitary"). Back there leaves the app,
+/// any other press brings the screen back, the focus where it was. With
+/// nothing playing, as in Apple's apps: from a row under the first one,
+/// back to the top of the page; at the top, out of the app.
+enum HomeBack: Equatable {
+    /// The resting screen (the screensaver).
+    case rest
+    case toTop
+    /// The system's: out of the app.
+    case leave
+
+    static func action(isPastFirstRow: Bool, isPlaying: Bool) -> HomeBack {
+        if isPlaying { return .rest }
+        return isPastFirstRow ? .toTop : .leave
     }
 }
 

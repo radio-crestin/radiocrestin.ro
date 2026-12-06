@@ -19,6 +19,15 @@ final class ActivityMonitor: ObservableObject {
     /// Play/Pause still plays or pauses.
     var swallowsNextInput = false
 
+    /// Set while the home screen's resting screen shows: Back there is the
+    /// system's, which leaves the app, instead of waking the screen.
+    var backLeavesRest = false
+
+    /// The press or swipe that woke the screen is still down. The screen
+    /// gives its focus back once it is up: moved while the press was down,
+    /// the focus took the press, and the button it landed on acted on it.
+    @Published private(set) var isWakingInputDown = false
+
     private static let publishInterval: TimeInterval = 0.25
 
     /// The remote was used.
@@ -32,6 +41,16 @@ final class ActivityMonitor: ObservableObject {
     func wake(at date: Date = Date()) {
         swallowsNextInput = false
         lastActivity = date
+    }
+
+    /// The waking press or swipe went down (`RemoteActivityRecognizer`).
+    func wakingInputBegan() {
+        isWakingInputDown = true
+        wake()
+    }
+
+    func wakingInputEnded() {
+        if isWakingInputDown { isWakingInputDown = false }
     }
 }
 
@@ -53,7 +72,8 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
         let isPlayPause = presses.contains { $0.type == .playPause }
-        handleInput(swallowable: !isPlayPause)
+        let isBack = presses.contains { $0.type == .menu }
+        handleInput(swallowable: !isPlayPause, isBack: isBack)
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -61,28 +81,48 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent) {
-        if state == .began { state = .ended }
+        end(as: .ended)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        if state == .began { state = .ended }
+        end(as: .ended)
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent) {
-        if state == .began { state = .cancelled }
+        end(as: .cancelled)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        if state == .began { state = .cancelled }
+        end(as: .cancelled)
     }
 
-    private func handleInput(swallowable: Bool) {
+    /// Also once an input it never took ends: nothing stays down for good.
+    override func reset() {
+        super.reset()
+        MainActor.assumeIsolated { ActivityMonitor.shared.wakingInputEnded() }
+    }
+
+    private func end(as final: UIGestureRecognizer.State) {
+        guard state == .began else { return }
+        state = final
+        MainActor.assumeIsolated { ActivityMonitor.shared.wakingInputEnded() }
+    }
+
+    private func handleInput(swallowable: Bool, isBack: Bool = false) {
         MainActor.assumeIsolated {
             let monitor = ActivityMonitor.shared
-            if monitor.swallowsNextInput {
-                monitor.wake()
+            if monitor.swallowsNextInput, isBack, monitor.backLeavesRest {
+                // The system's: out of the app, the resting screen still up.
+                state = .failed
+            } else if monitor.swallowsNextInput {
                 // Taken: the press or swipe only wakes the screen.
-                state = swallowable ? .began : .failed
+                if swallowable {
+                    monitor.wakingInputBegan()
+                    state = .began
+                } else {
+                    monitor.wake()
+                    state = .failed
+                }
             } else {
                 monitor.noteActivity()
                 state = .failed

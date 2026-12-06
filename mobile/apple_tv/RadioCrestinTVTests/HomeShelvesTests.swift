@@ -410,37 +410,142 @@ final class HomeLayoutTests: XCTestCase {
 /// What a press on a station's card does.
 final class StationPressTests: XCTestCase {
 
-    func test_a_station_plays_in_place_and_the_rows_stay() {
+    private func press(
+        showsFullScreen: Bool = false,
+        isCurrent: Bool,
+        wantsToPlay: Bool,
+        showsVideo: Bool = false
+    ) -> StationPress {
+        StationPress.action(
+            showsFullScreen: showsFullScreen, isCurrent: isCurrent,
+            wantsToPlay: wantsToPlay, showsVideo: showsVideo
+        )
+    }
+
+    func test_a_station_plays_in_place() {
         for wantsToPlay in [false, true] {
-            XCTAssertEqual(
-                StationPress.action(showsFullScreen: false, isCurrent: false, wantsToPlay: wantsToPlay),
-                .tuneIn
-            )
+            for showsVideo in [false, true] {
+                XCTAssertEqual(
+                    press(isCurrent: false, wantsToPlay: wantsToPlay, showsVideo: showsVideo),
+                    .tuneIn
+                )
+            }
         }
     }
 
-    func test_a_press_on_the_station_that_plays_lets_it_play() {
-        XCTAssertEqual(
-            StationPress.action(showsFullScreen: false, isCurrent: true, wantsToPlay: true),
-            .tuneIn
-        )
+    func test_a_press_on_the_radio_that_plays_lets_it_play() {
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: true), .tuneIn)
     }
 
     func test_a_press_on_the_paused_station_plays_it_again() {
-        XCTAssertEqual(
-            StationPress.action(showsFullScreen: false, isCurrent: true, wantsToPlay: false),
-            .resume
-        )
+        for showsVideo in [false, true] {
+            XCTAssertEqual(
+                press(isCurrent: true, wantsToPlay: false, showsVideo: showsVideo),
+                .resume
+            )
+        }
     }
 
-    /// TV and videos are watched full screen.
-    func test_a_station_to_watch_opens_the_full_screen_player() {
+    /// "Directly when pressing on a video, open it."
+    func test_a_press_on_the_video_that_plays_shows_it_alone() {
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: true, showsVideo: true), .watch)
+    }
+
+    /// YouTube clips open the full-screen player, which sends them to the
+    /// YouTube app.
+    func test_a_station_of_youtube_clips_opens_the_full_screen_player() {
         for isCurrent in [false, true] {
             XCTAssertEqual(
-                StationPress.action(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
+                press(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
                 .openPlayer
             )
         }
+    }
+}
+
+/// What Back does on the home screen.
+final class HomeBackTests: XCTestCase {
+
+    /// The same for a video, TV, a playlist and a radio: "keep it unitary".
+    func test_while_a_station_plays_back_rests_the_screen_wherever_the_focus_is() {
+        for isPastFirstRow in [false, true] {
+            XCTAssertEqual(HomeBack.action(isPastFirstRow: isPastFirstRow, isPlaying: true), .rest)
+        }
+    }
+
+    func test_with_nothing_playing_back_goes_to_the_top_of_the_page_first() {
+        XCTAssertEqual(HomeBack.action(isPastFirstRow: true, isPlaying: false), .toTop)
+    }
+
+    func test_with_nothing_playing_at_the_top_back_leaves_the_app() {
+        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, isPlaying: false), .leave)
+    }
+}
+
+/// How long the remote rests before the home screen's resting screen.
+final class RestDelayTests: XCTestCase {
+
+    func test_the_listeners_delay() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
+    }
+
+    /// "If nothing is pressed for about 8 s after that, the UI hides."
+    func test_sooner_after_a_tune_in() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 8)
+    }
+
+    func test_a_shorter_delay_stays() {
+        XCTAssertEqual(RestDelay.current(delay: 5, afterTuneIn: true), 5)
+    }
+
+    /// The screensaver turned off ("Oprit") stays off.
+    func test_never_when_turned_off() {
+        XCTAssertEqual(RestDelay.current(delay: 0, afterTuneIn: true), 0)
+    }
+}
+
+/// Which of the top's controls takes the focus back after the screensaver.
+final class HomeControlRestoreTests: XCTestCase {
+
+    private func restored(
+        _ last: HomeControl?,
+        hasButtons: Bool = true,
+        hasScrubber: Bool = false,
+        hasLyrics: Bool = false
+    ) -> HomeControl {
+        HomeControl.restored(
+            last, hasButtons: hasButtons,
+            hasScrubber: hasScrubber, hasLyrics: hasLyrics
+        )
+    }
+
+    func test_the_control_that_held_the_focus_takes_it_back() {
+        let controls: [HomeControl] = [
+            .previous, .play, .next, .like, .dislike,
+            .list, .favorite, .share, .rest, .settings,
+        ]
+        for control in controls {
+            XCTAssertEqual(restored(control), control)
+        }
+        XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
+        XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)
+    }
+
+    /// The playlist's item ended, or the next song has no lyrics.
+    func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
+        XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
+        XCTAssertEqual(restored(.lyrics, hasLyrics: false), .play)
+    }
+
+    /// The strips that only pass the focus on are never where it rests.
+    func test_the_passing_strips_give_play() {
+        XCTAssertEqual(restored(.bridge), .play)
+        XCTAssertEqual(restored(.toCorner), .play)
+        XCTAssertEqual(restored(nil), .play)
+    }
+
+    func test_without_buttons_settings_takes_it() {
+        XCTAssertEqual(restored(.play, hasButtons: false), .settings)
     }
 }
 

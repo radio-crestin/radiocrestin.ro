@@ -256,15 +256,28 @@ struct IdleOverlay<Content: View>: View {
     /// Checked when the delay is up, then every 15 s: the screensaver
     /// waits for something to play.
     var condition: () -> Bool
-    /// The press or swipe that ended it, instead of only hiding it: the
-    /// home screen's screensaver opens the player.
+    /// Told of the press or swipe that ends it, once that is up and before
+    /// it goes: the screen under it gives the focus back to where it was
+    /// (see `finishWaking`).
     var onWake: (() -> Void)?
-    /// A change shows it at once: the player's screensaver button.
+    /// A change shows it at once: the screensaver button, Back.
     var showRequest = 0
+    /// A change shows it sooner, until the next press: a station just
+    /// tuned in (see `RestDelay`).
+    var restSoonRequest = 0
+    /// Back on it is the system's, which leaves the app (the home screen's
+    /// resting screen), instead of waking the screen.
+    var backLeaves = false
     @ViewBuilder let content: () -> Content
 
     @ObservedObject private var activity = ActivityMonitor.shared
     @State private var isShowing: Bool
+    /// Woken: it goes once the waking press is up and the focus is back.
+    @State private var isWaking = false
+    /// The wake waiting for its press to be up.
+    @State private var pendingWake: UUID?
+    /// Shows sooner (`restSoonRequest`), until the next press.
+    @State private var restsSoon = false
 
     /// - Parameter startsShowing: shown at once, then faded out: the
     ///   player opened from the screensaver goes on from the same picture
@@ -274,6 +287,8 @@ struct IdleOverlay<Content: View>: View {
         isEnabled: Bool = true,
         startsShowing: Bool = false,
         showRequest: Int = 0,
+        restSoonRequest: Int = 0,
+        backLeaves: Bool = false,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
@@ -284,6 +299,8 @@ struct IdleOverlay<Content: View>: View {
         self.onWake = onWake
         self.content = content
         self.showRequest = showRequest
+        self.restSoonRequest = restSoonRequest
+        self.backLeaves = backLeaves
         _isShowing = State(initialValue: startsShowing)
     }
 
@@ -293,11 +310,15 @@ struct IdleOverlay<Content: View>: View {
         let isEnabled: Bool
     }
 
+    private var currentDelay: TimeInterval {
+        RestDelay.current(delay: delay, afterTuneIn: restsSoon)
+    }
+
     var body: some View {
         ZStack {
             if isShowing {
                 content().transition(.opacity)
-                WakeCatcher()
+                WakeCatcher(backLeaves: backLeaves)
             }
         }
         // Comes in slowly over the screen, goes at once on a press.
@@ -305,22 +326,27 @@ struct IdleOverlay<Content: View>: View {
             isShowing ? .easeInOut(duration: 1.6) : .easeOut(duration: 0.5),
             value: isShowing
         )
-        .task(id: Wait(since: activity.lastActivity, delay: delay,
+        .task(id: Wait(since: activity.lastActivity, delay: currentDelay,
                        isEnabled: isEnabled)) {
             await waitThenShow()
         }
         .onChange(of: activity.lastActivity) { _, _ in
-            guard isShowing else { return }
-            isShowing = false
-            onWake?()
+            restsSoon = false
+            guard isShowing, !isWaking else { return }
+            wake()
+        }
+        .onChange(of: activity.isWakingInputDown) { _, isDown in
+            if !isDown, let pendingWake { finishWaking(pendingWake) }
         }
         .onChange(of: isEnabled) { _, enabled in
             if !enabled { hide() }
         }
         .onChange(of: showRequest) { _, _ in
             guard isEnabled else { return }
-            activity.swallowsNextInput = true
-            isShowing = true
+            show()
+        }
+        .onChange(of: restSoonRequest) { _, _ in
+            restsSoon = true
         }
         .onAppear(perform: fadeOutIfShown)
         .onDisappear(perform: hide)
@@ -336,23 +362,88 @@ struct IdleOverlay<Content: View>: View {
     }
 
     private func waitThenShow() async {
+        let delay = currentDelay
         guard isEnabled, delay > 0 else { return }
         let left = activity.lastActivity.addingTimeInterval(delay)
             .timeIntervalSinceNow
         try? await Task.sleep(for: .seconds(max(0, left)))
         while !Task.isCancelled {
             if condition() {
-                activity.swallowsNextInput = true
-                isShowing = true
+                show()
                 return
             }
             try? await Task.sleep(for: .seconds(15))
         }
     }
 
+    private func show() {
+        activity.swallowsNextInput = true
+        if backLeaves { activity.backLeavesRest = true }
+        isWaking = false
+        isShowing = true
+    }
+
+    /// A press or swipe: without `onWake` it goes at once; with it, once
+    /// the press is up (`finishWaking`).
+    private func wake() {
+        guard onWake != nil else {
+            hide()
+            return
+        }
+        isWaking = true
+        let wake = UUID()
+        pendingWake = wake
+        guard activity.isWakingInputDown else {
+            finishWaking(wake)
+            return
+        }
+        Task { @MainActor in
+            // Should the press's end be missed, the screen still comes back.
+            try? await Task.sleep(for: .seconds(1))
+            finishWaking(wake)
+        }
+    }
+
+    /// The screen under it gives the focus back first (`onWake`), then it
+    /// goes. Gone first, it took its focus catcher (`WakeCatcher`) away
+    /// with the focus, which tvOS then gave to a card of the first row:
+    /// the page scrolled up, and a button that held the focus before lost
+    /// it. Both wait for the waking press to be up: the focus moved while
+    /// it was down took it, and the button it landed on acted on it.
+    private func finishWaking(_ wake: UUID) {
+        guard pendingWake == wake else { return }
+        pendingWake = nil
+        onWake?()
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.refocusTime)
+            hide()
+        }
+    }
+
+    /// Long enough for a focus request to go down to its card.
+    private static var refocusTime: Duration { .milliseconds(150) }
+
     private func hide() {
-        if isShowing { activity.swallowsNextInput = false }
+        if isShowing {
+            activity.swallowsNextInput = false
+            if backLeaves { activity.backLeavesRest = false }
+        }
+        isWaking = false
+        pendingWake = nil
         isShowing = false
+    }
+}
+
+/// How long the remote rests before the resting screen shows.
+enum RestDelay {
+    /// After a station is tuned in from a card: long enough to see what
+    /// plays, short enough that the video or the resting screen follows.
+    static let afterTuneIn: TimeInterval = 8
+
+    /// The listener's delay, shorter after a tune-in. None when the
+    /// listener turned the screensaver off.
+    static func current(delay: TimeInterval, afterTuneIn: Bool) -> TimeInterval {
+        afterTuneIn && delay > 0 ? min(delay, Self.afterTuneIn) : delay
     }
 }
 
@@ -370,6 +461,10 @@ private extension String {
 /// fills the screen, so no view lies beyond it to move to: every move
 /// comes to it.
 struct WakeCatcher: View {
+    /// Back is the system's: it leaves the app (the home screen's resting
+    /// screen, see `ActivityMonitor.backLeavesRest`).
+    var backLeaves = false
+
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -380,9 +475,9 @@ struct WakeCatcher: View {
             .focused($isFocused)
             .onMoveCommand { _ in ActivityMonitor.shared.wake() }
             .onTapGesture { ActivityMonitor.shared.wake() }
-            // Back only wakes the screen too: it closed the player, or
-            // left the app from the home screen, with the picture still up.
-            .onExitCommand { ActivityMonitor.shared.wake() }
+            // Back only wakes the screen too, over the player: it closed
+            // the player with the picture still up.
+            .onExitCommand(perform: backLeaves ? nil : { ActivityMonitor.shared.wake() })
             .accessibilityHidden(true)
             .task {
                 // Once it is on screen the focus engine can give it the focus.

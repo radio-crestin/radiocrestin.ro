@@ -32,8 +32,15 @@ struct RootView: View {
     @StateObject private var gallery = BackgroundGallery()
     @StateObject private var verses = DailyVerseStore()
     @StateObject private var nightModes = NightModes()
-    /// Counts the corner's screensaver presses.
+    /// Counts the asks for the resting screen at once: the corner's
+    /// screensaver button, Back while a station plays, a press on the card
+    /// of the video that plays.
     @State private var restNow = 0
+    /// Counts the tune-ins from a card: the resting screen comes soon after
+    /// (`IdleOverlay.soonDelay`).
+    @State private var restSoon = 0
+    /// Changed when a card tunes a station in: the player takes the focus.
+    @State private var playFocus: UUID?
     @State private var isLyricsShown = false
 
     @Environment(\.scenePhase) private var scenePhase
@@ -74,6 +81,7 @@ struct RootView: View {
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented && !isLyricsShown,
                 showRequest: restNow,
+                restSoonRequest: restSoon,
                 onWake: wakeFromScreensaver
             )
             NightCurtain(
@@ -150,6 +158,7 @@ struct RootView: View {
                 appState: appState,
                 focusRequest: focusRequest,
                 refocus: homeRefocus,
+                playFocus: playFocus,
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
@@ -160,7 +169,7 @@ struct RootView: View {
             // Siri Remote Play/Pause anywhere on the home screen toggles
             // the current station. Now Playing is modal, so it never
             // fires together with the handler there.
-            .onPlayPauseCommand { playback.togglePlayback() }
+            .onPlayPauseCommand { playPause { playback.togglePlayback() } }
         }
     }
 
@@ -173,11 +182,13 @@ struct RootView: View {
         case let .playPause(station):
             // The hero shows the station that plays, or after a launch
             // the one that will: its button starts that one.
-            let wasCurrent = tuneIn(station)
-            if station.showsFullScreen {
-                present(from: nil, station)
-            } else if wasCurrent {
-                playback.togglePlayback()
+            playPause {
+                let wasCurrent = tuneIn(station)
+                if station.showsFullScreen {
+                    present(from: nil, station)
+                } else if wasCurrent {
+                    playback.togglePlayback()
+                }
             }
         case let .skip(station, step):
             // A playlist's items first, then the station before or after.
@@ -199,6 +210,24 @@ struct RootView: View {
         }
     }
 
+    /// Play or pause, from the player's button or the remote's key. A
+    /// video that starts shows alone at once, as the user asked ("when i
+    /// press play, make sure the video can be seen directly"): the same
+    /// resting screen as Back's. A pause leaves the screen as it is, on
+    /// the paused video.
+    private func playPause(_ toggle: () -> Void) {
+        let wasPlaying = playback.wantsToPlay
+        toggle()
+        guard !wasPlaying else { return }
+        Task { @MainActor in
+            // The engine takes the station a moment after a tune-in.
+            try? await Task.sleep(for: .milliseconds(150))
+            if playback.wantsToPlay, playback.player.isVideoContent {
+                restNow += 1
+            }
+        }
+    }
+
     private func skipStation(from station: Station, by step: Int) {
         let next = step > 0
             ? appState.nextStation(after: station)
@@ -215,12 +244,25 @@ struct RootView: View {
         switch StationPress.action(
             showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
-            wantsToPlay: playback.wantsToPlay
+            wantsToPlay: playback.wantsToPlay,
+            showsVideo: playback.player.isVideoContent
         ) {
-        case .tuneIn: break
-        case .resume: playback.resume()
+        case .tuneIn: settleOnPlayer()
+        case .resume:
+            playback.resume()
+            settleOnPlayer()
+        case .watch: restNow += 1
         case .openPlayer: present(from: shelf, station)
         }
+    }
+
+    /// After a tune-in from a card: the player takes the focus, so the rows
+    /// go back to their resting place and what plays is easy to see; with
+    /// nothing pressed for a few seconds, the screen rests (the video
+    /// alone, or the radio's resting screen).
+    private func settleOnPlayer() {
+        playFocus = UUID()
+        restSoon += 1
     }
 
     /// A `radiocrestin://<slug>` link, from the Top Shelf: the app opens,
@@ -284,11 +326,9 @@ struct RootView: View {
         isNowPlayingPresented = true
     }
 
-    /// A press on the screensaver: the player of the station that plays,
-    /// in place, without the cover's slide. It changes nothing of the
-    /// playback, so the audio goes on.
     /// The screensaver ends: the screen comes back with the focus where it
-    /// was; the player is on it.
+    /// was, on the same button or card (see `HomeView.refocus`). The press
+    /// that woke it does nothing else, so what plays goes on.
     private func wakeFromScreensaver() {
         homeRefocus = UUID()
     }
@@ -454,6 +494,7 @@ private struct HomeScreensaver: View {
     let nightModes: NightModes
     let isEnabled: Bool
     let showRequest: Int
+    let restSoonRequest: Int
     let onWake: () -> Void
 
     var body: some View {
@@ -461,6 +502,9 @@ private struct HomeScreensaver: View {
             delay: ambient.screensaverDelay,
             isEnabled: isEnabled,
             showRequest: showRequest,
+            restSoonRequest: restSoonRequest,
+            // Back on it leaves the app.
+            backLeaves: true,
             // Also while nothing plays: the picture and the clock, in
             // place of tvOS's own screensaver (`SystemScreensaverGuard`).
             condition: { true },
