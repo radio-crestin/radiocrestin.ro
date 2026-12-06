@@ -13,7 +13,8 @@ enum RemoteCommand {
     /// the next station.
     case next
     case previous
-    /// Skips an on-demand item by these seconds (negative: back).
+    /// Skips an on-demand item by these seconds (negative: back); on a
+    /// live station, the station after (before).
     case skip(TimeInterval)
     /// Moves an on-demand item to this position (the system's scrubber).
     case seek(to: TimeInterval)
@@ -112,9 +113,10 @@ struct NowPlayingSnapshot: Equatable {
 /// app from the Home screen.
 ///
 /// A playlist's on-demand item shows its progress and takes skips of 10 s
-/// and the scrubber; next and previous move among its items. A radio
-/// song takes the like and the dislike. Rate, repeat and shuffle stay
-/// off.
+/// and the scrubber; next and previous move among its items. On a live
+/// station the skips change the station, as fast-forward and rewind do
+/// on Android TV. A radio song takes the like and the dislike. Rate,
+/// repeat and shuffle stay off.
 @MainActor
 final class NowPlayingCenter {
     private weak var handler: RemoteCommandHandling?
@@ -144,12 +146,7 @@ final class NowPlayingCenter {
     private var artwork: MPMediaItemArtwork?
 
     private var onDemandCommands: [MPRemoteCommand] {
-        let center = MPRemoteCommandCenter.shared()
-        return [
-            center.skipForwardCommand,
-            center.skipBackwardCommand,
-            center.changePlaybackPositionCommand,
-        ]
+        [MPRemoteCommandCenter.shared().changePlaybackPositionCommand]
     }
 
     private var playbackCommands: [MPRemoteCommand] {
@@ -161,6 +158,8 @@ final class NowPlayingCenter {
             center.stopCommand,
             center.nextTrackCommand,
             center.previousTrackCommand,
+            center.skipForwardCommand,
+            center.skipBackwardCommand,
         ]
     }
 

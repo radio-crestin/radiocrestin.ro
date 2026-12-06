@@ -1,0 +1,73 @@
+import Combine
+import Foundation
+import TVServices
+
+/// Keeps the Top Shelf (see `ContentProvider` in the extension) listing
+/// the favorites and the stations played lately, as the app has them.
+///
+/// The stations are republished at every metadata merge; the shelf takes
+/// only their names and logos, so it is saved, and the system asked to
+/// reload it, only when one of those or either list changes.
+@MainActor
+final class TopShelfFeed {
+    private let store: TopShelfStore
+    private let shelfChanged: () -> Void
+    private var subscription: AnyCancellable?
+
+    init(
+        store: TopShelfStore = TopShelfStore(),
+        shelfChanged: @escaping () -> Void = {
+            TVTopShelfContentProvider.topShelfContentDidChange()
+        }
+    ) {
+        self.store = store
+        self.shelfChanged = shelfChanged
+    }
+
+    /// Follows `appState` from now on; later calls do nothing.
+    func follow(_ appState: AppState) {
+        guard subscription == nil else { return }
+        subscription = Publishers.CombineLatest3(
+            appState.$favorites, appState.$recentSlugs, appState.$stations
+        )
+        // Before the first catalog nothing is known: the shelf saved
+        // last stays.
+        .filter { _, _, stations in !stations.isEmpty }
+        .map { favorites, recents, stations in
+            TopShelfStations(
+                favorites: favorites.slugs, recents: recents, among: stations
+            )
+        }
+        .removeDuplicates()
+        .sink { [weak self] stations in self?.publish(stations) }
+    }
+
+    func publish(_ stations: TopShelfStations) {
+        if store.save(stations) { shelfChanged() }
+    }
+}
+
+extension TopShelfStations {
+    /// The stations of `favorites` and `recents` (slugs, in their order)
+    /// that `stations`, the catalog, lists.
+    init(favorites: [String], recents: [String], among stations: [Station]) {
+        let bySlug = Dictionary(
+            stations.map { ($0.slug, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let shelved = { (slugs: [String]) in
+            slugs.compactMap { bySlug[$0].map(TopShelfStation.init) }
+        }
+        self.init(favorites: shelved(favorites), recents: shelved(recents))
+    }
+}
+
+extension TopShelfStation {
+    init(_ station: Station) {
+        self.init(
+            slug: station.slug,
+            title: station.title,
+            logoURL: station.thumbnailUrl.flatMap { URL(string: $0) }
+        )
+    }
+}

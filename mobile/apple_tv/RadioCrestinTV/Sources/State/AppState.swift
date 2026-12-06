@@ -1373,6 +1373,21 @@ final class AppState: ObservableObject {
         return stations.first { $0.slug == slug }
     }
 
+    /// The station of `slug`, which a link opened (`StationDeepLink`, the
+    /// Top Shelf's), with the home screen row it then plays in, as if its
+    /// card there were pressed: "Favorite" for a favorite, the Top Shelf
+    /// listing those first; else the first category row that lists it.
+    /// Nil when the catalog does not list the station.
+    func linkedStation(slug: String) -> (station: Station, shelf: StationShelf?)? {
+        guard let station = stations.first(where: { $0.slug == slug }) else {
+            return nil
+        }
+        let shelf = homeShelves.first { shelf in
+            shelf.stations.contains { $0.id == station.id }
+        }
+        return (station, shelf)
+    }
+
     /// Ranks one list again. Called at natural boundaries only:
     /// changing the sort, and the listener moving a favorite.
     func refreshOrder(of list: StationList) {
