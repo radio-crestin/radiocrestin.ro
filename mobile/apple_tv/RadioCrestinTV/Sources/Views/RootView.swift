@@ -32,7 +32,8 @@ struct RootView: View {
     @StateObject private var gallery = BackgroundGallery()
     @StateObject private var verses = DailyVerseStore()
     @StateObject private var nightModes = NightModes()
-    /// Counts the corner's screensaver presses.
+    /// Counts the asks for the resting screen at once: the corner's
+    /// screensaver button, and over a video a press on its card or Back.
     @State private var restNow = 0
     @State private var isLyricsShown = false
 
@@ -215,10 +216,14 @@ struct RootView: View {
         switch StationPress.action(
             showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
-            wantsToPlay: playback.wantsToPlay
+            wantsToPlay: playback.wantsToPlay,
+            hasVideo: wasCurrent ? playback.player.isVideoContent : station.startsWithVideo
         ) {
         case .tuneIn: break
         case .resume: playback.resume()
+        case let .watch(resumes):
+            if resumes { playback.resume() }
+            restNow += 1
         case .openPlayer: present(from: shelf, station)
         }
     }
@@ -284,11 +289,9 @@ struct RootView: View {
         isNowPlayingPresented = true
     }
 
-    /// A press on the screensaver: the player of the station that plays,
-    /// in place, without the cover's slide. It changes nothing of the
-    /// playback, so the audio goes on.
     /// The screensaver ends: the screen comes back with the focus where it
-    /// was; the player is on it.
+    /// was, on the same button or card (see `HomeView.refocus`). The press
+    /// that woke it does nothing else, so what plays goes on.
     private func wakeFromScreensaver() {
         homeRefocus = UUID()
     }

@@ -72,6 +72,17 @@ struct Station: Codable, Identifiable, Hashable {
         (playlistItems ?? []).filter(\.isPlayable)
     }
 
+    /// True when the station starts with a picture to watch: TV, or a
+    /// playlist whose first playable item is a video (the player starts
+    /// there).
+    var startsWithVideo: Bool {
+        switch kind {
+        case .tv: true
+        case .playlist: playableItems.first?.isVideo == true
+        case .radio: false
+        }
+    }
+
     /// True when this is a playlist station whose entries exist but none
     /// is playable on tvOS (YouTube-only lists, unknown types). The UI
     /// shows a friendly explanation instead of a dead player.

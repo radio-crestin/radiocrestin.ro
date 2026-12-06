@@ -48,24 +48,13 @@ struct HomeChrome: View {
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
+    /// Changed when the screensaver ends: the control here that held the
+    /// focus before takes it back (see `HomeView.refocus`).
+    var refocus: UUID? = nil
     /// Focus leaves the top downwards: a card of the first row takes it.
     let onLeave: () -> Void
 
-    private enum Control: Hashable {
-        case favorite, share, rest, settings
-        case previous, play, next, like, dislike, list
-        /// A playlist item's progress, over the buttons.
-        case scrubber
-        /// The strip between the buttons and the rows.
-        case bridge
-        /// Out of sight right of the last button: Right from there takes
-        /// the focus up to the corner.
-        case toCorner
-
-        var isInCorner: Bool {
-            [.list, .favorite, .share, .rest, .settings].contains(self)
-        }
-    }
+    private typealias Control = HomeControl
 
     @State private var isSharing = false
     @State private var showsLyrics = false
@@ -128,6 +117,22 @@ struct HomeChrome: View {
         .onChange(of: focus.hasReachedCard) { _, reached in
             if reached, hero != nil { focusPlayOnceReachable() }
         }
+        .onChange(of: refocus) { _, _ in
+            refocusLastControl(hero: hero?.station)
+        }
+    }
+
+    /// The screensaver ended over one of the controls here: it takes the
+    /// focus back, or play if it is gone (see `HomeControl.restored`).
+    /// The corner stays within reach meanwhile (`cornerReachable`).
+    private func refocusLastControl(hero station: Station?) {
+        guard !focus.isOnCard, takesFocus else { return }
+        focused = HomeControl.restored(
+            lastControl,
+            hasButtons: station != nil,
+            hasScrubber: station.map(hasScrubber) ?? false,
+            hasLyrics: station.map(LyricsButton.shows(for:)) ?? false
+        )
     }
 
     /// The page opens on the station that plays: once the launch's focus
@@ -351,6 +356,7 @@ struct HomeChrome: View {
                 size: HomeLayout.heroSmallSide
             )
             .disabled(!takesFocus)
+            .focused($focused, equals: .lyrics)
             // Right of the last button: a swipe or a click there goes up
             // to the corner (`focusMoved`).
             Color.clear
@@ -506,6 +512,42 @@ struct HomeChrome: View {
             if focused == .bridge {
                 focused = .play
             }
+        }
+    }
+}
+
+/// What takes focus at the top of the home screen (`HomeChrome`).
+enum HomeControl: Hashable {
+    case favorite, share, rest, settings
+    case previous, play, next, like, dislike, lyrics, list
+    /// A playlist item's progress, over the buttons.
+    case scrubber
+    /// The strip between the buttons and the rows.
+    case bridge
+    /// Out of sight right of the last button: Right from there takes
+    /// the focus up to the corner.
+    case toCorner
+
+    var isInCorner: Bool {
+        [.list, .favorite, .share, .rest, .settings].contains(self)
+    }
+
+    /// The control that takes the focus back once the screensaver ends:
+    /// the one that held it last, or play when that one has gone in the
+    /// meantime (the playlist item's progress, the next song's lyrics),
+    /// or Settings when the top has no buttons.
+    static func restored(
+        _ last: HomeControl?,
+        hasButtons: Bool,
+        hasScrubber: Bool,
+        hasLyrics: Bool
+    ) -> HomeControl {
+        guard hasButtons else { return .settings }
+        switch last {
+        case nil, .bridge?, .toCorner?: return .play
+        case .scrubber? where !hasScrubber: return .play
+        case .lyrics? where !hasLyrics: return .play
+        case let last?: return last
         }
     }
 }

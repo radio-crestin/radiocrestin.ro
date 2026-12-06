@@ -410,37 +410,166 @@ final class HomeLayoutTests: XCTestCase {
 /// What a press on a station's card does.
 final class StationPressTests: XCTestCase {
 
+    private func press(
+        showsFullScreen: Bool = false,
+        isCurrent: Bool,
+        wantsToPlay: Bool,
+        hasVideo: Bool = false
+    ) -> StationPress {
+        StationPress.action(
+            showsFullScreen: showsFullScreen, isCurrent: isCurrent,
+            wantsToPlay: wantsToPlay, hasVideo: hasVideo
+        )
+    }
+
     func test_a_station_plays_in_place_and_the_rows_stay() {
         for wantsToPlay in [false, true] {
-            XCTAssertEqual(
-                StationPress.action(showsFullScreen: false, isCurrent: false, wantsToPlay: wantsToPlay),
-                .tuneIn
-            )
+            XCTAssertEqual(press(isCurrent: false, wantsToPlay: wantsToPlay), .tuneIn)
         }
     }
 
     func test_a_press_on_the_station_that_plays_lets_it_play() {
-        XCTAssertEqual(
-            StationPress.action(showsFullScreen: false, isCurrent: true, wantsToPlay: true),
-            .tuneIn
-        )
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: true), .tuneIn)
     }
 
     func test_a_press_on_the_paused_station_plays_it_again() {
-        XCTAssertEqual(
-            StationPress.action(showsFullScreen: false, isCurrent: true, wantsToPlay: false),
-            .resume
-        )
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: false), .resume)
     }
 
-    /// TV and videos are watched full screen.
-    func test_a_station_to_watch_opens_the_full_screen_player() {
+    /// YouTube clips open the full-screen player, which sends them to the
+    /// YouTube app.
+    func test_a_station_of_youtube_clips_opens_the_full_screen_player() {
         for isCurrent in [false, true] {
             XCTAssertEqual(
-                StationPress.action(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
+                press(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
                 .openPlayer
             )
         }
+    }
+
+    /// TV and videos play in place and show alone at once: "directly when
+    /// pressing on a video, open it".
+    func test_a_video_that_plays_shows_alone() {
+        XCTAssertEqual(
+            press(isCurrent: true, wantsToPlay: true, hasVideo: true),
+            .watch(resumes: false)
+        )
+    }
+
+    func test_a_video_station_starts_and_shows_alone() {
+        for wantsToPlay in [false, true] {
+            XCTAssertEqual(
+                press(isCurrent: false, wantsToPlay: wantsToPlay, hasVideo: true),
+                .watch(resumes: false)
+            )
+        }
+    }
+
+    func test_a_paused_video_plays_again_and_shows_alone() {
+        XCTAssertEqual(
+            press(isCurrent: true, wantsToPlay: false, hasVideo: true),
+            .watch(resumes: true)
+        )
+    }
+}
+
+/// Which stations start with a picture to watch.
+final class StationVideoTests: XCTestCase {
+
+    private func station(type: String, items: [String] = []) -> Station {
+        Station(
+            id: 1, slug: "s", title: "S", order: 0, thumbnailUrl: nil,
+            totalListeners: nil, stationStreams: [], uptime: nil,
+            nowPlaying: nil, reviewsStats: nil, stationType: type,
+            playlistItems: items.enumerated().map { index, type in
+                PlaylistItem(
+                    id: index, order: index, type: type,
+                    url: "https://example.com/\(index)", title: "\(index)",
+                    thumbnailUrl: nil, durationSeconds: nil
+                )
+            },
+            hlsDvrStreamUrl: nil
+        )
+    }
+
+    func test_tv_starts_with_a_video() {
+        XCTAssertTrue(station(type: "tv").startsWithVideo)
+    }
+
+    func test_a_radio_does_not() {
+        XCTAssertFalse(station(type: "radio").startsWithVideo)
+    }
+
+    /// The player starts a playlist at its first playable item.
+    func test_a_playlist_starts_with_its_first_playable_item() {
+        XCTAssertTrue(station(type: "playlist", items: ["youtube", "video", "audio"]).startsWithVideo)
+        XCTAssertFalse(station(type: "playlist", items: ["audio", "video"]).startsWithVideo)
+        XCTAssertFalse(station(type: "playlist", items: ["youtube"]).startsWithVideo)
+    }
+}
+
+/// What Back does on the home screen.
+final class HomeBackTests: XCTestCase {
+
+    func test_from_down_the_page_back_goes_to_its_top() {
+        for hasVideo in [false, true] {
+            XCTAssertEqual(HomeBack.action(isPastFirstRow: true, hasVideo: hasVideo), .toTop)
+        }
+    }
+
+    func test_at_the_top_back_leaves_the_app() {
+        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, hasVideo: false), .leave)
+    }
+
+    /// "When pressing it two times, go directly in the video": twice from
+    /// down the page, once from its top.
+    func test_at_the_top_over_a_video_back_shows_the_video_alone() {
+        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, hasVideo: true), .watchVideo)
+    }
+}
+
+/// Which of the top's controls takes the focus back after the screensaver.
+final class HomeControlRestoreTests: XCTestCase {
+
+    private func restored(
+        _ last: HomeControl?,
+        hasButtons: Bool = true,
+        hasScrubber: Bool = false,
+        hasLyrics: Bool = false
+    ) -> HomeControl {
+        HomeControl.restored(
+            last, hasButtons: hasButtons,
+            hasScrubber: hasScrubber, hasLyrics: hasLyrics
+        )
+    }
+
+    func test_the_control_that_held_the_focus_takes_it_back() {
+        let controls: [HomeControl] = [
+            .previous, .play, .next, .like, .dislike,
+            .list, .favorite, .share, .rest, .settings,
+        ]
+        for control in controls {
+            XCTAssertEqual(restored(control), control)
+        }
+        XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
+        XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)
+    }
+
+    /// The playlist's item ended, or the next song has no lyrics.
+    func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
+        XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
+        XCTAssertEqual(restored(.lyrics, hasLyrics: false), .play)
+    }
+
+    /// The strips that only pass the focus on are never where it rests.
+    func test_the_passing_strips_give_play() {
+        XCTAssertEqual(restored(.bridge), .play)
+        XCTAssertEqual(restored(.toCorner), .play)
+        XCTAssertEqual(restored(nil), .play)
+    }
+
+    func test_without_buttons_settings_takes_it() {
+        XCTAssertEqual(restored(.play, hasButtons: false), .settings)
     }
 }
 

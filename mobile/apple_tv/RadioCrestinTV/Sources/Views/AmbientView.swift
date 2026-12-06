@@ -256,8 +256,8 @@ struct IdleOverlay<Content: View>: View {
     /// Checked when the delay is up, then every 15 s: the screensaver
     /// waits for something to play.
     var condition: () -> Bool
-    /// The press or swipe that ended it, instead of only hiding it: the
-    /// home screen's screensaver opens the player.
+    /// Told of the press or swipe that ends it, before it goes: the
+    /// screen under it gives the focus back to where it was (see `wake`).
     var onWake: (() -> Void)?
     /// A change shows it at once: the player's screensaver button.
     var showRequest = 0
@@ -311,8 +311,7 @@ struct IdleOverlay<Content: View>: View {
         }
         .onChange(of: activity.lastActivity) { _, _ in
             guard isShowing else { return }
-            isShowing = false
-            onWake?()
+            wake()
         }
         .onChange(of: isEnabled) { _, enabled in
             if !enabled { hide() }
@@ -349,6 +348,26 @@ struct IdleOverlay<Content: View>: View {
             try? await Task.sleep(for: .seconds(15))
         }
     }
+
+    /// The press that ends it: the screen under it gives the focus back
+    /// first (`onWake`), then it goes. Gone first, it took its focus
+    /// catcher (`WakeCatcher`) away with the focus, which tvOS then gave
+    /// to a card of the first row: the page scrolled up, and a button that
+    /// held the focus before lost it.
+    private func wake() {
+        guard let onWake else {
+            isShowing = false
+            return
+        }
+        onWake()
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.refocusTime)
+            isShowing = false
+        }
+    }
+
+    /// Long enough for a focus request to go down to its card.
+    private static var refocusTime: Duration { .milliseconds(150) }
 
     private func hide() {
         if isShowing { activity.swallowsNextInput = false }
