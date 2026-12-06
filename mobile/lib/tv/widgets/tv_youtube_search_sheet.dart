@@ -21,9 +21,8 @@ Future<void> showTvYoutubeSearch(
     // A short rise instead of the default fade: a full-screen fade costs a
     // low-end TV's GPU every frame. The barrier still darkens smoothly.
     transitionBuilder: (context, animation, _, child) => SlideTransition(
-      position: Tween(begin: const Offset(0, 0.04), end: Offset.zero)
-          .animate(CurvedAnimation(
-              parent: animation, curve: Curves.fastOutSlowIn)),
+      position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(
+          CurvedAnimation(parent: animation, curve: Curves.fastOutSlowIn)),
       child: child,
     ),
     pageBuilder: (context, _, __) =>
@@ -67,7 +66,8 @@ class _TvYoutubeSearchSheetState extends State<TvYoutubeSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final url = TvYoutubeLink.search(title: widget.title, artist: widget.artist);
+    final url =
+        TvYoutubeLink.search(title: widget.title, artist: widget.artist);
     return Material(
       type: MaterialType.transparency,
       child: Center(
@@ -134,7 +134,15 @@ class _SongDetails extends StatelessWidget {
             ),
           ],
           const SizedBox(height: TvSpacing.lg),
-          _OpenButton(onOpen: onOpen),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _OpenButton(onOpen: onOpen),
+              const SizedBox(width: TvSpacing.md),
+              // Back closes it too; the button says so.
+              _CloseButton(onClose: () => Navigator.of(context).pop()),
+            ],
+          ),
           const SizedBox(height: TvSpacing.md),
           _StatusLine(status: status),
         ],
@@ -198,6 +206,49 @@ class _OpenButton extends StatelessWidget {
             SizedBox(width: 10),
             Text(
               'Deschide în YouTube',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Închide", a bordered capsule beside the pink one, as Apple TV's.
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return DpadFocusable(
+      onSelect: onClose,
+      builder: FocusEffects.scaleWithBorder(
+        scale: 1.06,
+        borderColor: Colors.white,
+        borderWidth: 3,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0x26FFFFFF),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: const Color(0x4DFFFFFF)),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.close_rounded, size: 22, color: Colors.white),
+            SizedBox(width: 10),
+            Text(
+              'Închide',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
