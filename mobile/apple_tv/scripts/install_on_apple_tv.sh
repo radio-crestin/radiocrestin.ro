@@ -23,7 +23,8 @@ import json, sys
 devices = json.load(open(sys.argv[1]))["result"]["devices"]
 for d in devices:
     hw = d.get("hardwareProperties", {})
-    if hw.get("platform") == "tvOS" and hw.get("reality") == "physical" \
+    # A real TV may leave "reality" out: anything but a simulator.
+    if hw.get("platform") == "tvOS" and hw.get("reality") != "simulated" \
             and d.get("connectionProperties", {}).get("pairingState") == "paired":
         print(hw["udid"])
         break
@@ -43,7 +44,8 @@ xcodebuild -project RadioCrestinTV.xcodeproj -scheme RadioCrestinTV \
   -configuration Release -destination "platform=tvOS,id=$DEVICE" \
   -derivedDataPath "$BUILD_DIR" \
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-  CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" \
+  DEVELOPMENT_TEAM=2KNY2RZVGC CODE_SIGN_STYLE=Automatic \
+  CODE_SIGN_IDENTITY="Apple Development" \
   PROVISIONING_PROFILE_SPECIFIER="" \
   build | grep -E "error:|warning: .*sign|BUILD (SUCCEEDED|FAILED)" || true
 
