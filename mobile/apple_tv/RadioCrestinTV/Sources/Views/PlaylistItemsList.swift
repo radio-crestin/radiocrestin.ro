@@ -177,7 +177,7 @@ private struct PlaylistItemRow: View {
             RoundedRectangle(cornerRadius: Self.cornerRadius)
                 .stroke(Color.white.opacity(0.85), lineWidth: isFocused ? 3 : 0)
         )
-        .scaleEffect(isFocused ? 1.02 : 1)
+        .scaleEffect(isFocused ? 1.035 : 1)
         .shadow(
             color: .black.opacity(isFocused ? 0.5 : 0),
             radius: 14, x: 0, y: 6
