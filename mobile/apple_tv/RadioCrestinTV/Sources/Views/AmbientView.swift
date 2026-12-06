@@ -158,7 +158,8 @@ private struct AmbientNowPlaying: View {
             Text(title)
                 .font(.system(size: 44, weight: .heavy))
                 .foregroundStyle(.white)
-                .lineLimit(2)
+                // One line: the block keeps its height from song to song.
+                .lineLimit(1)
             if !artist.isEmpty {
                 Text(artist)
                     .font(.system(size: 28))

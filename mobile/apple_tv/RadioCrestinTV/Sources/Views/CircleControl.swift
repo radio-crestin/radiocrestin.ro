@@ -28,6 +28,9 @@ struct CircleControl: View {
     /// Its diameter: `side`, larger for a main play button, smaller for
     /// secondary ones.
     var size: CGFloat = CircleControl.side
+    /// A spinner in place of the symbol: the play button while the audio
+    /// connects.
+    var isLoading: Bool = false
     var onFocusChange: ((_ label: String, _ isFocused: Bool) -> Void)? = nil
     let action: () -> Void
 
@@ -41,10 +44,17 @@ struct CircleControl: View {
     var body: some View {
         styled(
             Button(action: action) {
-                Image(systemName: systemPause ? "pause.fill" : icon)
-                    .font(.system(size: size * 0.375, weight: .bold))
-                    .foregroundStyle(symbolColor)
-                    .frame(width: size * 0.65, height: size * 0.65)
+                ZStack {
+                    Image(systemName: systemPause ? "pause.fill" : icon)
+                        .font(.system(size: size * 0.375, weight: .bold))
+                        .foregroundStyle(symbolColor)
+                        .opacity(isLoading ? 0 : 1)
+                    ProgressView()
+                        .tint(symbolColor)
+                        .opacity(isLoading ? 1 : 0)
+                }
+                .frame(width: size * 0.65, height: size * 0.65)
+                .animation(.easeInOut(duration: 0.15), value: isLoading)
             }
         )
         .buttonBorderShape(.circle)

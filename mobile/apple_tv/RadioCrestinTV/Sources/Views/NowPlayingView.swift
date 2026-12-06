@@ -571,7 +571,7 @@ struct NowPlayingView: View {
             // Under the room, which only the longest songs fill.
             controls
 
-            // The connection's state, laid over the room between the
+            // A connection failure, laid over the room between the
             // buttons and "Melodii recente" rather than taking a line of
             // its own: the list stands that much higher.
             recentSongs
@@ -585,8 +585,7 @@ struct NowPlayingView: View {
         .frame(maxWidth: 900, alignment: .leading)
     }
 
-    /// The station line over the song title (one line, set smaller to fit)
-    /// and its artist.
+    /// The station line over the song title (one line) and its artist.
     private func stationAndSong(
         title: String,
         artist: String
@@ -599,8 +598,10 @@ struct NowPlayingView: View {
                 Text(title)
                     .font(.system(size: 56, weight: .heavy))
                     .foregroundStyle(Theme.textPrimary)
+                    // One line at one size, cut short when long: nothing
+                    // under it or beside it moves from song to song.
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .truncationMode(.tail)
                 if !artist.isEmpty {
                     Text(artist)
                         .font(.system(size: 28))
@@ -633,8 +634,9 @@ struct NowPlayingView: View {
             Text(player.currentPlaylistItem?.title ?? station.title)
                 .font(.system(size: 52, weight: .heavy))
                 .foregroundStyle(Theme.textPrimary)
-                // Two lines leave the room under the controls to the list.
-                .lineLimit(2)
+                // One line: the buttons and the list under it keep their
+                // place from item to item.
+                .lineLimit(1)
 
             playlistControls
                 .padding(.top, Theme.Spacing.sm)
@@ -690,6 +692,7 @@ struct NowPlayingView: View {
                     systemPause: player.wantsToPlay,
                     label: playPauseLabel,
                     size: Self.playSide,
+                    isLoading: player.isConnecting,
                     onFocusChange: controlFocusChanged
                 ) { player.togglePlayPause() }
                 .contextMenu {
@@ -787,22 +790,16 @@ struct NowPlayingView: View {
     private var statusLine: some View {
         HStack(spacing: 10) {
             switch player.state {
-            case .connecting:
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(Theme.textSecondary)
-                Text(player.connectingMessage)
-                    .foregroundStyle(Theme.textSecondary)
+            // Connecting shows as a spinner in the play button.
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.yellow)
                 Text(message)
                     .foregroundStyle(Color.red.opacity(0.9))
                     .lineLimit(1)
-            case .idle, .playing, .paused:
-                // Reserve the row's vertical space even when idle so
-                // transitions to .connecting / .failed don't push the
-                // recent-songs list down.
+            case .idle, .connecting, .playing, .paused:
+                // Reserve the row's vertical space so a failure doesn't
+                // push the recent-songs list down.
                 Text(" ")
                     .accessibilityHidden(true)
             }
@@ -874,6 +871,7 @@ struct NowPlayingView: View {
                     systemPause: player.wantsToPlay,
                     label: playPauseLabel,
                     size: Self.playSide,
+                    isLoading: player.isConnecting,
                     onFocusChange: controlFocusChanged
                 ) {
                     player.togglePlayPause()
