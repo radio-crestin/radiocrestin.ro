@@ -139,12 +139,14 @@ private struct AmbientNowPlaying: View {
 
     private var songAndStation: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The sign after the name: the bars and the paused badge
+            // differ in width, and before it they moved the name.
             HStack(spacing: Theme.Spacing.sm) {
-                playbackSign(height: 20)
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.85))
+                playbackSign(height: 20)
             }
             Text(title)
                 .font(.system(size: 44, weight: .heavy))
@@ -162,12 +164,12 @@ private struct AmbientNowPlaying: View {
     /// The station's name alone, centred on its picture.
     private var stationAlone: some View {
         HStack(spacing: Theme.Spacing.md) {
-            playbackSign(height: 30)
             Text(station.title)
                 .font(.system(size: 56, weight: .heavy))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+            playbackSign(height: 30)
         }
     }
 
@@ -276,6 +278,7 @@ struct IdleOverlay<Content: View>: View {
         ZStack {
             if isShowing {
                 content().transition(.opacity)
+                WakeCatcher()
             }
         }
         .animation(.easeInOut(duration: 0.8), value: isShowing)
@@ -329,5 +332,31 @@ private extension String {
     /// "sâmbătă, 6 decembrie" → "Sâmbătă, 6 decembrie".
     var capitalizedFirst: String {
         prefix(1).uppercased() + dropFirst()
+    }
+}
+
+/// Holds the focus while the screen rests, so that a swipe on the remote
+/// (or in the iPhone's remote) lands on it and only wakes the screen. The
+/// window's recognizer takes the presses (`RemoteActivityRecognizer`), but
+/// a swipe moved the focus among the views behind the picture instead. It
+/// fills the screen, so no view lies beyond it to move to: every move
+/// comes to it.
+private struct WakeCatcher: View {
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .focusable()
+            .focused($isFocused)
+            .onMoveCommand { _ in ActivityMonitor.shared.wake() }
+            .onTapGesture { ActivityMonitor.shared.wake() }
+            .accessibilityHidden(true)
+            .task {
+                // Once it is on screen the focus engine can give it the focus.
+                try? await Task.sleep(for: .milliseconds(50))
+                isFocused = true
+            }
     }
 }

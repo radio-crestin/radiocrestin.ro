@@ -26,6 +26,7 @@
 		2FB7A1D837F576BF2EDB34C3 /* StationGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16407D74F6455550C957725F /* StationGroup.swift */; };
 		310B8F64C84C4D2F5E1A1826 /* SongHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269B67C8908EFAF83BE1CE01 /* SongHistory.swift */; };
 		33C13BB0774DB1507F930A7B /* BackgroundGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE9F403BDF2F8227B49145B /* BackgroundGallery.swift */; };
+		36E14FEE5A16C5FD5AFBBC9C /* BackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8192FA0F7D1921D9E2A4E595 /* BackButton.swift */; };
 		383FE3F7B1D8E7829B21C92D /* HomeShelves.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB5CC991B4DCE703B60E937 /* HomeShelves.swift */; };
 		3879B8C7D1CAD5216ED5262D /* StationOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED66D32816507315E7ADE993 /* StationOrderTests.swift */; };
 		3AA0D444003F67F3EA3903C9 /* SolarClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 285FE865EC46EDDBAB99DD57 /* SolarClock.swift */; };
@@ -182,6 +183,7 @@
 		7397F56295F5E766A046C54B /* StationSort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationSort.swift; sourceTree = "<group>"; };
 		7C18B6A9ADEFD75390A101FA /* HomeBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeBackdrop.swift; sourceTree = "<group>"; };
 		7C5AA93D58683993C10477D0 /* FavoriteMove.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteMove.swift; sourceTree = "<group>"; };
+		8192FA0F7D1921D9E2A4E595 /* BackButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackButton.swift; sourceTree = "<group>"; };
 		850054D03F1079A3F9C2E876 /* StationSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationSortTests.swift; sourceTree = "<group>"; };
 		8660D6A999A5448420F6A44F /* YouTubeLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeLinkTests.swift; sourceTree = "<group>"; };
 		897F5FA3EAF65D4BBACA9ED7 /* VideoSurfaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSurfaceView.swift; sourceTree = "<group>"; };
@@ -417,6 +419,7 @@
 			children = (
 				44B4699A5A4324AC88AE29A8 /* AmbientView.swift */,
 				220A5854410B111D98A09F51 /* ArtworkLoader.swift */,
+				8192FA0F7D1921D9E2A4E595 /* BackButton.swift */,
 				C0E8036C8F40ACEB96C3F628 /* CircleControl.swift */,
 				F49094E0764A27032E94E7B7 /* ContactSheet.swift */,
 				7C18B6A9ADEFD75390A101FA /* HomeBackdrop.swift */,
@@ -559,6 +562,7 @@
 				FC1B3C3049FA8E758439255F /* AppState.swift in Sources */,
 				7E51983FAD0C625FBC290432 /* ArtworkLoader.swift in Sources */,
 				6E3ABB672123D5A369039938 /* AudioPlayer.swift in Sources */,
+				36E14FEE5A16C5FD5AFBBC9C /* BackButton.swift in Sources */,
 				0D4CE248A0B7C9C8928C0132 /* BackgroundAudioKeeper.swift in Sources */,
 				33C13BB0774DB1507F930A7B /* BackgroundGallery.swift in Sources */,
 				3E126C2FA91C7F15A2F8AACA /* CircleControl.swift in Sources */,

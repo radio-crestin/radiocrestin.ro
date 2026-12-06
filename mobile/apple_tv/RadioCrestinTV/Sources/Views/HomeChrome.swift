@@ -118,7 +118,6 @@ struct HomeChrome: View {
                 icon: "gearshape",
                 label: "Setări",
                 isFocusable: takesFocus && reachable,
-                restsOnShadow: false,
                 onFocusChange: nameFocusChanged,
                 action: onOpenSettings
             )
@@ -167,8 +166,7 @@ struct HomeChrome: View {
                     ),
                     label: play,
                     isFocusable: takesFocus,
-                    restsOnShadow: false,
-                    onFocusChange: nameFocusChanged
+                        onFocusChange: nameFocusChanged
                 ) {
                     onCommand(.playPause(station))
                 }
@@ -186,8 +184,7 @@ struct HomeChrome: View {
                     isSelected: isFavorite,
                     label: favorite,
                     isFocusable: takesFocus,
-                    restsOnShadow: false,
-                    onFocusChange: nameFocusChanged
+                        onFocusChange: nameFocusChanged
                 ) {
                     appState.toggleFavorite(station)
                 }
@@ -221,7 +218,6 @@ struct HomeChrome: View {
             icon: symbol,
             label: name,
             isFocusable: takesFocus,
-            restsOnShadow: false,
             onFocusChange: nameFocusChanged,
             action: action
         )

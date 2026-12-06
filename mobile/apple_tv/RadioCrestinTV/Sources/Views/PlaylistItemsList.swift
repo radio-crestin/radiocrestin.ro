@@ -101,17 +101,21 @@ struct PlaylistItemsList: View {
 
     private func row(_ item: PlaylistItem, at index: Int) -> some View {
         let isCurrent = index == currentIndex
-        return PlaylistItemRow(
-            item: item,
-            position: index + 1,
-            isCurrent: isCurrent,
-            isPlaying: isPlaying,
-            isFocused: focusedItem == item.id
-        )
-        .focusable()
+        // The system's bordered button, as Apple's own lists: it lifts and
+        // lights in focus; the item that plays is tinted pink.
+        return Button { onPlay(index) } label: {
+            PlaylistItemRow(
+                item: item,
+                position: index + 1,
+                isCurrent: isCurrent,
+                isPlaying: isPlaying,
+                isFocused: focusedItem == item.id
+            )
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .tint(isCurrent ? Theme.primary : nil)
         .focused($focusedItem, equals: item.id)
-        // Select on the Siri Remote fires the tap of the focused view.
-        .onTapGesture { onPlay(index) }
         // Click and hold, as in Apple's apps.
         .contextMenu { menu(at: index) }
         .onMoveCommand(perform: switchStation)
@@ -173,7 +177,6 @@ private struct PlaylistItemRow: View {
     @Environment(\.displayScale) private var displayScale
 
     private static let thumbnailSide: CGFloat = 56
-    private static let cornerRadius: CGFloat = 14
 
     var body: some View {
         HStack(spacing: Theme.Spacing.md) {
@@ -194,27 +197,14 @@ private struct PlaylistItemRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .frame(height: PlaylistItemsList.rowHeight)
-        .background(
-            RoundedRectangle(cornerRadius: Self.cornerRadius).fill(background)
-        )
-        // In focus white and lifted, as the round buttons: no border.
-        .scaleEffect(isFocused ? 1.04 : 1)
-        .shadow(
-            color: .black.opacity(isFocused ? 0.5 : 0),
-            radius: 14, x: 0, y: 6
-        )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                   value: isFocused)
-        .animation(.easeInOut(duration: 0.25), value: isCurrent)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.contentHeight)
     }
 
-    private var background: Color {
-        if isFocused { return .white }
-        if isCurrent { return Theme.primary.opacity(0.22) }
-        return Color.white.opacity(0.06)
-    }
+    /// The row inside the platter the system draws around it, which
+    /// brings it to `PlaylistItemsList.rowHeight`.
+    private static let contentHeight: CGFloat = 60
+
 
     /// The item that plays shows moving bars (or a pause while paused) in
     /// place of its number.

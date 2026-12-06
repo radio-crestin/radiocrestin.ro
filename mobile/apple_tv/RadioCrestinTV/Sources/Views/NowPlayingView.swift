@@ -148,8 +148,9 @@ struct NowPlayingView: View {
             }
             .ignoresSafeArea()
 
-            // Main content — artwork + metadata centered.
-            HStack(alignment: .center, spacing: Theme.Spacing.xxl) {
+            // The artwork, and beside it the station, the song and the
+            // buttons, from the artwork's top edge.
+            HStack(alignment: .top, spacing: Theme.Spacing.xxl) {
                 artwork
                 metadataAndControls
             }
@@ -377,10 +378,7 @@ struct NowPlayingView: View {
     @State private var backReachable = false
 
     private var backButton: some View {
-        Button(action: onBack) {
-            PlayerBackLabel(title: "Înapoi la posturi", isFocused: backButtonFocused)
-        }
-        .buttonStyle(OwnFocusButtonStyle())
+        BackButton(title: "Înapoi la posturi", action: onBack)
         .focused($backButtonFocused)
         .disabled(!backReachable)
         .onChange(of: backButtonFocused) { _, focused in
@@ -483,7 +481,7 @@ struct NowPlayingView: View {
     }
 
     private var radioMetadataAndControls: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             // Room for the tallest song, two title lines and an artist,
             // with the song at its top: the station line and the title's
             // first line stay where they are whatever comes next, one
@@ -522,9 +520,8 @@ struct NowPlayingView: View {
             // The app's content-change fade.
             .animation(.easeInOut(duration: 0.25), value: shownSong)
 
-            // 32 pt under the room, which only the longest songs fill.
+            // Under the room, which only the longest songs fill.
             controls
-                .padding(.top, Theme.Spacing.sm)
 
             statusLine
 
@@ -1191,17 +1188,6 @@ enum SongAge {
     }
 }
 
-/// A button that is drawn only by its label, for a label that draws its
-/// own focus (the back button's pink capsule). `.plain` added tvOS's focus
-/// platter, a light rounded rectangle, around that capsule: a second,
-/// mismatched focus ring.
-private struct OwnFocusButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.85 : 1)
-    }
-}
-
 // MARK: - Connection status
 
 private extension AudioPlayer {
@@ -1689,10 +1675,7 @@ private struct VideoNowPlaying: View {
     }
 
     private var backButton: some View {
-        Button(action: onBack) {
-            PlayerBackLabel(title: "Înapoi", isFocused: focus == .back)
-        }
-        .buttonStyle(OwnFocusButtonStyle())
+        BackButton(action: onBack)
         .focused($focus, equals: .back)
         // Up from the buttons does not land on it; Left from the first
         // of them does (`goBackButton`).
@@ -1876,34 +1859,5 @@ private struct PlayerMenu: View {
                 systemImage: isFavorite ? "heart.slash" : "heart"
             )
         }
-    }
-}
-
-/// The player's back button: a dark capsule, in focus white and lifted,
-/// as the round buttons.
-private struct PlayerBackLabel: View {
-    let title: String
-    let isFocused: Bool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 26, weight: .heavy))
-            Text(title)
-                .font(.system(size: 26, weight: .semibold))
-        }
-        .foregroundStyle(isFocused ? .black : .white)
-        .padding(.horizontal, 32)
-        .padding(.vertical, 20)
-        .background(
-            Capsule().fill(isFocused ? Color.white : Color.black.opacity(0.55))
-        )
-        .scaleEffect(isFocused ? 1.1 : 1.0)
-        .shadow(
-            color: .black.opacity(isFocused ? 0.5 : 0.3),
-            radius: isFocused ? 20 : 10, x: 0, y: 8
-        )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                   value: isFocused)
     }
 }
