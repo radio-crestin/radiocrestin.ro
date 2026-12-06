@@ -169,7 +169,7 @@ struct RootView: View {
             // Siri Remote Play/Pause anywhere on the home screen toggles
             // the current station. Now Playing is modal, so it never
             // fires together with the handler there.
-            .onPlayPauseCommand { playback.togglePlayback() }
+            .onPlayPauseCommand { playPause { playback.togglePlayback() } }
         }
     }
 
@@ -182,11 +182,13 @@ struct RootView: View {
         case let .playPause(station):
             // The hero shows the station that plays, or after a launch
             // the one that will: its button starts that one.
-            let wasCurrent = tuneIn(station)
-            if station.showsFullScreen {
-                present(from: nil, station)
-            } else if wasCurrent {
-                playback.togglePlayback()
+            playPause {
+                let wasCurrent = tuneIn(station)
+                if station.showsFullScreen {
+                    present(from: nil, station)
+                } else if wasCurrent {
+                    playback.togglePlayback()
+                }
             }
         case let .skip(station, step):
             // A playlist's items first, then the station before or after.
@@ -205,6 +207,24 @@ struct RootView: View {
             restNow += 1
         case let .lyricsShown(shown):
             isLyricsShown = shown
+        }
+    }
+
+    /// Play or pause, from the player's button or the remote's key. A
+    /// video that starts shows alone at once, as the user asked ("when i
+    /// press play, make sure the video can be seen directly"): the same
+    /// resting screen as Back's. A pause leaves the screen as it is, on
+    /// the paused video.
+    private func playPause(_ toggle: () -> Void) {
+        let wasPlaying = playback.wantsToPlay
+        toggle()
+        guard !wasPlaying else { return }
+        Task { @MainActor in
+            // The engine takes the station a moment after a tune-in.
+            try? await Task.sleep(for: .milliseconds(150))
+            if playback.wantsToPlay, playback.player.isVideoContent {
+                restNow += 1
+            }
         }
     }
 
