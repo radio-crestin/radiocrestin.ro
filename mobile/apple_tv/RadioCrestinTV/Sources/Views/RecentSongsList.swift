@@ -112,3 +112,92 @@ private struct RecentSongRow: View {
         .accessibilityHidden(true)
     }
 }
+
+/// A recent song on YouTube, as a playlist's YouTube clips are shown: on
+/// the left the song and a button that opens its search in the YouTube
+/// app, on the right a code that opens it on the phone. Back closes it.
+struct YouTubeSearchSheet: View {
+    let song: SongEntry
+    let onDismiss: () -> Void
+
+    @State private var status: YouTubeOpenStatus?
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.88).ignoresSafeArea()
+            HStack(alignment: .center, spacing: 96) {
+                details
+                if let url = YouTubeLink.search(title: song.title, artist: song.artist) {
+                    phoneCode(url)
+                }
+            }
+            .padding(Theme.Spacing.xxl)
+        }
+        .onExitCommand(perform: onDismiss)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Image(systemName: "play.rectangle.on.rectangle")
+                .font(.system(size: 64, weight: .semibold))
+                .foregroundStyle(Theme.primaryBright)
+                .accessibilityHidden(true)
+            Text("Caută pe YouTube")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+            Text(song.title)
+                .font(.system(size: 48, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+            if !song.artist.isEmpty {
+                Text(song.artist)
+                    .font(.system(size: 30))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            Button(action: openInYouTube) {
+                Label("Deschide în YouTube", systemImage: "arrow.up.forward.app")
+                    .font(.system(size: 28, weight: .semibold))
+                    .padding(.horizontal, Theme.Spacing.md)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.primary)
+            .buttonBorderShape(.capsule)
+            .padding(.top, Theme.Spacing.md)
+            Text(status?.message ?? " ")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(status == .failed ? Color.yellow : Theme.textSecondary)
+                .lineLimit(2)
+                // Held whether it says something or not: nothing moves.
+                .frame(height: 60, alignment: .topLeading)
+        }
+        .frame(maxWidth: 760, alignment: .leading)
+    }
+
+    /// The code on its white plate (scanners need the contrast), without
+    /// the link written out.
+    private func phoneCode(_ url: URL) -> some View {
+        VStack(spacing: Theme.Spacing.md) {
+            QRCodeView(string: url.absoluteString)
+                .frame(width: 300, height: 300)
+                .padding(Theme.Spacing.lg)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24))
+                .accessibilityLabel("Cod QR pentru căutarea „\(song.title)” pe YouTube")
+            Text("Scanează cu telefonul")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text("Se deschide căutarea în YouTube")
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(width: 348)
+    }
+
+    private func openInYouTube() {
+        status = .opening
+        Task {
+            let urls = YouTubeLink.searchAppURLs(title: song.title, artist: song.artist)
+            status = await YouTubeLink.open(urls) ? nil : .failed
+        }
+    }
+}

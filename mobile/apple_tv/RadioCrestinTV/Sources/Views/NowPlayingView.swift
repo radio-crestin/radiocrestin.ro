@@ -115,16 +115,8 @@ struct NowPlayingView: View {
             if isSharing { closeShareSheet() } else { onBack() }
         }
         .fullScreenCover(item: $songOnYouTube) { song in
-            if let url = YouTubeLink.search(title: song.title, artist: song.artist) {
-                ShareSheet(
-                    heading: "Caută pe YouTube",
-                    stationTitle: [song.title, song.artist]
-                        .filter { !$0.isEmpty }.joined(separator: " — "),
-                    url: url,
-                    onDismiss: { songOnYouTube = nil }
-                )
+            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
                 .presentationBackground(.clear)
-            }
         }
         // Live playlist sync lifecycle: poll every 5s while this screen
         // shows a playlist station and the scene is active; stop on
@@ -1045,7 +1037,7 @@ struct NowPlayingView: View {
 }
 
 /// Where opening a clip in the YouTube app stands.
-private enum YouTubeOpenStatus {
+enum YouTubeOpenStatus {
     case opening
     /// No form of the link opened it: YouTube is not installed, or took
     /// none of them.
