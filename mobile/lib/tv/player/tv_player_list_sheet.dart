@@ -14,10 +14,12 @@ import 'tv_player_model.dart';
 /// "Melodii recente" (a playlist's "Listă de redare") in a sheet, as Apple
 /// TV's from the top right corner: the page stays the station that plays.
 ///
-/// A song closes the sheet, then opens its YouTube search (two sheets
-/// never stand at once); an item plays and closes it.
-Future<void> showTvPlayerList(BuildContext context, TvPlayerModel model) async {
-  final song = await showTvSheet<TvRecentSong>(
+/// A song opens its YouTube search over the sheet, which stays under it:
+/// "Gata" or Back there comes back to the list, on the same song. An item
+/// plays and closes the sheet. No "Gata" of its own: the list fills the
+/// sheet and runs on, and Back closes it.
+Future<void> showTvPlayerList(BuildContext context, TvPlayerModel model) {
+  return showTvSheet<void>(
     context,
     builder: (context) => TvSheetPanel(
       width: _width,
@@ -27,14 +29,13 @@ Future<void> showTvPlayerList(BuildContext context, TvPlayerModel model) async {
       ),
     ),
   );
-  if (song == null || !context.mounted) return;
-  await showTvYoutubeSearch(context, title: song.title, artist: song.artist);
 }
 
-// Apple TV's sheet, halved: 900 points wide, about 6.5 rows.
+// Apple TV's sheet, halved: 900 points wide; the list fills its height,
+// about 8.5 rows.
 const _width = 450.0;
 const _rowHeight = 48.0;
-const _visibleRows = 6.5;
+const _visibleRows = 8.5;
 
 class _PlayerList extends StatelessWidget {
   const _PlayerList({required this.model});
@@ -73,8 +74,10 @@ class _PlayerList extends StatelessWidget {
     return [
       for (final (i, song) in (model.recentSongs ?? const []).indexed)
         _QuietRow(
+          key: ValueKey(song.startedAt),
           autofocus: i == 0,
-          onSelect: () => Navigator.of(context).pop(song),
+          onSelect: () => showTvYoutubeSearch(context,
+              title: song.title, artist: song.artist),
           thumbnailUrl: song.thumbnailUrl,
           title: song.title,
           subtitle: song.artist,
@@ -89,6 +92,7 @@ class _PlayerList extends StatelessWidget {
     return [
       for (final (i, item) in model.playlistItems.indexed)
         _QuietRow(
+          key: ValueKey(item.id),
           autofocus: i == (current < 0 ? 0 : current),
           onSelect: () {
             GetIt.instance<PlaylistController>().playItemAt(i);
@@ -118,16 +122,15 @@ class _PlayerList extends StatelessWidget {
   }
 }
 
-/// No songs yet: the sheet says so and keeps its size; Back or the
-/// barrier closes it.
+/// No songs yet: the sheet says so and keeps its size; Back closes it.
 class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
+    return const Focus(
       autofocus: true,
-      child: const Center(
+      child: Center(
         child: Text(
           'Încă nu știm ce s-a cântat înainte.',
           style: TextStyle(color: TvColors.textSecondary, fontSize: 13),
@@ -142,6 +145,7 @@ class _Empty extends StatelessWidget {
 /// item that plays stands on a pink plate.
 class _QuietRow extends StatelessWidget {
   const _QuietRow({
+    super.key,
     required this.autofocus,
     required this.onSelect,
     required this.thumbnailUrl,

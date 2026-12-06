@@ -10,6 +10,7 @@ import '../ambient/tv_activity.dart';
 import '../tv_media_keys.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_blurred_artwork.dart';
+import '../widgets/tv_sheet.dart';
 import 'tv_player_model.dart';
 
 /// Opens the heard song's lyrics over the whole screen ([TvLyricsPage]).
@@ -36,8 +37,9 @@ Future<void> showTvLyrics(BuildContext context, TvPlayerModel model) {
 /// bright and stays a third of the way down, the others dimmed. Up and
 /// Down take over and move through the lines; four seconds after the last
 /// press (or at once with OK) the lines follow the song again. Plain
-/// lyrics read verse by verse with Up and Down. Back closes them; another
-/// station closes them too. The screen stays on while they show.
+/// lyrics read verse by verse with Up and Down. "Gata" under the song
+/// (Left from the words) and Back close them; another station closes them
+/// too. The screen stays on while they show.
 class TvLyricsPage extends StatefulWidget {
   const TvLyricsPage({super.key, required this.model});
 
@@ -50,6 +52,14 @@ class TvLyricsPage extends StatefulWidget {
 class _TvLyricsPageState extends State<TvLyricsPage> {
   final _store = SongLyricsStore.instance;
   late final Object? _stationId = widget.model.station?.id;
+
+  /// "Gata", under the song: Left from the words reaches it, Right goes
+  /// back to them.
+  final _done = FocusNode(debugLabel: 'lyrics-done');
+
+  /// Around the words, whichever holds the focus among them.
+  final _words =
+      FocusNode(debugLabel: 'lyrics-words', canRequestFocus: false);
 
   @override
   void initState() {
@@ -65,8 +75,26 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
   void dispose() {
     widget.model.removeListener(_onModel);
     _store.removeListener(_onStore);
+    _done.dispose();
+    _words.dispose();
     unawaited(TvScreenOn.keep(false));
     super.dispose();
+  }
+
+  KeyEventResult _wordsKey(FocusNode node, KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) _done.requestFocus();
+    return KeyEventResult.handled;
+  }
+
+  KeyEventResult _doneArrow(TraversalDirection to) {
+    if (to == TraversalDirection.right) {
+      _words.descendants.where((n) => n.canRequestFocus).lastOrNull
+          ?.requestFocus();
+    }
+    return KeyEventResult.handled;
   }
 
   void _onModel() {
@@ -105,9 +133,29 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _SongColumn(station: station),
+                  // "Gata" out of the song's column, which another song
+                  // replaces: the focus stays on it.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SongColumn(station: station),
+                      const SizedBox(height: 20),
+                      TvDoneButton(
+                        focusNode: _done,
+                        onArrow: _doneArrow,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    ],
+                  ),
                   const SizedBox(width: 48),
-                  Expanded(child: _content(station)),
+                  Expanded(
+                    child: Focus(
+                      focusNode: _words,
+                      skipTraversal: true,
+                      onKeyEvent: _wordsKey,
+                      child: _content(station),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -122,15 +170,18 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
     final entry = SongLyricsStore.hasLyrics(station)
         ? _store.entryFor(station.songId)
         : null;
+    // Another song's words leave the focus on "Gata" when it has it.
+    final takesFocus = !_done.hasFocus;
     final (state, child) = switch (entry) {
       LyricsLoaded(:final lyrics) when !lyrics.isEmpty => (
           'loaded',
-          _words(station, lyrics)
+          _lyricsOf(station, lyrics, takesFocus: takesFocus)
         ),
       LyricsLoading() => (
           'loading',
-          const _LyricsFocus(
-            child: Center(
+          _LyricsFocus(
+            takesFocus: takesFocus,
+            child: const Center(
               child: CircularProgressIndicator(
                   color: TvColors.primary, strokeWidth: 2.5),
             ),
@@ -138,10 +189,16 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
         ),
       LyricsFailed() => (
           'failed',
-          const _LyricsMessage('Nu am putut încărca versurile. '
-              'Încearcă din nou în câteva momente.'),
+          _LyricsMessage(
+              'Nu am putut încărca versurile. '
+              'Încearcă din nou în câteva momente.',
+              takesFocus: takesFocus),
         ),
-      _ => ('none', const _LyricsMessage('Melodia aceasta nu are versuri.')),
+      _ => (
+          'none',
+          _LyricsMessage('Melodia aceasta nu are versuri.',
+              takesFocus: takesFocus)
+        ),
     };
     // Another song's words, or the words after the spinner, fade in as
     // an image of themselves.
@@ -162,16 +219,18 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
     );
   }
 
-  Widget _words(Station station, SongLyrics lyrics) {
+  Widget _lyricsOf(Station station, SongLyrics lyrics,
+      {required bool takesFocus}) {
     final start = station.songStartedAt;
     if (lyrics.synced.isNotEmpty && start != null) {
       return TvSyncedLyrics(
         lines: lyrics.synced,
         songStart: start,
         heardNow: widget.model.heardNow,
+        takesFocus: takesFocus,
       );
     }
-    return TvPlainLyrics(verses: lyrics.verses);
+    return TvPlainLyrics(verses: lyrics.verses, takesFocus: takesFocus);
   }
 }
 
@@ -261,24 +320,50 @@ class _SongColumn extends StatelessWidget {
 
 /// Holds the focus where there are no words to move through, so the
 /// remote's keys stay on this page and Back closes it.
-class _LyricsFocus extends StatelessWidget {
-  const _LyricsFocus({required this.child});
+class _LyricsFocus extends StatefulWidget {
+  const _LyricsFocus({required this.takesFocus, required this.child});
 
+  final bool takesFocus;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Focus(autofocus: true, child: child);
+  State<_LyricsFocus> createState() => _LyricsFocusState();
+}
+
+class _LyricsFocusState extends State<_LyricsFocus> {
+  final _focus = FocusNode(debugLabel: 'lyrics-holder');
+
+  @override
+  void initState() {
+    super.initState();
+    // Over what it replaces, which held the focus until now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.takesFocus) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _focus, child: widget.child);
 }
 
 /// A message where the words would be.
 class _LyricsMessage extends StatelessWidget {
-  const _LyricsMessage(this.text);
+  const _LyricsMessage(this.text, {required this.takesFocus});
 
   final String text;
+  final bool takesFocus;
 
   @override
   Widget build(BuildContext context) {
     return _LyricsFocus(
+      takesFocus: takesFocus,
       child: Padding(
         padding: const EdgeInsets.only(top: 110),
         child: Text(
@@ -357,9 +442,13 @@ class TvSyncedLyrics extends StatefulWidget {
     required this.lines,
     required this.songStart,
     required this.heardNow,
+    this.takesFocus = true,
   });
 
   final List<LyricLine> lines;
+
+  /// Takes the focus as it comes in; not when "Gata" holds it.
+  final bool takesFocus;
 
   /// When the song started on the station's timeline.
   final DateTime songStart;
@@ -398,7 +487,7 @@ class _TvSyncedLyricsState extends State<TvSyncedLyrics> {
     _clock = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _focus.requestFocus();
+      if (widget.takesFocus) _focus.requestFocus();
       _show(_current ?? 0, animated: false);
     });
   }
@@ -559,9 +648,16 @@ class _LyricLineRow extends StatelessWidget {
 /// The words verse by verse; Up and Down move from verse to verse and the
 /// page follows.
 class TvPlainLyrics extends StatefulWidget {
-  const TvPlainLyrics({super.key, required this.verses});
+  const TvPlainLyrics({
+    super.key,
+    required this.verses,
+    this.takesFocus = true,
+  });
 
   final List<String> verses;
+
+  /// Takes the focus as it comes in; not when "Gata" holds it.
+  final bool takesFocus;
 
   @override
   State<TvPlainLyrics> createState() => _TvPlainLyricsState();
@@ -577,7 +673,7 @@ class _TvPlainLyricsState extends State<TvPlainLyrics> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
+      if (mounted && widget.takesFocus) _focus.requestFocus();
     });
   }
 

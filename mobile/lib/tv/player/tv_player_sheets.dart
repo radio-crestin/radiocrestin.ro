@@ -52,9 +52,8 @@ Future<void> showTvShareSheet(BuildContext context, Station station) {
             style: TextStyle(color: TvColors.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 16),
-          TvPillButton(
-            label: 'Închide',
-            autofocus: true,
+          TvDoneButton(
+            isOnlyControl: true,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],

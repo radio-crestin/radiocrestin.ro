@@ -67,6 +67,12 @@ void main() {
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: app.describe());
+      // Left reaches "Gata" under the song, Right goes back to the words.
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(app.focusedLabel, 'Gata', reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(app.focusedIn<TvSyncedLyrics>(), isNotNull,
+          reason: 'Right from "Gata" goes back to the words');
 
       await app.tester.binding.handlePopRoute();
       await app.waitFor(
@@ -74,6 +80,18 @@ void main() {
             find.byType(TvLyricsPage).evaluate().isEmpty &&
             focusedButton(app) == 'Versuri',
         reason: 'Back to close the lyrics, the focus on their button',
+      );
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedIn<TvSyncedLyrics>() != null,
+          reason: 'the lyrics to open again, on their words');
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+        () =>
+            find.byType(TvLyricsPage).evaluate().isEmpty &&
+            focusedButton(app) == 'Versuri',
+        reason: '"Gata" to close the lyrics',
       );
     });
 
