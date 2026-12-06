@@ -97,6 +97,9 @@ struct LyricsView: View {
             case .loading:
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Holds the focus, so Back reaches the screen.
+                    .focusable()
+                    .focusEffectDisabled()
             case .failed:
                 LyricsMessage(text: "Nu am putut încărca versurile. Încearcă din nou în câteva momente.")
             default:
