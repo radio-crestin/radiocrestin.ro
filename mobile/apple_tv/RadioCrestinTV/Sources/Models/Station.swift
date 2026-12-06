@@ -121,6 +121,11 @@ struct Station: Codable, Identifiable, Hashable {
 
     var songTitle: String { nowPlaying?.song?.name ?? "" }
     var songArtist: String { nowPlaying?.song?.artist?.name ?? "" }
+    /// The id of the shown song, 0 when unknown.
+    var songId: Int { nowPlaying?.song?.id ?? 0 }
+    /// Whether the shown song (on the audio's clock, the one heard) has
+    /// lyrics to open.
+    var songHasLyrics: Bool { nowPlaying?.song?.hasLyrics ?? false }
     var songThumbnailUrl: String? {
         nowPlaying?.song?.thumbnailUrl ?? nowPlaying?.song?.artist?.thumbnailUrl
     }
@@ -286,10 +291,14 @@ struct Song: Codable, Hashable {
     let name: String
     let thumbnailUrl: String?
     let artist: Artist?
+    /// Whether the API has words for it (`/songs/<id>/lyrics/`), which
+    /// the player's lyrics button opens. Absent before the API sent it.
+    var hasLyrics: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, artist
         case thumbnailUrl = "thumbnail_url"
+        case hasLyrics = "has_lyrics"
     }
 }
 
@@ -307,7 +316,10 @@ extension Song {
             thumbnailUrl: try container.decodeIfPresent(
                 String.self, forKey: .thumbnailUrl
             ),
-            artist: try container.decodeIfPresent(Artist.self, forKey: .artist)
+            artist: try container.decodeIfPresent(Artist.self, forKey: .artist),
+            hasLyrics: try container.decodeIfPresent(
+                Bool.self, forKey: .hasLyrics
+            ) ?? false
         )
     }
 

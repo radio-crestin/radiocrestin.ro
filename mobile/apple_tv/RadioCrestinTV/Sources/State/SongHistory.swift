@@ -12,19 +12,24 @@ struct SongEntry: Identifiable, Hashable {
     let songId: Int
     let timestamp: Date
     let thumbnailUrl: String?
+    /// The API has its lyrics: a play standing as the station's song
+    /// keeps the player's lyrics button.
+    let hasLyrics: Bool
 
     init(
         title: String,
         artist: String,
         songId: Int = 0,
         timestamp: Date,
-        thumbnailUrl: String? = nil
+        thumbnailUrl: String? = nil,
+        hasLyrics: Bool = false
     ) {
         self.title = title
         self.artist = artist
         self.songId = songId
         self.timestamp = timestamp
         self.thumbnailUrl = thumbnailUrl
+        self.hasLyrics = hasLyrics
     }
 }
 
@@ -86,6 +91,7 @@ final class SongHistoryStore: ObservableObject {
         songId: Int = 0,
         startedAt: Date? = nil,
         thumbnailUrl: String? = nil,
+        hasLyrics: Bool = false,
         heardAt: Date? = nil,
         for stationSlug: String
     ) {
@@ -97,7 +103,8 @@ final class SongHistoryStore: ObservableObject {
                 artist: artist,
                 songId: songId,
                 timestamp: startedAt ?? Date(),
-                thumbnailUrl: thumbnailUrl
+                thumbnailUrl: thumbnailUrl,
+                hasLyrics: hasLyrics
             )
             timelines[stationSlug] = SongTimeline.inserting(
                 entry, into: timelines[stationSlug] ?? []
@@ -315,14 +322,17 @@ enum SongTimeline {
     ) -> SongEntry {
         let thumbnailUrl = older.thumbnailUrl ?? newer.thumbnailUrl
         let songId = older.songId > 0 ? older.songId : newer.songId
+        let hasLyrics = older.hasLyrics || newer.hasLyrics
         guard thumbnailUrl != older.thumbnailUrl || songId != older.songId
+                || hasLyrics != older.hasLyrics
         else { return older }
         return SongEntry(
             title: older.title,
             artist: older.artist,
             songId: songId,
             timestamp: older.timestamp,
-            thumbnailUrl: thumbnailUrl
+            thumbnailUrl: thumbnailUrl,
+            hasLyrics: hasLyrics
         )
     }
 }
