@@ -1179,10 +1179,14 @@ class VideoPlayerStage extends StatefulWidget {
     this.onSeek,
     this.fallbackDuration,
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
+    this.artworkUrl,
   });
 
   final VideoPlaybackService videoService;
   final VideoFullscreenHandle fullscreen;
+
+  /// Shown dimmed behind "Se redă pe …" while the video plays on AirPlay.
+  final String? artworkUrl;
 
   /// Shown along the top of the controls in full screen only.
   final String title;
@@ -1234,6 +1238,7 @@ class _VideoPlayerStageState extends State<VideoPlayerStage> {
       videoKey: _videoKey,
       fit: BoxFit.contain,
       borderRadius: widget.borderRadius,
+      airPlayArtworkUrl: widget.artworkUrl,
       // media_kit runs this same builder inside its fullscreen route, where
       // `isFullscreen` is true.
       controls: (state) => Builder(
@@ -1269,6 +1274,18 @@ class _StageControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final service = stage.videoService;
+    // On AirPlay the preview only says where the video plays: its controls
+    // and seek bar are the player's, under the title.
+    return StreamBuilder<bool>(
+      stream: service.onAirPlayStream,
+      initialData: service.isOnAirPlay,
+      builder: (context, snapshot) => snapshot.data == true
+          ? const SizedBox.shrink()
+          : _overlay(context, service),
+    );
+  }
+
+  Widget _overlay(BuildContext context, VideoPlaybackService service) {
     return VideoOverlayControls(
       playingStream: service.playingStream,
       initialPlaying: service.isPlaying,

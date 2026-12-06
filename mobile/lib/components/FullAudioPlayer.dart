@@ -1042,6 +1042,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
             onSeek: isLive ? null : widget.audioHandler.seek,
             borderRadius:
                 const BorderRadius.all(Radius.circular(AppRadius.artwork)),
+            artworkUrl: currentStation?.thumbnailUrl,
           ),
         ),
       );

@@ -89,10 +89,18 @@ class VideoPlaybackService {
   /// Null until [ensureInitialized]/[open] has run.
   VideoController? get controller => _controller;
 
-  Duration get position => _player?.state.position ?? Duration.zero;
-  Duration get duration => _player?.state.duration ?? Duration.zero;
-  bool get isPlaying => _player?.state.playing ?? false;
-  bool get isBuffering => _player?.state.buffering ?? false;
+  // On AirPlay libmpv is stopped: the AirPlay player's state is in the
+  // subjects (_onAirPlayState).
+  Duration get position => _onAirPlay.value
+      ? _position.value
+      : _player?.state.position ?? Duration.zero;
+  Duration get duration => _onAirPlay.value
+      ? _duration.value
+      : _player?.state.duration ?? Duration.zero;
+  bool get isPlaying =>
+      _onAirPlay.value ? _playing.value : _player?.state.playing ?? false;
+  bool get isBuffering =>
+      _onAirPlay.value ? _buffering.value : _player?.state.buffering ?? false;
 
   /// Current playback position (VOD). Fires continuously while playing.
   Stream<Duration> get positionStream => _position.stream;
@@ -134,9 +142,17 @@ class VideoPlaybackService {
 
   /// Selects [track] for output (pass [VideoTrack.auto] for adaptive quality).
   Future<void> setVideoQuality(VideoTrack track) async {
-    await _player?.setVideoTrack(track);
+    if (_onAirPlay.value) {
+      await AirPlayVideoOutput.instance.setQuality(_airPlayQualities[track.id]);
+    } else {
+      await _player?.setVideoTrack(track);
+    }
     _selectedVideoTrack.add(track);
   }
+
+  /// The AirPlay stream's variants, by the id of the track standing for
+  /// each in [videoTracks].
+  Map<String, AirPlayVideoQuality> _airPlayQualities = const {};
 
   // ── Lifecycle ───────────────────────────────────────────────────────────
 
@@ -242,6 +258,14 @@ class VideoPlaybackService {
         }
       }));
       _subs.add(AirPlayVideoOutput.instance.states.listen(_onAirPlayState));
+      _subs.add(
+          AirPlayVideoOutput.instance.qualities.listen(_onAirPlayQualities));
+      _subs.add(AirPlayVideoOutput.instance.completions.listen((session) {
+        if (_onAirPlay.value &&
+            session == AirPlayVideoOutput.instance.session) {
+          _completed.add(true);
+        }
+      }));
     } catch (e) {
       debugPrint('VideoPlaybackService: AirPlay unavailable: $e');
     }
@@ -265,6 +289,9 @@ class VideoPlaybackService {
     required bool play,
   }) async {
     _onAirPlay.add(true);
+    _videoTracks.add(const []);
+    _selectedVideoTrack.add(VideoTrack.auto());
+    _airPlayQualities = const {};
     // The TV shows the picture: the video-to-audio fallback must not fire.
     _hasFrame.add(true);
     _playing.add(play);
@@ -283,13 +310,30 @@ class VideoPlaybackService {
         live: _live, autoPlay: play, startPosition: _live ? null : position);
   }
 
-  void _onAirPlayState(AirPlayVideoState state) {
+  /// Offers the AirPlay stream's variants in the quality picker, as
+  /// libmpv's tracks are on the phone.
+  void _onAirPlayQualities(List<AirPlayVideoQuality> qualities) {
     if (!_onAirPlay.value) return;
+    _airPlayQualities = {
+      for (final q in qualities) 'airplay-${q.height}-${q.bitrate}': q,
+    };
+    _videoTracks.add([
+      for (final entry in _airPlayQualities.entries)
+        VideoTrack(entry.key, null, null,
+            w: entry.value.width, h: entry.value.height),
+    ]);
+  }
+
+  void _onAirPlayState(AirPlayVideoState state) {
+    // A state still queued from the media before is not this one's.
+    if (!_onAirPlay.value ||
+        state.session != AirPlayVideoOutput.instance.session) {
+      return;
+    }
     if (_playing.value != state.playing) _playing.add(state.playing);
     if (_buffering.value != state.buffering) _buffering.add(state.buffering);
     if (_duration.value != state.duration) _duration.add(state.duration);
     _position.add(state.position);
-    if (state.completed && !_completed.value) _completed.add(true);
   }
 
   /// Keeps the current media's variants: while it switches to a chosen

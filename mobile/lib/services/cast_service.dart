@@ -590,9 +590,22 @@ class CastService {
   /// receivers hang on HLS LOAD) and returns the first non-HLS stream in
   /// API order. Returns null when the station has no non-HLS variant —
   /// those stations cannot be cast.
+  ///
+  /// A TV station is the exception: its HLS carries the picture, which a
+  /// Chromecast or Google TV plays (a speaker can't show it anyway).
   ({String url, String type})? _pickCastStream(Station station) {
     final streams = Utils.getStationStreamObjects(station.rawStationData);
     if (streams.isEmpty) return null;
+
+    if (station.isTv) {
+      final hls = streams.where((s) => (s['url'] ?? '').isNotEmpty);
+      final video = hls.firstWhere((s) => s['type'] == 'HLS',
+          orElse: () => hls.isEmpty ? const {} : hls.first);
+      final url = video['url'];
+      if (url != null && url.isNotEmpty) {
+        return (url: url, type: video['type'] ?? 'HLS');
+      }
+    }
 
     for (final s in streams) {
       final type = s['type'];

@@ -5,6 +5,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:radio_crestin/theme.dart';
 
 import '../services/video_playback_service.dart';
+import '../utils.dart';
 
 /// Enters landscape immersive chrome for media_kit fullscreen — mirrors the
 /// inline YouTube fullscreen pattern so both video kinds behave identically.
@@ -129,9 +130,13 @@ class PlayerVideoSurface extends StatelessWidget {
     this.fit = BoxFit.contain,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
     this.controls,
+    this.airPlayArtworkUrl,
   });
 
   final VideoPlaybackService videoService;
+
+  /// Shown dimmed behind "Se redă pe …" while the video plays on AirPlay.
+  final String? airPlayArtworkUrl;
 
   /// Reaches the `Video`'s state, to open its fullscreen view from outside.
   final GlobalKey<VideoState>? videoKey;
@@ -170,7 +175,10 @@ class PlayerVideoSurface extends StatelessWidget {
                   controls: (state) => Stack(
                     fit: StackFit.expand,
                     children: [
-                      _AirPlayPlaceholder(videoService: videoService),
+                      _AirPlayPlaceholder(
+                        videoService: videoService,
+                        artworkUrl: airPlayArtworkUrl,
+                      ),
                       overlay(state),
                     ],
                   ),
@@ -208,9 +216,10 @@ class PlayerVideoSurface extends StatelessWidget {
 /// What the phone shows while the video plays on an Apple TV over AirPlay:
 /// the AirPlay sign and the device's name, on black.
 class _AirPlayPlaceholder extends StatelessWidget {
-  const _AirPlayPlaceholder({required this.videoService});
+  const _AirPlayPlaceholder({required this.videoService, this.artworkUrl});
 
   final VideoPlaybackService videoService;
+  final String? artworkUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +230,10 @@ class _AirPlayPlaceholder extends StatelessWidget {
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           child: snapshot.data == true
-              ? const _AirPlayNotice(key: ValueKey('airplay'))
+              ? _AirPlayNotice(
+                  key: const ValueKey('airplay'),
+                  artworkUrl: artworkUrl,
+                )
               : const SizedBox.shrink(key: ValueKey('phone')),
         );
       },
@@ -230,34 +242,57 @@ class _AirPlayPlaceholder extends StatelessWidget {
 }
 
 class _AirPlayNotice extends StatelessWidget {
-  const _AirPlayNotice({super.key});
+  const _AirPlayNotice({super.key, this.artworkUrl});
+
+  final String? artworkUrl;
+
+  /// "Se redă pe Dormitor"; iOS sometimes names the route only "AirPlay".
+  static String _where(String? routeName) =>
+      routeName == null || routeName == 'AirPlay'
+          ? 'Se redă prin AirPlay'
+          : 'Se redă pe $routeName';
 
   @override
   Widget build(BuildContext context) {
     final route = AirPlayRouteState.instance;
+    final artwork = artworkUrl;
     return ColoredBox(
       color: Colors.black,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.airplay_rounded, color: Colors.white70, size: 40),
-            const SizedBox(height: 10),
-            StreamBuilder<String?>(
-              stream: route.routeNameStream,
-              initialData: route.routeName,
-              builder: (context, snapshot) => Text(
-                'Se redă pe ${snapshot.data ?? 'Apple TV'}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (artwork != null && artwork.isNotEmpty) ...[
+            Utils.displayImage(artwork, cache: true, cacheWidth: 600),
+            // Dims the artwork under the text.
+            const ColoredBox(color: Color(0x99000000)),
+          ],
+          _notice(route),
+        ],
+      ),
+    );
+  }
+
+  Widget _notice(AirPlayRouteState route) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.airplay_rounded, color: Colors.white, size: 40),
+          const SizedBox(height: 10),
+          StreamBuilder<String?>(
+            stream: route.routeNameStream,
+            initialData: route.routeName,
+            builder: (context, snapshot) => Text(
+              _where(snapshot.data),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -10,17 +10,22 @@ import Flutter
 /// (`AirPlayVideoOutput`): an AVPlayer that allows external playback sends
 /// the stream to the Apple TV, which fetches and plays it itself.
 ///
-/// Channel `flutter_airplay/video`. Calls: `start` {url, positionMs, play},
-/// `play`, `pause`, `seek` {positionMs}, `stop` (answers the position in ms).
-/// Events to Dart (`onState`): playing, buffering, external (the TV shows
-/// it), positionMs, durationMs (0 for live), completed.
+/// Channel `flutter_airplay/video`. Calls: `start` {url, positionMs, play,
+/// session},
+/// `play`, `pause`, `seek` {positionMs}, `setQuality` {height, bitrate},
+/// `stop` (answers the position in ms). Events to Dart: `onState` (playing,
+/// buffering, external: the TV shows it, positionMs, durationMs: 0 for live,
+/// session), `onCompleted` {session} once at the end, and `onQualities`
+/// (the HLS variants).
 final class AirPlayVideoPlayer: NSObject {
     private let channel: FlutterMethodChannel
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var observations: [NSKeyValueObservation] = []
     private var endObserver: NSObjectProtocol?
-    private var completed = false
+    /// Dart's number for the current `start`: events from an earlier one,
+    /// still queued, are told apart by it.
+    private var session = 0
 
     private static var instance: AirPlayVideoPlayer?
 
@@ -46,7 +51,8 @@ final class AirPlayVideoPlayer: NSObject {
             }
             start(url: url,
                   positionMs: args["positionMs"] as? Int ?? 0,
-                  play: args["play"] as? Bool ?? true)
+                  play: args["play"] as? Bool ?? true,
+                  session: args["session"] as? Int ?? 0)
             result(nil)
         case "play":
             player?.play()
@@ -57,6 +63,10 @@ final class AirPlayVideoPlayer: NSObject {
         case "seek":
             seek(toMs: args["positionMs"] as? Int ?? 0)
             result(nil)
+        case "setQuality":
+            setQuality(height: args["height"] as? Int ?? 0,
+                       bitrate: args["bitrate"] as? Double ?? 0)
+            result(nil)
         case "stop":
             result(stop())
         default:
@@ -64,9 +74,9 @@ final class AirPlayVideoPlayer: NSObject {
         }
     }
 
-    private func start(url: URL, positionMs: Int, play: Bool) {
+    private func start(url: URL, positionMs: Int, play: Bool, session: Int) {
         _ = stop()
-        completed = false
+        self.session = session
         let player = AVPlayer(playerItem: AVPlayerItem(url: url))
         player.allowsExternalPlayback = true
         // Also while the phone mirrors its screen to the Apple TV.
@@ -75,6 +85,39 @@ final class AirPlayVideoPlayer: NSObject {
         observe(player)
         if positionMs > 0 { seek(toMs: positionMs) }
         if play { player.play() }
+        sendQualities(of: player)
+    }
+
+    /// Tells Dart the HLS variants' heights and peak bit rates, for the
+    /// quality picker ("qualities": [{height, bitrate}]).
+    private func sendQualities(of player: AVPlayer) {
+        guard #available(iOS 15.0, *),
+              let asset = player.currentItem?.asset as? AVURLAsset else { return }
+        Task { [weak self] in
+            guard let variants = try? await asset.load(.variants) else { return }
+            let qualities: [[String: Any]] = variants.compactMap { variant in
+                guard let size = variant.videoAttributes?.presentationSize,
+                      size.height > 0 else { return nil }
+                return ["height": Int(size.height),
+                        "width": Int(size.width),
+                        "bitrate": variant.peakBitRate ?? 0]
+            }
+            await MainActor.run {
+                guard let self = self, self.player === player else { return }
+                self.channel.invokeMethod("onQualities", arguments: qualities)
+            }
+        }
+    }
+
+    /// Caps the stream at [height] and [bitrate]; 0 lets AVPlayer adapt.
+    private func setQuality(height: Int, bitrate: Double) {
+        guard let item = player?.currentItem else { return }
+        item.preferredPeakBitRate = bitrate
+        if #available(iOS 15.0, *) {
+            item.preferredMaximumResolution = height > 0
+                ? CGSize(width: CGFloat(height) * 16 / 9 + 1, height: CGFloat(height))
+                : .zero
+        }
     }
 
     private func observe(_ player: AVPlayer) {
@@ -91,8 +134,8 @@ final class AirPlayVideoPlayer: NSObject {
             object: player.currentItem,
             queue: .main
         ) { [weak self] _ in
-            self?.completed = true
-            self?.sendState()
+            guard let self = self else { return }
+            self.channel.invokeMethod("onCompleted", arguments: ["session": self.session])
         }
     }
 
@@ -125,7 +168,7 @@ final class AirPlayVideoPlayer: NSObject {
             "external": player.isExternalPlaybackActive,
             "positionMs": Self.milliseconds(player.currentTime()),
             "durationMs": duration.isIndefinite ? 0 : Self.milliseconds(duration),
-            "completed": completed,
+            "session": session,
         ]
         DispatchQueue.main.async { [weak self] in
             self?.channel.invokeMethod("onState", arguments: state)
