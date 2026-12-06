@@ -8,15 +8,15 @@ enum HomeLayout {
     /// ignores the safe area, so the rows scroll to the screen's edges.
     static let margin: CGFloat = 80
 
-    // The hero. Its lines and buttons stood closer at first (480 pt in
-    // all): they read as one block of text, tight over the first row.
-    static let heroHeight: CGFloat = 580
+    // The player on top. Tall enough that, at rest, only the first row
+    // shows under it: the second row's title starts below the screen.
+    static let heroHeight: CGFloat = 640
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 44
-    /// From the top of the screen to the hero's artwork: as far under
-    /// the brand's line as its bottom is over the first row's title.
-    static let heroContentTop: CGFloat = 168
-    static let heroArtworkSide: CGFloat = 350
+    /// From the top of the screen to the player's artwork: the top fifth
+    /// of the screen stays clear, so what is behind (a video) shows.
+    static let heroContentTop: CGFloat = 216
+    static let heroArtworkSide: CGFloat = 320
     static let heroGap: CGFloat = 44
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap

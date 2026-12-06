@@ -96,7 +96,7 @@ struct HomeChrome: View {
                 .disabled(!takesFocus)
                 .frame(width: HomeLayout.heroLinesWidth)
                 .padding(.leading, HomeLayout.heroTextLeading)
-                .padding(.top, HomeLayout.heroControlsTop - 84)
+                .padding(.top, HomeLayout.heroControlsTop - 66)
             }
             if let hero {
                 buttons(for: hero.station)

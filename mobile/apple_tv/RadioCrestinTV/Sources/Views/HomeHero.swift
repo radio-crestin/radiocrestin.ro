@@ -116,7 +116,7 @@ struct HomeHero: View {
     static let titleGap: CGFloat = 8
     static let statusHeight = lineHeight(23, .bold) + 6
 
-    private static let titleSize: CGFloat = 64
+    private static let titleSize: CGFloat = 56
     private static let songSize: CGFloat = 31
 
     // A line's height at its full size, kept when the line is empty or
