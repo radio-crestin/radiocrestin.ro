@@ -95,7 +95,7 @@ abstract final class TvLook {
   static const double heroGap = 22;
   static const double heroPlaySide = 50;
   static const double heroButtonSide = 40;
-  static const double cornerButtonSide = 34;
+  static const double cornerButtonSide = 32;
 
   /// Between round buttons on one line.
   static const double buttonGap = 13;

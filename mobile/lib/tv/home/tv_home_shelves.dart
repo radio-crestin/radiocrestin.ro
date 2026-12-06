@@ -161,8 +161,8 @@ abstract final class TvHomeShelves {
           groupSlug: e.group.slug,
           stations: [
             ...stations.where((s) => e.ids.contains(s.id)),
-            ...stations.where(
-                (s) => e.guests.contains(s.id) && !e.ids.contains(s.id)),
+            ...stations
+                .where((s) => e.guests.contains(s.id) && !e.ids.contains(s.id)),
           ],
         ),
     ];

@@ -5,29 +5,23 @@ import 'package:get_it/get_it.dart';
 
 import '../../services/playlist_controller.dart';
 import '../../types/Station.dart';
-import '../../types/playlist_item.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
-import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
-import '../widgets/tv_playing_bars.dart';
 import 'tv_player_model.dart';
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner, side }
+enum TvSpot { control, corner }
 
-/// The player's focus: its buttons, its corner and its side list.
+/// The player's focus: its buttons and its corner.
 class TvPlayerFocus {
-  final controls = List.generate(
-      5, (i) => FocusNode(debugLabel: 'control-$i'),
+  final controls = List.generate(5, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
-  final corner = List.generate(
-      5, (i) => FocusNode(debugLabel: 'corner-$i'),
+  final corner = List.generate(5, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
-  final Map<int, FocusNode> _side = {};
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -38,17 +32,14 @@ class TvPlayerFocus {
   static const like = 3;
   static const dislike = 4;
 
-  static const favorite = 0;
-  static const share = 1;
-  static const rest = 2;
-  static const night = 3;
+  static const list = 0;
+  static const favorite = 1;
+  static const share = 2;
+  static const rest = 3;
   static const settings = 4;
 
-  FocusNode side(int index) =>
-      _side.putIfAbsent(index, () => FocusNode(debugLabel: 'side-$index'));
-
   void dispose() {
-    for (final node in [...controls, ...corner, ..._side.values]) {
+    for (final node in [...controls, ...corner]) {
       node.dispose();
     }
   }
@@ -58,30 +49,26 @@ class TvPlayerFocus {
 class TvPlayerActions {
   const TvPlayerActions({
     required this.onArrow,
+    required this.onList,
     required this.onShare,
     required this.onRestNow,
-    required this.onNightModes,
     required this.onSettings,
-    required this.onOpenSong,
-    required this.onPlayItem,
   });
 
   final KeyEventResult Function(TvSpot spot, int index, TraversalDirection to)
       onArrow;
+  final VoidCallback onList;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
-  final VoidCallback onNightModes;
   final VoidCallback onSettings;
-  final ValueChanged<TvRecentSong> onOpenSong;
-  final ValueChanged<int> onPlayItem;
 }
 
 /// The player at the top of the Android TV screen, as Apple TV's: the
-/// brand top left; favorite, share, screensaver, night modes and Settings
-/// top right; the artwork, the station line (name, listeners, rating),
-/// one title line that slides when long, the artist, and one line of
-/// buttons (previous, play, next, then like and dislike); on the right
-/// the station's recent songs, or a playlist's items.
+/// brand top left; recent songs, favorite, share, screensaver and Settings
+/// top right, each named under it; in the middle the artwork, the station
+/// line (name, listeners, rating), one title line that slides when long,
+/// the artist, and one line of buttons (previous, play, next, then like
+/// and dislike).
 ///
 /// Laid out from the top at fixed places, so nothing moves from one
 /// station or song to the next.
@@ -98,7 +85,7 @@ class TvPlayerPane extends StatelessWidget {
   final TvPlayerModel model;
 
   /// False while a YouTube clip's "up next" card stands in for the
-  /// player's lines and list.
+  /// player's lines.
   final bool showsBody;
   final TvPlayerFocus focus;
   final TvPlayerActions actions;
@@ -111,11 +98,17 @@ class TvPlayerPane extends StatelessWidget {
 
   /// The top fifth stays clear, so a video behind shows.
   static const contentTop = 108.0;
-  static const artworkSide = 160.0;
-  static const textLeading = TvLook.margin + artworkSide + 22;
-  static const sideLeading = 610.0;
-  static const sideWidth = 960 - TvLook.margin - sideLeading;
-  static const linesWidth = sideLeading - textLeading - 28;
+  static const artworkSide = 200.0;
+  static const gap = 32.0;
+  static const linesWidth = 360.0;
+
+  /// The artwork and the lines stand in the middle of the screen: the
+  /// page is the station that plays.
+  static const leading = (960 - artworkSide - gap - linesWidth) / 2;
+  static const textLeading = leading + artworkSide + gap;
+
+  /// The buttons, under the lines; they reach over the first row's title
+  /// line, as on Apple TV.
   static const controlsTop = contentTop + artworkSide;
 
   @override
@@ -123,6 +116,7 @@ class TvPlayerPane extends StatelessWidget {
     final station = model.station;
     final body = station != null && showsBody;
     return Stack(
+      clipBehavior: Clip.none,
       children: [
         const Positioned(
           top: TvLook.topBarTop + 5,
@@ -137,7 +131,7 @@ class TvPlayerPane extends StatelessWidget {
         if (body) ...[
           Positioned(
             top: contentTop,
-            left: TvLook.margin,
+            left: leading,
             child: _Artwork(model: model),
           ),
           Positioned(
@@ -157,15 +151,6 @@ class TvPlayerPane extends StatelessWidget {
             top: controlsTop,
             left: textLeading,
             child: _Buttons(pane: this),
-          ),
-          Positioned(
-            top: contentTop - 9,
-            left: sideLeading,
-            width: sideWidth,
-            height: controlsTop + TvLook.playerPlaySide - contentTop + 9,
-            child: model.isPlaylist
-                ? _PlaylistItems(pane: this)
-                : _RecentSongs(pane: this),
           ),
         ],
       ],
@@ -224,6 +209,10 @@ class _Progress extends StatelessWidget {
   }
 }
 
+/// The top right corner, left to right: the recent songs (a playlist's
+/// items), favorite, share, the screensaver and Settings, each in a slot
+/// with its name under it. The slots touch: the names keep the buttons
+/// apart.
 class _Corner extends StatelessWidget {
   const _Corner({required this.pane});
 
@@ -232,51 +221,115 @@ class _Corner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = pane.model;
-    final focus = pane.focus;
     final actions = pane.actions;
-    KeyEventResult Function(TraversalDirection) from(int i) =>
-        (to) => actions.onArrow(TvSpot.corner, i, to);
-    Widget button(int i, IconData icon, String label, VoidCallback onPressed,
+    final isPlaylist = model.isPlaylist;
+    final nightOn = pane.nightModesOn;
+    Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
             {Color? tint}) =>
-        Padding(
-          padding: EdgeInsets.only(left: i == 0 ? 0 : TvLook.buttonGap),
-          child: TvCircleButton(
-            icon: icon,
-            label: label,
-            size: TvLook.playerSmallSide,
-            tint: tint,
-            focusNode: focus.corner[i],
-            onArrow: from(i),
-            onPressed: onPressed,
-          ),
+        _CornerSlot(
+          pane: pane,
+          index: i,
+          icon: icon,
+          name: name,
+          tint: tint,
+          onPressed: onPressed,
         );
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (model.station != null) ...[
-          button(
+          slot(
+            TvPlayerFocus.list,
+            isPlaylist
+                ? Icons.format_list_bulleted_rounded
+                : Icons.queue_music_rounded,
+            isPlaylist ? 'Listă de redare' : 'Melodii recente',
+            actions.onList,
+          ),
+          slot(
             TvPlayerFocus.favorite,
             model.isFavorite
                 ? Icons.favorite_rounded
                 : Icons.favorite_border_rounded,
-            model.isFavorite ? 'Elimină din favorite' : 'Adaugă la favorite',
+            model.isFavorite ? 'Favorit' : 'Adaugă la favorite',
             model.toggleFavorite,
             tint: model.isFavorite ? TvColors.primary : null,
           ),
-          button(TvPlayerFocus.share, Icons.ios_share_rounded, 'Distribuie',
+          slot(TvPlayerFocus.share, Icons.ios_share_rounded, 'Distribuie',
               actions.onShare),
-          button(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
+          slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
               'Ecran de repaus', actions.onRestNow),
-          button(
-            TvPlayerFocus.night,
-            pane.nightModesOn ? Icons.bedtime_rounded : Icons.bedtime_outlined,
-            'Moduri de noapte',
-            actions.onNightModes,
-            tint: pane.nightModesOn ? TvColors.primary : null,
+        ],
+        // Pink while a night mode is on: its menu holds them.
+        slot(
+          TvPlayerFocus.settings,
+          nightOn ? Icons.settings_rounded : Icons.settings_outlined,
+          'Setări',
+          actions.onSettings,
+          tint: nightOn ? TvColors.primary : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// A corner button, its name under it: secondary at rest, white in focus.
+class _CornerSlot extends StatelessWidget {
+  const _CornerSlot({
+    required this.pane,
+    required this.index,
+    required this.icon,
+    required this.name,
+    required this.onPressed,
+    this.tint,
+  });
+
+  final TvPlayerPane pane;
+  final int index;
+  final IconData icon;
+  final String name;
+  final VoidCallback onPressed;
+  final Color? tint;
+
+  /// Apple TV's 150 points: wide enough for the longest name.
+  static const width = 75.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final node = pane.focus.corner[index];
+    return SizedBox(
+      width: width,
+      child: Column(
+        children: [
+          TvCircleButton(
+            icon: icon,
+            label: name,
+            size: TvLook.cornerButtonSide,
+            tint: tint,
+            focusNode: node,
+            onArrow: (to) => pane.actions.onArrow(TvSpot.corner, index, to),
+            onPressed: onPressed,
+          ),
+          const SizedBox(height: 7),
+          ListenableBuilder(
+            listenable: node,
+            builder: (context, _) => AnimatedDefaultTextStyle(
+              duration: TvLook.focusChange,
+              style: TextStyle(
+                color: node.hasFocus ? Colors.white : TvColors.textSecondary,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+              child: ExcludeSemantics(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(name, maxLines: 1),
+                ),
+              ),
+            ),
           ),
         ],
-        button(TvPlayerFocus.settings, Icons.settings_rounded, 'Setări',
-            actions.onSettings),
-      ],
+      ),
     );
   }
 }
@@ -535,252 +588,6 @@ class _Buttons extends StatelessWidget {
               onPressed: model.toggleDislike,
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The side column's heading and its quiet rows.
-class _SideList extends StatelessWidget {
-  const _SideList({required this.title, required this.rows});
-
-  final String title;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title,
-            style: const TextStyle(
-                color: TvColors.textSecondary,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            physics: const NeverScrollableScrollPhysics(),
-            clipBehavior: Clip.none,
-            children: rows,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RecentSongs extends StatelessWidget {
-  const _RecentSongs({required this.pane});
-
-  final TvPlayerPane pane;
-
-  @override
-  Widget build(BuildContext context) {
-    final songs = pane.model.recentSongs;
-    if (songs == null || songs.isEmpty) return const SizedBox.shrink();
-    final heardNow = pane.model.heardNow();
-    return _SideList(
-      title: 'Melodii recente',
-      rows: [
-        for (final (i, song) in songs.indexed)
-          _QuietRow(
-            focusNode: pane.focus.side(i),
-            onArrow: (to) => pane.actions.onArrow(TvSpot.side, i, to),
-            onSelect: () => pane.actions.onOpenSong(song),
-            thumbnailUrl: song.thumbnailUrl,
-            title: song.title,
-            subtitle: song.artist,
-            trailing: tvSongAge(song.startedAt, heardNow),
-            focusSign: Icons.qr_code_rounded,
-          ),
-      ],
-    );
-  }
-}
-
-class _PlaylistItems extends StatelessWidget {
-  const _PlaylistItems({required this.pane});
-
-  final TvPlayerPane pane;
-
-  @override
-  Widget build(BuildContext context) {
-    final model = pane.model;
-    final items = model.playlistItems;
-    if (items.isEmpty) return const SizedBox.shrink();
-    return _SideList(
-      title: 'Listă de redare',
-      rows: [
-        for (final (i, item) in items.indexed)
-          _QuietRow(
-            focusNode: pane.focus.side(i),
-            onArrow: (to) => pane.actions.onArrow(TvSpot.side, i, to),
-            onSelect: () => pane.actions.onPlayItem(i),
-            thumbnailUrl: item.thumbnailUrl,
-            title: item.title.isEmpty ? 'Fără titlu' : item.title,
-            subtitle: _kind(item),
-            trailing: '',
-            isCurrent: i == model.playlistIndex,
-            isPlaying: i == model.playlistIndex && model.isPlaying,
-          ),
-      ],
-    );
-  }
-
-  static String _kind(PlaylistItem item) {
-    final kind = item.type.isYoutube
-        ? 'YouTube'
-        : item.type == PlaylistItemType.video
-            ? 'Video'
-            : 'Audio';
-    final seconds = item.durationSeconds;
-    if (seconds == null || seconds <= 0) return kind;
-    final m = seconds ~/ 60;
-    final s = (seconds % 60).toString().padLeft(2, '0');
-    return '$kind · $m:$s';
-  }
-}
-
-/// A row of the side list, as Apple TV's `QuietRowStyle`: no plate at
-/// rest, its words dimmed; a light plate in focus, dark words, a little
-/// larger. The item that plays stands on a pink plate.
-class _QuietRow extends StatelessWidget {
-  const _QuietRow({
-    required this.focusNode,
-    required this.onArrow,
-    required this.onSelect,
-    required this.thumbnailUrl,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
-    this.focusSign,
-    this.isCurrent = false,
-    this.isPlaying = false,
-  });
-
-  final FocusNode focusNode;
-  final KeyEventResult Function(TraversalDirection) onArrow;
-  final VoidCallback onSelect;
-  final String? thumbnailUrl;
-  final String title;
-  final String subtitle;
-  final String trailing;
-  final IconData? focusSign;
-  final bool isCurrent;
-  final bool isPlaying;
-
-  @override
-  Widget build(BuildContext context) {
-    return TvFocusable(
-      focusNode: focusNode,
-      onArrow: onArrow,
-      onSelect: onSelect,
-      scrollIntoView: true,
-      semanticLabel: '$title, $subtitle',
-      builder: (context, focused, _) {
-        final ink = focused
-            ? const Color(0xFF1C1C1E)
-            : isCurrent
-                ? Colors.white
-                : const Color(0x99FFFFFF);
-        final plate = focused
-            ? const Color(0xF2FFFFFF)
-            : isCurrent
-                ? TvColors.primary
-                : const Color(0x00FFFFFF);
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: AnimatedScale(
-            scale: focused ? 1.03 : 1,
-            duration: const Duration(milliseconds: 180),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: plate,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  _Thumbnail(url: thumbnailUrl, isPlaying: isPlaying),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: ink,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600)),
-                        if (subtitle.isNotEmpty)
-                          Text(subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: ink.withValues(alpha: ink.a * 0.75),
-                                  fontSize: 10.5)),
-                      ],
-                    ),
-                  ),
-                  if (trailing.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Text(trailing,
-                        style: TextStyle(
-                            color: ink.withValues(alpha: ink.a * 0.75),
-                            fontSize: 10.5)),
-                  ],
-                  if (focusSign != null && focused) ...[
-                    const SizedBox(width: 6),
-                    Icon(focusSign, size: 14, color: ink),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.url, required this.isPlaying});
-
-  final String? url;
-  final bool isPlaying;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = this.url;
-    return Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        color: TvColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(5),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const Icon(Icons.music_note_rounded,
-              size: 14, color: TvColors.textTertiary),
-          if (url != null && url.isNotEmpty)
-            ExtendedImage.network(url,
-                cache: true, cacheWidth: 90, fit: BoxFit.cover),
-          if (isPlaying)
-            const ColoredBox(
-              color: Color(0x80000000),
-              child: Center(child: TvPlayingBars(isPlaying: true, height: 12)),
-            ),
         ],
       ),
     );

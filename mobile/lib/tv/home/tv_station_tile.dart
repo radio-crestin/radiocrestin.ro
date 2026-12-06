@@ -25,6 +25,7 @@ class TvStationTile extends StatelessWidget {
     required this.onLongPress,
     required this.onArrow,
     required this.onFocused,
+    this.isQuiet = false,
     this.moveSides,
   });
 
@@ -40,8 +41,14 @@ class TvStationTile extends StatelessWidget {
   /// Set while this favorite is being moved.
   final TvMoveSides? moveSides;
 
-  static const _overhang =
-      TvLook.tileSide * (TvLook.tileFocusScale - 1) / 2;
+  /// While the player holds the focus the rows keep out of the eye, as
+  /// Apple TV's at 30 %: a painted shade over the picture (never an
+  /// opacity layer over the row) and a faded caption.
+  final bool isQuiet;
+
+  static const _quietChange = Duration(milliseconds: 350);
+
+  static const _overhang = TvLook.tileSide * (TvLook.tileFocusScale - 1) / 2;
 
   @override
   Widget build(BuildContext context) {
@@ -69,10 +76,16 @@ class TvStationTile extends StatelessWidget {
                 playback: playback,
                 isFavorite: isFavorite,
                 moveSides: moveSides,
+                isQuiet: isQuiet,
               ),
             ),
             const SizedBox(height: TvLook.captionGap),
-            _Caption(station: station, focused: focused),
+            AnimatedOpacity(
+              opacity: isQuiet ? 0.3 : 1,
+              duration: _quietChange,
+              curve: Curves.easeInOut,
+              child: _Caption(station: station, focused: focused),
+            ),
           ],
         ),
       ),
@@ -87,6 +100,7 @@ class _Artwork extends StatelessWidget {
     required this.playback,
     required this.isFavorite,
     required this.moveSides,
+    required this.isQuiet,
   });
 
   final Station station;
@@ -94,6 +108,7 @@ class _Artwork extends StatelessWidget {
   final TvPlayback playback;
   final bool isFavorite;
   final TvMoveSides? moveSides;
+  final bool isQuiet;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +151,14 @@ class _Artwork extends StatelessWidget {
             ),
           ),
           if (moveSides case final sides?) _MoveArrows(sides: sides),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: isQuiet ? 0.7 : 0),
+            duration: TvStationTile._quietChange,
+            curve: Curves.easeInOut,
+            builder: (context, a, _) => a == 0
+                ? const SizedBox.shrink()
+                : ColoredBox(color: Colors.black.withValues(alpha: a)),
+          ),
         ],
       ),
     );
@@ -155,8 +178,8 @@ class _HeartBadge extends StatelessWidget {
       height: _badgeSide,
       decoration:
           const BoxDecoration(color: _pausedFill, shape: BoxShape.circle),
-      child: const Icon(Icons.favorite_rounded,
-          size: 10, color: TvColors.primary),
+      child:
+          const Icon(Icons.favorite_rounded, size: 10, color: TvColors.primary),
     );
   }
 }
@@ -254,8 +277,8 @@ class _MoveArrows extends StatelessWidget {
           child: Container(
             width: _badgeSide,
             height: _badgeSide,
-            decoration: const BoxDecoration(
-                color: _pausedFill, shape: BoxShape.circle),
+            decoration:
+                const BoxDecoration(color: _pausedFill, shape: BoxShape.circle),
             child: Icon(icon, size: 14, color: Colors.white),
           ),
         );

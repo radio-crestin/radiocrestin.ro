@@ -16,6 +16,7 @@ import '../ambient/tv_background_gallery.dart';
 import '../ambient/tv_gallery_picture.dart';
 import '../ambient/tv_idle_layer.dart';
 import '../ambient/tv_resting_screens.dart';
+import '../player/tv_player_list_sheet.dart';
 import '../player/tv_player_model.dart';
 import '../player/tv_player_pane.dart';
 import '../player/tv_player_sheets.dart';
@@ -24,7 +25,6 @@ import '../tv_youtube_auto_advance.dart';
 import '../widgets/tv_blurred_artwork.dart';
 import '../widgets/tv_menu.dart';
 import '../widgets/tv_video_surface.dart';
-import '../widgets/tv_youtube_search_sheet.dart';
 import 'tv_home_focus.dart';
 import 'tv_home_shelves.dart';
 import 'tv_home_text.dart';
@@ -319,9 +319,8 @@ class TvMainScreenState extends State<TvMainScreen> {
 
   void _focusRow(int row, {double? fromX}) {
     final shelf = _shelves[row];
-    final index = _rowsFocus.remembered[shelf.id] ??
-        _nearestCard(shelf, fromX) ??
-        0;
+    final index =
+        _rowsFocus.remembered[shelf.id] ?? _nearestCard(shelf, fromX) ?? 0;
     final clamped = index.clamp(0, shelf.stations.length - 1);
     _scrollPage(_rowOffset(row));
     _scrollRowTo(shelf.id, clamped);
@@ -344,9 +343,12 @@ class TvMainScreenState extends State<TvMainScreen> {
     return best;
   }
 
-  /// The page's scroll that shows [row] near the top, the player's last
-  /// lines over it.
-  double _rowOffset(int row) => _rowTop(row) - 40;
+  /// The page's scroll that shows [row]: the first where it stands under
+  /// the player, which stays whole, as on Apple TV; another at the top,
+  /// over it only the empty gap that ends the row before, so no caption
+  /// is cut by the screen's edge.
+  double _rowOffset(int row) =>
+      row == 0 ? 0 : _rowTop(row) - TvLook.rowBottomGap;
 
   void _scrollPage(double offset) {
     if (!_page.hasClients) return;
@@ -414,8 +416,7 @@ class TvMainScreenState extends State<TvMainScreen> {
 
   /// The player's controls that show now, in order.
   List<int> get _shownControls {
-    final canRate =
-        !_player.isPlaylist && (_player.station?.songId ?? -1) > 0;
+    final canRate = !_player.isPlaylist && (_player.station?.songId ?? -1) > 0;
     return [
       TvPlayerFocus.previous,
       TvPlayerFocus.play,
@@ -424,16 +425,10 @@ class TvMainScreenState extends State<TvMainScreen> {
     ];
   }
 
-  int get _sideCount => _player.isPlaylist
-      ? _player.playlistItems.length
-      : _player.recentSongs?.length ?? 0;
-
   KeyEventResult _playerArrow(TvSpot spot, int index, TraversalDirection to) {
     final corner = _playerFocus.corner;
     final hasStation = _player.station != null;
-    final firstCorner = hasStation
-        ? corner[TvPlayerFocus.favorite]
-        : corner[TvPlayerFocus.settings];
+    final first = hasStation ? TvPlayerFocus.list : TvPlayerFocus.settings;
     void rows() {
       if (_shelves.isNotEmpty) _focusRow(0);
     }
@@ -447,18 +442,15 @@ class TvMainScreenState extends State<TvMainScreen> {
             _playerFocus.controls[shown[at - 1]].requestFocus();
           case TraversalDirection.right when at < shown.length - 1:
             _playerFocus.controls[shown[at + 1]].requestFocus();
-          case TraversalDirection.right:
-            (_sideCount > 0 ? _playerFocus.side(0) : firstCorner)
-                .requestFocus();
+          // Up: the corner's first button, "Melodii recente".
           case TraversalDirection.up:
-            firstCorner.requestFocus();
+            corner[first].requestFocus();
           case TraversalDirection.down:
             rows();
           default:
             break;
         }
       case TvSpot.corner:
-        final first = hasStation ? 0 : TvPlayerFocus.settings;
         switch (to) {
           case TraversalDirection.left when index > first:
             corner[index - 1].requestFocus();
@@ -469,22 +461,55 @@ class TvMainScreenState extends State<TvMainScreen> {
           default:
             break;
         }
-      case TvSpot.side:
-        switch (to) {
-          case TraversalDirection.up:
-            (index > 0 ? _playerFocus.side(index - 1) : firstCorner)
-                .requestFocus();
-          case TraversalDirection.down:
-            index + 1 < _sideCount
-                ? _playerFocus.side(index + 1).requestFocus()
-                : rows();
-          case TraversalDirection.left:
-            _focusPlay();
-          case TraversalDirection.right:
-            break;
-        }
     }
     return KeyEventResult.handled;
+  }
+
+  // MARK: - The corner's menus
+
+  /// Settings opens a menu first, as on Apple TV: the sleep timer and the
+  /// darker screen at hand, all the settings last.
+  void _openSettingsMenu() {
+    final modes = TvNightModes.instance;
+    showTvMenu(context, title: 'Setări', items: [
+      TvMenuItem(
+        label: _sleepTitle(modes),
+        icon: Icons.bedtime_outlined,
+        onSelect: _openSleepMenu,
+      ),
+      TvMenuItem(
+        label: 'Ecran întunecat',
+        icon: Icons.contrast_rounded,
+        isChecked: modes.dimsScreen,
+        onSelect: () => modes.setDimsScreen(!modes.dimsScreen),
+      ),
+      TvMenuItem(
+        label: 'Toate setările',
+        icon: Icons.settings_rounded,
+        onSelect: widget.onOpenSettings,
+      ),
+    ]);
+  }
+
+  void _openSleepMenu() {
+    final modes = TvNightModes.instance;
+    showTvMenu(context, title: 'Somn', items: [
+      for (final minutes in TvNightModes.sleepChoices)
+        TvMenuItem(
+          label: tvDelayLabel(Duration(minutes: minutes)),
+          icon: Icons.schedule_rounded,
+          isChecked: modes.sleepMinutes == minutes,
+          onSelect: () => modes.setSleep(minutes),
+        ),
+    ]);
+  }
+
+  static String _sleepTitle(TvNightModes modes) {
+    final at = modes.sleepsAt;
+    if (at == null) return 'Somn';
+    final time = '${at.hour.toString().padLeft(2, '0')}:'
+        '${at.minute.toString().padLeft(2, '0')}';
+    return 'Somn · până la $time';
   }
 
   /// Back: ends a move, or brings the rows back to the player. False when
@@ -561,6 +586,7 @@ class TvMainScreenState extends State<TvMainScreen> {
         SliverToBoxAdapter(
           child: SizedBox(
             height: _playerHeight(context),
+            // The buttons reach under it, over the first row's title line.
             child: ListenableBuilder(
               listenable: TvNightModes.instance,
               builder: (context, _) => _playerPane(),
@@ -596,23 +622,19 @@ class TvMainScreenState extends State<TvMainScreen> {
           showsBody: youtube == null,
           actions: TvPlayerActions(
             onArrow: _playerArrow,
+            onList: () => showTvPlayerList(context, _player),
             onShare: () {
               final station = _player.station;
               if (station != null) showTvShareSheet(context, station);
             },
             onRestNow: () => _restNow.value++,
-            onNightModes: () => showTvNightModesSheet(context),
-            onSettings: widget.onOpenSettings,
-            onOpenSong: (song) => showTvYoutubeSearch(context,
-                title: song.title, artist: song.artist),
-            onPlayItem: (index) =>
-                GetIt.instance<PlaylistController>().playItemAt(index),
+            onSettings: _openSettingsMenu,
           ),
         ),
         if (youtube != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-                TvLook.margin, TvPlayerPane.contentTop, TvLook.margin, 0),
+            padding: const EdgeInsets.fromLTRB(TvPlayerPane.leading,
+                TvPlayerPane.contentTop, TvLook.margin, 0),
             child: Align(
               alignment: Alignment.topLeft,
               child: TvYoutubeUpNextCard(
@@ -636,12 +658,13 @@ class TvMainScreenState extends State<TvMainScreen> {
       height: _rowHeight(shelf),
       child: _ShelfRow(
         shelf: shelf,
+        isQuiet: !_onRows,
         scroll: _rowsFocus.row(shelf.id),
         tile: (index) {
           final station = shelf.stations[index];
           final id = station.id as int;
-          final moving = _move?.stationId == id &&
-              shelf.kind == TvShelfKind.favorites;
+          final moving =
+              _move?.stationId == id && shelf.kind == TvShelfKind.favorites;
           return TvStationTile(
             station: station,
             playback: _playbackOf(station),
@@ -654,6 +677,7 @@ class TvMainScreenState extends State<TvMainScreen> {
             onLongPress: () => _hold(station, shelf),
             onArrow: (to) => _cardArrow(row, index, to),
             onFocused: () => _cardFocused(row, index),
+            isQuiet: !_onRows,
           );
         },
       ),
@@ -693,7 +717,7 @@ class _Backdrop extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   TvGalleryPicture(url: picture?.sized(1920)),
-                  const ColoredBox(color: Color(0x8C000000)),
+                  const ColoredBox(color: Color(0x9E000000)),
                 ],
               );
             },
@@ -726,11 +750,17 @@ class _Backdrop extends StatelessWidget {
 class _ShelfRow extends StatelessWidget {
   const _ShelfRow({
     required this.shelf,
+    required this.isQuiet,
     required this.scroll,
     required this.tile,
   });
 
   final TvShelf shelf;
+
+  /// While the player holds the focus the rows keep out of the eye, as
+  /// Apple TV's at 30 %: the title fades (a small area), the cards dim
+  /// themselves ([TvStationTile.isQuiet]).
+  final bool isQuiet;
   final ScrollController scroll;
   final Widget Function(int index) tile;
 
@@ -750,36 +780,45 @@ class _ShelfRow extends StatelessWidget {
                 left: TvLook.margin, bottom: TvLook.rowTitleGap),
             child: SizedBox(
               height: TvLook.rowTitleHeight,
-              child: _ShelfTitle(shelf: shelf),
+              child: AnimatedOpacity(
+                opacity: isQuiet ? _quietOpacity : 1,
+                duration: _quietChange,
+                curve: Curves.easeInOut,
+                child: _ShelfTitle(shelf: shelf),
+              ),
             ),
           ),
-        SizedBox(
-          height: cardsHeight,
-          child: ListView.builder(
-            controller: scroll,
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            // A card in focus grows over the row's edges and the margins.
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.fromLTRB(
-                TvLook.margin, TvLook.rowFocusRoom, TvLook.margin, 0),
-            itemExtent: TvLook.tileSide + TvLook.tileSpacing,
-            itemCount: shelf.stations.length,
-            itemBuilder: (context, index) => Align(
-              // Keyed by station: a favorite being moved keeps its card,
-              // and the card its focus.
-              key: ValueKey<int>(shelf.stations[index].id as int),
-              alignment: Alignment.topLeft,
-              child: tile(index),
-            ),
-            findChildIndexCallback: (key) {
-              final id = (key as ValueKey<int>).value;
-              final i = shelf.stations.indexWhere((s) => s.id == id);
-              return i < 0 ? null : i;
-            },
-          ),
-        ),
+        SizedBox(height: cardsHeight, child: _cards()),
       ],
+    );
+  }
+
+  static const _quietOpacity = 0.3;
+  static const _quietChange = Duration(milliseconds: 350);
+
+  Widget _cards() {
+    return ListView.builder(
+      controller: scroll,
+      scrollDirection: Axis.horizontal,
+      physics: const NeverScrollableScrollPhysics(),
+      // A card in focus grows over the row's edges and the margins.
+      clipBehavior: Clip.none,
+      padding: const EdgeInsets.fromLTRB(
+          TvLook.margin, TvLook.rowFocusRoom, TvLook.margin, 0),
+      itemExtent: TvLook.tileSide + TvLook.tileSpacing,
+      itemCount: shelf.stations.length,
+      itemBuilder: (context, index) => Align(
+        // Keyed by station: a favorite being moved keeps its card,
+        // and the card its focus.
+        key: ValueKey<int>(shelf.stations[index].id as int),
+        alignment: Alignment.topLeft,
+        child: tile(index),
+      ),
+      findChildIndexCallback: (key) {
+        final id = (key as ValueKey<int>).value;
+        final i = shelf.stations.indexWhere((s) => s.id == id);
+        return i < 0 ? null : i;
+      },
     );
   }
 }

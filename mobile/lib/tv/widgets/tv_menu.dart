@@ -9,10 +9,14 @@ class TvMenuItem {
     required this.label,
     required this.icon,
     required this.onSelect,
+    this.isChecked = false,
   });
 
   final String label;
   final IconData icon;
+
+  /// A checkmark at the end: the choice made, a setting on.
+  final bool isChecked;
 
   /// Runs after the menu closed.
   final VoidCallback onSelect;
@@ -78,29 +82,29 @@ class _TvMenu extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: TvColors.textSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: TvColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            for (final (i, item) in all.indexed)
-              _Row(
-                item: item,
-                autofocus: i == 0,
-                onSelect: () => Navigator.of(context).pop(item),
-              ),
-          ],
+              for (final (i, item) in all.indexed)
+                _Row(
+                  item: item,
+                  autofocus: i == 0,
+                  onSelect: () => Navigator.of(context).pop(item),
+                ),
+            ],
           ),
         ),
       ),
@@ -149,6 +153,8 @@ class _Row extends StatelessWidget {
                   ),
                 ),
               ),
+              if (item.isChecked)
+                Icon(Icons.check_rounded, size: 18, color: color),
             ],
           ),
         );

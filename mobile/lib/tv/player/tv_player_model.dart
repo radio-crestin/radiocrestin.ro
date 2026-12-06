@@ -143,7 +143,9 @@ class TvPlayerModel extends ChangeNotifier {
 
   void _readLike() {
     final s = station;
-    like = s == null ? 0 : GetIt.instance<SongLikeService>().getLikeStatus(s.songId);
+    like = s == null
+        ? 0
+        : GetIt.instance<SongLikeService>().getLikeStatus(s.songId);
   }
 
   /// The instant the listener hears now on the station: the buffer setting
