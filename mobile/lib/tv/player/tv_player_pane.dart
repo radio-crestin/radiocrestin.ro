@@ -88,9 +88,13 @@ class TvPlayerPane extends StatelessWidget {
     required this.actions,
     required this.nightModesOn,
     this.showsBody = true,
+    this.recedes = false,
   });
 
   final TvPlayerModel model;
+
+  /// The focus is on the rows: the player and its corner fade back.
+  final bool recedes;
 
   /// False while a YouTube clip's "up next" card stands in for the
   /// player's lines.
@@ -103,11 +107,20 @@ class TvPlayerPane extends StatelessWidget {
 
   /// The player's height: at rest only the first row shows under it, low
   /// on the screen with room between them.
-  static const height = 365.0;
+  static const height = 385.0;
 
-  /// The top of the screen and more stays clear, so a video behind shows.
-  static const contentTop = 120.0;
-  static const artworkSide = 200.0;
+  /// How much lower the rows rest while the player holds the focus: only
+  /// the top of the first row's cards shows, and the page is the station
+  /// that plays ([TvLook.restingRowsDrop]).
+  static const restingRowsDrop = TvLook.restingRowsDrop;
+
+  /// The artwork in the middle of the free room, between the corner
+  /// buttons' bottom and the resting rows' title.
+  static const contentTop =
+      (_cornerBottom + _restingRowsTop) / 2 - artworkSide / 2;
+  static const _cornerBottom = TvLook.topBarTop + TvLook.cornerButtonSide;
+  static const _restingRowsTop = height + restingRowsDrop;
+  static const artworkSide = 220.0;
   static const gap = 36.0;
 
   /// The artwork a little in from the screen's margin.
@@ -142,38 +155,62 @@ class TvPlayerPane extends StatelessWidget {
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
-          child: _Corner(pane: this),
+          child: _Recede(recedes: recedes, child: _Corner(pane: this)),
         ),
         if (body) ...[
           Positioned(
             top: contentTop,
             left: leading,
-            child: _Artwork(model: model),
+            child: _Recede(recedes: recedes, child: _Artwork(model: model)),
           ),
           Positioned(
             top: contentTop,
             left: textLeading,
             width: linesWidth,
-            child: _Info(pane: this, station: station),
+            child: _Recede(
+                recedes: recedes, child: _Info(pane: this, station: station)),
           ),
           if (model.isPlaylist)
             Positioned(
               top: scrubberTrack - TvPlaylistScrubber.trackCenter,
               left: textLeading,
               width: linesWidth,
-              child: TvPlaylistScrubber(
-                focusNode: focus.scrubber,
-                onArrow: (to) => actions.onArrow(TvSpot.scrubber, 0, to),
-                onPress: model.togglePlayback,
+              child: _Recede(
+                recedes: recedes,
+                child: TvPlaylistScrubber(
+                  focusNode: focus.scrubber,
+                  onArrow: (to) => actions.onArrow(TvSpot.scrubber, 0, to),
+                  onPress: model.togglePlayback,
+                ),
               ),
             ),
           Positioned(
             top: controlsTop,
             left: textLeading,
-            child: _Buttons(pane: this),
+            child: _Recede(recedes: recedes, child: _Buttons(pane: this)),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// A part of the player that steps back while the focus is on the rows,
+/// as Apple TV's: each part fades on its own, small layers rather than
+/// one the size of the player.
+class _Recede extends StatelessWidget {
+  const _Recede({required this.recedes, required this.child});
+
+  final bool recedes;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: recedes ? TvLook.quietPlayer : 1,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOut,
+      child: child,
     );
   }
 }
