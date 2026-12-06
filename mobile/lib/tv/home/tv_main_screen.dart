@@ -1,0 +1,797 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:get_it/get_it.dart';
+
+import '../../appAudioHandler.dart';
+import '../../queries/getStations.graphql.dart';
+import '../../services/playlist_controller.dart';
+import '../../services/station_data_service.dart';
+import '../../types/Station.dart';
+import '../ambient/tv_activity.dart';
+import '../ambient/tv_ambient_settings.dart';
+import '../ambient/tv_background_gallery.dart';
+import '../ambient/tv_gallery_picture.dart';
+import '../ambient/tv_idle_layer.dart';
+import '../ambient/tv_resting_screens.dart';
+import '../player/tv_player_model.dart';
+import '../player/tv_player_pane.dart';
+import '../player/tv_player_sheets.dart';
+import '../tv_theme.dart';
+import '../tv_youtube_auto_advance.dart';
+import '../widgets/tv_blurred_artwork.dart';
+import '../widgets/tv_menu.dart';
+import '../widgets/tv_video_surface.dart';
+import '../widgets/tv_youtube_search_sheet.dart';
+import 'tv_home_focus.dart';
+import 'tv_home_shelves.dart';
+import 'tv_home_text.dart';
+import 'tv_station_tile.dart';
+
+/// The Android TV app's one screen, as Apple TV's: the player at the top,
+/// the station rows under it.
+///
+/// The player fills the screen but for the first row ("Favorite"), which
+/// peeks at the bottom. Down from the player's buttons scrolls the rows
+/// up: a press on a station plays it and keeps the rows open; Up from the
+/// first row goes back to the buttons, and the rows sink back to their
+/// peek. A video or a TV plays full screen behind the same chrome. After
+/// a while without a press everything rests into the picture and the
+/// clock ([TvIdleLayer]).
+///
+/// The rows (by category, a memory per row, the card menu, moving a
+/// favorite) are Apple TV's `HomeShelves` and `StationShelfRow`.
+class TvMainScreen extends StatefulWidget {
+  const TvMainScreen({
+    super.key,
+    required this.onOpenSettings,
+    required this.youtubeCountdown,
+  });
+
+  final VoidCallback onOpenSettings;
+
+  /// The shell's YouTube auto-advance, shown by the "up next" card.
+  final ValueListenable<TvYoutubeCountdown?> youtubeCountdown;
+
+  @override
+  State<TvMainScreen> createState() => TvMainScreenState();
+}
+
+/// The favorite being moved, and the order to go back to on Back.
+typedef _FavoriteMove = ({int stationId, List<String> original});
+
+class TvMainScreenState extends State<TvMainScreen> {
+  final _audio = GetIt.instance<AppAudioHandler>();
+  final _data = GetIt.instance<StationDataService>();
+  final _player = TvPlayerModel();
+  final _playerFocus = TvPlayerFocus();
+  final _rowsFocus = TvHomeFocus();
+  final _page = ScrollController();
+  final _restNow = ValueNotifier<int>(0);
+  final List<StreamSubscription<Object?>> _subscriptions = [];
+
+  List<Station> _ordered = const [];
+  List<String> _favorites = const [];
+  List<String> _hidden = const [];
+  List<Query$GetStations$station_groups> _groups = const [];
+  List<TvShelf> _shelves = const [];
+  _FavoriteMove? _move;
+
+  /// Whether the focus is on the rows: Back then comes up to the player.
+  bool _onRows = false;
+
+  /// Something played since the app opened (the verse waits for none).
+  bool _hasPlayed = false;
+  TvRest _rest = TvRest.none;
+
+  static const _perGridLine = 7;
+
+  /// How much of the first row shows under the player.
+  static const _peek = 100.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ordered = _data.orderedStations.value;
+    _favorites = _data.favoriteStationSlugs.value;
+    _hidden = _data.hiddenStationSlugs.value;
+    _groups = _data.stationGroups.value;
+    _hasPlayed = _audio.playbackState.value.playing;
+    _rebuildShelves();
+    _listen(_data.orderedStations.stream, (s) => _ordered = s);
+    _listen(_data.favoriteStationSlugs.stream, (s) => _favorites = s);
+    _listen(_data.hiddenStationSlugs.stream, (s) => _hidden = s);
+    _listen(_data.stationGroups.stream, (s) => _groups = s);
+    _player.addListener(_onPlayer);
+    for (final (i, node) in _playerFocus.controls.indexed) {
+      node.addListener(() {
+        if (node.hasFocus) _playerFocused(control: i);
+      });
+    }
+    for (final node in _playerFocus.corner) {
+      node.addListener(() {
+        if (node.hasFocus) _playerFocused();
+      });
+    }
+    TvNightModes.instance.addListener(_onNightModes);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusPlay());
+  }
+
+  void _listen<T>(Stream<T> stream, void Function(T) apply) {
+    _subscriptions.add(stream.listen((value) {
+      if (!mounted) return;
+      setState(() {
+        apply(value);
+        _rebuildShelves();
+      });
+    }));
+  }
+
+  void _onPlayer() {
+    if (_player.isPlaying) _hasPlayed = true;
+    if (mounted) setState(() {});
+  }
+
+  void _onNightModes() {
+    TvBackgroundGallery.instance.forceNight(TvNightModes.instance.isNightTime);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    TvNightModes.instance.removeListener(_onNightModes);
+    _player.removeListener(_onPlayer);
+    _player.dispose();
+    _playerFocus.dispose();
+    _rowsFocus.dispose();
+    _page.dispose();
+    _restNow.dispose();
+    super.dispose();
+  }
+
+  // MARK: - Rows
+
+  void _rebuildShelves() {
+    final hidden = _hidden.toSet();
+    final all = [
+      for (final s in _ordered)
+        if (!hidden.contains(s.slug)) s,
+    ];
+    _shelves = TvHomeShelves.build(
+      all: all,
+      favorites: _data.favoritesIn(all),
+      groups: _groups,
+      perGridLine: _perGridLine,
+    ).where((shelf) => shelf.stations.isNotEmpty).toList();
+    _rowsFocus.keepOnly(
+      cards: {
+        for (final shelf in _shelves)
+          for (final s in shelf.stations)
+            TvHomeFocus.cardKey(shelf.id, s.id as int),
+      },
+      rows: {for (final shelf in _shelves) shelf.id},
+    );
+  }
+
+  double _playerHeight(BuildContext context) =>
+      MediaQuery.sizeOf(context).height - _peek;
+
+  double _rowHeight(TvShelf shelf) => shelf.showsTitle
+      ? TvLook.rowHeight
+      : TvLook.rowHeight - TvLook.rowTitleHeight - TvLook.rowTitleGap;
+
+  double _rowTop(int index) {
+    var top = _playerHeight(context);
+    for (var i = 0; i < index; i++) {
+      top += _rowHeight(_shelves[i]);
+    }
+    return top;
+  }
+
+  TvPlayback _playbackOf(Station station) {
+    if (_player.station?.id != station.id) return TvPlayback.notCurrent;
+    return _player.isPlaying || _player.isLoading
+        ? TvPlayback.playing
+        : TvPlayback.paused;
+  }
+
+  // MARK: - Pressing and holding a card
+
+  void _press(Station station, TvShelf shelf) {
+    if (_move != null) {
+      _endMove();
+      return;
+    }
+    final fromFavorites = shelf.kind == TvShelfKind.favorites;
+    void tuneIn() => _audio.playStation(station,
+        fromFavorites: fromFavorites, fromGroup: shelf.groupSlug);
+    switch (TvStationPress.of(station, _playbackOf(station))) {
+      case TvStationPress.tuneIn:
+        tuneIn();
+      case TvStationPress.resume:
+        _audio.play();
+      case TvStationPress.openPlayer:
+        if (_player.station?.id != station.id) tuneIn();
+        _focusPlay();
+    }
+  }
+
+  void _hold(Station station, TvShelf shelf) {
+    final String title = station.title;
+    if (_move != null) {
+      showTvMenu(context, title: title, items: [
+        TvMenuItem(
+            label: 'Lasă aici', icon: Icons.check_rounded, onSelect: _endMove),
+        TvMenuItem(
+            label: 'Pune înapoi',
+            icon: Icons.undo_rounded,
+            onSelect: _giveUpMove),
+      ]);
+      return;
+    }
+    final isFavorite = _favorites.contains(station.slug);
+    final inFavorites = shelf.kind == TvShelfKind.favorites;
+    showTvMenu(context, title: title, items: [
+      if (inFavorites && shelf.stations.length > 1)
+        TvMenuItem(
+          label: 'Mută',
+          icon: Icons.swap_horiz_rounded,
+          onSelect: () => _beginMove(station),
+        ),
+      if (inFavorites && shelf.stations.first.id != station.id)
+        TvMenuItem(
+          label: 'Mută pe primul loc',
+          icon: Icons.first_page_rounded,
+          onSelect: () => _carry(station, to: 0),
+        ),
+      TvMenuItem(
+        label: isFavorite ? 'Elimină din favorite' : 'Adaugă la favorite',
+        icon: isFavorite
+            ? Icons.heart_broken_rounded
+            : Icons.favorite_border_rounded,
+        onSelect: () => _audio.setStationIsFavorite(station, !isFavorite),
+      ),
+    ]);
+  }
+
+  void _beginMove(Station station) => setState(() => _move = (
+        stationId: station.id as int,
+        original: List.of(_favorites),
+      ));
+
+  void _endMove() => setState(() => _move = null);
+
+  void _giveUpMove() {
+    final move = _move;
+    if (move == null) return;
+    _data.setFavoriteOrder(move.original);
+    setState(() => _move = null);
+  }
+
+  /// Puts [station] at [to] among the favorites as shown.
+  void _carry(Station station, {required int to}) {
+    final shelf = _shelves.firstWhere((s) => s.kind == TvShelfKind.favorites);
+    final shown = [for (final s in shelf.stations) s.slug as String];
+    final from = shown.indexOf(station.slug);
+    final target = to.clamp(0, shown.length - 1);
+    if (from < 0 || from == target) return;
+    shown.insert(target, shown.removeAt(from));
+    _data.setFavoriteOrder(shown);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollRowTo(shelf.id, target);
+    });
+  }
+
+  // MARK: - Focus
+
+  void _focusPlay() {
+    if (!mounted) return;
+    final node = _player.station == null
+        ? _playerFocus.corner[TvPlayerFocus.settings]
+        : _playerFocus.controls[_playerFocus.lastControl];
+    node.requestFocus();
+  }
+
+  /// The player took the focus: the rows sink back to their peek.
+  void _playerFocused({int? control}) {
+    if (control != null) _playerFocus.lastControl = control;
+    _scrollPage(0);
+    if (_onRows) setState(() => _onRows = false);
+  }
+
+  void _focusRow(int row, {double? fromX}) {
+    final shelf = _shelves[row];
+    final index = _rowsFocus.remembered[shelf.id] ??
+        _nearestCard(shelf, fromX) ??
+        0;
+    final clamped = index.clamp(0, shelf.stations.length - 1);
+    _scrollPage(_rowOffset(row));
+    _scrollRowTo(shelf.id, clamped);
+    _rowsFocus.card(shelf.id, shelf.stations[clamped].id as int).requestFocus();
+  }
+
+  int? _nearestCard(TvShelf shelf, double? x) {
+    if (x == null) return null;
+    int? best;
+    var bestDistance = double.infinity;
+    for (final (i, s) in shelf.stations.indexed) {
+      final node = _rowsFocus.card(shelf.id, s.id as int);
+      if (node.context == null) continue;
+      final distance = (node.rect.center.dx - x).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /// The page's scroll that shows [row] near the top, the player's last
+  /// lines over it.
+  double _rowOffset(int row) => _rowTop(row) - 90;
+
+  void _scrollPage(double offset) {
+    if (!_page.hasClients) return;
+    final target = offset.clamp(0.0, _page.position.maxScrollExtent);
+    if ((target - _page.offset).abs() < 1) return;
+    _page.animateTo(target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic);
+  }
+
+  void _scrollRowTo(String rowId, int index) {
+    final scroll = _rowsFocus.row(rowId);
+    if (!scroll.hasClients) return;
+    final position = scroll.position;
+    const step = TvLook.tileSide + TvLook.tileSpacing;
+    final left = index * step;
+    final room = position.viewportDimension - 2 * TvLook.margin;
+    var target = position.pixels;
+    if (left < target) target = left;
+    if (left + TvLook.tileSide > target + room) {
+      target = left + TvLook.tileSide - room;
+    }
+    target = target.clamp(0.0, position.maxScrollExtent);
+    if (target == position.pixels) return;
+    scroll.animateTo(target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic);
+  }
+
+  void _cardFocused(int row, int index) {
+    final shelf = _shelves[row];
+    _rowsFocus.remembered[shelf.id] = index;
+    _scrollPage(_rowOffset(row));
+    _scrollRowTo(shelf.id, index);
+    if (!_onRows) setState(() => _onRows = true);
+  }
+
+  KeyEventResult _cardArrow(int row, int index, TraversalDirection to) {
+    final shelf = _shelves[row];
+    final x = _rowsFocus
+        .card(shelf.id, shelf.stations[index].id as int)
+        .rect
+        .center
+        .dx;
+    switch (to) {
+      case TraversalDirection.left || TraversalDirection.right:
+        final target = index + (to == TraversalDirection.left ? -1 : 1);
+        if (_move != null) {
+          _carry(shelf.stations[index], to: target);
+        } else if (target >= 0 && target < shelf.stations.length) {
+          _rowsFocus
+              .card(shelf.id, shelf.stations[target].id as int)
+              .requestFocus();
+        }
+      case TraversalDirection.up:
+        if (_move != null) break;
+        row > 0 ? _focusRow(row - 1, fromX: x) : _focusPlay();
+      case TraversalDirection.down:
+        if (_move != null) break;
+        if (row + 1 < _shelves.length) _focusRow(row + 1, fromX: x);
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// The player's controls that show now, in order.
+  List<int> get _shownControls {
+    final canRate =
+        !_player.isPlaylist && (_player.station?.songId ?? -1) > 0;
+    return [
+      TvPlayerFocus.previous,
+      TvPlayerFocus.play,
+      TvPlayerFocus.next,
+      if (canRate) ...[TvPlayerFocus.like, TvPlayerFocus.dislike],
+    ];
+  }
+
+  int get _sideCount => _player.isPlaylist
+      ? _player.playlistItems.length
+      : _player.recentSongs?.length ?? 0;
+
+  KeyEventResult _playerArrow(TvSpot spot, int index, TraversalDirection to) {
+    final corner = _playerFocus.corner;
+    final hasStation = _player.station != null;
+    final firstCorner = hasStation
+        ? corner[TvPlayerFocus.favorite]
+        : corner[TvPlayerFocus.settings];
+    void rows() {
+      if (_shelves.isNotEmpty) _focusRow(0);
+    }
+
+    switch (spot) {
+      case TvSpot.control:
+        final shown = _shownControls;
+        final at = shown.indexOf(index);
+        switch (to) {
+          case TraversalDirection.left when at > 0:
+            _playerFocus.controls[shown[at - 1]].requestFocus();
+          case TraversalDirection.right when at < shown.length - 1:
+            _playerFocus.controls[shown[at + 1]].requestFocus();
+          case TraversalDirection.right:
+            (_sideCount > 0 ? _playerFocus.side(0) : firstCorner)
+                .requestFocus();
+          case TraversalDirection.up:
+            firstCorner.requestFocus();
+          case TraversalDirection.down:
+            rows();
+          default:
+            break;
+        }
+      case TvSpot.corner:
+        final first = hasStation ? 0 : TvPlayerFocus.settings;
+        switch (to) {
+          case TraversalDirection.left when index > first:
+            corner[index - 1].requestFocus();
+          case TraversalDirection.right when index < TvPlayerFocus.settings:
+            corner[index + 1].requestFocus();
+          case TraversalDirection.down:
+            hasStation ? _focusPlay() : rows();
+          default:
+            break;
+        }
+      case TvSpot.side:
+        switch (to) {
+          case TraversalDirection.up:
+            (index > 0 ? _playerFocus.side(index - 1) : firstCorner)
+                .requestFocus();
+          case TraversalDirection.down:
+            index + 1 < _sideCount
+                ? _playerFocus.side(index + 1).requestFocus()
+                : rows();
+          case TraversalDirection.left:
+            _focusPlay();
+          case TraversalDirection.right:
+            break;
+        }
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Back: ends a move, or brings the rows back to the player. False when
+  /// there is nothing to undo, and Back leaves the app.
+  bool handleBack() {
+    if (TvActivity.instance.justWoke) return true;
+    if (_move != null) {
+      _giveUpMove();
+      return true;
+    }
+    if (_onRows) {
+      _focusPlay();
+      return true;
+    }
+    return false;
+  }
+
+  // MARK: - Build
+
+  TvIdleInputs _idleInputs() {
+    final station = _player.station;
+    return TvIdleInputs(
+      hasPlayed: _hasPlayed,
+      isPlaying: _player.isPlaying,
+      isVideo: _player.isVideoMode,
+      onRows: _onRows,
+      nowPlaying: station == null
+          ? null
+          : TvRestingNowPlaying(
+              station: station,
+              isPlaying: _player.isPlaying,
+              playlistItem: _player.playlistItem,
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chromeHidden = _rest == TvRest.chromeHidden;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _Backdrop(model: _player, rowsOpen: _onRows),
+        TvIdleLayer(
+          inputs: _idleInputs,
+          restNow: _restNow,
+          onRestChanged: (rest) => setState(() => _rest = rest),
+          child: AnimatedSlide(
+            // A resting video keeps only its picture: the chrome slides
+            // away (a move, not a fade over the video).
+            offset: chromeHidden ? const Offset(0, 1) : Offset.zero,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeInOutCubic,
+            child: _ordered.isEmpty && _player.station == null
+                ? const Center(
+                    child: CircularProgressIndicator(
+                        color: TvColors.primary, strokeWidth: 2.5),
+                  )
+                : _pageView(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pageView(BuildContext context) {
+    return CustomScrollView(
+      controller: _page,
+      physics: const NeverScrollableScrollPhysics(),
+      // The rows near the screen stay built, so the focus can go to the
+      // row under or over.
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+      slivers: [
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: _playerHeight(context),
+            child: ListenableBuilder(
+              listenable: TvNightModes.instance,
+              builder: (context, _) => _playerPane(),
+            ),
+          ),
+        ),
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, row) => _row(row),
+            childCount: _shelves.length,
+            findChildIndexCallback: (key) {
+              final id = (key as ValueKey<String>).value;
+              final i = _shelves.indexWhere((s) => s.id == id);
+              return i < 0 ? null : i;
+            },
+          ),
+        ),
+        SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.sizeOf(context).height / 2)),
+      ],
+    );
+  }
+
+  Widget _playerPane() {
+    final youtube = _player.youtubeItem;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        TvPlayerPane(
+          model: _player,
+          focus: _playerFocus,
+          nightModesOn: TvNightModes.instance.anyOn,
+          showsBody: youtube == null,
+          actions: TvPlayerActions(
+            onArrow: _playerArrow,
+            onShare: () {
+              final station = _player.station;
+              if (station != null) showTvShareSheet(context, station);
+            },
+            onRestNow: () => _restNow.value++,
+            onNightModes: () => showTvNightModesSheet(context),
+            onSettings: widget.onOpenSettings,
+            onOpenSong: (song) => showTvYoutubeSearch(context,
+                title: song.title, artist: song.artist),
+            onPlayItem: (index) =>
+                GetIt.instance<PlaylistController>().playItemAt(index),
+          ),
+        ),
+        if (youtube != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                TvLook.margin, TvPlayerPane.contentTop, TvLook.margin, 0),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: TvYoutubeUpNextCard(
+                // A fresh card per item, so focus starts on its skip button.
+                key: ValueKey(youtube.id),
+                item: youtube,
+                countdown: widget.youtubeCountdown,
+                onSkip: () => GetIt.instance<PlaylistController>()
+                    .notifyYoutubeItemEnded(itemId: youtube.id),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(int row) {
+    final shelf = _shelves[row];
+    return SizedBox(
+      key: ValueKey(shelf.id),
+      height: _rowHeight(shelf),
+      child: _ShelfRow(
+        shelf: shelf,
+        scroll: _rowsFocus.row(shelf.id),
+        tile: (index) {
+          final station = shelf.stations[index];
+          final id = station.id as int;
+          final moving = _move?.stationId == id &&
+              shelf.kind == TvShelfKind.favorites;
+          return TvStationTile(
+            station: station,
+            playback: _playbackOf(station),
+            isFavorite: _favorites.contains(station.slug),
+            focusNode: _rowsFocus.card(shelf.id, id),
+            moveSides: moving
+                ? (left: index > 0, right: index < shelf.stations.length - 1)
+                : null,
+            onSelect: () => _press(station, shelf),
+            onLongPress: () => _hold(station, shelf),
+            onArrow: (to) => _cardArrow(row, index, to),
+            onFocused: () => _cardFocused(row, index),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Behind everything: the video, or the landscape picture darkened (the
+/// station's colours until a picture arrives), and a shade that deepens
+/// under the rows.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop({required this.model, required this.rowsOpen});
+
+  final TvPlayerModel model;
+  final bool rowsOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final station = model.station;
+    final gallery = TvBackgroundGallery.instance;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: TvColors.background),
+        if (model.isVideoMode)
+          TvVideoSurface(
+              videoService: GetIt.instance<AppAudioHandler>().videoService)
+        else
+          ListenableBuilder(
+            listenable: gallery,
+            builder: (context, _) {
+              final picture = gallery.current;
+              if (picture == null && station != null) {
+                return TvBlurredArtwork(station: station, dim: 0.55);
+              }
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  TvGalleryPicture(url: picture?.sized(1920)),
+                  const ColoredBox(color: Color(0x8C000000)),
+                ],
+              );
+            },
+          ),
+        // Painted colours: the shade under the rows deepens as they open.
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: rowsOpen ? 0.85 : 0.55),
+          duration: const Duration(milliseconds: 350),
+          builder: (context, a, _) => DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.55, 1],
+                colors: [
+                  Colors.black.withValues(alpha: model.isVideoMode ? 0.45 : 0),
+                  Colors.black.withValues(alpha: rowsOpen ? a * 0.8 : 0),
+                  Colors.black.withValues(alpha: a),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A row: its title, then its cards side by side.
+class _ShelfRow extends StatelessWidget {
+  const _ShelfRow({
+    required this.shelf,
+    required this.scroll,
+    required this.tile,
+  });
+
+  final TvShelf shelf;
+  final ScrollController scroll;
+  final Widget Function(int index) tile;
+
+  @override
+  Widget build(BuildContext context) {
+    const cardsHeight = TvLook.rowFocusRoom +
+        TvLook.tileSide +
+        TvLook.captionGap +
+        TvLook.captionHeight +
+        TvLook.rowFocusRoom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (shelf.showsTitle)
+          Padding(
+            padding: const EdgeInsets.only(
+                left: TvLook.margin, bottom: TvLook.rowTitleGap),
+            child: SizedBox(
+              height: TvLook.rowTitleHeight,
+              child: _ShelfTitle(shelf: shelf),
+            ),
+          ),
+        SizedBox(
+          height: cardsHeight,
+          child: ListView.builder(
+            controller: scroll,
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            // A card in focus grows over the row's edges and the margins.
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.fromLTRB(
+                TvLook.margin, TvLook.rowFocusRoom, TvLook.margin, 0),
+            itemExtent: TvLook.tileSide + TvLook.tileSpacing,
+            itemCount: shelf.stations.length,
+            itemBuilder: (context, index) => Align(
+              // Keyed by station: a favorite being moved keeps its card,
+              // and the card its focus.
+              key: ValueKey<int>(shelf.stations[index].id as int),
+              alignment: Alignment.topLeft,
+              child: tile(index),
+            ),
+            findChildIndexCallback: (key) {
+              final id = (key as ValueKey<int>).value;
+              final i = shelf.stations.indexWhere((s) => s.id == id);
+              return i < 0 ? null : i;
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ShelfTitle extends StatelessWidget {
+  const _ShelfTitle({required this.shelf});
+
+  final TvShelf shelf;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (shelf.kind == TvShelfKind.favorites) ...[
+          const Icon(Icons.favorite_rounded, color: TvColors.primary, size: 16),
+          const SizedBox(width: 6),
+        ],
+        Text(
+          shelf.title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}

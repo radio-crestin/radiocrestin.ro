@@ -1,38 +1,32 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../home/tv_home_screen.dart';
+import '../home/tv_main_screen.dart';
+import '../tv_youtube_auto_advance.dart';
 
-/// The Android TV home page: [TvHomeScreen] and what Back does on it.
+/// The Android TV app's page: [TvMainScreen] and what Back does on it.
 ///
-/// As on Apple TV, Back first undoes what the screen can (a favorite
-/// being moved, a lower row: back to the top); at the top it leaves the
-/// app, and the station keeps playing in the background.
+/// As on Apple TV, Back first undoes what the screen can (a press that
+/// only woke the resting screen, a favorite being moved, the open rows:
+/// back to the player); then it leaves the app, and the station keeps
+/// playing in the background.
 class TvHome extends StatefulWidget {
   const TvHome({
     super.key,
-    required this.onOpenNowPlaying,
     required this.onOpenSettings,
-    this.initialFocusKey,
-    this.onFocusKey,
+    required this.youtubeCountdown,
   });
 
-  final VoidCallback onOpenNowPlaying;
   final VoidCallback onOpenSettings;
-
-  /// Where the focus lands on mount, so coming back from the player keeps
-  /// the listener's place.
-  final String? initialFocusKey;
-
-  /// Reports where the focus is, to be given back as [initialFocusKey].
-  final ValueChanged<String>? onFocusKey;
+  final ValueListenable<TvYoutubeCountdown?> youtubeCountdown;
 
   @override
   State<TvHome> createState() => _TvHomeState();
 }
 
 class _TvHomeState extends State<TvHome> {
-  final _screen = GlobalKey<TvHomeScreenState>();
+  final _screen = GlobalKey<TvMainScreenState>();
 
   void _back() {
     if (_screen.currentState?.handleBack() ?? false) return;
@@ -46,12 +40,10 @@ class _TvHomeState extends State<TvHome> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: TvHomeScreen(
+      child: TvMainScreen(
         key: _screen,
-        onOpenPlayer: widget.onOpenNowPlaying,
         onOpenSettings: widget.onOpenSettings,
-        initialFocusKey: widget.initialFocusKey,
-        onFocusKey: widget.onFocusKey,
+        youtubeCountdown: widget.youtubeCountdown,
       ),
     );
   }
