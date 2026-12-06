@@ -49,8 +49,7 @@ class TvRestingScreen extends StatelessWidget {
       builder: (context, _) => Stack(
         fit: StackFit.expand,
         children: [
-          TvGalleryPicture(
-              url: gallery.current?.sized(1920), opacity: appear),
+          TvGalleryPicture(url: gallery.current?.sized(1920), opacity: appear),
           _Shade(appear: appear),
           // Each group of words fades on its own: one fade around them
           // all would be a layer the size of the screen.
@@ -299,8 +298,8 @@ class _ClockState extends State<_Clock> {
   }
 
   void _schedule() {
-    final next = DateTime(_now.year, _now.month, _now.day, _now.hour,
-        _now.minute + 1);
+    final next =
+        DateTime(_now.year, _now.month, _now.day, _now.hour, _now.minute + 1);
     _tick = Timer(next.difference(DateTime.now()), () {
       if (!mounted) return;
       setState(() => _now = DateTime.now());
@@ -349,6 +348,8 @@ class _NowPlaying extends StatelessWidget {
 
   final TvRestingNowPlaying playing;
 
+  static const artworkSide = 110.0;
+
   @override
   Widget build(BuildContext context) {
     final station = playing.station;
@@ -362,13 +363,15 @@ class _NowPlaying extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Container(
-          width: 110,
-          height: 110,
+          width: artworkSide,
+          height: artworkSide,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(9),
             boxShadow: const [
               BoxShadow(
-                  color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 8)),
+                  color: Color(0x80000000),
+                  blurRadius: 20,
+                  offset: Offset(0, 8)),
             ],
           ),
           clipBehavior: Clip.antiAlias,
@@ -404,22 +407,27 @@ class _StationAlone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Flexible(
-          child: Text(name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                shadows: _textShadow,
-              )),
-        ),
-        const SizedBox(width: 10),
-        TvPlayingBars(isPlaying: isPlaying, height: 15),
-      ],
+    // As tall as the artwork: the name alone stands in its middle, as on
+    // Apple TV, not on its bottom edge as a song's lines do.
+    return SizedBox(
+      height: _NowPlaying.artworkSide,
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  shadows: _textShadow,
+                )),
+          ),
+          const SizedBox(width: 10),
+          TvPlayingBars(isPlaying: isPlaying, height: 15),
+        ],
+      ),
     );
   }
 }

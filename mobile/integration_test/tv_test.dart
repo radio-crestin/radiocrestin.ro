@@ -117,6 +117,27 @@ void main() {
     DateTime? focusedSongStart(RadioApp app) => StationCatalog.historySongStart(
         app.focusedLabel?.split(',').first ?? '');
 
+    test('a station with no songs before says so, and Back closes the list',
+        (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Melodii recente',
+          reason: 'the focus to reach "Melodii recente"', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => find.text('Nu sunt date disponibile').evaluate().isNotEmpty,
+          reason: 'the empty list to say so');
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(
+        () =>
+            find.byType(TvSheetPanel).evaluate().isEmpty &&
+            focusedButton(app) == 'Melodii recente',
+        reason: 'Back to close the list',
+      );
+    });
+
     test(
         'a song\'s YouTube search opens over the list and comes back to it; '
         'going down, the list runs back an hour at a time to the end of the '
