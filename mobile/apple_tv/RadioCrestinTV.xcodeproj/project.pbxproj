@@ -14,6 +14,7 @@
 		1063214FE9C8CF6CCBA756EA /* VideoSurfaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897F5FA3EAF65D4BBACA9ED7 /* VideoSurfaceView.swift */; };
 		19041A779B1D9300E486A247 /* QRCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C89071A1406162E69A5794 /* QRCodeView.swift */; };
 		1DE06A27320B76697598093F /* SubtitleSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29933BAD2EA0AD3628A71DA9 /* SubtitleSelection.swift */; };
+		2278136A17BF5F43A7B0CB1A /* DailyVerseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 980BAF51B374D1CFAC3ACD41 /* DailyVerseView.swift */; };
 		2669BAEC2E4B700D751F1EB0 /* AppStateListOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62AE67F18D59AF993C523EA /* AppStateListOrderTests.swift */; };
 		26EB9DB4A133F5693FE7B8DC /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4804A680D602D313E3B83192 /* NowPlayingView.swift */; };
 		28F08BE14BE7E3DED3C5D58F /* YouTubeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB05C110B86F363913466385 /* YouTubeLink.swift */; };
@@ -73,6 +74,7 @@
 		83717D0BE305D4368323121C /* NowPlayingRecentSongsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C79BBC2FE07A610A134BE636 /* NowPlayingRecentSongsTests.swift */; };
 		88BC9B86D6E37283751E53B3 /* HomeHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB8047418546D04ACE965DB0 /* HomeHero.swift */; };
 		8B4B61DC08A095CFE6E8F4A8 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B34184BDA723FD353CCD253 /* HomeView.swift */; };
+		909D570F592E9C3F168D07F7 /* DailyVerse.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D350179A8EBC728D131F6C /* DailyVerse.swift */; };
 		91E1B733D0943332668E17A2 /* StationPress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9955C26494ED8D3C832FB03D /* StationPress.swift */; };
 		998E40236AD0A42C76FBEC01 /* SongClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68EBEBFBC87F5B76FB3D9F8C /* SongClockTests.swift */; };
 		9B76A5E266B049A8A7F7EF4D /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A628C76C5B881F09F5A607C /* ShareSheet.swift */; };
@@ -194,6 +196,7 @@
 		8F36F35C9BE825EC580CFA91 /* ArtworkURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkURLTests.swift; sourceTree = "<group>"; };
 		91CB5D5C822ED753150F891A /* RatingStars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingStars.swift; sourceTree = "<group>"; };
 		97472C0CBC4BC2BBE0270016 /* HomeChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeChrome.swift; sourceTree = "<group>"; };
+		980BAF51B374D1CFAC3ACD41 /* DailyVerseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyVerseView.swift; sourceTree = "<group>"; };
 		981084C9CA9EA32CF6B02CBC /* BackgroundGalleryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundGalleryTests.swift; sourceTree = "<group>"; };
 		9955C26494ED8D3C832FB03D /* StationPress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationPress.swift; sourceTree = "<group>"; };
 		997107F415E9001CB043114F /* FavoriteListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteListTests.swift; sourceTree = "<group>"; };
@@ -221,6 +224,7 @@
 		C9D2628C7F33A9A1C03F2F07 /* AudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayer.swift; sourceTree = "<group>"; };
 		CC4A7E03F25C3EDE274E2B29 /* StationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationCard.swift; sourceTree = "<group>"; };
 		CCB5CC991B4DCE703B60E937 /* HomeShelves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeShelves.swift; sourceTree = "<group>"; };
+		D0D350179A8EBC728D131F6C /* DailyVerse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyVerse.swift; sourceTree = "<group>"; };
 		D365E2A44FBE4FBF9A648BFD /* StationModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationModelTests.swift; sourceTree = "<group>"; };
 		D936EB99E71C0FC491F38AB1 /* HomeHeroStation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeHeroStation.swift; sourceTree = "<group>"; };
 		DA278A75BD55FE3CE41DF278 /* PlayerItemObserverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerItemObserverTests.swift; sourceTree = "<group>"; };
@@ -290,6 +294,7 @@
 				B094A402AC82B9AFC416BE91 /* AmbientSettings.swift */,
 				58ABB1A505FBA87FD83C143E /* AppState.swift */,
 				AEE9F403BDF2F8227B49145B /* BackgroundGallery.swift */,
+				D0D350179A8EBC728D131F6C /* DailyVerse.swift */,
 				68C0008FC1D59EE7EF76CD53 /* FavoriteList.swift */,
 				7C5AA93D58683993C10477D0 /* FavoriteMove.swift */,
 				D936EB99E71C0FC491F38AB1 /* HomeHeroStation.swift */,
@@ -427,6 +432,7 @@
 				8192FA0F7D1921D9E2A4E595 /* BackButton.swift */,
 				C0E8036C8F40ACEB96C3F628 /* CircleControl.swift */,
 				F49094E0764A27032E94E7B7 /* ContactSheet.swift */,
+				980BAF51B374D1CFAC3ACD41 /* DailyVerseView.swift */,
 				7C18B6A9ADEFD75390A101FA /* HomeBackdrop.swift */,
 				97472C0CBC4BC2BBE0270016 /* HomeChrome.swift */,
 				AB8047418546D04ACE965DB0 /* HomeHero.swift */,
@@ -573,6 +579,8 @@
 				33C13BB0774DB1507F930A7B /* BackgroundGallery.swift in Sources */,
 				3E126C2FA91C7F15A2F8AACA /* CircleControl.swift in Sources */,
 				D09EE00F424FB264461E1E43 /* ContactSheet.swift in Sources */,
+				909D570F592E9C3F168D07F7 /* DailyVerse.swift in Sources */,
+				2278136A17BF5F43A7B0CB1A /* DailyVerseView.swift in Sources */,
 				2AE2A4413E86EC3DF8943181 /* FavoriteList.swift in Sources */,
 				3BA3DC49430B5DBD172403D7 /* FavoriteMove.swift in Sources */,
 				FE115CCE7C0A0F164C401DBE /* GraphQLClient.swift in Sources */,

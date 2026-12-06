@@ -34,7 +34,7 @@ struct SettingsView: View {
 
     /// A setting whose choices open on their own.
     private enum Setting: String, Identifiable {
-        case seekMode, playerIdle, screensaver, pictures
+        case seekMode, playerIdle, screensaver, pictures, verseDelay, verseBackground
         var id: String { rawValue }
     }
 
@@ -63,6 +63,16 @@ struct SettingsView: View {
                     valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
                              value: DelayLabel.text(ambient.pictureInterval)) {
                         openChoice = .pictures
+                    }
+                }
+                Section("Versetul zilei") {
+                    valueRow("Arată versetul", icon: "book",
+                             value: DelayLabel.text(ambient.verseDelay)) {
+                        openChoice = .verseDelay
+                    }
+                    valueRow("Fundal", icon: "photo",
+                             value: ambient.verseBackground.label) {
+                        openChoice = .verseBackground
                     }
                 }
                 Section("Contact") {
@@ -163,6 +173,23 @@ struct SettingsView: View {
                 explanation: "După cât timp fără să apeși vreun buton, cât se ascultă ceva, ecranul principal trece în ecranul de repaus.",
                 choices: AmbientSettings.screensaverChoices,
                 value: $ambient.screensaverDelay
+            )
+        case .verseDelay:
+            delaySheet(
+                "Arată versetul",
+                explanation: "Cât nu se ascultă nimic, după cât timp fără să apeși vreun buton ecranul de repaus arată versetul zilei.",
+                choices: AmbientSettings.verseChoices,
+                value: $ambient.verseDelay
+            )
+        case .verseBackground:
+            ChoiceSheet(
+                title: "Fundalul versetului",
+                explanation: "Imaginea din spatele versetului zilei.",
+                choices: VerseBackground.allCases.map {
+                    .init(value: $0, label: $0.label, detail: $0.explanation)
+                },
+                selection: $ambient.verseBackground,
+                onClose: { openChoice = nil }
             )
         case .pictures:
             delaySheet(

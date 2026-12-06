@@ -85,7 +85,7 @@ struct BackgroundPicture: View {
 }
 
 /// The time, large, and the day under it.
-private struct AmbientClock: View {
+struct AmbientClock: View {
     private static let time: DateFormatter = formatter("HH:mm")
     private static let day: DateFormatter = formatter("EEEE, d MMMM")
 
@@ -223,7 +223,7 @@ private struct AmbientNowPlaying: View {
 }
 
 /// The photographer's name, as the Unsplash License asks politely.
-private struct PictureCredit: View {
+struct PictureCredit: View {
     let picture: BackgroundGallery.Picture?
 
     var body: some View {

@@ -89,6 +89,13 @@ final class BackgroundGallery: ObservableObject {
         rotation = nil
     }
 
+    /// A picture from the whole list, whatever the hour; another than
+    /// `exclude` when there is one.
+    func anyPicture(other exclude: Picture? = nil) -> Picture? {
+        let others = all.filter { $0 != exclude }
+        return (others.isEmpty ? all : others).randomElement()
+    }
+
     /// The next picture; after the last, the list in a new order. At dusk
     /// and at dawn the other time of day's pictures take over.
     func advance() {

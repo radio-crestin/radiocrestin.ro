@@ -20,6 +20,18 @@ final class AmbientSettings: ObservableObject {
         didSet { defaults.set(pictureInterval, forKey: Keys.pictureInterval) }
     }
 
+    /// Seconds without a press, while nothing plays, before the resting
+    /// home screen shows the verse of the day; 0 turns it off.
+    @Published var verseDelay: TimeInterval {
+        didSet { defaults.set(verseDelay, forKey: Keys.verseDelay) }
+    }
+    /// The picture behind the verse.
+    @Published var verseBackground: VerseBackground {
+        didSet { defaults.set(verseBackground.rawValue, forKey: Keys.verseBackground) }
+    }
+
+    static let verseChoices: [TimeInterval] = [0, 180, 300, 600, 900]
+
     static let playerIdleChoices: [TimeInterval] = [0, 15, 30, 60, 120]
     static let screensaverChoices: [TimeInterval] = [0, 60, 120, 300, 600, 900]
     static let pictureChoices: [TimeInterval] = [30, 60, 120, 300]
@@ -34,12 +46,47 @@ final class AmbientSettings: ObservableObject {
             as? TimeInterval ?? 60
         pictureInterval = defaults.object(forKey: Keys.pictureInterval)
             as? TimeInterval ?? 60
+        verseDelay = defaults.object(forKey: Keys.verseDelay)
+            as? TimeInterval ?? 300
+        verseBackground = defaults.string(forKey: Keys.verseBackground)
+            .flatMap(VerseBackground.init(rawValue:)) ?? .dayAndNight
     }
 
     private enum Keys {
         static let playerIdleDelay = "tv.playerIdleDelay"
         static let screensaverDelay = "tv.screensaverDelay"
         static let pictureInterval = "tv.backgroundPictureInterval"
+        static let verseDelay = "tv.verseDelay"
+        static let verseBackground = "tv.verseBackground"
+    }
+}
+
+/// The picture behind the verse of the day.
+enum VerseBackground: String, CaseIterable, Identifiable {
+    /// The pictures of the hour, as the screensaver: night ones after dusk.
+    case dayAndNight
+    /// Any of the pictures, whatever the hour.
+    case anyPicture
+    /// The picture chosen for the verse in the backend, or else the
+    /// pictures of the hour.
+    case versePicture
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .dayAndNight: "Zi și noapte"
+        case .anyPicture: "Aleatorie"
+        case .versePicture: "Imaginea versetului"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .dayAndNight: "Imaginile Radio Creștin pentru ora din zi; după apus, cele de noapte."
+        case .anyPicture: "Oricare dintre imaginile Radio Creștin, indiferent de oră."
+        case .versePicture: "Imaginea aleasă pentru versetul zilei, când are una."
+        }
     }
 }
 

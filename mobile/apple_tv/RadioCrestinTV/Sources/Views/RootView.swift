@@ -30,6 +30,7 @@ struct RootView: View {
     /// views that show them observe them.
     @StateObject private var ambient = AmbientSettings()
     @StateObject private var gallery = BackgroundGallery()
+    @StateObject private var verses = DailyVerseStore()
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -60,6 +61,7 @@ struct RootView: View {
                 playback: playback,
                 ambient: ambient,
                 gallery: gallery,
+                verses: verses,
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented,
                 onWake: openPlayerFromScreensaver
@@ -94,6 +96,7 @@ struct RootView: View {
             ActivityMonitor.shared.installOnAllWindows()
             playback.start(appState: appState, songRatings: songRatings)
             gallery.rotate(every: ambient.pictureInterval)
+            verses.keepCurrent()
             async let pictures: Void = gallery.refresh()
             await appState.loadStations()
             await pictures
@@ -364,6 +367,7 @@ private struct HomeScreensaver: View {
     let playback: PlaybackCoordinator
     @ObservedObject var ambient: AmbientSettings
     let gallery: BackgroundGallery
+    let verses: DailyVerseStore
     let isEnabled: Bool
     let onWake: () -> Void
 
@@ -377,24 +381,57 @@ private struct HomeScreensaver: View {
             onWake: onWake
         ) {
             HomeAmbient(appState: appState, player: playback.player,
-                        gallery: gallery)
+                        gallery: gallery, ambient: ambient, verses: verses)
         }
     }
 }
 
 /// The idle screen, with the station that plays, if one does; mounted
-/// only while it shows.
+/// only while it shows. While nothing plays, it turns to the verse of the
+/// day once nothing has been pressed for `AmbientSettings.verseDelay`.
 private struct HomeAmbient: View {
     @ObservedObject var appState: AppState
     @ObservedObject var player: AudioPlayer
     let gallery: BackgroundGallery
+    @ObservedObject var ambient: AmbientSettings
+    @ObservedObject var verses: DailyVerseStore
+
+    @ObservedObject private var activity = ActivityMonitor.shared
+    @State private var showsVerse = false
 
     var body: some View {
-        AmbientView(
-            station: player.wantsToPlay ? appState.currentStation : nil,
-            player: player,
-            gallery: gallery
-        )
+        ZStack {
+            if showsVerse, let verse = verses.verse {
+                DailyVerseView(verse: verse, gallery: gallery,
+                               background: ambient.verseBackground)
+                    .transition(.opacity)
+            } else {
+                AmbientView(
+                    station: player.wantsToPlay ? appState.currentStation : nil,
+                    player: player,
+                    gallery: gallery
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 1.2), value: showsVerse)
+        .task(id: VerseWait(since: activity.lastActivity,
+                            delay: ambient.verseDelay,
+                            isPlaying: player.wantsToPlay)) {
+            showsVerse = false
+            guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
+            let left = activity.lastActivity
+                .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow
+            try? await Task.sleep(for: .seconds(max(0, left)))
+            guard !Task.isCancelled else { return }
+            showsVerse = true
+        }
+    }
+
+    private struct VerseWait: Equatable {
+        let since: Date
+        let delay: TimeInterval
+        let isPlaying: Bool
     }
 }
 
