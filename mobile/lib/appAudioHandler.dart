@@ -2917,29 +2917,43 @@ class AppAudioHandler extends BaseAudioHandler {
       if (switchId != _stationSwitchId) return;
     }
 
-    // TV station: play video via media_kit when eligible (foreground, no
-    // car/cast); otherwise fall through to the just_audio path, which plays
-    // the audio track of the HLS/MP4 stream with all existing behavior.
-    if (station.isTv &&
-        VideoModeDecision.shouldUseVideoMode(
-          isVideoContent: true,
-          isForeground: isForeground,
-          isCarConnected: isCarConnected,
-          isCasting: isCasting,
-        )) {
-      final url = _primaryStreamUrl(station);
-      if (url != null && _fallenBackUrl != url) {
-        _isConnecting = false;
-        return _enterVideoMode(url, live: true);
-      }
-      if (url != null && _fallenBackUrl == url) {
-        // Known-bad video stream for this station — go straight to audio-only
-        // with the chip, skipping the doomed video attempt.
-        audioOnlyFallback.add(true);
-      }
+    // TV station: play video via media_kit when eligible; otherwise fall
+    // through to the just_audio path, which plays the audio track of the
+    // HLS/MP4 stream with all existing behavior.
+    final videoUrl = _tvVideoUrl(station);
+    if (videoUrl != null) {
+      _isConnecting = false;
+      return _enterVideoMode(videoUrl, live: true);
     }
 
     return play();
+  }
+
+  /// The stream [station] plays in video mode right now, or null when it
+  /// plays as audio: not a TV channel, in the background, in a car, on
+  /// Cast, or its video already failed to render here.
+  String? _tvVideoUrl(Station station) {
+    if (!station.isTv) return null;
+    final eligible = VideoModeDecision.shouldUseVideoMode(
+      isVideoContent: true,
+      isForeground: isForeground,
+      isCarConnected: isCarConnected,
+      isCasting: isCasting,
+    );
+    final url = eligible ? _primaryStreamUrl(station) : null;
+    return url == _fallenBackUrl ? null : url;
+  }
+
+  /// Whether [station] is chosen but was never started the way a tap
+  /// starts it: a TV channel that should show its picture, or a playlist
+  /// without its items. The last station restored at launch, and one
+  /// stopped, are only chosen; the radio path in [play] would play the
+  /// channel's sound alone, or the playlist's placeholder stream, which
+  /// never loads.
+  bool _chosenButNotStarted(Station station) {
+    if (isCasting) return false;
+    if (station.isPlaylist) return !_playlistMode;
+    return !_videoMode && _tvVideoUrl(station) != null;
   }
 
   /// The primary (lowest-order) stream URL for [station], used to feed
@@ -3074,6 +3088,13 @@ class AppAudioHandler extends BaseAudioHandler {
     // while playback is still wanted, and playStation() counted its own.
     final isUserResume = !_hasBeenPlayed && !_isInterruptionResume;
     _isInterruptionResume = false;
+    // A TV channel or a playlist only chosen (see _chosenButNotStarted)
+    // starts as a tap on it does: with its picture, or with its items.
+    final chosen = currentStation.valueOrNull;
+    if (chosen != null && _chosenButNotStarted(chosen)) {
+      _trace('play: ${chosen.slug} was only chosen — starting it');
+      return playStation(chosen);
+    }
     if (isUserResume) _onPlayRequested();
     // Every resume path (Cast, video, playlist, fast resume, reload) is a
     // listening session, as pause() ends one on each; a no-op right after
