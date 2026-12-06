@@ -16,3 +16,4 @@ from .announcements_api import AnnouncementListView, AnnouncementDetailView, Ann
 from .forms_api import FormPageView, FormResultsView, FormSubmitView
 from .contact_api import ContactMessageView
 from .background_images_api import BackgroundImageListView
+from .daily_verse_api import DailyVerseView
