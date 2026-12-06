@@ -6,6 +6,7 @@ import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'harness/fake_radio_server.dart';
 import 'harness/radio_app.dart';
@@ -147,6 +148,30 @@ void main() {
         () => app.audio.currentStation.valueOrNull?.slug != Stations.alpha.slug,
         reason: 'fast-forward to tune in the next station',
       );
+    });
+  });
+
+  group('Continue watching', () {
+    // The entry's link, opened as the TV's home screen does: an Android
+    // VIEW intent the app receives as a new intent.
+    test('its link resumes the item where the listener stopped', (app) async {
+      const station = Stations.audioPlaylist;
+      final link = Uri.parse('radiocrestin://${station.slug}'
+          '?item=${station.audioItemId}&t=125');
+      final opened =
+          await launchUrl(link, mode: LaunchMode.externalApplication);
+      expect(opened, isTrue, reason: 'the link to open the app');
+      await app.waitFor(
+        () =>
+            app.audio.currentStation.valueOrNull?.slug == station.slug &&
+            playlist().currentItem.valueOrNull?.id == station.audioItemId &&
+            app.audio.playbackState.value.playing &&
+            playlist().position.value >= const Duration(seconds: 125),
+        reason: 'the item to play from 2:05',
+        timeout: const Duration(seconds: 30),
+      );
+      expect(playlist().position.value, lessThan(const Duration(seconds: 140)),
+          reason: 'it resumed at 2:05, not further');
     });
   });
 }

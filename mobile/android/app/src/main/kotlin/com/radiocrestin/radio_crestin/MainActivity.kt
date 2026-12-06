@@ -177,10 +177,45 @@ class MainActivity : AudioServiceActivity() {
                             launch(Dispatchers.Main) { result.success(true) }
                         }
                     }
+                    // "Continue watching" (TvWatchNextService)
+                    "publishWatchNext" -> {
+                        val map = call.arguments as? Map<*, *>
+                        val item = map?.let { watchNextDtoOf(it) }
+                        if (item == null) {
+                            result.error("INVALID_ARGS", "Expected a Watch Next entry", null)
+                            return@setMethodCallHandler
+                        }
+                        tvChannelScope.launch(Dispatchers.IO) {
+                            TvChannelManager(this@MainActivity).publishWatchNext(item)
+                            launch(Dispatchers.Main) { result.success(true) }
+                        }
+                    }
+                    "removeWatchNext" -> {
+                        val id = call.arguments as? String
+                        if (id == null) {
+                            result.error("INVALID_ARGS", "Expected an entry id", null)
+                            return@setMethodCallHandler
+                        }
+                        tvChannelScope.launch(Dispatchers.IO) {
+                            TvChannelManager(this@MainActivity).removeWatchNext(id)
+                            launch(Dispatchers.Main) { result.success(true) }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
+
+    private fun watchNextDtoOf(map: Map<*, *>): WatchNextDto? = WatchNextDto(
+        id = map["id"] as? String ?: return null,
+        title = map["title"] as? String ?: return null,
+        description = map["description"] as? String,
+        posterUrl = map["posterUrl"] as? String,
+        isVideo = map["isVideo"] as? Boolean ?: false,
+        positionMs = (map["positionMs"] as? Number)?.toLong() ?: return null,
+        durationMs = (map["durationMs"] as? Number)?.toLong() ?: return null,
+        intentUri = map["intentUri"] as? String ?: return null
+    )
 
     // Opens the app again in a new process, so what applies only when the
     // engine starts (the renderer, see MainApplication) takes effect. The

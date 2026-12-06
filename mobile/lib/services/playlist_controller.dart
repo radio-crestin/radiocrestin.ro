@@ -196,9 +196,14 @@ class PlaylistController {
   // ── Start / stop ─────────────────────────────────────────────────────────
 
   /// Starts playing [station]'s playlist from [startIndex] (or the first
-  /// playable item after it). Enters playlist mode on the handler and begins
-  /// the live 5s sync.
-  Future<void> startPlaylist(Station station, {int startIndex = 0}) async {
+  /// playable item after it), at [startPosition] in that item when it is
+  /// the one at [startIndex]. Enters playlist mode on the handler and
+  /// begins the live 5s sync.
+  Future<void> startPlaylist(
+    Station station, {
+    int startIndex = 0,
+    Duration? startPosition,
+  }) async {
     _log('startPlaylist(${station.slug}, startIndex=$startIndex)');
     _ensureWired();
     _startPositionTicker();
@@ -234,7 +239,8 @@ class PlaylistController {
       await _stopPlayback();
       return;
     }
-    await playItemAt(firstPlayable);
+    await playItemAt(firstPlayable,
+        startPosition: firstPlayable == startIndex ? startPosition : null);
   }
 
   /// Stops playlist playback entirely and leaves playlist mode.

@@ -34,6 +34,9 @@ class FakeStation {
   bool get isPlaylist => youtubePlaylistId != null || hasAudioItem;
 
   int get songId => id * 100;
+
+  /// The id of its audio clip ([hasAudioItem]).
+  int get audioItemId => id * 10 + 2;
   String get songTitle => 'Song of $title';
   String get songArtist => 'Artist of $title';
 }
@@ -165,7 +168,7 @@ class StationCatalog {
         if (station.hasAudioItem)
           {
             '__typename': 'StationPlaylistItemType',
-            'id': station.id * 10 + 2,
+            'id': station.audioItemId,
             'order': 0,
             'type': 'audio',
             'url': audioItemUrl(station),

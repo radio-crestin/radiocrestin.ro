@@ -74,7 +74,10 @@ anything can start one, as the bundled list streams from the real internet.
 harness waits for its rows (`TvMainScreen`) in place of the station list. A test acts with the remote:
 `pressRemote` and `holdRemote` (with Android's key repeats), `pressRemoteUntil` to move the focus until a
 condition holds, `pressCard` to reach a station's card through the rows and press it, and `focusedIn<T>()`
-to ask what holds the focus.
+to ask what holds the focus. The "Continue watching" test opens its entry's link as the TV's home screen
+does, with an Android VIEW intent (`url_launcher`); that the entry shows in the home screen's **Play Next**
+row is checked by hand (`flutter run integration_test/tv_test.dart`, which leaves the app installed, then
+Home).
 
 ## Not covered yet
 
