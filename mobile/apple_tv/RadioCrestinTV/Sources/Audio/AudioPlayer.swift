@@ -245,8 +245,9 @@ final class AudioPlayer: ObservableObject {
     // MARK: Playlist state
 
     /// Playable (non-YouTube) items for the active playlist station, in
-    /// wire order — newest first, index 0 plays first.
-    private var playlistItems: [PlaylistItem] = []
+    /// wire order — newest first, index 0 plays first. Listed on the
+    /// Now Playing screen, where a press starts one (`playItem(at:)`).
+    @Published private(set) var playlistItems: [PlaylistItem] = []
 
     /// Consecutive playlist-item load failures. Reset on any successful
     /// item start; when it reaches the item count we stop instead of
@@ -320,6 +321,12 @@ final class AudioPlayer: ObservableObject {
     /// new song. Wired by `PlaybackCoordinator`, additive to the periodic
     /// `/stations-metadata` poll.
     var onAudioReachedSongChange: (() -> Void)?
+
+    /// Fired when a playlist station's last item played to its end.
+    /// Returns true when it moved on to another station; false (or
+    /// unset) plays the playlist again from its first item. Wired by
+    /// `PlaybackCoordinator` to the next station in the row.
+    var onPlaylistFinished: (() -> Bool)?
 
     /// Fired when the audio of a live item starts playing: a tune-in, a
     /// resume, a seek-mode change, a recovery or the fallback to another
@@ -691,18 +698,38 @@ final class AudioPlayer: ObservableObject {
     /// does not count against the broken-playlist error budget.
     func nextItem() {
         guard playbackMode == .playlist, !playlistItems.isEmpty else { return }
-        consecutivePlaylistErrors = 0
-        let next = (playlistIndex + 1) % playlistItems.count
-        loadPlaylistItem(at: next)
-        player.play()
+        startItem(at: (playlistIndex + 1) % playlistItems.count)
     }
 
     /// Go to the previous playlist item (wraps to the last).
     func previousItem() {
         guard playbackMode == .playlist, !playlistItems.isEmpty else { return }
-        consecutivePlaylistErrors = 0
         let prev = playlistIndex == 0 ? playlistItems.count - 1 : playlistIndex - 1
-        loadPlaylistItem(at: prev)
+        startItem(at: prev)
+    }
+
+    /// Plays the playlist item at `index`: a press on it in the list. The
+    /// item already playing goes on; the one paused resumes where it was;
+    /// any other starts from its beginning.
+    func playItem(at index: Int) {
+        guard playbackMode == .playlist,
+              playlistItems.indices.contains(index) else { return }
+        resumesAfterInterruption = false
+        if index == playlistIndex, player.currentItem != nil {
+            switch state {
+            case .playing, .connecting: return
+            case .paused: resumePlayback(); return
+            case .idle, .failed: break
+            }
+        }
+        startItem(at: index)
+    }
+
+    /// Starts an item the listener picked. Manual — does not count
+    /// against the broken-playlist error budget.
+    private func startItem(at index: Int) {
+        consecutivePlaylistErrors = 0
+        loadPlaylistItem(at: index)
         player.play()
     }
 
@@ -1358,8 +1385,10 @@ final class AudioPlayer: ObservableObject {
         }
     }
 
-    /// Advance to the next item, looping at the end. When `dueToError` and
-    /// every item has failed in a row, stop instead of looping forever.
+    /// Advance to the next item. After the last one played to its end the
+    /// next station takes over (`onPlaylistFinished`), or else the list
+    /// starts again. When `dueToError` and every item has failed in a row,
+    /// stop instead of looping forever.
     private func advancePlaylistItem(dueToError: Bool) {
         guard !playlistItems.isEmpty else { return }
         if dueToError {
@@ -1373,6 +1402,10 @@ final class AudioPlayer: ObservableObject {
             }
         }
         let next = playlistIndex + 1
+        if next == playlistItems.count, !dueToError,
+           onPlaylistFinished?() == true {
+            return
+        }
         loadPlaylistItem(at: next < playlistItems.count ? next : 0)
         player.play()
     }

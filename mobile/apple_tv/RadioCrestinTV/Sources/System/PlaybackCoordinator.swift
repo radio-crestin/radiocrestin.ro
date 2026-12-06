@@ -89,6 +89,11 @@ final class PlaybackCoordinator: ObservableObject {
             .sink { [weak appState] connecting in
                 appState?.isPlaybackConnecting = connecting
             }
+        // A playlist played to its end hands over to the next station,
+        // as a radio would go on; with none after it, it plays again.
+        player.onPlaylistFinished = { [weak self] in
+            self?.skip(by: 1) ?? false
+        }
         nowPlaying.start(appState: appState, player: player, handler: self)
     }
 
