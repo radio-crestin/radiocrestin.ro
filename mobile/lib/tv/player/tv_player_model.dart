@@ -6,29 +6,15 @@ import 'package:get_it/get_it.dart';
 
 import '../../appAudioHandler.dart';
 import '../../services/playlist_controller.dart';
-import '../../services/song_history_service.dart';
 import '../../services/song_like_service.dart';
 import '../../services/song_lyrics_service.dart';
 import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../home/tv_home_text.dart';
+import 'tv_recent_songs.dart';
 
-/// A song the station played before the one on now.
-@immutable
-class TvRecentSong {
-  const TvRecentSong({
-    required this.title,
-    required this.artist,
-    required this.startedAt,
-    this.thumbnailUrl,
-  });
-
-  final String title;
-  final String artist;
-  final DateTime startedAt;
-  final String? thumbnailUrl;
-}
+export 'tv_recent_songs.dart' show TvRecentSong;
 
 /// What the Android TV player shows, from the app's streams: the station
 /// and its song (the one the listener hears, as the rest of the app shows
@@ -82,11 +68,23 @@ class TvPlayerModel extends ChangeNotifier {
   /// The song's like: 1 liked, -1 disliked, 0 neither.
   int like = 0;
 
+  /// The station's songs before the one heard, paged back as the list
+  /// asks ([loadOlderSongs]).
+  late final _recent = TvRecentSongs(heardNow: heardNow)
+    ..addListener(notifyListeners);
+
   /// The station's songs before the one on now, newest first; null while
   /// they load.
-  List<TvRecentSong>? recentSongs;
-  (String, int)? _recentFor;
-  int _recentLoads = 0;
+  List<TvRecentSong>? get recentSongs => _recent.songs;
+
+  /// An older hour of songs is on its way.
+  bool get isLoadingOlderSongs => _recent.isLoadingOlder;
+
+  /// Going further down the songs can bring older ones.
+  bool get hasOlderSongs => _recent.hasOlder;
+
+  /// Adds the hour of songs before the oldest shown, if there is one.
+  void loadOlderSongs() => unawaited(_recent.loadOlder());
 
   /// Set from a press on play until the stream settles, so the button
   /// turns to pause at once (the phone's optimistic play button).
@@ -174,42 +172,13 @@ class TvPlayerModel extends ChangeNotifier {
   /// another station is on.
   void _loadRecentSongs() {
     final s = station;
-    if (s == null || s.isPlaylist) {
-      recentSongs = null;
-      return;
-    }
-    final String slug = s.slug;
-    final key = (slug, s.songId);
-    if (key == _recentFor) return;
-    if (slug != _recentFor?.$1) recentSongs = null;
-    _recentFor = key;
-    final load = ++_recentLoads;
-    SongHistoryService.fetchHistory(slug).then((history) {
-      if (load != _recentLoads || _disposed) return;
-      var heard = SongHistoryService.playedBefore(
-          history?.history ?? const [], heardNow());
-      // The songs before the one shown, as Apple TV's `SongTimeline.before`:
-      // never the shown one, nor one after it.
-      final shown = heard.indexWhere((item) => item.songId == s.songId);
-      if (shown >= 0) heard = heard.sublist(shown + 1);
-      recentSongs = [
-        for (final item in heard.take(12))
-          TvRecentSong(
-            title: item.displaySongName ?? '',
-            artist: item.displayArtistName ?? '',
-            startedAt: item.dateTime,
-            thumbnailUrl: item.songThumbnailUrl,
-          ),
-      ];
-      notifyListeners();
-    });
+    final radio = s == null || s.isPlaylist ? null : s;
+    _recent.show(radio?.slug as String?, radio?.songId ?? -1);
   }
-
-  bool _disposed = false;
 
   @override
   void dispose() {
-    _disposed = true;
+    _recent.dispose();
     for (final s in _subscriptions) {
       s.cancel();
     }

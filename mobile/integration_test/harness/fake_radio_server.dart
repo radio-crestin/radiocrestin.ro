@@ -242,9 +242,11 @@ class FakeRadioServer {
       '/api/v1/private-stations' => {
           'data': {'stations': <Object>[]},
         },
-      '/api/v1/stations-metadata-history' => {
-          'data': {'stations_metadata_history': null},
-        },
+      '/api/v1/stations-metadata-history' => catalog.historyResponse(
+          uri.queryParameters['station_slug'],
+          int.tryParse(uri.queryParameters['from_timestamp'] ?? ''),
+          int.tryParse(uri.queryParameters['to_timestamp'] ?? ''),
+        ),
       '/api/v1/devices/register/' => {'data': <String, Object>{}},
       _ => null,
     };

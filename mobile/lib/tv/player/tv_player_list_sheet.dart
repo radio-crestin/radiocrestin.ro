@@ -42,9 +42,21 @@ class _PlayerList extends StatelessWidget {
 
   final TvPlayerModel model;
 
+  /// The songs that fill the sheet, and a few to spare below: fewer, and
+  /// an older hour is fetched without waiting for the focus to go down.
+  static final _rowsToFill = _visibleRows.ceil() + 3;
+
+  /// How near the end the focus comes before an older hour is fetched.
+  static const _rowsAhead = 4;
+
   @override
   Widget build(BuildContext context) {
     final rows = model.isPlaylist ? _items(context) : _songs(context);
+    if (!model.isPlaylist) _keepFilled();
+    final isWaiting = !model.isPlaylist &&
+        (model.recentSongs == null ||
+            model.isLoadingOlderSongs ||
+            (rows.isEmpty && model.hasOlderSongs));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,24 +70,40 @@ class _PlayerList extends StatelessWidget {
         SizedBox(
           height: _rowHeight * _visibleRows,
           child: rows.isEmpty
-              ? const _Empty()
+              ? (isWaiting ? const _Waiting() : const _Empty())
               : ListView(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   clipBehavior: Clip.none,
-                  children: rows,
+                  children: [
+                    ...rows,
+                    if (model.isLoadingOlderSongs) const _LoadingRow(),
+                  ],
                 ),
         ),
       ],
     );
   }
 
+  /// Too few songs to fill the sheet: the hour before, after this frame.
+  void _keepFilled() {
+    final songs = model.recentSongs;
+    if (songs == null || songs.length >= _rowsToFill) return;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => model.loadOlderSongs());
+  }
+
   List<Widget> _songs(BuildContext context) {
     final heardNow = model.heardNow();
+    final songs = model.recentSongs ?? const [];
     return [
-      for (final (i, song) in (model.recentSongs ?? const []).indexed)
+      for (final (i, song) in songs.indexed)
         _QuietRow(
           key: ValueKey(song.startedAt),
           autofocus: i == 0,
+          // Near the end: the hour before comes in under it.
+          onFocused: i >= songs.length - _rowsAhead
+              ? model.loadOlderSongs
+              : null,
           onSelect: () => showTvYoutubeSearch(context,
               title: song.title, artist: song.artist),
           thumbnailUrl: song.thumbnailUrl,
@@ -122,7 +150,47 @@ class _PlayerList extends StatelessWidget {
   }
 }
 
-/// No songs yet: the sheet says so and keeps its size; Back closes it.
+/// The songs on their way, where the list will be: it holds the focus,
+/// so Back closes the sheet.
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Focus(
+      autofocus: true,
+      child: Center(child: _Spinner()),
+    );
+  }
+}
+
+/// Under the last song while the hour before it loads.
+class _LoadingRow extends StatelessWidget {
+  const _LoadingRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: _rowHeight,
+      child: Center(child: _Spinner()),
+    );
+  }
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.square(
+      dimension: 18,
+      child: CircularProgressIndicator(
+          color: TvColors.primary, strokeWidth: 2.5),
+    );
+  }
+}
+
+/// No songs: the sheet says so and keeps its size; Back closes it.
 class _Empty extends StatelessWidget {
   const _Empty();
 
@@ -155,10 +223,14 @@ class _QuietRow extends StatelessWidget {
     this.focusSign,
     this.isCurrent = false,
     this.isPlaying = false,
+    this.onFocused,
   });
 
   final bool autofocus;
   final VoidCallback onSelect;
+
+  /// Called each time it takes the focus.
+  final VoidCallback? onFocused;
   final String? thumbnailUrl;
   final String title;
   final String subtitle;
@@ -172,6 +244,9 @@ class _QuietRow extends StatelessWidget {
     return TvFocusable(
       autofocus: autofocus,
       onSelect: onSelect,
+      onFocusChange: (focused) {
+        if (focused) onFocused?.call();
+      },
       scrollIntoView: true,
       semanticLabel: '$title, $subtitle',
       builder: (context, focused, _) {

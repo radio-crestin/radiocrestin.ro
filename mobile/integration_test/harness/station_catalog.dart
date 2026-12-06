@@ -9,6 +9,7 @@ class FakeStation {
     this.youtubePlaylistId,
     this.hasAudioItem = false,
     this.songHasLyrics = false,
+    this.hasHistory = false,
   });
 
   final int id;
@@ -30,6 +31,10 @@ class FakeStation {
 
   /// Whether its song has lyrics ([StationCatalog.lyricsResponse]).
   final bool songHasLyrics;
+
+  /// Whether it played songs before this one, [StationCatalog.historyDepth]
+  /// back ([StationCatalog.historyResponse]).
+  final bool hasHistory;
 
   bool get isPlaylist => youtubePlaylistId != null || hasAudioItem;
 
@@ -53,7 +58,8 @@ abstract final class Stations {
       id: 9002, slug: 'e2e-beta', title: 'E2E Beta', songHasLyrics: true);
   static const gamma = FakeStation(
       id: 9003, slug: 'e2e-gamma', title: 'E2E Gamma', hasHls: false);
-  static const delta = FakeStation(id: 9004, slug: 'e2e-delta', title: 'E2E Delta');
+  static const delta = FakeStation(
+      id: 9004, slug: 'e2e-delta', title: 'E2E Delta', hasHistory: true);
 
   /// A playlist station whose only item is a real, public YouTube playlist:
   /// the YouTube player itself can't be faked.
@@ -218,6 +224,77 @@ class StationCatalog {
       'source': lines == null ? null : 'manual',
     };
   }
+
+  /// How far back a station with [FakeStation.hasHistory] played songs.
+  static const historyDepth = Duration(hours: 5);
+
+  /// One song every 4 minutes, the newest 10 minutes ago.
+  static const historyStep = Duration(minutes: 4);
+
+  /// A history song's name: it carries its start, so a test reads how old
+  /// a row is.
+  static String historySongName(int startSeconds) => 'History $startSeconds';
+
+  /// When the song named [name] started ([historySongName]).
+  static DateTime? historySongStart(String name) {
+    final seconds = int.tryParse(name.split(' ').elementAtOrNull(1) ?? '');
+    return seconds == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+  }
+
+  /// `GET /api/v1/stations-metadata-history`: the songs between [from] and
+  /// [to] (Unix seconds; the last hour when missing), as the API answers
+  /// it. Only stations with [FakeStation.hasHistory] have any; the others
+  /// get `null`, the API's answer to an error.
+  Map<String, Object?> historyResponse(String? slug, int? from, int? to) {
+    final station = stations.where((s) => s.slug == slug).firstOrNull;
+    if (station == null || !station.hasHistory) {
+      return {
+        'data': {'stations_metadata_history': null},
+      };
+    }
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final end = to ?? now;
+    final start = from ?? end - 3600;
+    final step = historyStep.inSeconds;
+    final newest = now - 600;
+    final oldest = now - historyDepth.inSeconds;
+    final history = [
+      for (var t = (start + step - 1) ~/ step * step; t < end; t += step)
+        if (t <= newest && t >= oldest) _historyRow(station, t),
+    ].reversed.toList();
+    return {
+      'data': {
+        'stations_metadata_history': {
+          'station_id': station.id,
+          'station_slug': station.slug,
+          'station_title': station.title,
+          'from_timestamp': start,
+          'to_timestamp': end,
+          'count': history.length,
+          'history': history,
+        },
+      },
+    };
+  }
+
+  Map<String, Object?> _historyRow(FakeStation station, int seconds) => {
+        'timestamp': DateTime.fromMillisecondsSinceEpoch(seconds * 1000)
+            .toUtc()
+            .toIso8601String(),
+        'listeners': 3,
+        'song': {
+          'id': seconds,
+          'name': historySongName(seconds),
+          'thumbnail_url': null,
+          'artist': {
+            'id': station.id * 1000 + 1,
+            'name': 'History artist',
+            'thumbnail_url': null,
+          },
+        },
+      };
 
   /// `GET /api/v1/share-links/<device id>/`.
   Map<String, Object?> shareLinkResponse(String deviceId) => {
