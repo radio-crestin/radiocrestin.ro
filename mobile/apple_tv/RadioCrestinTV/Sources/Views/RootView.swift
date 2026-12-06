@@ -55,6 +55,10 @@ struct RootView: View {
     /// foreground is told apart from closing Control Center (`.inactive`).
     @State private var wasInBackground = false
 
+    /// The station a link asked for before the first catalog listed any.
+    @State private var linkedSlug: String?
+    @State private var topShelf = TopShelfFeed()
+
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
@@ -112,6 +116,7 @@ struct RootView: View {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
             playback.start(appState: appState, songRatings: songRatings)
+            topShelf.follow(appState)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
             async let pictures: Void = gallery.refresh()
@@ -120,6 +125,10 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             handleScenePhase(phase)
+        }
+        .onOpenURL(perform: open)
+        .onChange(of: appState.stations.isEmpty) { _, isEmpty in
+            if !isEmpty, let slug = linkedSlug { playLinked(slug) }
         }
         .onChange(of: ambient.pictureInterval) { _, interval in
             gallery.rotate(every: interval)
@@ -209,6 +218,33 @@ struct RootView: View {
         case .tuneIn: break
         case .resume: playback.resume()
         case .openPlayer: present(from: shelf, station)
+        }
+    }
+
+    /// A `radiocrestin://<slug>` link, from the Top Shelf: the app opens,
+    /// or comes to the front, playing the station. Before the first
+    /// catalog, the station waits for it.
+    private func open(_ url: URL) {
+        guard let slug = StationDeepLink.slug(in: url) else { return }
+        if appState.stations.isEmpty {
+            linkedSlug = slug
+        } else {
+            playLinked(slug)
+        }
+    }
+
+    /// Plays the station of `slug` as a press on its card does, in its row
+    /// (see `AppState.linkedStation`): it starts, goes on if it plays
+    /// already, or plays again if paused. Settings, which a press on the
+    /// Top Shelf left open behind it, closes, so the station shows.
+    private func playLinked(_ slug: String) {
+        linkedSlug = nil
+        guard let linked = appState.linkedStation(slug: slug) else { return }
+        isSettingsPresented = false
+        if let shelf = linked.shelf {
+            pressed(linked.station, in: shelf)
+        } else if tuneIn(linked.station) {
+            playback.resume()
         }
     }
 

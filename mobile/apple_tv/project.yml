@@ -37,15 +37,26 @@ targets:
     sources:
       - path: RadioCrestinTV/Sources
       - path: RadioCrestinTV/Resources
+      # Compiled into the Top Shelf extension too.
+      - path: Shared
     dependencies:
       - package: PostHog
         product: PostHog
+      - target: RadioCrestinTVTopShelf
+    # The App Group holds what the Top Shelf lists (`TopShelfStore`). The
+    # App ID already has it: the phone app shares it with its widgets.
+    entitlements:
+      path: RadioCrestinTV/RadioCrestinTV.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.radiocrestinsoftware.radioApp
     info:
       path: RadioCrestinTV/Info.plist
       properties:
         CFBundleDisplayName: Radio Crestin
-        CFBundleShortVersionString: "1.6.3"
-        CFBundleVersion: "88"
+        # The Top Shelf extension takes the same two (YAML anchors).
+        CFBundleShortVersionString: &tvVersion "1.6.3"
+        CFBundleVersion: &tvBuild "88"
         # No encryption beyond the system's HTTPS, which is exempt, as the
         # iOS app declares: App Store Connect then skips the export
         # compliance question on every uploaded build.
@@ -70,6 +81,12 @@ targets:
         # stops. The iOS app declares the same mode.
         UIBackgroundModes:
           - audio
+        # `radiocrestin://<slug>` opens the app playing the station: the
+        # Top Shelf's items (`StationDeepLink`).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.radiocrestinsoftware.radioApp
+            CFBundleURLSchemes:
+              - radiocrestin
         NSAppTransportSecurity:
           # iOS app already ships with NSAllowsArbitraryLoads=true; tvOS
           # needs the same so http:// Icecast streams play without TLS.
@@ -101,6 +118,52 @@ targets:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_IDENTITY: "Apple Distribution"
           PROVISIONING_PROFILE_SPECIFIER: "Radio Crestin TV App Store"
+
+  # The Top Shelf: the favorites and the stations played lately, over the
+  # app's icon in the home screen's top row (`ContentProvider`). Embedded
+  # in the app. Signed as the app is; for the App Store it needs its own
+  # App ID (com.radiocrestinsoftware.radioApp.TopShelf, with the App
+  # Group) and App Store profile, named below.
+  RadioCrestinTVTopShelf:
+    # A plain app extension, as Xcode's "TV Top Shelf Extension" template
+    # makes: `tv-app-extension` starts in `_TVExtensionMain`, the entry of
+    # the old `TVTopShelfProvider`, and a `TVTopShelfContentProvider`
+    # extension built so exits at launch (exit 3).
+    type: app-extension
+    platform: tvOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: RadioCrestinTVTopShelf
+      - path: Shared
+    entitlements:
+      path: RadioCrestinTVTopShelf/RadioCrestinTVTopShelf.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.radiocrestinsoftware.radioApp
+    info:
+      path: RadioCrestinTVTopShelf/Info.plist
+      properties:
+        CFBundleDisplayName: Radio Crestin
+        # The app's version and build: App Store Connect refuses an
+        # extension whose numbers differ from its app's.
+        CFBundleShortVersionString: *tvVersion
+        CFBundleVersion: *tvBuild
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.radiocrestinsoftware.radioApp.TopShelf
+      configs:
+        Debug:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          PROVISIONING_PROFILE_SPECIFIER: "Radio Crestin TV Top Shelf App Store"
 
   # Unit tests, run on the tvOS simulator only, through their own scheme
   # below. They are deliberately NOT part of the RadioCrestinTV scheme:
