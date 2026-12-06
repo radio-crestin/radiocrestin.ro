@@ -1853,6 +1853,8 @@ class StationDataService {
       'id': song['id'],
       'name': song['name'],
       'thumbnail_url': song['thumbnail_url'],
+      // The heard song keeps it, so the lyrics button follows that song.
+      'has_lyrics': song['has_lyrics'] is bool ? song['has_lyrics'] : null,
       'artist': hasArtist
           ? {
               '__typename': 'ArtistType',

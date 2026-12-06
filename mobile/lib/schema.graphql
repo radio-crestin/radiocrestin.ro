@@ -188,6 +188,8 @@ type SongType {
   thumbnail: DjangoImageType
   thumbnail_url: String
   dirty_metadata: Boolean!
+  # Nullable here: older API versions and cached payloads lack it.
+  has_lyrics: Boolean
 }
 
 type StationGroupType {

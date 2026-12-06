@@ -235,11 +235,18 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     final left = _activity.lastActivity
         .add(TvNightModes.dimDelay)
         .difference(DateTime.now());
-    _dim = Timer(left.isNegative ? Duration.zero : left, () {
-      if (!mounted || !_night.dimsScreen) return;
-      setState(() => _dimmed = true);
-      _catch();
-    });
+    _dim = Timer(left.isNegative ? Duration.zero : left, _dimIfDue);
+  }
+
+  void _dimIfDue() {
+    if (!mounted || !_night.dimsScreen) return;
+    // Not under a page (the lyrics): it would take their focus.
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _dim = Timer(_recheck, _dimIfDue);
+      return;
+    }
+    setState(() => _dimmed = true);
+    _catch();
   }
 
   KeyEventResult _swallow(FocusNode node, KeyEvent event) {

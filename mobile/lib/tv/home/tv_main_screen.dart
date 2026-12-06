@@ -16,6 +16,7 @@ import '../ambient/tv_background_gallery.dart';
 import '../ambient/tv_gallery_picture.dart';
 import '../ambient/tv_idle_layer.dart';
 import '../ambient/tv_resting_screens.dart';
+import '../player/tv_lyrics_page.dart';
 import '../player/tv_player_list_sheet.dart';
 import '../player/tv_player_model.dart';
 import '../player/tv_player_pane.dart';
@@ -144,7 +145,21 @@ class TvMainScreenState extends State<TvMainScreen> {
 
   void _onPlayer() {
     if (_player.isPlaying) _hasPlayed = true;
+    _keepControlFocusShown();
     if (mounted) setState(() {});
+  }
+
+  /// A song without lyrics empties the lyrics button's place: its focus
+  /// goes to the button before it.
+  void _keepControlFocusShown() {
+    final controls = _playerFocus.controls;
+    final shown = _shownControls;
+    if (!controls[TvPlayerFocus.lyrics].hasFocus) return;
+    if (shown.contains(TvPlayerFocus.lyrics)) return;
+    final before = shown.contains(TvPlayerFocus.dislike)
+        ? TvPlayerFocus.dislike
+        : TvPlayerFocus.play;
+    controls[before].requestFocus();
   }
 
   void _onNightModes() {
@@ -422,6 +437,7 @@ class TvMainScreenState extends State<TvMainScreen> {
       TvPlayerFocus.play,
       TvPlayerFocus.next,
       if (canRate) ...[TvPlayerFocus.like, TvPlayerFocus.dislike],
+      if (canRate && _player.hasLyrics) TvPlayerFocus.lyrics,
     ];
   }
 
@@ -623,6 +639,7 @@ class TvMainScreenState extends State<TvMainScreen> {
           actions: TvPlayerActions(
             onArrow: _playerArrow,
             onList: () => showTvPlayerList(context, _player),
+            onLyrics: () => showTvLyrics(context, _player),
             onShare: () {
               final station = _player.station;
               if (station != null) showTvShareSheet(context, station);

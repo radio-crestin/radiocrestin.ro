@@ -18,7 +18,7 @@ enum TvSpot { control, corner }
 
 /// The player's focus: its buttons and its corner.
 class TvPlayerFocus {
-  final controls = List.generate(5, (i) => FocusNode(debugLabel: 'control-$i'),
+  final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final corner = List.generate(5, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
@@ -31,6 +31,7 @@ class TvPlayerFocus {
   static const next = 2;
   static const like = 3;
   static const dislike = 4;
+  static const lyrics = 5;
 
   static const list = 0;
   static const favorite = 1;
@@ -50,6 +51,7 @@ class TvPlayerActions {
   const TvPlayerActions({
     required this.onArrow,
     required this.onList,
+    required this.onLyrics,
     required this.onShare,
     required this.onRestNow,
     required this.onSettings,
@@ -58,6 +60,7 @@ class TvPlayerActions {
   final KeyEventResult Function(TvSpot spot, int index, TraversalDirection to)
       onArrow;
   final VoidCallback onList;
+  final VoidCallback onLyrics;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
   final VoidCallback onSettings;
@@ -67,8 +70,8 @@ class TvPlayerActions {
 /// brand top left; recent songs, favorite, share, screensaver and Settings
 /// top right, each named under it; in the middle the artwork, the station
 /// line (name, listeners, rating), one title line that slides when long,
-/// the artist, and one line of buttons (previous, play, next, then like
-/// and dislike).
+/// the artist, and one line of buttons (previous, play, next, then like,
+/// dislike and the song's lyrics).
 ///
 /// Laid out from the top at fixed places, so nothing moves from one
 /// station or song to the next.
@@ -587,8 +590,55 @@ class _Buttons extends StatelessWidget {
               onArrow: from(TvPlayerFocus.dislike),
               onPressed: model.toggleDislike,
             ),
+            const SizedBox(width: TvLook.buttonGap),
+            _LyricsButton(
+              shows: model.hasLyrics,
+              focusNode: focus.controls[TvPlayerFocus.lyrics],
+              onArrow: from(TvPlayerFocus.lyrics),
+              onPressed: actions.onLyrics,
+            ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Opens the heard song's lyrics, as Apple TV's `LyricsButton`. It keeps
+/// its place when the song has none, empty and out of the focus's reach,
+/// so nothing beside it moves from song to song.
+class _LyricsButton extends StatelessWidget {
+  const _LyricsButton({
+    required this.shows,
+    required this.focusNode,
+    required this.onArrow,
+    required this.onPressed,
+  });
+
+  final bool shows;
+  final FocusNode focusNode;
+  final KeyEventResult Function(TraversalDirection) onArrow;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      excluding: !shows,
+      child: ExcludeSemantics(
+        excluding: !shows,
+        child: AnimatedOpacity(
+          opacity: shows ? 1 : 0,
+          duration: TvLook.contentChange,
+          curve: Curves.easeInOut,
+          child: TvCircleButton(
+            icon: Icons.lyrics_outlined,
+            label: 'Versuri',
+            size: TvLook.playerSmallSide,
+            focusNode: focusNode,
+            onArrow: onArrow,
+            onPressed: onPressed,
+          ),
+        ),
       ),
     );
   }

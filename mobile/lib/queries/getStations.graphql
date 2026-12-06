@@ -48,6 +48,7 @@ query GetStations {
         id
         name
         thumbnail_url
+        has_lyrics
         artist {
           id
           name
