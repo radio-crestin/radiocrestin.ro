@@ -20,6 +20,7 @@ import '../services/station_deep_link.dart';
 import '../types/Station.dart';
 import 'desktop_shell.dart';
 import 'tv_lifecycle.dart';
+import 'tv_media_keys.dart';
 import 'tv_platform.dart';
 import 'tv_theme.dart';
 import 'tv_youtube_auto_advance.dart';
@@ -405,11 +406,6 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
   void _openSettings() => setState(() => _showSettings = true);
   void _closeSettings() => setState(() => _showSettings = false);
 
-  void _onStationSelected(Station station) {
-    _audioHandler.playStation(station, fromFavorites: false);
-    setState(() => _browsing = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     // Desktop gets its own shell (browse + bottom mini player + drawer)
@@ -447,15 +443,15 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
           ),
         ],
       ),
-      child: Scaffold(
+      child: TvMediaKeys(
+        child: Scaffold(
         backgroundColor: TvColors.background,
         body: _showSettings ? TvSettings(onClose: _closeSettings) : _browsing
             ? TvHome(
-                onStationSelected: _onStationSelected,
                 onOpenNowPlaying: _closeBrowse,
                 onOpenSettings: _openSettings,
                 initialFocusKey: _browseFocusKey,
-                onCardFocused: (key) => _browseFocusKey = key,
+                onFocusKey: (key) => _browseFocusKey = key,
               )
             : TweenAnimationBuilder<double>(
                 // One-shot slide-up + fade so the player feels like it opens
@@ -478,6 +474,7 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
                   youtubeCountdown: _youtubeAutoAdvance.countdown,
                 ),
               ),
+        ),
       ),
       ),
     );
