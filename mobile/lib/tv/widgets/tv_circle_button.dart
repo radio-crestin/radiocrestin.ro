@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+
+import '../tv_theme.dart';
+import 'tv_focusable.dart';
+
+/// A round button of the Android TV app, as Apple TV draws its own.
+///
+/// At rest a translucent disc with a white symbol; in focus it turns
+/// white, grows and casts a shadow, its symbol dark (pink on the primary
+/// button, which is pink at rest). No name under it: TalkBack reads
+/// [label]. Mirrors `CircleControl.swift` on Apple TV.
+class TvCircleButton extends StatelessWidget {
+  const TvCircleButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.size = TvLook.playerButtonSide,
+    this.isPrimary = false,
+    this.isLoading = false,
+    this.tint,
+    this.focusNode,
+    this.autofocus = false,
+    this.onArrow,
+    this.onLongPress,
+    this.onFocusChange,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final double size;
+
+  /// The brand pink play button.
+  final bool isPrimary;
+
+  /// A spinner in place of the symbol, while a station connects.
+  final bool isLoading;
+
+  /// The symbol's colour at rest, for a chosen state (a pink heart).
+  final Color? tint;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final KeyEventResult Function(TraversalDirection direction)? onArrow;
+  final VoidCallback? onLongPress;
+  final ValueChanged<bool>? onFocusChange;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocusable(
+      focusNode: focusNode,
+      autofocus: autofocus,
+      onSelect: onPressed,
+      onLongPress: onLongPress,
+      onArrow: onArrow,
+      onFocusChange: onFocusChange,
+      semanticLabel: label,
+      builder: (context, focused, _) => AnimatedScale(
+        scale: focused ? 1.12 : 1,
+        duration: TvLook.focusChange,
+        curve: Curves.easeOut,
+        child: AnimatedContainer(
+          duration: TvLook.focusChange,
+          curve: Curves.easeOut,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _fill(focused),
+            boxShadow: focused
+                ? const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 14,
+                      offset: Offset(0, 6),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Center(child: _symbol(focused)),
+        ),
+      ),
+    );
+  }
+
+  Color _fill(bool focused) {
+    if (focused) return Colors.white;
+    return isPrimary ? TvColors.primary : TvLook.buttonFill;
+  }
+
+  Color _symbolColor(bool focused) {
+    if (isPrimary) return focused ? TvColors.primary : Colors.white;
+    if (focused) return tint ?? const Color(0xFF1C1C1E);
+    return tint ?? Colors.white;
+  }
+
+  Widget _symbol(bool focused) {
+    final color = _symbolColor(focused);
+    // Swapped at once, without a fade, as the phone's play button does.
+    if (isLoading) {
+      return SizedBox.square(
+        dimension: size * 0.42,
+        child: CircularProgressIndicator(strokeWidth: 2.5, color: color),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 150),
+      child: Icon(icon, key: ValueKey(icon), size: size * 0.42, color: color),
+    );
+  }
+}
+
+/// "Înapoi" in a capsule, top left, as Apple TV's back button.
+class TvBackButton extends StatelessWidget {
+  const TvBackButton({
+    super.key,
+    this.title = 'Înapoi',
+    required this.onPressed,
+    this.focusNode,
+    this.autofocus = false,
+    this.onArrow,
+  });
+
+  final String title;
+  final VoidCallback onPressed;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final KeyEventResult Function(TraversalDirection direction)? onArrow;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocusable(
+      focusNode: focusNode,
+      autofocus: autofocus,
+      onSelect: onPressed,
+      onArrow: onArrow,
+      semanticLabel: title,
+      builder: (context, focused, _) {
+        final color = focused ? const Color(0xFF1C1C1E) : Colors.white;
+        return AnimatedScale(
+          scale: focused ? 1.06 : 1,
+          duration: TvLook.focusChange,
+          child: AnimatedContainer(
+            duration: TvLook.focusChange,
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: focused ? Colors.white : TvLook.buttonFill,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.chevron_left_rounded, size: 22, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

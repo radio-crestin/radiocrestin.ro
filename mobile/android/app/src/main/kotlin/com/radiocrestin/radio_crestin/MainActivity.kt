@@ -11,6 +11,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
@@ -110,6 +111,16 @@ class MainActivity : AudioServiceActivity() {
                             startActivity(intent)
                         }
                         result.success(true)
+                    }
+                    // Android TV: the app's own resting screen shows; keep the
+                    // screen on so the system screensaver doesn't cover it.
+                    "setKeepScreenOn" -> {
+                        if (call.arguments == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(null)
                     }
                     "getLaunchSource" -> {
                         result.success(if (launchedFromHistory) "recents" else "launcher")
