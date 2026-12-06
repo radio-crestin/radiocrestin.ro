@@ -98,15 +98,8 @@ struct HomeHero: View {
             .animation(Self.songChange, value: playback)
             .animation(Self.songChange, value: isConnecting)
 
-            // Room after the name for the favorite, which `HomeChrome`
-            // draws there (only it can take focus).
-            HStack(spacing: Self.favoriteGap) {
-                Self.title(station.title)
-                Color.clear.frame(
-                    width: HomeLayout.heroFavoriteSide, height: Self.titleHeight
-                )
-            }
-            .padding(.top, Self.titleGap)
+            Self.title(station.title)
+                .padding(.top, Self.titleGap)
 
             Text(HomeHeroText.details(
                 listeners: station.totalListeners,
@@ -160,9 +153,8 @@ struct HomeHero: View {
     /// The app's content-change fade.
     private static let songChange: Animation = .easeInOut(duration: 0.25)
 
-    /// The station's name as the hero draws it, at its height; the chrome
-    /// lays out the same text, hidden, to put the favorite after it.
-    static func title(_ name: String) -> some View {
+    /// The station's name, at its full height.
+    private static func title(_ name: String) -> some View {
         Text(name)
             .font(.system(size: titleSize, weight: .heavy))
             .foregroundStyle(Theme.textPrimary)
@@ -171,10 +163,7 @@ struct HomeHero: View {
             .frame(height: titleHeight, alignment: .leading)
     }
 
-    static let favoriteGap: CGFloat = 20
     static let titleGap: CGFloat = 8
-    /// From the hero's top to its name.
-    static let titleTop: CGFloat = statusHeight + titleGap
     static let statusHeight = lineHeight(23, .bold)
 
     private static let titleSize: CGFloat = 76

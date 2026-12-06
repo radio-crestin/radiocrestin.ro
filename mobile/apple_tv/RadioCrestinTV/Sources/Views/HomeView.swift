@@ -28,8 +28,6 @@ enum HomeLayout {
     /// The play button, larger than the buttons beside it.
     static let heroPlaySide: CGFloat = 96
     static let heroButtonSide: CGFloat = 68
-    /// The favorite, after the station's name.
-    static let heroFavoriteSide: CGFloat = 60
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
