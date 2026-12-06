@@ -254,7 +254,7 @@ struct SettingsView: View {
 
     private var nightFooter: String {
         nightModes.hasNightHours
-            ? "Între aceste ore ecranul e mai întunecat și apar doar imagini de noapte."
+            ? "Între aceste ore ecranul de repaus e mai întunecat și apar doar imagini de noapte."
             : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
     }
 
@@ -314,7 +314,7 @@ struct SettingsView: View {
         case .nightHours:
             ChoiceSheet(
                 title: "Orele de noapte",
-                explanation: "Între orele alese ecranul e mai întunecat și apar doar imagini de noapte.",
+                explanation: "Între orele alese ecranul de repaus e mai întunecat și apar doar imagini de noapte.",
                 choices: [
                     .init(value: true, label: "Pornit"),
                     .init(value: false, label: "Oprit"),

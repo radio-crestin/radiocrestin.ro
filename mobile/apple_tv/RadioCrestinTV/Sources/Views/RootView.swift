@@ -70,6 +70,7 @@ struct RootView: View {
                 ambient: ambient,
                 gallery: gallery,
                 verses: verses,
+                nightModes: nightModes,
                 // Now Playing has its own idle mode; Settings none.
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented && !isLyricsShown,
                 showRequest: restNow,
@@ -450,6 +451,7 @@ private struct HomeScreensaver: View {
     @ObservedObject var ambient: AmbientSettings
     let gallery: BackgroundGallery
     let verses: DailyVerseStore
+    let nightModes: NightModes
     let isEnabled: Bool
     let showRequest: Int
     let onWake: () -> Void
@@ -468,6 +470,7 @@ private struct HomeScreensaver: View {
         ) {
             HomeAmbient(appState: appState, player: playback.player,
                         gallery: gallery, ambient: ambient, verses: verses)
+                .nightDimmed(by: nightModes)
         }
     }
 }
@@ -631,6 +634,12 @@ struct BrandMark: View {
 }
 
 extension View {
+    /// Darker in the night hours: only the resting screens, never the
+    /// screens the listener moves around in.
+    func nightDimmed(by modes: NightModes) -> some View {
+        modifier(NightDim(modes: modes))
+    }
+
     /// The brand in the top left corner, where the main screen shows it:
     /// the resting screens keep it in its place, so they read as the app's.
     func brandInCorner() -> some View {
@@ -639,6 +648,20 @@ extension View {
                 .padding(.leading, HomeLayout.margin)
                 .padding(.top, HomeLayout.topBarTop + 10)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct NightDim: ViewModifier {
+    @ObservedObject var modes: NightModes
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            Color.black.opacity(modes.isNightTime ? modes.nightDim : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .animation(.easeInOut(duration: 2), value: modes.isNightTime)
+                .animation(.easeInOut(duration: 0.4), value: modes.nightDim)
         }
     }
 }

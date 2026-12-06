@@ -19,6 +19,9 @@ struct RecentSongsList: View {
     /// How often the times are worked out again.
     private static let ageRefresh: TimeInterval = 10
 
+    /// The sheet opens on the newest song, not on its way back.
+    @FocusState private var focusedEntry: SongEntry.ID?
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Melodii recente")
@@ -34,6 +37,7 @@ struct RecentSongsList: View {
                                 RecentSongRow(entry: entry, heardNow: now)
                             }
                             .buttonStyle(QuietRowStyle())
+                            .focused($focusedEntry, equals: entry.id)
                             .accessibilityHint("Deschide căutarea pe YouTube")
                         }
                     }
@@ -42,6 +46,7 @@ struct RecentSongsList: View {
                 .frame(height: listHeight)
             }
             .focusSection()
+            .defaultFocus($focusedEntry, entries.first?.id, priority: .userInitiated)
             // The rows line up with the column; their room hangs outside.
             .padding(.horizontal, -Self.focusRoom)
         }
@@ -150,6 +155,7 @@ struct YouTubeSearchSheet: View {
     var fillsScreen = true
 
     @State private var status: YouTubeOpenStatus?
+    @FocusState private var opensFocused: Bool
 
     var body: some View {
         ZStack {
@@ -164,6 +170,8 @@ struct YouTubeSearchSheet: View {
             }
             .padding(Theme.Spacing.xxl)
         }
+        // Opening the search is what the sheet is for.
+        .defaultFocus($opensFocused, true)
         .onExitCommand(perform: onDismiss)
     }
 
@@ -194,13 +202,8 @@ struct YouTubeSearchSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.primary)
-                // Back closes it too; the button says so.
-                Button(action: onDismiss) {
-                    Label("Închide", systemImage: "xmark")
-                        .font(.system(size: 28, weight: .semibold))
-                        .padding(.horizontal, Theme.Spacing.md)
-                }
-                .buttonStyle(.bordered)
+                .focused($opensFocused)
+                DoneButton(action: onDismiss)
             }
             .buttonBorderShape(.capsule)
             .padding(.top, Theme.Spacing.md)
@@ -238,6 +241,16 @@ struct YouTubeSearchSheet: View {
         Task {
             let urls = YouTubeLink.searchAppURLs(title: song.title, artist: song.artist)
             status = await YouTubeLink.open(urls) ? nil : .failed
+        }
+    }
+}
+
+extension View {
+    /// A sheet's way out, under its content: "Gata" across the sheet.
+    func sheetDoneButton(action: @escaping () -> Void) -> some View {
+        VStack(spacing: Theme.Spacing.xl) {
+            self
+            DoneButton(fillsWidth: true, action: action)
         }
     }
 }

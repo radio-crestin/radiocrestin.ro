@@ -43,7 +43,8 @@ struct LyricsButton: View {
             isPresented: $isPresented,
             onDismiss: { ActivityMonitor.shared.noteActivity() }
         ) {
-            LyricsView(station: station, heardClock: heardClock, entry: entry)
+            LyricsView(station: station, heardClock: heardClock, entry: entry,
+                       onClose: { isPresented = false })
                 .onExitCommand { isPresented = false }
                 // Tried again here when the fetch failed before.
                 .task(id: station.songId) { await store.load(songId: station.songId) }

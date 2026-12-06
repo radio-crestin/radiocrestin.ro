@@ -385,6 +385,7 @@ struct HomeChrome: View {
                 onNextStation: {}
             )
             .frame(width: 900)
+            .sheetDoneButton { showsList = false }
             .padding(Theme.Spacing.xxl)
         } else {
             let entries = SongTimeline.before(
@@ -392,7 +393,8 @@ struct HomeChrome: View {
                 artist: station.songArtist,
                 in: appState.songHistory.entries(for: station.slug)
             )
-            RecentSongsSheet(entries: entries, heardNow: appState.heardClock.heardNow(at:))
+            RecentSongsSheet(entries: entries, heardNow: appState.heardClock.heardNow(at:),
+                             onClose: { showsList = false })
         }
     }
 
@@ -530,6 +532,7 @@ private struct CornerSlot<Content: View>: View {
 private struct RecentSongsSheet: View {
     let entries: [SongEntry]
     let heardNow: (Date) -> Date
+    let onClose: () -> Void
 
     @State private var songOnYouTube: SongEntry?
 
@@ -541,7 +544,6 @@ private struct RecentSongsSheet: View {
             visibleRows: 6.5
         )
         .frame(width: 900)
-        .padding(Theme.Spacing.xxl)
         .overlay {
             if entries.isEmpty {
                 Text("Încă nu știm ce s-a cântat înainte.")
@@ -549,6 +551,8 @@ private struct RecentSongsSheet: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         }
+        .sheetDoneButton(action: onClose)
+        .padding(Theme.Spacing.xxl)
         .sheet(item: $songOnYouTube) { song in
             YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil },
                                fillsScreen: false)

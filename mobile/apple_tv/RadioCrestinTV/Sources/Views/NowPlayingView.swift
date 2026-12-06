@@ -227,6 +227,7 @@ struct NowPlayingView: View {
                 onWake: focusAfterRest
             ) {
                 AmbientView(station: station, player: player, gallery: gallery)
+                    .nightDimmed(by: nightModes)
             }
         }
         // Default focus is owned by the play/pause button rather than the

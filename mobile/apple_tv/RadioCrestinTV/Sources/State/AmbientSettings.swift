@@ -148,9 +148,6 @@ final class NightModes: ObservableObject {
     static let sleepChoices: [TimeInterval] = [0, 900, 1800, 2700, 3600, 5400, 7200]
     /// Seconds without a press before the dimmed screen darkens.
     static let dimDelay: TimeInterval = 10
-    /// Seconds without a press before the night hours dim the screen:
-    /// long enough to read the song and the rows at ease.
-    static let nightDimDelay: TimeInterval = 30
     static let startChoices = [19, 20, 21, 22, 23]
     static let endChoices = [5, 6, 7, 8]
     /// How dark the night hours make the screen: the black laid over it.

@@ -12,7 +12,38 @@ struct BackButton: View {
                 .font(.system(size: 26, weight: .semibold))
                 .padding(.horizontal, 6)
         }
-        .buttonStyle(.bordered)
+        .circleButtonStyle()
         .buttonBorderShape(.capsule)
+    }
+}
+
+/// A modal's way out, as Apple TV's own alerts and sheets end: "Gata"
+/// in the system's button, besides the remote's Back.
+struct DoneButton: View {
+    /// Across the sheet, as the buttons of a tvOS alert; else a capsule
+    /// beside the modal's other buttons.
+    var fillsWidth = false
+    /// The modal has nothing else to focus (a QR code to scan): it takes
+    /// the focus at once, over a screen whose control kept it.
+    var isOnlyControl = false
+    let action: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Text("Gata")
+                .font(.system(size: 28, weight: .semibold))
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+                .padding(.horizontal, fillsWidth ? 0 : Theme.Spacing.lg)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(fillsWidth ? .roundedRectangle(radius: 16) : .capsule)
+        .focused($isFocused)
+        .task {
+            guard isOnlyControl else { return }
+            try? await Task.sleep(for: .milliseconds(50))
+            isFocused = true
+        }
     }
 }

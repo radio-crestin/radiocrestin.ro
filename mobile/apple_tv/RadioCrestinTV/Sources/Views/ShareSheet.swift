@@ -12,7 +12,6 @@ struct ShareSheet: View {
     let url: URL
     let onDismiss: () -> Void
 
-    @FocusState private var closeFocused: Bool
 
     var body: some View {
         ZStack {
@@ -46,19 +45,8 @@ struct ShareSheet: View {
                     .font(.system(size: 22))
                     .foregroundStyle(Theme.textSecondary)
 
-                Button(action: onDismiss) {
-                    // The default `.card` button label has very little
-                    // internal padding around a short string, so the
-                    // focused capsule looked cramped. A larger label
-                    // also reads better at 10ft viewing distance.
-                    Text("Închide")
-                        .font(.system(size: 26, weight: .semibold))
-                        .padding(.horizontal, Theme.Spacing.xl)
-                        .padding(.vertical, Theme.Spacing.sm)
-                }
-                .buttonStyle(.card)
-                .focused($closeFocused)
-                .padding(.top, Theme.Spacing.md)
+                DoneButton(isOnlyControl: true, action: onDismiss)
+                    .padding(.top, Theme.Spacing.md)
             }
             .padding(Theme.Spacing.xxl)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 28))
@@ -68,20 +56,9 @@ struct ShareSheet: View {
             .compositingGroup()
             .shadow(radius: 40)
         }
-        // Autofocus the dismiss control — the QR is the entire payload,
-        // so the only thing the user needs to do is close the sheet.
-        // `.defaultFocus` alone wasn't reliable here because Now Playing
-        // inserts the sheet conditionally via an overlay; focus stayed
-        // on whatever control opened it. An explicit `.task` set on
-        // `closeFocused` reliably transfers focus and makes
-        // `onExitCommand` (which is scope-relative) actually fire when
-        // the user presses Menu / ESC. Settings presents it in a
-        // full-screen cover, where the button is the only focusable view.
+        // The ✕ takes the focus itself (`isOnlyControl`), which makes
+        // `onExitCommand` (scope-relative) fire on Menu.
         .focusSection()
-        .task {
-            try? await Task.sleep(nanoseconds: 50_000_000)
-            closeFocused = true
-        }
         .onExitCommand(perform: onDismiss)
     }
 

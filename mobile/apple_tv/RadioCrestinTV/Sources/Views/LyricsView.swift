@@ -14,6 +14,7 @@ struct LyricsView: View {
     let heardClock: HeardClock
     /// The heard song's lyrics; nil when it has none.
     let entry: SongLyricsStore.Entry?
+    let onClose: () -> Void
 
     @Environment(\.displayScale) private var displayScale
 
@@ -21,7 +22,12 @@ struct LyricsView: View {
         ZStack {
             backdrop
             HStack(alignment: .top, spacing: 96) {
-                songColumn
+                // "Gata" out of the song's column, which another song
+                // replaces: the focus stays on it.
+                VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                    songColumn
+                    DoneButton(action: onClose)
+                }
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }

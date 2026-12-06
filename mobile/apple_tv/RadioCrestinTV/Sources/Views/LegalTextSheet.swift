@@ -54,10 +54,7 @@ struct LegalTextSheet: View {
 
     private var side: some View {
         VStack(spacing: Theme.Spacing.lg) {
-            Button("Închide", action: onClose)
-                .font(.system(size: 26, weight: .semibold))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+            DoneButton(action: onClose)
             QRCodeView(string: url.absoluteString)
                 .frame(width: 240, height: 240)
                 .padding(Theme.Spacing.md)
