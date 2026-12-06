@@ -226,6 +226,9 @@ class _Corner extends StatelessWidget {
     Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
             {Color? tint}) =>
         _CornerSlot(
+          // Keyed: the four slots that come with a station go in before
+          // Settings, which must keep its own button (and its focus look).
+          key: ValueKey(i),
           pane: pane,
           index: i,
           icon: icon,
@@ -275,6 +278,7 @@ class _Corner extends StatelessWidget {
 /// A corner button, its name under it: secondary at rest, white in focus.
 class _CornerSlot extends StatelessWidget {
   const _CornerSlot({
+    super.key,
     required this.pane,
     required this.index,
     required this.icon,
