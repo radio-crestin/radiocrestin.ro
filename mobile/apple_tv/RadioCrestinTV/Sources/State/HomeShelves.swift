@@ -4,6 +4,8 @@ import Foundation
 struct StationShelf: Identifiable, Equatable {
     enum ID: Hashable {
         case favorites
+        /// Every station in the phone's "Pentru tine" order.
+        case forYou
         /// A category, by its id in the catalog.
         case group(Int)
         /// The stations no category row holds.
@@ -76,12 +78,16 @@ enum HomeShelves {
     /// How many of a station's categories the hero names.
     static let categoriesNamed = 2
 
-    /// The rows, top to bottom: the favorites, the categories
-    /// (`firstGroupSlugs` first), then the stations without a category.
+    /// The rows, top to bottom: the favorites, "Pentru tine", the
+    /// categories (`firstGroupSlugs` first), then the stations without a
+    /// category.
     ///
-    /// A row of every station ("Pentru tine") stood second at first. The
-    /// categories show the same stations, so it went, and the stations
-    /// that only it held have the last row.
+    /// "Pentru tine" holds every station in the phone's order of that
+    /// name (`StationSort.recommended`): the station of the day, the ones
+    /// played most, then the rest by listeners and reviews. Like the
+    /// phone's list it keeps the favorites, after the stations it pins.
+    /// Its stations are not taken out of the categories, so the stations
+    /// without one still have the last row.
     ///
     /// "Favorite" is always there, first, even without stations: the
     /// screen gives an empty row no room, and keeps it mounted so the
@@ -97,11 +103,13 @@ enum HomeShelves {
     ///
     /// - Parameters:
     ///   - all: every station, in the order chosen in Settings. Every
-    ///     row keeps that order, so a station holds the same place
-    ///     relative to the others in each.
+    ///     category row keeps that order, so a station holds the same
+    ///     place relative to the others in each.
+    ///   - forYou: every station in the "Pentru tine" order.
     static func build(
         all: [Station],
         favorites: [Station],
+        forYou: [Station] = [],
         groups: [StationGroup]
     ) -> [StationShelf] {
         let categories = categories(of: groups, among: all)
@@ -110,6 +118,13 @@ enum HomeShelves {
                 id: .favorites, title: "Favorite", stations: favorites
             ),
         ]
+        if !forYou.isEmpty {
+            shelves.append(StationShelf(
+                id: .forYou,
+                title: StationSort.recommended.label,
+                stations: forYou
+            ))
+        }
         shelves += categories
 
         let filed = categories.reduce(into: Set<Int>()) { ids, shelf in

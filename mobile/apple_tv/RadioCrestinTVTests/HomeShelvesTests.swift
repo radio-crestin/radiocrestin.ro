@@ -129,6 +129,57 @@ final class HomeShelvesTests: XCTestCase {
         ])
     }
 
+    // MARK: - "Pentru tine"
+
+    /// After "Favorite", before "General", in its own order.
+    func test_pentru_tine_stands_between_the_favorites_and_the_categories() {
+        let shelves = HomeShelves.build(
+            all: [1, 2, 3, 4].map(station),
+            favorites: [station(2)],
+            forYou: [3, 1, 4, 2].map(station),
+            groups: [
+                group(1, "general", order: 1, holding: [1, 2]),
+                group(2, "muzica", order: 2, holding: [3, 4]),
+            ]
+        )
+
+        XCTAssertEqual(shelves.map(\.id), [
+            .favorites, .forYou, .group(1), .group(2),
+        ])
+        XCTAssertEqual(shelves[1].title, "Pentru tine")
+        XCTAssertEqual(shelves[1].stations.map(\.id), [3, 1, 4, 2])
+        XCTAssertFalse(shelves[1].isGrid)
+    }
+
+    /// Its stations are every station: the ones no category holds still
+    /// have the last row.
+    func test_pentru_tine_leaves_the_stations_without_a_category_their_row() {
+        let shelves = HomeShelves.build(
+            all: [1, 2, 3, 4].map(station),
+            favorites: [],
+            forYou: [4, 3, 2, 1].map(station),
+            groups: [
+                group(1, "general", order: 1, holding: [1, 2]),
+                group(2, "muzica", order: 2, holding: [3]),
+            ]
+        )
+
+        XCTAssertEqual(shelves.map(\.id), [
+            .favorites, .forYou, .group(1), .group(2), .others,
+        ])
+        XCTAssertEqual(shelves.last?.stations.map(\.id), [4])
+    }
+
+    /// No row before the catalog has stations.
+    func test_pentru_tine_without_stations_has_no_row() {
+        let shelves = rows(groups: [
+            group(1, "general", order: 1, holding: [1, 2]),
+            group(2, "muzica", order: 2, holding: [3, 4]),
+        ])
+
+        XCTAssertFalse(shelves.contains { $0.id == .forYou })
+    }
+
     // MARK: - Which categories show
 
     /// The API's "all" group: the other categories show its stations.
