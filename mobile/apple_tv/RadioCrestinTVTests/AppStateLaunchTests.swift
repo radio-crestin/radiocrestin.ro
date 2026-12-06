@@ -151,10 +151,13 @@ final class AppStateLaunchTests: XCTestCase {
         let rows = launch().homeShelves
 
         XCTAssertEqual(
-            rows.map(\.id), [.favorites, .group(1), .group(11)]
+            rows.map(\.id), [.favorites, .forYou, .group(1), .group(11)]
         )
-        XCTAssertEqual(rows.map(\.title), ["Favorite", "General", "Copii"])
-        XCTAssertEqual(rows[2].stations.map(\.id), [2])
+        XCTAssertEqual(
+            rows.map(\.title), ["Favorite", "Pentru tine", "General", "Copii"]
+        )
+        XCTAssertEqual(rows[1].stations.count, 3)
+        XCTAssertEqual(rows[3].stations.map(\.id), [2])
     }
 
     func test_private_stations_from_the_last_launch_show_without_songs() throws {

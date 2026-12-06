@@ -41,6 +41,7 @@ final class PlaybackCoordinator: ObservableObject {
     private var seekModeChange: AnyCancellable?
     private var pauseChange: AnyCancellable?
     private var connectingChange: AnyCancellable?
+    private var playingChange: AnyCancellable?
 
     /// Wires everything once; later calls do nothing.
     func start(appState: AppState, songRatings: SongRatings) {
@@ -81,6 +82,16 @@ final class PlaybackCoordinator: ObservableObject {
             .removeDuplicates()
             .sink { [weak appState] paused in
                 appState?.isPlaybackPaused = paused
+            }
+        // A play counts for "Pentru tine" once it has played 30 s.
+        playingChange = player.$state
+            .map { state in
+                if case .playing = state { return true }
+                return false
+            }
+            .removeDuplicates()
+            .sink { [weak appState] playing in
+                appState?.audioPlayingChanged(playing)
             }
         connectingChange = player.$state
             .map { state in

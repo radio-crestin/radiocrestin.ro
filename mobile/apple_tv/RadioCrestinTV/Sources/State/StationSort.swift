@@ -38,26 +38,24 @@ enum StationSortService {
     /// (device-allowlisted private stations) are pinned FIRST in every
     /// sort mode — sorted among themselves by the same criteria — with
     /// the sorted public stations following.
+    ///
+    /// - Parameter now: the moment the station of the day is picked for
+    ///   ("Pentru tine").
     static func sort(
         _ stations: [Station],
         by option: StationSort,
         playCounts: [String: Int],
         favoriteSlugs: Set<String>,
-        privateIds: Set<Int> = []
+        privateIds: Set<Int> = [],
+        now: Date = Date()
     ) -> [Station] {
-        guard !privateIds.isEmpty else {
-            return sortCore(stations, by: option,
-                            playCounts: playCounts,
-                            favoriteSlugs: favoriteSlugs)
+        func sorted(_ part: [Station]) -> [Station] {
+            sortCore(part, by: option, playCounts: playCounts,
+                     favoriteSlugs: favoriteSlugs, now: now)
         }
-        let privatePart = stations.filter { privateIds.contains($0.id) }
-        let publicPart = stations.filter { !privateIds.contains($0.id) }
-        return sortCore(privatePart, by: option,
-                        playCounts: playCounts,
-                        favoriteSlugs: favoriteSlugs)
-            + sortCore(publicPart, by: option,
-                       playCounts: playCounts,
-                       favoriteSlugs: favoriteSlugs)
+        guard !privateIds.isEmpty else { return sorted(stations) }
+        return sorted(stations.filter { privateIds.contains($0.id) })
+            + sorted(stations.filter { !privateIds.contains($0.id) })
     }
 
     /// Applies one sort strategy to a homogeneous partition.
@@ -65,7 +63,8 @@ enum StationSortService {
         _ stations: [Station],
         by option: StationSort,
         playCounts: [String: Int],
-        favoriteSlugs: Set<String>
+        favoriteSlugs: Set<String>,
+        now: Date
     ) -> [Station] {
         let scores = scoreSnapshot(for: stations)
         switch option {
@@ -73,7 +72,8 @@ enum StationSortService {
             return recommended(stations,
                                playCounts: playCounts,
                                favorites: favoriteSlugs,
-                               scores: scores)
+                               scores: scores,
+                               now: now)
         case .mostPlayed:
             return mostPlayed(stations, playCounts: playCounts, scores: scores)
         case .listeners:
@@ -87,47 +87,65 @@ enum StationSortService {
 
     // MARK: - Recommended ("Pentru tine")
 
-    /// 1. Station of the day (deterministic daily rotation, alphabetical by slug)
-    /// 2-4. Top 3 most-played by user (excluding favorites + station of day);
-    ///      backfilled by score if user has fewer than 3 plays
-    /// 5+. Remaining sorted by score (50% reviews + 50% listeners)
+    /// How many of the listener's most played stations "Pentru tine" pins
+    /// after the station of the day, as the phone (`mostPlayedPinned` in
+    /// `station_sort_service.dart`) and the website do.
+    static let mostPlayedPinned = 5
+
+    /// The phone's "Pentru tine" (`_sortRecommended`):
+    /// 1. the station of the day (a daily rotation, by slug);
+    /// 2. the `mostPlayedPinned` stations played most, without the
+    ///    favorites, topped up by score while fewer were played (a new
+    ///    install has none);
+    /// 3. every other station by score (50% reviews + 50% listeners),
+    ///    the favorites among them.
+    ///
+    /// Equal play counts go by score, then by slug: the phone keeps the
+    /// order they were first played in, which tvOS does not save.
     private static func recommended(
         _ stations: [Station],
         playCounts: [String: Int],
         favorites: Set<String>,
-        scores: [String: StationScore]
+        scores: [String: StationScore],
+        now: Date
     ) -> [Station] {
         guard !stations.isEmpty else { return [] }
 
-        let bySlug = Dictionary(uniqueKeysWithValues: stations.map { ($0.slug, $0) })
+        let bySlug = Dictionary(
+            stations.map { ($0.slug, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
-        let stationOfDay = stationOfTheDaySlug(stations)
+        let stationOfDay = stationOfTheDaySlug(stations, now: now)
         var placed: Set<String> = stationOfDay.map { [$0] } ?? []
 
-        // Top 3 most-played, excluding favorites + station of day.
-        let stationSlugs = Set(stations.map(\.slug))
-        let mostPlayed = playCounts
-            .filter { stationSlugs.contains($0.key)
+        func score(_ slug: String) -> Double { scores[slug]?.score ?? 0 }
+        var pinned = playCounts
+            .filter { bySlug[$0.key] != nil
+                && $0.value > 0
                 && !placed.contains($0.key)
                 && !favorites.contains($0.key) }
-            .sorted { $0.value > $1.value }
-            .prefix(3)
+            .sorted { a, b in
+                if a.value != b.value { return a.value > b.value }
+                if score(a.key) != score(b.key) {
+                    return score(a.key) > score(b.key)
+                }
+                return a.key < b.key
+            }
+            .prefix(mostPlayedPinned)
             .map(\.key)
 
-        var topThree = Array(mostPlayed)
-
-        // Backfill by score until we have 3 (or run out of candidates).
-        if topThree.count < 3 {
-            let alreadyPlaced = placed.union(topThree)
+        if pinned.count < mostPlayedPinned {
+            let alreadyPlaced = placed.union(pinned)
             let candidates = stations
                 .filter { !alreadyPlaced.contains($0.slug)
                     && !favorites.contains($0.slug) }
             for s in sortByScore(candidates, scores: scores) {
-                if topThree.count >= 3 { break }
-                topThree.append(s.slug)
+                if pinned.count >= mostPlayedPinned { break }
+                pinned.append(s.slug)
             }
         }
-        placed.formUnion(topThree)
+        placed.formUnion(pinned)
 
         let remaining = sortByScore(
             stations.filter { !placed.contains($0.slug) },
@@ -138,7 +156,7 @@ enum StationSortService {
         if let sod = stationOfDay, let s = bySlug[sod] {
             result.append(s)
         }
-        result.append(contentsOf: topThree.compactMap { bySlug[$0] })
+        result.append(contentsOf: pinned.compactMap { bySlug[$0] })
         result.append(contentsOf: remaining)
         return result
     }
@@ -199,22 +217,80 @@ enum StationSortService {
     }
 
     /// Station of the day — deterministic daily rotation through the
-    /// alphabetical-by-slug list. Matches the Flutter / web algorithm.
-    private static func stationOfTheDaySlug(_ stations: [Station]) -> String? {
+    /// stations sorted by slug, as the phone and the website pick it.
+    static func stationOfTheDaySlug(
+        _ stations: [Station],
+        now: Date = Date(),
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> String? {
         guard !stations.isEmpty else { return nil }
         let stable = stations.sorted { $0.slug < $1.slug }
-        let now = Date()
-        let cal = Calendar(identifier: .gregorian)
-        // Match the Flutter computation: difference in days from Dec 31 of
-        // the previous year (so Jan 1 → day 1, not day 0).
-        let yearStart = cal.date(from: DateComponents(
-            year: cal.component(.year, from: now), month: 1, day: 0
-        )) ?? now
-        let dayOfYear = cal.dateComponents(
-            [.day], from: yearStart, to: now
-        ).day ?? 0
-        let index = ((dayOfYear % stable.count) + stable.count) % stable.count
+        let index = dayOfYear(of: now, calendar: calendar) % stable.count
         return stable[index].slug
+    }
+
+    /// Whole days since midnight of Dec 31 before `date`'s year, so Jan 1
+    /// is day 1. Counted in elapsed hours as the phone's
+    /// `now.difference(DateTime(year, 1, 0)).inDays` is: after a change
+    /// to summer time the day starts an hour later.
+    static func dayOfYear(of date: Date, calendar: Calendar) -> Int {
+        let year = calendar.component(.year, from: date)
+        guard let start = calendar.date(
+            from: DateComponents(year: year, month: 1, day: 0)
+        ) else { return 0 }
+        return max(Int(date.timeIntervalSince(start) / 86_400), 0)
+    }
+}
+
+// MARK: - Play counts
+
+/// Counts a picked station as played once its audio has run for
+/// `threshold` without stopping, as the phone's `PlayCountTracker`
+/// (`play_count_service.dart`) does.
+///
+/// Passing through stations (previous / next, a tune-in paused right
+/// away) is not listening: counting it would pin to "Pentru tine" the
+/// stations the listener only skipped over.
+@MainActor
+final class PlayCountTracker {
+    let threshold: Duration
+    private let onCounted: @MainActor (String) -> Void
+    private var pendingSlug: String?
+    private var timer: Task<Void, Never>?
+
+    init(
+        threshold: Duration = .seconds(30),
+        onCounted: @escaping @MainActor (String) -> Void
+    ) {
+        self.threshold = threshold
+        self.onCounted = onCounted
+    }
+
+    /// `slug` was picked; it counts once it has played for `threshold`.
+    func stationPicked(_ slug: String) {
+        cancelTimer()
+        pendingSlug = slug
+    }
+
+    /// The picked station's audio started or stopped playing.
+    func playingChanged(_ playing: Bool) {
+        guard playing else {
+            cancelTimer()
+            return
+        }
+        guard let slug = pendingSlug, timer == nil else { return }
+        timer = Task { [weak self, threshold] in
+            try? await Task.sleep(for: threshold)
+            guard !Task.isCancelled, let self else { return }
+            self.timer = nil
+            self.pendingSlug = nil
+            self.onCounted(slug)
+        }
+    }
+
+    private func cancelTimer() {
+        timer?.cancel()
+        timer = nil
     }
 }
 

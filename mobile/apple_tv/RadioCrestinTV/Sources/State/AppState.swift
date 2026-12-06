@@ -23,6 +23,9 @@ enum StationList: Hashable, CaseIterable {
     /// others). No row of its own: the rows show it by category.
     case all
     case favorites
+    /// Every station in the phone's "Pentru tine" order, whatever the
+    /// chosen sort: the row of that name.
+    case forYou
 }
 
 /// App-wide state, scoped to the lifetime of the SwiftUI App. Holds the
@@ -1152,7 +1155,7 @@ final class AppState: ObservableObject {
         }
         recordShownSong()
         recordRecent(slug: station.slug)
-        incrementPlayCount(slug: station.slug)
+        playCountTracker.stationPicked(station.slug)
 
         // Eagerly seed song history for this station so the
         // "Melodii recente" list in NowPlayingView is already
@@ -1324,6 +1327,18 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Every station in the phone's "Pentru tine" order (see
+    /// `StationSortService.recommended`), private stations first.
+    var forYouStations: [Station] {
+        StationSortService.sort(
+            stations,
+            by: .recommended,
+            playCounts: playCounts,
+            favoriteSlugs: favorites.members,
+            privateIds: privateStationIds
+        )
+    }
+
     /// Stations sorted using the user's saved preference. Private
     /// stations pin to the very top in every sort mode; favorites bubble
     /// to the top of the recommended list (matches the Flutter behavior).
@@ -1382,6 +1397,7 @@ final class AppState: ObservableObject {
         HomeShelves.build(
             all: displayedStations(in: .all),
             favorites: displayedStations(in: .favorites),
+            forYou: displayedStations(in: .forYou),
             groups: stationGroups
         )
     }
@@ -1406,14 +1422,16 @@ final class AppState: ObservableObject {
     /// The station of `slug`, which a link opened (`StationDeepLink`, the
     /// Top Shelf's), with the home screen row it then plays in, as if its
     /// card there were pressed: "Favorite" for a favorite, the Top Shelf
-    /// listing those first; else the first category row that lists it.
+    /// listing those first; else the first category row that lists it,
+    /// not "Pentru tine", which lists every station.
     /// Nil when the catalog does not list the station.
     func linkedStation(slug: String) -> (station: Station, shelf: StationShelf?)? {
         guard let station = stations.first(where: { $0.slug == slug }) else {
             return nil
         }
         let shelf = homeShelves.first { shelf in
-            shelf.stations.contains { $0.id == station.id }
+            shelf.id != .forYou
+                && shelf.stations.contains { $0.id == station.id }
         }
         return (station, shelf)
     }
@@ -1444,6 +1462,7 @@ final class AppState: ObservableObject {
         switch list {
         case .all: return sortedStations
         case .favorites: return favoriteStations
+        case .forYou: return forYouStations
         }
     }
 
@@ -1452,9 +1471,21 @@ final class AppState: ObservableObject {
     /// ranking to skip.
     private func members(of list: StationList) -> [Station] {
         switch list {
-        case .all: return stations
+        case .all, .forYou: return stations
         case .favorites: return ranked(list)
         }
+    }
+
+    /// Counts a play once the station picked has played for 30 s, as on
+    /// the phone (see `PlayCountTracker`).
+    private lazy var playCountTracker = PlayCountTracker { [weak self] slug in
+        self?.incrementPlayCount(slug: slug)
+    }
+
+    /// Whether the current station's audio plays (not connecting, not
+    /// paused, not failed). Set by `PlaybackCoordinator`.
+    func audioPlayingChanged(_ playing: Bool) {
+        playCountTracker.playingChanged(playing)
     }
 
     private func incrementPlayCount(slug: String) {
