@@ -7,6 +7,8 @@ import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../appAudioHandler.dart';
+
 /// One of Radio Creștin's landscape pictures.
 @immutable
 class TvPicture {
@@ -15,6 +17,7 @@ class TvPicture {
     required this.url,
     required this.photographer,
     this.timeOfDay,
+    this.categories = const [],
   });
 
   factory TvPicture.fromJson(Map<String, dynamic> json) => TvPicture(
@@ -22,6 +25,8 @@ class TvPicture {
         url: json['url'] as String,
         photographer: (json['photographer'] as String?) ?? '',
         timeOfDay: json['time_of_day'] as String?,
+        categories: (json['categories'] as List?)?.whereType<String>().toList()
+            ?? const [],
       );
 
   final int id;
@@ -31,11 +36,16 @@ class TvPicture {
   /// "day", "night", or null for any hour.
   final String? timeOfDay;
 
+  /// The moods it suits ("craciun", "linistit"); empty from an API
+  /// before them.
+  final List<String> categories;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'url': url,
         'photographer': photographer,
         'time_of_day': timeOfDay,
+        'categories': categories,
       };
 
   bool showsAtNight(bool night) => switch (timeOfDay) {
@@ -68,6 +78,8 @@ class TvPicture {
 /// `BackgroundGallery`: by day mountains, fields, forests and sea, after
 /// dusk (or in the night hours) stars, the moon and the aurora; shuffled,
 /// one at a time, another every [TvAmbientSettings.pictureInterval].
+/// While the song heard has categories (moods), the pictures sharing one
+/// come up more often ([weightedPick]).
 class TvBackgroundGallery extends ChangeNotifier {
   TvBackgroundGallery._() {
     final saved = _prefs.getString(_cacheKey);
@@ -93,6 +105,11 @@ class TvBackgroundGallery extends ChangeNotifier {
   bool _showsNight = false;
   bool _forcesNight = false;
   Timer? _rotation;
+  final _random = math.Random();
+
+  /// The moods of the song the listener hears: the current station's song,
+  /// which follows the buffered audio, not the live one ahead of it.
+  Set<String> Function() songCategories = _heardSongCategories;
 
   /// The picture on screen now, null before any arrived.
   TvPicture? current;
@@ -108,7 +125,8 @@ class TvBackgroundGallery extends ChangeNotifier {
       final fresh = _decode(response.body);
       if (fresh.isEmpty) return;
       unawaited(_prefs.setString(_cacheKey, response.body));
-      if (listEquals(fresh, _all)) return;
+      // Pictures equal by id: compare what they carry, categories included.
+      if (jsonEncode(fresh) == jsonEncode(_all)) return;
       _adopt(fresh);
     } catch (e) {
       debugPrint('TvBackgroundGallery: refresh failed: $e');
@@ -144,13 +162,65 @@ class TvBackgroundGallery extends ChangeNotifier {
       return;
     }
     if (_order.isEmpty) return;
+    final picked = weightedPick(_order, songCategories(),
+        after: current, random: _random);
+    if (picked != null) {
+      current = picked;
+      notifyListeners();
+      return;
+    }
+    _stepOrder();
+    // A draw may have shown the order's next picture already.
+    if (_order[_index] == current && _order.length > 1) _stepOrder();
+    current = _order[_index];
+    notifyListeners();
+  }
+
+  void _stepOrder() {
     _index++;
     if (_index >= _order.length) {
       _order = _reshuffled(_order, after: current);
       _index = 0;
     }
-    current = _order[_index];
-    notifyListeners();
+  }
+
+  /// How much a category shared with the song heard adds to a picture's
+  /// weight of 1: one shared makes it 5 times as likely as a picture
+  /// sharing none, which still keeps its chance.
+  static const weightPerSharedCategory = 4;
+
+  static int weightOf(TvPicture picture, Set<String> songCategories) =>
+      1 +
+      weightPerSharedCategory *
+          picture.categories.toSet().intersection(songCategories).length;
+
+  /// The next picture for a song of [songCategories]: any of [pictures]
+  /// but [after], in proportion to its [weightOf]. Null when the song has
+  /// no categories or no picture shares one: the shuffled order goes on.
+  static TvPicture? weightedPick(
+    List<TvPicture> pictures,
+    Set<String> songCategories, {
+    TvPicture? after,
+    required math.Random random,
+  }) {
+    if (songCategories.isEmpty) return null;
+    final others = pictures.where((p) => p != after).toList();
+    final candidates = others.isEmpty ? pictures : others;
+    final weights = [for (final p in candidates) weightOf(p, songCategories)];
+    if (!weights.any((w) => w > 1)) return null;
+    var remaining = random.nextInt(weights.reduce((a, b) => a + b));
+    for (var i = 0; i < candidates.length; i++) {
+      if (remaining < weights[i]) return candidates[i];
+      remaining -= weights[i];
+    }
+    return candidates.last;
+  }
+
+  static Set<String> _heardSongCategories() {
+    final getIt = GetIt.instance;
+    if (!getIt.isRegistered<AppAudioHandler>()) return const {};
+    final station = getIt<AppAudioHandler>().currentStation.valueOrNull;
+    return station?.songCategories.toSet() ?? const {};
   }
 
   /// Any picture but [other], whatever the hour (the verse's "Aleatorie").
