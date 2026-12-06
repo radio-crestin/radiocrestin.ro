@@ -2,6 +2,7 @@ import type { IStation } from "@/models/Station";
 import { SITE_URL } from "@/constants/constants";
 import { getValidImageUrl, stationThumb2x } from "@/utils";
 import { CONTACT_COPY, CONTACT_PATHS } from "@/components/Contact/copy";
+import { STATION_TITLE_SUFFIX } from "@/utils/songShare";
 
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/favicon/android-chrome-512x512.png`;
 
@@ -44,7 +45,7 @@ export const metaDescription = (text: string, maxLength = 155) => {
 // CategoryApp). "Live" sits next to the station name because that is the
 // query shape ("rve suceava live") and gets the exact phrase bolded in SERPs.
 export const stationTitle = (title?: string | null) =>
-  `${title || "Radio Creștin"} Live | Ascultă Radio Creștin Online`;
+  `${title || "Radio Creștin"}${STATION_TITLE_SUFFIX}`;
 
 export const seoStation = (station: IStation) => {
   return {

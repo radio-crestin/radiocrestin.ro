@@ -6,7 +6,11 @@
 ## Stack
 - Astro 6 (static output) with React islands (`client:load`)
 - TypeScript, SCSS Modules, Zustand
-- Hosting: an assets-only Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`, output `dist/`; no `main`, so no Worker code runs and asset requests are free). Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/_redirects` so `/x` 308-redirects to `/x/`
+- Hosting: the Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`, output `dist/`) serves static assets, free and with no Worker code run, except for the paths `run_worker_first` lists (only the song links, see below; keep that list narrow). Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/_redirects` so `/x` 308-redirects to `/x/`
+
+## Shared songs
+- The apps share the song heard as `/<station-slug>/melodie/<song-id>/` (behind the phone's `asculta.radiocrestin.ro/…?s=` share link, which keeps the path). `worker/index.ts` serves the station's page with the song's title and artwork in its Open Graph/Twitter tags (song from the API's `songs_by_pk`) and puts the song in the page; `components/SharedSong` shows it above the station header: play the station, open the app, search YouTube. Helpers and tests: `utils/songShare.ts`.
+- `astro dev` has no Worker: open `/<slug>/?song=<id>` there.
 - API: https://api.radiocrestin.ro/api/v1/stations
 
 ## Project Structure

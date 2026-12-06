@@ -6,6 +6,7 @@ import useUpdateContextMetadata from "@/hooks/useUpdateStationsMetadata";
 import useFavouriteStations from "@/hooks/useFavouriteStations";
 import HeaderHomepage from "@/components/HeaderHomepage";
 import Header from "@/components/Header";
+import SharedSong from "@/components/SharedSong";
 import Stations from "@/components/Stations";
 import DownloadAppBanner from "@/components/DownloadAppBanner";
 import FooterLinks from "@/components/FooterLinks";
@@ -59,6 +60,7 @@ function RadioContent({ showReviews, initialStationId, initialReviews }: RadioCo
 
   return (
     <NoInternetConnection>
+      {ctx.selectedStation && <SharedSong />}
       {ctx.selectedStation ? <Header /> : <HeaderHomepage />}
       <Stations />
       <DownloadAppBanner />
