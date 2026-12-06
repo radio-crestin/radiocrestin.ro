@@ -447,7 +447,7 @@ enum RestDelay {
     static let afterTuneIn: TimeInterval = 8
     /// While the focus rests on the player's buttons: the station plays
     /// and nothing else is being looked at.
-    static let onPlayer: TimeInterval = 5
+    static let onPlayer: TimeInterval = 10
 
     /// The listener's delay, shorter after a tune-in or on the player.
     /// None when the listener turned the screensaver off.

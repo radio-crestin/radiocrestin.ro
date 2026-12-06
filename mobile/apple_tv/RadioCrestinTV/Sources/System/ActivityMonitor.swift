@@ -82,9 +82,13 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
-        let isPlayPause = presses.contains { $0.type == .playPause }
+        // Play/Pause and a TV remote's channel buttons act on what plays,
+        // the screen resting on: they are not taken to wake it.
+        let actsOnPlayback = presses.contains {
+            [.playPause, .pageUp, .pageDown].contains($0.type)
+        }
         let isBack = presses.contains { $0.type == .menu }
-        handleInput(swallowable: !isPlayPause, isBack: isBack)
+        handleInput(swallowable: !actsOnPlayback, isBack: isBack)
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -138,8 +142,9 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
                     monitor.wakingInputBegan()
                     state = .began
                 } else {
-                    // Play/Pause plays or pauses and leaves the screen
-                    // resting: paused, it shows the station marked paused.
+                    // Play/Pause plays or pauses, the channel buttons step,
+                    // and the screen rests on: paused, it shows the station
+                    // marked paused.
                     state = .failed
                 }
             } else {

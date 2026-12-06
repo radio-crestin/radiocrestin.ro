@@ -8,7 +8,7 @@ import UIKit
 ///
 /// The Siri Remote has no such buttons. SwiftUI has no handler for them,
 /// so a recognizer on the window sees them, whichever view has the focus.
-/// While the screen rests, the press only wakes it, as every press does
+/// While the screen rests they step all the same, the screen resting on
 /// (`RemoteActivityRecognizer`).
 final class ChannelButtonRecognizer: UITapGestureRecognizer {
     /// +1 for channel up, -1 for channel down.
