@@ -15,7 +15,7 @@ import SwiftUI
 ///
 /// It is drawn over the page, not in it: the top of the page lies over
 /// the scroller's upper edge, where tvOS gives focus to nothing (see
-/// `HomeView`). It moves with the page all the same (`MovesWithPage`),
+/// `HomeView`). It stays in its place with the player (`StaysBehindPage`),
 /// and is out of the focus's reach once a row under the first one holds
 /// focus and the hero has scrolled away.
 ///
@@ -119,7 +119,6 @@ struct HomeChrome: View {
         // On the middle of the corner buttons' line.
         .brandInCorner()
         .opacity(isHidden ? 0 : 1)
-        .modifier(StepsBackForRows(focus: focus, height: 1080))
         .accessibilityHidden(isOut)
         .animation(HomeTop.change, value: isHidden)
         .onChange(of: focused) { _, control in

@@ -63,10 +63,6 @@ enum HomeLayout {
     static var focusedCardsTop: CGFloat { cardsTop - restingRowsDrop }
     /// The rows in focus, a little larger.
     static let focusedRowsScale: CGFloat = 1.04
-    /// The player and its buttons while the focus is in the rows.
-    static let steppedBackOpacity: Double = 0.55
-    /// How small the player gets while the focus is in the rows.
-    static let steppedBackScale: CGFloat = 0.85
     /// A station's artwork: six and a half fit, Apple TV's grid for square
     /// artwork, so the cut one tells the row goes on.
     static let tileSide: CGFloat = 230
@@ -245,6 +241,11 @@ struct HomeView: View {
         let shelves = appState.homeShelves
         let first = shelves.first { !$0.stations.isEmpty }
         ZStack(alignment: .top) {
+            // Fixed behind the page: the rows scroll up over it while it
+            // fades into the background (`StaysBehindPage`).
+            PlayingStationHero(appState: appState, player: player, shelves: shelves)
+                .frame(height: HomeLayout.heroHeight, alignment: .top)
+                .modifier(StaysBehindPage(scroll: scroll))
             page(shelves, firstShelf: first?.id)
             HomeChrome(
                 appState: appState,
@@ -259,7 +260,7 @@ struct HomeView: View {
                 onCommand: onCommand,
                 onLeave: { focusCard(in: first) }
             )
-            .modifier(MovesWithPage(scroll: scroll))
+            .modifier(StaysBehindPage(scroll: scroll))
             HomeTopFade(top: top)
         }
         .background {
@@ -295,9 +296,8 @@ struct HomeView: View {
             // moves it by exactly that. Each row still builds only the
             // cards on screen.
             VStack(alignment: .leading, spacing: 0) {
-                PlayingStationHero(appState: appState, player: player, shelves: shelves)
-                    .frame(height: HomeLayout.heroHeight)
-                    .modifier(StepsBackForRows(focus: focus, height: HomeLayout.heroHeight))
+                // The player's room: it stands behind the page, fixed.
+                Color.clear.frame(height: HomeLayout.heroHeight)
                 VStack(alignment: .leading, spacing: 0) {
                 ForEach(HomeShelves.lines(
                     of: shelves, perLine: HomeLayout.cardsPerLine
@@ -453,29 +453,35 @@ final class HomeScroll: ObservableObject {
     }
 }
 
-/// Moves what is drawn over the page (`HomeChrome`) with the page, so it
-/// leaves the screen with the hero it belongs to. It stayed where it was
-/// at first and faded out, while the hero under it went up: the buttons
-/// read as stuck to the screen.
+/// The player and its buttons stay in their place while the page
+/// scrolls: the rows go up over them, and they fade and shrink a little
+/// into the background, gone a row further down.
 ///
 /// A modifier of its own: it alone follows the scroll, so a frame of it
-/// moves the buttons and builds nothing again.
-struct MovesWithPage: ViewModifier {
+/// changes two numbers and builds nothing again.
+struct StaysBehindPage: ViewModifier {
     @ObservedObject var scroll: HomeScroll
 
     func body(content: Content) -> some View {
+        let faded = Self.fading(pageTop: scroll.pageTop)
         content
-            .offset(y: scroll.pageTop)
-            .opacity(Self.opacity(pageTop: scroll.pageTop))
+            // One layer, faded whole: faded alone, the artwork let its
+            // placeholder under it show through.
+            .compositingGroup()
+            .scaleEffect(1 - 0.12 * faded, anchor: anchor)
+            .opacity(1 - faded)
     }
 
-    /// Gone by the time the page is a row up: a row is a little shorter
-    /// than the way to the buttons' lower edge, which showed as a sliver
-    /// along the screen's top.
-    static func opacity(pageTop: CGFloat) -> CGFloat {
-        let gone = -HomeLayout.heroControlsTop
-        let fading: CGFloat = 80
-        return min(max((pageTop - gone) / fading, 0), 1)
+    /// 0 with the page at its top, 1 once it has scrolled a little more
+    /// than the first row's way up.
+    static func fading(pageTop: CGFloat) -> CGFloat {
+        min(max(-pageTop / (HomeLayout.restingRowsDrop + 120), 0), 1)
+    }
+
+    /// Smaller towards the artwork's top left corner.
+    private var anchor: UnitPoint {
+        UnitPoint(x: HomeLayout.heroLeading / HomeLayout.screenWidth,
+                  y: HomeLayout.heroContentTop / 1080)
     }
 }
 
@@ -717,31 +723,6 @@ private struct QuietUntilFocused: ViewModifier {
             // A little larger in focus: the rows are the page now.
             .scaleEffect(focus.isOnCard ? HomeLayout.focusedRowsScale : 1, anchor: .topLeading)
             .opacity(focus.isOnCard ? 1 : 0.6)
-            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: focus.isOnCard)
-    }
-}
-
-/// The player steps back while the focus is in the rows: faded, and full
-/// again once the focus comes back up. One focus at a time on the page.
-struct StepsBackForRows: ViewModifier {
-    @ObservedObject var focus: HomeFocus
-    /// The height of what it is applied to: the player smaller towards
-    /// its artwork's top left corner, the same point on the page for the
-    /// hero and for its buttons drawn over it.
-    let height: CGFloat
-
-    private var anchor: UnitPoint {
-        UnitPoint(x: HomeLayout.heroLeading / HomeLayout.screenWidth,
-                  y: HomeLayout.heroContentTop / height)
-    }
-
-    func body(content: Content) -> some View {
-        content
-            // One layer, faded whole: faded alone, the artwork let its
-            // placeholder under it show through.
-            .compositingGroup()
-            .scaleEffect(focus.isOnCard ? HomeLayout.steppedBackScale : 1, anchor: anchor)
-            .opacity(focus.isOnCard ? HomeLayout.steppedBackOpacity : 1)
             .animation(.spring(response: 0.5, dampingFraction: 0.85), value: focus.isOnCard)
     }
 }

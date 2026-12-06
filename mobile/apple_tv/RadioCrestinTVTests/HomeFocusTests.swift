@@ -192,29 +192,21 @@ final class HomeTopTests: XCTestCase {
     }
 }
 
-/// What is drawn over the page leaves the screen with it.
+/// The player stays in its place and fades back as the page scrolls.
 @MainActor
-final class MovesWithPageTests: XCTestCase {
+final class StaysBehindPageTests: XCTestCase {
 
-    func test_the_buttons_show_whole_with_the_page_at_its_top() {
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: 0), 1)
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: -200), 1)
+    func test_the_player_shows_whole_with_the_page_at_its_top() {
+        XCTAssertEqual(StaysBehindPage.fading(pageTop: 0), 0)
     }
 
-    /// Gone once their top passes the screen's top: their lower edge
-    /// would otherwise show along it.
-    func test_the_buttons_are_gone_once_their_top_leaves_the_screen() {
-        XCTAssertEqual(
-            MovesWithPage.opacity(pageTop: -HomeLayout.heroControlsTop), 0
-        )
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: -3000), 0)
+    func test_the_player_is_faded_but_there_with_the_first_row_in_focus() {
+        let fading = StaysBehindPage.fading(pageTop: -HomeLayout.restingRowsDrop)
+        XCTAssertGreaterThan(fading, 0.5)
+        XCTAssertLessThan(fading, 1)
     }
 
-    func test_the_buttons_fade_as_they_reach_the_screens_top() {
-        let opacity = MovesWithPage.opacity(
-            pageTop: -HomeLayout.heroControlsTop + 40
-        )
-
-        XCTAssertEqual(opacity, 0.5, accuracy: 0.001)
+    func test_the_player_is_gone_further_down() {
+        XCTAssertEqual(StaysBehindPage.fading(pageTop: -3000), 1)
     }
 }
