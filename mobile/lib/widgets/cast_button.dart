@@ -854,8 +854,7 @@ class _ScanStatusLine extends StatelessWidget {
         ),
       _ScanStatus.empty => _StatusLine(
           leading: Icon(Icons.wifi_rounded, size: 18, color: colors.label),
-          text: 'Niciun Chromecast găsit. Telefonul și televizorul trebuie '
-              'să fie în același Wi-Fi.',
+          text: 'Niciun Chromecast în acest Wi-Fi.',
           button: rescan,
         ),
       _ScanStatus.blocked => _StatusLine(
@@ -864,8 +863,7 @@ class _ScanStatusLine extends StatelessWidget {
             size: 18,
             color: colors.accent,
           ),
-          text: 'Permite accesul la rețeaua locală, ca să găsim Chromecast '
-              'în Wi-Fi.',
+          text: 'Chromecast are nevoie de acces la rețeaua locală.',
           button: _LineButton(
             label: 'Setări',
             icon: Icons.north_east_rounded,
