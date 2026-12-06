@@ -14,6 +14,13 @@ struct NowPlayingView: View {
     @ObservedObject var songHistory: SongHistoryStore
     /// The listener's likes and dislikes, kept per song across launches.
     @ObservedObject var songRatings: SongRatings
+    /// When the screen rests into its idle mode (see `AmbientView`).
+    @ObservedObject var ambient: AmbientSettings
+    /// The background pictures behind the player and its idle mode.
+    let gallery: BackgroundGallery
+    /// Opened from the home screen's screensaver: the idle screen shows
+    /// first and the controls fade in over the same picture.
+    var opensResting = false
 
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
@@ -184,6 +191,14 @@ struct NowPlayingView: View {
                     onDismiss: closeShareSheet
                 )
                 .transition(.opacity)
+            }
+
+            IdleOverlay(
+                delay: ambient.playerIdleDelay,
+                isEnabled: !isSharing,
+                startsShowing: opensResting
+            ) {
+                AmbientView(station: station, player: player, gallery: gallery)
             }
         }
         // Default focus is owned by the play/pause button rather than the
@@ -439,6 +454,10 @@ struct NowPlayingView: View {
     /// URLs, so the picture comes from memory instead of a second download
     /// and decoding at another size.
     private var backgroundArtwork: some View {
+        PlayerBackdrop(gallery: gallery, station: station) { blurredArtwork }
+    }
+
+    private var blurredArtwork: some View {
         Theme.background
             .overlay {
                 ArtworkImage(
@@ -555,6 +574,7 @@ struct NowPlayingView: View {
     private var playlistMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             HStack(spacing: Theme.Spacing.md) {
+                PlayingBars(isPlaying: player.isPlaying, height: 20)
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
                     .tracking(2)
@@ -683,6 +703,7 @@ struct NowPlayingView: View {
 
     private func stationLineItems(namesStation: Bool) -> some View {
         HStack(spacing: Theme.Spacing.md) {
+            PlayingBars(isPlaying: player.isPlaying, height: 20)
             if namesStation {
                 Text(station.title.uppercased())
                     .font(.system(size: 20, weight: .bold))
@@ -1059,6 +1080,25 @@ private enum YouTubeOpenStatus {
         switch self {
         case .opening: "Se deschide în YouTube…"
         case .failed: "Nu am putut deschide YouTube. Instalează aplicația YouTube din App Store sau scanează codul."
+        }
+    }
+}
+
+/// The player's backdrop: the background picture, dimmed under the
+/// controls; until the pictures load, the station's blurred artwork.
+private struct PlayerBackdrop<Fallback: View>: View {
+    @ObservedObject var gallery: BackgroundGallery
+    let station: Station
+    @ViewBuilder let fallback: () -> Fallback
+
+    var body: some View {
+        if gallery.current != nil {
+            BackgroundPicture(gallery: gallery, fallback: station)
+                // As dark as the artwork's backdrop (#383838 at most), so
+                // the grey captions keep their contrast.
+                .overlay(Color.black.opacity(0.7))
+        } else {
+            fallback()
         }
     }
 }

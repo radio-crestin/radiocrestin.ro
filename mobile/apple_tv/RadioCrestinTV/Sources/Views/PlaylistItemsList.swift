@@ -193,12 +193,14 @@ private struct PlaylistItemRow: View {
         return Color.white.opacity(0.06)
     }
 
-    /// The item that plays shows a speaker (or a pause while paused) in
+    /// The item that plays shows moving bars (or a pause while paused) in
     /// place of its number.
     @ViewBuilder
     private var marker: some View {
-        if isCurrent {
-            Image(systemName: isPlaying ? "speaker.wave.2.fill" : "pause.fill")
+        if isCurrent && isPlaying {
+            PlayingBars(isPlaying: true, height: 22)
+        } else if isCurrent {
+            Image(systemName: "pause.fill")
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(Theme.primaryBright)
         } else {

@@ -261,6 +261,13 @@ struct StationCard: View {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .bold))
                 .contentTransition(.symbolEffect(.replace))
+                // The waveform ripples while the station plays, as the
+                // system animates its own symbols.
+                .symbolEffect(
+                    .variableColor.iterative.reversing,
+                    options: .repeating,
+                    isActive: !isPaused
+                )
                 .foregroundStyle(.white)
                 .frame(width: Self.badgeSide, height: Self.badgeSide)
                 .background(fill, in: Circle())

@@ -10,6 +10,8 @@ struct SettingsView: View {
     /// instead of observing `AppState`: a metadata sync no longer redraws
     /// it under the listener's focus.
     @Binding var seekMode: SeekMode
+    /// The idle mode's delays and the background pictures' pace.
+    @ObservedObject var ambient: AmbientSettings
     /// Toggles playback on the Siri Remote's Play/Pause while a sheet is
     /// up: the page's own handler does not reach into a full-screen cover.
     /// The coordinator rather than a closure: the root would hand over a
@@ -37,6 +39,7 @@ struct SettingsView: View {
                     .padding(.bottom, Theme.Spacing.md)
 
                 seekModeSection
+                idleSection
                 aboutSection
                 contactSection
                 legalSection
@@ -82,6 +85,36 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.card)
             }
+        }
+    }
+
+    /// "Ecran de repaus": when the player and the home screen rest into
+    /// the picture, the song and the clock, and how often the picture
+    /// changes. Left and right pick a value in a row.
+    private var idleSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            sectionHeader("Ecran de repaus")
+            DelayChoiceRow(
+                icon: "play.rectangle",
+                title: "În player",
+                subtitle: "Ascunde butoanele și arată imaginea, melodia și ora",
+                choices: AmbientSettings.playerIdleChoices,
+                value: $ambient.playerIdleDelay
+            )
+            DelayChoiceRow(
+                icon: "sparkles.tv",
+                title: "Pe ecranul principal",
+                subtitle: "Cât timp se ascultă ceva fără să apeși vreun buton",
+                choices: AmbientSettings.screensaverChoices,
+                value: $ambient.screensaverDelay
+            )
+            DelayChoiceRow(
+                icon: "photo.on.rectangle",
+                title: "Schimbă imaginea de fundal",
+                subtitle: "O altă imagine apare treptat la acest interval",
+                choices: AmbientSettings.pictureChoices,
+                value: $ambient.pictureInterval
+            )
         }
     }
 
@@ -278,5 +311,91 @@ private struct SettingsRowSubtitle: View {
             .foregroundStyle(
                 isFocused ? Theme.cardSubtitleFocused : Theme.cardSubtitle
             )
+    }
+}
+
+/// A setting with a few delays to choose from, in one line: its icon and
+/// name, then the choices, the chosen one filled. Left and right move
+/// among them, a press chooses.
+private struct DelayChoiceRow: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    let choices: [TimeInterval]
+    @Binding var value: TimeInterval
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            Image(systemName: icon)
+                .font(.system(size: 30))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 48)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(subtitle)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.cardSubtitle)
+            }
+            Spacer(minLength: Theme.Spacing.lg)
+            HStack(spacing: Theme.Spacing.sm) {
+                ForEach(choices, id: \.self) { choice in
+                    ChoiceChip(
+                        label: DelayLabel.text(choice),
+                        isChosen: choice == value
+                    ) { value = choice }
+                }
+            }
+            .focusSection()
+        }
+        .padding(Theme.Spacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.05))
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+}
+
+/// One choice of a `DelayChoiceRow`: a capsule, pink when chosen, lifted
+/// with a white ring when focused (drawn by itself, as `CircleControl`,
+/// so tvOS adds no platter around it).
+private struct ChoiceChip: View {
+    let label: String
+    let isChosen: Bool
+    let action: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: 22, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(isChosen ? .white : Theme.textPrimary)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(
+                Capsule().fill(
+                    isChosen ? Theme.primary : Color.white.opacity(
+                        isFocused ? 0.25 : 0.1
+                    )
+                )
+            )
+            .overlay(
+                Capsule().stroke(Color.white, lineWidth: isFocused ? 3 : 0)
+            )
+            .scaleEffect(isFocused ? 1.1 : 1)
+            .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 10, y: 5)
+            .animation(.spring(response: 0.28, dampingFraction: 0.72),
+                       value: isFocused)
+            .focusable()
+            .focused($isFocused)
+            .onTapGesture(perform: action)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, action)
     }
 }

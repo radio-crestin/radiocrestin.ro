@@ -26,10 +26,17 @@ struct RootView: View {
     @StateObject private var playback = PlaybackCoordinator()
     /// Kept, not observed: only Now Playing shows the ratings.
     @State private var songRatings = SongRatings()
+    /// The idle mode's settings and the background pictures; only the
+    /// views that show them observe them.
+    @StateObject private var ambient = AmbientSettings()
+    @StateObject private var gallery = BackgroundGallery()
 
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var isNowPlayingPresented = false
+    /// Now Playing was opened from the screensaver: it shows the idle
+    /// screen first, then fades its controls in (no slide).
+    @State private var opensFromScreensaver = false
     @State private var isSettingsPresented = false
 
     /// The card Now Playing was opened from, to give focus back to it.
@@ -46,6 +53,15 @@ struct RootView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             content
+            HomeScreensaver(
+                appState: appState,
+                playback: playback,
+                ambient: ambient,
+                gallery: gallery,
+                // Now Playing has its own idle mode; Settings none.
+                isEnabled: !isNowPlayingPresented && !isSettingsPresented,
+                onWake: openPlayerFromScreensaver
+            )
         }
         .preferredColorScheme(.dark)
         .fullScreenCover(
@@ -57,22 +73,34 @@ struct RootView: View {
                 player: playback.player,
                 playback: playback,
                 songRatings: songRatings,
+                ambient: ambient,
+                gallery: gallery,
+                opensResting: opensFromScreensaver,
                 onBack: { isNowPlayingPresented = false }
             )
         }
         .fullScreenCover(isPresented: $isSettingsPresented) {
             SettingsScreen(
                 seekMode: $appState.seekMode,
+                ambient: ambient,
                 playback: playback,
                 onBack: { isSettingsPresented = false }
             )
         }
         .task {
+            // The window exists once the first view shows.
+            ActivityMonitor.shared.installOnAllWindows()
             playback.start(appState: appState)
+            gallery.rotate(every: ambient.pictureInterval)
+            async let pictures: Void = gallery.refresh()
             await appState.loadStations()
+            await pictures
         }
         .onChange(of: scenePhase) { _, phase in
             handleScenePhase(phase)
+        }
+        .onChange(of: ambient.pictureInterval) { _, interval in
+            gallery.rotate(every: interval)
         }
     }
 
@@ -179,8 +207,22 @@ struct RootView: View {
         isNowPlayingPresented = true
     }
 
+    /// A press on the screensaver: the player of the station that plays,
+    /// in place, without the cover's slide. It changes nothing of the
+    /// playback, so the audio goes on.
+    private func openPlayerFromScreensaver() {
+        guard let station = appState.currentStation else { return }
+        opensFromScreensaver = true
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            present(from: nil, station)
+        }
+    }
+
     /// Now Playing closed: the card it was opened from takes focus back.
     private func nowPlayingClosed() {
+        opensFromScreensaver = false
         let opened = openedCard
         openedCard = nil
         guard let opened else { return }
@@ -199,9 +241,14 @@ struct RootView: View {
         switch phase {
         case .background:
             wasInBackground = true
+            gallery.stopRotating()
         case .active where wasInBackground:
             wasInBackground = false
-            Task { await appState.onAppResumed() }
+            gallery.rotate(every: ambient.pictureInterval)
+            Task {
+                await appState.onAppResumed()
+                await gallery.refresh()
+            }
         default:
             break
         }
@@ -225,13 +272,18 @@ private struct OpenedCard {
 /// the button that opened it.
 private struct SettingsScreen: View {
     @Binding var seekMode: SeekMode
+    let ambient: AmbientSettings
     let playback: PlaybackCoordinator
     let onBack: () -> Void
 
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            SettingsView(seekMode: $seekMode, playback: playback)
+            SettingsView(
+                seekMode: $seekMode,
+                ambient: ambient,
+                playback: playback
+            )
         }
         .preferredColorScheme(.dark)
         .tint(Theme.primary)
@@ -251,6 +303,9 @@ private struct NowPlayingScreen: View {
     @ObservedObject var player: AudioPlayer
     let playback: PlaybackCoordinator
     let songRatings: SongRatings
+    let ambient: AmbientSettings
+    let gallery: BackgroundGallery
+    let opensResting: Bool
     let onBack: () -> Void
 
     var body: some View {
@@ -263,6 +318,9 @@ private struct NowPlayingScreen: View {
                     player: player,
                     songHistory: appState.songHistory,
                     songRatings: songRatings,
+                    ambient: ambient,
+                    gallery: gallery,
+                    opensResting: opensResting,
                     onBack: onBack,
                     onToggleFavorite: { appState.toggleFavorite(station) },
                     onPrev: { playback.skip(by: -1) },
@@ -283,6 +341,48 @@ private struct NowPlayingScreen: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: - Screensaver
+
+/// The home screen's screensaver: once nothing has been pressed for the
+/// set time while a station plays, the idle screen covers the home screen
+/// until the next press. It observes the settings and the remote's use by
+/// itself, so the home screen is not redrawn for them.
+private struct HomeScreensaver: View {
+    let appState: AppState
+    let playback: PlaybackCoordinator
+    @ObservedObject var ambient: AmbientSettings
+    let gallery: BackgroundGallery
+    let isEnabled: Bool
+    let onWake: () -> Void
+
+    var body: some View {
+        IdleOverlay(
+            delay: ambient.screensaverDelay,
+            isEnabled: isEnabled,
+            condition: {
+                playback.wantsToPlay && appState.currentStation != nil
+            },
+            onWake: onWake
+        ) {
+            HomeAmbient(appState: appState, player: playback.player,
+                        gallery: gallery)
+        }
+    }
+}
+
+/// The idle screen for the station that plays; mounted only while it shows.
+private struct HomeAmbient: View {
+    @ObservedObject var appState: AppState
+    let player: AudioPlayer
+    let gallery: BackgroundGallery
+
+    var body: some View {
+        if let station = appState.currentStation {
+            AmbientView(station: station, player: player, gallery: gallery)
+        }
     }
 }
 
