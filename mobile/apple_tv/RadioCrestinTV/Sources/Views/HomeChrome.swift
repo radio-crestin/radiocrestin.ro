@@ -43,8 +43,8 @@ struct HomeChrome: View {
     @ObservedObject var player: AudioPlayer
     /// The song's like and dislike.
     @ObservedObject var songRatings: SongRatings
-    /// The moon button's night modes.
-    let nightModes: NightModes
+    /// The night modes, in the Settings button's menu.
+    @ObservedObject var nightModes: NightModes
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
@@ -52,22 +52,25 @@ struct HomeChrome: View {
     let onLeave: () -> Void
 
     private enum Control: Hashable {
-        case favorite, share, rest, night, settings
-        case previous, play, next, like, dislike
+        case favorite, share, rest, settings
+        case previous, play, next, like, dislike, list
         /// A playlist item's progress, over the buttons.
         case scrubber
         /// The strip between the buttons and the rows.
         case bridge
 
         var isInCorner: Bool {
-            [.favorite, .share, .rest, .night, .settings].contains(self)
+            [.list, .favorite, .share, .rest, .settings].contains(self)
         }
     }
 
     @State private var isSharing = false
-    @State private var choosesNightModes = false
     @State private var songOnYouTube: SongEntry?
+    /// Chosen in the recent songs sheet: its YouTube search opens once the
+    /// sheet has gone, two covers can't stand at once.
+    @State private var songChosenInList: SongEntry?
     @State private var showsLyrics = false
+    @State private var showsList = false
 
     @FocusState private var focused: Control?
     /// The top right corner (the full player, Settings) is within the
@@ -103,11 +106,6 @@ struct HomeChrome: View {
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)
                     .padding(.top, HomeLayout.heroControlsTop)
-                sideColumn(for: hero.station)
-                    .frame(width: HomeLayout.sideColumnWidth, alignment: .topLeading)
-                    .padding(.leading, HomeLayout.sideColumnLeading)
-                    .padding(.top, HomeLayout.heroContentTop - 18)
-                    .disabled(!takesFocus)
             }
             corner(hero: hero?.station)
             bridge
@@ -122,9 +120,7 @@ struct HomeChrome: View {
             YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
                 .presentationBackground(.clear)
         }
-        .sheet(isPresented: $choosesNightModes) {
-            NightModesSheet(modes: nightModes, onClose: { choosesNightModes = false })
-        }
+
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
@@ -133,6 +129,19 @@ struct HomeChrome: View {
         .animation(HomeTop.change, value: isHidden)
         .onChange(of: focused) { _, control in
             focusMoved(to: control, hasButtons: hero != nil)
+        }
+        .onChange(of: focus.hasReachedCard) { _, reached in
+            if reached, hero != nil { focusPlayOnceReachable() }
+        }
+    }
+
+    /// The page opens on the station that plays: once the launch's focus
+    /// has landed on a card and the buttons are within reach, it moves to
+    /// play, and the rows step back (`QuietUntilFocused`).
+    private func focusPlayOnceReachable() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            focused = .play
         }
     }
 
@@ -165,11 +174,15 @@ struct HomeChrome: View {
     private func corner(hero station: Station?) -> some View {
         let hasButtons = station != nil
         let reachable = takesFocus && (!hasButtons || cornerReachable)
-        return HStack(alignment: .top, spacing: CircleControl.gap) {
+        return HStack(alignment: .top, spacing: 0) {
             if let station {
+                let isPlaylist = station.kind == .playlist
+                cornerButton(.list, isPlaylist ? "list.bullet" : "music.note.list",
+                             isPlaylist ? "Listă de redare" : "Melodii recente",
+                             isFocusable: reachable) { showsList = true }
                 let isFavorite = appState.isFavorite(station)
                 cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
-                             isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
+                             isFavorite ? "Favorit" : "Adaugă la favorite",
                              tint: isFavorite ? Theme.primary : Theme.textPrimary,
                              isFocusable: reachable) {
                     appState.toggleFavorite(station)
@@ -178,18 +191,65 @@ struct HomeChrome: View {
                              isFocusable: reachable) { isSharing = true }
                 cornerButton(.rest, "sparkles.tv", "Ecran de repaus",
                              isFocusable: reachable) { onCommand(.restNow) }
-                let nightOn = nightModes.dimsScreen || nightModes.sleepsAt != nil
-                cornerButton(.night, nightOn ? "moon.zzz.fill" : "moon.zzz", "Moduri de noapte",
-                             tint: nightOn ? Theme.primary : Theme.textPrimary,
-                             isFocusable: reachable) { choosesNightModes = true }
-                    .padding(.trailing, 30)
             }
-            cornerButton(.settings, "gearshape", "Setări",
-                         isFocusable: reachable, action: onOpenSettings)
+            CornerSlot(name: "Setări", isFocused: focused == .settings) {
+                settingsMenu(isFocusable: reachable)
+            }
         }
         .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
+    }
+
+    /// Settings opens a menu first: the sleep timer and the darker screen
+    /// at hand, all the settings last. Pink while a night mode is on.
+    private func settingsMenu(isFocusable: Bool) -> some View {
+        let nightOn = nightModes.dimsScreen || nightModes.sleepsAt != nil
+        return Menu {
+            Menu {
+                ForEach(NightModes.sleepChoices, id: \.self) { delay in
+                    Button {
+                        nightModes.setSleep(after: delay)
+                    } label: {
+                        if nightModes.sleepDelay == delay {
+                            Label(DelayLabel.text(delay), systemImage: "checkmark")
+                        } else {
+                            Text(DelayLabel.text(delay))
+                        }
+                    }
+                }
+            } label: {
+                Label(sleepTitle, systemImage: "moon.zzz")
+            }
+            Toggle(isOn: $nightModes.dimsScreen) {
+                Label("Ecran întunecat", systemImage: "circle.lefthalf.filled")
+            }
+            Divider()
+            Button(action: onOpenSettings) {
+                Label("Toate setările", systemImage: "gearshape")
+            }
+        } label: {
+            Image(systemName: nightOn ? "gearshape.fill" : "gearshape")
+                .font(.system(size: HomeLayout.cornerButtonSide * 0.375, weight: .bold))
+                .foregroundStyle(nightOn ? Theme.primary : Color.primary)
+                .frame(width: HomeLayout.cornerButtonSide * 0.65,
+                       height: HomeLayout.cornerButtonSide * 0.65)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .frame(width: HomeLayout.cornerButtonSide, height: HomeLayout.cornerButtonSide)
+        .disabled(!isFocusable)
+        .focused($focused, equals: .settings)
+        .accessibilityLabel("Setări")
+        .onMoveCommand { direction in
+            if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
+        }
+    }
+
+    private var sleepTitle: String {
+        guard let sleepsAt = nightModes.sleepsAt else { return "Somn" }
+        return "Somn · până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
     }
 
     private func cornerButton(
@@ -200,19 +260,21 @@ struct HomeChrome: View {
         isFocusable: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        CircleControl(
-            icon: symbol,
-            tint: tint,
-            isSelected: tint == Theme.primary,
-            label: name,
-            isFocusable: isFocusable,
-            size: HomeLayout.cornerButtonSide,
-            action: action
-        )
-        .focused($focused, equals: control)
-        .onMoveCommand { direction in
-            // Down: back to playback.
-            if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
+        CornerSlot(name: name, isFocused: focused == control) {
+            CircleControl(
+                icon: symbol,
+                tint: tint,
+                isSelected: tint == Theme.primary,
+                label: name,
+                isFocusable: isFocusable,
+                size: HomeLayout.cornerButtonSide,
+                action: action
+            )
+            .focused($focused, equals: control)
+            .onMoveCommand { direction in
+                // Down: back to playback.
+                if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
+            }
         }
     }
 
@@ -222,7 +284,7 @@ struct HomeChrome: View {
         Task { @MainActor in
             // Focusable first: the focus engine must see it.
             try? await Task.sleep(for: .milliseconds(30))
-            focused = .favorite
+            focused = .list
         }
     }
 
@@ -290,14 +352,23 @@ struct HomeChrome: View {
             .onMoveCommand { if $0 == .up { reachCorner() } }
         }
         .onChange(of: showsLyrics) { _, shown in onCommand(.lyricsShown(shown)) }
+        .sheet(isPresented: $showsList, onDismiss: {
+            songOnYouTube = songChosenInList
+            songChosenInList = nil
+        }) { listSheet(for: station) }
+        // The history of the station shown at launch, not tuned in yet:
+        // only a tune-in fetched it.
+        .task(id: station.slug) {
+            await appState.loadSongHistoryIfNeeded(for: station.slug)
+        }
     }
 
-    // MARK: - The column on the right
+    // MARK: - Recent songs, a playlist's items
 
-    /// The station's last songs, or a playlist's items: Right from the
-    /// last button reaches it, Left from it comes back.
+    /// The station's last songs, or a playlist's items, in a sheet: the
+    /// page stays the station that plays.
     @ViewBuilder
-    private func sideColumn(for station: Station) -> some View {
+    private func listSheet(for station: Station) -> some View {
         if station.kind == .playlist {
             let isCurrent = appState.currentStation?.id == station.id
             PlaylistItemsList(
@@ -305,14 +376,16 @@ struct HomeChrome: View {
                 items: isCurrent ? player.playlistItems : (station.playlistItems ?? []),
                 currentIndex: isCurrent ? player.playlistIndex : -1,
                 isPlaying: isCurrent && player.wantsToPlay,
-                visibleRows: 3.5,
+                visibleRows: 6.5,
                 onPlay: { index in
                     if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
+                    showsList = false
                 },
-                onPrevStation: { onCommand(.skip(from: station, by: -1)) },
-                onNextStation: { onCommand(.skip(from: station, by: 1)) }
+                onPrevStation: {},
+                onNextStation: {}
             )
-            .onMoveCommand(perform: columnMoved)
+            .frame(width: 900)
+            .padding(Theme.Spacing.xxl)
         } else {
             let entries = SongTimeline.before(
                 shownTitle: station.songTitle,
@@ -322,25 +395,25 @@ struct HomeChrome: View {
             RecentSongsList(
                 entries: entries,
                 heardNow: appState.heardClock.heardNow(at:),
-                onOpen: { songOnYouTube = $0 }
+                onOpen: { song in
+                    songChosenInList = song
+                    showsList = false
+                },
+                visibleRows: 6.5
             )
-            .opacity(entries.isEmpty ? 0 : 1)
-            .animation(.easeInOut(duration: 0.25), value: entries.isEmpty)
-            .onMoveCommand(perform: columnMoved)
+            .frame(width: 900)
+            .padding(Theme.Spacing.xxl)
+            .overlay {
+                if entries.isEmpty {
+                    Text("Încă nu știm ce s-a cântat înainte.")
+                        .font(.system(size: 26))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
         }
     }
 
-    /// Up from the column: the corner; left: back to the buttons.
-    private func columnMoved(_ direction: MoveCommandDirection) {
-        switch direction {
-        case .up: reachCorner()
-        case .left: focused = .dislike
-        default: break
-        }
-    }
-
-    /// Up from a button: the corner, which no other move reaches. Right
-    /// from the last one: the column, where the focus engine finds it.
+    /// Up from a button: the corner, which no other move reaches. 
     private func move(_ direction: MoveCommandDirection, from control: Control) {
         guard direction == .up else { return }
         if let station = appState.homeHero(in: shelves)?.station, hasScrubber(station) {
@@ -433,5 +506,31 @@ struct HomeChrome: View {
                 focused = .play
             }
         }
+    }
+}
+
+/// A button of the top right corner, its name under it: the corner's
+/// buttons say what they do without being focused.
+private struct CornerSlot<Content: View>: View {
+    let name: String
+    let isFocused: Bool
+    @ViewBuilder let content: Content
+
+    /// Wide enough for the longest name on one line; the slots touch, so
+    /// the names keep the buttons apart.
+    static var width: CGFloat { 150 }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            content
+            Text(name)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityHidden(true)
+        }
+        .frame(width: Self.width)
+        .animation(.easeInOut(duration: 0.2), value: isFocused)
     }
 }

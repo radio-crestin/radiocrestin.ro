@@ -24,7 +24,6 @@ struct HomeHero: View {
     /// artwork over it.
     var showsVideo = false
 
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         details
@@ -33,15 +32,6 @@ struct HomeHero: View {
             // Taller than the hero: it goes on under the first row, which
             // the page draws over it. It asks for the picture the
             // station's card shows, so it comes from memory.
-            .background(alignment: .top) {
-                HomeHeroBackdrop(urls: StationArtwork.urls(
-                    for: station,
-                    width: HomeLayout.tilePictureWidth,
-                    scale: displayScale
-                ))
-                .opacity(showsVideo ? 0 : 1)
-                .animation(.easeInOut(duration: 0.6), value: showsVideo)
-            }
             // One element: VoiceOver reads the station as a whole.
             .accessibilityElement(children: .combine)
     }
@@ -60,14 +50,14 @@ struct HomeHero: View {
         HStack(alignment: .top, spacing: HomeLayout.heroGap) {
             StationArtwork(
                 station: station,
-                cornerRadius: 22,
+                cornerRadius: 28,
                 targetSize: CGSize(
                     width: HomeLayout.heroArtworkSide,
                     height: HomeLayout.heroArtworkSide
                 ),
                 requestWidth: HomeLayout.tilePictureWidth
             )
-            .shadow(color: .black.opacity(0.55), radius: 30, x: 0, y: 16)
+            .shadow(color: .black.opacity(0.6), radius: 32, x: 0, y: 12)
 
             ZStack(alignment: .topLeading) {
                 lines
@@ -82,7 +72,7 @@ struct HomeHero: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, HomeLayout.margin)
+        .padding(.leading, HomeLayout.heroLeading)
         .padding(.top, HomeLayout.heroContentTop)
     }
 
@@ -91,7 +81,7 @@ struct HomeHero: View {
     /// Without a song the title is the station's name, said twice.
     private var lines: some View {
         VStack(alignment: .leading, spacing: 0) {
-            StationInfoLine(station: station, size: 23)
+            StationInfoLine(station: station)
                 .frame(height: Self.statusHeight, alignment: .leading)
             MarqueeText(text: itemTitle ?? HomeHeroText.title(station),
                         font: .system(size: Self.titleSize, weight: .heavy))

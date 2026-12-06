@@ -12,7 +12,7 @@ struct RecentSongsList: View {
 
     /// Rows shown at once; a half row peeks under the last one, so the
     /// list shows it goes on.
-    private static let visibleRows: CGFloat = 3.5
+    var visibleRows: CGFloat = 3.5
     private static let rowSpacing: CGFloat = 8
     /// Room around the rows for the focused one's lift.
     private static let focusRoom: CGFloat = 18
@@ -48,7 +48,7 @@ struct RecentSongsList: View {
     }
 
     private var listHeight: CGFloat {
-        let rows = min(CGFloat(entries.count), Self.visibleRows)
+        let rows = min(CGFloat(entries.count), visibleRows)
         return rows * (PlaylistItemsList.rowHeight + Self.rowSpacing)
             - Self.rowSpacing + 2 * Self.focusRoom
     }
@@ -182,13 +182,22 @@ struct YouTubeSearchSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            Button(action: openInYouTube) {
-                Label("Deschide în YouTube", systemImage: "arrow.up.forward.app")
-                    .font(.system(size: 28, weight: .semibold))
-                    .padding(.horizontal, Theme.Spacing.md)
+            HStack(spacing: Theme.Spacing.lg) {
+                Button(action: openInYouTube) {
+                    Label("Deschide în YouTube", systemImage: "arrow.up.forward.app")
+                        .font(.system(size: 28, weight: .semibold))
+                        .padding(.horizontal, Theme.Spacing.md)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.primary)
+                // Back closes it too; the button says so.
+                Button(action: onDismiss) {
+                    Label("Închide", systemImage: "xmark")
+                        .font(.system(size: 28, weight: .semibold))
+                        .padding(.horizontal, Theme.Spacing.md)
+                }
+                .buttonStyle(.bordered)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.primary)
             .buttonBorderShape(.capsule)
             .padding(.top, Theme.Spacing.md)
             Text(status?.message ?? " ")

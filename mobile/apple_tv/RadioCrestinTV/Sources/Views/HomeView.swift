@@ -16,16 +16,16 @@ enum HomeLayout {
     /// From the top of the screen to the player's artwork: the top fifth
     /// of the screen stays clear, so what is behind (a video) shows.
     static let heroContentTop: CGFloat = 216
-    static let heroArtworkSide: CGFloat = 320
-    static let heroGap: CGFloat = 44
+    /// As large as on the player it replaced.
+    static let heroArtworkSide: CGFloat = 400
+    static let heroGap: CGFloat = 64
+    /// The player's lines and buttons, beside the artwork.
+    static let heroLinesWidth: CGFloat = 720
+    /// The artwork and the lines stand in the middle of the screen: the
+    /// page is the station that plays.
+    static let heroLeading: CGFloat = (screenWidth - heroArtworkSide - heroGap - heroLinesWidth) / 2
     /// From the screen's left edge to the hero's lines and buttons.
-    static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap
-    /// The column on the hero's right: the station's last songs, or a
-    /// playlist's items.
-    static let sideColumnLeading: CGFloat = 1220
-    static let sideColumnWidth: CGFloat = screenWidth - margin - sideColumnLeading
-    /// The hero's lines, up to the column.
-    static let heroLinesWidth: CGFloat = sideColumnLeading - heroTextLeading - 56
+    static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
     /// From the top of the screen to the hero's buttons, under its lines.
     /// Their bottom in line with the artwork's, under the lines with room
     /// of their own.
@@ -38,8 +38,8 @@ enum HomeLayout {
     /// The song's like and dislike, after playback.
     static let heroSmallSide: CGFloat = 64
     static let heroGroupGap: CGFloat = 56
-    /// The full player and Settings, in the top right corner.
-    static let cornerButtonSide: CGFloat = 68
+    /// The buttons in the top right corner.
+    static let cornerButtonSide: CGFloat = 64
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
@@ -190,6 +190,8 @@ struct HomeView: View {
     let player: AudioPlayer
     let songRatings: SongRatings
     let nightModes: NightModes
+    /// The landscape pictures behind the screen, as behind the player.
+    let gallery: BackgroundGallery
 
     /// A card was pressed, or one of the hero's buttons.
     let onCommand: (HomeCommand) -> Void
@@ -241,6 +243,7 @@ struct HomeView: View {
         .background {
             ZStack {
                 HomeBackdrop()
+                PictureBackdrop(gallery: gallery)
                 VideoBackdrop(player: player)
             }
         }
@@ -270,6 +273,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PlayingStationHero(appState: appState, player: player, shelves: shelves)
                     .frame(height: HomeLayout.heroHeight)
+                VStack(alignment: .leading, spacing: 0) {
                 ForEach(HomeShelves.lines(
                     of: shelves, perLine: HomeLayout.cardsPerLine
                 )) { line in
@@ -293,6 +297,8 @@ struct HomeView: View {
                         onEmptied: { focusFirstCard(under: shelf, in: shelves) }
                     )
                 }
+                }
+                .modifier(QuietUntilFocused(focus: focus))
             }
             // The page starts at the screen's top, above the scroller.
             .padding(.top, -HomeLayout.scrollerTop)
@@ -487,10 +493,12 @@ final class HomeFocus: ObservableObject {
     private(set) var lastShelf: StationShelf.ID?
 
     /// False while Settings or one of the hero's buttons holds focus.
-    private(set) var isOnCard = true
+    /// Published on the change only: the rows fade while the player holds
+    /// the focus (`QuietUntilFocused`).
+    @Published private(set) var isOnCard = true
 
     func cardTookFocus(stationId: Int, in shelf: StationShelf.ID) {
-        isOnCard = true
+        if !isOnCard { isOnCard = true }
         lastCard[shelf] = stationId
         lastShelf = shelf
         // Published once: a move from card to card redraws nothing.
@@ -500,7 +508,7 @@ final class HomeFocus: ObservableObject {
     }
 
     func controlsTookFocus() {
-        isOnCard = false
+        if isOnCard { isOnCard = false }
     }
 }
 
@@ -641,5 +649,32 @@ private struct VideoBackdrop: View {
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.6), value: player.isVideoContent)
         .accessibilityHidden(true)
+    }
+}
+
+/// The landscape picture of the hour behind the whole screen, darkened so
+/// the grey captions keep their contrast, as behind the player before.
+private struct PictureBackdrop: View {
+    @ObservedObject var gallery: BackgroundGallery
+
+    var body: some View {
+        if gallery.current != nil {
+            BackgroundPicture(gallery: gallery, fallback: nil)
+                .overlay(Color.black.opacity(0.62))
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The rows keep out of the eye while the player holds the focus: faded,
+/// until the focus comes down to them.
+private struct QuietUntilFocused: ViewModifier {
+    @ObservedObject var focus: HomeFocus
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(focus.isOnCard ? 1 : 0.3)
+            .animation(.easeInOut(duration: 0.35), value: focus.isOnCard)
     }
 }

@@ -142,6 +142,7 @@ struct RootView: View {
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
+                gallery: gallery,
                 onCommand: handle,
                 onOpenSettings: { isSettingsPresented = true }
             )
