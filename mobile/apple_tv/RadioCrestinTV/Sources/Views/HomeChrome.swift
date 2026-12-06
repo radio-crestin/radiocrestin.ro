@@ -209,7 +209,7 @@ struct HomeChrome: View {
                 }
                 cornerButton(.share, "square.and.arrow.up", "Distribuie",
                              isFocusable: reachable) { isSharing = true }
-                cornerButton(.rest, "sparkles.tv", "Ecran de repaus",
+                cornerButton(.rest, "sparkles.tv", "Ecran de redare",
                              isFocusable: reachable) { onCommand(.restNow) }
             }
             CornerSlot(name: "Setări", isFocused: focused == .settings) {

@@ -32,13 +32,23 @@ enum HomeLayout {
     static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
     /// The player's lines, up to the screen's right margin.
     static let heroLinesWidth: CGFloat = screenWidth - margin - heroTextLeading
-    /// From the top of the screen to the hero's buttons: in the middle of
-    /// the room between the artist's line and the artwork's bottom.
-    static let heroControlsTop: CGFloat = {
-        let linesBottom = heroContentTop + HomeHero.linesHeight
-        let artworkBottom = heroContentTop + heroArtworkSide
-        return (linesBottom + (artworkBottom - linesBottom - heroPlaySide) / 2).rounded()
-    }()
+    /// From the top of the screen to the hero's buttons.
+    static let heroControlsTop: CGFloat =
+        heroContentTop + heroLinesInset + HomeHero.linesHeight + heroLinesToControls
+
+    // The lines and the buttons, one group in the middle of the artwork's
+    // height: as much room over it as under it, and the golden ratio's
+    // smaller part of that between the lines and the buttons.
+    private static let goldenRatio: CGFloat = 1.618
+    private static var heroGroupRoom: CGFloat {
+        heroArtworkSide - HomeHero.linesHeight - heroPlaySide
+    }
+    /// From the artwork's top to the station's line.
+    static let heroLinesInset: CGFloat =
+        (heroGroupRoom / (2 + 1 / goldenRatio)).rounded()
+    /// From the artist's line to the buttons.
+    static let heroLinesToControls: CGFloat =
+        (heroLinesInset / goldenRatio).rounded()
     /// The play button, larger than the buttons beside it.
     static let heroPlaySide: CGFloat = 100
     /// The same sizes as on Now Playing.
@@ -57,8 +67,8 @@ enum HomeLayout {
     // The rows.
     /// How far the page scrolls up when the focus comes down to the
     /// first row: at rest only the top half of its cards shows under the
-    /// player, and the page is the station that plays.
-    static let restingRowsDrop: CGFloat = 228
+    /// player; in focus the rows take the screen's lower four fifths.
+    static let restingRowsDrop: CGFloat = 672
     /// Where a focused row's cards stand on the screen.
     static var focusedCardsTop: CGFloat { cardsTop - restingRowsDrop }
     /// The rows in focus, a little larger.
@@ -241,6 +251,9 @@ struct HomeView: View {
     @State private var favoriteMove: FavoriteMove?
 
     @Namespace private var focusScope
+    /// Play takes the focus: after a tune-in (`playFocus`), or Up from the
+    /// first row (`StationShelfRow.onUp`).
+    @State private var chromePlayFocus: UUID?
 
     var body: some View {
         let shelves = appState.homeShelves
@@ -264,7 +277,7 @@ struct HomeView: View {
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
                 refocus: refocus,
-                playFocus: playFocus,
+                playFocus: chromePlayFocus,
                 onLeave: { focusCard(in: first) }
             )
             .modifier(StaysBehindPage(scroll: scroll))
@@ -279,6 +292,7 @@ struct HomeView: View {
             }
         }
         .ignoresSafeArea()
+        .onChange(of: playFocus) { _, request in chromePlayFocus = request }
         .focusScope(focusScope)
         .modifier(BackCommand(
             top: top,
@@ -318,6 +332,8 @@ struct HomeView: View {
                     StationShelfRow(
                         shelf: line.shown,
                         showsTitle: line.isFirst,
+                        revealsTitleWith: shelf.id == firstShelf && line.isFirst
+                            ? scroll : nil,
                         appState: appState,
                         move: $favoriteMove,
                         focusRequest: cardFocus,
@@ -331,7 +347,9 @@ struct HomeView: View {
                             focus.cardTookFocus(stationId: $0.id, in: shelf.id)
                             top.cardTookFocus(in: shelf.id)
                         },
-                        onEmptied: { focusFirstCard(under: shelf, in: shelves) }
+                        onEmptied: { focusFirstCard(under: shelf, in: shelves) },
+                        onUp: shelf.id == firstShelf && line.isFirst
+                            ? { chromePlayFocus = UUID() } : nil
                     )
                 }
                 }
@@ -475,17 +493,19 @@ struct StaysBehindPage: ViewModifier {
     func body(content: Content) -> some View {
         let faded = Self.fading(pageTop: scroll.pageTop)
         content
+            // Never quite gone: the focus engine skips what can't be seen,
+            // and Up from the first row must reach the buttons.
             // One layer, faded whole: faded alone, the artwork let its
             // placeholder under it show through.
             .compositingGroup()
             .scaleEffect(1 - 0.12 * faded, anchor: anchor)
-            .opacity(1 - faded)
+            .opacity(max(1 - faded, 0.02))
     }
 
-    /// 0 with the page at its top, 1 once it has scrolled a little more
-    /// than the first row's way up.
+    /// 0 with the page at its top, 1 once the first row is in focus: the
+    /// rows then have the screen.
     static func fading(pageTop: CGFloat) -> CGFloat {
-        min(max(-pageTop / (HomeLayout.restingRowsDrop + 120), 0), 1)
+        min(max(-pageTop / HomeLayout.restingRowsDrop, 0), 1)
     }
 
     /// Smaller towards the artwork's top left corner.
@@ -814,6 +834,32 @@ private struct BackToPageTop: ViewModifier {
             withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) {
                 scrollToTop()
             }
+        }
+    }
+}
+
+/// Comes in as the page scrolls to the first row: the rows resting under
+/// the player show their stations only.
+struct RevealsWithPage: ViewModifier {
+    /// Nil: always shown.
+    let scroll: HomeScroll?
+
+    func body(content: Content) -> some View {
+        if let scroll {
+            content.modifier(Reveal(scroll: scroll))
+        } else {
+            content
+        }
+    }
+
+    private struct Reveal: ViewModifier {
+        @ObservedObject var scroll: HomeScroll
+
+        func body(content: Content) -> some View {
+            let shown = StaysBehindPage.fading(pageTop: scroll.pageTop)
+            content
+                .opacity(shown)
+                .offset(y: 16 * (1 - shown))
         }
     }
 }

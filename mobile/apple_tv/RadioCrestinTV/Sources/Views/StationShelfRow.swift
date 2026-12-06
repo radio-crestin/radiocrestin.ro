@@ -27,6 +27,9 @@ struct StationShelfRow: View {
     let shelf: StationShelf
     /// False for a grid's lines after the first.
     var showsTitle = true
+    /// The page whose scrolling brings the title in: the first row's,
+    /// out of sight while the rows rest under the player.
+    var revealsTitleWith: HomeScroll? = nil
     let appState: AppState
 
     /// The favorite being moved along "Favorite", if any. That row
@@ -49,6 +52,9 @@ struct StationShelfRow: View {
     /// The card holding focus left the row, and no card is left in it to
     /// take the focus over.
     let onEmptied: () -> Void
+    /// Up from a card: the first row hands the focus back to the player,
+    /// which stands far over it, faded behind the page.
+    var onUp: (() -> Void)? = nil
 
     /// The card the click-and-hold menu took out of the row (a station
     /// removed from "Favorite"), kept in its place until the menu has
@@ -83,6 +89,7 @@ struct StationShelfRow: View {
                         title(showsMoveHint: move != nil)
                             .frame(height: HomeLayout.titleHeight)
                             .padding(.horizontal, HomeLayout.margin)
+                            .modifier(RevealsWithPage(scroll: revealsTitleWith))
                     }
                     cards(shown, move: move)
                 }
@@ -220,7 +227,7 @@ struct StationShelfRow: View {
             && move?.stationId == station.id
         let carry: ((MoveCommandDirection) -> Void)? = isMoving
             ? { direction in remoteMoved(direction, on: station) }
-            : nil
+            : onUp.map { up in { direction in if direction == .up { up() } } }
         let giveUp: (() -> Void)? = isMoving ? { giveUpMove() } : nil
         return StationCard(
             station: station,

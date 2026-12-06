@@ -200,10 +200,13 @@ final class StaysBehindPageTests: XCTestCase {
         XCTAssertEqual(StaysBehindPage.fading(pageTop: 0), 0)
     }
 
-    func test_the_player_is_faded_but_there_with_the_first_row_in_focus() {
-        let fading = StaysBehindPage.fading(pageTop: -HomeLayout.restingRowsDrop)
-        XCTAssertGreaterThan(fading, 0.5)
-        XCTAssertLessThan(fading, 1)
+    func test_the_player_fades_as_the_rows_come_up() {
+        let fading = StaysBehindPage.fading(pageTop: -HomeLayout.restingRowsDrop / 2)
+        XCTAssertEqual(fading, 0.5, accuracy: 0.001)
+    }
+
+    func test_the_player_is_gone_with_the_first_row_in_focus() {
+        XCTAssertEqual(StaysBehindPage.fading(pageTop: -HomeLayout.restingRowsDrop), 1)
     }
 
     func test_the_player_is_gone_further_down() {

@@ -266,7 +266,7 @@ struct RootView: View {
     }
 
     /// A `radiocrestin://<slug>` link, from the Top Shelf: the app opens,
-    /// or comes to the front, playing the station. Before the first
+    /// or comes to the front, playing the station on its playing screen. Before the first
     /// catalog, the station waits for it.
     private func open(_ url: URL) {
         guard let slug = StationDeepLink.slug(in: url) else { return }
@@ -289,6 +289,13 @@ struct RootView: View {
             pressed(linked.station, in: shelf)
         } else if tuneIn(linked.station) {
             playback.resume()
+        }
+        // Opened from the Apple TV's home screen to listen or watch: the
+        // playing screen at once (the video alone, or the radio's), once
+        // the press above has settled the focus on the player.
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            restNow += 1
         }
     }
 

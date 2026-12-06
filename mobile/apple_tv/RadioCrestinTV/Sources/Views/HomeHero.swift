@@ -70,6 +70,7 @@ struct HomeHero: View {
                     // back unless it has a z-index of its own.
                     .zIndex(1)
             }
+            .padding(.top, HomeLayout.heroLinesInset)
             Spacer(minLength: 0)
         }
         .padding(.leading, HomeLayout.heroLeading)

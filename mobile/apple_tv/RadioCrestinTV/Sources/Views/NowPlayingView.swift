@@ -464,7 +464,7 @@ struct NowPlayingView: View {
                 .onMoveCommand(perform: cornerMoved)
             CircleControl(
                 icon: "sparkles.tv",
-                label: "Ecran de repaus",
+                label: "Ecran de redare",
                 size: Self.smallSide,
                 onFocusChange: controlFocusChanged
             ) { restNow += 1 }

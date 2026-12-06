@@ -76,7 +76,7 @@ struct SettingsView: View {
                     group("Afișare") {
                         valueRow("Mod de noapte", icon: "moon.stars",
                                  value: nightHoursLabel) { openSection = .night }
-                        valueRow("Ecran de repaus", icon: "sparkles.tv",
+                        valueRow("Ecran de redare", icon: "sparkles.tv",
                                  value: DelayLabel.text(ambient.screensaverDelay)) { openSection = .screensaver }
                         valueRow("Versetul zilei", icon: "book",
                                  value: DelayLabel.text(ambient.verseDelay)) { openSection = .verse }
@@ -213,7 +213,7 @@ struct SettingsView: View {
                     }
                 }
             case .screensaver:
-                group("Ecran de repaus") {
+                group("Ecran de redare") {
                     valueRow("Pornește după", icon: "sparkles.tv",
                              value: DelayLabel.text(ambient.screensaverDelay)) { openChoice = .screensaver }
                     valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
@@ -305,7 +305,7 @@ struct SettingsView: View {
 
     private var nightFooter: String {
         nightModes.hasNightHours
-            ? "Între aceste ore ecranul de repaus e mai întunecat și apar doar imagini de noapte."
+            ? "Între aceste ore ecranul de redare e mai întunecat și apar doar imagini de noapte."
             : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
     }
 
@@ -333,15 +333,15 @@ struct SettingsView: View {
             )
         case .screensaver:
             delaySheet(
-                "Ecran de repaus",
-                explanation: "După cât timp fără să apeși vreun buton aplicația trece în ecranul de repaus: imaginea, melodia și ora.",
+                "Ecran de redare",
+                explanation: "După cât timp fără să apeși vreun buton aplicația trece în ecranul de redare: imaginea, melodia și ora.",
                 choices: AmbientSettings.screensaverChoices,
                 value: $ambient.screensaverDelay
             )
         case .verseDelay:
             delaySheet(
                 "Arată versetul",
-                explanation: "Cât nu se ascultă nimic, după cât timp fără să apeși vreun buton ecranul de repaus arată versetul zilei.",
+                explanation: "Cât nu se ascultă nimic, după cât timp fără să apeși vreun buton ecranul de redare arată versetul zilei.",
                 choices: AmbientSettings.verseChoices,
                 value: $ambient.verseDelay
             )
@@ -358,7 +358,7 @@ struct SettingsView: View {
         case .nightHours:
             ChoiceSheet(
                 title: "Orele de noapte",
-                explanation: "Între orele alese ecranul de repaus e mai întunecat și apar doar imagini de noapte.",
+                explanation: "Între orele alese ecranul de redare e mai întunecat și apar doar imagini de noapte.",
                 choices: [
                     .init(value: true, label: "Pornit"),
                     .init(value: false, label: "Oprit"),
