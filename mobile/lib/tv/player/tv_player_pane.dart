@@ -88,13 +88,16 @@ class TvPlayerPane extends StatelessWidget {
     required this.actions,
     required this.nightModesOn,
     this.showsBody = true,
-    this.recedes = false,
+    this.fading = kAlwaysDismissedAnimation,
   });
 
   final TvPlayerModel model;
 
-  /// The focus is on the rows: the player and its corner fade back.
-  final bool recedes;
+  /// 0 with the page at its top, 1 once the rows scrolled over the player
+  /// far enough ([TvLook.playerFadeDistance]): the player, its buttons,
+  /// the brand and the corner fade and get a little smaller towards the
+  /// artwork's top left corner, as Apple TV's.
+  final Animation<double> fading;
 
   /// False while a YouTube clip's "up next" card stands in for the
   /// player's lines.
@@ -105,21 +108,15 @@ class TvPlayerPane extends StatelessWidget {
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
-  /// The player's height: at rest only the first row shows under it, low
-  /// on the screen with room between them.
-  static const height = 385.0;
-
-  /// How much lower the rows rest while the player holds the focus: only
-  /// the top of the first row's cards shows, and the page is the station
-  /// that plays ([TvLook.restingRowsDrop]).
-  static const restingRowsDrop = TvLook.restingRowsDrop;
+  /// The player's height: tall enough that at rest only the top half of
+  /// the first row's cards shows under it; the focus coming down scrolls
+  /// the page up ([TvLook.restingRowsDrop]).
+  static const height = 434.0;
 
   /// The artwork in the middle of the free room, between the corner
   /// buttons' bottom and the resting rows' title.
-  static const contentTop =
-      (_cornerBottom + _restingRowsTop) / 2 - artworkSide / 2;
+  static const contentTop = (_cornerBottom + height) / 2 - artworkSide / 2;
   static const _cornerBottom = TvLook.topBarTop + TvLook.cornerButtonSide;
-  static const _restingRowsTop = height + restingRowsDrop;
   static const artworkSide = 220.0;
   static const gap = 36.0;
 
@@ -148,27 +145,41 @@ class TvPlayerPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final station = model.station;
     final body = station != null && showsBody;
+    final fade = ReverseAnimation(fading);
+    return AnimatedBuilder(
+      animation: fading,
+      builder: (context, child) => Transform.scale(
+        scale: 1 - TvLook.playerFadeShrink * fading.value,
+        alignment: Alignment.topLeft,
+        origin: const Offset(leading, contentTop),
+        child: child,
+      ),
+      child: _stack(fade, body, station),
+    );
+  }
+
+  Widget _stack(Animation<double> fade, bool body, Station? station) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        const TvBrandInCorner(),
+        TvBrandInCorner(opacity: fade),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
-          child: _Recede(recedes: recedes, child: _Corner(pane: this)),
+          child: _Recede(fade: fade, child: _Corner(pane: this)),
         ),
         if (body) ...[
           Positioned(
             top: contentTop,
             left: leading,
-            child: _Recede(recedes: recedes, child: _Artwork(model: model)),
+            child: _Recede(fade: fade, child: _Artwork(model: model)),
           ),
           Positioned(
             top: contentTop,
             left: textLeading,
             width: linesWidth,
             child: _Recede(
-                recedes: recedes, child: _Info(pane: this, station: station)),
+                fade: fade, child: _Info(pane: this, station: station!)),
           ),
           if (model.isPlaylist)
             Positioned(
@@ -176,7 +187,7 @@ class TvPlayerPane extends StatelessWidget {
               left: textLeading,
               width: linesWidth,
               child: _Recede(
-                recedes: recedes,
+                fade: fade,
                 child: TvPlaylistScrubber(
                   focusNode: focus.scrubber,
                   onArrow: (to) => actions.onArrow(TvSpot.scrubber, 0, to),
@@ -187,7 +198,7 @@ class TvPlayerPane extends StatelessWidget {
           Positioned(
             top: controlsTop,
             left: textLeading,
-            child: _Recede(recedes: recedes, child: _Buttons(pane: this)),
+            child: _Recede(fade: fade, child: _Buttons(pane: this)),
           ),
         ],
       ],
@@ -195,23 +206,19 @@ class TvPlayerPane extends StatelessWidget {
   }
 }
 
-/// A part of the player that steps back while the focus is on the rows,
-/// as Apple TV's: each part fades on its own, small layers rather than
-/// one the size of the player.
+/// A part of the player that fades as the rows scroll over it: each part
+/// fades on its own, small layers rather than one the size of the player
+/// (Apple TV draws it as one layer; a large live layer costs too much on
+/// a TV's GPU).
 class _Recede extends StatelessWidget {
-  const _Recede({required this.recedes, required this.child});
+  const _Recede({required this.fade, required this.child});
 
-  final bool recedes;
+  final Animation<double> fade;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      opacity: recedes ? TvLook.quietPlayer : 1,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
-      child: child,
-    );
+    return FadeTransition(opacity: fade, child: child);
   }
 }
 

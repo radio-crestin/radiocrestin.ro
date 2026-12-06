@@ -17,22 +17,36 @@ class TvActivity extends ChangeNotifier {
   /// the screen, so Back must not also leave it ([justWoke]).
   DateTime? _lastWake;
 
-  bool _listening = false;
-
+  /// Listens to the remote, once however often the shell mounts. Added
+  /// again each time: the keyboard's handlers can be cleared under it (the
+  /// e2e tests clear them between tests).
   void start() {
-    if (_listening) return;
-    _listening = true;
-    HardwareKeyboard.instance.addHandler(_onKey);
+    HardwareKeyboard.instance
+      ..removeHandler(_onKey)
+      ..addHandler(_onKey);
   }
 
+  /// The last key pressed.
+  LogicalKeyboardKey? lastKey;
+
+  /// Whether the last key pressed was Back: on a resting screen it leaves
+  /// the app instead of waking it.
+  bool get lastKeyWasBack =>
+      lastKey == LogicalKeyboardKey.goBack ||
+      lastKey == LogicalKeyboardKey.escape;
+
   bool _onKey(KeyEvent event) {
-    if (event is KeyDownEvent) touch();
+    if (event is KeyDownEvent) _noteActivity(key: event.logicalKey);
     // Seen, never taken: the screens act on the key as usual.
     return false;
   }
 
-  /// A press, or the app coming to the front.
-  void touch() {
+  /// The app coming to the front, or anything else that counts as a press
+  /// without a key.
+  void touch() => _noteActivity(key: null);
+
+  void _noteActivity({required LogicalKeyboardKey? key}) {
+    lastKey = key;
     lastActivity = DateTime.now();
     notifyListeners();
   }

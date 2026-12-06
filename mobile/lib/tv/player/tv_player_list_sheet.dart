@@ -209,7 +209,8 @@ class _Spinner extends StatelessWidget {
   }
 }
 
-/// No songs: the sheet says so and keeps its size; Back closes it.
+/// No songs: the sheet says so where its rows would start, as Apple TV's,
+/// and keeps its size. It holds the focus, so Back closes the sheet.
 class _Empty extends StatelessWidget {
   const _Empty();
 
@@ -217,10 +218,14 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Focus(
       autofocus: true,
-      child: Center(
-        child: Text(
-          'Încă nu știm ce s-a cântat înainte.',
-          style: TextStyle(color: TvColors.textSecondary, fontSize: 13),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
+          child: Text(
+            'Nu sunt date disponibile',
+            style: TextStyle(color: TvColors.textSecondary, fontSize: 13.5),
+          ),
         ),
       ),
     );

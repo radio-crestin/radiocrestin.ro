@@ -122,6 +122,9 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   }
 
   void _onActivity() {
+    // Back on a resting screen leaves the app (the page's Back does it):
+    // the screen stays as it is, not woken for a moment on the way out.
+    if (_rest != TvRest.none && _activity.lastKeyWasBack) return;
     final caught = _catching;
     if (caught) _activity.woke();
     _night.wake();
@@ -156,7 +159,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     });
   }
 
-  void _onRestNow() => _show(TvRest.picture);
+  /// Rests at once: a video into itself alone, else the picture with the
+  /// station and its song.
+  void _onRestNow() => _show(
+      widget.inputs().isVideo ? TvRest.chromeHidden : TvRest.picture);
 
   /// When the screen rests next, from the last press.
   void _schedule() {
@@ -199,8 +205,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     _due?.cancel();
     setState(() => _rest = rest);
     widget.onRestChanged(rest);
-    if (rest == TvRest.chromeHidden) return;
+    // The first press only wakes the screen, the video's too, and the
+    // focus comes back where it was.
     _catch();
+    if (rest == TvRest.chromeHidden) return;
     _appear.forward(from: 0);
     _keepScreenOn();
   }
@@ -250,8 +258,12 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   }
 
   KeyEventResult _swallow(FocusNode node, KeyEvent event) {
-    // The media keys still act; any other key only wakes the screen.
+    // The media keys still act; Back on a resting screen goes on to leave
+    // the app; any other key only wakes the screen.
     if (_isMediaKey(event.logicalKey)) return KeyEventResult.ignored;
+    final isBack = event.logicalKey == LogicalKeyboardKey.goBack ||
+        event.logicalKey == LogicalKeyboardKey.escape;
+    if (isBack && _rest != TvRest.none) return KeyEventResult.ignored;
     return KeyEventResult.handled;
   }
 
@@ -284,7 +296,8 @@ class _TvIdleLayerState extends State<TvIdleLayer>
                 : TvRestingScreen(
                     appear: _appear, nowPlaying: inputs.nowPlaying),
           ),
-        if (!showsOverlay && (_dimmed || _night.isAsleep))
+        if (!showsOverlay &&
+            (_dimmed || _night.isAsleep || _rest == TvRest.chromeHidden))
           Focus(
             focusNode: _catcher,
             onKeyEvent: _swallow,

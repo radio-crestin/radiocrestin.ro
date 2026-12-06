@@ -102,23 +102,31 @@ abstract final class TvLook {
   static const double buttonGap = 13;
 
   // The rows of station cards.
-  /// Eight and a half fit on a line, so the cut one tells the row goes
-  /// on; small enough that the rows stay under the player.
-  static const double tileSide = 88;
-  static const double tileSpacing = 20;
+  /// Six and a half fit on a line, Apple TV's grid for square artwork,
+  /// so the cut one tells the row goes on.
+  static const double tileSide = 115;
+  static const double tileSpacing = 24;
 
   /// How visible the rows stay while the player holds the focus.
   static const double quietRows = 0.6;
 
-  /// How much lower the rows rest while the player holds the focus, as an
-  /// offset: Apple TV's 130 points, halved.
-  static const double restingRowsDrop = 65;
+  /// How far the page scrolls up when the focus comes down to the first
+  /// row: at rest only the top half of its cards shows under the player
+  /// (Apple TV's 228 points, halved).
+  static const double restingRowsDrop = 114;
 
-  /// How much the rows grow, from their top, once the focus is on them.
+  /// How much the rows grow, from their top left, once the focus is on
+  /// them.
   static const double openRowsScale = 1.04;
 
-  /// How visible the player stays while the focus is on the rows.
-  static const double quietPlayer = 0.55;
+  /// How far the page scrolls over the player before the player is gone
+  /// behind it: faded but seen at the first row, gone further down (Apple
+  /// TV's 228 + 120 points, halved).
+  static const double playerFadeDistance = restingRowsDrop + 60;
+
+  /// How much smaller the player gets as it fades behind the rows, towards
+  /// its artwork's top left corner.
+  static const double playerFadeShrink = 0.12;
 
   /// How much a card in focus grows: lifted and enlarged, as on Apple TV.
   static const double tileFocusScale = 1.2;
