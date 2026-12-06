@@ -46,6 +46,9 @@ struct NowPlayingSnapshot: Equatable {
     /// which cancels the connection, as the on-screen button does; with
     /// rate 0 it would offer Play, which has nothing to start.
     let isPlaying: Bool
+    /// Pictures (TV, a playlist's video) rather than sound: the system
+    /// says so, and the remote then offers what fits.
+    let isVideo: Bool
 
     /// The artwork's width in pixels: the system keeps it as a 768 × 768
     /// picture (mediaremoted logs the size), to which it enlarged the
@@ -94,6 +97,7 @@ struct NowPlayingSnapshot: Equatable {
         isLiveStream = station.kind != .playlist
         self.duration = station.kind == .playlist ? duration : 0
         canRate = !song.isEmpty
+        isVideo = station.kind == .tv || item?.isVideo == true
     }
 
     var isOnDemand: Bool { !isLiveStream }
@@ -218,6 +222,9 @@ final class NowPlayingCenter {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: snapshot.title,
             MPNowPlayingInfoPropertyIsLiveStream: snapshot.isLiveStream,
+            MPNowPlayingInfoPropertyMediaType: (snapshot.isVideo
+                ? MPNowPlayingInfoMediaType.video
+                : MPNowPlayingInfoMediaType.audio).rawValue,
             MPNowPlayingInfoPropertyPlaybackRate: snapshot.isPlaying ? 1.0 : 0.0,
         ]
         if let artist = snapshot.artist {
