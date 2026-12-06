@@ -264,6 +264,10 @@ final class AudioPlayer: ObservableObject {
 
     /// Periodic time observer feeding `vodPosition` for playlist VOD items.
     private var timeObserver: Any?
+    /// Where a seek that has not landed yet goes: the next press of the
+    /// remote seeks on from there, so three quick presses jump 30 s, and
+    /// the progress bar does not slide back to the old time meanwhile.
+    private var seekTarget: Double?
 
     /// Stream type the engine is currently feeding to AVPlayer. `nil`
     /// when no item is loaded. Public for metadata sync.
@@ -746,7 +750,7 @@ final class AudioPlayer: ObservableObject {
     /// Seek the current VOD item by `seconds` (negative = backward),
     /// clamped to the item bounds. No-op for live streams.
     func seek(by seconds: Double) {
-        let current = player.currentTime().seconds
+        let current = seekTarget ?? player.currentTime().seconds
         guard current.isFinite else { return }
         seek(to: current + seconds)
     }
@@ -760,11 +764,17 @@ final class AudioPlayer: ObservableObject {
         if duration.isFinite, duration > 0 {
             target = min(target, max(0, duration - 0.5))
         }
+        seekTarget = target
         player.seek(
             to: CMTime(seconds: target, preferredTimescale: 600),
             toleranceBefore: .zero,
             toleranceAfter: .zero
-        )
+        ) { [weak self] _ in
+            Task { @MainActor in
+                // A later seek replaced this one: it clears its own target.
+                if self?.seekTarget == target { self?.seekTarget = nil }
+            }
+        }
         vodPosition = target
     }
 
@@ -1350,6 +1360,7 @@ final class AudioPlayer: ObservableObject {
         currentPlaylistItem = playlistItem
         isVideoContent = playlistItem.isVideo
         currentStreamType = nil          // playlist items aren't HLS-synced
+        seekTarget = nil
         vodPosition = 0
         vodDuration = playlistItem.durationSeconds.map(Double.init) ?? 0
 
@@ -1435,7 +1446,7 @@ final class AudioPlayer: ObservableObject {
             forInterval: interval, queue: .main
         ) { [weak self] time in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.seekTarget == nil else { return }
                 self.vodPosition = time.seconds.isFinite ? time.seconds : 0
                 if let duration = self.player.currentItem?.duration.seconds,
                    duration.isFinite, duration > 0 {

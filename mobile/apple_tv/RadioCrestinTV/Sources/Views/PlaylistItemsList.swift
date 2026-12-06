@@ -17,10 +17,18 @@ struct PlaylistItemsList: View {
     /// under the last one, so the list shows it goes on.
     var visibleRows: CGFloat = 4.5
     let onPlay: (Int) -> Void
+    /// What a press does, for the long-press menu.
+    var playLabel = "Redă"
+    var playSymbol = "play.fill"
+    /// Plays the current item from its start; the menu offers it on the
+    /// current row when set.
+    var onRestart: (() -> Void)? = nil
     let onPrevStation: () -> Void
     let onNextStation: () -> Void
     /// Any move of the focus in the list: keeps the video overlay up.
     var onFocusMove: () -> Void = {}
+    /// Whether a row holds the focus (not while its menu is open).
+    var onHoldsFocus: (Bool) -> Void = { _ in }
     /// The item the focus moved to (not called when it leaves the list).
     var onFocusItem: (PlaylistItem) -> Void = { _ in }
     /// Set when left or right in the list moved to another station: the
@@ -71,6 +79,7 @@ struct PlaylistItemsList: View {
             .padding(.horizontal, -Self.focusRoom)
         }
         .onChange(of: focusedItem) { _, id in
+            onHoldsFocus(id != nil)
             onFocusMove()
             if let item = items.first(where: { $0.id == id }) {
                 onFocusItem(item)
@@ -103,6 +112,8 @@ struct PlaylistItemsList: View {
         .focused($focusedItem, equals: item.id)
         // Select on the Siri Remote fires the tap of the focused view.
         .onTapGesture { onPlay(index) }
+        // Click and hold, as in Apple's apps.
+        .contextMenu { menu(at: index) }
         .onMoveCommand(perform: switchStation)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
@@ -110,6 +121,19 @@ struct PlaylistItemsList: View {
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default) { onPlay(index) }
         .id(item.id)
+    }
+
+    @ViewBuilder
+    private func menu(at index: Int) -> some View {
+        if index == currentIndex, let onRestart {
+            Button(action: onRestart) {
+                Label("Redă de la început", systemImage: "backward.end.fill")
+            }
+        } else {
+            Button { onPlay(index) } label: {
+                Label(playLabel, systemImage: playSymbol)
+            }
+        }
     }
 
     private func switchStation(_ direction: MoveCommandDirection) {

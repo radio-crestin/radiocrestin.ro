@@ -275,6 +275,8 @@ struct NowPlayingView: View {
                     isPlaying: false,
                     visibleRows: 3.5,
                     onPlay: { openInYouTube(youTubeItems[$0]) },
+                    playLabel: "Deschide în YouTube",
+                    playSymbol: "arrow.up.forward.app",
                     onPrevStation: onPrev,
                     onNextStation: onNext,
                     onFocusItem: { phoneClip = $0 },
@@ -596,9 +598,11 @@ struct NowPlayingView: View {
                 .lineLimit(2)
 
             if player.vodDuration > 0 {
-                VodProgressBar(
+                VodScrubber(
                     position: player.vodPosition,
-                    duration: player.vodDuration
+                    duration: player.vodDuration,
+                    onSeek: player.seek(by:),
+                    onPress: player.togglePlayPause
                 )
                 .padding(.top, Theme.Spacing.xs)
             }
@@ -615,6 +619,7 @@ struct NowPlayingView: View {
                     currentIndex: player.playlistIndex,
                     isPlaying: player.wantsToPlay,
                     onPlay: player.playItem(at:),
+                    onRestart: { player.seek(to: 0) },
                     onPrevStation: onPrev,
                     onNextStation: onNext,
                     carriesFocus: $listCarriesFocus
@@ -648,6 +653,15 @@ struct NowPlayingView: View {
                     label: playPauseLabel,
                     onFocusChange: controlFocusChanged
                 ) { player.togglePlayPause() }
+                .contextMenu {
+                    PlayerMenu(
+                        isFavorite: isFavorite,
+                        onRestart: { player.seek(to: 0) },
+                        onPrevStation: onPrev,
+                        onNextStation: onNext,
+                        onToggleFavorite: onToggleFavorite
+                    )
+                }
                 .prefersDefaultFocus(true, in: focusScope)
                 .focused($controlFocus, equals: .play)
             }
@@ -841,6 +855,14 @@ struct NowPlayingView: View {
                         onFocusChange: controlFocusChanged
                     ) {
                         player.togglePlayPause()
+                    }
+                    .contextMenu {
+                        PlayerMenu(
+                            isFavorite: isFavorite,
+                            onPrevStation: onPrev,
+                            onNextStation: onNext,
+                            onToggleFavorite: onToggleFavorite
+                        )
                     }
                     .prefersDefaultFocus(true, in: focusScope)
                     .focused($controlFocus, equals: .play)
@@ -1220,6 +1242,11 @@ private extension AudioPlayer {
 struct VodProgressBar: View {
     let position: Double
     let duration: Double
+    /// In focus as a scrubber (`VodScrubber`): a thicker track with a
+    /// knob at the position.
+    var isFocused = false
+
+    private static let knobSide: CGFloat = 22
 
     private var fraction: Double {
         guard duration > 0 else { return 0 }
@@ -1230,15 +1257,37 @@ struct VodProgressBar: View {
         VStack(alignment: .leading, spacing: 8) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.22))
+                    Capsule().fill(Color.white.opacity(isFocused ? 0.35 : 0.22))
                     Capsule()
                         .fill(Theme.primary)
                         .frame(width: max(6, geo.size.width * fraction))
+                    Circle()
+                        .fill(.white)
+                        .frame(width: Self.knobSide, height: Self.knobSide)
+                        .shadow(color: .black.opacity(0.4), radius: 6)
+                        .offset(x: geo.size.width * fraction - Self.knobSide / 2)
+                        .opacity(isFocused ? 1 : 0)
                 }
+                .frame(height: geo.size.height)
             }
-            .frame(height: 8)
+            // The track thickens in place: its box keeps the knob's
+            // height, so nothing under it moves.
+            .frame(height: isFocused ? 12 : 8)
+            .frame(height: Self.knobSide)
+            .animation(.spring(response: 0.28, dampingFraction: 0.72),
+                       value: isFocused)
             HStack {
                 Text(PlaybackTime.format(position))
+                Spacer()
+                // How the scrubber works, while it has the focus.
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.left")
+                    Text("10 secunde")
+                    Image(systemName: "chevron.right")
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .opacity(isFocused ? 1 : 0)
+                .accessibilityHidden(true)
                 Spacer()
                 Text(PlaybackTime.format(duration))
             }
@@ -1247,6 +1296,48 @@ struct VodProgressBar: View {
             .monospacedDigit()
         }
         .frame(maxWidth: 640)
+    }
+}
+
+/// The progress bar as a control, as in Apple's player: in focus, left
+/// and right on the remote jump 10 s back or on, and a press plays or
+/// pauses.
+struct VodScrubber: View {
+    let position: Double
+    let duration: Double
+    let onSeek: (Double) -> Void
+    let onPress: () -> Void
+    var onFocusChange: (Bool) -> Void = { _ in }
+
+    static let step: Double = 10
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VodProgressBar(position: position, duration: duration, isFocused: isFocused)
+            .focusable()
+            .focused($isFocused)
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: onSeek(-Self.step)
+                case .right: onSeek(Self.step)
+                default: break
+                }
+            }
+            .onTapGesture(perform: onPress)
+            .onChange(of: isFocused) { _, focused in onFocusChange(focused) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Poziția în clip")
+            .accessibilityValue(
+                "\(PlaybackTime.format(position)) din \(PlaybackTime.format(duration))"
+            )
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: onSeek(Self.step)
+                case .decrement: onSeek(-Self.step)
+                @unknown default: break
+                }
+            }
     }
 }
 
@@ -1283,6 +1374,13 @@ private struct VideoNowPlaying: View {
 
     @State private var overlayVisible = true
     @State private var hideTask: Task<Void, Never>?
+    /// The jump that Left or Right made while the controls were hidden
+    /// (-20 after two Lefts), shown with the progress for a moment.
+    @State private var seekJump: Double?
+    @State private var seekJumpTask: Task<Void, Never>?
+    /// The parts of the controls that hold the focus: none while a
+    /// long-press menu is open, which keeps the controls up.
+    @State private var focusHolders: Set<String> = []
 
     /// The two targets we seat focus on programmatically. Other controls
     /// take focus through normal D-pad navigation.
@@ -1307,16 +1405,26 @@ private struct VideoNowPlaying: View {
                     .transition(.opacity)
             } else {
                 // Invisible focusable catcher: the first remote interaction
-                // while controls are hidden simply brings them back.
+                // while controls are hidden brings them back, but Left and
+                // Right in a clip jump 10 s, as in Apple's player.
                 Color.clear
                     .contentShape(Rectangle())
                     .focusable(true)
                     .focused($focus, equals: .catcher)
-                    .onMoveCommand { _ in reveal() }
+                    .onMoveCommand(perform: catcherMove)
                     .onTapGesture { reveal() }
+                if let seekJump {
+                    SeekJumpBadge(
+                        jump: seekJump,
+                        position: player.vodPosition,
+                        duration: player.vodDuration
+                    )
+                    .transition(.opacity)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.3), value: overlayVisible)
+        .animation(.easeInOut(duration: 0.25), value: seekJump == nil)
         .onPlayPauseCommand {
             player.togglePlayPause()
             reveal()
@@ -1328,10 +1436,12 @@ private struct VideoNowPlaying: View {
         }
         .onChange(of: overlayVisible) { _, visible in
             if visible {
+                seekJump = nil
                 seatPlayFocus()
                 scheduleHide()
             } else {
                 hideTask?.cancel()
+                focusHolders = []
                 focus = .catcher
             }
         }
@@ -1341,7 +1451,10 @@ private struct VideoNowPlaying: View {
         .onChange(of: focus) { _, newValue in
             if overlayVisible, newValue != nil { scheduleHide() }
         }
-        .onDisappear { hideTask?.cancel() }
+        .onDisappear {
+            hideTask?.cancel()
+            seekJumpTask?.cancel()
+        }
     }
 
     // MARK: overlay chrome
@@ -1371,9 +1484,20 @@ private struct VideoNowPlaying: View {
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 if isVOD {
-                    VodProgressBar(
+                    VodScrubber(
                         position: player.vodPosition,
-                        duration: player.vodDuration
+                        duration: player.vodDuration,
+                        onSeek: { seconds in
+                            player.seek(by: seconds)
+                            scheduleHide()
+                        },
+                        onPress: {
+                            player.togglePlayPause()
+                            scheduleHide()
+                        },
+                        onFocusChange: { focused in
+                            holdsFocus("scrubber", focused)
+                        }
                     )
                 }
                 controls
@@ -1390,9 +1514,14 @@ private struct VideoNowPlaying: View {
                             player.playItem(at: index)
                             scheduleHide()
                         },
+                        onRestart: {
+                            player.seek(to: 0)
+                            scheduleHide()
+                        },
                         onPrevStation: onPrevStation,
                         onNextStation: onNextStation,
                         onFocusMove: scheduleHide,
+                        onHoldsFocus: { holdsFocus("list", $0) },
                         carriesFocus: $listCarriesFocus
                     )
                     .frame(maxWidth: 900, alignment: .leading)
@@ -1468,7 +1597,7 @@ private struct VideoNowPlaying: View {
             icon: icon,
             tint: tint,
             label: label,
-            onFocusChange: { _, _ in scheduleHide() },
+            onFocusChange: holdsFocus,
             action: action
         )
     }
@@ -1479,10 +1608,19 @@ private struct VideoNowPlaying: View {
             isPrimary: true,
             systemPause: player.wantsToPlay,
             label: player.wantsToPlay ? "Pauză" : "Redă",
-            onFocusChange: { _, _ in scheduleHide() }
+            onFocusChange: { _, focused in holdsFocus("play", focused) }
         ) {
             player.togglePlayPause()
             scheduleHide()
+        }
+        .contextMenu {
+            PlayerMenu(
+                isFavorite: isFavorite,
+                onRestart: isVOD ? { player.seek(to: 0) } : nil,
+                onPrevStation: onPrevStation,
+                onNextStation: onNextStation,
+                onToggleFavorite: onToggleFavorite
+            )
         }
         .focused($focus, equals: .play)
     }
@@ -1539,6 +1677,26 @@ private struct VideoNowPlaying: View {
 
     // MARK: overlay timing
 
+    private func catcherMove(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .left where isVOD: jump(by: -VodScrubber.step)
+        case .right where isVOD: jump(by: VodScrubber.step)
+        default: reveal()
+        }
+    }
+
+    /// Seeks with the controls hidden; quick presses add up in the badge.
+    private func jump(by seconds: Double) {
+        player.seek(by: seconds)
+        seekJump = (seekJump ?? 0) + seconds
+        seekJumpTask?.cancel()
+        seekJumpTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            seekJump = nil
+        }
+    }
+
     /// Bring the overlay back (or, if already showing, just restart the
     /// idle countdown).
     private func reveal() {
@@ -1558,12 +1716,98 @@ private struct VideoNowPlaying: View {
         }
     }
 
+    private func holdsFocus(_ part: String, _ focused: Bool) {
+        if focused {
+            focusHolders.insert(part)
+        } else {
+            focusHolders.remove(part)
+        }
+        scheduleHide()
+    }
+
     private func scheduleHide() {
         hideTask?.cancel()
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard !Task.isCancelled else { return }
+            // A long-press menu holds the focus: wait until it closes.
+            guard !focusHolders.isEmpty || focus != nil else {
+                scheduleHide()
+                return
+            }
             overlayVisible = false
+        }
+    }
+}
+
+/// What Left or Right did in a clip with the controls hidden: the jump
+/// ("+30 s") over a slim progress line at the bottom of the picture.
+private struct SeekJumpBadge: View {
+    let jump: Double
+    let position: Double
+    let duration: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Spacer()
+            Label(jumpText, systemImage: jump < 0 ? "gobackward" : "goforward")
+                .font(.system(size: 26, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+            VodProgressBar(position: position, duration: duration)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.Spacing.xxl)
+        .padding(.bottom, Theme.Spacing.xl)
+        .background(alignment: .bottom) {
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.6)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 260)
+            .ignoresSafeArea()
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(jumpText)
+    }
+
+    private var jumpText: String {
+        let seconds = Int(jump.magnitude.rounded())
+        return jump < 0 ? "−\(seconds) s" : "+\(seconds) s"
+    }
+}
+
+/// The play button's click-and-hold menu, as in Apple's apps: the station
+/// before or after (in a playlist the buttons beside it move between its
+/// items), the favorite, and a clip from its start.
+private struct PlayerMenu: View {
+    let isFavorite: Bool
+    var onRestart: (() -> Void)? = nil
+    let onPrevStation: () -> Void
+    let onNextStation: () -> Void
+    let onToggleFavorite: () -> Void
+
+    var body: some View {
+        if let onRestart {
+            Button(action: onRestart) {
+                Label("Redă de la început", systemImage: "backward.end.fill")
+            }
+        }
+        Button(action: onPrevStation) {
+            Label("Postul anterior", systemImage: "chevron.left")
+        }
+        Button(action: onNextStation) {
+            Label("Postul următor", systemImage: "chevron.right")
+        }
+        Button(action: onToggleFavorite) {
+            Label(
+                isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
+                systemImage: isFavorite ? "heart.slash" : "heart"
+            )
         }
     }
 }
