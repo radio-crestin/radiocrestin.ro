@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// Where the resting screen's corners stand.
+enum AmbientLayout {
+    /// From the screen's sides: tvOS's safe area.
+    static let sideInset: CGFloat = 80
+    /// Under what plays, in the lower left corner: the side's inset times
+    /// the golden ratio. At the safe area's 60 pt the block sat on the
+    /// screen's edge.
+    static let bottomInset: CGFloat = (sideInset * 1.618).rounded()
+}
+
 /// The idle screen, shown when the remote rests: the background picture
 /// full screen, the clock in the top right corner, and what plays in the
 /// bottom left one. The player shows it after its idle delay, the home
@@ -30,8 +40,9 @@ struct AmbientView: View {
                     PictureCredit(picture: gallery.current)
                 }
             }
-            .padding(.horizontal, 80)
-            .padding(.vertical, 60)
+            .padding(.horizontal, AmbientLayout.sideInset)
+            .padding(.top, 60)
+            .padding(.bottom, AmbientLayout.bottomInset)
         }
         .brandInCorner()
         .ignoresSafeArea()
@@ -121,7 +132,7 @@ struct AmbientClock: View {
 /// What plays: its picture, the song (or the playlist's item), the artist
 /// and the station. A station without a song names itself once, larger,
 /// beside its picture.
-private struct AmbientNowPlaying: View {
+struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
 

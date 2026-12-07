@@ -551,6 +551,7 @@ private struct HomeAmbient: View {
                 // Resting over a video: the video alone, full screen.
                 VideoSurfaceView(player: player.avPlayer)
                     .ignoresSafeArea()
+                    .overlay { NowPlayingFlash(station: appState.currentStation, player: player) }
                     .transition(.opacity)
             } else if showsVerse, let verse = verses.verse {
                 DailyVerseView(verse: verse, gallery: gallery,

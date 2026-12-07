@@ -1335,6 +1335,7 @@ private struct VideoNowPlaying: View {
                     .focused($focus, equals: .catcher)
                     .onMoveCommand(perform: catcherMove)
                     .onTapGesture { reveal() }
+                NowPlayingFlash(station: station, player: player)
                 if let seekJump {
                     SeekJumpBadge(
                         jump: seekJump,
