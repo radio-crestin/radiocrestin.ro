@@ -7,6 +7,7 @@ import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
+import '../widgets/tv_corner_button.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
 import 'tv_player_model.dart';
@@ -73,7 +74,7 @@ class TvPlayerActions {
   final VoidCallback onSettings;
 }
 
-/// The player at the top of the Android TV screen, as Apple TV's: the
+/// The station page of the Android TV app, full screen, as Apple TV's: the
 /// brand top left; recent songs, favorite, share, screensaver and Settings
 /// top right, each named under it; in the middle the artwork, the station
 /// line (name, listeners, rating), one title line that slides when long,
@@ -90,16 +91,14 @@ class TvPlayerPane extends StatelessWidget {
     required this.actions,
     required this.sleepTimerRuns,
     this.showsBody = true,
-    this.fading = kAlwaysDismissedAnimation,
+    this.shown = kAlwaysCompleteAnimation,
   });
 
   final TvPlayerModel model;
 
-  /// 0 with the page at its top, 1 once the first row is in focus
-  /// ([TvLook.restingRowsDrop]): the player, its buttons,
-  /// the brand and the corner fade and get a little smaller towards the
-  /// artwork's top left corner, as Apple TV's.
-  final Animation<double> fading;
+  /// How far the page shows, 0 to 1, as it opens over the list or closes:
+  /// each part fades on its own (small layers), never the page as one.
+  final Animation<double> shown;
 
   /// False while a YouTube clip's "up next" card stands in for the
   /// player's lines.
@@ -112,15 +111,16 @@ class TvPlayerPane extends StatelessWidget {
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
-  /// The player's height: tall enough that at rest only the top half of
-  /// the first row's cards shows under it; the focus coming down scrolls
-  /// the page up ([TvLook.restingRowsDrop]).
-  static const height = 434.0;
+  /// The page's height: the screen.
+  static const height = 540.0;
 
-  /// The artwork in the middle of the free room, between the corner
-  /// buttons' bottom and the resting rows' title.
-  static const contentTop = (_cornerBottom + height) / 2 - artworkSide / 2;
+  /// From the top to the artwork: the room over it and the room under it,
+  /// from the corner buttons' bottom to the screen's lower edge, in the
+  /// golden ratio, the smaller part over it.
+  static final contentTop =
+      (_cornerBottom + _contentRoom / (1 + _goldenRatio)).roundToDouble();
   static const _cornerBottom = TvLook.topBarTop + TvLook.cornerButtonSide;
+  static const _contentRoom = height - _cornerBottom - artworkSide;
   static const artworkSide = 220.0;
   static const gap = 36.0;
 
@@ -184,17 +184,7 @@ class TvPlayerPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final station = model.station;
     final body = station != null && showsBody;
-    final fade = ReverseAnimation(fading);
-    return AnimatedBuilder(
-      animation: fading,
-      builder: (context, child) => Transform.scale(
-        scale: 1 - TvLook.playerFadeShrink * fading.value,
-        alignment: Alignment.topLeft,
-        origin: const Offset(leading, contentTop),
-        child: child,
-      ),
-      child: _stack(fade, body, station),
-    );
+    return _stack(shown, body, station);
   }
 
   Widget _stack(Animation<double> fade, bool body, Station? station) {
@@ -250,10 +240,10 @@ class TvPlayerPane extends StatelessWidget {
   }
 }
 
-/// A part of the player that fades as the rows scroll over it: each part
-/// fades on its own, small layers rather than one the size of the player
-/// (Apple TV draws it as one layer; a large live layer costs too much on
-/// a TV's GPU).
+/// A part of the station page that fades as the page opens or closes:
+/// each part fades on its own, small layers rather than one the size of
+/// the screen (Apple TV draws it as one layer; a large live layer costs
+/// too much on a TV's GPU).
 class _Recede extends StatelessWidget {
   const _Recede({required this.fade, required this.child});
 
@@ -282,16 +272,16 @@ class _Corner extends StatelessWidget {
     final nightOn = pane.sleepTimerRuns;
     Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
             {Color? tint}) =>
-        _CornerSlot(
+        TvCornerButton(
           // Keyed: the four slots that come with a station go in before
           // Settings, which must keep its own button (and its focus look).
           key: ValueKey(i),
-          pane: pane,
-          index: i,
+          focusNode: pane.focus.corner[i],
           icon: icon,
           name: name,
           tint: tint,
           onPressed: onPressed,
+          onArrow: (to) => actions.onArrow(TvSpot.corner, i, to),
         );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,79 +317,6 @@ class _Corner extends StatelessWidget {
           'Setări',
           actions.onSettings,
           tint: nightOn ? TvColors.primary : null,
-        ),
-      ],
-    );
-  }
-}
-
-/// A corner button; its name shows under it only while it is selected,
-/// hanging below without widening it, so the buttons keep their spacing.
-class _CornerSlot extends StatelessWidget {
-  const _CornerSlot({
-    super.key,
-    required this.pane,
-    required this.index,
-    required this.icon,
-    required this.name,
-    required this.onPressed,
-    this.tint,
-  });
-
-  final TvPlayerPane pane;
-  final int index;
-  final IconData icon;
-  final String name;
-  final VoidCallback onPressed;
-  final Color? tint;
-
-  /// Room on each side for a name wider than its button.
-  static const _nameOverhang = 60.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final node = pane.focus.corner[index];
-    const side = TvLook.cornerButtonSide;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        TvCircleButton(
-          icon: icon,
-          label: name,
-          size: side,
-          tint: tint,
-          focusNode: node,
-          onArrow: (to) => pane.actions.onArrow(TvSpot.corner, index, to),
-          onPressed: onPressed,
-        ),
-        Positioned(
-          top: side + 9,
-          left: -_nameOverhang,
-          right: -_nameOverhang,
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: ListenableBuilder(
-                listenable: node,
-                builder: (context, _) => AnimatedOpacity(
-                  opacity: node.hasFocus ? 1 : 0,
-                  duration: TvLook.focusChange,
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      shadows: [
-                        Shadow(color: Color(0x99000000), blurRadius: 6),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ],
     );

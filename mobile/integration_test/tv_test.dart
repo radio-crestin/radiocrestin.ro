@@ -5,9 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
-import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
-import 'package:radio_crestin/tv/tv_theme.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
@@ -218,15 +216,20 @@ void main() {
 
   group('Moving around the player', () {
     test(
-        'a station played from the third row: that row rests under the '
-        'player, and Down goes back to it', (app) async {
+        'a third row\'s card opens its station page, with no rows; Back '
+        'goes back to that card, the list scrolled as it was', (app) async {
       await app.pressRemoteUntil(
           LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
           reason: 'the focus to reach the rows', presses: 3);
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
       final slug = app.focusedCardSlug;
       expect(slug, isNotNull, reason: 'a card of the third row in focus');
+      await app.pumpFor(const Duration(milliseconds: 500));
+      final card = FocusManager.instance.primaryFocus!;
+      final cardTop = card.rect.top;
+
       final playedAt = DateTime.now();
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(
@@ -237,50 +240,45 @@ void main() {
           timeout: const Duration(seconds: 30));
       expect(DateTime.now().difference(playedAt),
           lessThan(const Duration(seconds: 30)));
-      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
-          reason: 'the press on the card brings the focus up to play');
-
-      // Its cards where the first row's stand at rest: the top half under
-      // the player.
-      const restingCardsTop = TvPlayerPane.height +
-          TvLook.rowTitleHeight +
-          TvLook.rowTitleGap +
-          TvLook.rowFocusRoom;
-      bool restsUnderPlayer() => find
-              .byWidgetPredicate(
-                  (w) => w is TvStationTile && w.station.slug == slug)
-              .evaluate()
-              .any((e) {
-            final top = app.tester.getTopLeft(find.byWidget(e.widget)).dy;
-            return (top - restingCardsTop).abs() < 6;
-          });
-      await app.waitFor(restsUnderPlayer,
-          reason: 'the third row to rest under the player');
-
+      await app.waitFor(() => focusedButton(app) != null,
+          reason: 'the station page to open, play in focus');
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'));
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
-      expect(app.focusedCardSlug, slug,
-          reason: 'Down from the player goes back to the third row, on the '
-              'card that was played');
+      expect(app.focusedCardSlug, isNull,
+          reason: 'the page has no rows: Down reaches no card');
 
-      await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      expect(app.focusedCardSlug, isNotNull,
-          reason: 'Up from the third row goes to the row over it, not to '
-              'play');
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => FocusManager.instance.primaryFocus == card,
+          reason: 'Back to go back to the card the page was opened from');
+      await app.pumpFor(const Duration(milliseconds: 500));
+      expect(card.rect.top, closeTo(cardTop, 2),
+          reason: 'the list scrolled as it was');
     });
 
     test(
-        'Up from the first row goes to play, whichever button had the '
-        'focus', (app) async {
+        'Up from the first row reaches "Se aude acum", which opens the page '
+        'of what plays; Back comes back to it', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
+          reason: 'Back to go back to the list');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), 'Se aude acum',
+          reason: 'Up from the first row reaches the list\'s buttons');
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(focusedButton(app), 'Postul următor', reason: app.describe());
+      expect(focusedButton(app), 'Setări');
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: '"Se aude acum" to open the page, play in focus');
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => focusedButton(app) == 'Se aude acum',
+          reason: 'Back to come back to "Se aude acum"');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(app.focusedCardSlug, isNotNull,
-          reason: 'Down from the buttons reaches the first row');
-      await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      expect(focusedButton(app), 'Pauză',
-          reason: 'Up from the first row goes back to play');
+          reason: 'Down from the list\'s buttons reaches the first row');
     });
 
     test(
@@ -531,6 +529,18 @@ void main() {
   group('Resting', () {
     bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
 
+    /// From the station page, the corner's "Ecran de redare": the resting
+    /// screen at once.
+    Future<void> restNow(RadioApp app) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Ecran de redare',
+          reason: 'the focus to reach "Ecran de redare"');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(rests,
+          reason: 'the playing screen at once',
+          timeout: const Duration(seconds: 3));
+    }
+
     Future<void> wakeWith(RadioApp app, LogicalKeyboardKey key) async {
       await app.pressRemote(key);
       await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
@@ -627,26 +637,40 @@ void main() {
     });
 
     test(
-        'Back while a station plays rests the screen at once; the next '
-        'press wakes it, the focus where it was', (app) async {
+        'Back on the resting screen wakes it on the station page, play in '
+        'focus; Back again goes to the list; another press wakes it where '
+        'the focus was', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
       expect(focusedButton(app), 'Postul următor', reason: app.describe());
 
-      await app.tester.binding.handlePopRoute();
-      await app.waitFor(rests,
-          reason: 'Back to rest the screen at once',
-          timeout: const Duration(seconds: 2));
       // A press wakes it, and a second one right after does nothing.
+      await restNow(app);
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
       await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
-      expect(focusedButton(app), 'Postul următor',
+      expect(focusedButton(app), 'Ecran de redare',
           reason: 'Down only woke the screen and Right right after it did '
               'nothing: the focus where it was');
+
+      // Back, as the remote sends it: the key (Escape, which the app takes
+      // as Back: the test can't send Android's Back key), then the
+      // system's Back. The presses of the half second after a wake only
+      // end the wake.
+      await app.pumpFor(const Duration(milliseconds: 700));
+      await restNow(app);
+      await app.pressRemote(LogicalKeyboardKey.escape);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => !rests() && focusedButton(app) == 'Pauză',
+          reason: 'Back to wake the screen on the station page, play in '
+              'focus');
       expect(app.audio.currentStation.valueOrNull?.slug, Stations.alpha.slug,
           reason: 'resting changed nothing that plays');
+      await app.pumpFor(const Duration(milliseconds: 700));
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
+          reason: 'a second Back to go to the list, on the station\'s card');
     });
 
     test(
@@ -654,10 +678,7 @@ void main() {
         'changes the station, without waking it', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
-      await app.tester.binding.handlePopRoute();
-      await app.waitFor(rests,
-          reason: 'Back to rest the screen at once',
-          timeout: const Duration(seconds: 2));
+      await restNow(app);
 
       await app.pressRemote(LogicalKeyboardKey.mediaPlayPause);
       await app.waitFor(() => !app.audio.playbackState.value.playing,

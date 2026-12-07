@@ -51,9 +51,10 @@ class TvIdleInputs {
 ///
 /// It fades in slowly (2.4 s) and out softly (1 s). Play/Pause plays or
 /// pauses under it, next, previous and the channel keys change the
-/// station; Back on it leaves the app; any other press only wakes
-/// it, the focus back on the control that had it, and the presses of the
-/// next half second do nothing ([TvActivity.woke]). While it shows, the
+/// station; Back wakes it on the station page, play in focus
+/// ([onWokeWithBack]); any other press only wakes it, the focus back on
+/// the control that had it, and the presses of the next half second do
+/// nothing ([TvActivity.woke]). While it shows, the
 /// TV's own screensaver is kept away, except after an hour with nothing
 /// playing, when the TV may sleep as usual.
 class TvIdleLayer extends StatefulWidget {
@@ -64,6 +65,7 @@ class TvIdleLayer extends StatefulWidget {
     required this.playback,
     required this.onRestChanged,
     required this.onFocusGone,
+    required this.onWokeWithBack,
     required this.child,
   });
 
@@ -82,6 +84,10 @@ class TvIdleLayer extends StatefulWidget {
   /// On a wake, the control that had the focus is gone (a playlist's line
   /// after a radio took its place): the page gives the focus elsewhere.
   final VoidCallback onFocusGone;
+
+  /// Back woke the screen: the page shows what plays and gives the focus
+  /// to its play button, true; false leaves the focus where it was.
+  final bool Function() onWokeWithBack;
   final Widget child;
 
   @override
@@ -163,22 +169,26 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   }
 
   void _onActivity() {
-    // Back on a resting screen leaves the app (the page's Back does it):
-    // the screen stays as it is, not woken for a moment on the way out.
     // Play/Pause, next, previous and the channel keys act under it. The
     // app coming to the front is no press: a station opened from the TV's
     // home screen rests into its playing screen and stays there.
     if (_rest != TvRest.none &&
-        (_activity.lastKey == null ||
-            _activity.lastKeyWasBack ||
-            _activity.lastKeyActsWhileResting)) {
+        (_activity.lastKey == null || _activity.lastKeyActsWhileResting)) {
       return;
     }
     final caught = _catching;
     if (caught) _activity.woke();
     _night.wake();
     if (_rest != TvRest.none) _wake();
-    if (caught) _release();
+    // Back wakes it on the station page, as Apple TV's; any other press
+    // where the focus was.
+    if (caught) {
+      if (_activity.lastKeyWasBack && widget.onWokeWithBack()) {
+        _focusBefore = null;
+      } else {
+        _release();
+      }
+    }
     _schedule();
   }
 
@@ -372,8 +382,9 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   KeyEventResult _swallow(FocusNode node, KeyEvent event) {
     // Play/Pause (both ways), next, previous and the channel keys act
     // here, where the focus is, without waking the screen; the other media
-    // keys still act; Back on a resting screen goes on to leave the app;
-    // any other key only wakes the screen.
+    // keys still act; Back goes on to the page, which does nothing more
+    // with the press that woke the screen ([TvActivity.justWoke]); any
+    // other key only wakes the screen.
     if (TvActivity.restingKeys.contains(event.logicalKey)) {
       return TvMediaKeys.handle(event);
     }

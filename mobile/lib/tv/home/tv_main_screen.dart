@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get_it/get_it.dart';
 
@@ -27,6 +26,8 @@ import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_auto_advance.dart';
 import '../widgets/tv_blurred_artwork.dart';
+import '../widgets/tv_brand_mark.dart';
+import '../widgets/tv_corner_button.dart';
 import '../widgets/tv_menu.dart';
 import '../widgets/tv_video_surface.dart';
 import 'tv_home_focus.dart';
@@ -34,16 +35,23 @@ import 'tv_home_shelves.dart';
 import 'tv_home_text.dart';
 import 'tv_station_tile.dart';
 
-/// The Android TV app's one screen, as Apple TV's: the player at the top,
-/// the station rows under it.
+/// The Android TV app's home screen, as Apple TV's: the list of every
+/// station, and over it, once a station is picked, its page.
 ///
-/// The player fills the screen but for the first row ("Favorite"), which
-/// peeks at the bottom. Down from the player's buttons scrolls the rows
-/// up: a press on a station plays it and keeps the rows open; Up from the
-/// first row goes back to the buttons, and the rows sink back to their
-/// peek. A video or a TV plays full screen behind the same chrome. After
-/// a while without a press everything rests into the picture and the
-/// clock ([TvIdleLayer]).
+/// The list is rows from under the brand (Favorite, "Pentru tine", the
+/// categories, a grid closing it), with "Se aude acum" and Settings in
+/// the top right corner, which Up from the first row reaches. A press on
+/// a card plays the station and opens its page: the player full screen,
+/// no rows ([TvPlayerPane]). Back on the page goes back to the list, the
+/// focus on the card it was opened from, the list scrolled as it was: the
+/// list stays under the page, out of the focus's reach, rather than being
+/// built again. The user asked for it: "when selecting one then open the
+/// station page without the bottom list, then when pressing back go again
+/// to the list and use the same focus as before".
+///
+/// A video or a TV plays full screen behind its page. After a while
+/// without a press everything rests into the picture and the clock
+/// ([TvIdleLayer]); Back there wakes it on the station page.
 ///
 /// The rows (by category, a memory per row, the card menu, moving a
 /// favorite) are Apple TV's `HomeShelves` and `StationShelfRow`.
@@ -74,66 +82,28 @@ typedef _FavoriteMove = ({int stationId, List<String> original});
 class TvMainScreenState extends State<TvMainScreen>
     with TickerProviderStateMixin {
   final _audio = GetIt.instance<AppAudioHandler>();
-
-  /// 0 while the rows rest low under the player, 1 once the focus came
-  /// down to them; a spring, so it may pass 1 a little.
-  late final _rowsOpen = AnimationController.unbounded(vsync: this);
-
-  /// Apple TV's `.spring(response: 0.5, dampingFraction: 0.85)`.
-  static final _rowsSpring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 157.9, // (2π / 0.5 s)²
-    ratio: 0.85,
-  );
   final _data = GetIt.instance<StationDataService>();
   final _player = TvPlayerModel();
   final _playerFocus = TvPlayerFocus();
   final _rowsFocus = TvHomeFocus();
-  final _page = ScrollController();
+  final _list = ScrollController();
 
-  /// How far the rows scrolled over the player from where the page rests
-  /// ([_restTop]), 0 to 1, gone once the resting row is in focus
-  /// ([TvLook.restingRowsDrop]): the player fades and shrinks with it, and
-  /// the resting row's title comes in.
-  late final _playerFading = AnimationController(vsync: this);
+  /// The list's buttons, top right: "Se aude acum" and Settings.
+  final _nowPlayingButton = FocusNode(debugLabel: 'list-now-playing');
+  final _settingsButton = FocusNode(debugLabel: 'list-settings');
 
-  /// The row a station was played from, as Apple TV's: it rests under the
-  /// player while the player holds the focus, the rows over it out of
-  /// sight, and Down from the player goes back to it. Null: the first.
-  String? _restingRowId;
+  /// How far the station page shows over the list, 0 to 1 (Apple TV's
+  /// 0.35 s fade): the list fades as an image, the page part by part.
+  late final _pageShown = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 350));
 
-  int get _restRow {
-    final row = _shelves.indexWhere((s) => s.id == _restingRowId);
-    return row < 0 ? 0 : row;
-  }
+  /// The station page shows, over the list.
+  bool _onPage = false;
 
-  /// Where the page stands while the player holds the focus: 0, or lower
-  /// with a row other than the first resting under the player. Set when
-  /// the page is sent there ([_restingOffset]), never sampled after it.
-  double _restTop = 0;
+  /// The list's "Se aude acum" opened the page: Back gives that button the
+  /// focus back, not a card.
+  bool _openedFromHeader = false;
 
-  /// A card's tune-in is moving the page itself ([_settleOnPlayer]): the
-  /// player shows whole wherever the page stands, and nothing else moves
-  /// the page meanwhile.
-  bool _settling = false;
-  int _settle = 0;
-
-  /// The rows over a lower resting row stand where the player is, though
-  /// the page scrolled little from where it rests: while one of them holds
-  /// the focus the player is out of sight (1), and it eases back in as the
-  /// focus goes up to the player (0).
-  late final _coverAbove = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 600))
-    ..addListener(_followPage);
-
-  /// The rows over the resting one: out of sight while the player holds
-  /// the focus. Faded as images: they are as wide as the screen.
-  late final _rowsAboveShown = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 350), value: 1);
-
-  /// The rows, shown; out for a moment after a station is picked
-  /// ([_settleOnPlayer]).
-  late final _rowsShown = AnimationController(vsync: this, value: 1);
   final _restNow = ValueNotifier<int>(0);
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
@@ -144,11 +114,18 @@ class TvMainScreenState extends State<TvMainScreen>
   List<TvShelf> _shelves = const [];
   _FavoriteMove? _move;
 
-  /// Whether the focus is on the rows: Back then comes up to the player.
-  bool _onRows = false;
+  /// The row of the card in focus, or last in focus: kept up when rows
+  /// come or go (the first favorite adds "Favorite" over the others), and
+  /// where Back from the page lands.
+  String? _focusedRowId;
 
-  /// Until the first key: the page opens on play once there is a station
-  /// to show, which may come after the first frame; never on the rows.
+  /// A card of a row under the first one holds the focus: the list has
+  /// scrolled, its buttons are out of sight, and Back goes to its top.
+  bool _pastFirstRow = false;
+
+  /// Until the first card takes the focus: the list opens on its first
+  /// row's first card once there are rows, which may come after the
+  /// first frame.
   bool _opening = true;
   TvRest _rest = TvRest.none;
 
@@ -157,7 +134,6 @@ class TvMainScreenState extends State<TvMainScreen>
   @override
   void initState() {
     super.initState();
-    _page.addListener(_followPage);
     _ordered = _data.orderedStations.value;
     _favorites = _data.favoriteStationSlugs.value;
     _hidden = _data.hiddenStationSlugs.value;
@@ -172,24 +148,17 @@ class TvMainScreenState extends State<TvMainScreen>
     TvActivity.instance.addListener(_onActivity);
     for (final (i, node) in _playerFocus.controls.indexed) {
       node.addListener(() {
-        if (node.hasFocus) _playerFocused(control: i);
+        if (node.hasFocus) _playerFocus.lastControl = i;
       });
     }
-    for (final node in [
-      ..._playerFocus.corner,
-      _playerFocus.scrubber,
-      _playerFocus.playlistLine,
-    ]) {
+    for (final node in [_nowPlayingButton, _settingsButton]) {
       node.addListener(() {
-        if (node.hasFocus) _playerFocused();
+        if (node.hasFocus) setState(() => _pastFirstRow = false);
       });
     }
     TvNightModes.instance.addListener(_onNightModes);
     TvBackgroundGallery.instance.forceNight(TvNightModes.instance.isNightTime);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusPlay();
-      if (_player.station != null) _opening = false;
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openOnList());
   }
 
   void _listen<T>(Stream<T> stream, void Function(T) apply) {
@@ -200,42 +169,31 @@ class TvMainScreenState extends State<TvMainScreen>
         _rebuildShelves();
       });
       _keepFocusedRowInView();
-      _keepRestInPlace();
+      _openOnList();
     }));
   }
 
-  /// Rows that came or went over the resting row move where the page
-  /// rests: it follows at once, unseen, with the player in focus.
-  void _keepRestInPlace() {
+  /// The list opens on its first card, once there is one.
+  void _openOnList() {
+    if (!mounted || !_opening || _onPage || _shelves.isEmpty) return;
+    _opening = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _onRows || _settling || !_page.hasClients) return;
-      final rest = _restingOffset;
-      if ((rest - _restTop).abs() < 1) return;
-      _restTop = rest;
-      _page.jumpTo(rest);
+      if (mounted && !_onPage) _focusRow(0);
     });
   }
 
-  /// The row of the card in focus, kept up when rows come or go (the
-  /// first favorite adds "Favorite" over the others).
-  String? _focusedRowId;
-
   void _keepFocusedRowInView() {
     final id = _focusedRowId;
-    if (!_onRows || id == null) return;
+    if (_onPage || id == null) return;
     final row = _shelves.indexWhere((s) => s.id == id);
     if (row < 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scrollPage(_rowOffset(row));
+      if (mounted) _scrollList(_rowOffset(row));
     });
   }
 
   void _onPlayer() {
     if (_restsOncePlaying && _player.isPlaying) _restNowPlaying();
-    if (_opening && _player.station != null) {
-      _opening = false;
-      _focusPlayButton();
-    }
     _keepControlFocusShown();
     if (mounted) setState(() {});
   }
@@ -279,13 +237,11 @@ class TvMainScreenState extends State<TvMainScreen>
     _player.dispose();
     _playerFocus.dispose();
     _rowsFocus.dispose();
-    _page.dispose();
-    _playerFading.dispose();
-    _rowsAboveShown.dispose();
-    _coverAbove.dispose();
-    _rowsShown.dispose();
+    _list.dispose();
+    _nowPlayingButton.dispose();
+    _settingsButton.dispose();
+    _pageShown.dispose();
     _restNow.dispose();
-    _rowsOpen.dispose();
     super.dispose();
   }
 
@@ -313,15 +269,21 @@ class TvMainScreenState extends State<TvMainScreen>
     );
   }
 
-  /// The player's height: at rest only the first row shows under it.
-  double _playerHeight(BuildContext context) => TvPlayerPane.height;
+  /// From the top of the screen to the first row: under the brand and the
+  /// list's buttons, with the room a selected button's name takes (Apple
+  /// TV's 196 points, halved).
+  static const _listTop = 98.0;
+
+  /// Under the last row, so the list shows it ends (Apple TV's 80 points,
+  /// halved).
+  static const _roomUnderLastRow = 40.0;
 
   double _rowHeight(TvShelf shelf) => shelf.showsTitle
       ? TvLook.rowHeight
       : TvLook.rowHeight - TvLook.rowTitleHeight - TvLook.rowTitleGap;
 
   double _rowTop(int index) {
-    var top = _playerHeight(context);
+    var top = _listTop;
     for (var i = 0; i < index; i++) {
       top += _rowHeight(_shelves[i]);
     }
@@ -342,16 +304,13 @@ class TvMainScreenState extends State<TvMainScreen>
       _endMove();
       return;
     }
-    // The row it was played from rests under the player from now on.
-    final row = _shelves.indexWhere((s) => s.id == shelf.id);
-    _restingRowId = row <= 0 ? null : shelf.id;
     final fromFavorites = shelf.kind == TvShelfKind.favorites;
     void tuneIn() => _audio.playStation(station,
         fromFavorites: fromFavorites, fromGroup: shelf.groupSlug);
     final isCurrent = _player.station?.id == station.id;
     // A playing video's card: straight to the video.
     if (isCurrent && _player.isVideoMode && _player.showsPause) {
-      _focusPlayButton();
+      _openPage();
       _restNow.value++;
       return;
     }
@@ -363,74 +322,59 @@ class TvMainScreenState extends State<TvMainScreen>
       case TvStationPress.openPlayer:
         if (!isCurrent) tuneIn();
     }
-    // Up to play, the rows back to their rest; and a while later, with no
-    // press, the screen rests too.
-    unawaited(_settleOnPlayer());
+    // Its page, play in focus; and a while later, with no press, the
+    // screen rests too.
+    _openPage(station: station);
     _restAfterTuneIn();
   }
 
-  /// How long the rows take to fade out, and the player to fade in.
-  static const _crossFade = Duration(milliseconds: 350);
+  // MARK: - The station page
 
-  /// A card tuned a station in, as Apple TV's `settleOnPlayer`: play takes
-  /// the focus, the rows fade out as the player fades in whole, the page
-  /// jumps to where it rests while unseen, and the rows fade in resting
-  /// under it.
-  ///
-  /// One step after the other, never timers of their own: when the page
-  /// scrolled back in sight while the rows came back on a timer, a slow
-  /// box showed the rows over the player, both at once.
-  Future<void> _settleOnPlayer() async {
-    final settle = ++_settle;
-    _settling = true;
-    _coverAbove.value = 0;
-    _rowsShown.animateTo(0, duration: _crossFade, curve: Curves.easeInOut);
-    _playerFading.animateTo(0, duration: _crossFade, curve: Curves.easeInOut);
-    _focusPlayButton();
-    await Future<void>.delayed(_crossFade);
-    if (!mounted || settle != _settle) return;
-    final playHasFocus = await _playHasTakenFocus();
-    if (!mounted || settle != _settle) return;
-    if (playHasFocus && _page.hasClients) {
-      _restTop = _restingOffset;
-      _page.jumpTo(_restTop);
-      // The page in its place before the rows show again.
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (!mounted || settle != _settle) return;
+  /// The page opens over the list, play in focus. The card that held the
+  /// focus is remembered ([_focusedRowId], [TvHomeFocus.remembered]).
+  /// [station]: the one just picked, before the player knows it.
+  void _openPage({Station? station}) {
+    if (station == null && _player.station == null) return;
+    if (!_onPage) {
+      _openedFromHeader =
+          _nowPlayingButton.hasFocus || _settingsButton.hasFocus;
     }
-    _endSettling();
+    setState(() => _onPage = true);
+    _pageShown.forward();
+    // Focusable first: the page comes out of ExcludeFocus with this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _onPage) _focusPlayButton();
+    });
   }
 
-  /// Play holds the focus, a moment after it was asked to; up to 500 ms.
-  Future<bool> _playHasTakenFocus() async {
-    final play = _playerFocus.controls[TvPlayerFocus.play];
-    for (var i = 0; i < 10 && !play.hasFocus; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-    return play.hasFocus;
+  /// Back on the page: the list, the focus back on the card it had (or on
+  /// "Se aude acum", which opened it), the list scrolled as it was.
+  void _closePage() {
+    setState(() => _onPage = false);
+    _pageShown.reverse();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _onPage) return;
+      if (_openedFromHeader) {
+        _focusHeader();
+        return;
+      }
+      final row = _shelves.indexWhere((s) => s.id == _focusedRowId);
+      if (_shelves.isNotEmpty) _focusRow(row < 0 ? 0 : row);
+    });
   }
 
-  /// The rows come back where they rest, and the player follows the page
-  /// again. Also when the focus went down to the rows before the end.
-  void _endSettling() {
-    if (!_settling) return;
-    _settle++;
-    _settling = false;
-    _followPage();
-    _rowsShown.animateTo(1,
-        duration: const Duration(milliseconds: 400), curve: Curves.easeIn);
-  }
-
-  /// Opened from the TV's home screen to listen or watch: the playing
-  /// screen (the video alone, or the radio's) once it plays, as Apple
-  /// TV's Top Shelf; not if it hasn't started within half a minute.
+  /// Opened from the TV's home screen to listen or watch: its page, then
+  /// the playing screen (the video alone, or the radio's) once it plays,
+  /// as Apple TV's Top Shelf; not if it hasn't started within half a
+  /// minute.
   bool _restsOncePlaying = false;
   Timer? _linkRest;
 
   /// The link is being tuned in: from 400 ms on (a station playing before
   /// has stopped by then, as Apple TV waits) the first moment it plays.
   void _restOncePlaying() {
-    _focusPlayButton();
+    _opening = false;
+    _openPage(station: _audio.currentStation.valueOrNull);
     _linkRest?.cancel();
     _linkRest = Timer(const Duration(milliseconds: 400), () {
       if (!mounted) return;
@@ -465,16 +409,22 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   /// Any press keeps the screen awake after a tune-in; a key ends the
-  /// opening's wait for a station ([_opening]).
+  /// opening's wait for the first card ([_opening]).
   void _onActivity() {
     _tuneInRest?.cancel();
     if (TvActivity.instance.lastKey != null) _opening = false;
   }
 
-  /// Up from the first row: play, which stands far over it, faded
-  /// behind the page (the corner's settings with no station).
-  void _focusPlayFromRows() =>
-      _player.station == null ? _focusPlay() : _focusPlayButton();
+  /// Back woke the resting screen: its station page, play in focus, from
+  /// where a second Back goes to the list, as the user asked ("when in
+  /// screen saver and pressing back, go to the station page again, and
+  /// another back will go to the list"). False with no station: the focus
+  /// goes back where it was.
+  bool _wokeWithBack() {
+    if (_player.station == null) return false;
+    _openPage();
+    return true;
+  }
 
   void _focusPlayButton() {
     _playerFocus.lastControl = TvPlayerFocus.play;
@@ -549,63 +499,31 @@ class TvMainScreenState extends State<TvMainScreen>
 
   // MARK: - Focus
 
-  void _focusPlay() {
+  /// Where the focus goes when the control that had it is gone: play on
+  /// the page, else the list's first card (Settings with no rows).
+  void _focusSomewhere() {
     if (!mounted) return;
-    final node = _player.station == null
-        ? _playerFocus.corner[TvPlayerFocus.settings]
-        : _playerFocus.controls[_playerFocus.lastControl];
-    node.requestFocus();
+    if (_onPage) {
+      _playerFocus.controls[_playerFocus.lastControl].requestFocus();
+    } else if (_shelves.isNotEmpty) {
+      _focusRow(0);
+    } else {
+      _settingsButton.requestFocus();
+    }
   }
 
-  /// The player took the focus: the rows sink back to their peek, the
-  /// resting row's top half under the player.
-  void _playerFocused({int? control}) {
-    if (control != null) _playerFocus.lastControl = control;
-    _setOnRows(false);
-    // A tune-in moves the page itself ([_settleOnPlayer]).
-    if (_settling || !_page.hasClients) return;
-    // Where it rests, set first: the player fades in as the page comes.
-    _restTop = _restingOffset;
-    _coverAbove.animateTo(0, curve: Curves.easeInOut);
-    _followPage();
-    _scrollPage(_restTop, toRest: true);
-  }
-
-  /// [_restOffset] within the page's reach.
-  double get _restingOffset =>
-      _restOffset.clamp(0.0, _page.position.maxScrollExtent);
-
-  /// The page's scroll with [_restRow] resting under the player: its cards
-  /// where the first row's stand at rest.
-  double get _restOffset {
-    final row = _restRow;
-    if (row == 0 || _shelves.isEmpty) return 0;
-    return _rowTop(row) +
-        _cardsInset(_shelves[row]) -
-        _playerHeight(context) -
-        _cardsInset(_shelves.first);
-  }
-
-  /// The focus came down to the rows, or went back up: the rows spring up
-  /// into view or sink back to their peek, and the player fades with them.
-  void _setOnRows(bool onRows) {
-    if (onRows == _onRows) return;
-    setState(() => _onRows = onRows);
-    onRows ? _rowsAboveShown.forward() : _rowsAboveShown.reverse();
-    _rowsOpen.animateWith(SpringSimulation(
-      _rowsSpring,
-      _rowsOpen.value,
-      onRows ? 1 : 0,
-      _rowsOpen.velocity,
-    ));
-  }
+  /// Up from the first row: "Se aude acum" while a station is chosen,
+  /// else Settings.
+  void _focusHeader() =>
+      (_player.station != null ? _nowPlayingButton : _settingsButton)
+          .requestFocus();
 
   void _focusRow(int row, {double? fromX}) {
     final shelf = _shelves[row];
     final index =
         _rowsFocus.remembered[shelf.id] ?? _nearestCard(shelf, fromX) ?? 0;
     final clamped = index.clamp(0, shelf.stations.length - 1);
-    _scrollPage(_rowOffset(row));
+    _scrollList(_rowOffset(row));
     _scrollRowTo(shelf.id, clamped);
     _rowsFocus.card(shelf.id, shelf.stations[clamped].id as int).requestFocus();
   }
@@ -626,29 +544,14 @@ class TvMainScreenState extends State<TvMainScreen>
     return best;
   }
 
-  /// The page's scroll that shows [row], open ([_RowsMotion]), as Apple
-  /// TV's: every focused row's cards stand where the first row's do once
-  /// the page scrolled up [TvLook.restingRowsDrop] from its top. The player
-  /// and the corner stay behind, fading as the rows scroll over them
-  /// ([_playerFading]).
+  /// The list's scroll that shows [row], as Apple TV's: every focused
+  /// row's cards stand where the first row's do at the top of the list
+  /// (closer to the end, the list stops at its end).
   double _rowOffset(int row) =>
-      _openCardsTop(row) -
-      _focusedCardsTop +
-      (row == _shelves.length - 1 ? _roomUnderLastRow : 0);
-
-  /// The last grid line stands higher, with room under it, so the page
-  /// shows it ends (Apple TV's 80 points, halved).
-  static const _roomUnderLastRow = 40.0;
-
-  /// Where a focused row's cards stand on the screen: a little higher than
-  /// Apple TV's, so the enlarged card's second caption line stays whole.
-  double get _focusedCardsTop =>
-      _playerHeight(context) +
-      _cardsInset(_shelves.first) -
-      TvLook.restingRowsDrop -
-      _captionRoom;
-
-  static const _captionRoom = 8.0;
+      _rowTop(row) +
+      _cardsInset(_shelves[row]) -
+      _listTop -
+      _cardsInset(_shelves.first);
 
   /// From a row's top to its cards': its title, then the room the card in
   /// focus grows into.
@@ -656,24 +559,13 @@ class TvMainScreenState extends State<TvMainScreen>
       (shelf.showsTitle ? TvLook.rowTitleHeight + TvLook.rowTitleGap : 0) +
       TvLook.rowFocusRoom;
 
-  /// Where [row]'s cards stand on the page once the rows are open: they
-  /// grow from the first row's top, so each lower row moves down with the
-  /// growth above it.
-  double _openCardsTop(int row) {
-    final first = _playerHeight(context);
-    final cardsTop = _rowTop(row) + _cardsInset(_shelves[row]);
-    return first + (cardsTop - first) * TvLook.openRowsScale;
-  }
-
-  void _scrollPage(double offset, {bool toRest = false}) {
-    if (!_page.hasClients) return;
-    final target = offset.clamp(0.0, _page.position.maxScrollExtent);
-    if ((target - _page.offset).abs() < 1) return;
-    // Back to where the page rests slowly enough that the player fades in
-    // behind as it comes, as Apple TV's.
-    _page.animateTo(target,
-        duration: Duration(milliseconds: toRest ? 600 : 350),
-        curve: toRest ? Curves.easeInOut : Curves.easeOutCubic);
+  void _scrollList(double offset) {
+    if (!_list.hasClients) return;
+    final target = offset.clamp(0.0, _list.position.maxScrollExtent);
+    if ((target - _list.offset).abs() < 1) return;
+    _list.animateTo(target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic);
   }
 
   void _scrollRowTo(String rowId, int index) {
@@ -696,17 +588,13 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   void _cardFocused(int row, int index) {
-    // Down again before a tune-in settled: the rows come back at once.
-    _endSettling();
-    // Over the resting row: the player stays out of sight (it is already,
-    // the focus came up through the resting row).
-    if (row < _restRow) _coverAbove.value = 1;
+    _opening = false;
     final shelf = _shelves[row];
     _rowsFocus.remembered[shelf.id] = index;
     _focusedRowId = shelf.id;
-    _scrollPage(_rowOffset(row));
+    if (_pastFirstRow != row > 0) setState(() => _pastFirstRow = row > 0);
+    _scrollList(_rowOffset(row));
     _scrollRowTo(shelf.id, index);
-    _setOnRows(true);
   }
 
   KeyEventResult _cardArrow(int row, int index, TraversalDirection to) {
@@ -728,10 +616,27 @@ class TvMainScreenState extends State<TvMainScreen>
         }
       case TraversalDirection.up:
         if (_move != null) break;
-        row > 0 ? _focusRow(row - 1, fromX: x) : _focusPlayFromRows();
+        row > 0 ? _focusRow(row - 1, fromX: x) : _focusHeader();
       case TraversalDirection.down:
         if (_move != null) break;
         if (row + 1 < _shelves.length) _focusRow(row + 1, fromX: x);
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// The list's buttons: Left and Right between them, Down to the first
+  /// row.
+  KeyEventResult _headerArrow(FocusNode node, TraversalDirection to) {
+    final hasStation = _player.station != null;
+    switch (to) {
+      case TraversalDirection.left when node == _settingsButton && hasStation:
+        _nowPlayingButton.requestFocus();
+      case TraversalDirection.right when node == _nowPlayingButton:
+        _settingsButton.requestFocus();
+      case TraversalDirection.down when _shelves.isNotEmpty:
+        _focusRow(0);
+      default:
+        break;
     }
     return KeyEventResult.handled;
   }
@@ -755,12 +660,6 @@ class TvMainScreenState extends State<TvMainScreen>
     final corner = _playerFocus.corner;
     final hasStation = _player.station != null;
     final first = hasStation ? TvPlayerFocus.list : TvPlayerFocus.settings;
-    // Down: the row resting under the player, the first unless a station
-    // was played from another.
-    void rows() {
-      if (_shelves.isNotEmpty) _focusRow(_restRow);
-    }
-
     switch (spot) {
       case TvSpot.control:
         final shown = _shownControls;
@@ -780,8 +679,6 @@ class TvMainScreenState extends State<TvMainScreen>
             _playerFocus.scrubber.requestFocus();
           case TraversalDirection.up when _player.isPlaylist:
             _playerFocus.playlistLine.requestFocus();
-          case TraversalDirection.down:
-            rows();
           default:
             break;
         }
@@ -810,10 +707,8 @@ class TvMainScreenState extends State<TvMainScreen>
           case TraversalDirection.right when index < TvPlayerFocus.settings:
             corner[index + 1].requestFocus();
           // Down: back to play, whichever button had the focus before.
-          case TraversalDirection.down:
-            hasStation
-                ? _playerFocus.controls[TvPlayerFocus.play].requestFocus()
-                : rows();
+          case TraversalDirection.down when hasStation:
+            _playerFocus.controls[TvPlayerFocus.play].requestFocus();
           default:
             break;
         }
@@ -868,11 +763,11 @@ class TvMainScreenState extends State<TvMainScreen>
     return 'Somn · până la $time';
   }
 
-  /// Back, as on Apple TV: on the resting screen (or a video alone) it
-  /// leaves the app; it ends a move; while something plays it rests the
-  /// screen at once, the focus kept for the next press; with nothing
-  /// playing it brings the rows back to the player. False when Back
-  /// leaves the app.
+  /// Back, as on Apple TV: it ends a move; on the station page it goes to
+  /// the list; on the list, from a row under the first one, to the top,
+  /// and at the top it leaves the app (the station keeps playing). On the
+  /// resting screen the press woke it on the station page
+  /// ([_wokeWithBack]). False when Back leaves the app.
   bool handleBack() {
     if (_rest != TvRest.none) return false;
     if (TvActivity.instance.justWoke) return true;
@@ -880,12 +775,12 @@ class TvMainScreenState extends State<TvMainScreen>
       _giveUpMove();
       return true;
     }
-    if (_player.showsPause) {
-      _restNow.value++;
+    if (_onPage) {
+      _closePage();
       return true;
     }
-    if (_onRows) {
-      _focusPlay();
+    if (_pastFirstRow && _shelves.isNotEmpty) {
+      _focusRow(0);
       return true;
     }
     return false;
@@ -902,7 +797,7 @@ class TvMainScreenState extends State<TvMainScreen>
       // Playing, starting or just pressed: what the listener wants.
       isPlaying: _player.showsPause,
       isVideo: _player.isVideoMode,
-      onRows: _onRows,
+      onRows: !_onPage,
       nowPlaying: station == null
           ? null
           : TvRestingNowPlaying(
@@ -919,14 +814,19 @@ class TvMainScreenState extends State<TvMainScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        _Backdrop(model: _player, rowsOpen: _onRows),
-        _PlayerShade(isShown: !chromeHidden),
+        _Backdrop(
+          model: _player,
+          showsVideo: _onPage || chromeHidden,
+          onList: !_onPage,
+        ),
+        _PlayerShade(isShown: _onPage && !chromeHidden),
         TvIdleLayer(
           inputs: _idleInputs,
           restNow: _restNow,
           playback: _player,
           onRestChanged: (rest) => setState(() => _rest = rest),
-          onFocusGone: _focusPlay,
+          onFocusGone: _focusSomewhere,
+          onWokeWithBack: _wokeWithBack,
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
             // away (a move, not a fade over the video).
@@ -941,12 +841,23 @@ class TvMainScreenState extends State<TvMainScreen>
                 : Stack(
                     fit: StackFit.expand,
                     children: [
-                      _fixedPlayer(context),
-                      // The rows fade as an image: they fill the screen.
-                      SnapshotFadeTransition(
-                        opacity: _rowsShown,
-                        allowSnapshotting: true,
-                        child: _pageView(context),
+                      // Under the page, out of the focus's reach: it keeps
+                      // its scroll and its rows' focus memory. It fades as
+                      // an image: it fills the screen.
+                      ExcludeFocus(
+                        excluding: _onPage,
+                        child: SnapshotFadeTransition(
+                          opacity: ReverseAnimation(_pageShown),
+                          allowSnapshotting: true,
+                          child: _listView(context),
+                        ),
+                      ),
+                      ExcludeFocus(
+                        excluding: !_onPage,
+                        child: IgnorePointer(
+                          ignoring: !_onPage,
+                          child: _stationPage(),
+                        ),
                       ),
                     ],
                   ),
@@ -956,130 +867,106 @@ class TvMainScreenState extends State<TvMainScreen>
     );
   }
 
-  Widget _pageView(BuildContext context) {
-    return CustomScrollView(
-      controller: _page,
-      physics: const NeverScrollableScrollPhysics(),
-      // The rows near the screen stay built, so the focus can go to the
-      // row under or over.
-      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-      slivers: [
-        // The player's room: the player stays behind, the rows scroll up
-        // over it.
-        SliverToBoxAdapter(child: SizedBox(height: _playerHeight(context))),
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, row) => _row(row),
-            childCount: _shelves.length,
-            findChildIndexCallback: (key) {
-              final id = (key as ValueKey<String>).value;
-              final i = _shelves.indexWhere((s) => s.id == id);
-              return i < 0 ? null : i;
-            },
-          ),
-        ),
-        SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.sizeOf(context).height / 2)),
-      ],
-    );
-  }
-
-  /// The player fades as the page scrolls away from where it rests, and
-  /// stays out of sight under the rows over a lower resting row
-  /// ([_coverAbove]). Whole while a tune-in settles ([_settleOnPlayer]).
-  void _followPage() {
-    if (_settling || !_page.hasClients) return;
-    final scrolled = (_page.offset - _restTop).abs() / TvLook.restingRowsDrop;
-    final cover = _coverAbove.value;
-    _playerFading.value = scrolled > cover ? scrolled : cover;
-  }
-
-  /// The player, fixed at the top behind the page.
-  Widget _fixedPlayer(BuildContext context) {
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      height: _playerHeight(context),
-      child: ListenableBuilder(
-        listenable: TvNightModes.instance,
-        builder: (context, _) => _playerPane(),
-      ),
-    );
-  }
-
-  Widget _playerPane() {
-    final youtube = _player.youtubeItem;
+  Widget _listView(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
       children: [
-        TvPlayerPane(
-          model: _player,
-          focus: _playerFocus,
-          sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
-          showsBody: youtube == null,
-          fading: _playerFading,
-          actions: TvPlayerActions(
-            onArrow: _playerArrow,
-            onList: () => showTvPlayerList(context, _player),
-            onLyrics: () => showTvLyrics(context, _player),
-            onShare: () {
-              final station = _player.station;
-              if (station != null) showTvShareSheet(context, station);
-            },
-            onRestNow: () => _restNow.value++,
-            onSettings: _openSettingsMenu,
-          ),
+        CustomScrollView(
+          controller: _list,
+          physics: const NeverScrollableScrollPhysics(),
+          // The rows near the screen stay built, so the focus can go to
+          // the row under or over.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          slivers: [
+            // The brand's and the list's buttons' room.
+            const SliverToBoxAdapter(child: SizedBox(height: _listTop)),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, row) => _row(row),
+                childCount: _shelves.length,
+                findChildIndexCallback: (key) {
+                  final id = (key as ValueKey<String>).value;
+                  final i = _shelves.indexWhere((s) => s.id == id);
+                  return i < 0 ? null : i;
+                },
+              ),
+            ),
+            const SliverToBoxAdapter(
+                child: SizedBox(height: _roomUnderLastRow)),
+          ],
         ),
-        if (youtube != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(TvPlayerPane.leading,
-                TvPlayerPane.contentTop, TvLook.margin, 0),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: FadeTransition(
-                opacity: ReverseAnimation(_playerFading),
-                child: TvYoutubeUpNextCard(
-                  // A fresh card per item, so focus starts on its skip
-                  // button.
-                  key: ValueKey(youtube.id),
-                  item: youtube,
-                  countdown: widget.youtubeCountdown,
-                  onSkip: () => GetIt.instance<PlaylistController>()
-                      .notifyYoutubeItemEnded(itemId: youtube.id),
+        _TopFade(isShown: _pastFirstRow),
+        _ListHeader(
+          isShown: !_pastFirstRow,
+          hasStation: _player.station != null,
+          sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
+          nowPlaying: _nowPlayingButton,
+          settings: _settingsButton,
+          onNowPlaying: _openPage,
+          onSettings: _openSettingsMenu,
+          onArrow: _headerArrow,
+        ),
+      ],
+    );
+  }
+
+  Widget _stationPage() {
+    final youtube = _player.youtubeItem;
+    return ListenableBuilder(
+      listenable: TvNightModes.instance,
+      builder: (context, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          TvPlayerPane(
+            model: _player,
+            focus: _playerFocus,
+            sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
+            showsBody: youtube == null,
+            shown: _pageShown,
+            actions: TvPlayerActions(
+              onArrow: _playerArrow,
+              onList: () => showTvPlayerList(context, _player),
+              onLyrics: () => showTvLyrics(context, _player),
+              onShare: () {
+                final station = _player.station;
+                if (station != null) showTvShareSheet(context, station);
+              },
+              onRestNow: () => _restNow.value++,
+              onSettings: _openSettingsMenu,
+            ),
+          ),
+          if (youtube != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(TvPlayerPane.leading,
+                  TvPlayerPane.contentTop, TvLook.margin, 0),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: FadeTransition(
+                  opacity: _pageShown,
+                  child: TvYoutubeUpNextCard(
+                    // A fresh card per item, so focus starts on its skip
+                    // button.
+                    key: ValueKey(youtube.id),
+                    item: youtube,
+                    countdown: widget.youtubeCountdown,
+                    onSkip: () => GetIt.instance<PlaylistController>()
+                        .notifyYoutubeItemEnded(itemId: youtube.id),
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _row(int row) {
     final shelf = _shelves[row];
-    final content = _rowContent(row, shelf);
-    return _RowsMotion(
-      key: ValueKey(shelf.id),
-      open: _rowsOpen,
-      top: _rowTop(row) - _playerHeight(context),
-      // Over the resting row: out of sight under the player. Every row in
-      // the same wrapper, so a row moving over or under keeps its cards
-      // (and their focus).
-      child: SnapshotFadeTransition(
-        opacity: row < _restRow ? _rowsAboveShown : kAlwaysCompleteAnimation,
-        allowSnapshotting: true,
-        child: content,
-      ),
-    );
-  }
-
-  Widget _rowContent(int row, TvShelf shelf) {
     return SizedBox(
+      key: ValueKey(shelf.id),
       height: _rowHeight(shelf),
       child: _ShelfRow(
         shelf: shelf,
-        revealsTitleWith: row == _restRow ? _playerFading : null,
-        isQuiet: !_onRows,
         scroll: _rowsFocus.row(shelf.id),
         tile: (index) {
           final station = shelf.stations[index];
@@ -1098,7 +985,6 @@ class TvMainScreenState extends State<TvMainScreen>
             onLongPress: () => _hold(station, shelf),
             onArrow: (to) => _cardArrow(row, index, to),
             onFocused: () => _cardFocused(row, index),
-            isQuiet: !_onRows,
           );
         },
       ),
@@ -1106,65 +992,157 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 }
 
-/// A row of the page, grown with the others as Apple TV's rows grow: the
-/// focus coming down to them makes them a little larger
-/// ([TvLook.openRowsScale], all the rows together, from their top left),
-/// while the page scrolls them up into view ([TvMainScreenState
-/// ._rowOffset]). A transform, so nothing is laid out again.
-class _RowsMotion extends StatelessWidget {
-  const _RowsMotion({
-    super.key,
-    required this.open,
-    required this.top,
-    required this.child,
+/// The list's buttons, in the top right corner on the brand's line, as
+/// Apple TV's `HomeListHeader`: "Se aude acum", which opens the page of
+/// what plays (only with a station), and Settings. Up from the first row
+/// reaches them; once a row under the first holds the focus they fade
+/// out with the brand, out of the focus's reach. Small areas, faded on
+/// their own.
+class _ListHeader extends StatelessWidget {
+  const _ListHeader({
+    required this.isShown,
+    required this.hasStation,
+    required this.sleepTimerRuns,
+    required this.nowPlaying,
+    required this.settings,
+    required this.onNowPlaying,
+    required this.onSettings,
+    required this.onArrow,
   });
 
-  /// 0 at rest, 1 open ([TvMainScreenState._rowsOpen]).
-  final Animation<double> open;
+  final bool isShown;
+  final bool hasStation;
+  final bool sleepTimerRuns;
+  final FocusNode nowPlaying;
+  final FocusNode settings;
+  final VoidCallback onNowPlaying;
+  final VoidCallback onSettings;
+  final KeyEventResult Function(FocusNode node, TraversalDirection to) onArrow;
 
-  /// This row's top under the first row's: the rows grow as one, so a
-  /// row lower down moves down with the growth above it.
-  final double top;
-  final Widget child;
+  static const _change = Duration(milliseconds: 200);
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: open,
-      child: child,
-      builder: (context, child) {
-        final t = open.value;
-        final scale = 1 + (TvLook.openRowsScale - 1) * t;
-        final dy = top * (scale - 1);
-        return Transform(
-          alignment: Alignment.topLeft,
-          transform: Matrix4.translationValues(0, dy, 0)
-            ..scaleByDouble(scale, scale, 1, 1),
-          child: child,
-        );
-      },
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: isShown ? 1 : 0),
+            duration: _change,
+            builder: (context, a, _) => Stack(
+              children: [TvBrandInCorner(opacity: AlwaysStoppedAnimation(a))],
+            ),
+          ),
+        ),
+        Positioned(
+          top: TvLook.topBarTop,
+          right: TvLook.margin,
+          child: ExcludeFocus(
+            excluding: !isShown,
+            child: AnimatedOpacity(
+              opacity: isShown ? 1 : 0,
+              duration: _change,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TvLook.buttonGap,
+                children: [
+                  if (hasStation)
+                    TvCornerButton(
+                      key: const ValueKey('now-playing'),
+                      focusNode: nowPlaying,
+                      icon: Icons.graphic_eq_rounded,
+                      name: 'Se aude acum',
+                      onPressed: onNowPlaying,
+                      onArrow: (to) => onArrow(nowPlaying, to),
+                    ),
+                  // Pink while the sleep timer runs: its menu holds it.
+                  TvCornerButton(
+                    key: const ValueKey('settings'),
+                    focusNode: settings,
+                    icon: sleepTimerRuns
+                        ? Icons.settings_rounded
+                        : Icons.settings_outlined,
+                    name: 'Setări',
+                    tint: sleepTimerRuns ? TvColors.primary : null,
+                    onPressed: onSettings,
+                    onArrow: (to) => onArrow(settings, to),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// Behind everything: the video, or the landscape picture darkened (the
-/// station's colours until a picture arrives), and a shade that deepens
-/// under the rows.
+/// Along the screen's upper edge once the list has scrolled: the row that
+/// leaves the screen there fades out instead of being cut through its
+/// captions. Painted colours, never a layer.
+class _TopFade extends StatelessWidget {
+  const _TopFade({required this.isShown});
+
+  final bool isShown;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 48,
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: isShown ? 1 : 0),
+          duration: const Duration(milliseconds: 200),
+          builder: (context, a, _) => a == 0
+              ? const SizedBox.shrink()
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.85 * a),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Behind everything: the video (under its page, or resting alone), else
+/// the landscape picture darkened (the station's colours until a picture
+/// arrives), and a shade that deepens under the list.
 class _Backdrop extends StatelessWidget {
-  const _Backdrop({required this.model, required this.rowsOpen});
+  const _Backdrop({
+    required this.model,
+    required this.showsVideo,
+    required this.onList,
+  });
 
   final TvPlayerModel model;
-  final bool rowsOpen;
+
+  /// Only behind the station page or alone: the list stands on the
+  /// picture, as Apple TV's.
+  final bool showsVideo;
+  final bool onList;
 
   @override
   Widget build(BuildContext context) {
     final station = model.station;
     final gallery = TvBackgroundGallery.instance;
+    final video = model.isVideoMode && showsVideo;
     return Stack(
       fit: StackFit.expand,
       children: [
         const ColoredBox(color: TvColors.background),
-        if (model.isVideoMode)
+        if (video)
           TvVideoSurface(
               videoService: GetIt.instance<AppAudioHandler>().videoService)
         else
@@ -1184,9 +1162,9 @@ class _Backdrop extends StatelessWidget {
               );
             },
           ),
-        // Painted colours: the shade under the rows deepens as they open.
+        // Painted colours: the shade under the list.
         TweenAnimationBuilder<double>(
-          tween: Tween(end: rowsOpen ? 0.85 : 0.55),
+          tween: Tween(end: onList ? 0.85 : 0.55),
           duration: const Duration(milliseconds: 350),
           builder: (context, a, _) => DecoratedBox(
             decoration: BoxDecoration(
@@ -1195,9 +1173,9 @@ class _Backdrop extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 stops: const [0, 0.55, 1],
                 colors: [
-                  Colors.black.withValues(alpha: model.isVideoMode ? 0.45 : 0),
-                  Colors.black.withValues(alpha: rowsOpen ? a * 0.8 : 0),
-                  Colors.black.withValues(alpha: a),
+                  Colors.black.withValues(alpha: video ? 0.45 : 0),
+                  Colors.black.withValues(alpha: onList ? a * 0.8 : 0),
+                  Colors.black.withValues(alpha: video ? a : 0),
                 ],
               ),
             ),
@@ -1208,10 +1186,10 @@ class _Backdrop extends StatelessWidget {
   }
 }
 
-/// Darker behind the player and the corner, whatever shows behind them, as
-/// Apple TV's `PlayerShade`: a bright picture or video left the song and
-/// the buttons hard to read. Painted colours; it goes with the chrome when
-/// a video rests.
+/// Darker behind the station page and its corner, whatever shows behind
+/// them, as Apple TV's `PlayerShade`: a bright picture or video left the
+/// song and the buttons hard to read. Painted colours; it goes with the
+/// page, and with the chrome when a video rests.
 class _PlayerShade extends StatelessWidget {
   const _PlayerShade({required this.isShown});
 
@@ -1265,23 +1243,11 @@ class _PlayerShade extends StatelessWidget {
 class _ShelfRow extends StatelessWidget {
   const _ShelfRow({
     required this.shelf,
-    this.revealsTitleWith,
-    required this.isQuiet,
     required this.scroll,
     required this.tile,
   });
 
   final TvShelf shelf;
-
-  /// How far the page scrolled to the first row, which brings its title
-  /// in: out of sight while the rows rest under the player. Null: always
-  /// shown.
-  final Animation<double>? revealsTitleWith;
-
-  /// While the player holds the focus the rows keep out of the eye, as
-  /// Apple TV's at 60 %: the title fades (a small area), the cards dim
-  /// themselves ([TvStationTile.isQuiet]).
-  final bool isQuiet;
   final ScrollController scroll;
   final Widget Function(int index) tile;
 
@@ -1301,23 +1267,13 @@ class _ShelfRow extends StatelessWidget {
                 left: TvLook.margin, bottom: TvLook.rowTitleGap),
             child: SizedBox(
               height: TvLook.rowTitleHeight,
-              child: _RevealsWithPage(
-                shown: revealsTitleWith,
-                child: AnimatedOpacity(
-                  opacity: isQuiet ? TvLook.quietRows : 1,
-                  duration: _quietChange,
-                  curve: Curves.easeInOut,
-                  child: _ShelfTitle(shelf: shelf),
-                ),
-              ),
+              child: _ShelfTitle(shelf: shelf),
             ),
           ),
         SizedBox(height: cardsHeight, child: _cards()),
       ],
     );
   }
-
-  static const _quietChange = Duration(milliseconds: 350);
 
   Widget _cards() {
     return ListView.builder(
@@ -1342,32 +1298,6 @@ class _ShelfRow extends StatelessWidget {
         final i = shelf.stations.indexWhere((s) => s.id == id);
         return i < 0 ? null : i;
       },
-    );
-  }
-}
-
-/// Comes in as the page scrolls to the first row, faded and 8 dp lower
-/// until then (Apple TV's 16 points, halved). A title: a small layer.
-class _RevealsWithPage extends StatelessWidget {
-  const _RevealsWithPage({required this.shown, required this.child});
-
-  /// Null: always shown.
-  final Animation<double>? shown;
-  final Widget child;
-
-  static const _rise = 8.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = this.shown;
-    if (shown == null) return child;
-    return AnimatedBuilder(
-      animation: shown,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(0, _rise * (1 - shown.value)),
-        child: child,
-      ),
-      child: FadeTransition(opacity: shown, child: child),
     );
   }
 }
