@@ -51,7 +51,7 @@ import 'tv_station_tile.dart';
 ///
 /// A video or a TV plays full screen behind its page. After a while
 /// without a press everything rests into the picture and the clock
-/// ([TvIdleLayer]); Back there wakes it on the station page.
+/// ([TvIdleLayer]); a press there wakes it on the station page.
 ///
 /// The rows (by category, a memory per row, the card menu, moving a
 /// favorite) are Apple TV's `HomeShelves` and `StationShelfRow`.
@@ -232,7 +232,6 @@ class TvMainScreenState extends State<TvMainScreen>
     TvActivity.instance.removeListener(_onActivity);
     widget.linkPlayed.removeListener(_restOncePlaying);
     _linkRest?.cancel();
-    _tuneInRest?.cancel();
     _player.removeListener(_onPlayer);
     _player.dispose();
     _playerFocus.dispose();
@@ -323,9 +322,9 @@ class TvMainScreenState extends State<TvMainScreen>
         if (!isCurrent) tuneIn();
     }
     // Its page, play in focus; and a while later, with no press, the
-    // screen rests too.
+    // screen rests too ([TvIdleInputs.afterTuneIn]).
     _openPage(station: station);
-    _restAfterTuneIn();
+    _afterTuneIn = true;
   }
 
   // MARK: - The station page
@@ -393,34 +392,25 @@ class TvMainScreenState extends State<TvMainScreen>
     _restNow.value++;
   }
 
-  /// After a tune-in from a card, how long without a press before the
-  /// screen rests, as on Apple TV.
-  static const _tuneInRestDelay = Duration(seconds: 8);
-  Timer? _tuneInRest;
+  /// A card tuned a station in, and nothing was pressed since: the screen
+  /// rests sooner, as on Apple TV.
+  bool _afterTuneIn = false;
 
-  void _restAfterTuneIn() {
-    _tuneInRest?.cancel();
-    _tuneInRest = Timer(_tuneInRestDelay, () {
-      if (!mounted || _rest != TvRest.none) return;
-      // Not over a sheet or a menu opened since.
-      if (ModalRoute.of(context)?.isCurrent != true) return;
-      _restNow.value++;
-    });
-  }
-
-  /// Any press keeps the screen awake after a tune-in; a key ends the
-  /// opening's wait for the first card ([_opening]).
+  /// A key ends the rest after a tune-in, and the opening's wait for the
+  /// first card ([_opening]); a move of the focus alone does not.
   void _onActivity() {
-    _tuneInRest?.cancel();
-    if (TvActivity.instance.lastKey != null) _opening = false;
+    if (TvActivity.instance.lastKey == null) return;
+    _afterTuneIn = false;
+    _opening = false;
   }
 
-  /// Back woke the resting screen: its station page, play in focus, from
-  /// where a second Back goes to the list, as the user asked ("when in
-  /// screen saver and pressing back, go to the station page again, and
-  /// another back will go to the list"). False with no station: the focus
-  /// goes back where it was.
-  bool _wokeWithBack() {
+  /// The resting screen woke: its station page, play in focus, whatever
+  /// woke it (the user: "when coming back from the screen saver or from
+  /// the video, focus on the play button all the time"), from where Back
+  /// goes to the list ("when in screen saver and pressing back, go to the
+  /// station page again, and another back will go to the list"). False
+  /// with no station: the focus goes back where it was, on the list.
+  bool _woke() {
     if (_player.station == null) return false;
     _openPage();
     return true;
@@ -673,12 +663,15 @@ class TvMainScreenState extends State<TvMainScreen>
           // "Melodii recente", as on Apple TV.
           case TraversalDirection.right:
             corner[first].requestFocus();
-          // Up: a playlist item's progress bar, else the playlist's line;
-          // never the corner.
+          // Up: a playlist item's progress bar, else the playlist's line,
+          // else the corner (the user: "when i press to top the user can
+          // focus on the top buttons too").
           case TraversalDirection.up when _hasScrubber:
             _playerFocus.scrubber.requestFocus();
           case TraversalDirection.up when _player.isPlaylist:
             _playerFocus.playlistLine.requestFocus();
+          case TraversalDirection.up:
+            corner[first].requestFocus();
           default:
             break;
         }
@@ -693,6 +686,8 @@ class TvMainScreenState extends State<TvMainScreen>
         }
       case TvSpot.playlistLine:
         switch (to) {
+          case TraversalDirection.up:
+            corner[first].requestFocus();
           case TraversalDirection.down when _hasScrubber:
             _playerFocus.scrubber.requestFocus();
           case TraversalDirection.down:
@@ -766,8 +761,8 @@ class TvMainScreenState extends State<TvMainScreen>
   /// Back, as on Apple TV: it ends a move; on the station page it goes to
   /// the list; on the list, from a row under the first one, to the top,
   /// and at the top it leaves the app (the station keeps playing). On the
-  /// resting screen the press woke it on the station page
-  /// ([_wokeWithBack]). False when Back leaves the app.
+  /// resting screen the press woke it on the station page ([_woke]).
+  /// False when Back leaves the app.
   bool handleBack() {
     if (_rest != TvRest.none) return false;
     if (TvActivity.instance.justWoke) return true;
@@ -797,6 +792,7 @@ class TvMainScreenState extends State<TvMainScreen>
       // Playing, starting or just pressed: what the listener wants.
       isPlaying: _player.showsPause,
       isVideo: _player.isVideoMode,
+      afterTuneIn: _afterTuneIn,
       onRows: !_onPage,
       nowPlaying: station == null
           ? null
@@ -826,7 +822,7 @@ class TvMainScreenState extends State<TvMainScreen>
           playback: _player,
           onRestChanged: (rest) => setState(() => _rest = rest),
           onFocusGone: _focusSomewhere,
-          onWokeWithBack: _wokeWithBack,
+          onWoke: _woke,
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
             // away (a move, not a fade over the video).

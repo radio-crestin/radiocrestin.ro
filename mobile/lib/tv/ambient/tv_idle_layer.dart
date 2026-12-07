@@ -19,6 +19,7 @@ class TvIdleInputs {
     required this.onPlayer,
     required this.isPlaying,
     required this.isVideo,
+    this.afterTuneIn = false,
     required this.onRows,
     required this.nowPlaying,
   });
@@ -30,6 +31,10 @@ class TvIdleInputs {
 
   /// A video or a TV plays full screen: resting only hides the chrome.
   final bool isVideo;
+
+  /// A card tuned a station in and nothing was pressed since: the screen
+  /// rests sooner.
+  final bool afterTuneIn;
 
   /// The focus is on the station rows, not the player.
   final bool onRows;
@@ -51,10 +56,9 @@ class TvIdleInputs {
 ///
 /// It fades in slowly (2.4 s) and out softly (1 s). Play/Pause plays or
 /// pauses under it, next, previous and the channel keys change the
-/// station; Back wakes it on the station page, play in focus
-/// ([onWokeWithBack]); any other press only wakes it, the focus back on
-/// the control that had it, and the presses of the next half second do
-/// nothing ([TvActivity.woke]). While it shows, the
+/// station, and Play/Pause and the channel keys wake it after acting; any
+/// press wakes it on the station page, play in focus ([onWoke]), and the
+/// presses of the next half second do nothing ([TvActivity.woke]). While it shows, the
 /// TV's own screensaver is kept away, except after an hour with nothing
 /// playing, when the TV may sleep as usual.
 class TvIdleLayer extends StatefulWidget {
@@ -65,12 +69,21 @@ class TvIdleLayer extends StatefulWidget {
     required this.playback,
     required this.onRestChanged,
     required this.onFocusGone,
-    required this.onWokeWithBack,
+    required this.onWoke,
     required this.child,
   });
 
-  /// With the focus on the player's buttons a station rests this soon.
-  static const onPlayerDelay = Duration(seconds: 10);
+  /// After a tune-in, or with the focus on the station page's buttons, a
+  /// station rests after a minute, not sooner (the user: "display the
+  /// screensaver in 60s and not that fast"); after "Pornește după" when
+  /// that is shorter.
+  static const onPlayerDelay = Duration(seconds: 60);
+
+  /// A video's page rests into the video alone sooner (the user: "after
+  /// 3s hide the controls, and if the user is interacting manually then
+  /// after 5s"): after a tune-in, and after a press on its buttons.
+  static const videoAfterTuneIn = Duration(seconds: 3);
+  static const videoOnPlayer = Duration(seconds: 5);
 
   final TvIdleInputs Function() inputs;
 
@@ -85,9 +98,9 @@ class TvIdleLayer extends StatefulWidget {
   /// after a radio took its place): the page gives the focus elsewhere.
   final VoidCallback onFocusGone;
 
-  /// Back woke the screen: the page shows what plays and gives the focus
-  /// to its play button, true; false leaves the focus where it was.
-  final bool Function() onWokeWithBack;
+  /// A press woke the screen: the page shows what plays and gives the
+  /// focus to its play button, true; false leaves the focus where it was.
+  final bool Function() onWoke;
   final Widget child;
 
   @override
@@ -137,9 +150,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     super.initState();
     _activity.addListener(_onActivity);
     _settings.addListener(_schedule);
-    // The delay depends on where the focus is (the player's buttons rest
-    // sooner), and a press moves the focus after it was noted.
-    FocusManager.instance.addListener(_schedule);
+    // A move of the focus is the listener browsing (the delay also
+    // depends on where the focus is), and a press moves the focus after it
+    // was noted.
+    FocusManager.instance.addListener(_onFocusMoved);
     _night.addListener(_onNight);
     widget.restNow.addListener(_onRestNow);
     widget.playback.addListener(_onPlayback);
@@ -150,7 +164,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void dispose() {
     _activity.removeListener(_onActivity);
     _settings.removeListener(_schedule);
-    FocusManager.instance.removeListener(_schedule);
+    FocusManager.instance.removeListener(_onFocusMoved);
     _night.removeListener(_onNight);
     widget.restNow.removeListener(_onRestNow);
     widget.playback.removeListener(_onPlayback);
@@ -168,22 +182,38 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     setState(() {});
   }
 
+  /// Every move of the focus counts as a press (the user: "while i was
+  /// browsing across buttons, the screen saver was enabled"), except
+  /// while the screen rests: its catcher taking the focus is no press.
+  void _onFocusMoved() {
+    if (_rest != TvRest.none || _catching) {
+      _schedule();
+      return;
+    }
+    _activity.focusMoved();
+  }
+
   void _onActivity() {
-    // Play/Pause, next, previous and the channel keys act under it. The
-    // app coming to the front is no press: a station opened from the TV's
-    // home screen rests into its playing screen and stays there.
+    // Play/Pause, next, previous and the channel keys act under it first
+    // ([_swallow]). The app coming to the front is no press: a station
+    // opened from the TV's home screen rests into its playing screen and
+    // stays there.
     if (_rest != TvRest.none &&
         (_activity.lastKey == null || _activity.lastKeyActsWhileResting)) {
       return;
     }
     final caught = _catching;
     if (caught) _activity.woke();
+    _wakeOnPage(caught: caught);
+  }
+
+  /// Wakes the screen on the station page, play in focus, as Apple TV's
+  /// (with no station, the focus where it was).
+  void _wakeOnPage({required bool caught}) {
     _night.wake();
     if (_rest != TvRest.none) _wake();
-    // Back wakes it on the station page, as Apple TV's; any other press
-    // where the focus was.
     if (caught) {
-      if (_activity.lastKeyWasBack && widget.onWokeWithBack()) {
+      if (widget.onWoke()) {
         _focusBefore = null;
       } else {
         _release();
@@ -313,17 +343,25 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   }
 
   (TvRest, Duration) _restFor(TvIdleInputs inputs) {
+    final delay = _settings.screensaverDelay;
+    Duration atMost(Duration soon) =>
+        delay > Duration.zero && delay > soon ? soon : delay;
     if (inputs.isVideo) {
-      return (TvRest.chromeHidden, _settings.screensaverDelay);
+      final soon = inputs.afterTuneIn
+          ? TvIdleLayer.videoAfterTuneIn
+          : inputs.onPlayer
+              ? TvIdleLayer.videoOnPlayer
+              : null;
+      return (TvRest.chromeHidden, soon == null ? delay : atMost(soon));
     }
     // Nothing plays: never the playing screen, the verse after its time.
     if (!inputs.isPlaying) return (TvRest.verse, _settings.verseDelay);
-    final delay = _settings.screensaverDelay;
-    // The station plays and the player's buttons are all there is to see.
-    final soon = inputs.onPlayer &&
-        delay > Duration.zero &&
-        delay > TvIdleLayer.onPlayerDelay;
-    return (TvRest.picture, soon ? TvIdleLayer.onPlayerDelay : delay);
+    // Just tuned in, or the page's buttons are all there is to see.
+    final soon = inputs.afterTuneIn || inputs.onPlayer;
+    return (
+      TvRest.picture,
+      soon ? atMost(TvIdleLayer.onPlayerDelay) : delay,
+    );
   }
 
   void _restIfDue() {
@@ -386,7 +424,18 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     // with the press that woke the screen ([TvActivity.justWoke]); any
     // other key only wakes the screen.
     if (TvActivity.restingKeys.contains(event.logicalKey)) {
-      return TvMediaKeys.handle(event);
+      final result = TvMediaKeys.handle(event);
+      // The new station's page, or the paused one's, not the resting
+      // screen (the user: "when switching between channels, display the
+      // radio page, not the screensaver.. also when pausing or resuming
+      // playback").
+      if (event is KeyDownEvent &&
+          _wakingMediaKeys.contains(event.logicalKey) &&
+          _catching) {
+        _activity.woke();
+        _wakeOnPage(caught: true);
+      }
+      return result;
     }
     if (_isMediaKey(event.logicalKey)) return KeyEventResult.ignored;
     final isBack = event.logicalKey == LogicalKeyboardKey.goBack ||
@@ -394,6 +443,15 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     if (isBack && _rest != TvRest.none) return KeyEventResult.ignored;
     return KeyEventResult.handled;
   }
+
+  /// The resting keys that also wake the screen once they acted.
+  static final _wakingMediaKeys = {
+    LogicalKeyboardKey.mediaPlayPause,
+    LogicalKeyboardKey.mediaPlay,
+    LogicalKeyboardKey.mediaPause,
+    LogicalKeyboardKey.channelUp,
+    LogicalKeyboardKey.channelDown,
+  };
 
   static bool _isMediaKey(LogicalKeyboardKey key) => {
         LogicalKeyboardKey.mediaPlayPause,

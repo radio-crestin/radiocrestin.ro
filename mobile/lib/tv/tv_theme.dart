@@ -10,6 +10,7 @@ class TvColors {
   static const Color primary = Color(0xFFE91E63);
   static const Color primaryLight = Color(0xFFF8BBD0);
   static const Color primaryDark = Color(0xFF8F0133);
+
   /// The "Pentru tine" row's sparkles, as on the phone and Apple TV.
   static const Color recommended = DesktopTokens.recommended;
 
@@ -137,6 +138,13 @@ abstract final class TvLook {
   static const double playerButtonSide = 40;
   static const double playerSmallSide = 32;
   static const double playerGroupGap = 20;
+
+  /// The station page's buttons, a size smaller than the player's (the
+  /// user: "make the main buttons a bit smaller"): Apple TV's 88, 68 and
+  /// 56 points, halved.
+  static const double pagePlaySide = 44;
+  static const double pageButtonSide = 34;
+  static const double pageSmallSide = 28;
   static const double playerColumnMaxWidth = 450;
 
   /// The home screen's backdrop, charcoal as Apple TV's Home Screen.

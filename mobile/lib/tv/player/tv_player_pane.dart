@@ -114,22 +114,23 @@ class TvPlayerPane extends StatelessWidget {
   /// The page's height: the screen.
   static const height = 540.0;
 
-  /// From the top to the artwork: the room over it and the room under it,
-  /// from the corner buttons' bottom to the screen's lower edge, in the
-  /// golden ratio, the smaller part over it.
-  static final contentTop =
-      (_cornerBottom + _contentRoom / (1 + _goldenRatio)).roundToDouble();
+  /// From the top to the artwork: in the middle of the room between the
+  /// corner buttons' bottom and the screen's lower edge (the user: "the
+  /// thumbnail and all the things should be aligned in the center of the
+  /// available space").
+  static const contentTop = (_cornerBottom + height) / 2 - artworkSide / 2;
   static const _cornerBottom = TvLook.topBarTop + TvLook.cornerButtonSide;
-  static const _contentRoom = height - _cornerBottom - artworkSide;
   static const artworkSide = 220.0;
   static const gap = 36.0;
 
-  /// The artwork a little in from the screen's margin.
-  static const leading = TvLook.margin + 36;
-  static const textLeading = leading + artworkSide + gap;
+  /// The lines: a long title slides within them (Apple TV's 820 points,
+  /// halved).
+  static const linesWidth = 410.0;
 
-  /// The lines run to the screen's right margin.
-  static const linesWidth = 960 - TvLook.margin - textLeading;
+  /// The artwork, the lines and the buttons stand as one group in the
+  /// middle of the screen's width.
+  static const leading = (960 - artworkSide - gap - linesWidth) / 2;
+  static const textLeading = leading + artworkSide + gap;
 
   /// The lines' height: the station's line (16) and its gap (4), the
   /// title (a 28 dp line), its gap (3) and the artist's line (20).
@@ -139,7 +140,7 @@ class TvPlayerPane extends StatelessWidget {
   // height, as Apple TV's: as much room over it as under it, and the
   // golden ratio's smaller part of that between the lines and the buttons.
   static const _goldenRatio = 1.618;
-  static const _groupRoom = artworkSide - linesHeight - TvLook.playerPlaySide;
+  static const _groupRoom = artworkSide - linesHeight - TvLook.pagePlaySide;
 
   /// From the artwork's top to the station's line.
   static final linesInset =
@@ -627,12 +628,13 @@ class _Buttons extends StatelessWidget {
         (to) => actions.onArrow(TvSpot.control, i, to);
     final canRate = !model.isPlaylist && (model.station?.songId ?? -1) > 0;
     return SizedBox(
-      height: TvLook.playerPlaySide,
+      height: TvLook.pagePlaySide,
       child: Row(
         children: [
           TvCircleButton(
             icon: Icons.fast_rewind_rounded,
             label: model.isPlaylist ? 'Anterior' : 'Postul anterior',
+            size: TvLook.pageButtonSide,
             focusNode: focus.controls[TvPlayerFocus.previous],
             onArrow: from(TvPlayerFocus.previous),
             onPressed: TvPlaybackSteps.previous,
@@ -643,7 +645,7 @@ class _Buttons extends StatelessWidget {
                 ? Icons.pause_rounded
                 : Icons.play_arrow_rounded,
             label: model.showsPause ? 'Pauză' : 'Redă',
-            size: TvLook.playerPlaySide,
+            size: TvLook.pagePlaySide,
             isPrimary: true,
             isLoading: model.isConnecting,
             focusNode: focus.controls[TvPlayerFocus.play],
@@ -654,6 +656,7 @@ class _Buttons extends StatelessWidget {
           TvCircleButton(
             icon: Icons.fast_forward_rounded,
             label: model.isPlaylist ? 'Următorul' : 'Postul următor',
+            size: TvLook.pageButtonSide,
             focusNode: focus.controls[TvPlayerFocus.next],
             onArrow: from(TvPlayerFocus.next),
             onPressed: TvPlaybackSteps.next,
@@ -665,7 +668,7 @@ class _Buttons extends StatelessWidget {
                   ? Icons.thumb_up_rounded
                   : Icons.thumb_up_outlined,
               label: 'Apreciază',
-              size: TvLook.playerSmallSide,
+              size: TvLook.pageSmallSide,
               tint: model.like == 1 ? TvColors.primary : null,
               focusNode: focus.controls[TvPlayerFocus.like],
               onArrow: from(TvPlayerFocus.like),
@@ -677,7 +680,7 @@ class _Buttons extends StatelessWidget {
                   ? Icons.thumb_down_rounded
                   : Icons.thumb_down_outlined,
               label: 'Nu îmi place',
-              size: TvLook.playerSmallSide,
+              size: TvLook.pageSmallSide,
               tint: model.like == -1 ? TvColors.primary : null,
               focusNode: focus.controls[TvPlayerFocus.dislike],
               onArrow: from(TvPlayerFocus.dislike),
@@ -726,7 +729,7 @@ class _LyricsButton extends StatelessWidget {
           child: TvCircleButton(
             icon: Icons.lyrics_outlined,
             label: 'Versuri',
-            size: TvLook.playerSmallSide,
+            size: TvLook.pageSmallSide,
             focusNode: focusNode,
             onArrow: onArrow,
             onPressed: onPressed,
