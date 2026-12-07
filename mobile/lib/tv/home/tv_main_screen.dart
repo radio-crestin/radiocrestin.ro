@@ -108,19 +108,23 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   /// Where the page stands while the player holds the focus: 0, or lower
-  /// with a row other than the first resting under the player. Taken once
-  /// the page is back there ([_takeRestTop]), easing in.
+  /// with a row other than the first resting under the player. Set when
+  /// the page is sent there ([_restingOffset]), never sampled after it.
   double _restTop = 0;
-  double _restTopFrom = 0;
-  double _restTopTo = 0;
-  late final AnimationController _restTopShift = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 300))
-    ..addListener(() {
-      final t = Curves.easeIn.transform(_restTopShift.value);
-      _restTop = _restTopFrom + (_restTopTo - _restTopFrom) * t;
-      _followPage();
-    });
-  Timer? _restTopTaken;
+
+  /// A card's tune-in is moving the page itself ([_settleOnPlayer]): the
+  /// player shows whole wherever the page stands, and nothing else moves
+  /// the page meanwhile.
+  bool _settling = false;
+  int _settle = 0;
+
+  /// The rows over a lower resting row stand where the player is, though
+  /// the page scrolled little from where it rests: while one of them holds
+  /// the focus the player is out of sight (1), and it eases back in as the
+  /// focus goes up to the player (0).
+  late final _coverAbove = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 600))
+    ..addListener(_followPage);
 
   /// The rows over the resting one: out of sight while the player holds
   /// the focus. Faded as images: they are as wide as the screen.
@@ -128,9 +132,8 @@ class TvMainScreenState extends State<TvMainScreen>
       vsync: this, duration: const Duration(milliseconds: 350), value: 1);
 
   /// The rows, shown; out for a moment after a station is picked
-  /// ([_rowsStepAside]).
+  /// ([_settleOnPlayer]).
   late final _rowsShown = AnimationController(vsync: this, value: 1);
-  Timer? _rowsBack;
   final _restNow = ValueNotifier<int>(0);
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
@@ -193,7 +196,20 @@ class TvMainScreenState extends State<TvMainScreen>
         _rebuildShelves();
       });
       _keepFocusedRowInView();
+      _keepRestInPlace();
     }));
+  }
+
+  /// Rows that came or went over the resting row move where the page
+  /// rests: it follows at once, unseen, with the player in focus.
+  void _keepRestInPlace() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _onRows || _settling || !_page.hasClients) return;
+      final rest = _restingOffset;
+      if ((rest - _restTop).abs() < 1) return;
+      _restTop = rest;
+      _page.jumpTo(rest);
+    });
   }
 
   /// The row of the card in focus, kept up when rows come or go (the
@@ -259,10 +275,8 @@ class TvMainScreenState extends State<TvMainScreen>
     _rowsFocus.dispose();
     _page.dispose();
     _playerFading.dispose();
-    _restTopShift.dispose();
-    _restTopTaken?.cancel();
     _rowsAboveShown.dispose();
-    _rowsBack?.cancel();
+    _coverAbove.dispose();
     _rowsShown.dispose();
     _restNow.dispose();
     _rowsOpen.dispose();
@@ -345,24 +359,58 @@ class TvMainScreenState extends State<TvMainScreen>
     }
     // Up to play, the rows back to their rest; and a while later, with no
     // press, the screen rests too.
-    _rowsStepAside();
-    _focusPlayButton();
+    unawaited(_settleOnPlayer());
     _restAfterTuneIn();
   }
 
-  /// A station was picked: the rows fade out while the page goes back to
-  /// the player, which fades in behind them, then they come back resting,
-  /// as Apple TV's.
-  void _rowsStepAside() {
-    _rowsShown.animateTo(0,
-        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-    _rowsBack?.cancel();
-    _rowsBack = Timer(const Duration(milliseconds: 700), _rowsComeBack);
+  /// How long the rows take to fade out, and the player to fade in.
+  static const _crossFade = Duration(milliseconds: 350);
+
+  /// A card tuned a station in, as Apple TV's `settleOnPlayer`: play takes
+  /// the focus, the rows fade out as the player fades in whole, the page
+  /// jumps to where it rests while unseen, and the rows fade in resting
+  /// under it.
+  ///
+  /// One step after the other, never timers of their own: when the page
+  /// scrolled back in sight while the rows came back on a timer, a slow
+  /// box showed the rows over the player, both at once.
+  Future<void> _settleOnPlayer() async {
+    final settle = ++_settle;
+    _settling = true;
+    _coverAbove.value = 0;
+    _rowsShown.animateTo(0, duration: _crossFade, curve: Curves.easeInOut);
+    _playerFading.animateTo(0, duration: _crossFade, curve: Curves.easeInOut);
+    _focusPlayButton();
+    await Future<void>.delayed(_crossFade);
+    if (!mounted || settle != _settle) return;
+    final playHasFocus = await _playHasTakenFocus();
+    if (!mounted || settle != _settle) return;
+    if (playHasFocus && _page.hasClients) {
+      _restTop = _restingOffset;
+      _page.jumpTo(_restTop);
+      // The page in its place before the rows show again.
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted || settle != _settle) return;
+    }
+    _endSettling();
   }
 
-  void _rowsComeBack() {
-    _rowsBack?.cancel();
-    if (!mounted || _rowsShown.value == 1) return;
+  /// Play holds the focus, a moment after it was asked to; up to 500 ms.
+  Future<bool> _playHasTakenFocus() async {
+    final play = _playerFocus.controls[TvPlayerFocus.play];
+    for (var i = 0; i < 10 && !play.hasFocus; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return play.hasFocus;
+  }
+
+  /// The rows come back where they rest, and the player follows the page
+  /// again. Also when the focus went down to the rows before the end.
+  void _endSettling() {
+    if (!_settling) return;
+    _settle++;
+    _settling = false;
+    _followPage();
     _rowsShown.animateTo(1,
         duration: const Duration(milliseconds: 400), curve: Curves.easeIn);
   }
@@ -507,10 +555,19 @@ class TvMainScreenState extends State<TvMainScreen>
   /// resting row's top half under the player.
   void _playerFocused({int? control}) {
     if (control != null) _playerFocus.lastControl = control;
-    _scrollPage(_restOffset, toRest: true);
-    _takeRestTop();
     _setOnRows(false);
+    // A tune-in moves the page itself ([_settleOnPlayer]).
+    if (_settling || !_page.hasClients) return;
+    // Where it rests, set first: the player fades in as the page comes.
+    _restTop = _restingOffset;
+    _coverAbove.animateTo(0, curve: Curves.easeInOut);
+    _followPage();
+    _scrollPage(_restTop, toRest: true);
   }
+
+  /// [_restOffset] within the page's reach.
+  double get _restingOffset =>
+      _restOffset.clamp(0.0, _page.position.maxScrollExtent);
 
   /// The page's scroll with [_restRow] resting under the player: its cards
   /// where the first row's stand at rest.
@@ -521,18 +578,6 @@ class TvMainScreenState extends State<TvMainScreen>
         _cardsInset(_shelves[row]) -
         _playerHeight(context) -
         _cardsInset(_shelves.first);
-  }
-
-  /// Once the page is back where it rests (the scroll there takes 0.6 s),
-  /// that is where the player shows whole, as Apple TV's.
-  void _takeRestTop() {
-    _restTopTaken?.cancel();
-    _restTopTaken = Timer(const Duration(milliseconds: 650), () {
-      if (!mounted || !_page.hasClients || _onRows) return;
-      _restTopFrom = _restTop;
-      _restTopTo = _page.offset;
-      if (_restTopFrom != _restTopTo) _restTopShift.forward(from: 0);
-    });
   }
 
   /// The focus came down to the rows, or went back up: the rows spring up
@@ -645,8 +690,11 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   void _cardFocused(int row, int index) {
-    // Down again before the rows came back from a pick.
-    _rowsComeBack();
+    // Down again before a tune-in settled: the rows come back at once.
+    _endSettling();
+    // Over the resting row: the player stays out of sight (it is already,
+    // the focus came up through the resting row).
+    if (row < _restRow) _coverAbove.value = 1;
     final shelf = _shelves[row];
     _rowsFocus.remembered[shelf.id] = index;
     _focusedRowId = shelf.id;
@@ -915,8 +963,15 @@ class TvMainScreenState extends State<TvMainScreen>
     );
   }
 
-  void _followPage() => _playerFading.value =
-      (_page.offset - _restTop) / TvLook.restingRowsDrop;
+  /// The player fades as the page scrolls away from where it rests, and
+  /// stays out of sight under the rows over a lower resting row
+  /// ([_coverAbove]). Whole while a tune-in settles ([_settleOnPlayer]).
+  void _followPage() {
+    if (_settling || !_page.hasClients) return;
+    final scrolled = (_page.offset - _restTop).abs() / TvLook.restingRowsDrop;
+    final cover = _coverAbove.value;
+    _playerFading.value = scrolled > cover ? scrolled : cover;
+  }
 
   /// The player, fixed at the top behind the page.
   Widget _fixedPlayer(BuildContext context) {
