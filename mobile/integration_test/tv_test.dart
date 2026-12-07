@@ -12,6 +12,7 @@ import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
+import 'package:radio_crestin/tv/widgets/tv_marquee_text.dart';
 import 'package:radio_crestin/tv/widgets/tv_sheet.dart';
 import 'package:radio_crestin/tv/widgets/tv_youtube_search_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -549,6 +550,80 @@ void main() {
       await wakeWith(app, LogicalKeyboardKey.arrowRight);
       expect(focusedButton(app), 'Pauză',
           reason: 'Right only woke the screen, the focus still on pause');
+    });
+
+    test(
+        'over a resting video the next channel is named for 5 s; a radio\'s '
+        'resting screen names it all the time, a golden step over the edge',
+        (app) async {
+      Finder flashing(String station) => find.descendant(
+          of: find.byType(TvNowPlayingFlash),
+          matching: find.text(station.toUpperCase()));
+      bool playsVideoOf(FakeStation station) =>
+          app.audio.currentStation.valueOrNull?.slug == station.slug &&
+          app.audio.isVideoMode.value;
+
+      await app.pressCard(Stations.tvOne);
+      await app.waitFor(() => playsVideoOf(Stations.tvOne),
+          reason: 'the TV channel to play as a video');
+      // A while after the tune-in the screen rests, on the video alone.
+      await app.waitFor(
+          () => FocusManager.instance.primaryFocus?.debugLabel == 'idle-wake',
+          reason: 'the screen to rest on the video alone; the focus on '
+              '${FocusManager.instance.primaryFocus}',
+          timeout: const Duration(seconds: 20));
+      expect(rests(), isFalse, reason: 'a video rests into itself alone');
+      expect(flashing(Stations.tvOne.title), findsNothing,
+          reason: 'resting names nothing: only a change does');
+
+      await app.pressRemote(LogicalKeyboardKey.channelUp);
+      await app.waitFor(
+          () => flashing(Stations.tvTwo.title).evaluate().isNotEmpty,
+          reason: 'the next channel to be named over the video');
+      final namedAt = DateTime.now();
+      await app.waitFor(() => playsVideoOf(Stations.tvTwo),
+          reason: 'the next channel to play as a video');
+      await app.waitFor(() => flashing(Stations.tvTwo.title).evaluate().isEmpty,
+          reason: 'the name to fade away after 5 s',
+          timeout: const Duration(seconds: 10));
+      expect(DateTime.now().difference(namedAt),
+          greaterThan(const Duration(seconds: 4)),
+          reason: 'the name stays about 5 s');
+
+      // Back past the first channel to the radio before it.
+      await app.pressRemote(LogicalKeyboardKey.channelDown);
+      await app.waitFor(() => playsVideoOf(Stations.tvOne),
+          reason: 'the channel before to play');
+      await app.pressRemote(LogicalKeyboardKey.channelDown);
+      final radio = Stations.lastFiller;
+      await app.waitFor(
+          () =>
+              rests() &&
+              find
+                  .descendant(
+                      of: find.byType(TvRestingScreen),
+                      matching: find.text(radio.title.toUpperCase()))
+                  .evaluate()
+                  .isNotEmpty,
+          reason: 'a radio after the video to rest into its playing screen, '
+              'its name and song on it',
+          timeout: const Duration(seconds: 15));
+      await app.pumpFor(const Duration(seconds: 6));
+      final line = find.descendant(
+          of: find.byType(TvRestingScreen),
+          matching: find.text(radio.title.toUpperCase()));
+      expect(line, findsOneWidget, reason: 'the radio\'s name stays');
+      final screen = app.tester.getSize(find.byType(TvRestingScreen));
+      final artworkBottom = app.tester
+          .getRect(find.descendant(
+              of: find.byType(TvRestingScreen),
+              matching: find.byType(TvMarqueeText)))
+          .bottom;
+      expect(artworkBottom,
+          lessThanOrEqualTo(screen.height - TvRestingLayout.bottomInset + 1),
+          reason: 'the song stands the golden step over the edge');
+      expect(artworkBottom,
+          greaterThan(screen.height - TvRestingLayout.bottomInset - 60));
     });
 
     test(
