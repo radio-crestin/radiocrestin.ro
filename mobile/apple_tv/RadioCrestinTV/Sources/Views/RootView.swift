@@ -125,7 +125,11 @@ struct RootView: View {
         .task {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
-            ChannelButtonRecognizer.installOnAllWindows { playback.step(by: $0) }
+            ChannelButtonRecognizer.installOnAllWindows { step in
+                playback.step(by: step)
+                // The new station's page, not the resting screen.
+                ActivityMonitor.shared.wake()
+            }
             playback.start(appState: appState, songRatings: songRatings)
             topShelf.follow(appState)
             gallery.rotate(every: ambient.pictureInterval)
@@ -333,13 +337,14 @@ struct RootView: View {
         isNowPlayingPresented = true
     }
 
-    /// The screensaver ends: the screen comes back with the focus where it
-    /// was, on the same button or card (see `HomeView.refocus`). Back wakes
-    /// it on the station page of what plays, from where a second Back goes
-    /// to the list, as the user asked. The press that woke it does nothing
-    /// else, so what plays goes on.
+    /// The screensaver ends on the station page of what plays, from where
+    /// Back goes to the list. The press that woke it does nothing else, so
+    /// what plays goes on.
     private func wakeFromScreensaver() {
-        if ActivityMonitor.shared.wokeWithBack {
+        // On the station page, play in focus, whatever woke it (the user:
+        // "when coming back from the screen saver or from the video, focus
+        // on the play button all the time"); the list with nothing to show.
+        if appState.homeHero(in: appState.homeShelves) != nil {
             playFocus = UUID()
         } else {
             homeRefocus = UUID()
@@ -381,6 +386,8 @@ struct RootView: View {
         switch phase {
         case .background:
             wasInBackground = true
+            // The resting time starts again from leaving the app too.
+            ActivityMonitor.shared.wake()
             gallery.stopRotating()
         case .active where wasInBackground:
             wasInBackground = false
@@ -522,6 +529,7 @@ private struct HomeScreensaver: View {
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
             restsSoonOnPlayer: isPlaying,
+            isVideo: isPlaying && player.isVideoContent,
             condition: { player.wantsToPlay || verses.verse != nil },
             onWake: onWake
         ) {
@@ -530,8 +538,13 @@ private struct HomeScreensaver: View {
                 .nightDimmed(by: nightModes)
         }
         // Its focus catcher holds the focus, out of the home screen's
-        // handler: Play/Pause plays or pauses here, the screen resting on.
-        .onPlayPauseCommand { playback.togglePlayback() }
+        // handler: Play/Pause plays or pauses, and the station's page
+        // comes back to show it (the user: "when pausing or resuming
+        // playback" display the radio page, not the screensaver).
+        .onPlayPauseCommand {
+            playback.togglePlayback()
+            ActivityMonitor.shared.wake()
+        }
     }
 }
 

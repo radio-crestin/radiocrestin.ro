@@ -1355,7 +1355,7 @@ private struct VideoNowPlaying: View {
         .onExitCommand(perform: onBack)
         .onAppear {
             seatPlayFocus()
-            scheduleHide()
+            scheduleHide(after: VideoControls.afterOpening)
         }
         .onChange(of: overlayVisible) { _, visible in
             if visible {
@@ -1446,7 +1446,7 @@ private struct VideoNowPlaying: View {
                         },
                         onPrevStation: onPrevStation,
                         onNextStation: onNextStation,
-                        onFocusMove: scheduleHide,
+                        onFocusMove: { scheduleHide() },
                         onHoldsFocus: { holdsFocus("list", $0) },
                         carriesFocus: $listCarriesFocus,
                         refocus: listRefocus
@@ -1651,10 +1651,13 @@ private struct VideoNowPlaying: View {
         scheduleHide()
     }
 
-    private func scheduleHide() {
+    /// The controls hide 3 s after the video opens, 5 s after the last
+    /// press on them (the user: "for videos, after 3s you will hide the
+    /// controls, and if the user is interacting manually then after 5s").
+    private func scheduleHide(after delay: Duration = VideoControls.afterPress) {
         hideTask?.cancel()
         hideTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             // A long-press menu holds the focus: wait until it closes.
             guard !focusHolders.isEmpty || focus != nil else {
@@ -1792,4 +1795,10 @@ enum PlaylistStep {
             previousStation()
         }
     }
+}
+
+/// How long a video's controls stay without a press.
+enum VideoControls {
+    static let afterOpening: Duration = .seconds(3)
+    static let afterPress: Duration = .seconds(5)
 }

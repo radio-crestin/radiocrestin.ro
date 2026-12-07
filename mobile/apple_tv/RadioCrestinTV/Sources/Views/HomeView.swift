@@ -13,23 +13,24 @@ enum HomeLayout {
     static let heroHeight: CGFloat = 1080
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 70
-    /// From the top of the screen to the station page's artwork: the room
-    /// over it and the room under it, from the corner's buttons to the
-    /// screen's lower edge, in the golden ratio.
+    /// From the top of the screen to the station page's artwork: in the
+    /// middle of the room between the corner's buttons and the screen's
+    /// lower edge.
     static let heroContentTop: CGFloat = {
         let top = topBarTop + cornerButtonSide
-        let room = heroHeight - top - heroArtworkSide
-        return (top + room / (1 + goldenRatio)).rounded()
+        return ((top + heroHeight) / 2 - heroArtworkSide / 2).rounded()
     }()
     /// As large as on the player it replaced.
     static let heroArtworkSide: CGFloat = 440
     static let heroGap: CGFloat = 72
-    /// The artwork a little in from the screen's margin.
-    static let heroLeading: CGFloat = margin + 72
+    /// The artwork, the lines and the buttons stand as one group in the
+    /// middle of the screen's width.
+    static let heroLeading: CGFloat =
+        ((screenWidth - heroArtworkSide - heroGap - heroLinesWidth) / 2).rounded()
     /// From the screen's left edge to the hero's lines and buttons.
     static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
-    /// The player's lines, up to the screen's right margin.
-    static let heroLinesWidth: CGFloat = screenWidth - margin - heroTextLeading
+    /// The player's lines: a long title slides within them.
+    static let heroLinesWidth: CGFloat = 820
     /// From the top of the screen to the hero's buttons.
     static let heroControlsTop: CGFloat =
         heroContentTop + heroLinesInset + HomeHero.linesHeight + heroLinesToControls
@@ -81,12 +82,13 @@ enum HomeLayout {
             + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
     }
 
-    /// The play button, larger than the buttons beside it.
-    static let heroPlaySide: CGFloat = 100
-    /// The same sizes as on Now Playing.
-    static let heroButtonSide: CGFloat = 80
+    /// The play button, larger than the buttons beside it. A little
+    /// smaller than Now Playing's, in the measure of the station page's
+    /// lines (the user: "make the main buttons a bit smaller").
+    static let heroPlaySide: CGFloat = 88
+    static let heroButtonSide: CGFloat = 68
     /// The song's like and dislike, after playback.
-    static let heroSmallSide: CGFloat = 64
+    static let heroSmallSide: CGFloat = 56
     static let heroGroupGap: CGFloat = 40
     /// The buttons in the top right corner.
     static let cornerButtonSide: CGFloat = 64
@@ -418,7 +420,7 @@ struct HomeView: View {
                 // The brand's and the list's buttons' room.
                 Color.clear.frame(height: HomeLayout.listTop)
                 let lines = HomeShelves.lines(of: shelves, perLine: HomeLayout.cardsPerLine)
-                ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                ForEach(lines) { line in
                     let shelf = line.shelf
                     StationShelfRow(
                         shelf: line.shown,
@@ -436,8 +438,10 @@ struct HomeView: View {
                             top.cardTookFocus(in: shelf.id)
                         },
                         onEmptied: { focusFirstCard(under: shelf, in: shelves) },
-                        // Up from the first row: the list's buttons.
-                        onUp: index == 0 ? { headerFocus = UUID() } : nil
+                        // Up from the first row with stations (Favorite
+                        // can be empty): the list's buttons.
+                        onUp: shelf.id == firstShelf && line.isFirst
+                            ? { headerFocus = UUID() } : nil
                     )
                 }
             }

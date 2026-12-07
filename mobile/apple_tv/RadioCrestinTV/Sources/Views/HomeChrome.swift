@@ -6,9 +6,8 @@ import SwiftUI
 /// scrubber, and the corner's buttons (the songs or the playlist, the
 /// favorite, sharing, the playing screen, Settings) on the brand's line.
 ///
-/// The corner is out of the focus's reach until Right past the last
-/// button asks for it: within reach all the time, a swipe up landed on it
-/// instead of the line or the scrubber. Left or down from it comes back.
+/// The corner is reached by Up from the topmost control, or Right past
+/// the last button. Down from it comes back to play.
 ///
 /// It takes focus only while the station page shows (`isActive`); under
 /// it the list keeps its own (see `HomeView`).
@@ -47,9 +46,6 @@ struct HomeChrome: View {
     @State private var showsList = false
 
     @FocusState private var focused: Control?
-    /// The corner is within the focus's reach: Right past the last button
-    /// opened it.
-    @State private var cornerReachable = false
     /// The last of the controls here to hold the focus.
     @State private var lastControl: Control?
 
@@ -134,7 +130,6 @@ struct HomeChrome: View {
 
     /// The screensaver ended over one of the controls here: it takes the
     /// focus back, or play if it is gone (see `HomeControl.restored`).
-    /// The corner stays within reach meanwhile (`cornerReachable`).
     private func refocusLastControl(hero station: Station?) {
         guard !focus.isOnCard, takesFocus else { return }
         focused = HomeControl.restored(
@@ -156,7 +151,10 @@ struct HomeChrome: View {
         // Reached by going right past the last button, not by Up: the
         // corner turns focusable once `toCorner` asks for it (or with no
         // buttons, at once).
-        let reachable = takesFocus && (station == nil || cornerReachable)
+        // Up from the topmost control reaches it (the user asked: "when i
+        // press to top the user can focus on the top buttons too"); Right
+        // past the last button too (`toCorner`).
+        let reachable = takesFocus
         return HStack(alignment: .top, spacing: CircleControl.gap) {
             if let station {
                 let isPlaylist = station.kind == .playlist
@@ -224,12 +222,7 @@ struct HomeChrome: View {
 
     /// Right past the last button: the corner takes the focus.
     private func reachCorner() {
-        cornerReachable = true
-        Task { @MainActor in
-            // Focusable first: the focus engine must see it.
-            try? await Task.sleep(for: .milliseconds(30))
-            focused = .list
-        }
+        focused = .list
     }
 
     // MARK: - The hero's buttons
@@ -403,7 +396,6 @@ struct HomeChrome: View {
         case .some(let control):
             lastControl = control
             PlayerFocus.shared.set(!control.isInCorner)
-            if !control.isInCorner { cornerReachable = false }
             focus.controlsTookFocus()
         case nil:
             break

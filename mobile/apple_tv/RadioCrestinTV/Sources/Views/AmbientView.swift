@@ -277,6 +277,8 @@ struct IdleOverlay<Content: View>: View {
     /// Back on it is the system's, which leaves the app (the home screen's
     /// resting screen), instead of waking the screen.
     var backLeaves = false
+    /// A video plays: it rests into the video sooner (`RestDelay`).
+    var isVideo = false
     /// Shows after `RestDelay.onPlayer` while the main screen's focus is
     /// on the player (`PlayerFocus`).
     var restsSoonOnPlayer = false
@@ -284,6 +286,7 @@ struct IdleOverlay<Content: View>: View {
 
     @ObservedObject private var activity = ActivityMonitor.shared
     @ObservedObject private var playerFocus = PlayerFocus.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isShowing: Bool
     /// Woken: it goes once the waking press is up and the focus is back.
     @State private var isWaking = false
@@ -303,6 +306,7 @@ struct IdleOverlay<Content: View>: View {
         restSoonRequest: Int = 0,
         backLeaves: Bool = false,
         restsSoonOnPlayer: Bool = false,
+        isVideo: Bool = false,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
@@ -316,6 +320,7 @@ struct IdleOverlay<Content: View>: View {
         self.restSoonRequest = restSoonRequest
         self.backLeaves = backLeaves
         self.restsSoonOnPlayer = restsSoonOnPlayer
+        self.isVideo = isVideo
         _isShowing = State(initialValue: startsShowing)
     }
 
@@ -327,7 +332,8 @@ struct IdleOverlay<Content: View>: View {
 
     private var currentDelay: TimeInterval {
         RestDelay.current(delay: delay, afterTuneIn: restsSoon,
-                          onPlayer: restsSoonOnPlayer && playerFocus.isOnPlayer)
+                          onPlayer: restsSoonOnPlayer && playerFocus.isOnPlayer,
+                          isVideo: isVideo)
     }
 
     var body: some View {
@@ -363,6 +369,15 @@ struct IdleOverlay<Content: View>: View {
         }
         .onChange(of: restSoonRequest) { _, _ in
             restsSoon = true
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Out of the app, the resting screen and the verse go at once:
+            // back in, the app shows itself, and the wait starts again
+            // from that moment (`RootView.handleScenePhase` notes it). The
+            // user: "all the time the app is opened, even from the
+            // background, hide the daily Bible verse … when getting out of
+            // the app reset it too".
+            if phase == .background { hideAtOnce() }
         }
         .onAppear(perform: fadeOutIfShown)
         .onDisappear(perform: hide)
@@ -439,6 +454,13 @@ struct IdleOverlay<Content: View>: View {
     /// Long enough for a focus request to go down to its card.
     private static var refocusTime: Duration { .milliseconds(150) }
 
+    /// Gone without its fade, while nobody looks.
+    private func hideAtOnce() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { hide() }
+    }
+
     private func hide() {
         if isShowing {
             activity.swallowsNextInput = false
@@ -453,21 +475,31 @@ struct IdleOverlay<Content: View>: View {
 
 /// How long the remote rests before the resting screen shows.
 enum RestDelay {
-    /// After a station is tuned in from a card: long enough to see what
-    /// plays, short enough that the video or the resting screen follows.
-    static let afterTuneIn: TimeInterval = 8
+    /// After a station is tuned in from a card, and on the player's
+    /// buttons: a minute, not sooner (the user: "display the screensaver in
+    /// 60s and not that fast"); the listener's own delay when shorter.
+    static let afterTuneIn: TimeInterval = 60
     /// While the focus rests on the player's buttons: the station plays
     /// and nothing else is being looked at.
-    static let onPlayer: TimeInterval = 10
+    static let onPlayer: TimeInterval = 60
+
+    /// A video's page rests into the video alone sooner, as its player
+    /// hides its controls (`VideoControls`): 3 s after a tune-in, 5 s
+    /// after a press on its buttons.
+    static let videoAfterTuneIn: TimeInterval = 3
+    static let videoOnPlayer: TimeInterval = 5
 
     /// The listener's delay, shorter after a tune-in or on the player.
     /// None when the listener turned the screensaver off.
     static func current(
         delay: TimeInterval,
         afterTuneIn: Bool,
-        onPlayer: Bool = false
+        onPlayer: Bool = false,
+        isVideo: Bool = false
     ) -> TimeInterval {
         guard delay > 0 else { return delay }
+        if isVideo, afterTuneIn { return min(delay, Self.videoAfterTuneIn) }
+        if isVideo, onPlayer { return min(delay, Self.videoOnPlayer) }
         if onPlayer { return min(delay, Self.onPlayer) }
         return afterTuneIn ? min(delay, Self.afterTuneIn) : delay
     }
