@@ -254,6 +254,9 @@ SEED_STATIONS = [
         'station_order': 9004,
         'stream_url': 'https://www.radiocrestin.ro',
         'playlist_items': _bcev_live_playlist_items(),
+        # Its clips change while a service runs: the apps fetch them again
+        # every minute.
+        'playlist_refresh_seconds': 60,
         'streams': [],
     },
 ]
@@ -335,6 +338,7 @@ class Command(BaseCommand):
             'station_order': spec['station_order'],
             'stream_url': spec['stream_url'],
             'thumbnail_url': spec['thumbnail_url'],
+            'playlist_refresh_seconds': spec.get('playlist_refresh_seconds'),
             'is_public': False,
             'disabled': False,
             # Keep uptime probes and transcoding pods away from test stations

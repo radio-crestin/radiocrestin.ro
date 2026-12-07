@@ -107,9 +107,9 @@ final class StationRepository {
 
     // MARK: - Live playlist sync
 
-    /// Fetches the current playlist for one station. Polled every 5s while
-    /// a playlist station's player screen is open so server-side edits
-    /// (items added / removed / reordered) reach the player quickly.
+    /// Fetches the current playlist for one station. Polled at the
+    /// cadence `PlaylistRefresh` sets so server-side edits (items added /
+    /// removed / reordered) reach the player and the station's page.
     ///
     /// Returns nil when the response contains no entry for the station
     /// (treat as "no data" and keep the current list); returns an empty

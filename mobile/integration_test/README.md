@@ -48,7 +48,8 @@ app back on its home screen, silent, on a healthy network.
 - **`harness/station_catalog.dart`** lists the stations: three with HLS and an MP3 fallback, as most real
   stations have, one with only MP3, a playlist station whose only item is a real, public YouTube
   playlist (its test needs the internet, as the YouTube player can't be faked), and a playlist station
-  whose item is a 5-minute audio clip, a finite HLS stream it can seek in. Beta's song has lyrics, which
+  whose item is a 5-minute audio clip, a finite HLS stream it can seek in; its playlist is fetched again
+  every 5 s (`playlist_refresh_seconds`), and a test adds an item with `addPlaylistItem`. Beta's song has lyrics, which
   the server serves as the backend does (`/songs/<id>/lyrics/`). Delta played a song every 4 minutes for
   the last 5 hours (`stations-metadata-history`, any window, each song named after its start); the other
   stations have no history.

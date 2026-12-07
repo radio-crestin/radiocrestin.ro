@@ -57,11 +57,12 @@ final class PlaybackCoordinator: ObservableObject {
             .removeDuplicates { $0.id == $1.id }
             .sink { [weak self] station in self?.player.play(station) }
         // New stream URLs for the same station reach the engine for its
-        // next retry round.
+        // next retry round, a new playlist refresh at once.
         stationUpdate = appState.$currentStation
             .compactMap { $0 }
             .removeDuplicates {
                 $0.id == $1.id && $0.stationStreams == $1.stationStreams
+                    && $0.playlistRefreshSeconds == $1.playlistRefreshSeconds
             }
             .sink { [weak self] station in
                 self?.player.stationDidUpdate(station)
@@ -106,6 +107,9 @@ final class PlaybackCoordinator: ObservableObject {
         // as a radio would go on; with none after it, it plays again.
         player.onPlaylistFinished = { [weak self] in
             self?.skip(by: 1) ?? false
+        }
+        player.onPlaylistFetched = { [weak appState] stationId, items in
+            appState?.playlistFetched(items, forStationId: stationId)
         }
         nowPlaying.start(
             appState: appState, player: player,

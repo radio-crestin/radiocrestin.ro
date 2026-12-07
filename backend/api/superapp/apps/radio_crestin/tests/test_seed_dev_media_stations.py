@@ -65,3 +65,10 @@ class SeedPicturesTests(TestCase):
         station = Stations.objects.get(slug='test-media-mix-dev')
         self.assertFalse(station.thumbnail)
         self.assertTrue(station.thumbnail_url.startswith('https://images.unsplash.com/'))
+
+    def test_only_the_bcev_clips_refresh_every_minute(self):
+        self.run_seed()
+        refresh = dict(Stations.objects.filter(slug__endswith='-dev')
+                       .values_list('slug', 'playlist_refresh_seconds'))
+        self.assertEqual(refresh.pop('test-bcev-live-dev'), 60)
+        self.assertEqual(set(refresh.values()), {None})

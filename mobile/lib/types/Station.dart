@@ -145,6 +145,15 @@ class Station {
   /// already (`StationGain`); null before the API sent it.
   double? get audioGainDb => rawStationData.audio_gain_db;
 
+  /// How often a playlist station's items are fetched again while it plays
+  /// or its page is open (`playlist_refresh_seconds`, set in the admin);
+  /// null without one, when the list refreshes only while its page shows.
+  Duration? get playlistRefreshInterval {
+    final seconds = rawStationData.playlist_refresh_seconds;
+    if (seconds == null || seconds <= 0) return null;
+    return Duration(seconds: seconds);
+  }
+
   /// Whether this station is a live TV channel.
   bool get isTv => stationType == StationMediaType.tv;
 

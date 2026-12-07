@@ -20,6 +20,11 @@ class StationKind(models.TextChoices):
     PLAYLIST = 'playlist', _('Playlist')
 
 
+# The /api/v1/station-playlist endpoint caches per 5-second window: a
+# shorter refresh would only fetch the same answer again.
+PLAYLIST_REFRESH_MIN_SECONDS = 5
+
+
 class Stations(models.Model):
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -47,6 +52,13 @@ class Stations(models.Model):
         default="",
         db_index=True,
         help_text=_("Authorizes external playlist updates for this station only (X-Api-Key header on POST /api/v1/station-playlist/update). Auto-generated for playlist stations."),
+    )
+    playlist_refresh_seconds = models.PositiveIntegerField(
+        _("Playlist Refresh (seconds)"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(PLAYLIST_REFRESH_MIN_SECONDS)],
+        help_text=_("Playlist stations only: how often the apps fetch the playlist again while it plays or its page is open, so new or removed items show without reopening it. Empty: the apps' default (the list refreshes only while its page is open). At least 5 seconds."),
     )
     website = models.URLField(_("Website"))
     email = models.TextField(_("Email"), blank=True, null=False, default="")

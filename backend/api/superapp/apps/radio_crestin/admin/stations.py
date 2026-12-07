@@ -103,7 +103,8 @@ class StationsAdmin(SuperAppModelAdmin):
         (_("General"), {
             'classes': ['tab'],
             'fields': (
-                'title', 'slug', 'station_type', 'station_order', 'disabled',
+                'title', 'slug', 'station_type', 'playlist_refresh_seconds',
+                'station_order', 'disabled',
                 # Grouped together: the allowlist only applies when not public
                 'is_public', 'visible_to_devices',
                 'website', 'email',

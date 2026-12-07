@@ -25,6 +25,7 @@ STATION_FIELDS_BLOCK = '''    __typename
     feature_latest_post
     facebook_page_id
     station_type
+    playlist_refresh_seconds
     station_streams {
       __typename
       order
@@ -131,6 +132,7 @@ query GetStationPlaylist($station_slugs: [String!]) @cached(ttl: 0) {
     id
     slug
     station_type
+    playlist_refresh_seconds
     thumbnail_url
     playlist_items {
       id

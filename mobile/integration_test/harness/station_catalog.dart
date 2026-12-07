@@ -11,6 +11,7 @@ class FakeStation {
     this.songHasLyrics = false,
     this.hasHistory = false,
     this.audioGainDb = 0,
+    this.playlistRefreshSeconds,
   });
 
   final int id;
@@ -41,13 +42,19 @@ class FakeStation {
   /// app applies it to the MP3 stream.
   final double audioGainDb;
 
+  /// How often the app fetches its playlist again while it plays
+  /// (`playlist_refresh_seconds`); null for the app's default.
+  final int? playlistRefreshSeconds;
+
   bool get isPlaylist => youtubePlaylistId != null || hasAudioItem;
 
   int get songId => id * 100;
 
-  /// The ids of its audio clips ([hasAudioItem]), first and second.
+  /// The ids of its audio clips ([hasAudioItem]), first and second, and of
+  /// the one a test adds ([StationCatalog.addPlaylistItem]).
   int get audioItemId => id * 10 + 2;
   int get secondAudioItemId => id * 10 + 3;
+  int get addedAudioItemId => id * 10 + 4;
   String get songTitle => 'Song of $title';
   String get songArtist => 'Artist of $title';
 }
@@ -86,7 +93,8 @@ abstract final class Stations {
   );
 
   /// A playlist station whose one item is an audio clip, as a sermon or an
-  /// album track: its progress bar can be scrubbed.
+  /// album track: its progress bar can be scrubbed. The app fetches its
+  /// playlist again every 5 s while it plays, as the backend asks.
   static const audioPlaylist = FakeStation(
     id: 9014,
     slug: 'e2e-audio-playlist',
@@ -94,6 +102,7 @@ abstract final class Stations {
     hasHls: false,
     hasMp3: false,
     hasAudioItem: true,
+    playlistRefreshSeconds: 5,
   );
 
   static final all = [
@@ -119,6 +128,26 @@ class StationCatalog {
 
   final String baseUrl;
   final List<FakeStation> stations;
+
+  /// Items a test added to a station's playlist, by slug, newest first.
+  final Map<String, List<Map<String, Object?>>> _addedItems = {};
+
+  /// Adds an audio clip titled [title] at the top of [station]'s playlist,
+  /// as an editor publishing a new sermon: the API lists it from now on.
+  void addPlaylistItem(FakeStation station, String title) =>
+      _addedItems.putIfAbsent(station.slug, () => []).insert(0, {
+        '__typename': 'StationPlaylistItemType',
+        'id': station.addedAudioItemId,
+        'order': 2,
+        'type': 'audio',
+        'url': '${audioItemUrl(station)}?item=3',
+        'title': title,
+        'thumbnail_url': null,
+        'duration_seconds': audioItemLength.inSeconds,
+      });
+
+  /// Back to the playlists every station starts with.
+  void resetPlaylists() => _addedItems.clear();
 
   String hlsUrl(FakeStation station) =>
       '$baseUrl/hls/${station.slug}/index.m3u8';
@@ -176,6 +205,7 @@ class StationCatalog {
       };
 
   List<Map<String, Object?>> _playlistItems(FakeStation station) => [
+        ...?_addedItems[station.slug],
         if (station.youtubePlaylistId case final listId?)
           {
             '__typename': 'StationPlaylistItemType',
@@ -368,6 +398,7 @@ class StationCatalog {
         'feature_latest_post': false,
         'facebook_page_id': null,
         'station_type': station.isPlaylist ? 'playlist' : 'radio',
+        'playlist_refresh_seconds': station.playlistRefreshSeconds,
         'station_streams': [
           if (station.hasHls) _stream(0, 'HLS', hlsUrl(station)),
           if (station.hasMp3) _stream(1, 'direct_stream', mp3Url(station)),

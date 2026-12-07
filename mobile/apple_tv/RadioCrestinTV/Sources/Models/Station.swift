@@ -23,7 +23,8 @@ struct Station: Codable, Identifiable, Hashable {
 
     /// Ordered, enabled playlist entries for `station_type == "playlist"`.
     /// Optional and defensively decoded — radio/TV stations omit it.
-    let playlistItems: [PlaylistItem]?
+    /// Replaced by the live playlist sync (`AppState.playlistFetched`).
+    var playlistItems: [PlaylistItem]?
 
     /// DVR (timeshift) variant of the live HLS stream — a 1-hour sliding
     /// window that carries the same `EXT-X-PROGRAM-DATE-TIME` + `DATERANGE`
@@ -41,6 +42,12 @@ struct Station: Codable, Identifiable, Hashable {
     /// already (`StationGain`). Nil before the API sent it.
     var audioGainDb: Double? = nil
 
+    /// How often a playlist station's items are fetched again while it
+    /// plays or its page is open (`playlist_refresh_seconds`, set in the
+    /// admin). Nil: only while its page is open, every 5 s, as before the
+    /// field existed (`PlaylistRefresh`).
+    var playlistRefreshSeconds: Int? = nil
+
     enum CodingKeys: String, CodingKey {
         case id, slug, title, order
         case thumbnailUrl = "thumbnail_url"
@@ -53,6 +60,7 @@ struct Station: Codable, Identifiable, Hashable {
         case playlistItems = "playlist_items"
         case hlsDvrStreamUrl = "hls_dvr_stream_url"
         case audioGainDb = "audio_gain_db"
+        case playlistRefreshSeconds = "playlist_refresh_seconds"
     }
 
     /// Whether the station is currently reachable. A **missing** `uptime`

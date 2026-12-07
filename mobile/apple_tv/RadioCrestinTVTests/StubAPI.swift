@@ -4,7 +4,8 @@ import Foundation
 /// Answers the app's REST calls without the network: `/stations` with the
 /// catalog a test serves, `/stations-metadata` with the payload it serves
 /// (none by default), the private-station endpoint with an empty list,
-/// the song history it serves (404 by default), anything else with 404.
+/// the song history and the playlist it serves (404 by default), anything
+/// else with 404.
 /// Notes every URL asked for.
 final class StubAPIProtocol: URLProtocol {
     private static let lock = NSLock()
@@ -16,6 +17,7 @@ final class StubAPIProtocol: URLProtocol {
     private static var historyBody: Data?
     /// The history of a range, by its `from_timestamp` (Unix seconds).
     private static var historyRanges: [Int: Data] = [:]
+    private static var playlistBody: Data?
     private static var requests: [URL] = []
     private static var latency: TimeInterval = 0
     private static var unreachablePaths: Set<String> = []
@@ -95,6 +97,24 @@ final class StubAPIProtocol: URLProtocol {
         }
     }
 
+    /// Serves `/station-playlist` (404 by default): `items` as the
+    /// playlist of the station `slug`.
+    static func servePlaylist(
+        _ items: [PlaylistItem],
+        id: Int,
+        slug: String
+    ) throws {
+        let entries = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(items)
+        )
+        let body = try JSONSerialization.data(withJSONObject: [
+            "data": ["stations": [
+                ["id": id, "slug": slug, "playlist_items": entries],
+            ]],
+        ])
+        lock.withLock { playlistBody = body }
+    }
+
     /// Answers every request `seconds` late, so a test can act while a
     /// sync waits for the API.
     static func answer(after seconds: TimeInterval) {
@@ -125,6 +145,7 @@ final class StubAPIProtocol: URLProtocol {
             pastMetadata = nil
             historyBody = nil
             historyRanges = [:]
+            playlistBody = nil
             requests = []
             latency = 0
             unreachablePaths = []
@@ -195,6 +216,9 @@ final class StubAPIProtocol: URLProtocol {
             })
         case "/api/v1/private-stations":
             return (200, Data(#"{"data":{"stations":[]}}"#.utf8))
+        case "/api/v1/station-playlist":
+            return lock.withLock { playlistBody }
+                .map { (200, $0) } ?? (404, Data("{}".utf8))
         case "/api/v1/stations-metadata-history":
             let from = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "from_timestamp" }?.value

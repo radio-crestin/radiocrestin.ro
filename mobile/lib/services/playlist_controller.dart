@@ -198,7 +198,7 @@ class PlaylistController {
   /// Starts playing [station]'s playlist from [startIndex] (or the first
   /// playable item after it), at [startPosition] in that item when it is
   /// the one at [startIndex]. Enters playlist mode on the handler and
-  /// begins the live 5s sync.
+  /// begins the live sync ([startLiveSync]).
   Future<void> startPlaylist(
     Station station, {
     int startIndex = 0,
@@ -220,8 +220,8 @@ class PlaylistController {
       loop: false,
       direction: 1,
     );
-    // Begin live sync so item add/remove is reflected within 5s. The UI may
-    // additionally toggle this on page visibility.
+    // Begin live sync so item add/remove is reflected within its interval.
+    // The UI may additionally toggle this on page visibility.
     startLiveSync();
     if (firstPlayable < 0) {
       // Nothing playable — e.g. a youtube-only playlist opened on a car/cast
@@ -247,7 +247,7 @@ class PlaylistController {
   Future<void> stop() async {
     _log('stop');
     _stopPositionTicker();
-    stopLiveSync();
+    _sync.stopSync();
     _activeStation = null;
     _consecutiveFailures = 0;
     failedItemIds.add(const {});
@@ -550,20 +550,29 @@ class PlaylistController {
 
   // ── Live sync ────────────────────────────────────────────────────────────
 
-  /// Starts the 5s live playlist poll for the active station. Called on
+  /// Starts the live playlist poll for the active station: at its own
+  /// refresh interval (`playlist_refresh_seconds`), else every 5s. Called on
   /// playlist-page visibility by the UI (also auto-started by [startPlaylist]).
   void startLiveSync() {
-    final slug = _activeStation?.slug;
-    if (slug == null) return;
-    _sync.startSync(slug); // one immediate fetch
+    final station = _activeStation;
+    if (station == null) return;
+    _sync.startSync(
+      station.slug,
+      interval: station.playlistRefreshInterval ??
+          PlaylistSyncService.defaultInterval,
+    ); // one immediate fetch
     // Started while backgrounded (car / lock-screen skip): suspend the
     // periodic poll. onAppLifecycleChanged(resumed) -> _sync.resume() restarts
     // it (with an immediate fetch) once the app is visible again.
     if (!_handler.isForeground) _sync.pause();
   }
 
-  /// Stops the live poll (playlist page hidden).
-  void stopLiveSync() => _sync.stopSync();
+  /// Stops the live poll (playlist page hidden), unless the station sets its
+  /// own refresh: that one runs for as long as the playlist plays.
+  void stopLiveSync() {
+    if (_activeStation?.playlistRefreshInterval != null) return;
+    _sync.stopSync();
+  }
 
   void _onSyncUpdate(List<PlaylistItem> incoming) {
     if (!isActive) return;
