@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
@@ -531,6 +532,60 @@ void main() {
           () => app.audio.currentStation.valueOrNull?.slug ==
               Stations.gamma.slug,
           reason: 'next to play the only other station shown, Gamma');
+    });
+
+    /// Presses the row whose label starts with [row], then [choice] among
+    /// its choices, which close back onto the row.
+    Future<void> choose(RadioApp app, String row, String choice) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel?.startsWith('$row, ') ?? false,
+          reason: 'the focus to reach "$row"', presses: 6);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel != null &&
+              !app.focusedLabel!.startsWith('$row, '),
+          reason: 'the choices of "$row" to open');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == choice,
+          reason: '"$row" to offer "$choice"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == '$row, $choice',
+          reason: 'the choice to close back onto "$row"');
+    }
+
+    test(
+        '"Grilă" with "Doar Pentru tine" leaves one category, in lines of '
+        'cards', (app) async {
+      await openSettingsPage(app);
+      await choose(app, 'Aranjare', 'Grilă');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Categorii, Toate',
+          reason: 'the focus to reach "Categorii"', presses: 2);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ce categorii se văd, Toate',
+          reason: 'the section to open on its first row');
+      await choose(app, 'Ce categorii se văd', 'Doar Pentru tine');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
+          reason: 'the section to end with "Gata"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+          reason: 'Settings to close');
+
+      final display = app.audio.stationDataService.homeDisplay.value;
+      expect(display.layout, HomeLayout.grid);
+      expect(display.categories, HomeCategories.forYouOnly);
+      // Every card stands in "Pentru tine": the cards on screen are of
+      // distinct stations, laid out on more than one line.
+      await app.waitFor(() {
+        final tiles = find.byType(TvStationTile);
+        final lines = {
+          for (final element in tiles.evaluate())
+            app.tester.getTopLeft(find.byWidget(element.widget)).dy.round(),
+        };
+        return lines.length >= 2 && cardSlugs().length == tiles.evaluate().length;
+      }, reason: 'the stations in lines of one category; ${cardSlugs()}');
     });
   });
 

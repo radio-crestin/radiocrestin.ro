@@ -16,11 +16,13 @@ import 'package:radio_crestin/appAudioHandler.dart';
 
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/components/StationsList.dart';
+import 'package:radio_crestin/pages/HomeCategoriesPage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/pages/StationFilterPage.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/theme.dart';
 import 'package:radio_crestin/widgets/cast_button.dart';
@@ -2280,6 +2282,58 @@ void main() {
           () => app.audio.currentStation.valueOrNull?.slug ==
               Stations.gamma.slug,
           reason: 'next to play the only other station shown, Gamma');
+    });
+  });
+
+  group('Aranjare și categorii', () {
+    Finder settingsList() => find
+        .descendant(
+            of: find.byType(SettingsPage), matching: find.byType(Scrollable))
+        .first;
+
+    Future<void> closeSettings(RadioApp app, {int pages = 1}) async {
+      for (var page = 0; page < pages; page++) {
+        await app.tester.binding.handlePopRoute();
+        await app.pumpFor(const Duration(seconds: 1));
+      }
+      await app.waitFor(() => find.byType(SettingsPage).evaluate().isEmpty,
+          reason: 'Settings to close');
+    }
+
+    test('"Grilă" lays the stations out as tiles, which play', (app) async {
+      await app.openSettings();
+      await app.tester.scrollUntilVisible(find.text('Aranjare'), 200,
+          scrollable: settingsList());
+      await app.tester.ensureVisible(find.text('Aranjare'));
+      await app.pumpFor(const Duration(milliseconds: 500));
+      await app.tapText('Listă');
+      await app.tester.tap(find.text('Grilă').last);
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(app.audio.stationDataService.homeDisplay.value.layout,
+          HomeLayout.grid);
+      await closeSettings(app);
+
+      expect(find.byType(SliverGrid), findsWidgets,
+          reason: 'the stations stand in a grid');
+      final since = await app.tapStation(Stations.gamma);
+      await app.expectPlaying(Stations.gamma, since: since);
+    });
+
+    test('"Doar Favorite" without a favorite says how to add one',
+        (app) async {
+      await app.openSettings();
+      await app.tapSetting('Categorii');
+      await app.waitFor(
+          () => find.byType(HomeCategoriesPage).evaluate().isNotEmpty,
+          reason: '"Categorii" to open');
+      await app.tapText('Doar Favorite');
+      await closeSettings(app, pages: 2);
+
+      await app.waitFor(() => app.showsText('Nicio stație la Favorite'),
+          reason: 'the empty Favorite to say how to add one');
+      expect(find.byKey(ValueKey('station-${Stations.alpha.slug}')),
+          findsNothing,
+          reason: 'only Favorite shows, and it is empty');
     });
   });
 
