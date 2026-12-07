@@ -6201,34 +6201,18 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
 
-  /// Hides [station] from every station list, the car's included. A
-  /// favorite stops being one, since the favorites only list stations on
-  /// show. Playing it goes on: it is hidden, not stopped.
+  /// Hides [station] from every station list, the car's and the favorites'
+  /// included. Playing it goes on: it is hidden, not stopped.
   ///
-  /// Returns the place [station] had among the favorites, null if it was
-  /// not one, for [unhideStation] to put it back there.
-  int? hideStation(Station station) {
-    final favoriteIndex =
-        stationDataService.favoriteStationSlugs.value.indexOf(station.slug);
-    // Both lists change before this returns, so they redraw together.
+  /// A favorite stays one: it only leaves the lists, the Favorite one too,
+  /// and comes back to its place there when [unhideStation] shows it again.
+  void hideStation(Station station) {
     unawaited(stationDataService.setStationIsHidden(station, true));
-    if (favoriteIndex < 0) return null;
-    unawaited(_storeFavorite(station, false));
-    return favoriteIndex;
   }
 
-  /// Shows [station] in the lists again, back among the favorites at
-  /// [favoriteIndex] (an undone hide of a favorite, see [hideStation]).
-  Future<void> unhideStation(Station station, {int? favoriteIndex}) async {
-    final showing = stationDataService.setStationIsHidden(station, false);
-    // The full player's heart still works on a hidden station playing.
-    if (favoriteIndex != null &&
-        !stationDataService.favoriteStationSlugs.value
-            .contains(station.slug)) {
-      await _storeFavorite(station, true, index: favoriteIndex);
-    }
-    await showing;
-  }
+  /// Shows [station] in the lists again, among the favorites if it is one.
+  Future<void> unhideStation(Station station) =>
+      stationDataService.setStationIsHidden(station, false);
 
   /// Adds [station] to the favorites or removes it, going by the favorites
   /// as they are now rather than as a widget last drew them, so taps in

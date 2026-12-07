@@ -21,6 +21,8 @@ import 'package:radio_crestin/services/now_playing_sanitizer.dart';
 import 'package:radio_crestin/services/play_count_service.dart';
 import 'package:radio_crestin/services/private_stations_service.dart';
 import 'package:radio_crestin/services/song_history_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
+import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/services/station_sort_service.dart';
 import 'package:radio_crestin/queries/getStations.graphql.dart';
 import 'package:radio_crestin/graphql_rest_mappings.dart';
@@ -272,11 +274,26 @@ class StationDataService {
   final BehaviorSubject<List<Station>> filteredStations = BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<String>> favoriteStationSlugs = BehaviorSubject.seeded([]);
 
-  /// Slugs of the stations the listener hid, oldest first.
+  /// Which stations the listener has the app list (Settings' "Stații
+  /// afișate"): all, all but some, or only some. [hiddenStationSlugs]
+  /// follows it.
+  final BehaviorSubject<StationFilter> stationFilter =
+      BehaviorSubject.seeded(const StationFilter());
+
+  /// How the station lists are laid out and which categories show
+  /// (Settings' "Aranjare" and "Categorii"), applied after
+  /// [stationFilter]. See [HomeDisplay].
+  final BehaviorSubject<HomeDisplay> homeDisplay =
+      BehaviorSubject.seeded(const HomeDisplay());
+
+  /// Slugs of the stations [stationFilter] leaves out, oldest hidden first
+  /// ("Doar unele": every station not chosen, in catalog order).
   ///
   /// A hidden station leaves every list: the home page, its favorites, the
-  /// search, CarPlay and Android Auto. [stations] still holds it, so it
-  /// keeps playing, and showing its song, while it is the current station.
+  /// search, CarPlay, Android Auto and the home screen widgets. [stations]
+  /// still holds it, so it keeps playing, and showing its song, while it is
+  /// the current station. A hidden favorite stays in
+  /// [favoriteStationSlugs]: shown again, it is back among the favorites.
   final BehaviorSubject<List<String>> hiddenStationSlugs =
       BehaviorSubject.seeded([]);
   final BehaviorSubject<List<Query$GetStations$station_groups>> stationGroups =
@@ -351,6 +368,9 @@ class StationDataService {
   static const _favoriteStationsKey = 'favoriteStationSlugs';
   static const _favoriteOrderKeptKey = 'favorite_order_kept';
   static const _hiddenStationsKey = 'hiddenStationSlugs';
+  static const _onlyStationsKey = 'onlyStationSlugs';
+  static const _stationFilterModeKey = 'stationFilterMode';
+  static const _homeDisplayKey = 'homeDisplay';
   static const _startedFromFavoritesKey = 'started_from_favorites';
   static const _startedFromGroupKey = 'started_from_group';
   static const _cachedStationsKey = 'cached_stations_data';
@@ -459,7 +479,8 @@ class StationDataService {
 
   Future<void> initialize() async {
     // Before the first list is built, so a hidden station never shows.
-    _initHiddenStationSlugs();
+    _initStationFilter();
+    _initHomeDisplay();
     _initFilteredStationsStream();
     await _initFavoriteStationSlugs();
     // Once the catalog is known: from the cache, or only from the network.
@@ -1351,18 +1372,52 @@ class StationDataService {
   // ---------------------------------------------------------------------------
 
   /// Hides [station] from every station list, or shows it again. See
-  /// [hiddenStationSlugs].
+  /// [hiddenStationSlugs] and [StationFilter.withHidden].
   Future<void> setStationIsHidden(Station station, bool isHidden) async {
-    final hidden = hiddenStationSlugs.value;
-    if (hidden.contains(station.slug) == isHidden) return;
-    _log("setStationIsHidden: ${station.slug} $isHidden");
-    hiddenStationSlugs.add(isHidden
-        ? [...hidden, station.slug]
-        : hidden.where((slug) => slug != station.slug).toList());
-    final prefs = GetIt.instance<SharedPreferences>();
-    await prefs.setString(
-        _hiddenStationsKey, json.encode(hiddenStationSlugs.value));
+    final slug = station.slug as String;
+    if (hiddenStationSlugs.value.contains(slug) == isHidden) return;
+    _log("setStationIsHidden: $slug $isHidden");
+    await setStationFilter(
+        stationFilter.value.withHidden(slug, isHidden, _catalogSlugs));
   }
+
+  /// Takes the listener's choice of stations, and keeps it on the device.
+  Future<void> setStationFilter(StationFilter filter) async {
+    if (filter == stationFilter.value) return;
+    _log("setStationFilter: ${filter.mode.name} "
+        "${filter.hidden.length} hidden, ${filter.only.length} only");
+    stationFilter.add(filter);
+    final prefs = GetIt.instance<SharedPreferences>();
+    await prefs.setString(_stationFilterModeKey, filter.mode.name);
+    await prefs.setString(_hiddenStationsKey, json.encode(filter.hidden));
+    await prefs.setString(_onlyStationsKey, json.encode(filter.only));
+  }
+
+  /// Takes the listener's layout and categories, and keeps them on the
+  /// device.
+  Future<void> setHomeDisplay(HomeDisplay display) async {
+    if (display == homeDisplay.value) return;
+    _log("setHomeDisplay: ${display.layout.name} ${display.categories.name} "
+        "${display.hiddenCategories.length} hidden");
+    homeDisplay.add(display);
+    await GetIt.instance<SharedPreferences>()
+        .setString(_homeDisplayKey, json.encode(display.toJson()));
+  }
+
+  void _initHomeDisplay() {
+    final stored =
+        GetIt.instance<SharedPreferences>().getString(_homeDisplayKey);
+    if (stored == null) return;
+    try {
+      homeDisplay.add(HomeDisplay.fromJson(
+          Map<String, dynamic>.from(json.decode(stored) as Map)));
+    } catch (e) {
+      _log("Error loading $_homeDisplayKey: $e");
+    }
+  }
+
+  List<String> get _catalogSlugs =>
+      [for (final s in stations.value) s.slug as String];
 
   /// The catalog the listener sees: [stations] without the hidden ones.
   List<Station> get visibleStations => _withoutHidden(stations.value);
@@ -1376,22 +1431,48 @@ class StationDataService {
     ];
   }
 
+  /// [list] without the stations the filter leaves out. Asks the filter
+  /// itself, not [hiddenStationSlugs], which follows a new catalog a
+  /// moment later.
   List<Station> _withoutHidden(List<Station> list) {
-    final hidden = hiddenStationSlugs.value;
+    final hidden = _hiddenAmong(stations.value);
     if (hidden.isEmpty) return list;
-    final slugs = hidden.toSet();
-    return list.where((s) => !slugs.contains(s.slug)).toList();
+    return list.where((s) => !hidden.contains(s.slug)).toList();
   }
 
-  /// Synchronous: the instance loaded at startup already holds the value.
-  void _initHiddenStationSlugs() {
-    final stored =
-        GetIt.instance<SharedPreferences>().getString(_hiddenStationsKey);
-    if (stored == null) return;
+  Set<String> _hiddenAmong(List<Station> catalog) => stationFilter.value
+      .hiddenAmong([for (final s in catalog) s.slug as String]).toSet();
+
+  /// Synchronous: the instance loaded at startup already holds the values.
+  /// Before "Stații afișate", hidden stations were kept without a mode:
+  /// such a list starts in "Ascunde unele", so they stay hidden.
+  void _initStationFilter() {
+    final prefs = GetIt.instance<SharedPreferences>();
+    final hidden = _storedSlugs(prefs, _hiddenStationsKey);
+    final storedMode = prefs.getString(_stationFilterModeKey);
+    stationFilter.add(StationFilter(
+      mode: storedMode == null && hidden.isNotEmpty
+          ? StationFilterMode.hideSome
+          : StationFilterMode.byName(storedMode),
+      hidden: hidden,
+      only: _storedSlugs(prefs, _onlyStationsKey),
+    ));
+    Rx.combineLatest2<StationFilter, List<Station>, List<String>>(
+      stationFilter.stream,
+      stations.stream,
+      (filter, all) =>
+          filter.hiddenAmong([for (final s in all) s.slug as String]),
+    ).distinct(listEquals).listen(hiddenStationSlugs.add);
+  }
+
+  List<String> _storedSlugs(SharedPreferences prefs, String key) {
+    final stored = prefs.getString(key);
+    if (stored == null) return const [];
     try {
-      hiddenStationSlugs.add(List<String>.from(json.decode(stored)));
+      return List<String>.from(json.decode(stored));
     } catch (e) {
-      _log("Error loading hidden stations: $e");
+      _log("Error loading $key: $e");
+      return const [];
     }
   }
 
@@ -2202,12 +2283,12 @@ class StationDataService {
 
   void _initFilteredStationsStream() {
     Rx.combineLatest3<Query$GetStations$station_groups?, List<Station>,
-        List<String>, List<Station>>(
+        StationFilter, List<Station>>(
       selectedStationGroup.stream,
       stations.stream,
-      hiddenStationSlugs.stream,
-      (group, all, hidden) =>
-          filterByGroup(group, all, hiddenSlugs: hidden.toSet()),
+      stationFilter.stream,
+      (group, all, _) =>
+          filterByGroup(group, all, hiddenSlugs: _hiddenAmong(all)),
     ).listen((filtered) => filteredStations.add(filtered));
   }
 

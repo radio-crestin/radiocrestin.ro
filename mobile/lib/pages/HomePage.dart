@@ -21,6 +21,7 @@ import '../components/MiniAudioPlayer.dart';
 import '../components/StationsList.dart';
 import '../main.dart';
 import '../queries/getStations.graphql.dart';
+import '../services/home_display.dart';
 import '../services/home_widget_service.dart';
 import '../services/station_search_tracker.dart';
 import '../services/launch_source_service.dart';
@@ -142,10 +143,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// a station just hidden.
   final StatusSnackbarController _statusSnackbar = StatusSnackbarController();
 
-  /// The station last hidden from a list, for the snackbar's "Anulează";
-  /// [favoriteIndex]: the place it had among the favorites, which hiding
-  /// took it out of.
-  ({Station station, int? favoriteIndex})? _lastHidden;
+  /// The station last hidden from a list, for the snackbar's "Anulează".
+  Station? _lastHidden;
 
   /// The category whose hidden stations the list shows in their places,
   /// dimmed: one chosen with all its stations hidden. They stay while it
@@ -208,6 +207,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final AnnouncementsService _announcements = getIt<AnnouncementsService>();
   StreamSubscription<AnnouncementList>? _announcementsSub;
 
+  /// Settings' "Aranjare" and "Categorii" (see [HomeDisplay]).
+  late HomeDisplay _display = _stationDataService.homeDisplay.value;
+  StreamSubscription<HomeDisplay>? _displaySub;
+
   /// Whether the app bar is a search field: the list then shows only the
   /// stations whose names, or songs on now, match what the listener types
   /// into it.
@@ -244,6 +247,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sortOption = StationSortService.loadSavedSort();
+    _displaySub = _stationDataService.homeDisplay.stream.listen(_onDisplay);
 
     // AppLinks initialization (moved from constructor to avoid async work in constructor)
     _appLinks.getInitialLink().then((uri) {
@@ -396,8 +400,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Tells that [station] left the lists, with an undo.
-  void _onStationHidden(Station station, int? favoriteIndex) {
-    _lastHidden = (station: station, favoriteIndex: favoriteIndex);
+  void _onStationHidden(Station station) {
+    _lastHidden = station;
     _statusSnackbar.showStationHidden(station);
     // Search results leave the chosen category aside.
     if (_query.isEmpty) _growInHiddenAround(station);
@@ -435,7 +439,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'station_id': station.id,
       'station_slug': station.slug,
     });
-    if (_lastHidden?.station.slug == station.slug) {
+    if (_lastHidden?.slug == station.slug) {
       _lastHidden = null;
       _statusSnackbar.clearStationHidden();
     }
@@ -443,7 +447,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Shows the station last hidden again, back in its place among the
-  /// favorites if it was one.
+  /// favorites if it is one.
   void _undoHide() {
     final hidden = _lastHidden;
     if (hidden == null) return;
@@ -451,18 +455,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     AnalyticsService.instance.capture('button_clicked', {
       'button_name': 'station_unhide',
       'source': 'undo',
-      'station_id': hidden.station.id,
-      'station_slug': hidden.station.slug,
+      'station_id': hidden.id,
+      'station_slug': hidden.slug,
     });
     // Before the lists get it back, so its rows grow in; one listed in its
     // place lights up there instead.
-    if (!_isShownHidden(hidden.station)) {
-      _rowTransitions.enter(hidden.station.slug);
-    }
-    unawaited(_audioHandler.unhideStation(
-      hidden.station,
-      favoriteIndex: hidden.favoriteIndex,
-    ));
+    if (!_isShownHidden(hidden)) _rowTransitions.enter(hidden.slug);
+    unawaited(_audioHandler.unhideStation(hidden));
   }
 
   void _pruneImageDiskCache() {
@@ -603,6 +602,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _customEventSub?.cancel();
     _imageCachePruneTimer?.cancel();
     _announcementsSub?.cancel();
+    _displaySub?.cancel();
     _statusSnackbar.dispose();
     _statusListInset.dispose();
     _rowTransitions.dispose();
@@ -816,6 +816,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  /// Takes Settings' new [display]. A chosen category it hides is let go,
+  /// so the list doesn't stay narrowed to a category no longer offered.
+  void _onDisplay(HomeDisplay display) {
+    if (!mounted) return;
+    final group = _stationDataService.selectedStationGroup.value;
+    if (group != null &&
+        !display.showsCategory(HomeDisplay.groupKey(group.slug))) {
+      _stationDataService.selectedStationGroup.add(null);
+    }
+    setState(() => _display = display);
+  }
+
+  /// The categories the filter offers: not the ones Settings hides.
+  List<Query$GetStations$station_groups> _offeredGroups(
+    List<Query$GetStations$station_groups> groups,
+  ) => [
+        for (final group in groups)
+          if (_display.showsCategory(HomeDisplay.groupKey(group.slug))) group,
+      ];
+
   void _showFilterOptions(
     BuildContext context,
     List<Query$GetStations$station_groups> stationGroups,
@@ -823,7 +843,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   ) {
     StationGroupFilterSheet.show(
       context,
-      groups: stationGroups,
+      groups: _offeredGroups(stationGroups),
       // Counts what the lists show: hidden stations aside.
       stations: _stationDataService.visibleStations,
       selected: selectedGroup,
@@ -1003,10 +1023,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             final query = _query;
             final searchResults =
                 query.isEmpty ? null : _searchResultsFor(query);
-            final favoriteStations =
-                searchResults != null || selectedStationGroup != null
-                    ? const <Station>[]
-                    : _stationDataService.favoritesIn(filteredStations);
+            // Settings' "Categorii": the Favorite section and the list of
+            // every station each show as their category does, and the
+            // category filter while the list offers categories.
+            final display = _display;
+            final showsFavorites =
+                display.showsCategory(HomeDisplay.favoritesKey);
+            final onlyFavorites =
+                display.categories == HomeCategories.favoritesOnly;
+            final offersCategories =
+                display.categories == HomeCategories.all ||
+                    display.categories == HomeCategories.hideSome;
+            final tiles = display.layout == HomeLayout.grid;
+            final favoriteStations = searchResults != null ||
+                    selectedStationGroup != null ||
+                    !showsFavorites
+                ? const <Station>[]
+                : _stationDataService.favoritesIn(filteredStations);
+            final showsNoFavorites = searchResults == null &&
+                display.showsNoFavorites(favoriteStations.length);
             final hasMiniPlayer = currentStation != null && stations.isNotEmpty;
             // A favorite moved by hand stays clear of the app bar while it
             // shows, of the pinned "Favorite" header and of the mini player.
@@ -1221,6 +1256,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     onStationHidden: _onStationHidden,
                                     rowTransitions: _rowTransitions,
                                     reorder: _favoriteReorder,
+                                    tiles: tiles,
                                     onStationTap:
                                         _searching ? _onSearchResultTap : null,
                                   )),
@@ -1242,10 +1278,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               count: searchResults.length,
                               headerHeight: _sectionHeaderHeight,
                             )
+                          else if (showsNoFavorites)
+                            const SliverToBoxAdapter(child: _NoFavoritesNote())
                           // Also with a chosen category whose stations are
                           // all hidden: its chip is the way back.
-                          else if (filteredStations.isNotEmpty ||
-                              selectedStationGroup != null)
+                          else if (!onlyFavorites &&
+                              (filteredStations.isNotEmpty ||
+                                  selectedStationGroup != null))
                             SliverStickyHeader(
                               key: _sortRowAnchor.key,
                               header: Container(
@@ -1306,7 +1345,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     ),
                                     // The chosen category stands in for the
                                     // filter button, so it stays in view.
-                                    StationFilterSlot(
+                                    if (offersCategories) StationFilterSlot(
                                       child: selectedStationGroup == null
                                           ? KeyedSubtree(
                                               key: const ValueKey('filter'),
@@ -1382,6 +1421,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     onShowHidden: _showHiddenInPlace,
                                     onStationTap:
                                         _searching ? _onSearchResultTap : null,
+                                    // The dimmed hidden stations of a
+                                    // category stay rows, with their button.
+                                    tiles: tiles && !showsHidden,
                                   ),
                                 ],
                               ),
@@ -1703,6 +1745,47 @@ class _AbovePanelClipper extends CustomClipper<Rect> {
 /// The line above a category's hidden stations shown in their places,
 /// with a crossed eye; it opens and closes as it comes and goes, and its
 /// text fades as the count changes.
+/// What the home page says when Settings' "Categorii" shows only
+/// "Favorite" and there is none yet: how to add one.
+class _NoFavoritesNote extends StatelessWidget {
+  const _NoFavoritesNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 56, 32, 24),
+      child: Column(
+        children: [
+          Icon(Icons.favorite_border_rounded,
+              size: 40, color: scheme.onSurfaceVariant),
+          const SizedBox(height: 16),
+          Text(
+            'Nicio stație la Favorite',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Caută o stație cu lupa de sus și apasă inima de lângă ea, sau '
+            'alege „Toate” la Setări → Categorii ca să vezi toate stațiile.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HiddenInCategoryNote extends StatelessWidget {
   const _HiddenInCategoryNote({required this.text});
 

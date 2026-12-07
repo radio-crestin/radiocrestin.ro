@@ -1427,7 +1427,7 @@ class _DesktopShellState extends State<DesktopShell> {
           child: DesktopMessage(
             icon: Icons.visibility_off_outlined,
             title: 'Ai ascuns toate stațiile',
-            body: 'Le poți readuce din Setări → Stații ascunse.',
+            body: 'Le poți readuce din Setări → Stații afișate.',
             actionLabel: 'Deschide Setările',
             onAction: _openSettings,
           ),

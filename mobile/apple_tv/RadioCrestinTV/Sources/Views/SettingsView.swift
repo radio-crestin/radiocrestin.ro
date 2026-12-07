@@ -10,6 +10,13 @@ struct SettingsView: View {
     /// instead of observing `AppState`: a metadata sync no longer redraws
     /// it under the listener's focus.
     @Binding var seekMode: SeekMode
+    /// Which stations the app shows (`AppState.stationFilter`).
+    @Binding var stationFilter: StationFilter
+    /// The home screen's layout and categories (`AppState.homeDisplay`).
+    @Binding var homeDisplay: HomeDisplay
+    /// The catalog the station picker lists, read when it opens. Not
+    /// observed, for the reason `seekMode` is a binding.
+    let catalog: AppState
     /// The idle mode's delays and the background pictures' pace.
     @ObservedObject var ambient: AmbientSettings
     /// The night hours: dimmed, night pictures only.
@@ -26,11 +33,27 @@ struct SettingsView: View {
     @State private var openChoice: Setting?
     @State private var openSection: Section?
     @State private var confirmsReset = false
+    @State private var stationPicker: StationPickerList?
+    @State private var categoryPicker: CategoryPickerList?
     /// The page opens on its first row, as Apple TV's Settings does.
     @FocusState private var firstRowFocused: Bool
     /// The page's left side, which a move left from the rows reaches.
     @FocusState private var leftSideFocused: Bool
     @FocusState private var backFocused: Bool
+
+    /// The open station picker, with the catalog as it was when it opened:
+    /// a metadata sync then does not redraw the list under the focus.
+    private struct StationPickerList: Identifiable {
+        let id = UUID()
+        let stations: [Station]
+    }
+
+    /// The open category list, with the categories as they were when it
+    /// opened.
+    private struct CategoryPickerList: Identifiable {
+        let id = UUID()
+        let categories: [CategoryPickerSheet.Category]
+    }
 
     /// A page opened as a QR code.
     private struct LegalLink: Identifiable {
@@ -45,13 +68,13 @@ struct SettingsView: View {
 
     /// A group of settings in a modal of its own, opened from its row.
     private enum Section: String, Identifiable {
-        case night, screensaver, verse, legal
+        case stations, categories, night, screensaver, verse, legal
         var id: String { rawValue }
     }
 
     /// A setting whose choices open on their own.
     private enum Setting: String, Identifiable {
-        case seekMode, screensaver, pictures, verseDelay, verseBackground
+        case seekMode, stationFilter, layout, categories, screensaver, pictures, verseDelay, verseBackground
         case nightHours, nightStart, nightEnd, nightDim
         var id: String { rawValue }
     }
@@ -74,6 +97,12 @@ struct SettingsView: View {
                             .focused($firstRowFocused)
                     }
                     group("Afișare") {
+                        valueRow("Posturi afișate", icon: "square.grid.2x2",
+                                 value: stationFilter.summary) { openSection = .stations }
+                        valueRow("Aranjare", icon: "rectangle.grid.3x2",
+                                 value: homeDisplay.layout.label) { openChoice = .layout }
+                        valueRow("Categorii", icon: "rectangle.stack",
+                                 value: homeDisplay.categoriesSummary) { openSection = .categories }
                         valueRow("Mod de noapte", icon: "moon.stars",
                                  value: nightHoursLabel) { openSection = .night }
                         valueRow("Ecran de redare", icon: "sparkles.tv",
@@ -113,7 +142,7 @@ struct SettingsView: View {
             Button("Revino", role: .destructive, action: resetToDefaults)
             Button("Anulează", role: .cancel) {}
         } message: {
-            Text("Setările de redare, de repaus, ale versetului și de noapte. Favoritele rămân.")
+            Text("Setările de redare, de repaus, ale versetului și de noapte. Favoritele, posturile afișate, aranjarea și categoriile rămân.")
         }
         // The page's own choice (playback); a section's open over it.
         .sheet(item: choice(inSection: false)) { setting in
@@ -199,6 +228,45 @@ struct SettingsView: View {
     private func sectionSheet(_ section: Section) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             switch section {
+            case .stations:
+                group("Posturi afișate", footer: stationsFooter) {
+                    valueRow("Ce posturi se văd", icon: "square.grid.2x2",
+                             value: stationFilter.mode.label) { openChoice = .stationFilter }
+                    if stationFilter.mode != .all {
+                        valueRow(pickerRowTitle, icon: "checklist",
+                                 value: "\(stationFilter.picked.count)",
+                                 action: openStationPicker)
+                    }
+                }
+                // Over the section, which stays underneath.
+                .fullScreenCover(item: $stationPicker) { list in
+                    StationPickerSheet(
+                        filter: $stationFilter,
+                        stations: list.stations,
+                        onClose: { stationPicker = nil }
+                    )
+                    .presentationBackground(.clear)
+                    .onPlayPauseCommand { playback.togglePlayback() }
+                }
+            case .categories:
+                group("Categorii", footer: categoriesFooter) {
+                    valueRow("Ce categorii se văd", icon: "rectangle.stack",
+                             value: homeDisplay.categories.label) { openChoice = .categories }
+                    if homeDisplay.categories == .hideSome {
+                        valueRow("Alege categoriile ascunse", icon: "checklist",
+                                 value: "\(homeDisplay.hiddenCategories.count)",
+                                 action: openCategoryPicker)
+                    }
+                }
+                .fullScreenCover(item: $categoryPicker) { list in
+                    CategoryPickerSheet(
+                        display: $homeDisplay,
+                        categories: list.categories,
+                        onClose: { categoryPicker = nil }
+                    )
+                    .presentationBackground(.clear)
+                    .onPlayPauseCommand { playback.togglePlayback() }
+                }
             case .night:
                 group("Mod de noapte", footer: nightFooter) {
                     valueRow("Orele de noapte", icon: "moon.stars",
@@ -297,6 +365,51 @@ struct SettingsView: View {
         .buttonBorderShape(.roundedRectangle(radius: 16))
     }
 
+    private var pickerRowTitle: String {
+        stationFilter.mode == .hideSome ? "Alege posturile ascunse" : "Alege posturile afișate"
+    }
+
+    private var stationsFooter: String {
+        switch stationFilter.mode {
+        case .all:
+            return "Poți ascunde unele posturi sau poți păstra doar câteva. Postul care cântă nu se oprește."
+        case .hideSome:
+            return "Posturile ascunse dispar din toate listele, din Favorite și din Top Shelf. Rămân favorite și revin când le afișezi din nou."
+        case .onlySome where stationFilter.only.isEmpty:
+            return "Niciun post ales încă, așa că se văd toate. Alege posturile pe care vrei să le vezi."
+        case .onlySome:
+            return "Se văd doar posturile alese, în toate listele și în Top Shelf. Celelalte rămân favorite, dacă erau, și revin când le afișezi din nou."
+        }
+    }
+
+    private var categoriesFooter: String {
+        switch homeDisplay.categories {
+        case .all: "Poți păstra doar „Pentru tine” sau „Favorite”, sau poți ascunde unele categorii."
+        case .forYouOnly: "Ecranul principal are un singur rând, „Pentru tine”, cu toate posturile."
+        case .favoritesOnly: "Ecranul principal are doar posturile tale favorite."
+        case .hideSome: "Categoriile ascunse nu mai apar pe ecranul principal; posturile lor rămân în celelalte."
+        }
+    }
+
+    /// The categories the stations shown fill, "Favorite" and "Pentru
+    /// tine" among them, as the home screen orders them.
+    private func openCategoryPicker() {
+        let categories = catalog.categoryShelves.map {
+            CategoryPickerSheet.Category(
+                key: $0.categoryKey, title: $0.title, stationCount: $0.stations.count
+            )
+        }
+        categoryPicker = CategoryPickerList(categories: categories)
+    }
+
+    /// The picker lists the whole catalog by name, hidden stations too.
+    private func openStationPicker() {
+        let stations = catalog.stations.sorted {
+            $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+        stationPicker = StationPickerList(stations: stations)
+    }
+
     private var nightHoursLabel: String {
         nightModes.hasNightHours
             ? "\(DelayLabel.hour(nightModes.nightStart)) – \(DelayLabel.hour(nightModes.nightEnd))"
@@ -329,6 +442,36 @@ struct SettingsView: View {
                     .init(value: $0, label: $0.label, detail: $0.explanation)
                 },
                 selection: Binding(get: { seekMode }, set: choose),
+                onClose: { openChoice = nil }
+            )
+        case .stationFilter:
+            ChoiceSheet(
+                title: "Posturi afișate",
+                explanation: "Ce posturi apar în aplicație. Alegerea rămâne pe acest Apple TV.",
+                choices: StationFilter.Mode.allCases.map {
+                    .init(value: $0, label: $0.label, detail: $0.explanation)
+                },
+                selection: $stationFilter.mode,
+                onClose: { openChoice = nil }
+            )
+        case .layout:
+            ChoiceSheet(
+                title: "Aranjare",
+                explanation: "Cum stau posturile pe ecranul principal.",
+                choices: HomeDisplay.Layout.allCases.map {
+                    .init(value: $0, label: $0.label, detail: $0.explanation)
+                },
+                selection: $homeDisplay.layout,
+                onClose: { openChoice = nil }
+            )
+        case .categories:
+            ChoiceSheet(
+                title: "Categorii",
+                explanation: "Ce categorii apar pe ecranul principal. Alegerea rămâne pe acest Apple TV.",
+                choices: HomeDisplay.Categories.allCases.map {
+                    .init(value: $0, label: $0.label, detail: $0.explanation)
+                },
+                selection: $homeDisplay.categories,
                 onClose: { openChoice = nil }
             )
         case .screensaver:

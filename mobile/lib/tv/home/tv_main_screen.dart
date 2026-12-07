@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../appAudioHandler.dart';
 import '../../queries/getStations.graphql.dart';
+import '../../services/home_display.dart';
 import '../../services/playlist_controller.dart';
 import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
@@ -110,6 +111,7 @@ class TvMainScreenState extends State<TvMainScreen>
   List<Station> _ordered = const [];
   List<String> _favorites = const [];
   List<String> _hidden = const [];
+  HomeDisplay _display = const HomeDisplay();
   List<Query$GetStations$station_groups> _groups = const [];
   List<TvShelf> _shelves = const [];
   _FavoriteMove? _move;
@@ -138,11 +140,13 @@ class TvMainScreenState extends State<TvMainScreen>
     _favorites = _data.favoriteStationSlugs.value;
     _hidden = _data.hiddenStationSlugs.value;
     _groups = _data.stationGroups.value;
+    _display = _data.homeDisplay.value;
     _rebuildShelves();
     _listen(_data.orderedStations.stream, (s) => _ordered = s);
     _listen(_data.favoriteStationSlugs.stream, (s) => _favorites = s);
     _listen(_data.hiddenStationSlugs.stream, (s) => _hidden = s);
     _listen(_data.stationGroups.stream, (s) => _groups = s);
+    _listen(_data.homeDisplay.stream, (d) => _display = d);
     _player.addListener(_onPlayer);
     widget.linkPlayed.addListener(_restOncePlaying);
     TvActivity.instance.addListener(_onActivity);
@@ -252,12 +256,18 @@ class TvMainScreenState extends State<TvMainScreen>
       for (final s in _ordered)
         if (!hidden.contains(s.slug)) s,
     ];
-    _shelves = TvHomeShelves.build(
-      all: all,
-      favorites: _data.favoritesIn(all),
-      groups: _groups,
+    // The station filter first (`all`), then Settings' categories and
+    // layout: the one place the rows come from.
+    _shelves = TvHomeShelves.arrange(
+      TvHomeShelves.build(
+        all: all,
+        favorites: _data.favoritesIn(all),
+        groups: _groups,
+        perGridLine: _perGridLine,
+      ),
+      _display,
       perGridLine: _perGridLine,
-    ).where((shelf) => shelf.stations.isNotEmpty).toList();
+    );
     _rowsFocus.keepOnly(
       cards: {
         for (final shelf in _shelves)
@@ -887,6 +897,8 @@ class TvMainScreenState extends State<TvMainScreen>
                 },
               ),
             ),
+            if (_display.showsNoFavorites(_shelves.length))
+              const SliverToBoxAdapter(child: _NoFavoritesNote()),
             const SliverToBoxAdapter(
                 child: SizedBox(height: _roomUnderLastRow)),
           ],
@@ -1329,6 +1341,39 @@ class _ShelfTitle extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// What the home screen says when Settings' "Categorii" shows only
+/// "Favorite" and there is none yet: how to add one, as Apple TV's.
+class _NoFavoritesNote extends StatelessWidget {
+  const _NoFavoritesNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(TvLook.margin, 8, TvLook.margin, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Niciun post la Favorite',
+              style: TextStyle(
+                  color: TvColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700)),
+          SizedBox(height: 6),
+          SizedBox(
+            width: 560,
+            child: Text(
+                'Pe postul care cântă apasă „Adaugă la favorite”, sau '
+                'alege „Toate” la Setări → Categorii, ține apăsat pe un '
+                'post și adaugă-l la favorite.',
+                style: TextStyle(
+                    color: TvColors.textSecondary, fontSize: 13, height: 1.4)),
+          ),
+        ],
+      ),
     );
   }
 }

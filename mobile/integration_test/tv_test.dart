@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
+import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
@@ -396,6 +399,211 @@ void main() {
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => app.focusedLabel == 'Ecran de redare, 30 s',
           reason: '"Gata" to close the section, back on its row');
+    });
+  });
+
+  group('Posturi afișate', () {
+    Future<void> openSettingsPage(RadioApp app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
+          reason: 'the focus to reach Settings', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Toate setările',
+          reason: 'the menu to reach "Toate setările"', presses: 5);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
+          reason: 'Settings to open');
+    }
+
+    /// From Settings' rows: "Posturi afișate" set to [mode], then its
+    /// station list opened, on its first station.
+    Future<void> chooseAndOpenList(RadioApp app, String mode) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Posturi afișate, Toate',
+          reason: 'the focus to reach "Posturi afișate"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ce posturi se văd, Toate',
+          reason: 'the section to open on its first row');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Toate',
+          reason: 'the choices to open on the chosen one');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == mode,
+          reason: 'the choices to offer "$mode"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ce posturi se văd, $mode',
+          reason: 'the choice to close back onto the section');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedLabel, startsWith('Alege posturile'),
+          reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel?.startsWith('E2E Alpha, ') ?? false,
+          reason: 'the list to open on its first station, by name');
+    }
+
+    /// Marks [station] in the open list.
+    Future<void> mark(RadioApp app, FakeStation station, String marked) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel?.startsWith('${station.title}, ') ?? false,
+          reason: 'the focus to reach ${station.title}', presses: 16);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == '${station.title}, $marked',
+          reason: '${station.title} to be marked "$marked"');
+    }
+
+    /// Back closes the list (it has no "Gata"), "Gata" the section, Back
+    /// Settings.
+    Future<void> closeAll(RadioApp app) async {
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(
+          () => app.focusedLabel?.startsWith('Alege posturile') ?? false,
+          reason: 'Back to close the list, back on its row');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
+          reason: 'the section to end with "Gata"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+          reason: 'Settings to close');
+    }
+
+    Set<String> cardSlugs() => {
+          for (final tile in find
+              .byType(TvStationTile)
+              .evaluate()
+              .map((e) => e.widget as TvStationTile))
+            tile.station.slug as String,
+        };
+
+    test(
+        '"Ascunde unele" takes a station out of the rows, Favorite '
+        'included, and it stays a favorite', (app) async {
+      final data = app.audio.stationDataService;
+      final beta = data.stations.value
+          .firstWhere((s) => s.slug == Stations.beta.slug);
+      await app.audio.setStationIsFavorite(beta, true);
+      try {
+        await app.waitFor(() => cardSlugs().contains(Stations.beta.slug),
+            reason: 'Beta to show in "Favorite"');
+        await openSettingsPage(app);
+        await chooseAndOpenList(app, 'Ascunde unele');
+        await mark(app, Stations.beta, 'ascuns');
+        await closeAll(app);
+
+        expect(data.hiddenStationSlugs.value, [Stations.beta.slug]);
+        await app.waitFor(() => !cardSlugs().contains(Stations.beta.slug),
+            reason: 'Beta to leave every row; ${app.describe()}');
+        expect(data.favoriteStationSlugs.value, contains(Stations.beta.slug),
+            reason: 'Beta stays a favorite, out of sight');
+        expect(data.getNextStation(Stations.alpha.slug)?.slug,
+            isNot(Stations.beta.slug));
+      } finally {
+        await app.audio.setStationIsFavorite(beta, false);
+      }
+    });
+
+    test('"Doar unele" leaves only the chosen stations in the rows',
+        (app) async {
+      await openSettingsPage(app);
+      await chooseAndOpenList(app, 'Doar unele');
+      expect(find.text('Niciun post ales, așa că se văd toate.'),
+          findsOneWidget,
+          reason: 'an empty choice says that every station shows');
+      await mark(app, Stations.alpha, 'ales');
+      await mark(app, Stations.gamma, 'ales');
+      await closeAll(app);
+
+      await app.waitFor(
+          () =>
+              cardSlugs().isNotEmpty &&
+              cardSlugs().every((slug) =>
+                  slug == Stations.alpha.slug || slug == Stations.gamma.slug),
+          reason: 'only Alpha and Gamma in the rows; ${cardSlugs()}');
+      // Not awaited: it resolves when playback stops, and the reset after
+      // the test cancels it.
+      app.audio.skipToNext().ignore();
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.slug ==
+              Stations.gamma.slug,
+          reason: 'next to play the only other station shown, Gamma');
+    });
+
+    /// Presses the row whose label starts with [row], then [choice] among
+    /// its choices, which close back onto the row.
+    Future<void> choose(RadioApp app, String row, String choice) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel?.startsWith('$row, ') ?? false,
+          reason: 'the focus to reach "$row"', presses: 6);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel != null &&
+              !app.focusedLabel!.startsWith('$row, '),
+          reason: 'the choices of "$row" to open');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == choice,
+          reason: '"$row" to offer "$choice"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == '$row, $choice',
+          reason: 'the choice to close back onto "$row"');
+    }
+
+    test(
+        '"Grilă" with "Doar Pentru tine" leaves one category, in lines of '
+        'cards', (app) async {
+      await openSettingsPage(app);
+      await choose(app, 'Aranjare', 'Grilă');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Categorii, Toate',
+          reason: 'the focus to reach "Categorii"', presses: 2);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ce categorii se văd, Toate',
+          reason: 'the section to open on its first row');
+      await choose(app, 'Ce categorii se văd', 'Doar Pentru tine');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
+          reason: 'the section to end with "Gata"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+          reason: 'Settings to close');
+
+      final display = app.audio.stationDataService.homeDisplay.value;
+      expect(display.layout, HomeLayout.grid);
+      expect(display.categories, HomeCategories.forYouOnly);
+      // One category, "Pentru tine", in lines: Down from its first line
+      // reaches stations of the next line, where a row would hold them all
+      // and Down would go nowhere.
+      final tiles = [
+        for (final element in find.byType(TvStationTile).evaluate())
+          (
+            slug: (element.widget as TvStationTile).station.slug as String,
+            top: app.tester.getTopLeft(find.byWidget(element.widget)).dy,
+          ),
+      ];
+      final top = tiles.map((t) => t.top).reduce((a, b) => a < b ? a : b);
+      final firstLine = {
+        for (final t in tiles)
+          if ((t.top - top).abs() < 1) t.slug,
+      };
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
+          reason: 'the focus to reach the cards', presses: 3);
+      expect(firstLine, contains(app.focusedCardSlug));
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.waitFor(
+          () =>
+              app.focusedCardSlug != null &&
+              !firstLine.contains(app.focusedCardSlug),
+          reason: 'Down to reach the next line of "Pentru tine"; '
+              'first line $firstLine, focus ${app.focusedCardSlug}');
     });
   });
 

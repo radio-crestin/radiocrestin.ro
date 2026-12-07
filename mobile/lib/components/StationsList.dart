@@ -14,7 +14,6 @@ import '../types/Station.dart';
 import '../types/playlist_item.dart';
 import '../utils/station_search.dart';
 import '../utils/station_ui.dart';
-import '../widgets/hide_station_dialog.dart';
 import '../widgets/re_add_station_button.dart';
 import '../widgets/share_sheet.dart';
 import '../widgets/station_actions_menu.dart';
@@ -38,6 +37,7 @@ class StationsList extends StatelessWidget {
     this.onShowHidden,
     this.highlight,
     this.onStationTap,
+    this.tiles = false,
   });
 
   final Station? currentStation;
@@ -47,10 +47,8 @@ class StationsList extends StatelessWidget {
   final List<String> favoriteSlugs;
   final bool isFavoritesList;
 
-  /// Called once the listener hid a station from its long-press menu;
-  /// [favoriteIndex]: the place it had among the favorites, which hiding
-  /// took it out of.
-  final void Function(Station station, int? favoriteIndex)? onStationHidden;
+  /// Called once the listener hid a station from its long-press menu.
+  final void Function(Station station)? onStationHidden;
 
   /// Plays a hidden station's rows out before it leaves the list, and an
   /// undone one's back in. Shared by every list of the page, so all the
@@ -81,6 +79,14 @@ class StationsList extends StatelessWidget {
 
   /// Called as a row is tapped, before its station starts.
   final ValueChanged<Station>? onStationTap;
+
+  /// Settings' "Aranjare" set to "Grilă": the stations as a grid of logos
+  /// with their names, several on a line, rather than rows. Its tiles
+  /// play and open the same long-press menu; they don't move by hand.
+  final bool tiles;
+
+  /// The widest a tile of the grid gets.
+  static const double _maxTileWidth = 120;
 
   /// Rows are at most this wide: wider lists show a grid.
   static const double _maxRowWidth = 700;
@@ -128,12 +134,6 @@ class StationsList extends StatelessWidget {
       .stationDataService.favoriteStationSlugs.value
       .contains(station.slug);
 
-  /// A favorite is hidden only once the listener agreed to lose it from
-  /// the favorites.
-  Future<bool> _confirmHide(BuildContext context, Station station) async =>
-      !_isFavorite(station) ||
-      await confirmHideFavoriteStation(context, station);
-
   /// Plays the station's rows out, then hides it.
   void _hide(Station station) {
     final wasFavorite = _isFavorite(station);
@@ -145,8 +145,8 @@ class StationsList extends StatelessWidget {
       'from_favorites': isFavoritesList,
     });
     void hide() {
-      final favoriteIndex = audioHandler.hideStation(station);
-      onStationHidden?.call(station, favoriteIndex);
+      audioHandler.hideStation(station);
+      onStationHidden?.call(station);
     }
 
     final transitions = rowTransitions;
@@ -159,6 +159,7 @@ class StationsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tiles) return _buildTiles(context);
     final reorder = this.reorder;
     if (reorder == null) return _buildList(context, stations, order: null);
     // A row just moved shows in its new place at once, as it lands, though
@@ -221,6 +222,58 @@ class StationsList extends StatelessWidget {
   }
 
   static Key _rowKey(Station station) => ValueKey('station-${station.slug}');
+
+  /// The stations as a grid of tiles ([tiles]).
+  Widget _buildTiles(BuildContext context) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: cardSideInset),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: _maxTileWidth,
+          mainAxisExtent: _maxTileWidth + 44,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => _buildTile(context, stations[index]),
+          childCount: stations.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTile(BuildContext context, Station station) {
+    return KeyedSubtree(
+      key: _rowKey(station),
+      child: StationActionsMenu(
+        isFavorite: favoriteSlugs.contains(station.slug),
+        onToggleFavorite: () =>
+            _toggleFavorite(station, source: 'station_menu'),
+        onShare: () => _share(context, station),
+        onHide: () {
+          audioHandler.hideStation(station);
+          onStationHidden?.call(station);
+        },
+        child: _StationTile(
+          station: station,
+          isSelected: station.slug == currentStation?.slug,
+          onTap: () => _play(station),
+        ),
+      ),
+    );
+  }
+
+  /// Plays [station], tapped in the list.
+  Future<void> _play(Station station) async {
+    onStationTap?.call(station);
+    await audioHandler.playStation(station, fromFavorites: isFavoritesList);
+    // TV channels and video-first playlists open the full player straight
+    // away so the video is immediately visible.
+    final panel = panelController;
+    if (panel != null &&
+        panel.isAttached &&
+        stationOpensFullPlayerOnTap(station)) {
+      panel.open();
+    }
+  }
 
   Widget _buildRow(
     BuildContext context,
@@ -450,7 +503,6 @@ class StationsList extends StatelessWidget {
             onToggleFavorite: () =>
                 _toggleFavorite(station, source: 'station_menu'),
             onShare: () => _share(context, station),
-            confirmHide: () => _confirmHide(context, station),
             onHide: () => _hide(station),
             drag: drag,
             onMoveUp: moveBy(-1),
@@ -520,6 +572,72 @@ class StationsList extends StatelessWidget {
                 collapses: collapses,
                 child: row,
               ),
+      ),
+    );
+  }
+}
+
+/// A station of the grid: its logo on a card, the playing one outlined,
+/// and its name under it.
+class _StationTile extends StatelessWidget {
+  const _StationTile({
+    required this.station,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final Station station;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? theme.cardColorSelected
+                      : theme.cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected
+                        ? theme.cardBorderSelected
+                        : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.thumbnail),
+                  child: station.thumbnail,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              station.displayTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.25,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

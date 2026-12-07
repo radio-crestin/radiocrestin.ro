@@ -3,7 +3,8 @@ import Foundation
 import TVServices
 
 /// Keeps the Top Shelf (see `ContentProvider` in the extension) listing
-/// the favorites and the stations played lately, as the app has them.
+/// the favorites and the stations played lately, as the app has them,
+/// without the stations the listener hid.
 ///
 /// The stations are republished at every metadata merge; the shelf takes
 /// only their names and logos, so it is saved, and the system asked to
@@ -27,15 +28,22 @@ final class TopShelfFeed {
     /// Follows `appState` from now on; later calls do nothing.
     func follow(_ appState: AppState) {
         guard subscription == nil else { return }
-        subscription = Publishers.CombineLatest3(
-            appState.$favorites, appState.$recentSlugs, appState.$stations
+        subscription = Publishers.CombineLatest4(
+            appState.$favorites, appState.$recentSlugs, appState.$stations,
+            appState.$stationFilter.combineLatest(appState.$homeDisplay)
         )
         // Before the first catalog nothing is known: the shelf saved
         // last stays.
-        .filter { _, _, stations in !stations.isEmpty }
-        .map { favorites, recents, stations in
-            TopShelfStations(
-                favorites: favorites.slugs, recents: recents, among: stations
+        .filter { _, _, stations, _ in !stations.isEmpty }
+        // The stations the listener hid stay off the shelf, favorites
+        // or not (see `StationFilter`), and the favorites with their
+        // category, when the home screen leaves it out (`HomeDisplay`).
+        .map { favorites, recents, stations, choice in
+            let (filter, display) = choice
+            return TopShelfStations(
+                favorites: display.showsFavorites ? favorites.slugs : [],
+                recents: recents,
+                among: filter.apply(stations)
             )
         }
         .removeDuplicates()
