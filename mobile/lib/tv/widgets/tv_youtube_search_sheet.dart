@@ -30,7 +30,7 @@ Future<void> showTvYoutubeSearch(
 }
 
 /// A recent song on YouTube, laid out as Apple TV's: on the left the song
-/// and "Gata", on the right a QR code that opens its search on the phone.
+/// and "Închide", on the right a QR code that opens its search on the phone.
 /// The link itself is never written.
 ///
 /// No button opens the search in the TV's YouTube app: YouTube's TV app
@@ -68,7 +68,7 @@ class TvYoutubeSearchSheet extends StatelessWidget {
   }
 }
 
-/// The left column: what is searched, and "Gata".
+/// The left column: what is searched, and "Închide".
 class _SongDetails extends StatelessWidget {
   const _SongDetails({required this.title, required this.artist});
 
@@ -133,7 +133,7 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// "Gata", a bordered capsule, as Apple TV's sheets end, focused when the
+/// "Închide", a bordered capsule, as Apple TV's search sheet ends, focused when the
 /// sheet opens; Back closes the sheet too.
 class _DoneButton extends StatelessWidget {
   const _DoneButton({required this.onDone});
@@ -159,7 +159,7 @@ class _DoneButton extends StatelessWidget {
           border: Border.all(color: const Color(0x4DFFFFFF)),
         ),
         child: const Text(
-          'Gata',
+          'Închide',
           style: TextStyle(
             color: Colors.white,
             fontSize: 18,
