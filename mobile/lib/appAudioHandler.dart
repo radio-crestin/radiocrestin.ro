@@ -880,6 +880,21 @@ class AppAudioHandler extends BaseAudioHandler {
   @visibleForTesting
   static bool holdProxyPlatform = Platform.isIOS;
 
+  /// Whether a start variant ([HlsStartVariant]) starts playing as it
+  /// loads, as on Apple TV (`replaceCurrentItem`, then `play()`).
+  ///
+  /// AVPlayer then starts as soon as it has enough data. A play() after
+  /// the load made it wait for data a second time: a tap on an HLS station
+  /// took ~65 ms longer on the iPhone 13 and the iPhone 17 simulator (400
+  /// vs 335 ms, 355 vs 290 ms). Only on a fresh native player (see
+  /// [_playsWhileLoading]); MP3 streams start no sooner this way.
+  @visibleForTesting
+  static bool startVariantPlaysWhileLoading = Platform.isIOS;
+
+  /// The play() a load started (see [startVariantPlaysWhileLoading]); null
+  /// when the last load started none.
+  Future<void>? _playbackStartedWithLoad;
+
   /// Whether a pause of a live HLS stream holds iOS background time
   /// ([IosBackgroundTask]) until the resume.
   ///
@@ -3619,6 +3634,8 @@ class AppAudioHandler extends BaseAudioHandler {
 
     _sourceLoadCanceller = null;
     PerformanceMonitor.endOperation('audio_play');
+    final startedWithLoad = _playbackStartedWithLoad;
+    _playbackStartedWithLoad = null;
 
     var reloadAtLivePoint = false;
     if (_loadedStreamType == 'HLS') {
@@ -3627,7 +3644,8 @@ class AppAudioHandler extends BaseAudioHandler {
       switch (HlsStartVariant.followUp(
         variantOffset: startVariantOffset,
         currentOffset: offset,
-        seekRestartsPlayback: _reloadNeedsSeekToPlay,
+        seekRestartsPlayback:
+            _reloadNeedsSeekToPlay && startedWithLoad == null,
       )) {
         case HlsStartFollowUp.none:
           _trace('play: the start variant already begins ${offset.inSeconds}s '
@@ -3660,10 +3678,19 @@ class AppAudioHandler extends BaseAudioHandler {
     // between, a reconnect that stopped the player (see
     // _isReconnectingOnIntent) would tell the session it paused, and
     // audio_service would leave the foreground for good in the background.
-    final playback = _playPlayer();
+    final playback = startedWithLoad ?? _playPlayer();
     _isConnecting = false;
     // The stream's audio takes over from the silence started with the load.
     _stopSilenceKeepAlive();
+    // A load that started playing may still wait for data. Its buffering
+    // came while connecting, which the state listener leaves alone.
+    if (startedWithLoad != null &&
+        player.processingState == ProcessingState.buffering &&
+        _bufferingStartedAt == null) {
+      _beginBufferingEpisode();
+      _scheduleSilenceKeepAlive();
+      _armBufferingStallTimer();
+    }
     _broadcastState(player.playbackEvent);
     if (reloadAtLivePoint) unawaited(reapplySeekOffset());
     return playback;
@@ -3773,13 +3800,19 @@ class AppAudioHandler extends BaseAudioHandler {
       android: Platform.isAndroid,
       onlyStream: onlyStream,
     );
-    Future<void> loadPlayer(String uri, {HlsHoldProxy? via}) async {
+    Future<void> loadPlayer(
+      String uri, {
+      HlsHoldProxy? via,
+      bool startsPlaying = false,
+    }) async {
+      final playsWhileLoading = startsPlaying && _playsWhileLoading;
       // Race setAudioSource against the canceller so playStation() can
       // break this await immediately instead of waiting for the timeout.
       final loadFuture = player.setAudioSource(
         AudioSource.uri(Uri.parse(uri)),
         preload: true,
       );
+      _playbackStartedWithLoad = playsWhileLoading ? _playPlayer() : null;
       // Prevent unhandled error if abandoned by Future.any
       loadFuture.ignore();
       final loading = Future.any([loadFuture, canceller]);
@@ -3790,7 +3823,10 @@ class AppAudioHandler extends BaseAudioHandler {
     // Listeners are counted from the tracking parameters, so the variant
     // carries them too, and so does the request the hold proxy makes. The
     // app keeps the URL itself: the proxy URL is the player's alone.
-    Future<({String url, String? proxyUrl})> load(String url) async {
+    Future<({String url, String? proxyUrl})> load(
+      String url, {
+      bool startsPlaying = false,
+    }) async {
       final trackedUrl = addTrackingParametersToUrl(url);
       final proxy = _streamsWithoutHoldProxy.contains(streamUrl)
           ? null
@@ -3804,11 +3840,11 @@ class AppAudioHandler extends BaseAudioHandler {
       // A newer load took over while the proxy got ready.
       if (opId != _playOperationId) throw StateError('load superseded');
       if (proxy == null || proxied == null) {
-        await loadPlayer(trackedUrl);
+        await loadPlayer(trackedUrl, startsPlaying: startsPlaying);
         return (url: trackedUrl, proxyUrl: null);
       }
       try {
-        await loadPlayer(proxied.url, via: proxy);
+        await loadPlayer(proxied.url, via: proxy, startsPlaying: startsPlaying);
         return (url: trackedUrl, proxyUrl: proxied.url);
       } catch (e) {
         if (!_mayBypassHoldProxy(e, proxy, proxied.session, opId)) rethrow;
@@ -3817,7 +3853,7 @@ class AppAudioHandler extends BaseAudioHandler {
         // A fresh native player, as for every retry in play().
         await player.stop();
         if (opId != _playOperationId) rethrow;
-        await loadPlayer(trackedUrl);
+        await loadPlayer(trackedUrl, startsPlaying: startsPlaying);
         // Only now is the proxy suspect: the origin answers without it. Had
         // this load failed too, the network or the origin would explain
         // both, and the next load goes through the proxy again.
@@ -3846,7 +3882,10 @@ class AppAudioHandler extends BaseAudioHandler {
       );
     }
     try {
-      final loaded = await load(variantUrl);
+      final loaded = await load(
+        variantUrl,
+        startsPlaying: startVariantPlaysWhileLoading,
+      );
       return (
         url: loaded.url,
         proxyUrl: loaded.proxyUrl,
@@ -4302,6 +4341,13 @@ class AppAudioHandler extends BaseAudioHandler {
       _trace('play: restart seek failed ($e)');
     });
   }
+
+  /// Whether a load starting now may also start playing: on a fresh
+  /// native player, which a stop left idle. A source loaded into a player
+  /// that is playing (or paused) may stay silent on Darwin (see
+  /// [_stayAtLiveEdge]).
+  bool get _playsWhileLoading =>
+      !player.playing && player.processingState == ProcessingState.idle;
 
   /// Whether the source just loaded plays only once a seek completes: a
   /// Darwin reload while already playing (see [_stayAtLiveEdge]).
