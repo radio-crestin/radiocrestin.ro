@@ -14,7 +14,6 @@ import '../types/Station.dart';
 import '../types/playlist_item.dart';
 import '../utils/station_search.dart';
 import '../utils/station_ui.dart';
-import '../widgets/hide_station_dialog.dart';
 import '../widgets/re_add_station_button.dart';
 import '../widgets/share_sheet.dart';
 import '../widgets/station_actions_menu.dart';
@@ -47,10 +46,8 @@ class StationsList extends StatelessWidget {
   final List<String> favoriteSlugs;
   final bool isFavoritesList;
 
-  /// Called once the listener hid a station from its long-press menu;
-  /// [favoriteIndex]: the place it had among the favorites, which hiding
-  /// took it out of.
-  final void Function(Station station, int? favoriteIndex)? onStationHidden;
+  /// Called once the listener hid a station from its long-press menu.
+  final void Function(Station station)? onStationHidden;
 
   /// Plays a hidden station's rows out before it leaves the list, and an
   /// undone one's back in. Shared by every list of the page, so all the
@@ -128,12 +125,6 @@ class StationsList extends StatelessWidget {
       .stationDataService.favoriteStationSlugs.value
       .contains(station.slug);
 
-  /// A favorite is hidden only once the listener agreed to lose it from
-  /// the favorites.
-  Future<bool> _confirmHide(BuildContext context, Station station) async =>
-      !_isFavorite(station) ||
-      await confirmHideFavoriteStation(context, station);
-
   /// Plays the station's rows out, then hides it.
   void _hide(Station station) {
     final wasFavorite = _isFavorite(station);
@@ -145,8 +136,8 @@ class StationsList extends StatelessWidget {
       'from_favorites': isFavoritesList,
     });
     void hide() {
-      final favoriteIndex = audioHandler.hideStation(station);
-      onStationHidden?.call(station, favoriteIndex);
+      audioHandler.hideStation(station);
+      onStationHidden?.call(station);
     }
 
     final transitions = rowTransitions;
@@ -450,7 +441,6 @@ class StationsList extends StatelessWidget {
             onToggleFavorite: () =>
                 _toggleFavorite(station, source: 'station_menu'),
             onShare: () => _share(context, station),
-            confirmHide: () => _confirmHide(context, station),
             onHide: () => _hide(station),
             drag: drag,
             onMoveUp: moveBy(-1),

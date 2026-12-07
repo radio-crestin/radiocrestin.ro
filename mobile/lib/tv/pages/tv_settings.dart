@@ -7,19 +7,21 @@ import '../../globals.dart' as globals;
 import '../../seek_mode_manager.dart';
 import '../../services/analytics_service.dart';
 import '../../services/default_settings.dart';
+import '../../services/station_data_service.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../widgets/tv_circle_button.dart';
 import 'tv_settings_rows.dart';
 import 'tv_settings_sections.dart';
 import 'tv_settings_sheets.dart';
+import 'tv_station_picker.dart';
 
 /// Android TV's Settings, in Apple TV's style (`SettingsView.swift`): the
 /// page's icon and "Setări" on the left; on the right, groups of filled
 /// rows (icon, name, value, chevron), the first one in focus.
 ///
-/// "Încărcare în avans" opens its choices at once; "Mod de noapte",
-/// "Ecran de redare", "Versetul zilei" and "Legal" open their section in a
-/// modal ([showTvSettingsSection]), whose choices stack over it. Left from
+/// "Încărcare în avans" opens its choices at once; "Posturi afișate", "Mod
+/// de noapte", "Ecran de redare", "Versetul zilei" and "Legal" open their
+/// section in a modal ([showTvSettingsSection]), whose choices stack over it. Left from
 /// the rows reaches "Înapoi", Right from it comes back; "Înapoi" and Back
 /// close the page.
 class TvSettings extends StatefulWidget {
@@ -142,6 +144,29 @@ class _PageMark extends StatelessWidget {
   }
 }
 
+/// "Posturi afișate", with how many stations the choice leaves out.
+class _StationFilterRow extends StatelessWidget {
+  const _StationFilterRow({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = GetIt.instance<StationDataService>();
+    return StreamBuilder<List<String>>(
+      stream: data.hiddenStationSlugs.stream,
+      initialData: data.hiddenStationSlugs.value,
+      builder: (context, snapshot) => TvSettingsRow(
+        'Posturi afișate',
+        Icons.grid_view_rounded,
+        tvStationFilterSummary(
+            data.stationFilter.value, snapshot.data ?? const []),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
 /// The page's groups, as Apple TV's: "Redare", "Afișare", "Ajutor" and
 /// "Despre aplicație".
 class _Groups extends StatelessWidget {
@@ -189,6 +214,8 @@ class _Groups extends StatelessWidget {
               autofocus: true, onPressed: () => _chooseSeekMode(context)),
         ]),
         TvSettingsGroup('Afișare', rows: [
+          _StationFilterRow(
+              onPressed: () => open(TvSettingsSection.stations)),
           TvSettingsRow('Mod de noapte', Icons.nights_stay_rounded,
               tvNightHoursLabel(night),
               onPressed: () => open(TvSettingsSection.night)),
@@ -280,7 +307,7 @@ class _Groups extends StatelessWidget {
       context,
       title: 'Revii la valorile implicite?',
       message: 'Setările ecranului de redare, ale versetului și de noapte. '
-          'Favoritele rămân.',
+          'Favoritele și posturile afișate rămân.',
       confirm: 'Revino',
     );
     if (ok) await TvSettingsDefaults.reset();

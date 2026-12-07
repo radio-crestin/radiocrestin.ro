@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 
+import '../../services/analytics_service.dart';
+import '../../services/station_data_service.dart';
+import '../../services/station_filter.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../widgets/tv_sheet.dart';
 import 'tv_settings_rows.dart';
 import 'tv_settings_sheets.dart';
+import 'tv_station_picker.dart';
 
 /// Any change to the settings a section shows.
 final _settingsChanges =
@@ -11,7 +16,7 @@ final _settingsChanges =
 
 /// A group of Settings in a modal of its own, opened from its row on the
 /// page, as Apple TV's Settings sections (`SettingsView.sectionSheet`).
-enum TvSettingsSection { night, screensaver, verse, legal }
+enum TvSettingsSection { stations, night, screensaver, verse, legal }
 
 /// "21:00 – 06:00", or "Oprit".
 String tvNightHoursLabel(TvNightModes night) => night.hasNightHours
@@ -59,10 +64,92 @@ class _SectionGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (section) {
+        TvSettingsSection.stations => const _StationsGroup(),
         TvSettingsSection.night => const _NightGroup(),
         TvSettingsSection.screensaver => const _ScreensaverGroup(),
         TvSettingsSection.verse => const _VerseGroup(),
         TvSettingsSection.legal => const _LegalGroup(),
+      };
+}
+
+/// "Posturi afișate", as Apple TV's: which stations show, and, unless all
+/// of them, the list to pick them from.
+class _StationsGroup extends StatelessWidget {
+  const _StationsGroup();
+
+  static StationDataService get _data =>
+      GetIt.instance<StationDataService>();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<StationFilter>(
+      stream: _data.stationFilter.stream,
+      initialData: _data.stationFilter.value,
+      builder: (context, snapshot) {
+        final filter = snapshot.data ?? const StationFilter();
+        final hiding = filter.mode == StationFilterMode.hideSome;
+        return TvSettingsGroup('Posturi afișate',
+            footer: _stationsFooter(filter),
+            rows: [
+              TvSettingsRow('Ce posturi se văd', Icons.grid_view_rounded,
+                  filter.mode.label,
+                  autofocus: true,
+                  onPressed: () => _chooseStationFilterMode(context, filter)),
+              if (filter.mode != StationFilterMode.all)
+                TvSettingsRow(
+                    hiding
+                        ? 'Alege posturile ascunse'
+                        : 'Alege posturile afișate',
+                    Icons.checklist_rounded,
+                    '${filter.picked.length}',
+                    onPressed: () => showTvStationPicker(context)),
+            ]);
+      },
+    );
+  }
+
+  void _chooseStationFilterMode(BuildContext context, StationFilter filter) =>
+      showTvChoiceSheet<StationFilterMode>(
+        context,
+        title: 'Posturi afișate',
+        explanation: 'Ce posturi apar în aplicație. Alegerea rămâne pe '
+            'acest televizor.',
+        selected: filter.mode,
+        choices: [
+          for (final mode in StationFilterMode.values)
+            TvChoice(mode, mode.label, mode.tvExplanation),
+        ],
+        onChoose: (mode) {
+          AnalyticsService.instance.capture('button_clicked', {
+            'button_name': 'station_filter_mode',
+            'mode': mode.name,
+            'platform': 'android_tv',
+          });
+          _data.setStationFilter(_data.stationFilter.value.copyWith(mode: mode));
+        },
+      );
+}
+
+String _stationsFooter(StationFilter filter) => switch (filter.mode) {
+      StationFilterMode.all => 'Poți ascunde unele posturi sau poți păstra '
+          'doar câteva. Postul care cântă nu se oprește.',
+      StationFilterMode.hideSome => 'Posturile ascunse dispar din toate '
+          'listele și de la Favorite. Rămân favorite și revin când le '
+          'afișezi din nou.',
+      StationFilterMode.onlySome when filter.only.isEmpty => 'Niciun post '
+          'ales încă, așa că se văd toate. Alege posturile pe care vrei să '
+          'le vezi.',
+      StationFilterMode.onlySome => 'Se văd doar posturile alese, în toate '
+          'listele. Celelalte rămân favorite, dacă erau, și revin când le '
+          'afișezi din nou.',
+    };
+
+/// The TV says "post", as Apple TV, where the phone says "stație".
+extension TvStationFilterModeWords on StationFilterMode {
+  String get tvExplanation => switch (this) {
+        StationFilterMode.all => 'Se văd toate posturile.',
+        StationFilterMode.hideSome => 'Alegi posturile care nu se mai văd.',
+        StationFilterMode.onlySome => 'Alegi singurele posturi care se văd.',
       };
 }
 

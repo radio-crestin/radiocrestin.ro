@@ -24,7 +24,7 @@ import '../services/local_log_store.dart';
 import '../services/log_upload_service.dart';
 import '../services/playback_preferences.dart';
 import '../services/station_data_service.dart';
-import 'HiddenStationsPage.dart';
+import 'StationFilterPage.dart';
 import 'LogsViewerPage.dart';
 import '../seek_mode_manager.dart';
 import '../theme.dart';
@@ -118,8 +118,14 @@ class _SettingsPageState extends State<SettingsPage> {
   Timer? _diagnosticTicker;
 
   final StationDataService _stationDataService = getIt<StationDataService>();
-  late int _hiddenCount = _stationDataService.hiddenStations.length;
+  /// "Stații afișate"'s value: "Toate", "3 stații ascunse", "Doar 5 stații".
+  late String _stationFilterSummary = _currentStationFilterSummary();
   StreamSubscription<List<String>>? _hiddenSub;
+
+  String _currentStationFilterSummary() => StationFilterPage.summary(
+        _stationDataService.stationFilter.value,
+        _stationDataService.hiddenStationSlugs.value,
+      );
 
   /// Whether the page is the desktop app's (a Mac, Windows or Linux),
   /// which leaves out what only a phone has: the theme picker (desktop is
@@ -143,8 +149,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _loadShareData();
     _hiddenSub = _stationDataService.hiddenStationSlugs.stream.listen((_) {
       if (!mounted) return;
-      setState(
-          () => _hiddenCount = _stationDataService.hiddenStations.length);
+      setState(() => _stationFilterSummary = _currentStationFilterSummary());
     });
 
     final audioHandler = getIt<AppAudioHandler>();
@@ -995,13 +1000,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 _buildSettingsTile(
-                  icon: Icons.visibility_off_outlined,
-                  title: 'Stații ascunse',
-                  subtitle: HiddenStationsPage.countText(_hiddenCount),
+                  icon: Icons.visibility_outlined,
+                  title: StationFilterPage.title,
+                  subtitle: _stationFilterSummary,
                   onTap: () {
                     AnalyticsService.instance.capture('button_clicked',
-                        {'button_name': 'hidden_stations'});
-                    HiddenStationsPage.show(context);
+                        {'button_name': 'station_filter'});
+                    StationFilterPage.show(context);
                   },
                 ),
               ]),

@@ -142,10 +142,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// a station just hidden.
   final StatusSnackbarController _statusSnackbar = StatusSnackbarController();
 
-  /// The station last hidden from a list, for the snackbar's "Anulează";
-  /// [favoriteIndex]: the place it had among the favorites, which hiding
-  /// took it out of.
-  ({Station station, int? favoriteIndex})? _lastHidden;
+  /// The station last hidden from a list, for the snackbar's "Anulează".
+  Station? _lastHidden;
 
   /// The category whose hidden stations the list shows in their places,
   /// dimmed: one chosen with all its stations hidden. They stay while it
@@ -396,8 +394,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Tells that [station] left the lists, with an undo.
-  void _onStationHidden(Station station, int? favoriteIndex) {
-    _lastHidden = (station: station, favoriteIndex: favoriteIndex);
+  void _onStationHidden(Station station) {
+    _lastHidden = station;
     _statusSnackbar.showStationHidden(station);
     // Search results leave the chosen category aside.
     if (_query.isEmpty) _growInHiddenAround(station);
@@ -435,7 +433,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'station_id': station.id,
       'station_slug': station.slug,
     });
-    if (_lastHidden?.station.slug == station.slug) {
+    if (_lastHidden?.slug == station.slug) {
       _lastHidden = null;
       _statusSnackbar.clearStationHidden();
     }
@@ -443,7 +441,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Shows the station last hidden again, back in its place among the
-  /// favorites if it was one.
+  /// favorites if it is one.
   void _undoHide() {
     final hidden = _lastHidden;
     if (hidden == null) return;
@@ -451,18 +449,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     AnalyticsService.instance.capture('button_clicked', {
       'button_name': 'station_unhide',
       'source': 'undo',
-      'station_id': hidden.station.id,
-      'station_slug': hidden.station.slug,
+      'station_id': hidden.id,
+      'station_slug': hidden.slug,
     });
     // Before the lists get it back, so its rows grow in; one listed in its
     // place lights up there instead.
-    if (!_isShownHidden(hidden.station)) {
-      _rowTransitions.enter(hidden.station.slug);
-    }
-    unawaited(_audioHandler.unhideStation(
-      hidden.station,
-      favoriteIndex: hidden.favoriteIndex,
-    ));
+    if (!_isShownHidden(hidden)) _rowTransitions.enter(hidden.slug);
+    unawaited(_audioHandler.unhideStation(hidden));
   }
 
   void _pruneImageDiskCache() {
