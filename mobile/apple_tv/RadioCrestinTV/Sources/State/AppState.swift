@@ -139,6 +139,23 @@ final class AppState: ObservableObject {
     /// answer all session. Launch and app-resume always recheck.
     private var privateFetchDisabled = false
 
+    // MARK: - Live playlist
+
+    /// The items the live playlist sync fetched last, from
+    /// `/station-playlist`, whose answer is at most 5 s old.
+    private struct LivePlaylist {
+        let stationId: Int
+        let items: [PlaylistItem]
+        let fetchedAt: Date
+    }
+    private var livePlaylist: LivePlaylist?
+
+    /// How long the live list stands over the catalog's. The catalog and
+    /// the private payload are cached for up to a minute each, so a list
+    /// fetched since may be newer than theirs; once the sync has stopped
+    /// that long, theirs is the newer one.
+    static let livePlaylistLifetime: TimeInterval = 120
+
     // MARK: - Audio sync hooks (set by RootView after AudioPlayer init)
 
     /// Returns the 10s-aligned PROGRAM-DATE-TIME of the audio currently
@@ -870,11 +887,35 @@ final class AppState: ObservableObject {
     /// wins (its metadata flows through `/stations-metadata` normally).
     /// Recomputes `privateStationIds` as a side effect so the pinned
     /// ordering always matches the catalog it was derived from.
+    /// The station whose playlist the live sync fetched keeps that list
+    /// (`withLivePlaylist`).
     private func withPrivate(_ publicStations: [Station]) -> [Station] {
         let publicIds = Set(publicStations.map(\.id))
         let exclusives = privateStations.filter { !publicIds.contains($0.id) }
         privateStationIds = Set(exclusives.map(\.id))
-        return publicStations + exclusives
+        return (publicStations + exclusives).map(withLivePlaylist)
+    }
+
+    /// The live sync fetched a playlist station's items: its card and its
+    /// page list them at once, YouTube clips included. Nothing else of the
+    /// station changes, so nothing that plays is touched.
+    func playlistFetched(_ items: [PlaylistItem], forStationId id: Int) {
+        livePlaylist = LivePlaylist(stationId: id, items: items, fetchedAt: Date())
+        guard let index = stations.firstIndex(where: { $0.id == id }),
+              stations[index].playlistItems != items
+        else { return }
+        stations[index].playlistItems = items
+        refreshCurrentStation()
+    }
+
+    /// `station` with the live sync's list, while that is the newer one.
+    private func withLivePlaylist(_ station: Station) -> Station {
+        guard let live = livePlaylist, live.stationId == station.id,
+              Date().timeIntervalSince(live.fetchedAt) < Self.livePlaylistLifetime
+        else { return station }
+        var copy = station
+        copy.playlistItems = live.items
+        return copy
     }
 
     /// Merges each station with its payloads under its `SongClock`:

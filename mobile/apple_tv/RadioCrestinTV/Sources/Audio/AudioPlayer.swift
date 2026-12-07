@@ -265,13 +265,16 @@ final class AudioPlayer: ObservableObject {
     /// spinning forever through a fully-broken playlist.
     private var consecutivePlaylistErrors = 0
 
-    /// 5s poll loop that keeps the playlist in sync with the backend while
-    /// the player screen is open. Started/stopped by `NowPlayingView`
-    /// (appear/disappear + scenePhase).
+    /// Poll loop that keeps the playlist in sync with the backend, at the
+    /// cadence `PlaylistRefresh` sets for the current station.
     private var playlistSyncTask: Task<Void, Never>?
 
-    /// Cadence of the live playlist sync poll.
-    private static let playlistSyncInterval: TimeInterval = 5
+    /// Cadence of the running playlist sync; nil while none runs.
+    private(set) var playlistSyncInterval: TimeInterval?
+
+    /// Whether the current station's page shows: `NowPlayingView` while it
+    /// is on screen and the scene is active.
+    private var playlistPageIsOpen = false
 
     /// Periodic time observer feeding `vodPosition` for playlist VOD items.
     private var timeObserver: Any?
@@ -344,6 +347,11 @@ final class AudioPlayer: ObservableObject {
     /// unset) plays the playlist again from its first item. Wired by
     /// `PlaybackCoordinator` to the next station in the row.
     var onPlaylistFinished: (() -> Bool)?
+
+    /// Fired with each playlist the live sync fetched, YouTube clips
+    /// included (the engine keeps only what it can play): `AppState`
+    /// shows the station's list from it. Wired by `PlaybackCoordinator`.
+    var onPlaylistFetched: ((_ stationId: Int, _ items: [PlaylistItem]) -> Void)?
 
     /// Fired when the audio of a live item starts playing: a tune-in, a
     /// resume, a seek-mode change, a recovery or the fallback to another
@@ -432,6 +440,8 @@ final class AudioPlayer: ObservableObject {
             directStreamPausedAt = nil
         }
         currentStation = station
+        // Every way out below: the sync follows the new station.
+        defer { updatePlaylistSync() }
         resumesAfterInterruption = false
         // Whatever played before — another station, kind or a pending
         // retry — stops here, so nothing of it can act on the new station.
@@ -533,6 +543,8 @@ final class AudioPlayer: ObservableObject {
         // An editor retuned the station's gain: heard at once.
         applyStationGain()
         adoptStreamsWhileWaiting()
+        // Or its playlist's refresh.
+        updatePlaylistSync()
     }
 
     /// The loudness gain the app applies to what plays now (see
@@ -603,41 +615,58 @@ final class AudioPlayer: ObservableObject {
 
     // MARK: - Live playlist sync
 
-    /// Begin the 5s playlist poll. Idempotent — a second call while the
-    /// loop is running is a no-op, and non-playlist stations never start.
-    /// Driven by `NowPlayingView` on appear / scene-active.
-    func startPlaylistSync() {
-        guard currentStation?.kind == .playlist else { return }
-        guard playlistSyncTask == nil else { return }
+    /// The current station's page came on screen. Driven by
+    /// `NowPlayingView` on appear / scene-active.
+    func playlistPageOpened() {
+        playlistPageIsOpen = true
+        updatePlaylistSync()
+    }
+
+    /// The current station's page left the screen (disappear /
+    /// scene-inactive). A station with its own refresh keeps it.
+    func playlistPageClosed() {
+        playlistPageIsOpen = false
+        updatePlaylistSync()
+    }
+
+    /// Runs the playlist poll at the cadence `PlaylistRefresh` sets for
+    /// the current station, restarting it when that changes. A (re)start
+    /// fetches at once, then once per interval.
+    private func updatePlaylistSync() {
+        let interval = PlaylistRefresh.interval(
+            for: currentStation, pageIsOpen: playlistPageIsOpen
+        )
+        guard interval != playlistSyncInterval else { return }
+        stopPlaylistSync()
+        guard let interval else { return }
+        playlistSyncInterval = interval
         playlistSyncTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(
-                    nanoseconds:
-                        UInt64(Self.playlistSyncInterval * 1_000_000_000)
-                )
-                guard !Task.isCancelled else { break }
                 await self?.syncPlaylistOnce()
+                try? await Task.sleep(for: .seconds(interval))
             }
         }
     }
 
-    /// Stop the playlist poll. Driven by `NowPlayingView` on disappear /
-    /// scene-inactive, and by `stop()`.
-    func stopPlaylistSync() {
+    private func stopPlaylistSync() {
         playlistSyncTask?.cancel()
         playlistSyncTask = nil
+        playlistSyncInterval = nil
     }
 
-    /// One poll iteration: fetch the server's current playlist and
-    /// reconcile it into the playing list. Network errors and "station
-    /// not in response" are silently skipped — the next tick retries.
+    /// One poll iteration: fetch the server's current playlist, hand it
+    /// to `onPlaylistFetched` and reconcile it into the playing list.
+    /// Network errors and "station not in response" are silently
+    /// skipped — the next tick retries.
     private func syncPlaylistOnce() async {
         guard let station = currentStation, station.kind == .playlist else {
             return
         }
         guard let items = try? await repository.fetchStationPlaylist(
             stationSlug: station.slug
-        ) else { return }
+        ), !Task.isCancelled, currentStation?.id == station.id
+        else { return }
+        onPlaylistFetched?(station.id, items)
         applyPlaylistUpdate(items)
     }
 

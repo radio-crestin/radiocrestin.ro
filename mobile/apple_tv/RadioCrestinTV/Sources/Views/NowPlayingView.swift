@@ -128,33 +128,26 @@ struct NowPlayingView: View {
             YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
                 .presentationBackground(.clear)
         }
-        // Live playlist sync lifecycle: poll every 5s while this screen
-        // shows a playlist station and the scene is active; stop on
-        // disappear, backgrounding, or navigating to another station.
-        .onAppear { startPlaylistSyncIfNeeded() }
-        .onDisappear { player.stopPlaylistSync() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                startPlaylistSyncIfNeeded()
-            } else {
-                player.stopPlaylistSync()
-            }
-        }
+        // Live playlist sync: the engine polls a playlist while this
+        // screen shows and the scene is active, or for as long as the
+        // station plays when it sets its own refresh (`PlaylistRefresh`).
+        // Prev/next swapping the station under this view need nothing
+        // here: the engine follows the station it plays.
+        .onAppear { pageVisibilityChanged() }
+        .onDisappear { player.playlistPageClosed() }
+        .onChange(of: scenePhase) { _, _ in pageVisibilityChanged() }
         .onChange(of: station.id) { _, _ in
-            // Prev/next can swap the station under this mounted view —
-            // restart (or stop) the poller to match the new kind.
-            player.stopPlaylistSync()
-            startPlaylistSyncIfNeeded()
             // A radio has no list to take the focus carried to it.
             if station.kind != .playlist { listCarriesFocus = false }
         }
     }
 
-    /// Start polling only when the visible station is a playlist and the
-    /// scene is active. `startPlaylistSync` itself is double-start safe.
-    private func startPlaylistSyncIfNeeded() {
-        guard station.kind == .playlist, scenePhase == .active else { return }
-        player.startPlaylistSync()
+    private func pageVisibilityChanged() {
+        if scenePhase == .active {
+            player.playlistPageOpened()
+        } else {
+            player.playlistPageClosed()
+        }
     }
 
     // MARK: - Audio layout (radio + playlist audio items)
