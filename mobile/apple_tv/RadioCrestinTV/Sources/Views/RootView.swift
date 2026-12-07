@@ -117,6 +117,7 @@ struct RootView: View {
             SettingsScreen(
                 seekMode: $appState.seekMode,
                 stationFilter: $appState.stationFilter,
+                homeDisplay: $appState.homeDisplay,
                 catalog: appState,
                 ambient: ambient,
                 nightModes: nightModes,
@@ -415,6 +416,7 @@ private struct OpenedCard {
 private struct SettingsScreen: View {
     @Binding var seekMode: SeekMode
     @Binding var stationFilter: StationFilter
+    @Binding var homeDisplay: HomeDisplay
     let catalog: AppState
     let ambient: AmbientSettings
     let nightModes: NightModes
@@ -427,6 +429,7 @@ private struct SettingsScreen: View {
             SettingsView(
                 seekMode: $seekMode,
                 stationFilter: $stationFilter,
+                homeDisplay: $homeDisplay,
                 catalog: catalog,
                 ambient: ambient,
                 nightModes: nightModes,

@@ -30,16 +30,19 @@ final class TopShelfFeed {
         guard subscription == nil else { return }
         subscription = Publishers.CombineLatest4(
             appState.$favorites, appState.$recentSlugs, appState.$stations,
-            appState.$stationFilter
+            appState.$stationFilter.combineLatest(appState.$homeDisplay)
         )
         // Before the first catalog nothing is known: the shelf saved
         // last stays.
         .filter { _, _, stations, _ in !stations.isEmpty }
         // The stations the listener hid stay off the shelf, favorites
-        // or not (see `StationFilter`).
-        .map { favorites, recents, stations, filter in
-            TopShelfStations(
-                favorites: favorites.slugs, recents: recents,
+        // or not (see `StationFilter`), and the favorites with their
+        // category, when the home screen leaves it out (`HomeDisplay`).
+        .map { favorites, recents, stations, choice in
+            let (filter, display) = choice
+            return TopShelfStations(
+                favorites: display.showsFavorites ? favorites.slugs : [],
+                recents: recents,
                 among: filter.apply(stations)
             )
         }

@@ -15,12 +15,23 @@ struct StationShelf: Identifiable, Equatable {
     let id: ID
     let title: String
     let stations: [Station]
+    /// The category's slug, for a category row.
+    var groupSlug: String? = nil
+    /// Settings' "Aranjare" set to "Grilă" (see `HomeDisplay`).
+    var showsAsGrid = false
 
     /// Whether the stations stand in a grid, line under line, with no
     /// scrolling sideways: the stations without a category, at the end
-    /// of the page. A row among the categories at first, it read as one
-    /// more category; a grid closes the page with all of them in sight.
-    var isGrid: Bool { id == .others }
+    /// of the page, and every category in the "Grilă" layout. A row among
+    /// the categories at first, the stations without one read as one more
+    /// category; a grid closes the page with all of them in sight.
+    var isGrid: Bool { showsAsGrid || id == .others }
+
+    /// The id Settings keeps for a hidden category: the category's slug,
+    /// which stays the same across catalog reloads.
+    var categoryKey: String {
+        groupSlug.map { "group-\($0)" } ?? id.categoryKey
+    }
 }
 
 /// One line of cards on the home screen: a row that scrolls sideways, or
@@ -42,7 +53,10 @@ struct ShelfLine: Identifiable, Equatable {
 
     /// The line as a row of its own, for the view that draws it.
     var shown: StationShelf {
-        StationShelf(id: shelf.id, title: shelf.title, stations: stations)
+        StationShelf(
+            id: shelf.id, title: shelf.title, stations: stations,
+            groupSlug: shelf.groupSlug, showsAsGrid: shelf.showsAsGrid
+        )
     }
 }
 
@@ -249,7 +263,8 @@ enum HomeShelves {
                 id: .group(entry.group.id),
                 title: entry.group.name,
                 stations: stations.filter { entry.ids.contains($0.id) }
-                    + stations.filter { guests.contains($0.id) }
+                    + stations.filter { guests.contains($0.id) },
+                groupSlug: entry.group.slug
             )
         }
     }

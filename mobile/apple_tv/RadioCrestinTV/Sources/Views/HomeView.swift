@@ -440,6 +440,9 @@ struct HomeView: View {
                         onUp: index == 0 ? { headerFocus = UUID() } : nil
                     )
                 }
+                if appState.homeDisplay.showsNoFavorites(in: shelves) {
+                    NoFavoritesNote()
+                }
             }
             // The page starts at the screen's top, above the scroller.
             .padding(.top, -HomeLayout.scrollerTop)
@@ -782,5 +785,25 @@ private struct PlayerShade: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// What the home screen says when Settings' "Categorii" shows only
+/// "Favorite" and there is none yet: how to add one.
+private struct NoFavoritesNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Niciun post la Favorite")
+                .font(.system(size: 34, weight: .bold))
+                .foregroundStyle(Theme.textPrimary)
+            Text("Pe pagina postului care cântă apasă „Adaugă la favorite”, sau alege „Toate” la Setări → Categorii, ține apăsat pe un post și adaugă-l la favorite.")
+                .font(.system(size: 26))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 1100, alignment: .leading)
+        .padding(.horizontal, HomeLayout.margin)
+        .padding(.top, Theme.Spacing.lg)
+        .accessibilityElement(children: .combine)
     }
 }

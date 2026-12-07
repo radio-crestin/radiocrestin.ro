@@ -73,6 +73,16 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// How the home screen lays out its rows and which categories it shows
+    /// (Settings' "Aranjare" and "Categorii"), applied after
+    /// `stationFilter` in `homeShelves`.
+    @Published var homeDisplay = HomeDisplay() {
+        didSet {
+            guard homeDisplay != oldValue else { return }
+            HomeDisplayStore(defaults: defaults).save(homeDisplay)
+        }
+    }
+
     /// The stations the listener has the app show (see `StationFilter`).
     /// The station that plays keeps playing when it gets hidden; only the
     /// lists, and stepping through them, leave it out.
@@ -337,6 +347,7 @@ final class AppState: ObservableObject {
         )
         self.recentSlugs = defaults.stringArray(forKey: Keys.recents) ?? []
         self.stationFilter = StationFilterStore(defaults: defaults).load()
+        self.homeDisplay = HomeDisplayStore(defaults: defaults).load()
         if let saved = defaults.string(forKey: Keys.sort),
            let opt = StationSort(rawValue: saved) {
             self.sortOption = opt
@@ -1403,11 +1414,16 @@ final class AppState: ObservableObject {
             shownStations.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
+        // The fallback keeps to the stations the home screen's categories
+        // show (`homeDisplay`).
+        let onHome = Set(homeShelves.flatMap { $0.stations.map(\.id) })
         guard let id = StationOrder.neighbor(
             of: station.id,
             step: step,
             in: browsingOrder.filter { byId[$0] != nil || $0 == station.id },
-            orElseIn: displayedStations(in: .all).map(\.id)
+            orElseIn: displayedStations(in: .all).map(\.id).filter {
+                onHome.contains($0) || $0 == station.id
+            }
         ) else { return nil }
         return byId[id]
     }
@@ -1422,8 +1438,16 @@ final class AppState: ObservableObject {
     }
 
     /// The home screen's rows, each in its fixed order (see
-    /// `HomeShelves.build`).
+    /// `HomeShelves.build`): the stations `stationFilter` shows, in the
+    /// categories and the layout of `homeDisplay`. The one place the rows
+    /// come from: the page, previous / next and the hero all follow it.
     var homeShelves: [StationShelf] {
+        homeDisplay.arrange(categoryShelves)
+    }
+
+    /// Every row the stations shown fill, before `homeDisplay` picks
+    /// among them: what Settings' category list offers.
+    var categoryShelves: [StationShelf] {
         HomeShelves.build(
             all: displayedStations(in: .all),
             favorites: displayedStations(in: .favorites),
