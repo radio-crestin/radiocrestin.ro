@@ -114,6 +114,15 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   DateTime _stoppedAt = DateTime.now();
   Timer? _verseDue;
 
+  /// A video as last seen, and the wait before a resting video, gone, gives
+  /// way to the playing screen ([_followVideo]).
+  late bool _wasVideo = widget.inputs().isVideo;
+  Timer? _videoGone;
+
+  /// From one TV channel to the next the video stops for a moment: only a
+  /// video gone this long is a radio's turn.
+  static const _videoGoneAfter = Duration(seconds: 2);
+
   static const _sleepAllowedAfter = Duration(hours: 1);
   static const _recheck = Duration(seconds: 15);
 
@@ -141,6 +150,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     widget.playback.removeListener(_onPlayback);
     _due?.cancel();
     _verseDue?.cancel();
+    _videoGone?.cancel();
     _appear.dispose();
     _catcher.dispose();
     unawaited(TvScreenOn.keep(false));
@@ -207,12 +217,50 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   /// Playing started or stopped: the delays differ, and a resting screen
   /// turns to the verse a while after a pause, or back from it on a play.
   void _onPlayback() {
+    _followVideo();
     final playing = widget.inputs().isPlaying;
     if (playing == _wasPlaying) return;
     _wasPlaying = playing;
     if (!playing) _stoppedAt = DateTime.now();
     _schedule();
     _scheduleVerse();
+  }
+
+  /// A channel key while resting turns a video into a radio or back: the
+  /// resting screen turns with it, the video alone ([TvRest.chromeHidden])
+  /// or the playing screen, with the station and its song.
+  void _followVideo() {
+    final video = widget.inputs().isVideo;
+    if (video == _wasVideo) return;
+    _wasVideo = video;
+    _videoGone?.cancel();
+    if (video && _rest == TvRest.picture) {
+      _rest = TvRest.chromeHidden;
+      widget.onRestChanged(TvRest.chromeHidden);
+      _verseDue?.cancel();
+      unawaited(TvScreenOn.keep(false));
+      _appear.reverse().whenComplete(() {
+        if (!mounted) return;
+        setState(() {});
+        _keepCatching();
+      });
+      setState(() {});
+    } else if (!video && _rest == TvRest.chromeHidden) {
+      _videoGone = Timer(_videoGoneAfter, () {
+        if (!mounted || widget.inputs().isVideo) return;
+        if (_rest != TvRest.chromeHidden) return;
+        _show(TvRest.picture);
+        _keepCatching();
+      });
+    }
+  }
+
+  /// The catcher moved from one resting screen's catch to the other's,
+  /// which drops the focus: it takes it back, so a press still only wakes.
+  void _keepCatching() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _rest != TvRest.none) _catcher.requestFocus();
+    });
   }
 
   /// While the playing screen rests paused: the verse once nothing has
@@ -384,6 +432,11 @@ class _TvIdleLayerState extends State<TvIdleLayer>
             onKeyEvent: _swallow,
             child: const SizedBox.expand(),
           ),
+        TvNowPlayingFlash(
+          nowPlaying: inputs.nowPlaying,
+          isResting: _rest != TvRest.none,
+          overVideo: _rest == TvRest.chromeHidden,
+        ),
         IgnorePointer(
           child: _Curtain(night: _night),
         ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
@@ -24,6 +25,19 @@ class TvRestingNowPlaying {
   final Station station;
   final bool isPlaying;
   final PlaylistItem? playlistItem;
+}
+
+/// Where the resting screen's corners stand, as Apple TV's
+/// `AmbientLayout` (halved: 960×540 dp).
+abstract final class TvRestingLayout {
+  /// From the screen's sides.
+  static const sideInset = 40.0;
+  static const topInset = 30.0;
+
+  /// Under what plays, in the lower left corner, and the photographer's
+  /// name in the lower right: the side's inset times the golden ratio. At
+  /// the top's 30 dp the block sat on the screen's edge.
+  static final bottomInset = (sideInset * 1.618).roundToDouble();
 }
 
 /// The resting screen, as Apple TV's `AmbientView`: a large landscape
@@ -54,7 +68,12 @@ class TvRestingScreen extends StatelessWidget {
           // Each group of words fades on its own: one fade around them
           // all would be a layer the size of the screen.
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
+            padding: EdgeInsets.fromLTRB(
+              TvRestingLayout.sideInset,
+              TvRestingLayout.topInset,
+              TvRestingLayout.sideInset,
+              TvRestingLayout.bottomInset,
+            ),
             child: Column(
               children: [
                 Align(
@@ -88,6 +107,140 @@ class TvRestingScreen extends StatelessWidget {
           TvBrandInCorner(opacity: appear),
           TvNightDim(appear: appear),
         ],
+      ),
+    );
+  }
+}
+
+/// Over a video shown alone ([overVideo]: the screen resting on it), as
+/// Apple TV's `NowPlayingFlash`: when the station or the playlist's item
+/// changes while the screen rests (the channel keys, next from the phone,
+/// a playlist moving on), what now plays shows in the lower left corner
+/// for [shownFor], as a TV names the channel, then fades away. A radio's
+/// resting screen names it all the time ([TvRestingScreen]).
+///
+/// Never when the screen first rests: only a change names it. It takes no
+/// focus and no press. The block fades (small); the shade behind it is
+/// painted with the flash's alpha, never a layer the width of the screen.
+class TvNowPlayingFlash extends StatefulWidget {
+  const TvNowPlayingFlash({
+    super.key,
+    required this.nowPlaying,
+    required this.isResting,
+    required this.overVideo,
+  });
+
+  final TvRestingNowPlaying? nowPlaying;
+
+  /// The screen rests: a change now is one to name.
+  final bool isResting;
+
+  /// Only the video shows: where the flash appears.
+  final bool overVideo;
+
+  static const shownFor = Duration(seconds: 5);
+  static const _fade = Duration(milliseconds: 600);
+
+  /// The lower edge's shade, from clear to 75 % black.
+  static const _shadeHeight = 240.0;
+
+  @override
+  State<TvNowPlayingFlash> createState() => _TvNowPlayingFlashState();
+}
+
+class _TvNowPlayingFlashState extends State<TvNowPlayingFlash>
+    with SingleTickerProviderStateMixin {
+  late final _shown = AnimationController(
+    vsync: this,
+    duration: TvNowPlayingFlash._fade,
+  );
+  Timer? _away;
+
+  /// A change while resting not named yet: a radio's resting screen turns
+  /// to the video's a moment after the station changed.
+  bool _due = false;
+
+  static (Object?, Object?) _playing(TvRestingNowPlaying? playing) =>
+      (playing?.station.id, playing?.playlistItem?.id);
+
+  @override
+  void didUpdateWidget(TvNowPlayingFlash old) {
+    super.didUpdateWidget(old);
+    final changed = _playing(old.nowPlaying) != _playing(widget.nowPlaying);
+    if (!widget.isResting) {
+      _due = false;
+      _hide();
+      return;
+    }
+    if (changed && widget.nowPlaying != null) _due = true;
+    if (!widget.overVideo) {
+      _hide();
+    } else if (_due) {
+      _due = false;
+      _show();
+    }
+  }
+
+  void _show() {
+    _away?.cancel();
+    _shown.forward();
+    _away = Timer(TvNowPlayingFlash.shownFor, _hide);
+  }
+
+  void _hide() {
+    _away?.cancel();
+    _shown.reverse();
+  }
+
+  @override
+  void dispose() {
+    _away?.cancel();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playing = widget.nowPlaying;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _shown,
+        builder: (context, _) {
+          final a = Curves.easeInOut.transform(_shown.value);
+          if (a <= 0 || playing == null) return const SizedBox.shrink();
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: TvNowPlayingFlash._shadeHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.75 * a),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: TvRestingLayout.sideInset,
+                right: TvRestingLayout.sideInset,
+                bottom: TvRestingLayout.bottomInset,
+                child: Opacity(
+                  opacity: a,
+                  child: _NowPlaying(playing: playing),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -375,7 +528,7 @@ class _NowPlaying extends StatelessWidget {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: station.displayThumbnail(cacheWidth: 260),
+          child: _Artwork(station: station, item: item),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -396,6 +549,32 @@ class _NowPlaying extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A playlist item's picture when it has one, else the station's.
+class _Artwork extends StatelessWidget {
+  const _Artwork({required this.station, required this.item});
+
+  final Station station;
+  final PlaylistItem? item;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = item?.thumbnailUrl;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 400),
+      child: thumb != null && thumb.isNotEmpty
+          ? ExtendedImage.network(thumb,
+              key: ValueKey(thumb),
+              cache: true,
+              cacheWidth: 260,
+              fit: BoxFit.cover)
+          : KeyedSubtree(
+              key: ValueKey('station-${station.id}'),
+              child: station.displayThumbnail(cacheWidth: 260),
+            ),
     );
   }
 }
