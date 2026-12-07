@@ -58,7 +58,28 @@ final class AppState: ObservableObject {
     private let reportListening: ListeningReporter
 
     // MARK: - Published state
+    /// Every station of the catalog, hidden ones too: what the metadata
+    /// syncs keep fresh. The screens list `shownStations`.
     @Published private(set) var stations: [Station] = []
+
+    /// Which stations the listener has the app show (Settings' "Posturi
+    /// afișate"). Every list derives from `shownStations`, so a hidden
+    /// station leaves them all at once.
+    @Published var stationFilter = StationFilter() {
+        didSet {
+            guard stationFilter != oldValue else { return }
+            StationFilterStore(defaults: defaults).save(stationFilter)
+            refreshListOrders()
+        }
+    }
+
+    /// The stations the listener has the app show (see `StationFilter`).
+    /// The station that plays keeps playing when it gets hidden; only the
+    /// lists, and stepping through them, leave it out.
+    var shownStations: [Station] {
+        stationFilter.apply(stations)
+    }
+
     /// The catalog's categories ("Copii", "Muzica"…), as the API sent
     /// them. The home screen shows one row for each (see `HomeShelves`).
     @Published private(set) var stationGroups: [StationGroup] = []
@@ -315,6 +336,7 @@ final class AppState: ObservableObject {
             defaults.stringArray(forKey: Keys.favorites) ?? []
         )
         self.recentSlugs = defaults.stringArray(forKey: Keys.recents) ?? []
+        self.stationFilter = StationFilterStore(defaults: defaults).load()
         if let saved = defaults.string(forKey: Keys.sort),
            let opt = StationSort(rawValue: saved) {
             self.sortOption = opt
@@ -1336,7 +1358,7 @@ final class AppState: ObservableObject {
     /// `StationSortService.recommended`), private stations first.
     var forYouStations: [Station] {
         StationSortService.sort(
-            stations,
+            shownStations,
             by: .recommended,
             playCounts: playCounts,
             favoriteSlugs: favorites.members,
@@ -1349,7 +1371,7 @@ final class AppState: ObservableObject {
     /// to the top of the recommended list (matches the Flutter behavior).
     var sortedStations: [Station] {
         StationSortService.sort(
-            stations,
+            shownStations,
             by: sortOption,
             playCounts: playCounts,
             favoriteSlugs: favorites.members,
@@ -1372,16 +1394,19 @@ final class AppState: ObservableObject {
 
     /// Walks the browsing snapshot; a station outside it (e.g. reached
     /// some other way), or alone in it, walks every station in the
-    /// chosen sort's order instead. Ids of stations that left the catalog are skipped.
+    /// chosen sort's order instead. Ids of stations that left the catalog,
+    /// or that the listener hid, are skipped; `station` itself keeps its
+    /// place, so stepping from a station hidden while it plays goes on
+    /// from where it stood.
     private func adjacentStation(to station: Station, step: Int) -> Station? {
         let byId = Dictionary(
-            stations.map { ($0.id, $0) },
+            shownStations.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         guard let id = StationOrder.neighbor(
             of: station.id,
             step: step,
-            in: browsingOrder.filter { byId[$0] != nil },
+            in: browsingOrder.filter { byId[$0] != nil || $0 == station.id },
             orElseIn: displayedStations(in: .all).map(\.id)
         ) else { return nil }
         return byId[id]
@@ -1421,7 +1446,7 @@ final class AppState: ObservableObject {
     /// lists it.
     var lastPlayedStation: Station? {
         guard let slug = recentSlugs.first else { return nil }
-        return stations.first { $0.slug == slug }
+        return shownStations.first { $0.slug == slug }
     }
 
     /// The station of `slug`, which a link opened (`StationDeepLink`, the
@@ -1476,7 +1501,7 @@ final class AppState: ObservableObject {
     /// ranking to skip.
     private func members(of list: StationList) -> [Station] {
         switch list {
-        case .all, .forYou: return stations
+        case .all, .forYou: return shownStations
         case .favorites: return ranked(list)
         }
     }
@@ -1514,9 +1539,11 @@ final class AppState: ObservableObject {
         )
     }
 
-    /// In the listener's order (see `FavoriteList`).
+    /// In the listener's order (see `FavoriteList`). A hidden station
+    /// leaves "Favorite" too, yet stays a favorite in `favorites`: shown
+    /// again, it comes back to the row in its place.
     var favoriteStations: [Station] {
-        favorites.stations(among: stations)
+        favorites.stations(among: shownStations)
     }
 
     /// Moves a favorite `step` places along "Favorite" as the row shows

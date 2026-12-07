@@ -116,6 +116,8 @@ struct RootView: View {
         .fullScreenCover(isPresented: $isSettingsPresented) {
             SettingsScreen(
                 seekMode: $appState.seekMode,
+                stationFilter: $appState.stationFilter,
+                catalog: appState,
                 ambient: ambient,
                 nightModes: nightModes,
                 playback: playback,
@@ -412,6 +414,8 @@ private struct OpenedCard {
 /// the button that opened it.
 private struct SettingsScreen: View {
     @Binding var seekMode: SeekMode
+    @Binding var stationFilter: StationFilter
+    let catalog: AppState
     let ambient: AmbientSettings
     let nightModes: NightModes
     let playback: PlaybackCoordinator
@@ -422,6 +426,8 @@ private struct SettingsScreen: View {
             Theme.background.ignoresSafeArea()
             SettingsView(
                 seekMode: $seekMode,
+                stationFilter: $stationFilter,
+                catalog: catalog,
                 ambient: ambient,
                 nightModes: nightModes,
                 playback: playback,
