@@ -10,6 +10,8 @@ class TvColors {
   static const Color primary = Color(0xFFE91E63);
   static const Color primaryLight = Color(0xFFF8BBD0);
   static const Color primaryDark = Color(0xFF8F0133);
+  /// The "Pentru tine" row's sparkles, as on the phone and Apple TV.
+  static const Color recommended = DesktopTokens.recommended;
 
   // Surfaces - dark only for TV (power efficient, better contrast)
   static const Color background = Color(0xFF0A0A0A);

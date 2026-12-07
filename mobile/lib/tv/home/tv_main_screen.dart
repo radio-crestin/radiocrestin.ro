@@ -1385,6 +1385,15 @@ class _ShelfTitle extends StatelessWidget {
           const Icon(Icons.favorite_rounded, color: TvColors.primary, size: 16),
           const SizedBox(width: 6),
         ],
+        // The phone's icon for the "Pentru tine" order.
+        if (shelf.kind == TvShelfKind.forYou) ...[
+          const Icon(
+            Icons.auto_awesome_rounded,
+            color: TvColors.recommended,
+            size: 16,
+          ),
+          const SizedBox(width: 6),
+        ],
         Text(
           shelf.title,
           style: const TextStyle(

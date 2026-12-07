@@ -122,10 +122,10 @@ struct StationShelfRow: View {
     private func title(showsMoveHint: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 28) {
             HStack(spacing: 12) {
-                if shelf.id == .favorites {
-                    Image(systemName: "heart.fill")
+                if let icon = Self.titleIcon(for: shelf.id) {
+                    Image(systemName: icon.symbol)
                         .font(.system(size: 26))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(icon.tint)
                         .accessibilityHidden(true)
                 }
                 Text(shelf.title)
@@ -136,6 +136,16 @@ struct StationShelfRow: View {
             if shelf.id == .favorites {
                 moveHint(shows: showsMoveHint)
             }
+        }
+    }
+
+    /// The sign before a row's title: Favorite's heart, "Pentru tine"'s
+    /// sparkles (the phone's icon for that order).
+    static func titleIcon(for shelf: StationShelf.ID) -> (symbol: String, tint: Color)? {
+        switch shelf {
+        case .favorites: ("heart.fill", Theme.primary)
+        case .forYou: ("sparkles", Theme.recommended)
+        default: nil
         }
     }
 
