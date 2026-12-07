@@ -49,6 +49,40 @@ enum HomeLayout {
     /// From the artist's line to the buttons.
     static let heroLinesToControls: CGFloat =
         (heroLinesInset / goldenRatio).rounded()
+    // A playlist's item that plays has a scrubber between the lines and
+    // the buttons: the same golden spacing, around one more piece, the
+    // group still in the middle of the artwork's height.
+    /// The scrubber's height (`VodProgressBar`): its dot's box, then the
+    /// times under it.
+    static let scrubberHeight: CGFloat = 36 + 4 + 22
+    private static var scrubbingRoom: CGFloat {
+        heroArtworkSide - HomeHero.linesHeight - scrubberHeight - heroPlaySide
+    }
+    private static let scrubbingLinesInset: CGFloat =
+        (scrubbingRoom / (2 + 2 / goldenRatio)).rounded()
+    private static let scrubbingGap: CGFloat =
+        (scrubbingLinesInset / goldenRatio).rounded()
+    /// From the top of the screen to a playlist item's scrubber.
+    static let scrubberTop: CGFloat =
+        heroContentTop + scrubbingLinesInset + HomeHero.linesHeight + scrubbingGap
+
+    /// From the artwork's top to the station's line.
+    static func heroLinesInset(hasScrubber: Bool) -> CGFloat {
+        hasScrubber ? scrubbingLinesInset : heroLinesInset
+    }
+
+    /// From the top of the screen to the hero's buttons.
+    static func heroControlsTop(hasScrubber: Bool) -> CGFloat {
+        hasScrubber ? scrubberTop + scrubberHeight + scrubbingGap : heroControlsTop
+    }
+
+    /// From the top of the screen to the line under the title: a
+    /// playlist's, which opens its items (`HomeChrome`).
+    static func heroSubtitleTop(hasScrubber: Bool) -> CGFloat {
+        heroContentTop + heroLinesInset(hasScrubber: hasScrubber)
+            + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
+    }
+
     /// The play button, larger than the buttons beside it.
     static let heroPlaySide: CGFloat = 100
     /// The same sizes as on Now Playing.
@@ -61,7 +95,7 @@ enum HomeLayout {
     /// From the top of the screen to the strip that hands focus between
     /// the hero's buttons and the rows (see `HomeChrome`): under the
     /// buttons, in the line of their names.
-    static let bridgeTop: CGFloat = heroControlsTop + heroPlaySide + 12
+    static let bridgeTop: CGFloat = heroControlsTop(hasScrubber: true) + heroPlaySide + 12
     static let bridgeHeight: CGFloat = 24
 
     // The rows.
@@ -836,7 +870,11 @@ private struct PlayingStationHero: View {
                         of: station.id, in: shelves
                     ),
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
-                    showsVideo: isCurrent && player.isVideoContent
+                    showsVideo: isCurrent && player.isVideoContent,
+                    hasScrubber: HomeHeroText.hasScrubber(
+                        station, isCurrent: isCurrent, playsItem: player.currentPlaylistItem != nil
+                    ),
+                    subtitleIsButton: station.kind == .playlist
                 )
             } else {
                 Color.clear

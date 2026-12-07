@@ -23,7 +23,12 @@ struct HomeHero: View {
     /// A video plays behind the screen (`VideoBackdrop`): no blurred
     /// artwork over it.
     var showsVideo = false
-
+    /// A playlist's item plays: its scrubber stands between the lines and
+    /// the buttons (`HomeChrome`), the lines higher to make room.
+    var hasScrubber = false
+    /// The line under the title is a button over the hero (`HomeChrome`):
+    /// a playlist's, which opens its items. Its room stays.
+    var subtitleIsButton = false
 
     var body: some View {
         details
@@ -70,7 +75,8 @@ struct HomeHero: View {
                     // back unless it has a z-index of its own.
                     .zIndex(1)
             }
-            .padding(.top, HomeLayout.heroLinesInset)
+            .padding(.top, HomeLayout.heroLinesInset(hasScrubber: hasScrubber))
+            .animation(Self.songChange, value: hasScrubber)
             Spacer(minLength: 0)
         }
         .padding(.leading, HomeLayout.heroLeading)
@@ -94,6 +100,7 @@ struct HomeHero: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
                 .contentTransition(.opacity)
+                .opacity(subtitleIsButton ? 0 : 1)
                 .frame(height: Self.songHeight, alignment: .leading)
                 .padding(.top, 6)
         }
@@ -110,12 +117,12 @@ struct HomeHero: View {
     static let statusHeight = lineHeight(23, .bold) + 6
 
     private static let titleSize: CGFloat = 56
-    private static let songSize: CGFloat = 31
 
     // A line's height at its full size, kept when the line is empty or
     // its text is set smaller to fit.
     static let titleHeight = lineHeight(titleSize, .heavy)
-    private static let songHeight = lineHeight(songSize, .regular)
+    static let songHeight = lineHeight(songSize, .regular)
+    static let songSize: CGFloat = 31
 
     /// The lines' height, from the station's line to the artist's:
     /// the buttons stand in the middle of the room under them.
@@ -207,6 +214,12 @@ enum HomeHeroText {
 
     /// Under the title: the artist; without a song, what the station is
     /// (a playlist's items, or its categories).
+    /// A playlist's item plays: it has a length to move through, on a
+    /// scrubber between the hero's lines and its buttons.
+    static func hasScrubber(_ station: Station, isCurrent: Bool, playsItem: Bool) -> Bool {
+        station.kind == .playlist && isCurrent && playsItem
+    }
+
     static func subtitle(_ station: Station, categories: [String]) -> String {
         if station.kind == .radio, !station.songTitle.isEmpty { return station.songArtist }
         if station.kind != .radio { return station.cardSubtitle }

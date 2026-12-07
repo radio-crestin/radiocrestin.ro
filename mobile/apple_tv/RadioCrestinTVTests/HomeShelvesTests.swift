@@ -562,11 +562,12 @@ final class HomeControlRestoreTests: XCTestCase {
         _ last: HomeControl?,
         hasButtons: Bool = true,
         hasScrubber: Bool = false,
+        hasPlaylist: Bool = false,
         hasLyrics: Bool = false
     ) -> HomeControl {
         HomeControl.restored(
             last, hasButtons: hasButtons,
-            hasScrubber: hasScrubber, hasLyrics: hasLyrics
+            hasScrubber: hasScrubber, hasPlaylist: hasPlaylist, hasLyrics: hasLyrics
         )
     }
 
@@ -580,12 +581,14 @@ final class HomeControlRestoreTests: XCTestCase {
         }
         XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
         XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)
+        XCTAssertEqual(restored(.playlist, hasPlaylist: true), .playlist)
     }
 
     /// The playlist's item ended, or the next song has no lyrics.
     func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
         XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
         XCTAssertEqual(restored(.lyrics, hasLyrics: false), .play)
+        XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
     }
 
     /// The strips that only pass the focus on are never where it rests.
@@ -836,5 +839,31 @@ final class StationCatalogTests: XCTestCase {
 
         XCTAssertEqual(catalog.stations.map(\.id), [7])
         XCTAssertEqual(catalog.groups, [])
+    }
+}
+
+/// A playlist item's scrubber has its own room between the hero's lines
+/// and its buttons: it once stood over the playlist's line.
+final class HeroScrubberLayoutTests: XCTestCase {
+
+    func test_the_scrubber_stands_under_the_playlist_line() {
+        let lineBottom = HomeLayout.heroSubtitleTop(hasScrubber: true) + HomeHero.songHeight
+        XCTAssertGreaterThan(HomeLayout.scrubberTop, lineBottom + 12)
+    }
+
+    func test_the_buttons_stand_under_the_scrubber() {
+        XCTAssertGreaterThan(
+            HomeLayout.heroControlsTop(hasScrubber: true),
+            HomeLayout.scrubberTop + HomeLayout.scrubberHeight
+        )
+    }
+
+    func test_the_group_stays_within_the_artwork() {
+        let bottom = HomeLayout.heroControlsTop(hasScrubber: true) + HomeLayout.heroPlaySide
+        XCTAssertLessThanOrEqual(bottom, HomeLayout.heroContentTop + HomeLayout.heroArtworkSide)
+    }
+
+    func test_without_a_scrubber_the_hero_is_as_before() {
+        XCTAssertEqual(HomeLayout.heroControlsTop(hasScrubber: false), HomeLayout.heroControlsTop)
     }
 }

@@ -74,6 +74,19 @@ struct HomeChrome: View {
     var body: some View {
         let hero = appState.homeHero(in: shelves)
         ZStack(alignment: .topLeading) {
+            if let hero, hero.station.kind == .playlist {
+                // The line under the title: the playlist's items, to play
+                // another one.
+                HeroLineButton(
+                    text: hero.station.cardSubtitle,
+                    isFocusable: takesFocus
+                ) { showsList = true }
+                .focused($focused, equals: .playlist)
+                .padding(.leading, HomeLayout.heroTextLeading)
+                .padding(.top, HomeLayout.heroSubtitleTop(
+                    hasScrubber: hasScrubber(hero.station)
+                ))
+            }
             if let hero, hasScrubber(hero.station) {
                 VodScrubber(
                     position: player.vodPosition,
@@ -83,18 +96,22 @@ struct HomeChrome: View {
                 )
                 .focused($focused, equals: .scrubber)
                 .disabled(!takesFocus)
-                // From the lines' left edge, under the title.
+                // From the lines' left edge, between them and the buttons.
                 .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
                 .padding(.leading, HomeLayout.heroTextLeading)
-                .padding(.top, HomeLayout.heroControlsTop - 66)
+                .padding(.top, HomeLayout.scrubberTop)
             }
             if let hero {
                 buttons(for: hero.station)
                     .padding(.leading, HomeLayout.heroTextLeading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, HomeLayout.heroControlsTop)
-                    // Down from anywhere in the corner lands on them.
+                    // Down from anywhere in the corner lands on them. The
+                    // section is their line only: over the whole room above
+                    // them it kept Up from reaching the scrubber.
                     .focusSection()
+                    .padding(.top, HomeLayout.heroControlsTop(
+                        hasScrubber: hasScrubber(hero.station)
+                    ))
             }
             corner(hero: hero?.station)
             bridge
@@ -149,6 +166,7 @@ struct HomeChrome: View {
             lastControl,
             hasButtons: station != nil,
             hasScrubber: station.map(hasScrubber) ?? false,
+            hasPlaylist: station?.kind == .playlist,
             hasLyrics: station.map(LyricsButton.shows(for:)) ?? false
         )
     }
@@ -334,7 +352,6 @@ struct HomeChrome: View {
                 .focused($focused, equals: .play)
                 // The page opens on the station that plays, not the rows.
                 .prefersDefaultFocus(true, in: focusScope)
-                .onMoveCommand { move($0, from: .play) }
             }
             slot(width: HomeLayout.heroButtonSide) {
                 control(.next, "forward.fill", "Postul următor") {
@@ -420,19 +437,13 @@ struct HomeChrome: View {
         }
     }
 
-    /// Up from a button: a playlist item's scrubber. Not the corner,
-    /// which Right past the last button reaches. 
-    private func move(_ direction: MoveCommandDirection, from control: Control) {
-        guard direction == .up,
-              let station = appState.homeHero(in: shelves)?.station,
-              hasScrubber(station) else { return }
-        focused = .scrubber
-    }
-
     /// The playing item of a playlist has a length to move through.
     private func hasScrubber(_ station: Station) -> Bool {
-        station.kind == .playlist && appState.currentStation?.id == station.id
-            && player.currentPlaylistItem != nil
+        HomeHeroText.hasScrubber(
+            station,
+            isCurrent: appState.currentStation?.id == station.id,
+            playsItem: player.currentPlaylistItem != nil
+        )
     }
 
     private func control(
@@ -453,7 +464,6 @@ struct HomeChrome: View {
             action: action
         )
         .focused($focused, equals: control)
-        .onMoveCommand { move($0, from: control) }
     }
 
     /// A button in its place on the line, without a name under it.
@@ -529,6 +539,8 @@ enum HomeControl: Hashable {
     case previous, play, next, like, dislike, lyrics, list
     /// A playlist item's progress, over the buttons.
     case scrubber
+    /// A playlist's line under the title: its items.
+    case playlist
     /// The strip between the buttons and the rows.
     case bridge
     /// Out of sight right of the last button: Right from there takes
@@ -547,12 +559,14 @@ enum HomeControl: Hashable {
         _ last: HomeControl?,
         hasButtons: Bool,
         hasScrubber: Bool,
+        hasPlaylist: Bool = false,
         hasLyrics: Bool
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
         case nil, .bridge?, .toCorner?: return .play
         case .scrubber? where !hasScrubber: return .play
+        case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
         case let last?: return last
         }
@@ -661,5 +675,53 @@ private struct RecentSongsSheet: View {
     /// at once: there is no row to move down to.
     private func loadOlderWhileEmpty() {
         if entries.isEmpty { onNearEnd() }
+    }
+}
+
+/// A line of the hero that opens something, a playlist's items: at rest
+/// the line itself, with a chevron that says it opens; in focus it stands
+/// on a white capsule, as tvOS shows a focused text button.
+private struct HeroLineButton: View {
+    let text: String
+    let isFocusable: Bool
+    let action: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    /// Around the text in the capsule: the text stays in line with the
+    /// hero's other lines.
+    private static let inset: CGFloat = 18
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(text).lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: HomeHero.songSize * 0.7, weight: .semibold))
+            }
+            .font(.system(size: HomeHero.songSize))
+            .foregroundStyle(isFocused ? Color.black : Theme.textSecondary)
+            .padding(.horizontal, Self.inset)
+            .frame(height: HomeHero.songHeight + 14)
+            .background(Capsule().fill(Color.white).opacity(isFocused ? 1 : 0))
+            .shadow(color: .black.opacity(isFocused ? 0.35 : 0.6),
+                    radius: isFocused ? 16 : 10, y: isFocused ? 8 : 2)
+            .scaleEffect(isFocused ? 1.06 : 1, anchor: .leading)
+        }
+        .buttonStyle(PressesIn())
+        .focused($isFocused)
+        .disabled(!isFocusable)
+        .padding(.leading, -Self.inset)
+        .padding(.top, -7)
+        .animation(.easeInOut(duration: 0.2), value: isFocused)
+        .accessibilityHint("Deschide lista de redare")
+    }
+
+    /// No lift of the system's: the capsule says the focus.
+    private struct PressesIn: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.97 : 1, anchor: .leading)
+        }
     }
 }
