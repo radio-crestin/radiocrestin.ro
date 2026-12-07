@@ -246,13 +246,13 @@ void main() {
           TvLook.rowTitleGap +
           TvLook.rowFocusRoom;
       bool restsUnderPlayer() => find
-          .byWidgetPredicate(
-              (w) => w is TvStationTile && w.station.slug == slug)
-          .evaluate()
-          .any((e) {
-        final top = app.tester.getTopLeft(find.byWidget(e.widget)).dy;
-        return (top - restingCardsTop).abs() < 6;
-      });
+              .byWidgetPredicate(
+                  (w) => w is TvStationTile && w.station.slug == slug)
+              .evaluate()
+              .any((e) {
+            final top = app.tester.getTopLeft(find.byWidget(e.widget)).dy;
+            return (top - restingCardsTop).abs() < 6;
+          });
       await app.waitFor(restsUnderPlayer,
           reason: 'the third row to rest under the player');
 
@@ -267,7 +267,8 @@ void main() {
               'play');
     });
 
-    test('Up from the first row goes to play, whichever button had the '
+    test(
+        'Up from the first row goes to play, whichever button had the '
         'focus', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
@@ -304,7 +305,6 @@ void main() {
       expect(focusedButton(app), anyOf('Pauză', 'Redă'),
           reason: 'Down from the corner comes back to play');
     });
-
   });
 
   group('Settings', () {
@@ -386,8 +386,7 @@ void main() {
           LogicalKeyboardKey.arrowUp, () => app.focusedLabel == '30 s',
           reason: 'the choices to offer 30 s', presses: 8);
       await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(
-          () => app.focusedLabel == 'Pornește după, 30 s',
+      await app.waitFor(() => app.focusedLabel == 'Pornește după, 30 s',
           reason: 'the choice to close back onto the section, which shows '
               'it');
 
@@ -395,8 +394,7 @@ void main() {
           LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
           reason: 'the section to end with "Gata"', presses: 4);
       await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(
-          () => app.focusedLabel == 'Ecran de redare, 30 s',
+      await app.waitFor(() => app.focusedLabel == 'Ecran de redare, 30 s',
           reason: '"Gata" to close the section, back on its row');
     });
   });
@@ -452,6 +450,72 @@ void main() {
           reason: 'Down from the bar goes back to the buttons');
     });
 
+    test(
+        'the progress bar stands between the playlist\'s line and the '
+        'buttons; Up reaches the line, which opens the items to play another',
+        (app) async {
+      bool onLine() =>
+          app.focusedLabel?.endsWith('deschide lista de redare') ?? false;
+      Rect focusedRect() => FocusManager.instance.primaryFocus!.rect;
+
+      // A playlist already chosen (the one an earlier test played) only
+      // opens the player on its card: play starts it.
+      final pressedAt = await app.pressCard(Stations.audioPlaylist);
+      await app.waitFor(() => focusedButton(app) != null,
+          reason: 'the card to bring the focus to the buttons');
+      if (!app.audio.isPlaylistMode) {
+        await app.pressRemote(LogicalKeyboardKey.select);
+      }
+      await expectPlays(app, Stations.audioPlaylist, since: pressedAt);
+      await app.waitFor(
+        () => (playlist().duration.value ?? Duration.zero) > Duration.zero,
+        reason: 'the clip to play',
+      );
+
+      // One press, one step: buttons, bar, line, and back down.
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(app.focusedIn<TvPlaylistScrubber>(), isNotNull,
+          reason: 'Up from the buttons reaches the progress bar');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(onLine(), isTrue,
+          reason: 'Up from the bar reaches the playlist\'s line');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedIn<TvPlaylistScrubber>(), isNotNull,
+          reason: 'Down from the line goes back to the bar');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), isNotNull,
+          reason: 'Down from the bar goes back to the buttons');
+
+      // Measured once the tune-in has settled: the player at full size.
+      final buttons = focusedRect();
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      final bar = focusedRect();
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      final line = app.tester.getRect(find.descendant(
+          of: find.byType(TvPlayerPane),
+          matching: find.text('Listă de redare · 2 piese')));
+      expect(line.bottom, lessThanOrEqualTo(bar.top),
+          reason: 'the bar stands under the line, not over it');
+      expect(bar.bottom, lessThanOrEqualTo(buttons.top),
+          reason: 'the buttons stand under the bar');
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+        () =>
+            app.focusedLabel?.startsWith('E2E Audio Playlist sermon') ?? false,
+        reason: 'the line to open the items, on the one playing',
+      );
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+        () =>
+            playlist().currentItem.valueOrNull?.id ==
+                Stations.audioPlaylist.secondAudioItemId &&
+            find.byType(TvSheetPanel).evaluate().isEmpty,
+        reason: 'the second item to play and the list to close',
+      );
+    });
+
     test('on a radio, fast-forward still changes the station', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
@@ -496,7 +560,8 @@ void main() {
       expect(focusedButton(app), 'Postul următor', reason: app.describe());
 
       await app.tester.binding.handlePopRoute();
-      await app.waitFor(rests, reason: 'Back to rest the screen at once',
+      await app.waitFor(rests,
+          reason: 'Back to rest the screen at once',
           timeout: const Duration(seconds: 2));
       // A press wakes it, and a second one right after does nothing.
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
@@ -515,7 +580,8 @@ void main() {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.tester.binding.handlePopRoute();
-      await app.waitFor(rests, reason: 'Back to rest the screen at once',
+      await app.waitFor(rests,
+          reason: 'Back to rest the screen at once',
           timeout: const Duration(seconds: 2));
 
       await app.pressRemote(LogicalKeyboardKey.mediaPlayPause);
@@ -543,7 +609,8 @@ void main() {
     // A new install has no favorites: the first row is "Pentru tine", every
     // station in the phone's order of that name, and the station after
     // one pressed there is the next card of the row.
-    test('"Pentru tine" is the first row, in the phone\'s order; the next '
+    test(
+        '"Pentru tine" is the first row, in the phone\'s order; the next '
         'station is the next card', (app) async {
       final order = [
         for (final s in app.audio.stationDataService.orderedStations.value)

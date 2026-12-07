@@ -7,6 +7,7 @@ import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
+import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
 import 'tv_player_model.dart';
 import 'tv_playlist_scrubber.dart';
@@ -17,16 +18,17 @@ const heroTextShadow = [
 ];
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner, scrubber }
+enum TvSpot { control, corner, scrubber, playlistLine }
 
 /// The player's focus: its buttons, a playlist item's progress bar over
-/// them, and its corner.
+/// them, the playlist's line over that, and its corner.
 class TvPlayerFocus {
   final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final corner = List.generate(5, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
   final scrubber = FocusNode(debugLabel: 'scrubber');
+  final playlistLine = FocusNode(debugLabel: 'playlist-line');
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -45,7 +47,7 @@ class TvPlayerFocus {
   static const settings = 4;
 
   void dispose() {
-    for (final node in [...controls, ...corner, scrubber]) {
+    for (final node in [...controls, ...corner, scrubber, playlistLine]) {
       node.dispose();
     }
   }
@@ -104,6 +106,7 @@ class TvPlayerPane extends StatelessWidget {
   final bool showsBody;
   final TvPlayerFocus focus;
   final TvPlayerActions actions;
+
   /// The sleep timer runs: the Settings button is pink.
   final bool sleepTimerRuns;
 
@@ -139,7 +142,8 @@ class TvPlayerPane extends StatelessWidget {
   static const _groupRoom = artworkSide - linesHeight - TvLook.playerPlaySide;
 
   /// From the artwork's top to the station's line.
-  static final linesInset = (_groupRoom / (2 + 1 / _goldenRatio)).roundToDouble();
+  static final linesInset =
+      (_groupRoom / (2 + 1 / _goldenRatio)).roundToDouble();
 
   /// From the artist's line to the buttons.
   static final linesToControls = (linesInset / _goldenRatio).roundToDouble();
@@ -148,8 +152,33 @@ class TvPlayerPane extends StatelessWidget {
   static final controlsTop =
       contentTop + linesInset + linesHeight + linesToControls;
 
-  /// The middle of a playlist item's progress track, over the buttons.
-  static final scrubberTrack = controlsTop - 25;
+  // A playlist's item has its progress bar between the lines and the
+  // buttons: the same golden spacing around one more piece, the group
+  // still in the middle of the artwork's height (the lines move up).
+
+  /// The progress bar's height: its dot's box (16), a gap (1) and the
+  /// times under it (13).
+  static const scrubberHeight = 16.0 + 1 + 13;
+  static const _scrubbingRoom = _groupRoom - scrubberHeight;
+  static final _scrubbingLinesInset =
+      (_scrubbingRoom / (2 + 2 / _goldenRatio)).roundToDouble();
+  static final _scrubbingGap =
+      (_scrubbingLinesInset / _goldenRatio).roundToDouble();
+
+  /// From the top of the pane to a playlist item's progress bar.
+  static final scrubberTop =
+      contentTop + _scrubbingLinesInset + linesHeight + _scrubbingGap;
+
+  /// From the top of the pane to the station's line.
+  static double linesTop({required bool hasScrubber}) =>
+      contentTop + (hasScrubber ? _scrubbingLinesInset : linesInset);
+
+  /// From the top of the pane to the buttons.
+  static double buttonsTop({required bool hasScrubber}) =>
+      hasScrubber ? scrubberTop + scrubberHeight + _scrubbingGap : controlsTop;
+
+  /// The lines and the buttons move to make room for a progress bar.
+  static const _roomChange = Duration(milliseconds: 250);
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +198,7 @@ class TvPlayerPane extends StatelessWidget {
   }
 
   Widget _stack(Animation<double> fade, bool body, Station? station) {
+    final hasScrubber = model.isPlaylist;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -184,16 +214,18 @@ class TvPlayerPane extends StatelessWidget {
             left: leading,
             child: _Recede(fade: fade, child: _Artwork(model: model)),
           ),
-          Positioned(
-            top: contentTop + linesInset,
+          AnimatedPositioned(
+            duration: _roomChange,
+            curve: Curves.easeInOut,
+            top: linesTop(hasScrubber: hasScrubber),
             left: textLeading,
             width: linesWidth,
             child: _Recede(
                 fade: fade, child: _Info(pane: this, station: station!)),
           ),
-          if (model.isPlaylist)
+          if (hasScrubber)
             Positioned(
-              top: scrubberTrack - TvPlaylistScrubber.trackCenter,
+              top: scrubberTop,
               left: textLeading,
               width: linesWidth,
               child: _Recede(
@@ -205,8 +237,10 @@ class TvPlayerPane extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
-            top: controlsTop,
+          AnimatedPositioned(
+            duration: _roomChange,
+            curve: Curves.easeInOut,
+            top: buttonsTop(hasScrubber: hasScrubber),
             left: textLeading,
             child: _Recede(fade: fade, child: _Buttons(pane: this)),
           ),
@@ -450,24 +484,32 @@ class _Info extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 3),
-        SizedBox(
-          height: 20,
-          child: AnimatedSwitcher(
-            duration: TvLook.contentChange,
-            layoutBuilder: _topLeft,
-            child: Text(
-              subtitle,
-              key: ValueKey(subtitle),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: TvColors.textSecondary,
-                fontSize: 15.5,
-                shadows: heroTextShadow,
+        if (station.isPlaylist)
+          _PlaylistLine(
+            text: subtitle,
+            focusNode: pane.focus.playlistLine,
+            onSelect: pane.actions.onList,
+            onArrow: (to) => pane.actions.onArrow(TvSpot.playlistLine, 0, to),
+          )
+        else
+          SizedBox(
+            height: 20,
+            child: AnimatedSwitcher(
+              duration: TvLook.contentChange,
+              layoutBuilder: _topLeft,
+              child: Text(
+                subtitle,
+                key: ValueKey(subtitle),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: TvColors.textSecondary,
+                  fontSize: 15.5,
+                  shadows: heroTextShadow,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -476,6 +518,100 @@ class _Info extends StatelessWidget {
         alignment: Alignment.topLeft,
         children: [...previous, if (current != null) current],
       );
+}
+
+/// A playlist's line under the title, "Listă de redare · 3 piese ›", which
+/// opens its items to play another one, as Apple TV's `HeroLineButton`:
+/// at rest the line itself; in focus black on a white capsule, a little
+/// larger from its leading edge. The text keeps its place, in line with
+/// the lines over it; the capsule reaches out around it.
+class _PlaylistLine extends StatelessWidget {
+  const _PlaylistLine({
+    required this.text,
+    required this.focusNode,
+    required this.onSelect,
+    required this.onArrow,
+  });
+
+  final String text;
+  final FocusNode focusNode;
+  final VoidCallback onSelect;
+  final KeyEventResult Function(TraversalDirection to) onArrow;
+
+  /// Around the text in the capsule.
+  static const _inset = 9.0;
+  static const _change = Duration(milliseconds: 200);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 20,
+      child: TvFocusable(
+        focusNode: focusNode,
+        onSelect: onSelect,
+        onArrow: onArrow,
+        semanticLabel: '$text, deschide lista de redare',
+        builder: (context, focused, _) => Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedScale(
+            scale: focused ? 1.06 : 1,
+            duration: _change,
+            curve: Curves.easeInOut,
+            alignment: Alignment.centerLeft,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: -_inset,
+                  right: -_inset,
+                  top: -4,
+                  bottom: -4,
+                  child: AnimatedContainer(
+                    duration: _change,
+                    decoration: BoxDecoration(
+                      color: focused ? Colors.white : const Color(0x00FFFFFF),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        if (focused)
+                          const BoxShadow(
+                            color: Color(0x59000000),
+                            blurRadius: 16,
+                            offset: Offset(0, 8),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                _label(focused),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(bool focused) {
+    final color = focused ? Colors.black : TvColors.textSecondary;
+    return AnimatedDefaultTextStyle(
+      duration: _change,
+      style: TextStyle(
+        color: color,
+        fontSize: 15.5,
+        shadows: focused ? const [] : heroTextShadow,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right_rounded, size: 16, color: color),
+        ],
+      ),
+    );
+  }
 }
 
 /// "RVE SUCEAVA  🎧 73  ★★★★☆ (59)", or a playlist's "2 / 5".

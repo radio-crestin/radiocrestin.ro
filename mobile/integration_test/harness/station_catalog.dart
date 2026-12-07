@@ -26,8 +26,8 @@ class FakeStation {
   /// Set for a playlist station: its one item, a whole YouTube playlist.
   final String? youtubePlaylistId;
 
-  /// Set for a playlist station whose one item is an audio clip of
-  /// [StationCatalog.audioItemLength]: a finite HLS stream it can seek in.
+  /// Set for a playlist station whose items are two audio clips of
+  /// [StationCatalog.audioItemLength]: finite HLS streams it can seek in.
   final bool hasAudioItem;
 
   /// Whether its song has lyrics ([StationCatalog.lyricsResponse]).
@@ -45,8 +45,9 @@ class FakeStation {
 
   int get songId => id * 100;
 
-  /// The id of its audio clip ([hasAudioItem]).
+  /// The ids of its audio clips ([hasAudioItem]), first and second.
   int get audioItemId => id * 10 + 2;
+  int get secondAudioItemId => id * 10 + 3;
   String get songTitle => 'Song of $title';
   String get songArtist => 'Artist of $title';
 }
@@ -62,6 +63,7 @@ abstract final class Stations {
       id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha', audioGainDb: -6);
   static const beta = FakeStation(
       id: 9002, slug: 'e2e-beta', title: 'E2E Beta', songHasLyrics: true);
+
   /// A quiet station, turned up by 4 dB.
   static const gamma = FakeStation(
       id: 9003,
@@ -165,7 +167,10 @@ class StationCatalog {
           'stations': [
             for (final station in stations)
               if (station.slug == slug)
-                {'slug': station.slug, 'playlist_items': _playlistItems(station)},
+                {
+                  'slug': station.slug,
+                  'playlist_items': _playlistItems(station)
+                },
           ],
         },
       };
@@ -190,6 +195,17 @@ class StationCatalog {
             'type': 'audio',
             'url': audioItemUrl(station),
             'title': '${station.title} sermon',
+            'thumbnail_url': null,
+            'duration_seconds': audioItemLength.inSeconds,
+          },
+        if (station.hasAudioItem)
+          {
+            '__typename': 'StationPlaylistItemType',
+            'id': station.secondAudioItemId,
+            'order': 1,
+            'type': 'audio',
+            'url': '${audioItemUrl(station)}?item=2',
+            'title': '${station.title} second sermon',
             'thumbnail_url': null,
             'duration_seconds': audioItemLength.inSeconds,
           },
