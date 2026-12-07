@@ -254,20 +254,22 @@ struct HomeView: View {
     /// Play takes the focus: after a tune-in (`playFocus`), or Up from the
     /// first row (`StationShelfRow.onUp`).
     @State private var chromePlayFocus: UUID?
-    /// A card was pressed: the rows fade out while the page goes back to
-    /// the player, which fades in behind them, then come back resting.
+    /// A card tuned a station in (`settleOnPlayer`): the rows fade out
+    /// while the player fades in whole behind them, and the page moves to
+    /// where it rests only then, unseen.
     @State private var rowsStepAside = false
 
     var body: some View {
         let shelves = appState.homeShelves
         let first = shelves.first { !$0.stations.isEmpty }
+        ScrollViewReader { reader in
         ZStack(alignment: .top) {
             // Fixed behind the page: the rows scroll up over it while it
             // fades into the background (`StaysBehindPage`).
             PlayingStationHero(appState: appState, player: player, shelves: shelves)
                 .frame(height: HomeLayout.heroHeight, alignment: .top)
-                .modifier(StaysBehindPage(scroll: scroll))
-            page(shelves, firstShelf: first?.id)
+                .modifier(StaysBehindPage(scroll: scroll, showsWhole: rowsStepAside))
+            page(shelves, firstShelf: first?.id, reader: reader)
             HomeChrome(
                 appState: appState,
                 focus: focus,
@@ -285,7 +287,7 @@ struct HomeView: View {
                 // Down from the player: the row resting under it.
                 onLeave: { focusRestingRow(in: shelves, else: first) }
             )
-            .modifier(StaysBehindPage(scroll: scroll))
+            .modifier(StaysBehindPage(scroll: scroll, showsWhole: rowsStepAside))
             HomeTopFade(top: top)
         }
         .background {
@@ -298,12 +300,7 @@ struct HomeView: View {
         }
         .ignoresSafeArea()
         .onChange(of: playFocus) { _, request in
-            withAnimation(.easeOut(duration: 0.25)) { rowsStepAside = true }
-            chromePlayFocus = request
-            Task {
-                try? await Task.sleep(for: .milliseconds(700))
-                withAnimation(.easeIn(duration: 0.4)) { rowsStepAside = false }
-            }
+            settleOnPlayer(request, reader: reader)
         }
         .focusScope(focusScope)
         .modifier(BackCommand(
@@ -319,15 +316,16 @@ struct HomeView: View {
             cardFocus = request
         }
         .onChange(of: refocus) { _, _ in focusLastCard() }
+        }
     }
 
     // MARK: - The page
 
     private func page(
         _ shelves: [StationShelf],
-        firstShelf: StationShelf.ID?
+        firstShelf: StationShelf.ID?,
+        reader: ScrollViewProxy
     ) -> some View {
-        ScrollViewReader { reader in
         ScrollView(.vertical) {
             // Not lazy, so every row has its height from the start and a
             // row coming in above the focused one (the first favorite)
@@ -368,6 +366,7 @@ struct HomeView: View {
                         onUp: index == 0 ? { chromePlayFocus = UUID() } : nil
                     )
                     .background(alignment: .top) { restMarker(for: line) }
+                    .modifier(ReportsLineTop(line: line.id, scroll: scroll))
                     // The lines over the resting one stay out of sight
                     // under the player.
                     .modifier(HiddenWhileResting(focus: focus, isHidden: index < restIndex))
@@ -384,6 +383,7 @@ struct HomeView: View {
                     Color.clear.frame(height: 1).id(Self.pageTopID)
                 }
             }
+            .coordinateSpace(.named(Self.pageSpace))
             // The page starts at the screen's top, above the scroller.
             .padding(.top, -HomeLayout.scrollerTop)
             .padding(.bottom, HomeLayout.pageBottomInset)
@@ -394,18 +394,68 @@ struct HomeView: View {
         .scrollClipDisabled()
         .modifier(ReportsScroll(scroll: scroll))
         .modifier(BackToPageTop(focus: focus, scroll: scroll) {
-            if let line = focus.restingLine {
-                reader.scrollTo(Self.restID(line), anchor: .top)
-            } else {
-                reader.scrollTo(Self.pageTopID, anchor: .top)
-            }
+            scrollToRest(reader)
         })
-        }
         .padding(.top, HomeLayout.scrollerTop)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
     static let pageTopID = "page-top"
+    /// The page's own coordinates, where each line's top is measured
+    /// (`HomeScroll.lineTops`).
+    static let pageSpace = "home-page"
+
+    /// The page where it rests with the player in focus: the line a
+    /// station was played from under the player, or else the page's top.
+    private func scrollToRest(_ reader: ScrollViewProxy) {
+        scroll.restTop = scroll.restTop(for: focus.restingLine)
+        if let line = focus.restingLine {
+            reader.scrollTo(Self.restID(line), anchor: .top)
+        } else {
+            reader.scrollTo(Self.pageTopID, anchor: .top)
+        }
+    }
+
+    /// A card tuned a station in: the player takes the focus, and the page
+    /// goes back to where it rests, the line played from under the player.
+    ///
+    /// The page does not scroll there in sight. It scrolled at first,
+    /// with the player fading in behind it, on timers of their own: on the
+    /// Apple TV 4K (A10X) the rows came back while the page still went
+    /// down, the player and the rows over each other. Now one step after
+    /// the other: the rows fade out as the player fades in whole, the page
+    /// moves under them unseen, and they fade in again where they rest.
+    private func settleOnPlayer(_ request: UUID?, reader: ScrollViewProxy) {
+        scroll.isSettling = true
+        withAnimation(.easeInOut(duration: Self.crossFade)) {
+            rowsStepAside = true
+        }
+        chromePlayFocus = request
+        Task {
+            try? await Task.sleep(for: .seconds(Self.crossFade))
+            if await playHasTakenFocus() {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { scrollToRest(reader) }
+                // The page in its place before the rows show again.
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            scroll.isSettling = false
+            withAnimation(.easeIn(duration: 0.4)) { rowsStepAside = false }
+        }
+    }
+
+    /// How long the rows take to fade out, and the player to fade in.
+    private static let crossFade: Double = 0.35
+
+    /// Waits a little for play to hold the focus: it moves there from the
+    /// chrome (`HomeChrome.focusPlayAfterTuneIn`), a moment after.
+    private func playHasTakenFocus() async -> Bool {
+        for _ in 0..<10 where focus.isOnCard {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return !focus.isOnCard
+    }
 
     static func restID(_ line: ShelfLine.ID) -> String {
         "rest-\(line.shelf)-\(line.index)"
@@ -525,6 +575,20 @@ final class HomeScroll: ObservableObject {
     /// the player (`HomeFocus.restingLine`).
     @Published var restTop: CGFloat = 0
 
+    /// Where each line's top stands in the page (`HomeView.pageSpace`),
+    /// measured: where the page rests for that line follows from it.
+    var lineTops: [ShelfLine.ID: CGFloat] = [:]
+
+    /// A card's tune-in is moving the page itself (`settleOnPlayer`).
+    var isSettling = false
+
+    /// Where the top of the page stands with `line` resting under the
+    /// player, as the first line rests with the page at its top.
+    func restTop(for line: ShelfLine.ID?) -> CGFloat {
+        guard let line, let top = lineTops[line] else { return 0 }
+        return min(HomeLayout.heroHeight - top, 0)
+    }
+
     func pageMoved(to pageTop: CGFloat) {
         if self.pageTop != pageTop {
             self.pageTop = pageTop
@@ -540,9 +604,12 @@ final class HomeScroll: ObservableObject {
 /// changes two numbers and builds nothing again.
 struct StaysBehindPage: ViewModifier {
     @ObservedObject var scroll: HomeScroll
+    /// Whole wherever the page stands: while a tune-in moves it unseen.
+    var showsWhole = false
 
     func body(content: Content) -> some View {
-        let faded = Self.fading(pageTop: scroll.pageTop, restTop: scroll.restTop)
+        let faded = showsWhole
+            ? 0 : Self.fading(pageTop: scroll.pageTop, restTop: scroll.restTop)
         content
             // Never quite gone: the focus engine skips what can't be seen,
             // and Up from the first row must reach the buttons.
@@ -887,18 +954,11 @@ private struct BackToPageTop: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: focus.isOnCard) { _, onCard in
-            guard !onCard else { return }
+            // A tune-in moves the page itself (`HomeView.settleOnPlayer`).
+            guard !onCard, !scroll.isSettling else { return }
             // Slow enough that the player fades in behind as it comes.
             withAnimation(.easeInOut(duration: 0.6)) {
                 scrollToTop()
-            }
-            Task {
-                // Once there, where the page rests is where the player
-                // shows whole.
-                try? await Task.sleep(for: .milliseconds(650))
-                withAnimation(.easeIn(duration: 0.3)) {
-                    scroll.restTop = scroll.pageTop
-                }
             }
         }
     }
@@ -938,6 +998,21 @@ struct RevealsWithPage: ViewModifier {
             content
                 .opacity(shown)
                 .offset(y: 16 * (1 - shown))
+        }
+    }
+}
+
+/// Tells `HomeScroll` where a line's top stands in the page, whenever the
+/// rows above it change.
+private struct ReportsLineTop: ViewModifier {
+    let line: ShelfLine.ID
+    let scroll: HomeScroll
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .named(HomeView.pageSpace)).minY
+        } action: { top in
+            scroll.lineTops[line] = top
         }
     }
 }

@@ -213,3 +213,29 @@ final class StaysBehindPageTests: XCTestCase {
         XCTAssertEqual(StaysBehindPage.fading(pageTop: -3000), 1)
     }
 }
+
+@MainActor
+final class HomeScrollRestTests: XCTestCase {
+    private let first = ShelfLine.ID(shelf: .favorites, index: 0)
+    private let lower = ShelfLine.ID(shelf: .others, index: 2)
+
+    func test_with_no_line_played_from_the_page_rests_at_its_top() {
+        XCTAssertEqual(HomeScroll().restTop(for: nil), 0)
+    }
+
+    func test_the_first_line_rests_with_the_page_at_its_top() {
+        let scroll = HomeScroll()
+        scroll.lineTops[first] = HomeLayout.heroHeight
+        XCTAssertEqual(scroll.restTop(for: first), 0)
+    }
+
+    func test_a_lower_line_rests_where_the_first_one_does() {
+        let scroll = HomeScroll()
+        scroll.lineTops[lower] = HomeLayout.heroHeight + 1200
+        XCTAssertEqual(scroll.restTop(for: lower), -1200)
+    }
+
+    func test_a_line_not_measured_yet_rests_with_the_page_at_its_top() {
+        XCTAssertEqual(HomeScroll().restTop(for: lower), 0)
+    }
+}
