@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../services/analytics_service.dart';
+import '../../services/home_display.dart';
 import '../../services/station_data_service.dart';
 import '../../services/station_filter.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../widgets/tv_sheet.dart';
 import 'tv_settings_rows.dart';
+import 'tv_category_picker.dart';
 import 'tv_settings_sheets.dart';
 import 'tv_station_picker.dart';
 
@@ -16,7 +18,7 @@ final _settingsChanges =
 
 /// A group of Settings in a modal of its own, opened from its row on the
 /// page, as Apple TV's Settings sections (`SettingsView.sectionSheet`).
-enum TvSettingsSection { stations, night, screensaver, verse, legal }
+enum TvSettingsSection { stations, categories, night, screensaver, verse, legal }
 
 /// "21:00 – 06:00", or "Oprit".
 String tvNightHoursLabel(TvNightModes night) => night.hasNightHours
@@ -65,10 +67,88 @@ class _SectionGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (section) {
         TvSettingsSection.stations => const _StationsGroup(),
+        TvSettingsSection.categories => const _CategoriesGroup(),
         TvSettingsSection.night => const _NightGroup(),
         TvSettingsSection.screensaver => const _ScreensaverGroup(),
         TvSettingsSection.verse => const _VerseGroup(),
         TvSettingsSection.legal => const _LegalGroup(),
+      };
+}
+
+/// "Categorii", as Apple TV's: which categories the home screen shows,
+/// and with "Ascunde unele" the list to pick them from.
+class _CategoriesGroup extends StatelessWidget {
+  const _CategoriesGroup();
+
+  static StationDataService get _data =>
+      GetIt.instance<StationDataService>();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<HomeDisplay>(
+      stream: _data.homeDisplay.stream,
+      initialData: _data.homeDisplay.value,
+      builder: (context, snapshot) {
+        final display = snapshot.data ?? const HomeDisplay();
+        return TvSettingsGroup('Categorii',
+            footer: _categoriesFooter(display.categories),
+            rows: [
+              TvSettingsRow('Ce categorii se văd', Icons.view_agenda_outlined,
+                  display.categories.label,
+                  autofocus: true,
+                  onPressed: () => _chooseCategories(context, display)),
+              if (display.categories == HomeCategories.hideSome)
+                TvSettingsRow('Alege categoriile ascunse',
+                    Icons.checklist_rounded,
+                    '${display.hiddenCategories.length}',
+                    onPressed: () => showTvCategoryPicker(context)),
+            ]);
+      },
+    );
+  }
+
+  void _chooseCategories(BuildContext context, HomeDisplay display) =>
+      showTvChoiceSheet<HomeCategories>(
+        context,
+        title: 'Categorii',
+        explanation: 'Ce categorii apar pe ecranul principal. Alegerea '
+            'rămâne pe acest televizor.',
+        selected: display.categories,
+        choices: [
+          for (final c in HomeCategories.values)
+            TvChoice(c, c.label, c.tvExplanation),
+        ],
+        onChoose: (categories) {
+          AnalyticsService.instance.capture('button_clicked', {
+            'button_name': 'home_categories',
+            'categories': categories.name,
+            'platform': 'android_tv',
+          });
+          _data.setHomeDisplay(
+              _data.homeDisplay.value.copyWith(categories: categories));
+        },
+      );
+}
+
+String _categoriesFooter(HomeCategories categories) => switch (categories) {
+      HomeCategories.all => 'Poți păstra doar „Pentru tine” sau „Favorite”, '
+          'sau poți ascunde unele categorii.',
+      HomeCategories.forYouOnly => 'Ecranul principal are un singur rând, '
+          '„Pentru tine”, cu toate posturile.',
+      HomeCategories.favoritesOnly =>
+        'Ecranul principal are doar posturile tale favorite.',
+      HomeCategories.hideSome => 'Categoriile ascunse nu mai apar pe ecranul '
+          'principal; posturile lor rămân în celelalte.',
+    };
+
+/// The TV says "post", as Apple TV, where the phone says "stație".
+extension TvHomeCategoriesWords on HomeCategories {
+  String get tvExplanation => switch (this) {
+        HomeCategories.all => 'Favorite, Pentru tine și toate categoriile.',
+        HomeCategories.forYouOnly =>
+          'Un singur rând, cu toate posturile în ordinea „Pentru tine”.',
+        HomeCategories.favoritesOnly => 'Doar posturile tale favorite.',
+        HomeCategories.hideSome => 'Alegi categoriile care nu se mai văd.',
       };
 }
 

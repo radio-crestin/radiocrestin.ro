@@ -1,4 +1,5 @@
 import '../../queries/getStations.graphql.dart';
+import '../../services/home_display.dart';
 import '../../services/station_sort_service.dart';
 import '../../types/Station.dart';
 
@@ -33,8 +34,23 @@ class TvShelf {
 
   bool get showsTitle => lineIndex == 0;
 
-  /// A grid line does not scroll sideways.
-  bool get isGridLine => kind == TvShelfKind.others;
+  /// The id Settings keeps for a hidden category (see [HomeDisplay]).
+  String get categoryKey => switch (kind) {
+        TvShelfKind.favorites => HomeDisplay.favoritesKey,
+        TvShelfKind.forYou => HomeDisplay.forYouKey,
+        TvShelfKind.others => HomeDisplay.othersKey,
+        TvShelfKind.category => HomeDisplay.groupKey(groupSlug ?? id),
+      };
+
+  /// Line [index] of this row in a grid, holding [stations].
+  TvShelf line(int index, List<Station> stations) => TvShelf(
+        id: index == 0 ? id : '$id-line-$index',
+        kind: kind,
+        title: title,
+        stations: stations,
+        groupSlug: groupSlug,
+        lineIndex: index,
+      );
 }
 
 /// The rows of the home screen, as Apple TV's `HomeShelves` builds them.
@@ -102,6 +118,38 @@ abstract final class TvHomeShelves {
         title: categories.isEmpty ? 'Toate posturile' : 'Alte posturi',
         perLine: perGridLine,
       ),
+    ];
+  }
+
+  /// [shelves] (from [build]) as Settings' [display] shows them: only the
+  /// chosen categories, then in the "Grilă" layout every row but
+  /// "Favorite" (where a favorite moves sideways) split into lines of
+  /// [perGridLine]. Rows without stations are left out, "Favorite" too.
+  static List<TvShelf> arrange(
+    List<TvShelf> shelves,
+    HomeDisplay display, {
+    required int perGridLine,
+  }) {
+    final chosen = display.chosen(
+      shelves,
+      keyOf: (s) => s.categoryKey,
+      hasStations: (s) => s.stations.isNotEmpty,
+    ).where((s) => s.stations.isNotEmpty);
+    if (display.layout != HomeLayout.grid) return chosen.toList();
+    return [
+      for (final shelf in chosen)
+        if (shelf.kind == TvShelfKind.favorites ||
+            shelf.kind == TvShelfKind.others)
+          shelf
+        else
+          for (var start = 0;
+              start < shelf.stations.length;
+              start += perGridLine)
+            shelf.line(
+              start ~/ perGridLine,
+              shelf.stations.sublist(
+                  start, (start + perGridLine).clamp(0, shelf.stations.length)),
+            ),
     ];
   }
 

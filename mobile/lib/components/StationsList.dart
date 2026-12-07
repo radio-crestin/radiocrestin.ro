@@ -37,6 +37,7 @@ class StationsList extends StatelessWidget {
     this.onShowHidden,
     this.highlight,
     this.onStationTap,
+    this.tiles = false,
   });
 
   final Station? currentStation;
@@ -78,6 +79,14 @@ class StationsList extends StatelessWidget {
 
   /// Called as a row is tapped, before its station starts.
   final ValueChanged<Station>? onStationTap;
+
+  /// Settings' "Aranjare" set to "Grilă": the stations as a grid of logos
+  /// with their names, several on a line, rather than rows. Its tiles
+  /// play and open the same long-press menu; they don't move by hand.
+  final bool tiles;
+
+  /// The widest a tile of the grid gets.
+  static const double _maxTileWidth = 120;
 
   /// Rows are at most this wide: wider lists show a grid.
   static const double _maxRowWidth = 700;
@@ -150,6 +159,7 @@ class StationsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tiles) return _buildTiles(context);
     final reorder = this.reorder;
     if (reorder == null) return _buildList(context, stations, order: null);
     // A row just moved shows in its new place at once, as it lands, though
@@ -212,6 +222,58 @@ class StationsList extends StatelessWidget {
   }
 
   static Key _rowKey(Station station) => ValueKey('station-${station.slug}');
+
+  /// The stations as a grid of tiles ([tiles]).
+  Widget _buildTiles(BuildContext context) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: cardSideInset),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: _maxTileWidth,
+          mainAxisExtent: _maxTileWidth + 44,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => _buildTile(context, stations[index]),
+          childCount: stations.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTile(BuildContext context, Station station) {
+    return KeyedSubtree(
+      key: _rowKey(station),
+      child: StationActionsMenu(
+        isFavorite: favoriteSlugs.contains(station.slug),
+        onToggleFavorite: () =>
+            _toggleFavorite(station, source: 'station_menu'),
+        onShare: () => _share(context, station),
+        onHide: () {
+          audioHandler.hideStation(station);
+          onStationHidden?.call(station);
+        },
+        child: _StationTile(
+          station: station,
+          isSelected: station.slug == currentStation?.slug,
+          onTap: () => _play(station),
+        ),
+      ),
+    );
+  }
+
+  /// Plays [station], tapped in the list.
+  Future<void> _play(Station station) async {
+    onStationTap?.call(station);
+    await audioHandler.playStation(station, fromFavorites: isFavoritesList);
+    // TV channels and video-first playlists open the full player straight
+    // away so the video is immediately visible.
+    final panel = panelController;
+    if (panel != null &&
+        panel.isAttached &&
+        stationOpensFullPlayerOnTap(station)) {
+      panel.open();
+    }
+  }
 
   Widget _buildRow(
     BuildContext context,
@@ -510,6 +572,72 @@ class StationsList extends StatelessWidget {
                 collapses: collapses,
                 child: row,
               ),
+      ),
+    );
+  }
+}
+
+/// A station of the grid: its logo on a card, the playing one outlined,
+/// and its name under it.
+class _StationTile extends StatelessWidget {
+  const _StationTile({
+    required this.station,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final Station station;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? theme.cardColorSelected
+                      : theme.cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected
+                        ? theme.cardBorderSelected
+                        : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.thumbnail),
+                  child: station.thumbnail,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              station.displayTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.25,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

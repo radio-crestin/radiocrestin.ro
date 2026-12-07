@@ -7,6 +7,7 @@ import '../../globals.dart' as globals;
 import '../../seek_mode_manager.dart';
 import '../../services/analytics_service.dart';
 import '../../services/default_settings.dart';
+import '../../services/home_display.dart';
 import '../../services/station_data_service.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../widgets/tv_circle_button.dart';
@@ -167,6 +168,61 @@ class _StationFilterRow extends StatelessWidget {
   }
 }
 
+/// "Aranjare", whose choices open at once, and "Categorii", whose section
+/// opens.
+class _HomeDisplayRows extends StatelessWidget {
+  const _HomeDisplayRows({required this.onCategories});
+
+  final VoidCallback onCategories;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = GetIt.instance<StationDataService>();
+    return StreamBuilder<HomeDisplay>(
+      stream: data.homeDisplay.stream,
+      initialData: data.homeDisplay.value,
+      builder: (context, snapshot) {
+        final display = snapshot.data ?? const HomeDisplay();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TvSettingsRow('Aranjare', Icons.grid_on_rounded,
+                display.layout.tvLabel,
+                onPressed: () => _chooseLayout(context, data, display)),
+            TvSettingsRow('Categorii', Icons.view_agenda_outlined,
+                display.categoriesSummary,
+                onPressed: onCategories),
+          ],
+        );
+      },
+    );
+  }
+
+  void _chooseLayout(
+    BuildContext context,
+    StationDataService data,
+    HomeDisplay display,
+  ) =>
+      showTvChoiceSheet<HomeLayout>(
+        context,
+        title: 'Aranjare',
+        explanation: 'Cum stau posturile pe ecranul principal.',
+        selected: display.layout,
+        choices: [
+          for (final layout in HomeLayout.values)
+            TvChoice(layout, layout.tvLabel, layout.tvExplanation),
+        ],
+        onChoose: (layout) {
+          AnalyticsService.instance.capture('button_clicked', {
+            'button_name': 'home_layout',
+            'layout': layout.name,
+            'platform': 'android_tv',
+          });
+          data.setHomeDisplay(data.homeDisplay.value.copyWith(layout: layout));
+        },
+      );
+}
+
 /// The page's groups, as Apple TV's: "Redare", "Afișare", "Ajutor" and
 /// "Despre aplicație".
 class _Groups extends StatelessWidget {
@@ -216,6 +272,8 @@ class _Groups extends StatelessWidget {
         TvSettingsGroup('Afișare', rows: [
           _StationFilterRow(
               onPressed: () => open(TvSettingsSection.stations)),
+          _HomeDisplayRows(
+              onCategories: () => open(TvSettingsSection.categories)),
           TvSettingsRow('Mod de noapte', Icons.nights_stay_rounded,
               tvNightHoursLabel(night),
               onPressed: () => open(TvSettingsSection.night)),
@@ -307,7 +365,7 @@ class _Groups extends StatelessWidget {
       context,
       title: 'Revii la valorile implicite?',
       message: 'Setările ecranului de redare, ale versetului și de noapte. '
-          'Favoritele și posturile afișate rămân.',
+          'Favoritele, posturile afișate, aranjarea și categoriile rămân.',
       confirm: 'Revino',
     );
     if (ok) await TvSettingsDefaults.reset();

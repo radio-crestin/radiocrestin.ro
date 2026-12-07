@@ -24,6 +24,8 @@ import '../services/local_log_store.dart';
 import '../services/log_upload_service.dart';
 import '../services/playback_preferences.dart';
 import '../services/station_data_service.dart';
+import '../services/home_display.dart';
+import 'HomeCategoriesPage.dart';
 import 'StationFilterPage.dart';
 import 'LogsViewerPage.dart';
 import '../seek_mode_manager.dart';
@@ -122,6 +124,10 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _stationFilterSummary = _currentStationFilterSummary();
   StreamSubscription<List<String>>? _hiddenSub;
 
+  /// "Aranjare" and "Categorii" (see [HomeDisplay]).
+  late HomeDisplay _homeDisplay = _stationDataService.homeDisplay.value;
+  StreamSubscription<HomeDisplay>? _homeDisplaySub;
+
   String _currentStationFilterSummary() => StationFilterPage.summary(
         _stationDataService.stationFilter.value,
         _stationDataService.hiddenStationSlugs.value,
@@ -151,6 +157,10 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!mounted) return;
       setState(() => _stationFilterSummary = _currentStationFilterSummary());
     });
+    _homeDisplaySub =
+        _stationDataService.homeDisplay.stream.listen((display) {
+      if (mounted) setState(() => _homeDisplay = display);
+    });
 
     final audioHandler = getIt<AppAudioHandler>();
     _streamInfo = audioHandler.currentStreamInfo.valueOrNull;
@@ -177,6 +187,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _streamEventsSub?.cancel();
     _diagnosticTicker?.cancel();
     _hiddenSub?.cancel();
+    _homeDisplaySub?.cancel();
     _desktopScroll?.dispose();
     super.dispose();
   }
@@ -1007,6 +1018,40 @@ class _SettingsPageState extends State<SettingsPage> {
                     AnalyticsService.instance.capture('button_clicked',
                         {'button_name': 'station_filter'});
                     StationFilterPage.show(context);
+                  },
+                ),
+                _buildSettingsTile(
+                  icon: Icons.grid_view_rounded,
+                  title: 'Aranjare',
+                  trailing: DropdownButton<HomeLayout>(
+                    value: _homeDisplay.layout,
+                    underline: const SizedBox(),
+                    borderRadius: BorderRadius.circular(12),
+                    onChanged: (layout) {
+                      if (layout == null) return;
+                      AnalyticsService.instance.capture('button_clicked',
+                          {'button_name': 'home_layout', 'layout': layout.name});
+                      _stationDataService.setHomeDisplay(
+                          _homeDisplay.copyWith(layout: layout));
+                    },
+                    items: [
+                      for (final layout in HomeLayout.values)
+                        DropdownMenuItem(
+                          value: layout,
+                          child: Text(layout.phoneLabel,
+                              style: const TextStyle(fontSize: 14)),
+                        ),
+                    ],
+                  ),
+                ),
+                _buildSettingsTile(
+                  icon: Icons.view_agenda_outlined,
+                  title: HomeCategoriesPage.title,
+                  subtitle: _homeDisplay.categoriesSummary,
+                  onTap: () {
+                    AnalyticsService.instance.capture('button_clicked',
+                        {'button_name': 'home_categories'});
+                    HomeCategoriesPage.show(context);
                   },
                 ),
               ]),

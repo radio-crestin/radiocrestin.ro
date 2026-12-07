@@ -21,6 +21,7 @@ import 'package:radio_crestin/services/now_playing_sanitizer.dart';
 import 'package:radio_crestin/services/play_count_service.dart';
 import 'package:radio_crestin/services/private_stations_service.dart';
 import 'package:radio_crestin/services/song_history_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/services/station_sort_service.dart';
 import 'package:radio_crestin/queries/getStations.graphql.dart';
@@ -279,6 +280,12 @@ class StationDataService {
   final BehaviorSubject<StationFilter> stationFilter =
       BehaviorSubject.seeded(const StationFilter());
 
+  /// How the station lists are laid out and which categories show
+  /// (Settings' "Aranjare" and "Categorii"), applied after
+  /// [stationFilter]. See [HomeDisplay].
+  final BehaviorSubject<HomeDisplay> homeDisplay =
+      BehaviorSubject.seeded(const HomeDisplay());
+
   /// Slugs of the stations [stationFilter] leaves out, oldest hidden first
   /// ("Doar unele": every station not chosen, in catalog order).
   ///
@@ -363,6 +370,7 @@ class StationDataService {
   static const _hiddenStationsKey = 'hiddenStationSlugs';
   static const _onlyStationsKey = 'onlyStationSlugs';
   static const _stationFilterModeKey = 'stationFilterMode';
+  static const _homeDisplayKey = 'homeDisplay';
   static const _startedFromFavoritesKey = 'started_from_favorites';
   static const _startedFromGroupKey = 'started_from_group';
   static const _cachedStationsKey = 'cached_stations_data';
@@ -472,6 +480,7 @@ class StationDataService {
   Future<void> initialize() async {
     // Before the first list is built, so a hidden station never shows.
     _initStationFilter();
+    _initHomeDisplay();
     _initFilteredStationsStream();
     await _initFavoriteStationSlugs();
     // Once the catalog is known: from the cache, or only from the network.
@@ -1382,6 +1391,29 @@ class StationDataService {
     await prefs.setString(_stationFilterModeKey, filter.mode.name);
     await prefs.setString(_hiddenStationsKey, json.encode(filter.hidden));
     await prefs.setString(_onlyStationsKey, json.encode(filter.only));
+  }
+
+  /// Takes the listener's layout and categories, and keeps them on the
+  /// device.
+  Future<void> setHomeDisplay(HomeDisplay display) async {
+    if (display == homeDisplay.value) return;
+    _log("setHomeDisplay: ${display.layout.name} ${display.categories.name} "
+        "${display.hiddenCategories.length} hidden");
+    homeDisplay.add(display);
+    await GetIt.instance<SharedPreferences>()
+        .setString(_homeDisplayKey, json.encode(display.toJson()));
+  }
+
+  void _initHomeDisplay() {
+    final stored =
+        GetIt.instance<SharedPreferences>().getString(_homeDisplayKey);
+    if (stored == null) return;
+    try {
+      homeDisplay.add(HomeDisplay.fromJson(
+          Map<String, dynamic>.from(json.decode(stored) as Map)));
+    } catch (e) {
+      _log("Error loading $_homeDisplayKey: $e");
+    }
   }
 
   List<String> get _catalogSlugs =>

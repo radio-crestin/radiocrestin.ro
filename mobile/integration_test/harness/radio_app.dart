@@ -19,6 +19,7 @@ import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
@@ -305,6 +306,8 @@ class RadioApp {
     await audio.stop();
     // Every station listed again ("Stații afișate": "Toate", nothing picked).
     await audio.stationDataService.setStationFilter(const StationFilter());
+    // Rows and every category ("Aranjare", "Categorii").
+    await audio.stationDataService.setHomeDisplay(const HomeDisplay());
     PlaybackPreferences.changePreferDirectStreams(false);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(PlaybackPreferences.preferDirectStreamsKey);

@@ -9,11 +9,11 @@ import '../services/analytics_service.dart';
 import '../services/now_playing_sanitizer.dart';
 import '../services/station_data_service.dart';
 import '../services/station_filter.dart';
-import '../theme.dart';
 import '../tv/desktop/settings_panel.dart';
 import '../tv/tv_platform.dart';
 import '../types/Station.dart';
 import '../utils/romanian_count.dart';
+import '../widgets/grouped_settings.dart';
 import '../widgets/pinned_title_sliver_header.dart';
 
 /// Settings' "Stații afișate": which stations the app lists. "Toate" (the
@@ -173,19 +173,34 @@ class _StationFilterPageState extends State<StationFilterPage> {
         if (!isDesktop)
           const PinnedTitleSliverHeader(title: StationFilterPage.title),
         SliverToBoxAdapter(
-          child: _ModeCard(selected: _filter.mode, onChoose: _chooseMode),
+          child: GroupedChoiceCard<StationFilterMode>(
+            choices: [
+              for (final mode in StationFilterMode.values)
+                (value: mode, label: mode.label, detail: mode.explanation),
+            ],
+            selected: _filter.mode,
+            onChoose: _chooseMode,
+          ),
         ),
         SliverToBoxAdapter(
-          child: _Note(text: _note(context)),
+          child: GroupedNote(text: _note(context)),
         ),
         if (picking) ...[
           SliverToBoxAdapter(
-            child: _PickerHeader(
-              title: _filter.mode == StationFilterMode.hideSome
-                  ? 'Stațiile care se văd'
-                  : 'Alege stațiile afișate',
-              onShowAll: _filter.picked.isEmpty ? null : _showAll,
-              search: _SearchField(controller: _search),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GroupedListHeader(
+                    title: _filter.mode == StationFilterMode.hideSome
+                        ? 'Stațiile care se văd'
+                        : 'Alege stațiile afișate',
+                    onShowAll: _filter.picked.isEmpty ? null : _showAll,
+                  ),
+                  _SearchField(controller: _search),
+                ],
+              ),
             ),
           ),
           if (matching.isEmpty)
@@ -197,9 +212,13 @@ class _StationFilterPageState extends State<StationFilterPage> {
                 itemCount: matching.length,
                 itemBuilder: (context, index) {
                   final station = matching[index];
-                  return _StationSwitchRow(
+                  return GroupedSwitchRow(
                     key: ValueKey<String>(station.slug as String),
-                    station: station,
+                    title: station.displayTitle,
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox.square(dimension: 44, child: station.logo),
+                    ),
                     isOn: _isOn(station),
                     isFirst: index == 0,
                     isLast: index == matching.length - 1,
@@ -264,190 +283,6 @@ String _whereLeftOut(BuildContext context) {
       'căutare, în widgeturi și nici în $car.';
 }
 
-/// The colors of the settings page's grouped cards, in the current theme.
-class _Grouped {
-  _Grouped.of(BuildContext context)
-      : dark = Theme.of(context).brightness == Brightness.dark;
-
-  final bool dark;
-
-  Color get card => dark ? AppColors.groupedCardDark : AppColors.groupedCard;
-  Color get text => dark ? AppColors.groupedTextDark : AppColors.groupedText;
-  Color get secondary => dark
-      ? AppColors.groupedTextSecondaryDark
-      : AppColors.groupedTextSecondary;
-  Color get divider =>
-      dark ? AppColors.groupedDividerDark : AppColors.groupedDivider;
-  Color get action =>
-      dark ? AppColors.groupedAction : AppColors.groupedActionOnLight;
-}
-
-/// The three modes, the chosen one checked.
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({required this.selected, required this.onChoose});
-
-  final StationFilterMode selected;
-  final ValueChanged<StationFilterMode> onChoose;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _Grouped.of(context);
-    const modes = StationFilterMode.values;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Material(
-        color: colors.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (final (index, mode) in modes.indexed) ...[
-              _ModeRow(
-                mode: mode,
-                isSelected: mode == selected,
-                onTap: () => onChoose(mode),
-              ),
-              if (index < modes.length - 1)
-                Divider(
-                  height: 0.5,
-                  thickness: 0.5,
-                  indent: 16,
-                  color: colors.divider,
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeRow extends StatelessWidget {
-  const _ModeRow({
-    required this.mode,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final StationFilterMode mode;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _Grouped.of(context);
-    return Semantics(
-      selected: isSelected,
-      inMutuallyExclusiveGroup: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(mode.label,
-                        style: TextStyle(fontSize: 16, color: colors.text)),
-                    const SizedBox(height: 2),
-                    Text(mode.explanation,
-                        style:
-                            TextStyle(fontSize: 13, color: colors.secondary)),
-                  ],
-                ),
-              ),
-              AnimatedOpacity(
-                opacity: isSelected ? 1 : 0,
-                duration: const Duration(milliseconds: 150),
-                child: Icon(Icons.check_rounded, color: colors.action),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A line of grey text under a card.
-class _Note extends StatelessWidget {
-  const _Note({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: Text(
-          text,
-          key: ValueKey(text),
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.4,
-            color: _Grouped.of(context).secondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The list's title with "Arată toate", and the search field.
-class _PickerHeader extends StatelessWidget {
-  const _PickerHeader({
-    required this.title,
-    required this.onShowAll,
-    required this.search,
-  });
-
-  final String title;
-
-  /// Null while there is nothing to clear.
-  final VoidCallback? onShowAll;
-  final Widget search;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _Grouped.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Text(
-                    title.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 13,
-                      letterSpacing: 0.3,
-                      color: colors.secondary,
-                    ),
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: onShowAll,
-                style: TextButton.styleFrom(foregroundColor: colors.action),
-                child: const Text('Arată toate'),
-              ),
-            ],
-          ),
-          search,
-        ],
-      ),
-    );
-  }
-}
-
 /// "Caută o stație", a field in the color of the list's card.
 class _SearchField extends StatelessWidget {
   const _SearchField({required this.controller});
@@ -456,7 +291,7 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = _Grouped.of(context);
+    final colors = GroupedColors.of(context);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide.none,
@@ -506,97 +341,9 @@ class _NoMatch extends StatelessWidget {
       child: Text(
         'Nicio stație găsită.',
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 15, color: _Grouped.of(context).secondary),
+        style: TextStyle(fontSize: 15, color: GroupedColors.of(context).secondary),
       ),
     );
   }
 }
 
-/// A station: its logo and name, and a switch that shows it in the lists
-/// or leaves it out. Rows join into one card, rounded at its ends.
-class _StationSwitchRow extends StatelessWidget {
-  const _StationSwitchRow({
-    super.key,
-    required this.station,
-    required this.isOn,
-    required this.isFirst,
-    required this.isLast,
-    required this.onChanged,
-  });
-
-  static const _thumbnailSize = 44.0;
-
-  final Station station;
-  final bool isOn;
-  final bool isFirst;
-  final bool isLast;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _Grouped.of(context);
-    const radius = Radius.circular(16);
-    return Material(
-      color: colors.card,
-      borderRadius: BorderRadius.vertical(
-        top: isFirst ? radius : Radius.zero,
-        bottom: isLast ? radius : Radius.zero,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () => onChanged(!isOn),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: Row(
-                children: [
-                  AnimatedOpacity(
-                    opacity: isOn ? 1 : 0.45,
-                    duration: const Duration(milliseconds: 150),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: SizedBox.square(
-                        dimension: _thumbnailSize,
-                        child: station.logo,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      station.displayTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: isOn ? colors.text : colors.secondary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Switch.adaptive(
-                    value: isOn,
-                    onChanged: onChanged,
-                    activeTrackColor: colors.dark
-                        ? const Color(0xff48a868)
-                        : const Color(0xff34c759),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (!isLast)
-            Padding(
-              padding: const EdgeInsets.only(left: 12 + _thumbnailSize + 12),
-              child: Divider(
-                height: 0.5,
-                thickness: 0.5,
-                color: colors.divider,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
