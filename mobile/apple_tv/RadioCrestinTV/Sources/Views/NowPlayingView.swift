@@ -48,6 +48,8 @@ struct NowPlayingView: View {
     /// The YouTube clip the QR code opens on the phone: the one focused
     /// last, else the first.
     @State private var phoneClip: PlaylistItem?
+    /// Changed to give the focus to the first clip of a YouTube playlist.
+    @State private var clipsFocus = 0
 
     /// Focus scope used to mark the play/pause button as the preferred
     /// default focus target on entry. The user wants pause/resume to be
@@ -63,8 +65,6 @@ struct NowPlayingView: View {
         case play
         /// The favorite, in the top-right corner.
         case favorite
-        /// The next station, on a playlist with nothing to play here.
-        case next
         case nightModes
         /// The Share button, which gets focus back when the share sheet
         /// closes: left to itself, the focus engine picked the back button
@@ -83,25 +83,26 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            if player.playlistDepleted {
-                // A live sync removed every playable item mid-session.
-                unavailableLayout(
-                    icon: "rectangle.on.rectangle.slash",
-                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu.",
-                    phoneURL: nil
-                )
-            } else if station.hasOnlyUnplayableItems
-                        && player.currentPlaylistItem == nil {
+            if station.hasOnlyUnplayableItems
+                && player.currentPlaylistItem == nil {
                 // Playlist whose entries (YouTube clips/playlists or
                 // unknown types) can't be embedded on tvOS. Explain
                 // rather than showing a broken player. (Cleared
                 // automatically if a live sync brings playable items
-                // and playback starts.)
+                // and playback starts.) Checked first: a refresh that
+                // leaves only clips lists them, not an empty playlist.
                 unavailableLayout(
                     icon: "play.rectangle.on.rectangle",
                     message: "Clipurile YouTube nu pot fi redate aici. Alege unul ca să-l deschizi în aplicația YouTube, sau scanează codul cu telefonul.",
                     phoneURL: shareURL,
                     youTubeItems: youTubeItems
+                )
+            } else if player.playlistDepleted {
+                // A live sync removed every playable item mid-session.
+                unavailableLayout(
+                    icon: "rectangle.on.rectangle.slash",
+                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu.",
+                    phoneURL: nil
                 )
             } else if player.isVideoContent {
                 // TV station or a playlist video item — full-bleed video
@@ -246,9 +247,10 @@ struct NowPlayingView: View {
     // MARK: - Unavailable fallback (YouTube-only / emptied playlist)
 
     /// Why nothing plays, beside a code that opens the station on the
-    /// phone (`phoneURL`), where YouTube plays. The station buttons come
-    /// first and hold the focus, so a run through the stations goes on
-    /// past this one; down from them, the clips.
+    /// phone (`phoneURL`), where YouTube plays. The first clip holds the
+    /// focus. No station buttons: Back returns to the list, on the card
+    /// this page was opened from, and the remote's channel keys move to
+    /// the station before or after.
     private func unavailableLayout(
         icon: String,
         message: String,
@@ -280,30 +282,15 @@ struct NowPlayingView: View {
             }
             .padding(Theme.Spacing.lg)
         }
-        .task {
-            try? await Task.sleep(nanoseconds: 50_000_000)
-            controlFocus = .next
-        }
-    }
-
-    /// The station before and after: this one has nothing to play.
-    private var stationSkipButtons: some View {
-        HStack(spacing: CircleControl.gap) {
-            CircleControl(
-                icon: "backward.fill",
-                label: "Postul anterior",
-                onFocusChange: controlFocusChanged,
-                action: onPrev
-            )
-            .onMoveCommand(perform: controlMoved)
-            CircleControl(
-                icon: "forward.fill",
-                label: "Postul următor",
-                onFocusChange: controlFocusChanged,
-                action: onNext
-            )
-            .focused($controlFocus, equals: .next)
-            .onMoveCommand(perform: controlMoved)
+        // Again for each station the channel keys bring here: the clips
+        // of the one before went with it.
+        .task(id: station.id) {
+            if youTubeItems.isEmpty {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                backButtonFocused = true
+            } else {
+                clipsFocus += 1
+            }
         }
     }
 
@@ -326,7 +313,6 @@ struct NowPlayingView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(8)
                 .fixedSize(horizontal: false, vertical: true)
-            stationSkipButtons
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
                     heading: "Clipuri",
@@ -338,10 +324,8 @@ struct NowPlayingView: View {
                     onPlay: { openInYouTube(youTubeItems[$0]) },
                     playLabel: "Deschide în YouTube",
                     playSymbol: "arrow.up.forward.app",
-                    onPrevStation: onPrev,
-                    onNextStation: onNext,
                     onFocusItem: { phoneClip = $0 },
-                    carriesFocus: $listCarriesFocus
+                    refocus: clipsFocus
                 )
                 youTubeStatusLine
             }

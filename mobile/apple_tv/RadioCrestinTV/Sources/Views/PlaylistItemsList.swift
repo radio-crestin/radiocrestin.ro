@@ -5,7 +5,8 @@ import SwiftUI
 /// moves to the station before or after, another playlist included.
 ///
 /// The YouTube-only playlist lists its clips the same way; there a press
-/// opens one in the YouTube app.
+/// opens one in the YouTube app, and left or right stay on the page (it
+/// passes no station handlers).
 struct PlaylistItemsList: View {
     var heading = "Listă de redare"
     let stationId: Int
@@ -23,8 +24,9 @@ struct PlaylistItemsList: View {
     /// Plays the current item from its start; the menu offers it on the
     /// current row when set.
     var onRestart: (() -> Void)? = nil
-    let onPrevStation: () -> Void
-    let onNextStation: () -> Void
+    /// Left and right in the list; without them they move nowhere.
+    var onPrevStation: (() -> Void)? = nil
+    var onNextStation: (() -> Void)? = nil
     /// Any move of the focus in the list: keeps the video overlay up.
     var onFocusMove: () -> Void = {}
     /// Whether a row holds the focus (not while its menu is open).
@@ -151,15 +153,14 @@ struct PlaylistItemsList: View {
     }
 
     private func switchStation(_ direction: MoveCommandDirection) {
-        switch direction {
-        case .left:
-            carriesFocus.wrappedValue = true
-            onPrevStation()
-        case .right:
-            carriesFocus.wrappedValue = true
-            onNextStation()
-        default: break
+        let step = switch direction {
+        case .left: onPrevStation
+        case .right: onNextStation
+        default: nil as (() -> Void)?
         }
+        guard let step else { return }
+        carriesFocus.wrappedValue = true
+        step()
     }
 
     private func takeCarriedFocus() {
