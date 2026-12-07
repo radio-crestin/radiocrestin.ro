@@ -71,7 +71,7 @@ android {
         applicationId "com.radiocrestin.radio_crestin"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdkVersion localProperties.getProperty('flutter.minSdkVersion').toInteger()
+        minSdkVersion localProperties.getProperty('flutter.minSdkVersion')?.toInteger() ?: flutter.minSdkVersion
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
