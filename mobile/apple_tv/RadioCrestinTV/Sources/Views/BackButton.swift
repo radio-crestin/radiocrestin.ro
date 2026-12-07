@@ -26,13 +26,16 @@ struct DoneButton: View {
     /// The modal has nothing else to focus (a QR code to scan): it takes
     /// the focus at once, over a screen whose control kept it.
     var isOnlyControl = false
+    /// "Închide" where nothing is done in the modal, only looked at (the
+    /// YouTube search's QR code).
+    var title = "Gata"
     let action: () -> Void
 
     @FocusState private var isFocused: Bool
 
     var body: some View {
         Button(action: action) {
-            Text("Gata")
+            Text(title)
                 .font(.system(size: 28, weight: .semibold))
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .padding(.horizontal, fillsWidth ? 0 : Theme.Spacing.lg)

@@ -17,18 +17,11 @@ final class ActivityMonitor: ObservableObject {
     /// Set while the idle mode or the screensaver shows: the press or swipe
     /// that ends it does nothing else, as with the system's screensaver.
     /// Play/Pause plays or pauses without ending it.
-    var swallowsNextInput = false {
-        // A new rest: whatever woke the last one is forgotten.
-        didSet { if swallowsNextInput { wokeWithBack = false } }
-    }
+    var swallowsNextInput = false
 
     /// Set while a resting screen shows whose Back is the system's, which
     /// leaves the app, instead of waking the screen.
     var backLeavesRest = false
-
-    /// The press that woke the screen last was Back: the home screen wakes
-    /// on the station page (`RootView`).
-    private(set) var wokeWithBack = false
 
     /// Until then a press or swipe only finishes the waking: right after
     /// the screen comes back, a second touch of the same gesture, or a
@@ -41,6 +34,28 @@ final class ActivityMonitor: ObservableObject {
     @Published private(set) var isWakingInputDown = false
 
     private static let publishInterval: TimeInterval = 0.25
+
+    /// The focus moved: the listener is browsing, whatever the remote
+    /// sent. A swipe that keeps its finger on the touch surface reaches the
+    /// window's recognizer once, at its start, and the screensaver came up
+    /// while the listener moved across the buttons. Not while the screen
+    /// rests: its focus catcher taking the focus is no use of the remote.
+    func focusMoved() {
+        guard !swallowsNextInput else { return }
+        noteActivity()
+    }
+
+    private var focusObserver: NSObjectProtocol?
+
+    /// Every focus move anywhere in the app counts as activity.
+    func followFocus() {
+        guard focusObserver == nil else { return }
+        focusObserver = NotificationCenter.default.addObserver(
+            forName: UIFocusSystem.didUpdateNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { ActivityMonitor.shared.focusMoved() }
+        }
+    }
 
     /// The remote was used.
     func noteActivity(at date: Date = Date()) {
@@ -56,8 +71,7 @@ final class ActivityMonitor: ObservableObject {
     }
 
     /// The waking press or swipe went down (`RemoteActivityRecognizer`).
-    func wakingInputBegan(isBack: Bool = false) {
-        wokeWithBack = isBack
+    func wakingInputBegan() {
         isWakingInputDown = true
         wake()
     }
@@ -147,7 +161,7 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
             } else if monitor.swallowsNextInput || Date() < monitor.swallowsUntil {
                 // Taken: the press or swipe only wakes the screen.
                 if swallowable {
-                    monitor.wakingInputBegan(isBack: isBack)
+                    monitor.wakingInputBegan()
                     state = .began
                 } else {
                     // Play/Pause plays or pauses, the channel buttons step,
@@ -196,8 +210,9 @@ extension ActivityMonitor {
         window.addGestureRecognizer(recognizer)
     }
 
-    /// Watches every window of the app's scenes.
+    /// Watches every window of the app's scenes, and the focus.
     func installOnAllWindows() {
+        followFocus()
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.windows.forEach(install(on:))
         }

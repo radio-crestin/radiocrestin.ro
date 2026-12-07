@@ -542,9 +542,20 @@ final class RestDelayTests: XCTestCase {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
     }
 
-    /// "If nothing is pressed for about 8 s after that, the UI hides."
-    func test_sooner_after_a_tune_in() {
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 8)
+    /// "display the screensaver in 60s and not that fast"
+    func test_a_minute_after_a_tune_in_or_on_the_player() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 60)
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 60)
+    }
+
+    /// "for videos, after 3s you will hide the controls, and if the user
+    /// is interacting manually then after 5s"
+    func test_a_video_rests_sooner() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true, isVideo: true), 3)
+        XCTAssertEqual(
+            RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true, isVideo: true), 5
+        )
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, isVideo: true), 300)
     }
 
     func test_a_shorter_delay_stays() {

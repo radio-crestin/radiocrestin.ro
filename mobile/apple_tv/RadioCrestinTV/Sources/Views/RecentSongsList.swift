@@ -224,7 +224,7 @@ struct YouTubeSearchSheet: View {
             }
             // The search on the phone only: the YouTube app on Apple TV
             // opens for a search link but shows its home, not the results.
-            DoneButton(isOnlyControl: true, action: onDismiss)
+            DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
                 .padding(.top, Theme.Spacing.md)
         }
         .frame(maxWidth: 760, alignment: .leading)
