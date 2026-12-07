@@ -175,7 +175,11 @@ class TvMainScreenState extends State<TvMainScreen>
         if (node.hasFocus) _playerFocused(control: i);
       });
     }
-    for (final node in [..._playerFocus.corner, _playerFocus.scrubber]) {
+    for (final node in [
+      ..._playerFocus.corner,
+      _playerFocus.scrubber,
+      _playerFocus.playlistLine,
+    ]) {
       node.addListener(() {
         if (node.hasFocus) _playerFocused();
       });
@@ -238,11 +242,13 @@ class TvMainScreenState extends State<TvMainScreen>
 
   /// A song without lyrics empties the lyrics button's place: its focus
   /// goes to the button before it. A radio after a playlist has no
-  /// progress bar: its focus goes to play.
+  /// progress bar nor playlist line: their focus goes to play.
   void _keepControlFocusShown() {
     final controls = _playerFocus.controls;
     final shown = _shownControls;
-    if (_playerFocus.scrubber.hasFocus && !_player.isPlaylist) {
+    final onPlaylistParts =
+        _playerFocus.scrubber.hasFocus || _playerFocus.playlistLine.hasFocus;
+    if (onPlaylistParts && !_player.isPlaylist) {
       controls[TvPlayerFocus.play].requestFocus();
       return;
     }
@@ -429,8 +435,8 @@ class TvMainScreenState extends State<TvMainScreen>
     _linkRest = Timer(const Duration(milliseconds: 400), () {
       if (!mounted) return;
       _restsOncePlaying = true;
-      _linkRest = Timer(const Duration(seconds: 30),
-          () => _restsOncePlaying = false);
+      _linkRest =
+          Timer(const Duration(seconds: 30), () => _restsOncePlaying = false);
       if (_player.isPlaying) _restNowPlaying();
     });
   }
@@ -768,9 +774,12 @@ class TvMainScreenState extends State<TvMainScreen>
           // "Melodii recente", as on Apple TV.
           case TraversalDirection.right:
             corner[first].requestFocus();
-          // Up: a playlist item's progress bar; never the corner.
+          // Up: a playlist item's progress bar, else the playlist's line;
+          // never the corner.
           case TraversalDirection.up when _hasScrubber:
             _playerFocus.scrubber.requestFocus();
+          case TraversalDirection.up when _player.isPlaylist:
+            _playerFocus.playlistLine.requestFocus();
           case TraversalDirection.down:
             rows();
           default:
@@ -778,6 +787,17 @@ class TvMainScreenState extends State<TvMainScreen>
         }
       case TvSpot.scrubber:
         switch (to) {
+          case TraversalDirection.up:
+            _playerFocus.playlistLine.requestFocus();
+          case TraversalDirection.down:
+            _playerFocus.controls[_playerFocus.lastControl].requestFocus();
+          default:
+            break;
+        }
+      case TvSpot.playlistLine:
+        switch (to) {
+          case TraversalDirection.down when _hasScrubber:
+            _playerFocus.scrubber.requestFocus();
           case TraversalDirection.down:
             _playerFocus.controls[_playerFocus.lastControl].requestFocus();
           default:
@@ -877,7 +897,8 @@ class TvMainScreenState extends State<TvMainScreen>
     final station = _player.station;
     return TvIdleInputs(
       onPlayer: _playerFocus.controls.any((node) => node.hasFocus) ||
-          _playerFocus.scrubber.hasFocus,
+          _playerFocus.scrubber.hasFocus ||
+          _playerFocus.playlistLine.hasFocus,
       // Playing, starting or just pressed: what the listener wants.
       isPlaying: _player.showsPause,
       isVideo: _player.isVideoMode,
@@ -905,6 +926,7 @@ class TvMainScreenState extends State<TvMainScreen>
           restNow: _restNow,
           playback: _player,
           onRestChanged: (rest) => setState(() => _rest = rest),
+          onFocusGone: _focusPlay,
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
             // away (a move, not a fade over the video).
@@ -944,8 +966,7 @@ class TvMainScreenState extends State<TvMainScreen>
       slivers: [
         // The player's room: the player stays behind, the rows scroll up
         // over it.
-        SliverToBoxAdapter(
-            child: SizedBox(height: _playerHeight(context))),
+        SliverToBoxAdapter(child: SizedBox(height: _playerHeight(context))),
         SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, row) => _row(row),

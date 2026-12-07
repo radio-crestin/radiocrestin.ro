@@ -63,6 +63,7 @@ class TvIdleLayer extends StatefulWidget {
     required this.restNow,
     required this.playback,
     required this.onRestChanged,
+    required this.onFocusGone,
     required this.child,
   });
 
@@ -77,6 +78,10 @@ class TvIdleLayer extends StatefulWidget {
   /// Each new value shows the picture at once ("Ecran de redare").
   final ValueListenable<int> restNow;
   final ValueChanged<TvRest> onRestChanged;
+
+  /// On a wake, the control that had the focus is gone (a playlist's line
+  /// after a radio took its place): the page gives the focus elsewhere.
+  final VoidCallback onFocusGone;
   final Widget child;
 
   @override
@@ -186,16 +191,18 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     final before = _focusBefore;
     _focusBefore = null;
     scheduleMicrotask(() {
-      if (before != null && before.context != null) {
-        before.requestFocus();
+      if (before?.context?.mounted ?? false) {
+        before!.requestFocus();
+      } else if (mounted) {
+        widget.onFocusGone();
       }
     });
   }
 
   /// Rests at once: a video into itself alone, else the picture with the
   /// station and its song.
-  void _onRestNow() => _show(
-      widget.inputs().isVideo ? TvRest.chromeHidden : TvRest.picture);
+  void _onRestNow() =>
+      _show(widget.inputs().isVideo ? TvRest.chromeHidden : TvRest.picture);
 
   /// Playing started or stopped: the delays differ, and a resting screen
   /// turns to the verse a while after a pause, or back from it on a play.
@@ -371,8 +378,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
                       nowPlaying: inputs.nowPlaying),
             ),
           ),
-        if (!showsOverlay &&
-            (_night.isAsleep || _rest == TvRest.chromeHidden))
+        if (!showsOverlay && (_night.isAsleep || _rest == TvRest.chromeHidden))
           Focus(
             focusNode: _catcher,
             onKeyEvent: _swallow,
