@@ -169,7 +169,7 @@ class _StationPickerState extends State<_StationPicker> {
       itemBuilder: (context, index) {
         final station = _stations[index];
         return _StationRow(
-          key: ValueKey(station.slug),
+          key: ValueKey<String>(station.slug as String),
           station: station,
           mode: _filter.mode,
           isPicked: _filter.picked.contains(station.slug),

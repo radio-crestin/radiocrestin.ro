@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -524,7 +525,8 @@ void main() {
               cardSlugs().every((slug) =>
                   slug == Stations.alpha.slug || slug == Stations.gamma.slug),
           reason: 'only Alpha and Gamma in the rows; ${cardSlugs()}');
-      await app.audio.skipToNext();
+      // Not awaited: it resolves when playback stops.
+      unawaited(app.audio.skipToNext());
       await app.waitFor(
           () => app.audio.currentStation.valueOrNull?.slug ==
               Stations.gamma.slug,

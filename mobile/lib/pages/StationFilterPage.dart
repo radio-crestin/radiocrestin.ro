@@ -198,7 +198,7 @@ class _StationFilterPageState extends State<StationFilterPage> {
                 itemBuilder: (context, index) {
                   final station = matching[index];
                   return _StationSwitchRow(
-                    key: ValueKey(station.slug),
+                    key: ValueKey<String>(station.slug as String),
                     station: station,
                     isOn: _isOn(station),
                     isFirst: index == 0,

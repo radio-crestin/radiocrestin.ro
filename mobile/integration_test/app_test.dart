@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -2213,11 +2214,11 @@ void main() {
       final data = app.audio.stationDataService;
       final beta = data.stations.value
           .firstWhere((s) => s.slug == Stations.beta.slug);
+      // Played first: a new favorite's row grows in above the others.
+      final since = await app.tapStation(Stations.beta);
+      await app.expectPlaying(Stations.beta, since: since);
       await app.audio.setStationIsFavorite(beta, true);
       try {
-        final since = await app.tapStation(Stations.beta);
-        await app.expectPlaying(Stations.beta, since: since);
-
         await openStationFilter(app);
         await app.tapText('Ascunde unele');
         await flip(app, Stations.beta);
@@ -2273,7 +2274,8 @@ void main() {
 
       final since = await app.tapStation(Stations.alpha);
       await app.expectPlaying(Stations.alpha, since: since);
-      await app.audio.skipToNext();
+      // Not awaited: it resolves when playback stops.
+      unawaited(app.audio.skipToNext());
       await app.waitFor(
           () => app.audio.currentStation.valueOrNull?.slug ==
               Stations.gamma.slug,
