@@ -402,6 +402,13 @@ const documentNodeQueryGetStations = DocumentNode(
                   selectionSet: null,
                 ),
                 FieldNode(
+                  name: NameNode(value: 'playlist_refresh_seconds'),
+                  alias: null,
+                  arguments: [],
+                  directives: [],
+                  selectionSet: null,
+                ),
+                FieldNode(
                   name: NameNode(value: 'playlist_items'),
                   alias: null,
                   arguments: [],
@@ -985,6 +992,7 @@ class Query$GetStations$stations {
     this.station_type,
     this.hls_dvr_stream_url,
     this.audio_gain_db,
+    this.playlist_refresh_seconds,
     this.playlist_items,
     required this.posts,
     this.uptime,
@@ -1011,6 +1019,7 @@ class Query$GetStations$stations {
     final l$station_type = json['station_type'];
     final l$hls_dvr_stream_url = json['hls_dvr_stream_url'];
     final l$audio_gain_db = json['audio_gain_db'];
+    final l$playlist_refresh_seconds = json['playlist_refresh_seconds'];
     final l$playlist_items = json['playlist_items'];
     final l$posts = json['posts'];
     final l$uptime = json['uptime'];
@@ -1041,6 +1050,7 @@ class Query$GetStations$stations {
       station_type: (l$station_type as String?),
       hls_dvr_stream_url: (l$hls_dvr_stream_url as String?),
       audio_gain_db: (l$audio_gain_db as num?)?.toDouble(),
+      playlist_refresh_seconds: (l$playlist_refresh_seconds as int?),
       playlist_items: (l$playlist_items as List<dynamic>?)
           ?.map(
             (e) => Query$GetStations$stations$playlist_items.fromJson(
@@ -1110,6 +1120,8 @@ class Query$GetStations$stations {
 
   final double? audio_gain_db;
 
+  final int? playlist_refresh_seconds;
+
   final List<Query$GetStations$stations$playlist_items>? playlist_items;
 
   final List<Query$GetStations$stations$posts> posts;
@@ -1160,6 +1172,8 @@ class Query$GetStations$stations {
     _resultData['hls_dvr_stream_url'] = l$hls_dvr_stream_url;
     final l$audio_gain_db = audio_gain_db;
     _resultData['audio_gain_db'] = l$audio_gain_db;
+    final l$playlist_refresh_seconds = playlist_refresh_seconds;
+    _resultData['playlist_refresh_seconds'] = l$playlist_refresh_seconds;
     final l$playlist_items = playlist_items;
     _resultData['playlist_items'] = l$playlist_items
         ?.map((e) => e.toJson())
@@ -1196,6 +1210,7 @@ class Query$GetStations$stations {
     final l$station_type = station_type;
     final l$hls_dvr_stream_url = hls_dvr_stream_url;
     final l$audio_gain_db = audio_gain_db;
+    final l$playlist_refresh_seconds = playlist_refresh_seconds;
     final l$playlist_items = playlist_items;
     final l$posts = posts;
     final l$uptime = uptime;
@@ -1220,6 +1235,7 @@ class Query$GetStations$stations {
       l$station_type,
       l$hls_dvr_stream_url,
       l$audio_gain_db,
+      l$playlist_refresh_seconds,
       l$playlist_items == null
           ? null
           : Object.hashAll(l$playlist_items.map((v) => v)),
@@ -1332,6 +1348,11 @@ class Query$GetStations$stations {
     if (l$audio_gain_db != lOther$audio_gain_db) {
       return false;
     }
+    final l$playlist_refresh_seconds = playlist_refresh_seconds;
+    final lOther$playlist_refresh_seconds = other.playlist_refresh_seconds;
+    if (l$playlist_refresh_seconds != lOther$playlist_refresh_seconds) {
+      return false;
+    }
     final l$playlist_items = playlist_items;
     final lOther$playlist_items = other.playlist_items;
     if (l$playlist_items != null && lOther$playlist_items != null) {
@@ -1424,6 +1445,7 @@ abstract class CopyWith$Query$GetStations$stations<TRes> {
     String? station_type,
     String? hls_dvr_stream_url,
     double? audio_gain_db,
+    int? playlist_refresh_seconds,
     List<Query$GetStations$stations$playlist_items>? playlist_items,
     List<Query$GetStations$stations$posts>? posts,
     Query$GetStations$stations$uptime? uptime,
@@ -1503,6 +1525,7 @@ class _CopyWithImpl$Query$GetStations$stations<TRes>
     Object? station_type = _undefined,
     Object? hls_dvr_stream_url = _undefined,
     Object? audio_gain_db = _undefined,
+    Object? playlist_refresh_seconds = _undefined,
     Object? playlist_items = _undefined,
     Object? posts = _undefined,
     Object? uptime = _undefined,
@@ -1562,6 +1585,9 @@ class _CopyWithImpl$Query$GetStations$stations<TRes>
       audio_gain_db: audio_gain_db == _undefined
           ? _instance.audio_gain_db
           : (audio_gain_db as double?),
+      playlist_refresh_seconds: playlist_refresh_seconds == _undefined
+          ? _instance.playlist_refresh_seconds
+          : (playlist_refresh_seconds as int?),
       playlist_items: playlist_items == _undefined
           ? _instance.playlist_items
           : (playlist_items
@@ -1697,6 +1723,7 @@ class _CopyWithStubImpl$Query$GetStations$stations<TRes>
     String? station_type,
     String? hls_dvr_stream_url,
     double? audio_gain_db,
+    int? playlist_refresh_seconds,
     List<Query$GetStations$stations$playlist_items>? playlist_items,
     List<Query$GetStations$stations$posts>? posts,
     Query$GetStations$stations$uptime? uptime,

@@ -288,6 +288,8 @@ type StationType {
   reviews: [ReviewType!]!
   station_type: String
   playlist_items: [StationPlaylistItemType!]
+  # Null: no refresh of its own (see Station.playlistRefreshInterval).
+  playlist_refresh_seconds: Int
 }
 
 type StationPlaylistItemType {

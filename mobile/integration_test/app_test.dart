@@ -2218,6 +2218,47 @@ void main() {
               playlist.currentItem.valueOrNull != null,
           reason: "play to start the playlist's first item");
     });
+
+    // The station asks for a refresh every 5 s (`playlist_refresh_seconds`):
+    // an item an editor adds shows up, and the clip that plays goes on.
+    test('a new playlist item shows up while the clip plays on',
+        (app) async {
+      const station = Stations.audioPlaylist;
+      const title = 'E2E Audio Playlist new sermon';
+      final playlist = GetIt.instance<PlaylistController>();
+      int playlistFetches(DateTime since) => server
+          .stationApiRequests(since: since)
+          .where((path) => path.endsWith('/station-playlist'))
+          .length;
+      final tappedAt = await app.tapStation(station);
+      await app.waitFor(
+          () =>
+              app.audio.playbackState.value.playing &&
+              playlist.position.value > const Duration(seconds: 1),
+          reason: 'the first clip to play');
+      final playing = playlist.currentItem.value!.id;
+      // The fetch at the start, answered (past any API latency), so only a
+      // later refresh can bring the new item.
+      await app.waitFor(() => playlistFetches(tappedAt) > 0,
+          reason: 'the playlist fetched at the start');
+      await app.pumpFor(const Duration(seconds: 4));
+
+      server.catalog.addPlaylistItem(station, title);
+      await app.waitFor(
+          () => playlist.items.value
+              .any((item) => item.id == station.addedAudioItemId),
+          reason: 'the next refresh to bring the new item',
+          timeout: const Duration(seconds: 15));
+
+      expect(playlistFetches(tappedAt), greaterThanOrEqualTo(2),
+          reason: 'a refresh fetched the playlist again');
+      expect(playlist.currentItem.value?.id, playing,
+          reason: 'the clip that played still plays');
+      await app.expectAudioAdvances(const Duration(seconds: 5));
+      await app.openFullPlayer();
+      expect(find.text(title), findsWidgets,
+          reason: 'the full player lists the new item');
+    });
   });
 
   // Last, for its BACK test: it leaves the app in the background, where
