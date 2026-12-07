@@ -22,6 +22,7 @@ import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
+import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -229,6 +230,11 @@ class RadioApp {
   /// Android TV: brings the focus down to the rows, onto [station]'s card,
   /// and presses it, as the listener does with the remote.
   Future<DateTime> pressCard(FakeStation station) async {
+    // A station's page over the list: Back goes to the list.
+    for (var n = 0; n < 2 && focusedIn<TvPlayerPane>() != null; n++) {
+      await tester.binding.handlePopRoute();
+      await pumpFor(const Duration(milliseconds: 500));
+    }
     await pressRemoteUntil(
         LogicalKeyboardKey.arrowDown, () => focusedCardSlug != null,
         reason: 'the focus to reach the rows', presses: 3);

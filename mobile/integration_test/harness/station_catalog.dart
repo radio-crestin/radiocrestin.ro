@@ -8,6 +8,7 @@ class FakeStation {
     this.hasMp3 = true,
     this.youtubePlaylistId,
     this.hasAudioItem = false,
+    this.isTv = false,
     this.songHasLyrics = false,
     this.hasHistory = false,
     this.audioGainDb = 0,
@@ -30,6 +31,11 @@ class FakeStation {
   /// Set for a playlist station whose items are two audio clips of
   /// [StationCatalog.audioItemLength]: finite HLS streams it can seek in.
   final bool hasAudioItem;
+
+  /// A TV channel: the app plays its HLS stream in video mode (media_kit),
+  /// the picture full screen. Its stream is the same audio as a radio's,
+  /// so the video has no picture, but it plays as a video does.
+  final bool isTv;
 
   /// Whether its song has lyrics ([StationCatalog.lyricsResponse]).
   final bool songHasLyrics;
@@ -105,6 +111,15 @@ abstract final class Stations {
     playlistRefreshSeconds: 5,
   );
 
+  /// Two TV channels one after the other, after the last filler: the
+  /// channel keys go from one video to the next, and back to a radio.
+  static const tvOne = FakeStation(
+      id: 9015, slug: 'e2e-tv-one', title: 'E2E TV One', isTv: true);
+  static const tvTwo = FakeStation(
+      id: 9016, slug: 'e2e-tv-two', title: 'E2E TV Two', isTv: true);
+
+  static final lastFiller = bySlug('e2e-filler-12');
+
   static final all = [
     alpha,
     beta,
@@ -112,6 +127,8 @@ abstract final class Stations {
     delta,
     for (var n = 5; n <= 12; n++)
       FakeStation(id: 9000 + n, slug: 'e2e-filler-$n', title: 'E2E Filler $n'),
+    tvOne,
+    tvTwo,
     youtubePlaylist,
     audioPlaylist,
   ];
@@ -397,7 +414,11 @@ class StationCatalog {
         'description_link': null,
         'feature_latest_post': false,
         'facebook_page_id': null,
-        'station_type': station.isPlaylist ? 'playlist' : 'radio',
+        'station_type': station.isTv
+            ? 'tv'
+            : station.isPlaylist
+                ? 'playlist'
+                : 'radio',
         'playlist_refresh_seconds': station.playlistRefreshSeconds,
         'station_streams': [
           if (station.hasHls) _stream(0, 'HLS', hlsUrl(station)),

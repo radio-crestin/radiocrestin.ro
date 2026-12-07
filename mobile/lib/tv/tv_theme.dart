@@ -10,6 +10,7 @@ class TvColors {
   static const Color primary = Color(0xFFE91E63);
   static const Color primaryLight = Color(0xFFF8BBD0);
   static const Color primaryDark = Color(0xFF8F0133);
+
   /// The "Pentru tine" row's sparkles, as on the phone and Apple TV.
   static const Color recommended = DesktopTokens.recommended;
 
@@ -109,23 +110,6 @@ abstract final class TvLook {
   static const double tileSide = 115;
   static const double tileSpacing = 24;
 
-  /// How visible the rows stay while the player holds the focus.
-  static const double quietRows = 0.6;
-
-  /// How far the page scrolls up when the focus comes down to the first
-  /// row: at rest only the top half of its cards shows under the player;
-  /// in focus the rows take the screen's lower four fifths (Apple TV's 672
-  /// points, halved). The player behind is gone by then.
-  static const double restingRowsDrop = 336;
-
-  /// How much the rows grow, from their top left, once the focus is on
-  /// them.
-  static const double openRowsScale = 1.04;
-
-  /// How much smaller the player gets as it fades behind the rows, towards
-  /// its artwork's top left corner.
-  static const double playerFadeShrink = 0.12;
-
   /// How much a card in focus grows: lifted and enlarged, as on Apple TV.
   static const double tileFocusScale = 1.2;
   static const double tileRadius = 8;
@@ -154,6 +138,13 @@ abstract final class TvLook {
   static const double playerButtonSide = 40;
   static const double playerSmallSide = 32;
   static const double playerGroupGap = 20;
+
+  /// The station page's buttons, a size smaller than the player's (the
+  /// user: "make the main buttons a bit smaller"): Apple TV's 88, 68 and
+  /// 56 points, halved.
+  static const double pagePlaySide = 44;
+  static const double pageButtonSide = 34;
+  static const double pageSmallSide = 28;
   static const double playerColumnMaxWidth = 450;
 
   /// The home screen's backdrop, charcoal as Apple TV's Home Screen.

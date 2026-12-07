@@ -95,6 +95,11 @@ class TvActivity extends ChangeNotifier {
   /// without a key.
   void touch() => _noteActivity(key: null);
 
+  /// The focus moved: the listener is browsing, whatever key moved it.
+  /// No key of its own, so a rest after a tune-in or a wake's key memory
+  /// is left as it is.
+  void focusMoved() => _noteActivity(key: null);
+
   void _noteActivity({required LogicalKeyboardKey? key}) {
     lastKey = key;
     lastActivity = DateTime.now();
