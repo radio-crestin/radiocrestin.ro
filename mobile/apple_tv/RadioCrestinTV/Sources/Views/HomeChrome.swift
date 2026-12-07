@@ -1,39 +1,23 @@
 import SwiftUI
 
-/// What takes focus at the top of the home screen: the buttons of the
-/// station the hero shows, the one that plays (the station before it,
-/// play or pause, the station after it), and the full player and Settings
-/// in the top right corner, on the line of the brand.
+/// The station page's controls: the buttons of the station it shows (the
+/// station before it, play or pause, the station after it, the song's
+/// like and dislike, its lyrics), a playlist's line and its item's
+/// scrubber, and the corner's buttons (the songs or the playlist, the
+/// favorite, sharing, the playing screen, Settings) on the brand's line.
 ///
-/// The corner is out of the focus's reach until a button asks for it: up
-/// from any of them, or right from the last one. Within reach all the
-/// time, a swipe up from a card that went on a little landed on Settings
-/// instead of the play button. Left or down from the corner comes back.
+/// The corner is out of the focus's reach until Right past the last
+/// button asks for it: within reach all the time, a swipe up landed on it
+/// instead of the line or the scrubber. Left or down from it comes back.
 ///
-/// The buttons are Now Playing's round ones, without words. The favorite
-/// is on the cards (their menu), not here.
-///
-/// It is drawn over the page, not in it: the top of the page lies over
-/// the scroller's upper edge, where tvOS gives focus to nothing (see
-/// `HomeView`). It stays in its place with the player (`StaysBehindPage`),
-/// and is out of the focus's reach once a row under the first one holds
-/// focus and the hero has scrolled away.
-///
-/// ## Focus between it and the rows
-///
-/// tvOS moves focus only to what stands straight ahead, and gives focus
-/// that enters a focus section to the control nearest the section's
-/// middle (see `RowEndFocus`): the buttons, at the left, stand over the
-/// first cards only, and a section around them would send every card to
-/// the last button. So a strip that draws nothing lies between the
-/// buttons and the rows, as wide as the screen, and passes on the focus
-/// that reaches it: up to the play button, down to the card focus left
-/// the row from.
+/// It takes focus only while the station page shows (`isActive`); under
+/// it the list keeps its own (see `HomeView`).
 struct HomeChrome: View {
     @ObservedObject var appState: AppState
     @ObservedObject var focus: HomeFocus
-    @ObservedObject var top: HomeTop
     let shelves: [StationShelf]
+    /// The station page shows: its controls take focus.
+    var isActive = true
     /// True while a favorite is being moved along its row (see
     /// `FavoriteMove`): nothing here takes focus meanwhile, so up from
     /// the card being moved leaves it where it is.
@@ -55,8 +39,6 @@ struct HomeChrome: View {
     var playFocus: UUID? = nil
     /// The page's focus scope, where play holds the default focus.
     let focusScope: Namespace.ID
-    /// Focus leaves the top downwards: a card of the first row takes it.
-    let onLeave: () -> Void
 
     private typealias Control = HomeControl
 
@@ -114,7 +96,6 @@ struct HomeChrome: View {
                     ))
             }
             corner(hero: hero?.station)
-            bridge
         }
         .fullScreenCover(isPresented: $isSharing) {
             if let station = hero?.station {
@@ -128,11 +109,9 @@ struct HomeChrome: View {
         )
         // On the middle of the corner buttons' line.
         .brandInCorner()
-        .opacity(isHidden ? 0 : 1)
-        .accessibilityHidden(isOut)
-        .animation(HomeTop.change, value: isHidden)
+        .accessibilityHidden(!isActive)
         .onChange(of: focused) { _, control in
-            focusMoved(to: control, hasButtons: hero != nil)
+            focusMoved(to: control)
         }
         .onChange(of: refocus) { _, _ in
             refocusLastControl(hero: hero?.station)
@@ -142,17 +121,13 @@ struct HomeChrome: View {
         }
     }
 
-    /// A card tuned a station in: play takes the focus, from wherever it
-    /// was. From a row down the page the buttons are out of reach: they
-    /// come back within it first (`HomeTop.controlsTookFocus`), and the
-    /// page scrolls back to its top once play holds the focus.
+    /// The station page opened, from a card or the list's "Se aude acum":
+    /// play takes the focus.
     private func focusPlayAfterTuneIn() {
-        guard !isLocked, !isWaiting else { return }
-        let wasOut = isOut
-        top.controlsTookFocus()
+        guard !isLocked else { return }
         Task { @MainActor in
-            // Focusable first: the focus engine must see it.
-            if wasOut { try? await Task.sleep(for: .milliseconds(50)) }
+            // Focusable first: the page has just come up.
+            try? await Task.sleep(for: .milliseconds(60))
             focused = .play
         }
     }
@@ -171,25 +146,7 @@ struct HomeChrome: View {
         )
     }
 
-    /// At launch with no station to show, until a card has taken focus.
-    /// With one, the page opens on its play button (`prefersDefaultFocus`).
-    private var isWaiting: Bool {
-        !focus.hasReachedCard && appState.homeHero(in: shelves) == nil
-    }
-
-    /// Not drawn: at launch, and with the page scrolled where it cannot
-    /// leave the screen with the page (see `HomeScroll.isReported`).
-    private var isHidden: Bool {
-        isWaiting || (top.isPastFirstRow && !HomeScroll.isReported)
-    }
-
-    /// Out of the focus's reach: at launch, and while the page is
-    /// scrolled and all this is off the screen with the hero.
-    private var isOut: Bool {
-        top.isPastFirstRow || isWaiting
-    }
-
-    private var takesFocus: Bool { !isOut && !isLocked }
+    private var takesFocus: Bool { isActive && !isLocked }
 
     // MARK: - The top right corner
 
@@ -229,56 +186,14 @@ struct HomeChrome: View {
         .focusSection()
     }
 
-    /// Settings opens a menu first: the sleep timer and the darker screen
-    /// at hand, all the settings last. Pink while a night mode is on.
+    /// Settings, with the sleep timer at hand (`SettingsMenuButton`).
     private func settingsMenu(isFocusable: Bool) -> some View {
-        let nightOn = nightModes.sleepsAt != nil
-        return Menu {
-            Menu {
-                ForEach(NightModes.sleepChoices, id: \.self) { delay in
-                    Button {
-                        nightModes.setSleep(after: delay)
-                    } label: {
-                        if nightModes.sleepDelay == delay {
-                            Label(DelayLabel.text(delay), systemImage: "checkmark")
-                        } else {
-                            Text(DelayLabel.text(delay))
-                        }
-                    }
-                }
-            } label: {
-                Label(sleepTitle, systemImage: "moon.zzz")
+        SettingsMenuButton(nightModes: nightModes, onOpenSettings: onOpenSettings)
+            .disabled(!isFocusable)
+            .focused($focused, equals: .settings)
+            .onMoveCommand { direction in
+                if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
             }
-            Divider()
-            Button(action: onOpenSettings) {
-                Label("Toate setările", systemImage: "gearshape")
-            }
-            // Closes the menu, as Back does.
-            Button {} label: {
-                Label("Înapoi", systemImage: "chevron.left")
-            }
-        } label: {
-            Image(systemName: nightOn ? "gearshape.fill" : "gearshape")
-                .font(.system(size: HomeLayout.cornerButtonSide * 0.375, weight: .bold))
-                .foregroundStyle(nightOn ? Theme.primary : Color.primary)
-                .frame(width: HomeLayout.cornerButtonSide * 0.65,
-                       height: HomeLayout.cornerButtonSide * 0.65)
-        }
-        .menuStyle(.button)
-        .circleButtonStyle()
-        .buttonBorderShape(.circle)
-        .frame(width: HomeLayout.cornerButtonSide, height: HomeLayout.cornerButtonSide)
-        .disabled(!isFocusable)
-        .focused($focused, equals: .settings)
-        .accessibilityLabel("Setări")
-        .onMoveCommand { direction in
-            if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
-        }
-    }
-
-    private var sleepTitle: String {
-        guard let sleepsAt = nightModes.sleepsAt else { return "Somn" }
-        return "Somn · până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
     }
 
     private func cornerButton(
@@ -474,33 +389,10 @@ struct HomeChrome: View {
         content().frame(width: width)
     }
 
-    // MARK: - Between the buttons and the rows
+    // MARK: - Focus
 
-    private var bridge: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: HomeLayout.bridgeHeight)
-            // From the corner too: down from it, the strip hands the focus
-            // back to the buttons (`focusMoved`).
-            .focusable(takesFocus)
-            .focused($focused, equals: .bridge)
-            .padding(.top, HomeLayout.bridgeTop)
-            // Not a stop for VoiceOver: the buttons and the cards are.
-            .accessibilityHidden(true)
-    }
-
-    private func focusMoved(to control: Control?, hasButtons: Bool) {
+    private func focusMoved(to control: Control?) {
         switch control {
-        case .bridge:
-            if lastControl?.isInCorner == true {
-                // Down from the corner: back to playback.
-                focused = .play
-            } else if focus.isOnCard {
-                // Up from a card.
-                focused = hasButtons ? .play : .settings
-            } else {
-                leave()
-            }
         case .toCorner:
             if lastControl?.isInCorner == true {
                 // Down from the corner: back to playback.
@@ -510,25 +402,11 @@ struct HomeChrome: View {
             }
         case .some(let control):
             lastControl = control
-            PlayerFocus.shared.set(!control.isInCorner && control != .toCorner)
+            PlayerFocus.shared.set(!control.isInCorner)
             if !control.isInCorner { cornerReachable = false }
             focus.controlsTookFocus()
-            top.controlsTookFocus()
         case nil:
             break
-        }
-    }
-
-    /// Down from a button: a card takes the focus.
-    private func leave() {
-        onLeave()
-        Task {
-            // Should no card take it, the strip must not keep a focus
-            // nobody can see.
-            try? await Task.sleep(for: .milliseconds(400))
-            if focused == .bridge {
-                focused = .play
-            }
         }
     }
 }
@@ -541,8 +419,6 @@ enum HomeControl: Hashable {
     case scrubber
     /// A playlist's line under the title: its items.
     case playlist
-    /// The strip between the buttons and the rows.
-    case bridge
     /// Out of sight right of the last button: Right from there takes
     /// the focus up to the corner.
     case toCorner
@@ -564,7 +440,7 @@ enum HomeControl: Hashable {
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
-        case nil, .bridge?, .toCorner?: return .play
+        case nil, .toCorner?: return .play
         case .scrubber? where !hasScrubber: return .play
         case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
@@ -576,7 +452,7 @@ enum HomeControl: Hashable {
 /// A button of the top right corner, its name under it while it is
 /// selected. The name hangs under the button without widening it, so
 /// the buttons stand at their usual spacing.
-private struct CornerSlot<Content: View>: View {
+struct CornerSlot<Content: View>: View {
     let name: String
     let isFocused: Bool
     @ViewBuilder let content: Content
@@ -723,5 +599,58 @@ private struct HeroLineButton: View {
             configuration.label
                 .scaleEffect(configuration.isPressed ? 0.97 : 1, anchor: .leading)
         }
+    }
+}
+
+/// Settings opens a menu first: the sleep timer at hand, all the settings
+/// last. Pink while the sleep timer runs. In the station page's corner and
+/// the list's.
+struct SettingsMenuButton: View {
+    @ObservedObject var nightModes: NightModes
+    let onOpenSettings: () -> Void
+
+    var body: some View {
+        let nightOn = nightModes.sleepsAt != nil
+        Menu {
+            Menu {
+                ForEach(NightModes.sleepChoices, id: \.self) { delay in
+                    Button {
+                        nightModes.setSleep(after: delay)
+                    } label: {
+                        if nightModes.sleepDelay == delay {
+                            Label(DelayLabel.text(delay), systemImage: "checkmark")
+                        } else {
+                            Text(DelayLabel.text(delay))
+                        }
+                    }
+                }
+            } label: {
+                Label(sleepTitle, systemImage: "moon.zzz")
+            }
+            Divider()
+            Button(action: onOpenSettings) {
+                Label("Toate setările", systemImage: "gearshape")
+            }
+            // Closes the menu, as Back does.
+            Button {} label: {
+                Label("Înapoi", systemImage: "chevron.left")
+            }
+        } label: {
+            Image(systemName: nightOn ? "gearshape.fill" : "gearshape")
+                .font(.system(size: HomeLayout.cornerButtonSide * 0.375, weight: .bold))
+                .foregroundStyle(nightOn ? Theme.primary : Color.primary)
+                .frame(width: HomeLayout.cornerButtonSide * 0.65,
+                       height: HomeLayout.cornerButtonSide * 0.65)
+        }
+        .menuStyle(.button)
+        .circleButtonStyle()
+        .buttonBorderShape(.circle)
+        .frame(width: HomeLayout.cornerButtonSide, height: HomeLayout.cornerButtonSide)
+        .accessibilityLabel("Setări")
+    }
+
+    private var sleepTitle: String {
+        guard let sleepsAt = nightModes.sleepsAt else { return "Somn" }
+        return "Somn · până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
     }
 }

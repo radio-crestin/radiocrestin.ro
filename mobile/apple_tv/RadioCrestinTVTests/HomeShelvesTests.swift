@@ -517,19 +517,21 @@ final class StationPressTests: XCTestCase {
 /// What Back does on the home screen.
 final class HomeBackTests: XCTestCase {
 
-    /// The same for a video, TV, a playlist and a radio: "keep it unitary".
-    func test_while_a_station_plays_back_rests_the_screen_wherever_the_focus_is() {
+    func test_on_the_station_page_back_goes_to_the_list() {
         for isPastFirstRow in [false, true] {
-            XCTAssertEqual(HomeBack.action(isPastFirstRow: isPastFirstRow, isPlaying: true), .rest)
+            XCTAssertEqual(
+                HomeBack.action(isStationPage: true, isPastFirstRow: isPastFirstRow),
+                .toList
+            )
         }
     }
 
-    func test_with_nothing_playing_back_goes_to_the_top_of_the_page_first() {
-        XCTAssertEqual(HomeBack.action(isPastFirstRow: true, isPlaying: false), .toTop)
+    func test_on_the_list_back_goes_to_the_top_first() {
+        XCTAssertEqual(HomeBack.action(isStationPage: false, isPastFirstRow: true), .toTop)
     }
 
-    func test_with_nothing_playing_at_the_top_back_leaves_the_app() {
-        XCTAssertEqual(HomeBack.action(isPastFirstRow: false, isPlaying: false), .leave)
+    func test_at_the_top_of_the_list_back_leaves_the_app() {
+        XCTAssertEqual(HomeBack.action(isStationPage: false, isPastFirstRow: false), .leave)
     }
 }
 
@@ -593,7 +595,6 @@ final class HomeControlRestoreTests: XCTestCase {
 
     /// The strips that only pass the focus on are never where it rests.
     func test_the_passing_strips_give_play() {
-        XCTAssertEqual(restored(.bridge), .play)
         XCTAssertEqual(restored(.toCorner), .play)
         XCTAssertEqual(restored(nil), .play)
     }

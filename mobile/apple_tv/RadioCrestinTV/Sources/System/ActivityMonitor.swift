@@ -17,11 +17,18 @@ final class ActivityMonitor: ObservableObject {
     /// Set while the idle mode or the screensaver shows: the press or swipe
     /// that ends it does nothing else, as with the system's screensaver.
     /// Play/Pause plays or pauses without ending it.
-    var swallowsNextInput = false
+    var swallowsNextInput = false {
+        // A new rest: whatever woke the last one is forgotten.
+        didSet { if swallowsNextInput { wokeWithBack = false } }
+    }
 
-    /// Set while the home screen's resting screen shows: Back there is the
-    /// system's, which leaves the app, instead of waking the screen.
+    /// Set while a resting screen shows whose Back is the system's, which
+    /// leaves the app, instead of waking the screen.
     var backLeavesRest = false
+
+    /// The press that woke the screen last was Back: the home screen wakes
+    /// on the station page (`RootView`).
+    private(set) var wokeWithBack = false
 
     /// Until then a press or swipe only finishes the waking: right after
     /// the screen comes back, a second touch of the same gesture, or a
@@ -49,7 +56,8 @@ final class ActivityMonitor: ObservableObject {
     }
 
     /// The waking press or swipe went down (`RemoteActivityRecognizer`).
-    func wakingInputBegan() {
+    func wakingInputBegan(isBack: Bool = false) {
+        wokeWithBack = isBack
         isWakingInputDown = true
         wake()
     }
@@ -139,7 +147,7 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
             } else if monitor.swallowsNextInput || Date() < monitor.swallowsUntil {
                 // Taken: the press or swipe only wakes the screen.
                 if swallowable {
-                    monitor.wakingInputBegan()
+                    monitor.wakingInputBegan(isBack: isBack)
                     state = .began
                 } else {
                     // Play/Pause plays or pauses, the channel buttons step,

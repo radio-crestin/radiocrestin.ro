@@ -130,6 +130,7 @@
 		D147F468DBE8504380C769D7 /* StationInfoLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 612F770A2DEF8FBEE8380811 /* StationInfoLine.swift */; };
 		D332FB4C66821022AE15ABD4 /* DailyVerseStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9BF30DA6C20522B48A5083D /* DailyVerseStoreTests.swift */; };
 		D474373028714C5C277E80ED /* NetworkPathWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 284C31FD5B5263AFB0279E5B /* NetworkPathWatcher.swift */; };
+		D53577F66ACCE2571CC8B922 /* HomeListHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B9DBDA9E42314A4BAFC80D /* HomeListHeader.swift */; };
 		D5A521B29B00930F8368DD1D /* ArtworkURL.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990EC6DBB53216EE1D9BE072 /* ArtworkURL.swift */; };
 		D6ED03A7C42A46D29B2FF0C2 /* AudioPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FFA052525BBF74BE56156A0 /* AudioPlayerTests.swift */; };
 		DB037DDEAAAF8B54420015D6 /* SeekMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B5DD9DF9F37606DF599A0E /* SeekMode.swift */; };
@@ -270,6 +271,7 @@
 		990EC6DBB53216EE1D9BE072 /* ArtworkURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkURL.swift; sourceTree = "<group>"; };
 		9955C26494ED8D3C832FB03D /* StationPress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationPress.swift; sourceTree = "<group>"; };
 		997107F415E9001CB043114F /* FavoriteListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteListTests.swift; sourceTree = "<group>"; };
+		99B9DBDA9E42314A4BAFC80D /* HomeListHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeListHeader.swift; sourceTree = "<group>"; };
 		9ED3D56710F07410C2A94EDD /* SolarClockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolarClockTests.swift; sourceTree = "<group>"; };
 		9F422D37F85FD3F897B558FC /* StationLinkRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationLinkRoutingTests.swift; sourceTree = "<group>"; };
 		A002C2151DD5E302989A523A /* HlsHoldProxyFlag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxyFlag.swift; sourceTree = "<group>"; };
@@ -556,6 +558,7 @@
 				97472C0CBC4BC2BBE0270016 /* HomeChrome.swift */,
 				AB8047418546D04ACE965DB0 /* HomeHero.swift */,
 				00CE1A6F1A20606D80C4A92C /* HomeHeroBackdrop.swift */,
+				99B9DBDA9E42314A4BAFC80D /* HomeListHeader.swift */,
 				2B34184BDA723FD353CCD253 /* HomeView.swift */,
 				FDC69D87B68896267377786F /* LegalTextSheet.swift */,
 				A4AFC56707EFA7FEDE09A8E2 /* LyricsButton.swift */,
@@ -750,6 +753,7 @@
 				88BC9B86D6E37283751E53B3 /* HomeHero.swift in Sources */,
 				703ACB939A43B9F3FF53F7DD /* HomeHeroBackdrop.swift in Sources */,
 				CA8E8067B2FD384FBACDCDC1 /* HomeHeroStation.swift in Sources */,
+				D53577F66ACCE2571CC8B922 /* HomeListHeader.swift in Sources */,
 				383FE3F7B1D8E7829B21C92D /* HomeShelves.swift in Sources */,
 				8B4B61DC08A095CFE6E8F4A8 /* HomeView.swift in Sources */,
 				25BEA460F026DFC267B1BD00 /* LegalTextSheet.swift in Sources */,

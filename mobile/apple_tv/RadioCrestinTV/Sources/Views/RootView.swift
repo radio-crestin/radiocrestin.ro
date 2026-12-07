@@ -257,9 +257,8 @@ struct RootView: View {
         }
     }
 
-    /// After a tune-in from a card: the player takes the focus, so the rows
-    /// go back to their resting place and what plays is easy to see; with
-    /// nothing pressed for a few seconds, the screen rests (the video
+    /// After a tune-in from a card: the station page opens, play in focus;
+    /// with nothing pressed for a few seconds, the screen rests (the video
     /// alone, or the radio's resting screen).
     private func settleOnPlayer() {
         playFocus = UUID()
@@ -335,10 +334,16 @@ struct RootView: View {
     }
 
     /// The screensaver ends: the screen comes back with the focus where it
-    /// was, on the same button or card (see `HomeView.refocus`). The press
-    /// that woke it does nothing else, so what plays goes on.
+    /// was, on the same button or card (see `HomeView.refocus`). Back wakes
+    /// it on the station page of what plays, from where a second Back goes
+    /// to the list, as the user asked. The press that woke it does nothing
+    /// else, so what plays goes on.
     private func wakeFromScreensaver() {
-        homeRefocus = UUID()
+        if ActivityMonitor.shared.wokeWithBack {
+            playFocus = UUID()
+        } else {
+            homeRefocus = UUID()
+        }
     }
 
     /// Now Playing closed: the card it was opened from takes focus back.
@@ -516,8 +521,6 @@ private struct HomeScreensaver: View {
             isEnabled: isEnabled,
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
-            // Back on it leaves the app.
-            backLeaves: true,
             restsSoonOnPlayer: isPlaying,
             condition: { player.wantsToPlay || verses.verse != nil },
             onWake: onWake

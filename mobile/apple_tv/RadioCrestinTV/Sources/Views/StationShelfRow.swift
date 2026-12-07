@@ -27,9 +27,6 @@ struct StationShelfRow: View {
     let shelf: StationShelf
     /// False for a grid's lines after the first.
     var showsTitle = true
-    /// The page whose scrolling brings the title in: the first row's,
-    /// out of sight while the rows rest under the player.
-    var revealsTitleWith: HomeScroll? = nil
     let appState: AppState
 
     /// The favorite being moved along "Favorite", if any. That row
@@ -89,7 +86,6 @@ struct StationShelfRow: View {
                         title(showsMoveHint: move != nil)
                             .frame(height: HomeLayout.titleHeight)
                             .padding(.horizontal, HomeLayout.margin)
-                            .modifier(RevealsWithPage(scroll: revealsTitleWith))
                     }
                     cards(shown, move: move)
                 }
