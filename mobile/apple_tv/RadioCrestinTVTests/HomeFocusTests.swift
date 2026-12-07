@@ -239,3 +239,20 @@ final class HomeScrollRestTests: XCTestCase {
         XCTAssertEqual(HomeScroll().restTop(for: lower), 0)
     }
 }
+
+@MainActor
+final class HomeFocusRestingLineTests: XCTestCase {
+
+    func test_a_line_over_the_resting_one_hides_the_player() {
+        let focus = HomeFocus()
+        focus.lineTookFocus(isAboveRestingLine: true)
+        XCTAssertTrue(focus.isAboveRestingLine)
+    }
+
+    func test_back_on_the_player_it_shows_again() {
+        let focus = HomeFocus()
+        focus.lineTookFocus(isAboveRestingLine: true)
+        focus.controlsTookFocus()
+        XCTAssertFalse(focus.isAboveRestingLine)
+    }
+}

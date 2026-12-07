@@ -302,7 +302,7 @@ struct HomeView: View {
             // fades into the background (`StaysBehindPage`).
             PlayingStationHero(appState: appState, player: player, shelves: shelves)
                 .frame(height: HomeLayout.heroHeight, alignment: .top)
-                .modifier(StaysBehindPage(scroll: scroll, showsWhole: rowsStepAside))
+                .modifier(StaysBehindPage(scroll: scroll, focus: focus, showsWhole: rowsStepAside))
             page(shelves, firstShelf: first?.id, reader: reader)
             HomeChrome(
                 appState: appState,
@@ -321,7 +321,7 @@ struct HomeView: View {
                 // Down from the player: the row resting under it.
                 onLeave: { focusRestingRow(in: shelves, else: first) }
             )
-            .modifier(StaysBehindPage(scroll: scroll, showsWhole: rowsStepAside))
+            .modifier(StaysBehindPage(scroll: scroll, focus: focus, showsWhole: rowsStepAside))
             HomeTopFade(top: top)
         }
         .background {
@@ -394,6 +394,7 @@ struct HomeView: View {
                         },
                         onFocus: {
                             focus.cardTookFocus(stationId: $0.id, in: shelf.id)
+                            focus.lineTookFocus(isAboveRestingLine: index < restIndex)
                             top.cardTookFocus(in: shelf.id)
                         },
                         onEmptied: { focusFirstCard(under: shelf, in: shelves) },
@@ -638,12 +639,15 @@ final class HomeScroll: ObservableObject {
 /// changes two numbers and builds nothing again.
 struct StaysBehindPage: ViewModifier {
     @ObservedObject var scroll: HomeScroll
+    /// Published only when the focus crosses the resting line.
+    @ObservedObject var focus: HomeFocus
     /// Whole wherever the page stands: while a tune-in moves it unseen.
     var showsWhole = false
 
     func body(content: Content) -> some View {
-        let faded = showsWhole
-            ? 0 : Self.fading(pageTop: scroll.pageTop, restTop: scroll.restTop)
+        let faded: CGFloat = showsWhole ? 0
+            : focus.isAboveRestingLine ? 1
+            : Self.fading(pageTop: scroll.pageTop, restTop: scroll.restTop)
         content
             // Never quite gone: the focus engine skips what can't be seen,
             // and Up from the first row must reach the buttons.
@@ -784,6 +788,19 @@ final class HomeFocus: ObservableObject {
 
     func controlsTookFocus() {
         if isOnCard { isOnCard = false }
+        lineTookFocus(isAboveRestingLine: false)
+    }
+
+    /// A line over the one resting under the player holds the focus: the
+    /// player keeps out of sight behind it. The page stands there less far
+    /// from where it rests than a whole drop, so the player showed half
+    /// through the rows (`StaysBehindPage`).
+    @Published private(set) var isAboveRestingLine = false
+
+    func lineTookFocus(isAboveRestingLine above: Bool) {
+        guard above != isAboveRestingLine else { return }
+        // Back on the player, it fades in as the page goes down to rest.
+        withAnimation(.easeInOut(duration: 0.6)) { isAboveRestingLine = above }
     }
 }
 
