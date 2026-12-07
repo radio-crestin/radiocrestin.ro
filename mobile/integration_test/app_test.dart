@@ -2276,8 +2276,9 @@ void main() {
 
       final since = await app.tapStation(Stations.alpha);
       await app.expectPlaying(Stations.alpha, since: since);
-      // Not awaited: it resolves when playback stops.
-      unawaited(app.audio.skipToNext());
+      // Not awaited: it resolves when playback stops, and the reset after
+      // the test cancels it.
+      app.audio.skipToNext().ignore();
       await app.waitFor(
           () => app.audio.currentStation.valueOrNull?.slug ==
               Stations.gamma.slug,

@@ -526,8 +526,9 @@ void main() {
               cardSlugs().every((slug) =>
                   slug == Stations.alpha.slug || slug == Stations.gamma.slug),
           reason: 'only Alpha and Gamma in the rows; ${cardSlugs()}');
-      // Not awaited: it resolves when playback stops.
-      unawaited(app.audio.skipToNext());
+      // Not awaited: it resolves when playback stops, and the reset after
+      // the test cancels it.
+      app.audio.skipToNext().ignore();
       await app.waitFor(
           () => app.audio.currentStation.valueOrNull?.slug ==
               Stations.gamma.slug,
@@ -576,16 +577,32 @@ void main() {
       final display = app.audio.stationDataService.homeDisplay.value;
       expect(display.layout, HomeLayout.grid);
       expect(display.categories, HomeCategories.forYouOnly);
-      // Every card stands in "Pentru tine": the cards on screen are of
-      // distinct stations, laid out on more than one line.
-      await app.waitFor(() {
-        final tiles = find.byType(TvStationTile);
-        final lines = {
-          for (final element in tiles.evaluate())
-            app.tester.getTopLeft(find.byWidget(element.widget)).dy.round(),
-        };
-        return lines.length >= 2 && cardSlugs().length == tiles.evaluate().length;
-      }, reason: 'the stations in lines of one category; ${cardSlugs()}');
+      // One category, "Pentru tine", in lines: Down from its first line
+      // reaches stations of the next line, where a row would hold them all
+      // and Down would go nowhere.
+      final tiles = [
+        for (final element in find.byType(TvStationTile).evaluate())
+          (
+            slug: (element.widget as TvStationTile).station.slug as String,
+            top: app.tester.getTopLeft(find.byWidget(element.widget)).dy,
+          ),
+      ];
+      final top = tiles.map((t) => t.top).reduce((a, b) => a < b ? a : b);
+      final firstLine = {
+        for (final t in tiles)
+          if ((t.top - top).abs() < 1) t.slug,
+      };
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
+          reason: 'the focus to reach the cards', presses: 3);
+      expect(firstLine, contains(app.focusedCardSlug));
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.waitFor(
+          () =>
+              app.focusedCardSlug != null &&
+              !firstLine.contains(app.focusedCardSlug),
+          reason: 'Down to reach the next line of "Pentru tine"; '
+              'first line $firstLine, focus ${app.focusedCardSlug}');
     });
   });
 
