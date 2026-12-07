@@ -286,6 +286,7 @@ struct IdleOverlay<Content: View>: View {
 
     @ObservedObject private var activity = ActivityMonitor.shared
     @ObservedObject private var playerFocus = PlayerFocus.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isShowing: Bool
     /// Woken: it goes once the waking press is up and the focus is back.
     @State private var isWaking = false
@@ -369,6 +370,15 @@ struct IdleOverlay<Content: View>: View {
         .onChange(of: restSoonRequest) { _, _ in
             restsSoon = true
         }
+        .onChange(of: scenePhase) { _, phase in
+            // Out of the app, the resting screen and the verse go at once:
+            // back in, the app shows itself, and the wait starts again
+            // from that moment (`RootView.handleScenePhase` notes it). The
+            // user: "all the time the app is opened, even from the
+            // background, hide the daily Bible verse … when getting out of
+            // the app reset it too".
+            if phase == .background { hideAtOnce() }
+        }
         .onAppear(perform: fadeOutIfShown)
         .onDisappear(perform: hide)
     }
@@ -443,6 +453,13 @@ struct IdleOverlay<Content: View>: View {
 
     /// Long enough for a focus request to go down to its card.
     private static var refocusTime: Duration { .milliseconds(150) }
+
+    /// Gone without its fade, while nobody looks.
+    private func hideAtOnce() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { hide() }
+    }
 
     private func hide() {
         if isShowing {

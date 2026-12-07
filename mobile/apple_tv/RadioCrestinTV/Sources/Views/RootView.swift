@@ -386,6 +386,8 @@ struct RootView: View {
         switch phase {
         case .background:
             wasInBackground = true
+            // The resting time starts again from leaving the app too.
+            ActivityMonitor.shared.wake()
             gallery.stopRotating()
         case .active where wasInBackground:
             wasInBackground = false
