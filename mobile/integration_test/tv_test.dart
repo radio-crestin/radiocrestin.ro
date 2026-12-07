@@ -399,6 +399,139 @@ void main() {
     });
   });
 
+  group('Posturi afișate', () {
+    Future<void> openSettingsPage(RadioApp app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
+          reason: 'the focus to reach Settings', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Toate setările',
+          reason: 'the menu to reach "Toate setările"', presses: 5);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
+          reason: 'Settings to open');
+    }
+
+    /// From Settings' rows: "Posturi afișate" set to [mode], then its
+    /// station list opened, on its first station.
+    Future<void> chooseAndOpenList(RadioApp app, String mode) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Posturi afișate, Toate',
+          reason: 'the focus to reach "Posturi afișate"', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ce posturi se văd, Toate',
+          reason: 'the section to open on its first row');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Toate',
+          reason: 'the choices to open on the chosen one');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == mode,
+          reason: 'the choices to offer "$mode"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == 'Ce posturi se văd, $mode',
+          reason: 'the choice to close back onto the section');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedLabel, startsWith('Alege posturile'),
+          reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel?.startsWith('E2E Alpha, ') ?? false,
+          reason: 'the list to open on its first station, by name');
+    }
+
+    /// Marks [station] in the open list.
+    Future<void> mark(RadioApp app, FakeStation station, String marked) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel?.startsWith('${station.title}, ') ?? false,
+          reason: 'the focus to reach ${station.title}', presses: 16);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => app.focusedLabel == '${station.title}, $marked',
+          reason: '${station.title} to be marked "$marked"');
+    }
+
+    /// Back closes the list (it has no "Gata"), "Gata" the section, Back
+    /// Settings.
+    Future<void> closeAll(RadioApp app) async {
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(
+          () => app.focusedLabel?.startsWith('Alege posturile') ?? false,
+          reason: 'Back to close the list, back on its row');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
+          reason: 'the section to end with "Gata"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+          reason: 'Settings to close');
+    }
+
+    Set<String> cardSlugs() => {
+          for (final tile in find
+              .byType(TvStationTile)
+              .evaluate()
+              .map((e) => e.widget as TvStationTile))
+            tile.station.slug as String,
+        };
+
+    test(
+        '"Ascunde unele" takes a station out of the rows, Favorite '
+        'included, and it stays a favorite', (app) async {
+      final data = app.audio.stationDataService;
+      final beta = data.stations.value
+          .firstWhere((s) => s.slug == Stations.beta.slug);
+      await app.audio.setStationIsFavorite(beta, true);
+      try {
+        await app.waitFor(() => cardSlugs().contains(Stations.beta.slug),
+            reason: 'Beta to show in "Favorite"');
+        await openSettingsPage(app);
+        await chooseAndOpenList(app, 'Ascunde unele');
+        await mark(app, Stations.beta, 'ascuns');
+        await closeAll(app);
+
+        expect(data.hiddenStationSlugs.value, [Stations.beta.slug]);
+        await app.waitFor(() => !cardSlugs().contains(Stations.beta.slug),
+            reason: 'Beta to leave every row; ${app.describe()}');
+        expect(data.favoriteStationSlugs.value, contains(Stations.beta.slug),
+            reason: 'Beta stays a favorite, out of sight');
+        expect(data.getNextStation(Stations.alpha.slug)?.slug,
+            isNot(Stations.beta.slug));
+      } finally {
+        await app.audio.setStationIsFavorite(beta, false);
+      }
+    });
+
+    test('"Doar unele" leaves only the chosen stations in the rows',
+        (app) async {
+      await openSettingsPage(app);
+      await chooseAndOpenList(app, 'Doar unele');
+      expect(find.text('Niciun post ales, așa că se văd toate.'),
+          findsOneWidget,
+          reason: 'an empty choice says that every station shows');
+      await mark(app, Stations.alpha, 'ales');
+      await mark(app, Stations.gamma, 'ales');
+      await closeAll(app);
+
+      await app.waitFor(
+          () =>
+              cardSlugs().isNotEmpty &&
+              cardSlugs().every((slug) =>
+                  slug == Stations.alpha.slug || slug == Stations.gamma.slug),
+          reason: 'only Alpha and Gamma in the rows; ${cardSlugs()}');
+      await app.audio.skipToNext();
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.slug ==
+              Stations.gamma.slug,
+          reason: 'next to play the only other station shown, Gamma');
+    });
+  });
+
   group('Scrubbing a playlist item', () {
     test(
         'Up from the buttons reaches the progress bar; Left and Right, held '

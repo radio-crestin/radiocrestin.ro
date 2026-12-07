@@ -202,6 +202,11 @@ class _StationRow extends StatelessWidget {
 
   bool get _isHidden => mode == StationFilterMode.hideSome && isPicked;
 
+  /// What a screen reader says of the mark.
+  String get _state => mode == StationFilterMode.hideSome
+      ? (isPicked ? 'ascuns' : 'afișat')
+      : (isPicked ? 'ales' : 'neales');
+
   @override
   Widget build(BuildContext context) {
     final title = station.displayTitle;
@@ -209,7 +214,7 @@ class _StationRow extends StatelessWidget {
       autofocus: autofocus,
       onSelect: onSelect,
       scrollIntoView: true,
-      semanticLabel: '$title, ${_isHidden ? 'ascuns' : 'afișat'}',
+      semanticLabel: '$title, $_state',
       builder: (context, focused, _) {
         final ink = focused ? const Color(0xFF1C1C1E) : Colors.white;
         return Padding(

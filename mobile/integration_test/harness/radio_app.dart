@@ -20,6 +20,7 @@ import 'package:radio_crestin/services/announcements_service.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
+import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
@@ -302,6 +303,8 @@ class RadioApp {
       await cast.disconnect();
     }
     await audio.stop();
+    // Every station listed again ("Stații afișate": "Toate", nothing picked).
+    await audio.stationDataService.setStationFilter(const StationFilter());
     PlaybackPreferences.changePreferDirectStreams(false);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(PlaybackPreferences.preferDirectStreamsKey);
@@ -371,6 +374,28 @@ class RadioApp {
     await tester.drag(_anyRow.hitTestable().first,
         Offset(0, up ? distance : -distance));
     await pumpFor(const Duration(milliseconds: 600));
+  }
+
+  /// The slugs of every row of the station list, Favorite's included, from
+  /// its top to its end.
+  Future<Set<String>> listedStationSlugs() async {
+    final slugs = <String>{};
+    void collect() {
+      for (final row in _anyRow.evaluate()) {
+        final key = (row.widget.key! as ValueKey<String>).value;
+        slugs.add(key.substring('station-'.length));
+      }
+    }
+
+    final position = await scrollToTop();
+    collect();
+    for (var step = 0; step < 40; step++) {
+      if (position.pixels >= position.maxScrollExtent) break;
+      await _dragList(up: false);
+      collect();
+    }
+    await scrollToTop();
+    return slugs;
   }
 
   /// Scrolls the station list a third of the screen further down, or with

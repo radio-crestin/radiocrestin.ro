@@ -15,6 +15,8 @@ import 'package:radio_crestin/appAudioHandler.dart';
 
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/components/StationsList.dart';
+import 'package:radio_crestin/pages/SettingsPage.dart';
+import 'package:radio_crestin/pages/StationFilterPage.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
@@ -2164,6 +2166,118 @@ void main() {
       } finally {
         UrlLauncherPlatform.instance = systemLauncher;
       }
+    });
+  });
+
+  group('Stații afișate', () {
+    Finder pickerRow(FakeStation station) =>
+        find.byKey(ValueKey(station.slug));
+
+    Future<void> openStationFilter(RadioApp app) async {
+      await app.openSettings();
+      await app.tapSetting('Stații afișate');
+      await app.waitFor(() => find.byType(StationFilterPage).evaluate().isNotEmpty,
+          reason: '"Stații afișate" to open');
+    }
+
+    /// Flips [station]'s switch in the picker, which shows it or leaves it
+    /// out.
+    Future<void> flip(RadioApp app, FakeStation station) async {
+      await app.tester.scrollUntilVisible(pickerRow(station), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byType(StationFilterPage),
+                  matching: find.byType(Scrollable))
+              .first);
+      await app.tester.ensureVisible(pickerRow(station));
+      await app.pumpFor(const Duration(milliseconds: 400));
+      await app.tester.tap(find
+          .descendant(of: pickerRow(station), matching: find.byType(Switch))
+          .hitTestable());
+      await app.pumpFor(const Duration(milliseconds: 600));
+    }
+
+    /// Back from the picker and Settings to the station list.
+    Future<void> backHome(RadioApp app) async {
+      for (var page = 0; page < 2; page++) {
+        await app.tester.binding.handlePopRoute();
+        await app.pumpFor(const Duration(seconds: 1));
+      }
+      await app.waitFor(() => find.byType(SettingsPage).evaluate().isEmpty,
+          reason: 'Settings to close');
+    }
+
+    test(
+        '"Ascunde unele" takes a station out of every list, Favorite '
+        'included; it keeps playing and stays a favorite', (app) async {
+      final data = app.audio.stationDataService;
+      final beta = data.stations.value
+          .firstWhere((s) => s.slug == Stations.beta.slug);
+      await app.audio.setStationIsFavorite(beta, true);
+      try {
+        final since = await app.tapStation(Stations.beta);
+        await app.expectPlaying(Stations.beta, since: since);
+
+        await openStationFilter(app);
+        await app.tapText('Ascunde unele');
+        await flip(app, Stations.beta);
+        expect(data.hiddenStationSlugs.value, [Stations.beta.slug]);
+        await backHome(app);
+
+        final listed = await app.listedStationSlugs();
+        expect(listed, isNot(contains(Stations.beta.slug)),
+            reason: 'Beta left the list and Favorite; ${app.describe()}');
+        expect(listed, contains(Stations.alpha.slug));
+        expect(data.favoriteStationSlugs.value, contains(Stations.beta.slug),
+            reason: 'Beta stays a favorite, out of sight');
+        await app.expectPlaying(Stations.beta, since: since,
+            listenFor: const Duration(seconds: 2));
+        final next = data.getNextStation(Stations.beta.slug);
+        expect(next?.slug, isNot(Stations.beta.slug),
+            reason: 'next steps on from the hidden station');
+
+        await openStationFilter(app);
+        await app.tapText('Toate');
+        await backHome(app);
+        expect(await app.listedStationSlugs(), contains(Stations.beta.slug),
+            reason: '"Toate" lists Beta again, back in Favorite');
+        expect(
+            data.favoritesIn(data.filteredStations.value).map((s) => s.slug),
+            contains(Stations.beta.slug));
+      } finally {
+        await app.audio.setStationIsFavorite(beta, false);
+      }
+    });
+
+    test(
+        '"Doar unele" shows all stations until some are chosen, then only '
+        'those; next steps among them', (app) async {
+      final data = app.audio.stationDataService;
+      await openStationFilter(app);
+      await app.tapText('Doar unele');
+      expect(app.showsText('Nicio stație aleasă încă, așa că se văd toate. '
+              'Pornește stațiile pe care vrei să le vezi.'),
+          isTrue,
+          reason: 'an empty choice says that every station shows');
+      expect(data.visibleStations.length, data.stations.value.length);
+
+      await flip(app, Stations.alpha);
+      await flip(app, Stations.gamma);
+      await backHome(app);
+
+      final listed = await app.listedStationSlugs();
+      expect(
+          listed.where((slug) => Stations.all.any((s) => s.slug == slug)),
+          unorderedEquals([Stations.alpha.slug, Stations.gamma.slug]),
+          reason: app.describe());
+
+      final since = await app.tapStation(Stations.alpha);
+      await app.expectPlaying(Stations.alpha, since: since);
+      await app.audio.skipToNext();
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.slug ==
+              Stations.gamma.slug,
+          reason: 'next to play the only other station shown, Gamma');
     });
   });
 
