@@ -39,7 +39,7 @@ class TvNowPlayingItem extends StatelessWidget {
   static const _radius = 12.0;
 
   /// The room it takes over the rows, the gap under it included.
-  static const room = artworkSide + 2 * inset + 14;
+  static const room = artworkSide + 2 * inset + 20;
 
   static const _restFill = Color(0x331C1C1E);
   static const _restEdge = Color(0x1FFFFFFF);

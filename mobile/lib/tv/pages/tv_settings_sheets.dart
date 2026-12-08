@@ -181,11 +181,13 @@ Future<void> showTvQrSheet(
     barrier: const Color(0xD9000000),
     builder: (context) => TvSheetPanel(
       width: 400,
+      // Left-aligned as every sheet: the user found centred descriptions
+      // in Settings odd ("it should be on the left").
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title,
-              textAlign: TextAlign.center,
               style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
@@ -206,7 +208,6 @@ Future<void> showTvQrSheet(
           ),
           const SizedBox(height: 12),
           Text(caption,
-              textAlign: TextAlign.center,
               style:
                   const TextStyle(color: TvColors.textSecondary, fontSize: 12)),
           if (detail != null) ...[
