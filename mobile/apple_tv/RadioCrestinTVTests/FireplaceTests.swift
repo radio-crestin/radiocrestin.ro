@@ -81,16 +81,20 @@ final class FireplaceSettingsTests: XCTestCase {
         XCTAssertLessThan(FireplaceSoundLevel.loud.share, 1)
     }
 
-    func test_the_corner_button_says_what_burns_or_what_a_press_does() {
-        XCTAssertEqual(FireplaceCornerButton<Int>.name(isOn: true), "Șemineu pornit")
-        XCTAssertEqual(FireplaceCornerButton<Int>.name(isOn: false), "Pornește șemineul")
+    /// "make sure the label is like porneste semineul, opreste semineul".
+    func test_the_menu_row_says_what_a_press_does() {
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: false, files: .ready), "Pornește șemineul")
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: true, files: .ready), "Oprește șemineul")
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: true, files: .downloading(0.3)), "Oprește șemineul")
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: true, files: .failed), "Reîncearcă șemineul")
     }
 
-    func test_focus_comes_back_to_play_when_the_fireplace_button_is_gone() {
+    /// The fireplace is a row of Settings' menu: after the screensaver the
+    /// focus goes back to Settings, whose menu opens again.
+    func test_focus_comes_back_to_settings_from_the_fireplace_row() {
         XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false,
-                                            hasLyrics: false, hasFireplace: false), .play)
-        XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false,
-                                            hasLyrics: false, hasFireplace: true), .fireplace)
+                                            hasLyrics: false), .settings)
+        XCTAssertTrue(HomeControl.fireplace.isInMenu)
         XCTAssertTrue(HomeControl.fireplace.isInCorner)
     }
 }

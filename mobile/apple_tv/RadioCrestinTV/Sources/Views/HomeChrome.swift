@@ -3,9 +3,10 @@ import SwiftUI
 /// The station page's controls: the buttons of the station it shows (the
 /// station before it, play or pause, the station after it, the song's
 /// like and dislike, its lyrics), a playlist's line and its item's
-/// scrubber, and the corner's buttons (the songs or the playlist, the
-/// favorite, sharing, the playing screen, the fireplace, the sleep timer,
-/// Settings) on the brand's line.
+/// scrubber, and the corner's buttons on the brand's line ("Toate
+/// posturile", the favorite, the playing screen, Settings), the songs or
+/// the playlist, sharing, the fireplace and the sleep timer in the menu
+/// that opens under Settings.
 ///
 /// The corner is reached by Up from the topmost control, or Right past
 /// the last button. Down from it comes back to play.
@@ -164,8 +165,7 @@ struct HomeChrome: View {
             hasScrubber: station.map(hasScrubber) ?? false,
             hasPlaylist: station?.kind == .playlist,
             hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
-            hasSubtitles: !player.subtitles.options.isEmpty,
-            hasFireplace: fire.showsButton
+            hasSubtitles: !player.subtitles.options.isEmpty
         )
     }
 
@@ -173,53 +173,143 @@ struct HomeChrome: View {
 
     // MARK: - The top right corner
 
-    /// The station's favorite, sharing, the screensaver now and the night
-    /// modes, then Settings, on the brand's line.
+    /// "Toate posturile", the station's favorite, the screensaver now, then
+    /// Settings, on the brand's line; the rest opens under Settings
+    /// (`settings(firstRow:isFocusable:)`, `menu(rows:station:)`).
     private func corner(hero station: Station?) -> some View {
         // Up from the topmost control reaches the top line, on "Toate
         // posturile" (`focusMoved`); Right from there, these.
         let reachable = takesFocus
-        return HStack(alignment: .top, spacing: CircleControl.gap) {
-            allStations(isFocusable: reachable)
-            if let station {
-                let isPlaylist = station.kind == .playlist
-                cornerButton(.list, isPlaylist ? "list.bullet" : "music.note.list",
-                             isPlaylist ? "Listă de redare" : "Melodii recente",
-                             isFocusable: reachable) { showsList = true }
-                let isFavorite = appState.isFavorite(station)
-                cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
-                             isFavorite ? "Favorit" : "Adaugă la favorite",
-                             tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                             isFocusable: reachable) {
-                    appState.toggleFavorite(station)
+        let rows = menuRows(for: station)
+        return VStack(alignment: .trailing, spacing: CornerMenuLayout.gap) {
+            HStack(alignment: .top, spacing: CircleControl.gap) {
+                allStations(isFocusable: reachable)
+                if let station {
+                    let isFavorite = appState.isFavorite(station)
+                    cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
+                                 isFavorite ? "Favorit" : "Adaugă la favorite",
+                                 tint: isFavorite ? Theme.primary : Theme.textPrimary,
+                                 isFocusable: reachable) {
+                        appState.toggleFavorite(station)
+                    }
+                    cornerButton(.rest, "sparkles.tv", "Ascunde butoanele",
+                                 isFocusable: reachable) { onCommand(.restNow) }
                 }
-                cornerButton(.share, "square.and.arrow.up", "Distribuie",
-                             isFocusable: reachable) { isSharing = true }
-                cornerButton(.rest, "sparkles.tv", "Ascunde butoanele",
-                             isFocusable: reachable) { onCommand(.restNow) }
+                settings(firstRow: rows.first, isFocusable: reachable)
             }
-            FireplaceCornerButton(
-                settings: fireplace,
-                isFocusable: reachable,
-                focus: $focused,
-                control: .fireplace,
-                onMove: downToPlay
-            )
-            CornerSlot(name: SleepTimerButton.name(nightModes), isFocused: focused == .sleep) {
-                SleepTimerButton(nightModes: nightModes)
-                    .disabled(!reachable)
-                    .focused($focused, equals: .sleep)
-                    .onMoveCommand(perform: downToPlay)
+            // In the layout under Settings, not drawn over the page from
+            // it: the focus engine went by its rows' laid-out places, and
+            // Down from one went to the page's buttons.
+            if showsMenu, reachable {
+                CornerMenuPanel { menu(rows: rows, station: station) }
+                    .focusSection()
+                    .transition(.cornerMenu)
             }
-            cornerButton(.settings, "gearshape", "Setări", isFocusable: reachable,
-                         action: onOpenSettings)
         }
+        .animation(.cornerMenu, value: showsMenu)
         .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         // Across the screen: Up from anywhere under it lands here.
         .focusSection()
-        .animation(.easeInOut(duration: 0.25), value: fire.showsButton)
+        // Over the page: the menu hangs over the station's lines.
+        .zIndex(1)
+    }
+
+    // MARK: - Settings and its menu
+
+    /// Whether the menu under Settings shows: while the focus is on
+    /// Settings or in the menu.
+    private var showsMenu: Bool {
+        focused == .settings || (focused?.isInMenu ?? false)
+    }
+
+    /// Settings, its menu opening under it as the focus reaches it (the
+    /// user: "melodii recente, distribuie, semineu, somn should be moved
+    /// in an automatically opened menu when going to settings"). A press
+    /// on Settings still opens all of them.
+    private func settings(firstRow: Control?, isFocusable: Bool) -> some View {
+        CornerSlot(name: "Setări", isFocused: focused == .settings) {
+            CircleControl(
+                icon: "gearshape",
+                label: "Setări",
+                isFocusable: isFocusable,
+                size: HomeLayout.cornerButtonSide,
+                action: onOpenSettings
+            )
+            .focused($focused, equals: .settings)
+            .onMoveCommand { direction in
+                // Down: into the menu, on its first row.
+                if direction == .down, let firstRow { focused = firstRow }
+            }
+        }
+    }
+
+    /// The menu's rows, top to bottom: the songs (or the playlist), sharing,
+    /// the fireplace when it can show, the sleep timer, all the settings.
+    private func menuRows(for station: Station?) -> [Control] {
+        var rows: [Control] = []
+        if station != nil { rows += [.list, .share] }
+        if fire.showsButton { rows.append(.fireplace) }
+        if station != nil { rows.append(.sleep) }
+        rows.append(.allSettings)
+        return rows
+    }
+
+    @ViewBuilder
+    private func menu(rows: [Control], station: Station?) -> some View {
+        ForEach(rows, id: \.self) { row in
+            menuRow(row, station: station)
+                .focused($focused, equals: row)
+                .onMoveCommand { menuMoved($0, from: row, rows: rows) }
+                // Back: up to Settings, the menu still open under it.
+                .onExitCommand { focused = .settings }
+        }
+    }
+
+    @ViewBuilder
+    private func menuRow(_ row: Control, station: Station?) -> some View {
+        switch row {
+        case .list:
+            let isPlaylist = station?.kind == .playlist
+            CornerMenuRow(icon: isPlaylist ? "list.bullet" : "music.note.list",
+                          title: isPlaylist ? "Listă de redare" : "Melodii recente") {
+                showsList = true
+            }
+        case .share:
+            CornerMenuRow(icon: "square.and.arrow.up", title: "Distribuie") {
+                isSharing = true
+            }
+        case .fireplace:
+            FireplaceMenuRow(settings: fireplace)
+        case .sleep:
+            SleepMenuRow(nightModes: nightModes)
+        default:
+            CornerMenuRow(icon: "gearshape", title: "Toate setările", action: onOpenSettings)
+        }
+    }
+
+    /// Inside the menu, the remote moves along its rows, one at a time
+    /// (left to the focus engine, Down from a row hanging over the page
+    /// went to the page's buttons under it): Up from the first row goes
+    /// back to Settings, Down from the last to the station's buttons, and
+    /// sideways leaves it for the corner's button before Settings.
+    private func menuMoved(_ direction: MoveCommandDirection, from row: Control, rows: [Control]) {
+        guard let index = rows.firstIndex(of: row) else { return }
+        switch direction {
+        case .up:
+            focused = index > 0 ? rows[index - 1] : .settings
+        case .down where index < rows.count - 1:
+            focused = rows[index + 1]
+        case .down:
+            downToPlay(.down)
+        case .left:
+            focused = appState.homeHero(in: shelves) != nil ? .rest : .back
+        case .right:
+            focused = row
+        @unknown default:
+            break
+        }
     }
 
     /// "Toate posturile", first of the corner's buttons, its name alone
@@ -456,14 +546,21 @@ struct HomeChrome: View {
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
-    case back, favorite, share, rest, fireplace, sleep, settings
-    case previous, play, next, like, dislike, lyrics, subtitles, list
+    case back, favorite, rest, settings
+    /// The rows of the menu under Settings (`isInMenu`).
+    case list, share, fireplace, sleep, allSettings
+    case previous, play, next, like, dislike, lyrics, subtitles
     /// A playlist item's progress, over the buttons.
     case scrubber
     /// A playlist's line under the title: its items.
     case playlist
     var isInCorner: Bool {
-        [.back, .list, .favorite, .share, .rest, .fireplace, .sleep, .settings].contains(self)
+        [.back, .favorite, .rest, .settings].contains(self) || isInMenu
+    }
+
+    /// A row of the menu that opens under Settings.
+    var isInMenu: Bool {
+        [.list, .share, .fireplace, .sleep, .allSettings].contains(self)
     }
 
     /// Whether a move from `last` to `next` came up from the page to the
@@ -476,15 +573,15 @@ enum HomeControl: Hashable {
     /// The control that takes the focus back once the screensaver ends:
     /// the one that held it last, or play when that one has gone in the
     /// meantime (the playlist item's progress, the next song's lyrics),
-    /// or Settings when the top has no buttons.
+    /// or Settings when the top has no buttons. A row of Settings' menu
+    /// gives it to Settings: the menu opens again as it takes it.
     static func restored(
         _ last: HomeControl?,
         hasButtons: Bool,
         hasScrubber: Bool,
         hasPlaylist: Bool = false,
         hasLyrics: Bool,
-        hasSubtitles: Bool = false,
-        hasFireplace: Bool = false
+        hasSubtitles: Bool = false
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
@@ -493,7 +590,7 @@ enum HomeControl: Hashable {
         case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
         case .subtitles? where !hasSubtitles: return .play
-        case .fireplace? where !hasFireplace: return .play
+        case let last? where last.isInMenu: return .settings
         case let last?: return last
         }
     }
@@ -660,44 +757,3 @@ private struct HeroLineButton: View {
     }
 }
 
-/// The sleep timer, a round button of its own beside Settings (the user:
-/// "move somn button to be a native button and the settings will open
-/// directly all settings"): a press lists the delays. Pink while it runs.
-/// In the station page's corner and the list's.
-struct SleepTimerButton: View {
-    @ObservedObject var nightModes: NightModes
-
-    var body: some View {
-        let isOn = nightModes.sleepsAt != nil
-        Menu {
-            ForEach(NightModes.sleepChoices, id: \.self) { delay in
-                Button {
-                    nightModes.setSleep(after: delay)
-                } label: {
-                    if nightModes.sleepDelay == delay {
-                        Label(DelayLabel.text(delay), systemImage: "checkmark")
-                    } else {
-                        Text(DelayLabel.text(delay))
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: isOn ? "moon.zzz.fill" : "moon.zzz")
-                .font(.system(size: HomeLayout.cornerButtonSide * 0.375, weight: .bold))
-                .foregroundStyle(isOn ? Theme.primary : Color.primary)
-                .frame(width: HomeLayout.cornerButtonSide * 0.65,
-                       height: HomeLayout.cornerButtonSide * 0.65)
-        }
-        .menuStyle(.button)
-        .circleButtonStyle()
-        .buttonBorderShape(.circle)
-        .frame(width: HomeLayout.cornerButtonSide, height: HomeLayout.cornerButtonSide)
-        .accessibilityLabel(Self.name(nightModes))
-    }
-
-    /// "Somn", and the time it ends while it runs.
-    static func name(_ nightModes: NightModes) -> String {
-        guard let sleepsAt = nightModes.sleepsAt else { return "Somn" }
-        return "Somn · până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
-    }
-}
