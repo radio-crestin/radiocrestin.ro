@@ -10,7 +10,7 @@ and the sound is the whole 6-minute recording). In production our own copies are
 URL and the rows point there, e.g.
 
     manage.py seed_background_videos \\
-        --media-base-url https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/background-videos/
+        --media-base-url https://fsn1.your-objectstorage.com/radiocrestin-admin-public/public/background-videos/
 
 Safe to run again: a video already there (by slug) keeps its Enabled choice; its text and URLs are
 brought up to date.
