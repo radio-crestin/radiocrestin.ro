@@ -60,8 +60,9 @@ class LyricsWorkerClaimView(LyricsWorkerView):
         except (TypeError, ValueError):
             return JsonResponse({'error': 'limit must be a number'}, status=400)
         recordings = song_recordings.claim(worker, limit)
+        categories = song_recordings.worker_categories() if recordings else []
         tasks = [song_recordings.worker_task(
-            recording, worker_files.download_url(request, 'private', recording.audio.name))
+            recording, worker_files.download_url(request, 'private', recording.audio.name), categories)
             for recording in recordings]
         return JsonResponse({'songs': tasks}, json_dumps_params={'ensure_ascii': False})
 

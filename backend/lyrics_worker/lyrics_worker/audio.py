@@ -27,6 +27,12 @@ def speech_mp3(source: Path, target: Path) -> Path:
     return target
 
 
+def clip_mp3(source: Path, start: float, seconds: float) -> bytes:
+    """`seconds` of `source` from `start`, as a small mono MP3: what the small model hears of a song."""
+    return _ffmpeg(['-ss', f'{start:.1f}', '-t', f'{seconds:.1f}', '-i', str(source), '-vn', '-ac', '1',
+                    '-ar', str(SPEECH_RATE), '-b:a', '48k', '-f', 'mp3', 'pipe:1'])
+
+
 def pcm16(source: Path, rate: int) -> bytes:
     """16-bit little-endian mono samples."""
     return _ffmpeg(['-i', str(source), '-ac', '1', '-ar', str(rate), '-f', 's16le', 'pipe:1'])

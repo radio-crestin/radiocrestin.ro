@@ -80,6 +80,11 @@ class FakeQuestions:
         self.asked.append('tidy')
         return LYRICS
 
+    def describe(self, title, artist, upload, lyrics, categories, clip):
+        self.asked.append('describe')
+        self.described = {'upload': upload, 'lyrics': lyrics, 'categories': categories}
+        return {'kind': 'song', 'genres': ['hymn'], 'categories': [c['slug'] for c in categories][:1]}
+
 
 class FakeLrclib:
     def __init__(self, record=None):
@@ -337,3 +342,29 @@ def test_errors_keep_no_secrets_of_the_backends_links(tmp_path):
     result, _, _ = run(tmp_path, youtube=Failing())
     assert result['status'] == 'failed' and 'https://s3.example/b/k.opus?…' in result['error']
     assert 'X-Amz' not in result['error'] and 'eyJ0b2tlbiI' not in result['error']
+
+
+def test_the_song_is_described_from_the_shown_lyrics_and_the_upload_with_the_backends_categories(tmp_path):
+    questions = FakeQuestions()
+    categories = [{'slug': 'lauda', 'name': 'Laudă', 'description': 'Cântări de laudă'}]
+    result, _, _ = run(tmp_path, task={'categories': categories}, questions=questions,
+                       youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
+    assert result['details'] == {'kind': 'song', 'genres': ['hymn'], 'categories': ['lauda']}
+    assert questions.described['lyrics'] == LYRICS
+    assert questions.described['upload']['channel'] == 'Elim'
+    assert questions.described['categories'] == categories
+
+
+def test_a_description_that_fails_leaves_the_song_done_without_one(tmp_path):
+    class Silent(FakeQuestions):
+        def describe(self, *args):
+            raise RuntimeError('the model gave no answer')
+
+    result, _, _ = run(tmp_path, questions=Silent())
+    assert result['status'] == 'done' and 'details' not in result
+
+
+def test_a_song_not_found_is_not_described(tmp_path):
+    questions = FakeQuestions(Verdict(None, 0.9, True, 'None matches'))
+    result, _, _ = run(tmp_path, questions=questions)
+    assert result['status'] == 'no_match' and 'describe' not in questions.asked

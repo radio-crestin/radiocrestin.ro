@@ -80,6 +80,10 @@ class SongRecording(models.Model):
         _("Published to LRCLIB"), null=True, blank=True,
         help_text=_("When the worker sent the lyrics it transcribed to lrclib.net."),
     )
+    # What the worker's small model says of the song, having heard 30 s of it (lyrics_worker/song_details.py):
+    # its real title and artist, kind, language, genres, moods, themes, occasion, vocals, instruments,
+    # tempo, Bible references, a one-line summary and the categories that fit.
+    details = models.JSONField(_("What the song is like"), default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("Song recording")

@@ -1,13 +1,17 @@
 """The small language model's questions: which YouTube upload is the song, the lyrics in a video's
-description, lyrics in the order a recording sings them, and lyrics from a transcript.
+description, lyrics in the order a recording sings them, lyrics from a transcript, and what the song is
+like (song_details.py: it hears a clip of the recording; Gemini does, Claude reads only).
 
 Claude Haiku (LLM_PROVIDER=anthropic, ANTHROPIC_API_KEY), Gemini Flash (LLM_PROVIDER=gemini,
 GEMINI_API_KEY) or any model OpenRouter serves (LLM_PROVIDER=openrouter, OPENROUTER_API_KEY; Gemini
 Flash by default); LLM_MODEL names another. Each answer is JSON constrained by a schema.
 """
+import base64
 import json
 from dataclasses import dataclass
 from typing import Optional, Protocol
+
+from . import song_details
 
 # Lyrics with the model's brief thinking fit well under this.
 MAX_TOKENS = 8000
@@ -22,16 +26,20 @@ class LanguageModelError(Exception):
 
 
 class LanguageModel(Protocol):
-    def json(self, system: str, prompt: str, schema: dict) -> dict: ...
+    hears: bool     # whether `audio` (MP3 bytes) reaches the model
+
+    def json(self, system: str, prompt: str, schema: dict, audio: Optional[bytes] = None) -> dict: ...
 
 
 class AnthropicModel:
+    hears = False
+
     def __init__(self, model: str):
         import anthropic
         self.client = anthropic.Anthropic()
         self.model = model
 
-    def json(self, system: str, prompt: str, schema: dict) -> dict:
+    def json(self, system: str, prompt: str, schema: dict, audio: Optional[bytes] = None) -> dict:
         response = self.client.messages.create(
             model=self.model, max_tokens=MAX_TOKENS, system=system,
             messages=[{'role': 'user', 'content': prompt}],
@@ -45,6 +53,8 @@ class AnthropicModel:
 
 
 class GeminiModel:
+    hears = True
+
     def __init__(self, model: str):
         from google import genai
         from google.genai import types
@@ -55,8 +65,10 @@ class GeminiModel:
             retry_options=types.HttpRetryOptions(attempts=GEMINI_ATTEMPTS)))
         self.model = model
 
-    def json(self, system: str, prompt: str, schema: dict) -> dict:
-        response = self.client.models.generate_content(model=self.model, contents=prompt,
+    def json(self, system: str, prompt: str, schema: dict, audio: Optional[bytes] = None) -> dict:
+        from google.genai import types
+        contents = [prompt, types.Part.from_bytes(data=audio, mime_type='audio/mp3')] if audio else prompt
+        response = self.client.models.generate_content(model=self.model, contents=contents,
                                                        config=self.config(system, schema))
         if not response.text:
             raise LanguageModelError(f'{self.model} gave no answer')
@@ -74,17 +86,22 @@ class GeminiModel:
 
 
 class OpenRouterModel:
-    """Chat completions with a JSON schema, low reasoning effort (as the others)."""
+    """Chat completions with a JSON schema, low reasoning effort (as the others). Hears audio when the
+    model does (Gemini's do)."""
 
     def __init__(self, model: str):
         self.model = model
+        self.hears = model.startswith('google/gemini')
 
-    def json(self, system: str, prompt: str, schema: dict) -> dict:
+    def json(self, system: str, prompt: str, schema: dict, audio: Optional[bytes] = None) -> dict:
         from . import openrouter
+        content = prompt if not audio else [
+            {'type': 'text', 'text': prompt},
+            {'type': 'input_audio', 'input_audio': {'data': base64.b64encode(audio).decode(), 'format': 'mp3'}}]
         try:
             answer = openrouter.post('/chat/completions', {
                 'model': self.model, 'max_tokens': MAX_TOKENS, 'reasoning': {'effort': 'low'},
-                'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}],
+                'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}],
                 'response_format': {'type': 'json_schema',
                                     'json_schema': {'name': 'answer', 'strict': True, 'schema': schema}},
             }, timeout=120)
@@ -186,3 +203,7 @@ class Questions:
         answer = self.model.json(TIDY_SYSTEM, f'Song: {title}\nArtist: {artist}\nLanguage: {language}\n\n'
                                               f'Transcript:\n{transcript}', LYRICS_SCHEMA)
         return str(answer.get('lyrics') or '').strip()
+
+    def describe(self, title: str, artist: str, upload: dict, lyrics: str, categories: list[dict],
+                 clip: Optional[bytes]) -> dict:
+        return song_details.ask(self.model, title, artist, upload, lyrics, categories, clip)

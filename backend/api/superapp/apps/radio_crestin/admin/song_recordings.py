@@ -2,7 +2,7 @@ from urllib.parse import quote
 
 from django.contrib import admin, messages
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
@@ -29,6 +29,7 @@ class SongRecordingAdmin(SuperAppModelAdmin):
                            'leased_by', 'leased_until', 'processed_at']}),
         (_("YouTube"), {'fields': ['youtube_link', 'youtube_kind', 'youtube_title', 'channel', 'duration_seconds',
                                    'match_confidence', 'match_reason']}),
+        (_("What the song is like"), {'fields': ['details_table']}),
         (_("Files"), {'fields': ['audio_player', 'cover_preview', 'fingerprint_length', 'fingerprint_indexed_at',
                                     'lrclib_published_at']}),
     )
@@ -48,6 +49,15 @@ class SongRecordingAdmin(SuperAppModelAdmin):
         url = f'https://www.youtube.com/watch?v={quote(obj.youtube_video_id, safe="")}'
         return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', url,
                            obj.youtube_title or obj.youtube_video_id)
+
+    @admin.display(description=_("As the AI heard it"))
+    def details_table(self, obj):
+        if not obj.details:
+            return '-'
+        rows = ((name, ', '.join(map(str, value)) if isinstance(value, list) else value)
+                for name, value in obj.details.items() if value not in ('', [], None))
+        return format_html('<table>{}</table>', format_html_join(
+            '', '<tr><th style="text-align: left; padding-right: 1em;">{}</th><td>{}</td></tr>', rows))
 
     @admin.display(description=_("Audio"))
     def audio_player(self, obj):

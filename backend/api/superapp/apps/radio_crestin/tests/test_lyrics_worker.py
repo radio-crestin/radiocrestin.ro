@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import (
-    Artists, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs, Stations,
+    Artists, ContentCategory, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs, Stations,
     StationsNowPlaying, StationsNowPlayingHistory, YoutubeChannel,
 )
 from ..services import (
@@ -241,10 +241,41 @@ class LyricsWorkerApiTests(TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_a_claimed_song_comes_with_what_the_worker_needs(self):
-        self.assertEqual(self.claim(), [{
+        [task] = self.claim()
+        categories = task.pop('categories')
+        self.assertEqual(task, {
             'song_id': self.song.id, 'title': 'Har', 'artist': 'Elim', 'attempt': 1, 'reprocess': False,
             'editors_lyrics': False, 'youtube_video_id': '', 'duration_seconds': None, 'audio_url': '',
-        }])
+        })
+        lauda = ContentCategory.objects.get(slug='lauda')
+        self.assertIn({'slug': 'lauda', 'name': lauda.name, 'description': lauda.description}, categories)
+        self.assertEqual(len(categories), ContentCategory.objects.count())
+
+    def test_what_the_song_is_like_is_kept_and_gives_a_song_without_categories_those_that_fit(self):
+        lauda = ContentCategory.objects.get(slug='lauda')
+        details = {'kind': 'song', 'genres': ['hymn'], 'moods': ['joyful'], 'categories': ['lauda', 'unknown'],
+                   'summary': 'Despre harul care mântuiește.'}
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'details': details},
+                  self.song.id)
+        self.assertEqual(SongRecording.objects.get(song=self.song).details, details)
+        self.assertEqual(list(self.song.categories.all()), [lauda])
+
+    def test_an_editors_categories_stay(self):
+        craciun = ContentCategory.objects.get(slug='craciun')
+        self.song.categories.set([craciun])
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done',
+                                                  'details': {'categories': ['lauda']}}, self.song.id)
+        self.assertEqual(list(self.song.categories.all()), [craciun])
+
+    def test_details_that_are_not_a_description_are_not_kept(self):
+        for details in (['lauda'], {'summary': 'x' * 30_000}):
+            self.claim()
+            self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'details': details},
+                      self.song.id)
+            self.assertEqual(SongRecording.objects.get(song=self.song).details, {})
+            SongRecording.objects.filter(song=self.song).update(status=RecordingStatus.PENDING)
 
     def test_files_go_where_the_backend_says_and_the_result_stores_everything(self):
         self.claim()

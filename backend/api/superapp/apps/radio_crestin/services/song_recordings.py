@@ -5,7 +5,8 @@
 - `claim`: a worker takes a few songs and holds them for `LEASE`; one it does not finish in time
   goes back to the queue. Several workers can claim at once (SKIP LOCKED).
 - `upsert`: a worker's result for one song: the YouTube match and its channel, the files it stored,
-  the recording's fingerprint, and the lyrics from each source; the song then shows the best lyrics.
+  the recording's fingerprint, the lyrics from each source (the song then shows the best), and what
+  the song is like (`details`); a song no editor gave categories gets those the worker found fitting.
   `retry` puts the song back in the queue without using an attempt (YouTube refused the worker),
   up to MAX_REFUSALS times in a row; then it counts as a failure, so it waits and uses up attempts.
 - `reprocess`: an editor asks the worker to transcribe a song's lyrics itself.
@@ -15,6 +16,7 @@ are called.
 """
 import base64
 import binascii
+import json
 import re
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -25,7 +27,8 @@ from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
 from ..models import (
-    LyricsSource, RecordingStatus, SongRecording, Songs, StationsNowPlayingHistory, YoutubeChannel, YoutubeKind,
+    ContentCategory, LyricsSource, RecordingStatus, SongRecording, Songs, StationsNowPlayingHistory, YoutubeChannel,
+    YoutubeKind,
 )
 from . import on_demand, song_lyrics_versions
 
@@ -47,6 +50,8 @@ CHANNEL_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')
 YOUTUBE_HOSTS = ('youtube.com',)
 PICTURE_HOSTS = ('ytimg.com', 'ggpht.com', 'googleusercontent.com')
 COVER_DIR = 'recordings/covers/'
+# A worker's description of a song is a few hundred bytes; anything this large is not one.
+MAX_DETAILS_BYTES = 20_000
 
 
 class ResultRefused(Exception):
@@ -218,6 +223,9 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
         recording.fingerprint_indexed_at = None     # into the index again (services/fingerprint_index.py)
     if result.get('lrclib_published'):
         recording.lrclib_published_at = timezone.now()
+    if details := _details(result.get('details')):
+        recording.details = details
+        _categorize(song, details.get('categories'))
 
     if status == RecordingStatus.NOT_A_SONG and not song.lyrics_not_needed:
         song.lyrics_not_needed = True
@@ -236,6 +244,28 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     return recording
 
 
+def _details(value) -> dict:
+    """The worker's description of the song, when it is one."""
+    if not isinstance(value, dict):
+        return {}
+    try:
+        return value if len(json.dumps(value)) <= MAX_DETAILS_BYTES else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _categorize(song: Songs, slugs) -> None:
+    """The categories the worker found fitting, for a song that has none (an editor's stay)."""
+    if not isinstance(slugs, list) or not slugs or song.categories.exists():
+        return
+    song.categories.set(ContentCategory.objects.filter(slug__in=[str(slug) for slug in slugs]))
+
+
+def worker_categories() -> list[dict]:
+    """The categories a worker may give songs, each with what fits it."""
+    return list(ContentCategory.objects.order_by('ordering', 'name').values('slug', 'name', 'description'))
+
+
 def _refused(recording: SongRecording, error: str) -> SongRecording:
     """YouTube refused the worker this song: back to the queue with the attempt its claim used
     given back, or, after MAX_REFUSALS in a row, a failure."""
@@ -252,8 +282,8 @@ def _refused(recording: SongRecording, error: str) -> SongRecording:
     return recording
 
 
-def worker_task(recording: SongRecording, audio_url: str = '') -> dict:
-    """What a worker gets for a claimed song."""
+def worker_task(recording: SongRecording, audio_url: str = '', categories: list[dict] = ()) -> dict:
+    """What a worker gets for a claimed song; `categories`: worker_categories()."""
     song = recording.song
     return {
         'song_id': song.id,
@@ -265,4 +295,5 @@ def worker_task(recording: SongRecording, audio_url: str = '') -> dict:
         'youtube_video_id': recording.youtube_video_id,
         'duration_seconds': recording.duration_seconds,
         'audio_url': audio_url,
+        'categories': list(categories),
     }

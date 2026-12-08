@@ -16,6 +16,7 @@ The steps for one song, and why, are in [`lyrics_worker/pipeline.py`](lyrics_wor
 | Transcribe the whole mix, each word with its time; compare each source with what is sung | MAI-Transcribe 2.5 on OpenRouter ([Transcription](#transcription)) |
 | Our own lyrics when every source is missing or wrong | the transcript, tidied by the small model |
 | Time the version the apps show (the next one only if that fails), on the recording | YouTube Music's times, or the words heard (`word_timing.py`) |
+| Describe the song from 30 s of it and all of the above: its real title and artist, kind, language, genres, moods, themes, occasion, voices, instruments, tempo, Bible references, a one-line summary, and the backend's categories that fit | Gemini Flash, which hears the clip (`song_details.py`) |
 | Fingerprint the recording, for live lyrics sync | Chromaprint (the pods' `chromaprint_stream.py`) |
 | Publish our lyrics to LRCLIB where it had none that match | LRCLIB publish API |
 
@@ -63,7 +64,8 @@ of 1410 lines.
 What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5) and 3 to 4 questions to the
 small model, $0.0019 with Gemini 3.8 Flash at low thinking (about 10% more through OpenRouter); about $8 per
 1000 songs, and seconds a song. Gemini's price doubles from January 2027. Picking the upload is half of the
-questions' cost; writing ours and arranging found lyrics for timing are $0.0016-0.0018 each.
+questions' cost; writing ours and arranging found lyrics for timing are $0.0016-0.0018 each. Describing the
+song is $0.0029 more (87 songs: 2,735 tokens in, 30 s of audio among them, 197 out; 3.4 s): about $11 per 1000.
 
 The streaming pods' audio is matched against the fingerprint to time
 synced lyrics on each station (`services/audio_sync.py`).

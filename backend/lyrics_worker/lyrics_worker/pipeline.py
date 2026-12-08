@@ -15,7 +15,9 @@
    Music's times when it has them (same recording), else the lines placed by the words heard
    (word_timing.py); the next one only if that fails. Found lyrics are the people's (ours differ from
    YouTube Music's by a median 14% of words), so ours stay the last resort.
-6. Fingerprint the recording (the stations' audio is matched against it), store the files, and
+6. Describe the song (song_details.py): the small model hears 30 s of it and reads all of the above;
+   its kind, language, genres, moods, themes, the backend's categories that fit, and its real title.
+7. Fingerprint the recording (the stations' audio is matched against it), store the files, and
    publish our lyrics to LRCLIB when it had none that match.
 
 Each stage takes a semaphore of its own (config.py: SEARCH_CONCURRENCY, DOWNLOAD_CONCURRENCY,
@@ -32,7 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import text, word_timing
+from . import audio, song_details, text, word_timing
 from .backend import redacted
 from .config import LANGUAGE_NAMES, Settings
 from .llm import NOT_A_SONG_CONFIDENCE
@@ -175,6 +177,8 @@ class Pipeline:
                 if version.synced_to_recording:
                     break
 
+        if details := self._details(task, recording, result.get('youtube') or {}, versions, sung, timings):
+            result['details'] = details
         with self._stage('cpu', timings):
             result['fingerprint'] = self.listener.fingerprint(recording.audio)
         if not recording.stored:
@@ -184,6 +188,21 @@ class Pipeline:
         result['lrclib_published'] = self._publish(task, recording, versions, timings)
         result['lyrics'] = [version.body(spoken) for version in versions]
         return result
+
+    def _details(self, task: dict, recording: Recording, youtube: dict, versions: list[Version], sung: str,
+                 timings: dict) -> Optional[dict]:
+        """What the song is like, from the small model; None when it does not answer (the song goes on)."""
+        shown = next((v for source in SHOWN_ORDER for v in versions if v.source == source and v.matches_audio), None)
+        lyrics = shown.lyrics if shown else (versions[0].lyrics if versions else sung)
+        upload = {'title': youtube.get('title', ''), 'channel': (youtube.get('channel') or {}).get('title', ''),
+                  'album': recording.album, 'duration_seconds': recording.duration_seconds,
+                  'description': recording.description}
+        with self._stage('cpu', timings):
+            clip = self._quietly(audio.clip_mp3, recording.audio, song_details.clip_start(recording.duration_seconds),
+                                 song_details.CLIP_SECONDS)
+        with self._stage('llm', timings):
+            return self._quietly(self.questions.describe, task['title'], task['artist'], upload, lyrics,
+                                 task.get('categories') or [], clip or None)
 
     def _stored_recording(self, task: dict, folder: Path, timings: dict) -> Optional[Recording]:
         """A song sent back to be transcribed again keeps the recording we stored."""

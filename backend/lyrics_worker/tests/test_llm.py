@@ -1,7 +1,8 @@
 """The small model's answers are checked, and the Claude request asks for JSON at low effort."""
 from types import SimpleNamespace
 
-from lyrics_worker.llm import CHOOSE_SCHEMA, AnthropicModel, LanguageModelError, Questions
+from lyrics_worker import llm, openrouter
+from lyrics_worker.llm import CHOOSE_SCHEMA, AnthropicModel, LanguageModelError, OpenRouterModel, Questions
 from lyrics_worker.youtube import Candidate
 
 CANDIDATES = [Candidate('a', 'Har', 'music_song'), Candidate('b', 'Har (live)', 'video')]
@@ -11,8 +12,10 @@ class Answers:
     def __init__(self, answer):
         self.answer = answer
 
-    def json(self, system, prompt, schema):
-        self.prompt = prompt
+    hears = True
+
+    def json(self, system, prompt, schema, audio=None):
+        self.prompt, self.schema, self.audio = prompt, schema, audio
         return self.answer
 
 
@@ -75,3 +78,47 @@ def test_a_refusal_is_an_error_not_an_answer():
     except LanguageModelError:
         return
     raise AssertionError('expected LanguageModelError')
+
+
+CATEGORIES = [{'slug': 'lauda', 'name': 'Laudă', 'description': 'Cântări de laudă'},
+              {'slug': 'craciun', 'name': 'Crăciun', 'description': 'Colinde'}]
+
+
+def test_a_description_keeps_to_the_vocabulary_and_its_limits():
+    model = Answers({'title': '  Har  minunat ', 'artist': 'Elim', 'kind': 'podcast', 'language': 'RO',
+                     'genres': ['hymn', 'hymn', 'disco', 'worship', 'choir'], 'moods': ['joyful'],
+                     'themes': ['grace', 'salvation', 'faith', 'hope', 'love_of_god'], 'occasion': 'birthday',
+                     'vocals': 'choir', 'instruments': ['organ'], 'tempo': 'slow',
+                     'bible_references': ['Efeseni 2:8', 7, ''], 'summary': 'Despre harul care mântuiește.',
+                     'categories': ['lauda', 'natura']})
+    details = Questions(model).describe('Har', 'Elim', {'title': 'Har (Official)'}, 'Har, har', CATEGORIES, b'mp3')
+    assert details == {
+        'title': 'Har minunat', 'artist': 'Elim', 'kind': 'other', 'language': 'ro', 'genres': ['hymn', 'worship'],
+        'moods': ['joyful'], 'themes': ['grace', 'salvation', 'faith', 'hope'], 'instruments': ['organ'],
+        'categories': ['lauda'], 'occasion': 'none', 'vocals': 'choir', 'tempo': 'slow',
+        'bible_references': ['Efeseni 2:8'], 'summary': 'Despre harul care mântuiește.'}
+    assert model.schema['properties']['categories']['items']['enum'] == ['lauda', 'craciun']
+    assert model.audio == b'mp3' and 'The audio is 30 seconds' in model.prompt
+
+
+def test_a_model_that_hears_nothing_gets_no_audio_and_is_told_so():
+    model = Answers({})
+    model.hears = False
+    Questions(model).describe('Har', 'Elim', {}, '', [], b'mp3')
+    assert model.audio is None and 'No audio' in model.prompt
+
+
+def test_openrouter_sends_the_clip_as_an_mp3_beside_the_question(monkeypatch):
+    sent = {}
+
+    def post(path, body, timeout):
+        sent.update(body)
+        return {'choices': [{'message': {'content': '{}'}, 'finish_reason': 'stop'}]}
+
+    monkeypatch.setattr(openrouter, 'post', post)
+    model = OpenRouterModel('google/gemini-3.8-flash')
+    assert model.hears and not OpenRouterModel('anthropic/claude-haiku-5-5').hears
+    model.json('system', 'question', {}, audio=b'ID3')
+    text, clip = sent['messages'][1]['content']
+    assert text == {'type': 'text', 'text': 'question'}
+    assert clip == {'type': 'input_audio', 'input_audio': {'data': 'SUQz', 'format': 'mp3'}}
