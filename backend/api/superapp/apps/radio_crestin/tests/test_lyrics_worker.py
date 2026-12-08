@@ -247,30 +247,31 @@ class LyricsWorkerApiTests(TestCase):
             'song_id': self.song.id, 'title': 'Har', 'artist': 'Elim', 'attempt': 1, 'reprocess': False,
             'editors_lyrics': False, 'youtube_video_id': '', 'duration_seconds': None, 'audio_url': '',
         })
-        lauda = ContentCategory.objects.get(slug='lauda')
-        self.assertIn({'slug': 'lauda', 'name': lauda.name, 'description': lauda.description}, categories)
+        praise = ContentCategory.objects.get(slug='praise')
+        self.assertEqual(praise.name, 'Praise')
+        self.assertIn({'slug': 'praise', 'name': 'Praise', 'description': praise.description}, categories)
         self.assertEqual(len(categories), ContentCategory.objects.count())
 
     def test_what_the_song_is_like_is_kept_and_gives_a_song_without_categories_those_that_fit(self):
-        lauda = ContentCategory.objects.get(slug='lauda')
-        details = {'kind': 'song', 'genres': ['hymn'], 'moods': ['joyful'], 'categories': ['lauda', 'unknown'],
-                   'summary': 'Despre harul care mântuiește.'}
+        praise = ContentCategory.objects.get(slug='praise')
+        details = {'kind': 'song', 'genres': ['hymn'], 'moods': ['joyful'], 'categories': ['praise', 'unknown'],
+                   'summary': 'About the grace that saves.'}
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'details': details},
                   self.song.id)
         self.assertEqual(SongRecording.objects.get(song=self.song).details, details)
-        self.assertEqual(list(self.song.categories.all()), [lauda])
+        self.assertEqual(list(self.song.categories.all()), [praise])
 
     def test_an_editors_categories_stay(self):
-        craciun = ContentCategory.objects.get(slug='craciun')
-        self.song.categories.set([craciun])
+        christmas = ContentCategory.objects.get(slug='christmas')
+        self.song.categories.set([christmas])
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done',
-                                                  'details': {'categories': ['lauda']}}, self.song.id)
-        self.assertEqual(list(self.song.categories.all()), [craciun])
+                                                  'details': {'categories': ['praise']}}, self.song.id)
+        self.assertEqual(list(self.song.categories.all()), [christmas])
 
     def test_details_that_are_not_a_description_are_not_kept(self):
-        for details in (['lauda'], {'summary': 'x' * 30_000}):
+        for details in (['praise'], {'summary': 'x' * 30_000}):
             self.claim()
             self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'details': details},
                       self.song.id)

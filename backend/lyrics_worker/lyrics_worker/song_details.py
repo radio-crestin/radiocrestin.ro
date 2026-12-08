@@ -42,8 +42,8 @@ Answer from what you hear and read, never from guesses:
 - genres (at most 2), moods (at most 3), themes (at most 4), instruments heard (at most 5): from the lists only, the strongest first.
 - occasion: the one occasion the song is written for, or none (most songs are for any day).
 - vocals: who sings most of it; tempo: as heard.
-- bible_references: passages the lyrics quote or retell, in Romanian ("Psalmul 23", "Ioan 3:16"); none when they only allude.
-- summary: one sentence in Romanian, at most 25 words, saying what the song is about, as a radio presenter would; no praise of the performer.
+- bible_references: passages the lyrics quote or retell, in English ("Psalm 23", "John 3:16"); none when they only allude.
+- summary: one sentence in English, at most 25 words, saying what the song is about, as a radio presenter would; no praise of the performer.
 - categories: those of the given categories that clearly fit this song, at most 3; often none."""
 
 

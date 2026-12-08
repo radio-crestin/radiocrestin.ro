@@ -17,8 +17,8 @@ from .helpers import DUMMY_CACHE, make_station
 
 NO_TOOLBAR = {"SHOW_TOOLBAR_CALLBACK": lambda request: False}
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
-STARTER_SLUGS = {'lauda', 'multumire', 'rugaciune', 'linistit', 'speranta', 'cer', 'natura', 'craciun', 'pasti',
-                 'copii'}
+STARTER_SLUGS = {'praise', 'thanksgiving', 'prayer', 'calm', 'hope', 'heaven', 'nature', 'christmas', 'easter',
+                 'children'}
 
 
 def category(slug):
@@ -26,20 +26,20 @@ def category(slug):
 
 
 class StarterCategoriesTests(TestCase):
-    def test_the_migration_made_the_starter_moods_with_romanian_names(self):
+    def test_the_migrations_made_the_starter_moods_with_english_names(self):
         self.assertTrue(STARTER_SLUGS <= set(ContentCategory.objects.values_list('slug', flat=True)))
-        self.assertEqual(category('craciun').name, 'Crăciun')
+        self.assertEqual(category('christmas').name, 'Christmas')
 
     def test_the_seed_tags_its_pictures_but_keeps_an_editors_choice(self):
         call_command('seed_background_images', stdout=open('/dev/null', 'w'))
         snowy = BackgroundImage.objects.get(description='Pine trunks in fresh snow')
-        self.assertIn('craciun', snowy.categories.values_list('slug', flat=True))
+        self.assertIn('christmas', snowy.categories.values_list('slug', flat=True))
         self.assertFalse(BackgroundImage.objects.filter(categories__isnull=True).exists())
 
-        snowy.categories.set([category('copii')])
+        snowy.categories.set([category('children')])
         call_command('seed_background_images', stdout=open('/dev/null', 'w'))
 
-        self.assertEqual(list(snowy.categories.values_list('slug', flat=True)), ['copii'])
+        self.assertEqual(list(snowy.categories.values_list('slug', flat=True)), ['children'])
 
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
@@ -49,18 +49,18 @@ class BackgroundImageCategoriesApiTests(TestCase):
 
     def test_each_picture_lists_its_category_slugs(self):
         snow = BackgroundImage.objects.create(image_url='https://images.unsplash.com/photo-snow')
-        snow.categories.set([category('craciun'), category('linistit')])
+        snow.categories.set([category('christmas'), category('calm')])
         BackgroundImage.objects.create(image_url='https://images.unsplash.com/photo-plain')
 
         images = {image['url']: image for image in self.client.get('/api/v1/background-images/').json()['images']}
 
-        self.assertEqual(images['https://images.unsplash.com/photo-snow']['categories'], ['linistit', 'craciun'])
+        self.assertEqual(images['https://images.unsplash.com/photo-snow']['categories'], ['calm', 'christmas'])
         self.assertEqual(images['https://images.unsplash.com/photo-plain']['categories'], [])
 
     def test_one_query_for_the_categories_of_every_picture(self):
         for n in range(5):
             BackgroundImage.objects.create(image_url=f'https://images.unsplash.com/photo-{n}').categories.add(
-                category('natura'))
+                category('nature'))
         with CaptureQueriesContext(connection) as ctx:
             self.client.get('/api/v1/background-images/')
         category_queries = [q for q in ctx.captured_queries if 'content_categories' in q['sql']]
@@ -76,7 +76,7 @@ class SongCategoriesInPayloadsTests(TestCase):
         now = timezone.now()
         artist = Artists.objects.create(name='Corul Elim')
         cls.carol = Songs.objects.create(name='O, ce veste minunată', artist=artist)
-        cls.carol.categories.set([category('craciun'), category('lauda')])
+        cls.carol.categories.set([category('christmas'), category('praise')])
         cls.plain = Songs.objects.create(name='Fără categorie', artist=artist)
         for slug, song in (('colinde', cls.carol), ('simplu', cls.plain)):
             station = make_station(slug)
@@ -92,19 +92,19 @@ class SongCategoriesInPayloadsTests(TestCase):
     def test_stations_metadata(self):
         response = self.client.get('/api/v1/stations-metadata', {'timestamp': self.now()})
         songs = {s['slug']: s['now_playing']['song'] for s in response.json()['data']['stations_metadata']}
-        self.assertEqual(songs['colinde']['categories'], ['lauda', 'craciun'])
+        self.assertEqual(songs['colinde']['categories'], ['praise', 'christmas'])
         self.assertEqual(songs['simplu']['categories'], [])
 
     def test_stations_metadata_changes(self):
         response = self.client.get('/api/v1/stations-metadata', {
             'timestamp': self.now(), 'changes_from_timestamp': self.now() - 3600})
         songs = {s['slug']: s['now_playing']['song'] for s in response.json()['data']['stations_metadata']}
-        self.assertEqual(songs['colinde']['categories'], ['lauda', 'craciun'])
+        self.assertEqual(songs['colinde']['categories'], ['praise', 'christmas'])
 
     def test_stations(self):
         response = self.client.get('/api/v1/stations', {'timestamp': self.now()})
         songs = {s['slug']: s['now_playing']['song'] for s in response.json()['data']['stations']}
-        self.assertEqual(songs['colinde']['categories'], ['lauda', 'craciun'])
+        self.assertEqual(songs['colinde']['categories'], ['praise', 'christmas'])
         self.assertEqual(songs['simplu']['categories'], [])
         self.assertIn('has_lyrics', songs['colinde'])
 
@@ -118,14 +118,14 @@ class SongCategoriesInPayloadsTests(TestCase):
         response = self.client.get('/api/v1/stations-metadata-history', {
             'station_slug': 'colinde', 'from_timestamp': self.now() - 3600, 'to_timestamp': self.now()})
         history = response.json()['data']['stations_metadata_history']['history']
-        self.assertEqual(history[0]['song']['categories'], ['lauda', 'craciun'])
+        self.assertEqual(history[0]['song']['categories'], ['praise', 'christmas'])
 
     def test_graphql_song(self):
         query = '{ songs_by_pk(id: %d) { id categories } }' % self.carol.id
         response = self.client.post('/graphql', json.dumps({'query': query}), content_type='application/json')
         if response.status_code == 302:  # queries are redirected to GET for the CDN
             response = self.client.get(response['Location'])
-        self.assertEqual(response.json()['data']['songs_by_pk']['categories'], ['lauda', 'craciun'])
+        self.assertEqual(response.json()['data']['songs_by_pk']['categories'], ['praise', 'christmas'])
 
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
@@ -137,30 +137,30 @@ class CategoryAdminTests(TestCase):
         song = Songs.objects.create(name='Colind')
 
         response = self.client.post(reverse('admin:radio_crestin_songs_change', args=[song.id]), {
-            'name': 'Colind', 'categories': [category('craciun').id], 'lyrics': '', 'synced_lyrics': '',
+            'name': 'Colind', 'categories': [category('christmas').id], 'lyrics': '', 'synced_lyrics': '',
         })
 
         self.assertEqual(response.status_code, 302, getattr(response, 'context', None)
                          and response.context.get('errors'))
-        self.assertEqual(list(song.categories.values_list('slug', flat=True)), ['craciun'])
+        self.assertEqual(list(song.categories.values_list('slug', flat=True)), ['christmas'])
 
     def test_editors_tag_a_picture(self):
         image = BackgroundImage.objects.create(image_url='https://images.unsplash.com/photo-x')
 
         response = self.client.post(reverse('admin:radio_crestin_backgroundimage_change', args=[image.id]), {
             'image_url': image.image_url, 'time_of_day': 'any', 'season': 'any',
-            'categories': [category('rugaciune').id],
+            'categories': [category('prayer').id],
             'enabled': 'on', 'description': '', 'photographer': '', 'source_url': '',
         })
 
         self.assertEqual(response.status_code, 302, getattr(response, 'context', None)
                          and response.context.get('errors'))
-        self.assertEqual(list(image.categories.values_list('slug', flat=True)), ['rugaciune'])
+        self.assertEqual(list(image.categories.values_list('slug', flat=True)), ['prayer'])
 
     def test_category_list_and_autocomplete_load(self):
-        Songs.objects.create(name='Colind').categories.add(category('craciun'))
+        Songs.objects.create(name='Colind').categories.add(category('christmas'))
         changelist = self.client.get(reverse('admin:radio_crestin_contentcategory_changelist'))
-        self.assertContains(changelist, 'Crăciun')
+        self.assertContains(changelist, 'Christmas')
         autocomplete = self.client.get(reverse('admin:autocomplete'), {
-            'term': 'cra', 'app_label': 'radio_crestin', 'model_name': 'songs', 'field_name': 'categories'})
-        self.assertEqual([r['text'] for r in autocomplete.json()['results']], ['Crăciun'])
+            'term': 'chri', 'app_label': 'radio_crestin', 'model_name': 'songs', 'field_name': 'categories'})
+        self.assertEqual([r['text'] for r in autocomplete.json()['results']], ['Christmas'])

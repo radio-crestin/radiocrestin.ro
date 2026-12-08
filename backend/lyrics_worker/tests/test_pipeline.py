@@ -346,10 +346,10 @@ def test_errors_keep_no_secrets_of_the_backends_links(tmp_path):
 
 def test_the_song_is_described_from_the_shown_lyrics_and_the_upload_with_the_backends_categories(tmp_path):
     questions = FakeQuestions()
-    categories = [{'slug': 'lauda', 'name': 'Laudă', 'description': 'Cântări de laudă'}]
+    categories = [{'slug': 'praise', 'name': 'Praise', 'description': 'Praise and worship songs'}]
     result, _, _ = run(tmp_path, task={'categories': categories}, questions=questions,
                        youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
-    assert result['details'] == {'kind': 'song', 'genres': ['hymn'], 'categories': ['lauda']}
+    assert result['details'] == {'kind': 'song', 'genres': ['hymn'], 'categories': ['praise']}
     assert questions.described['lyrics'] == LYRICS
     assert questions.described['upload']['channel'] == 'Elim'
     assert questions.described['categories'] == categories

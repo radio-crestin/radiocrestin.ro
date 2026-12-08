@@ -80,8 +80,8 @@ def test_a_refusal_is_an_error_not_an_answer():
     raise AssertionError('expected LanguageModelError')
 
 
-CATEGORIES = [{'slug': 'lauda', 'name': 'Laudă', 'description': 'Cântări de laudă'},
-              {'slug': 'craciun', 'name': 'Crăciun', 'description': 'Colinde'}]
+CATEGORIES = [{'slug': 'praise', 'name': 'Praise', 'description': 'Praise and worship songs'},
+              {'slug': 'christmas', 'name': 'Christmas', 'description': 'Carols'}]
 
 
 def test_a_description_keeps_to_the_vocabulary_and_its_limits():
@@ -89,15 +89,15 @@ def test_a_description_keeps_to_the_vocabulary_and_its_limits():
                      'genres': ['hymn', 'hymn', 'disco', 'worship', 'choir'], 'moods': ['joyful'],
                      'themes': ['grace', 'salvation', 'faith', 'hope', 'love_of_god'], 'occasion': 'birthday',
                      'vocals': 'choir', 'instruments': ['organ'], 'tempo': 'slow',
-                     'bible_references': ['Efeseni 2:8', 7, ''], 'summary': 'Despre harul care mântuiește.',
-                     'categories': ['lauda', 'natura']})
+                     'bible_references': ['Ephesians 2:8', 7, ''], 'summary': 'About the grace that saves.',
+                     'categories': ['praise', 'nature']})
     details = Questions(model).describe('Har', 'Elim', {'title': 'Har (Official)'}, 'Har, har', CATEGORIES, b'mp3')
     assert details == {
         'title': 'Har minunat', 'artist': 'Elim', 'kind': 'other', 'language': 'ro', 'genres': ['hymn', 'worship'],
         'moods': ['joyful'], 'themes': ['grace', 'salvation', 'faith', 'hope'], 'instruments': ['organ'],
-        'categories': ['lauda'], 'occasion': 'none', 'vocals': 'choir', 'tempo': 'slow',
-        'bible_references': ['Efeseni 2:8'], 'summary': 'Despre harul care mântuiește.'}
-    assert model.schema['properties']['categories']['items']['enum'] == ['lauda', 'craciun']
+        'categories': ['praise'], 'occasion': 'none', 'vocals': 'choir', 'tempo': 'slow',
+        'bible_references': ['Ephesians 2:8'], 'summary': 'About the grace that saves.'}
+    assert model.schema['properties']['categories']['items']['enum'] == ['praise', 'christmas']
     assert model.audio == b'mp3' and 'The audio is 30 seconds' in model.prompt
 
 
