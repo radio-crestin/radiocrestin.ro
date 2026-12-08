@@ -284,6 +284,10 @@ final class AudioPlayer: ObservableObject {
     /// remote seeks on from there, so three quick presses jump 30 s, and
     /// the progress bar does not slide back to the old time meanwhile.
     private var seekTarget: Double?
+    /// A preview seek is on its way (`previewSeek`), and the one asked for
+    /// meanwhile, which follows once it lands.
+    private var isPreviewSeeking = false
+    private var pendingPreview: Double?
 
     /// Stream type the engine is currently feeding to AVPlayer. `nil`
     /// when no item is loaded. Public for metadata sync.
@@ -830,6 +834,8 @@ final class AudioPlayer: ObservableObject {
     /// scrubber), clamped to the item. No-op for live streams.
     func seek(to seconds: Double) {
         guard playbackMode == .playlist, let item = player.currentItem else { return }
+        // A preview waiting its turn would land after this one.
+        pendingPreview = nil
         var target = max(0, seconds)
         let duration = item.duration.seconds
         if duration.isFinite, duration > 0 {
@@ -847,6 +853,34 @@ final class AudioPlayer: ObservableObject {
             }
         }
         vodPosition = target
+    }
+
+    /// Shows the frame near `seconds` while the remote moves the progress
+    /// bar's head: one quick seek at a time, the latest asked for next
+    /// (Apple's "chase" seeking), so the picture keeps up with the thumb.
+    /// The exact `seek(to:)` follows when the head is let go.
+    func previewSeek(to seconds: Double) {
+        guard playbackMode == .playlist, player.currentItem != nil else { return }
+        guard !isPreviewSeeking else {
+            pendingPreview = seconds
+            return
+        }
+        isPreviewSeeking = true
+        let tolerance = CMTime(seconds: 0.5, preferredTimescale: 600)
+        player.seek(
+            to: CMTime(seconds: max(0, seconds), preferredTimescale: 600),
+            toleranceBefore: tolerance,
+            toleranceAfter: tolerance
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isPreviewSeeking = false
+                if let next = self.pendingPreview {
+                    self.pendingPreview = nil
+                    self.previewSeek(to: next)
+                }
+            }
+        }
     }
 
     // MARK: - Stream-time accessors (for metadata sync)
