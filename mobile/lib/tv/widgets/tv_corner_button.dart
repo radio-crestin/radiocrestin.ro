@@ -51,6 +51,10 @@ class TvCornerButton extends StatelessWidget {
 /// A button's name, shown centred under it only while it is selected,
 /// fading in; it hangs below [height] without widening the button, so
 /// nothing beside it moves. TalkBack reads the button's own label.
+///
+/// It goes at once when the focus leaves: one name at a time under a
+/// row, never the one leaving fading out under the one coming (a long one,
+/// as the fireplace's download, reaches under its neighbours).
 class TvNameUnder extends StatelessWidget {
   const TvNameUnder({
     super.key,
@@ -86,7 +90,9 @@ class TvNameUnder extends StatelessWidget {
                 listenable: focusNode,
                 builder: (context, _) => AnimatedOpacity(
                   opacity: focusNode.hasFocus ? 1 : 0,
-                  duration: TvLook.focusChange,
+                  duration: focusNode.hasFocus
+                      ? TvLook.focusChange
+                      : Duration.zero,
                   child: Text(
                     name,
                     maxLines: 1,

@@ -26,6 +26,7 @@ import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_brand_mark.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
+import 'package:radio_crestin/tv/widgets/tv_corner_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_marquee_text.dart';
 import 'package:radio_crestin/tv/widgets/tv_sheet.dart';
 import 'package:radio_crestin/tv/widgets/tv_video_surface.dart';
@@ -33,6 +34,7 @@ import 'package:radio_crestin/tv/widgets/tv_youtube_search_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'harness/fake_radio_server.dart';
+import 'harness/network_conditions.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
 
@@ -65,6 +67,21 @@ void main() {
   }
 
   String? focusedButton(RadioApp app) => app.focusedIn<TvCircleButton>()?.label;
+
+  /// How much of [element] shows, 0 to 1: its fades' opacities multiplied.
+  double shownPart(Element element) {
+    var part = 1.0;
+    element.visitAncestorElements((ancestor) {
+      switch (ancestor.widget) {
+        case Opacity(:final opacity):
+          part *= opacity;
+        case FadeTransition(:final opacity):
+          part *= opacity.value;
+      }
+      return part > 0;
+    });
+    return part;
+  }
 
   /// The list's "Se aude acum" item, of [station], holds the focus.
   bool onNowPlaying(RadioApp app, FakeStation station) {
@@ -1734,6 +1751,73 @@ void main() {
             reason: 'lit again from the cache: nothing downloaded again');
       } finally {
         restoreDefaults();
+      }
+    });
+
+    /// The names under the station page's buttons that show now, even
+    /// faintly.
+    List<String> namesShown() => [
+          for (final element in find
+              .descendant(
+                  of: find.byType(TvNameUnder), matching: find.byType(Text))
+              .evaluate())
+            if (shownPart(element) > 0) (element.widget as Text).data!,
+        ];
+
+    test(
+        'one name at a time under the corner, the flame button\'s saying how '
+        'far its download is; unfocused, its spinner says it', (app) async {
+      try {
+        await playAlpha(app);
+        // A fire not downloaded yet, over a slow link: its download lasts.
+        server.fireplaceVersion = 3;
+        await fireplace.refresh();
+        server.conditions.set(const Link(bytesPerSecond: 16000),
+            origins: [Origin.images]);
+
+        await reachCorner(app, 'Pornește șemineul');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(
+            () =>
+                focusedButton(app)?.startsWith('Se descarcă șemineul · ') ??
+                false,
+            reason: 'the button\'s name to say how far the download is');
+        expect(namesShown(), [focusedButton(app)],
+            reason: 'only its name shows');
+
+        // Left and back, frame by frame: the name leaving goes before the
+        // one coming shows (the long download one reaches under "Ascunde
+        // butoanele").
+        for (final key in [
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowRight,
+        ]) {
+          await app.tester.sendKeyEvent(key, platform: 'android');
+          for (var frame = 0; frame < 25; frame++) {
+            await app.tester.pump(const Duration(milliseconds: 16));
+            expect(namesShown().length, lessThanOrEqualTo(1),
+                reason: 'two names under the corner: ${namesShown()}');
+          }
+          expect(namesShown(), [focusedButton(app)],
+              reason: 'the focused button\'s name, alone');
+        }
+
+        await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+        expect(focusedButton(app), 'Ascunde butoanele');
+        expect(fireplace.files, TvFireplaceFiles.downloading);
+        expect(
+            find.descendant(
+                of: find.descendant(
+                    of: find.byType(TvPlayerPane),
+                    matching: find.byType(TvFireplaceButton)),
+                matching: find.byType(CircularProgressIndicator)),
+            findsOneWidget,
+            reason: 'unfocused, its spinner says it downloads');
+      } finally {
+        server.conditions.restore();
+        restoreDefaults();
+        server.fireplaceVersion = 1;
+        await fireplace.refresh();
       }
     });
 
