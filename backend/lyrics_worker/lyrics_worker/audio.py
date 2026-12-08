@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 
 SPEECH_RATE = 16000
+# What the vocal separation model works at, in stereo.
+MUSIC_RATE = 44100
 
 
 def _ffmpeg(args: list[str], timeout: int = 600) -> bytes:
@@ -15,8 +17,8 @@ def _ffmpeg(args: list[str], timeout: int = 600) -> bytes:
     return result.stdout
 
 
-def to_wav(source: Path, target: Path, rate: int = SPEECH_RATE) -> Path:
-    _ffmpeg(['-y', '-i', str(source), '-ac', '1', '-ar', str(rate), str(target)])
+def to_wav(source: Path, target: Path, rate: int = SPEECH_RATE, channels: int = 1) -> Path:
+    _ffmpeg(['-y', '-i', str(source), '-ac', str(channels), '-ar', str(rate), str(target)])
     return target
 
 

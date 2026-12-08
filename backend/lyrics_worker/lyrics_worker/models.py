@@ -96,8 +96,10 @@ class VocalSeparator(_Lazy):
 
     def vocals(self, source: Path, folder: Path) -> Path:
         """The vocals of `source`, as a WAV file in `folder`."""
+        # The separator reads through libsndfile, which knows no m4a, webm or opus (YouTube's audio).
+        mix = audio.to_wav(source, folder / 'mix.wav', rate=audio.MUSIC_RATE, channels=2)
         with self._lock:
-            outputs = self._get().separate(str(source), {'Vocals': f'vocals-{folder.name}'})
+            outputs = self._get().separate(str(mix), {'Vocals': f'vocals-{folder.name}'})
         path = Path(outputs[0])
         path = path if path.is_absolute() else self.output_dir / path
         return Path(shutil.move(str(path), str(folder / 'vocals.wav')))
