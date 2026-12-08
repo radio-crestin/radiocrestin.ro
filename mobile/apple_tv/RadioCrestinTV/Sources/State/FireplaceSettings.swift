@@ -2,9 +2,10 @@ import Foundation
 
 /// How loud the fireplace's crackle plays under the radio: a share of the
 /// radio's level. The crackle is mastered as loud as the stations
-/// (-16 LUFS), so "Încet" plays about 9 dB under the radio: heard across
-/// a room, the radio still in front. At a tenth (-18 dB) the user did not
-/// hear it at all ("i don't hear that cracking sound").
+/// (-16 LUFS), so "Încet" plays about 12 dB under the radio: heard across
+/// a room without clouding the music (the user: "make sure that the sound
+/// is low enough to not make the audio sound bad"). At a tenth (-18 dB)
+/// the user did not hear it at all ("i don't hear that cracking sound").
 enum FireplaceSoundLevel: String, CaseIterable, Identifiable {
     case off, quiet, medium, loud
 
@@ -14,9 +15,9 @@ enum FireplaceSoundLevel: String, CaseIterable, Identifiable {
     var share: Float {
         switch self {
         case .off: 0
-        case .quiet: 0.35
-        case .medium: 0.55
-        case .loud: 0.8
+        case .quiet: 0.25
+        case .medium: 0.4
+        case .loud: 0.6
         }
     }
 

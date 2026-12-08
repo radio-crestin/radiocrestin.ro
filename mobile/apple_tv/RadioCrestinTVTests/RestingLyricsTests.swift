@@ -45,32 +45,46 @@ final class RestingLyricsTests: XCTestCase {
         XCTAssertTrue(AmbientSettings(defaults: defaults).showsRestingLyrics)
     }
 
-    // MARK: - The lyrics button
+    // MARK: - The lyrics switch in the Settings menu
 
-    /// The station page's lyrics button turns the words on the playing
-    /// screen off and on (the user: "the verses button should have two
-    /// states"): the same value as Settings' row, kept after a relaunch.
-    func test_the_lyrics_button_turns_the_words_off_and_on_as_settings_row() {
+    /// The menu's row turns the words on the playing screen off and on
+    /// (the user: "the verses button should have two states"; "move verse
+    /// display in the settings menu"): the same value as Settings' row,
+    /// kept after a relaunch.
+    func test_the_menu_row_turns_the_words_off_and_on_as_settings_row() {
         let defaults = freshDefaults()
         let settings = AmbientSettings(defaults: defaults)
 
-        LyricsButton.press(settings)
+        LyricsToggle.press(settings)
         XCTAssertFalse(settings.showsRestingLyrics)
         XCTAssertFalse(AmbientSettings(defaults: defaults).showsRestingLyrics, "Settings' row")
 
-        LyricsButton.press(settings)
+        LyricsToggle.press(settings)
         XCTAssertTrue(settings.showsRestingLyrics)
         XCTAssertTrue(AmbientSettings(defaults: defaults).showsRestingLyrics)
     }
 
-    func test_the_lyrics_button_is_named_for_what_a_press_does() {
-        XCTAssertEqual(LyricsButton.name(isOn: true), "Ascunde versurile")
-        XCTAssertEqual(LyricsButton.name(isOn: false), "Arată versurile")
+    /// "by default it should be enabled": on once for a TV the old button
+    /// had turned off, then the listener's choice again.
+    func test_the_words_are_on_once_as_the_switch_moves_into_the_menu() {
+        let defaults = freshDefaults()
+        defaults.set(false, forKey: "tv.restingLyrics")
+        let moved = AmbientSettings(defaults: defaults)
+        XCTAssertTrue(moved.showsRestingLyrics)
+
+        LyricsToggle.press(moved)
+        XCTAssertFalse(AmbientSettings(defaults: defaults).showsRestingLyrics,
+                       "turned off afterwards, it stays off")
     }
 
-    func test_the_lyrics_button_is_filled_while_the_words_show() {
-        XCTAssertEqual(LyricsButton.icon(isOn: true), "quote.bubble.fill")
-        XCTAssertEqual(LyricsButton.icon(isOn: false), "quote.bubble")
+    func test_the_menu_row_is_named_for_what_a_press_does() {
+        XCTAssertEqual(LyricsToggle.name(isOn: true), "Ascunde versurile")
+        XCTAssertEqual(LyricsToggle.name(isOn: false), "Arată versurile")
+    }
+
+    func test_the_menu_row_is_filled_while_the_words_show() {
+        XCTAssertEqual(LyricsToggle.icon(isOn: true), "quote.bubble.fill")
+        XCTAssertEqual(LyricsToggle.icon(isOn: false), "quote.bubble")
     }
 
     // MARK: - The sung line and the next one

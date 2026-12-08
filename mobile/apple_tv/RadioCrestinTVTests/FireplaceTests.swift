@@ -72,11 +72,21 @@ final class FireplaceSettingsTests: XCTestCase {
         }
     }
 
+    /// The menu's "Sunet șemineu" row: a crossed speaker while off, more
+    /// waves as it gets louder.
+    func test_the_sound_row_shows_the_level_in_its_icon() {
+        XCTAssertEqual(FireplaceSoundMenuRow.icon(.off), "speaker.slash")
+        XCTAssertEqual(FireplaceSoundMenuRow.icon(.quiet), "speaker.wave.1")
+        XCTAssertEqual(FireplaceSoundMenuRow.icon(.loud), "speaker.wave.3")
+        XCTAssertTrue(HomeControl.fireplaceSound.isInMenu)
+    }
+
     func test_quiet_is_heard_under_the_radio_and_each_level_louder() {
         XCTAssertEqual(FireplaceSoundLevel.off.share, 0)
-        // About 9 dB under the radio; a tenth (-18 dB) was not heard.
-        XCTAssertGreaterThanOrEqual(FireplaceSoundLevel.quiet.share, 0.3)
-        XCTAssertLessThanOrEqual(FireplaceSoundLevel.quiet.share, 0.4)
+        // About 12 dB under the radio: heard (a tenth, -18 dB, was not),
+        // without clouding the music.
+        XCTAssertGreaterThanOrEqual(FireplaceSoundLevel.quiet.share, 0.2)
+        XCTAssertLessThanOrEqual(FireplaceSoundLevel.quiet.share, 0.3)
         XCTAssertLessThan(FireplaceSoundLevel.quiet.share, FireplaceSoundLevel.medium.share)
         XCTAssertLessThan(FireplaceSoundLevel.medium.share, FireplaceSoundLevel.loud.share)
         XCTAssertLessThan(FireplaceSoundLevel.loud.share, 1)
@@ -93,8 +103,8 @@ final class FireplaceSettingsTests: XCTestCase {
     /// The fireplace is a row of Settings' menu: after the screensaver the
     /// focus goes back to Settings, whose menu opens again.
     func test_focus_comes_back_to_settings_from_the_fireplace_row() {
-        XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false,
-                                            hasLyrics: false), .settings)
+        XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false),
+                       .settings)
         XCTAssertTrue(HomeControl.fireplace.isInMenu)
         XCTAssertTrue(HomeControl.fireplace.isInCorner)
     }
@@ -115,7 +125,8 @@ private final class FakeSoundOutput: FireplaceSoundOutput {
     func pause() { isPlaying = false }
 }
 
-/// The crackle plays only while the radio is heard.
+/// The crackle plays while the fire burns and the app is in front, the
+/// radio playing or not.
 @MainActor
 final class FireplaceMixerTests: XCTestCase {
     private var output: FakeSoundOutput!
@@ -124,11 +135,10 @@ final class FireplaceMixerTests: XCTestCase {
     override func setUp() async throws {
         output = FakeSoundOutput()
         mixer = FireplaceMixer(output: output, fadeDuration: 0)
-        // The fire burns, its sound is here, the radio is heard.
+        // The fire burns and its sound is here.
         mixer.update {
             $0.fireBurns = true
             $0.hasSound = true
-            $0.radioIsHeard = true
         }
     }
 
@@ -137,37 +147,18 @@ final class FireplaceMixerTests: XCTestCase {
         XCTAssertEqual(output.volume, 0, file: file, line: line)
     }
 
-    func test_plays_quietly_under_the_radio() {
+    /// "when the station is paused, continue playing that sound effect
+    /// while the app is in focus": nothing about the radio stops it.
+    func test_crackles_quietly_whether_the_radio_plays_or_not() {
         XCTAssertTrue(output.isPlaying)
         XCTAssertEqual(output.volume, FireplaceSoundLevel.quiet.share)
+        XCTAssertEqual(output.plays, 1)
     }
 
-    func test_follows_the_radio_through_a_pause_and_a_resume() {
-        mixer.update { $0.radioIsHeard = false }
-        assertSilent()
-
-        mixer.update { $0.radioIsHeard = true }
-
-        XCTAssertTrue(output.isPlaying)
-        XCTAssertEqual(output.volume, FireplaceSoundLevel.quiet.share)
-    }
-
-    func test_waits_while_the_radio_stalls_to_buffer_or_connects() {
-        // A stall: the radio still "plays" but its audio does not move;
-        // `Fireplace` then reports it not heard.
-        mixer.update { $0.radioIsHeard = false }
-        assertSilent()
-        mixer.update { $0.radioIsHeard = true }
-        XCTAssertTrue(output.isPlaying)
-    }
-
-    func test_stays_silent_while_nothing_plays() {
+    func test_stays_silent_until_its_sound_is_here() {
         let quiet = FakeSoundOutput()
         let mixer = FireplaceMixer(output: quiet, fadeDuration: 0)
-        mixer.update {
-            $0.fireBurns = true
-            $0.hasSound = true
-        }
+        mixer.update { $0.fireBurns = true }
         XCTAssertFalse(quiet.isPlaying)
         XCTAssertEqual(quiet.plays, 0)
     }
@@ -201,10 +192,7 @@ final class FireplaceMixerTests: XCTestCase {
     func test_waits_for_its_sound_to_download() {
         let waiting = FakeSoundOutput()
         let mixer = FireplaceMixer(output: waiting, fadeDuration: 0)
-        mixer.update {
-            $0.fireBurns = true
-            $0.radioIsHeard = true
-        }
+        mixer.update { $0.fireBurns = true }
         XCTAssertFalse(waiting.isPlaying)
 
         mixer.update { $0.hasSound = true }
@@ -218,13 +206,12 @@ final class FireplaceMixerTests: XCTestCase {
         mixer.update {
             $0.fireBurns = true
             $0.hasSound = true
-            $0.radioIsHeard = true
         }
         XCTAssertTrue(output.isPlaying)
         XCTAssertLessThan(output.volume, FireplaceSoundLevel.quiet.share)
         try await waitUntil { output.volume == FireplaceSoundLevel.quiet.share }
 
-        mixer.update { $0.radioIsHeard = false }
+        mixer.update { $0.fireBurns = false }
         XCTAssertTrue(output.isPlaying, "still fading out")
         try await waitUntil { !output.isPlaying }
         XCTAssertEqual(output.volume, 0)
@@ -236,7 +223,6 @@ final class FireplaceMixerTests: XCTestCase {
         mixer.update {
             $0.fireBurns = true
             $0.hasSound = true
-            $0.radioIsHeard = true
         }
         mixer.update { $0.isAppActive = false }
         XCTAssertFalse(output.isPlaying)
