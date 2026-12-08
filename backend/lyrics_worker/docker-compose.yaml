@@ -1,23 +1,26 @@
-# The lyrics worker on a machine with an NVIDIA GPU (README.md): `docker compose --env-file ../.env
-# up -d --build` from this folder, with backend/.env from backend/.env.example. Without a GPU, remove
-# `deploy`.
+# The lyrics worker and its models (README.md#running). From this folder, with backend/.env made
+# from backend/.env.example:
+#   an NVIDIA GPU: docker compose --env-file ../.env --profile nvidia up -d --build
+#   a Mac:         ./serve-models-mac.sh (the models, on its GPU, outside Docker), then
+#                  docker compose --env-file ../.env up -d --build
 services:
   lyrics-worker:
     build:
       context: ..
       dockerfile: lyrics_worker/Dockerfile
+    image: radio-crestin-lyrics-worker
     restart: unless-stopped
     # Only the worker's settings (lyrics_worker/config.py WORKER_SETTINGS), valued from --env-file
     # ../.env. Not env_file: backend/.env also holds the backend's secrets, which the worker must not.
+    # MODELS_URL and ASR_URL unset: the nvidia services below.
     environment:
-      - ALIGN_MODEL
       - ANTHROPIC_API_KEY
       - ASR_MODEL
+      - ASR_URL
       - BACKEND_URL
       - BLOCKED_PAUSE_MAX_SECONDS
       - BLOCKED_PAUSE_SECONDS
       - CPU_JOBS
-      - DEVICE
       - DOWNLOAD_CONCURRENCY
       - GEMINI_API_KEY
       - GOOGLE_API_KEY
@@ -35,37 +38,60 @@ services:
       - LYRICS_WORKER_API_KEY
       - MIN_ALIGNMENT_SCORE
       - MIN_MATCH_CONFIDENCE
+      - MODELS_URL
       - SEARCH_CONCURRENCY
       - SEPARATE_VOCALS
-      - SEPARATOR_MODEL
       - SONGS_IN_FLIGHT
       - WORKER_NAME
       - WORK_DIR
       - YOUTUBE_COOKIES
       - YOUTUBE_PAUSE_SECONDS
       - YOUTUBE_PROXY
-      # Where the models volume is, whatever a native run's MODEL_DIR says.
-      - MODEL_DIR=/models
       - YOUTUBE_POT_PROVIDER_URL=http://pot-provider:4416
+    # The Mac's model server, and a backend on the same machine (Docker Desktop has it built in).
+    extra_hosts:
+      - host.docker.internal:host-gateway
     depends_on:
       - pot-provider
     volumes:
-      - models:/models
       # A signed-in YouTube account's cookies, when YouTube asks for them (YOUTUBE_COOKIES).
       - ./secrets:/secrets:ro
     stop_grace_period: 10m
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
   # Gets YouTube the PO Tokens it asks of players (bgutil-ytdlp-pot-provider), so it serves
   # downloads from a server. Reachable only by the worker.
   pot-provider:
     image: brainicism/bgutil-ytdlp-pot-provider
     restart: unless-stopped
     init: true
+  # The models on an NVIDIA GPU (--profile nvidia), both from Dockerfile.models, kept on the models
+  # volume (downloaded on first start). No ports: only the worker reaches them.
+  asr:
+    profiles: [nvidia]
+    build: &models-build
+      context: ..
+      dockerfile: lyrics_worker/Dockerfile.models
+    image: radio-crestin-lyrics-models
+    restart: unless-stopped
+    # vLLM serving Qwen3-ASR, on a share of the GPU's memory; the models service takes the rest.
+    entrypoint: [vllm, serve]
+    command: [Qwen/Qwen3-ASR-1.7B, --host, 0.0.0.0, --port, '8000', --max-model-len, '8192',
+              --gpu-memory-utilization, '${ASR_GPU_MEMORY:-0.35}']
+    volumes:
+      - models:/models
+    deploy: &gpu
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  models:
+    profiles: [nvidia]
+    build: *models-build
+    image: radio-crestin-lyrics-models
+    restart: unless-stopped
+    volumes:
+      - models:/models
+    deploy: *gpu
 volumes:
   models:

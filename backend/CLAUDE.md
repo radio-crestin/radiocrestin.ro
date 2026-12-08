@@ -65,7 +65,7 @@ make collectstatic            # Collect static files
 # What CI runs (.github/workflows/ci.yml); no services needed, Django falls back to SQLite
 cd api && SECRET_KEY=dev python manage.py check && SECRET_KEY=dev python -m pytest -q tests
 cd streaming && python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_segment_serving.py
-cd lyrics_worker && python -m pytest -q tests
+cd lyrics_worker && python -m pytest -q tests   # needs requests numpy fastapi httpx2 python-multipart soundfile
 # The two ignored files test a running stream: make dev-stream-test (from backend/)
 ```
 
@@ -95,8 +95,9 @@ api/superapp/apps/
 ### Folders
 - `api/`: the Django project (`superapp/apps/*`); its Docker build context
 - `streaming/`: stream controller, live-streaming image, station listing; with unit tests in `streaming/tests`
-- `lyrics_worker/`: the GPU worker that finds songs on YouTube, gathers, checks, transcribes and times their
-  lyrics and fingerprints their recordings for live sync; its own image, run apart ([lyrics_worker/README.md](lyrics_worker/README.md))
+- `lyrics_worker/`: the worker that finds songs on YouTube, gathers, checks, transcribes and times their
+  lyrics and fingerprints their recordings for live sync, and its model server (`lyrics_models/`: in Docker on
+  an NVIDIA GPU, outside Docker on a Mac's GPU); its own images, run apart ([lyrics_worker/README.md](lyrics_worker/README.md))
 - `station-thumbnails/`: original station artwork
 
 ### File Organization (paths inside `api/`)
