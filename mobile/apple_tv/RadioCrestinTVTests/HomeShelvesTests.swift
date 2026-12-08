@@ -520,10 +520,11 @@ final class RestDelayTests: XCTestCase {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
     }
 
-    /// "display the screensaver in 60s and not that fast"
-    func test_a_minute_after_a_tune_in_or_on_the_player() {
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 60)
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 60)
+    /// "by default after 5s display it if the user is not moving the
+    /// cursor and not interacting"
+    func test_five_seconds_after_a_tune_in_or_on_the_player() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 5)
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 5)
     }
 
     /// "for videos, decrease the time displaying the media controls to
@@ -537,7 +538,7 @@ final class RestDelayTests: XCTestCase {
     }
 
     func test_a_shorter_delay_stays() {
-        XCTAssertEqual(RestDelay.current(delay: 5, afterTuneIn: true), 5)
+        XCTAssertEqual(RestDelay.current(delay: 4, afterTuneIn: true), 4)
     }
 
     /// The screensaver turned off ("Oprit") stays off.
@@ -565,10 +566,14 @@ final class HomeControlRestoreTests: XCTestCase {
     func test_the_control_that_held_the_focus_takes_it_back() {
         let controls: [HomeControl] = [
             .previous, .play, .next, .like, .dislike,
-            .back, .list, .favorite, .share, .rest, .sleep, .settings,
+            .back, .favorite, .rest, .settings,
         ]
         for control in controls {
             XCTAssertEqual(restored(control), control)
+        }
+        // A row of Settings' menu: Settings, the menu opening again.
+        for row: HomeControl in [.list, .share, .fireplace, .sleep, .allSettings] {
+            XCTAssertEqual(restored(row), .settings)
         }
         XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
         XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)

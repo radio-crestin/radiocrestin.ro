@@ -363,9 +363,7 @@ class _SongHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = station.songTitle.isEmpty
-        ? station.displayTitle
-        : station.songTitle;
+    final title = station.songTitleOrStationName;
     final subtitle = station.songArtist.isEmpty
         ? station.displayTitle
         : station.songArtist;

@@ -83,6 +83,9 @@ struct NowPlayingRow: View {
 enum NowPlayingLines {
     @MainActor
     static func title(_ station: Station, player: AudioPlayer) -> String {
+        #if DEBUG
+        if let title = DebugLaunch.songTitle { return title }
+        #endif
         if station.kind == .playlist, let item = player.currentPlaylistItem {
             return item.title
         }
@@ -90,7 +93,10 @@ enum NowPlayingLines {
     }
 
     static func artist(_ station: Station) -> String {
-        station.kind == .playlist ? "" : station.songArtist
+        #if DEBUG
+        if let artist = DebugLaunch.songArtist { return artist }
+        #endif
+        return station.kind == .playlist ? "" : station.songArtist
     }
 }
 

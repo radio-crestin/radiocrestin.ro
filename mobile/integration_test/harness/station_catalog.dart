@@ -12,6 +12,7 @@ class FakeStation {
     this.hasAudioItem = false,
     this.hasVideoItems = false,
     this.hasVideoItem = false,
+    this.hasSong = true,
     this.isTv = false,
     this.songHasLyrics = false,
     this.hasHistory = false,
@@ -40,6 +41,9 @@ class FakeStation {
   /// [StationCatalog.videoItemLength] (VOD HLS with a picture and sound),
   /// then any [StationCatalog.extraVideoUrls].
   final bool hasVideoItems;
+  /// False for a radio that names no song (no metadata): its now-playing
+  /// has none.
+  final bool hasSong;
 
   /// Set for a playlist station whose one item is a video with WebVTT
   /// subtitles ([StationCatalog.subtitledVideoMaster]): its picture, sound
@@ -147,6 +151,10 @@ abstract final class Stations {
     hasVideoItem: true,
   );
 
+  /// A radio that names no song, as a station without metadata.
+  static const noSong = FakeStation(
+      id: 9018, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
+
   /// Two TV channels one after the other, after the last filler: the
   /// channel keys go from one video to the next, and back to a radio.
   static const tvOne = FakeStation(
@@ -179,6 +187,7 @@ abstract final class Stations {
     audioPlaylist,
     subtitlesVideo,
     videoPlaylist,
+    noSong,
   ];
 
   static FakeStation bySlug(String slug) =>
@@ -213,6 +222,19 @@ class StationCatalog {
 
   /// Back to the playlists every station starts with.
   void resetPlaylists() => _addedItems.clear();
+
+  /// The stations whose song the API leaves out, by slug.
+  final Set<String> _songless = {};
+
+  /// Leaves [station]'s song out of what the API answers from now on, as
+  /// for a station that sends no song metadata.
+  void dropSong(FakeStation station) => _songless.add(station.slug);
+
+  /// Puts [station]'s song back in what the API answers.
+  void restoreSong(FakeStation station) => _songless.remove(station.slug);
+
+  /// Back to a song on every station.
+  void resetSongs() => _songless.clear();
 
   String hlsUrl(FakeStation station) =>
       '$baseUrl/hls/${station.slug}/index.m3u8';
@@ -617,8 +639,8 @@ $_bipbop/v2/prog_index.m3u8
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       };
 
-  /// The song on air; [typed] as the stations list, which the app parses
-  /// as GraphQL, carries it.
+  /// The song on air, none for a station [dropSong] left without; [typed]
+  /// as the stations list, which the app parses as GraphQL, carries it.
   Map<String, Object?> _nowPlaying(FakeStation station, {bool typed = true}) {
     Map<String, Object?> type(String name) =>
         typed ? {'__typename': name} : const {};
@@ -626,19 +648,21 @@ $_bipbop/v2/prog_index.m3u8
       ...type('StationNowPlayingType'),
       'id': station.id * 10,
       'timestamp': DateTime.now().toUtc().toIso8601String(),
-      'song': {
-        ...type('SongType'),
-        'id': station.songId,
-        'name': station.songTitle,
-        'thumbnail_url': imageUrl('cover-${station.slug}'),
-        'has_lyrics': station.songHasLyrics,
-        'artist': {
-          ...type('ArtistType'),
-          'id': station.id * 1000,
-          'name': station.songArtist,
-          'thumbnail_url': null,
-        },
-      },
+      'song': !station.hasSong || _songless.contains(station.slug)
+          ? null
+          : {
+              ...type('SongType'),
+              'id': station.songId,
+              'name': station.songTitle,
+              'thumbnail_url': imageUrl('cover-${station.slug}'),
+              'has_lyrics': station.songHasLyrics,
+              'artist': {
+                ...type('ArtistType'),
+                'id': station.id * 1000,
+                'name': station.songArtist,
+                'thumbnail_url': null,
+              },
+            },
     };
   }
 }

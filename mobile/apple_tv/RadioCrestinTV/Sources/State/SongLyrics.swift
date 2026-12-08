@@ -60,7 +60,7 @@ enum LyricsTiming {
 
 /// Loads lyrics by song id and keeps them for the session: the player
 /// fetches a song's lyrics as soon as it shows a song that has them, so the
-/// lyrics screen opens on them at once.
+/// playing screen shows them at once.
 @MainActor
 final class SongLyricsStore: ObservableObject {
     enum Entry: Equatable {

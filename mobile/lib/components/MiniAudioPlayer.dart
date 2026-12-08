@@ -28,7 +28,6 @@ class MiniAudioPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String displayTitle = currentStation?.displayTitle ?? "";
-    String displaySubtitle = currentStation?.displaySubtitle ?? "";
     return GestureDetector(
       onTap: () {
         // developer.log("panelController: ${panelController.toString()}");
@@ -115,10 +114,7 @@ class MiniAudioPlayer extends StatelessWidget {
                             ),
                           ],
                         ),
-                        _MiniSubtitle(
-                          station: currentStation,
-                          fallback: displaySubtitle,
-                        ),
+                        _MiniSubtitle(station: currentStation),
                       ],
                     ),
                   ),
@@ -149,16 +145,17 @@ class MiniAudioPlayer extends StatelessWidget {
 }
 
 /// Subtitle line for the mini player. For playlist stations it tracks the
-/// current playlist item's title live; otherwise it shows the station's
-/// now-playing subtitle.
+/// current playlist item's title live; otherwise it shows the song, or the
+/// station's name when it names none.
+///
+/// The line always keeps its room, so the station's name above it never
+/// moves when a song starts or ends.
 class _MiniSubtitle extends StatelessWidget {
-  const _MiniSubtitle({required this.station, required this.fallback});
+  const _MiniSubtitle({required this.station});
 
   final Station? station;
-  final String fallback;
 
   Widget _text(String value) {
-    if (value.isEmpty) return const SizedBox.shrink();
     return Text(
       value,
       style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13.0),
@@ -170,7 +167,7 @@ class _MiniSubtitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = station;
-    if (st == null) return _text(fallback);
+    if (st == null) return _text('');
     if (st.isPlaylist) {
       final label = computeStationSubtitle(
             type: StationMediaType.playlist,
@@ -188,13 +185,6 @@ class _MiniSubtitle extends StatelessWidget {
         },
       );
     }
-    // TV with no song → "Transmisiune live"; radio keeps its song line.
-    final subtitle = computeStationSubtitle(
-      type: st.stationType,
-      songLine: fallback,
-      isRomanian: true,
-      tvLiveFallback: true,
-    );
-    return _text(subtitle ?? fallback);
+    return _text(st.displaySubtitleOrStationName);
   }
 }

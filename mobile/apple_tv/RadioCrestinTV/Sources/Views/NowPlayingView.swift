@@ -34,8 +34,6 @@ struct NowPlayingView: View {
 
     @State private var isSharing = false
     @State private var choosesNightModes = false
-    /// The heard song's lyrics show full screen (`LyricsButton`).
-    @State private var showsLyrics = false
     /// Counts the presses on the screensaver button: each shows the
     /// resting screen at once.
     @State private var restNow = 0
@@ -214,7 +212,7 @@ struct NowPlayingView: View {
 
             IdleOverlay(
                 delay: ambient.screensaverDelay,
-                isEnabled: !isSharing && !choosesNightModes && !showsLyrics,
+                isEnabled: !isSharing && !choosesNightModes,
                 startsShowing: opensResting,
                 showRequest: restNow,
                 onWake: focusAfterRest
@@ -928,8 +926,7 @@ struct NowPlayingView: View {
             controlSlot(width: Self.smallSide) {
                 LyricsButton(
                     station: station,
-                    heardClock: heardClock,
-                    isPresented: $showsLyrics,
+                    settings: ambient,
                     size: Self.smallSide,
                     onFocusChange: controlFocusChanged
                 )

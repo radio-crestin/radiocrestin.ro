@@ -19,9 +19,6 @@ struct FireplaceSoundInputs: Equatable {
     /// The radio is heard now: it plays and its audio moves (not
     /// connecting, paused or stalled while it buffers).
     var radioIsHeard = false
-    /// The radio's own volume (its loudness gain), which the crackle's
-    /// share is of.
-    var radioVolume: Float = 1
     /// The app is in front: out of it, the radio goes on alone.
     var isAppActive = true
     /// The fire's sound is on this Apple TV (downloaded).
@@ -30,7 +27,9 @@ struct FireplaceSoundInputs: Equatable {
     /// The crackle's volume now; 0 keeps it silent and paused.
     var volume: Float {
         guard fireBurns, isAppActive, radioIsHeard, hasSound else { return 0 }
-        return level.share * radioVolume
+        // Not scaled by the station's loudness gain: the gain brings a
+        // loud stream down to the level the crackle is a share of.
+        return level.share
     }
 }
 

@@ -72,25 +72,30 @@ final class FireplaceSettingsTests: XCTestCase {
         }
     }
 
-    func test_quiet_is_about_a_tenth_of_the_radio_and_each_level_louder() {
+    func test_quiet_is_heard_under_the_radio_and_each_level_louder() {
         XCTAssertEqual(FireplaceSoundLevel.off.share, 0)
-        XCTAssertGreaterThanOrEqual(FireplaceSoundLevel.quiet.share, 0.10)
-        XCTAssertLessThanOrEqual(FireplaceSoundLevel.quiet.share, 0.15)
+        // About 9 dB under the radio; a tenth (-18 dB) was not heard.
+        XCTAssertGreaterThanOrEqual(FireplaceSoundLevel.quiet.share, 0.3)
+        XCTAssertLessThanOrEqual(FireplaceSoundLevel.quiet.share, 0.4)
         XCTAssertLessThan(FireplaceSoundLevel.quiet.share, FireplaceSoundLevel.medium.share)
         XCTAssertLessThan(FireplaceSoundLevel.medium.share, FireplaceSoundLevel.loud.share)
         XCTAssertLessThan(FireplaceSoundLevel.loud.share, 1)
     }
 
-    func test_the_corner_button_says_what_burns_or_what_a_press_does() {
-        XCTAssertEqual(FireplaceCornerButton<Int>.name(isOn: true), "Șemineu pornit")
-        XCTAssertEqual(FireplaceCornerButton<Int>.name(isOn: false), "Pornește șemineul")
+    /// "make sure the label is like porneste semineul, opreste semineul".
+    func test_the_menu_row_says_what_a_press_does() {
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: false, files: .ready), "Pornește șemineul")
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: true, files: .ready), "Oprește șemineul")
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: true, files: .downloading(0.3)), "Oprește șemineul")
+        XCTAssertEqual(FireplaceMenuRow.title(isOn: true, files: .failed), "Reîncearcă șemineul")
     }
 
-    func test_focus_comes_back_to_play_when_the_fireplace_button_is_gone() {
+    /// The fireplace is a row of Settings' menu: after the screensaver the
+    /// focus goes back to Settings, whose menu opens again.
+    func test_focus_comes_back_to_settings_from_the_fireplace_row() {
         XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false,
-                                            hasLyrics: false, hasFireplace: false), .play)
-        XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false,
-                                            hasLyrics: false, hasFireplace: true), .fireplace)
+                                            hasLyrics: false), .settings)
+        XCTAssertTrue(HomeControl.fireplace.isInMenu)
         XCTAssertTrue(HomeControl.fireplace.isInCorner)
     }
 }
@@ -135,11 +140,6 @@ final class FireplaceMixerTests: XCTestCase {
     func test_plays_quietly_under_the_radio() {
         XCTAssertTrue(output.isPlaying)
         XCTAssertEqual(output.volume, FireplaceSoundLevel.quiet.share)
-    }
-
-    func test_is_a_share_of_the_radios_own_volume() {
-        mixer.update { $0.radioVolume = 0.5 }
-        XCTAssertEqual(output.volume, FireplaceSoundLevel.quiet.share * 0.5, accuracy: 0.0001)
     }
 
     func test_follows_the_radio_through_a_pause_and_a_resume() {

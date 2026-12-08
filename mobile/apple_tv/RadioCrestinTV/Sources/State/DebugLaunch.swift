@@ -1,17 +1,27 @@
 #if DEBUG
 import Foundation
 
-/// A debug build launched with `-openStation <slug>` plays that station
-/// and rests on its playing screen, as a Top Shelf link does: for
-/// simulator screenshots of the playing screen. `simctl openurl` does the
-/// same, but tvOS asks first ("Open in …?"), and only a remote answers.
+/// Launch arguments of a debug build, for simulator screenshots:
+/// `-openStation <slug>` plays that station and rests on its playing
+/// screen, as a Top Shelf link does (`simctl openurl` does the same, but
+/// tvOS asks first, "Open in …?", and only a remote answers);
+/// `-songTitle <text>` and `-songArtist <text>` name the song shown, to try
+/// a long one.
 enum DebugLaunch {
     static var stationLink: URL? {
+        value(of: "-openStation").flatMap { URL(string: "radiocrestin://\($0)") }
+    }
+
+    static var songTitle: String? { value(of: "-songTitle") }
+
+    static var songArtist: String? { value(of: "-songArtist") }
+
+    private static func value(of name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-openStation"),
+        guard let index = arguments.firstIndex(of: name),
               arguments.indices.contains(index + 1)
         else { return nil }
-        return URL(string: "radiocrestin://\(arguments[index + 1])")
+        return arguments[index + 1]
     }
 }
 #endif

@@ -158,8 +158,14 @@ final class BackgroundVideoStore: ObservableObject {
     // MARK: - Files
 
     private func bringFiles() async {
+        // Lit without a fireplace in the list: the list asked for again
+        // (an empty one may have been a moment's, as between a deploy's
+        // migration and its seed); still none, a failed download, tried
+        // again later, never a fire said to burn that does not show.
+        if fireplace == nil { await refresh() }
         guard let fireplace else {
-            files = .idle
+            files = .failed
+            scheduleRetry()
             return
         }
         // The progress shows only while no fire is here to show.

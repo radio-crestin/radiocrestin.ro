@@ -390,7 +390,8 @@ class HomeWidgetPayload {
   /// The station playing, or else the last one listened to.
   final HomeWidgetStation? station;
 
-  /// The song heard, while playing.
+  /// The song heard, while playing: the station's name without one
+  /// ([songOf]).
   final ({String title, String? artist})? song;
   final HomeWidgetImage? cover;
 
@@ -422,12 +423,14 @@ class HomeWidgetPayload {
         'favoriteCount': favoriteCount,
       };
 
-  /// The song [station] plays, or null when it names none.
-  static ({String title, String? artist})? songOf(Station station) {
-    final title = station.songTitle.trim();
-    if (title.isEmpty) return null;
-    final artist = station.songArtist.trim();
-    return (title: title, artist: artist.isEmpty ? null : artist);
+  /// The song [station] plays or, when it names none, its own name with no
+  /// artist, as the app shows it.
+  static ({String title, String? artist}) songOf(Station station) {
+    final artist = station.namesSong ? station.songArtist.trim() : '';
+    return (
+      title: station.songTitleOrStationName.trim(),
+      artist: artist.isEmpty ? null : artist,
+    );
   }
 
   /// The stations the favorites widget shows: the favorites in the

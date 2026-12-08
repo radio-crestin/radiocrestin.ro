@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dpad/dpad.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -12,6 +11,7 @@ import '../../utils.dart';
 import '../tv_platform.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_auto_advance.dart';
+import 'tv_focusable.dart';
 
 /// media_kit video output for the TV / desktop shells, with a dark buffering
 /// overlay. Overlay chrome (title, LIVE pill, counter, controls) is composed by
@@ -183,10 +183,19 @@ class TvYoutubeUpNextCard extends StatelessWidget {
     required this.item,
     required this.countdown,
     required this.onSkip,
+    this.skipFocusNode,
+    this.onSkipArrow,
     this.delay = kTvYoutubeAutoAdvanceDelay,
   });
 
   final PlaylistItem item;
+
+  /// The TV's "Sari peste": its page gives it the focus when the card
+  /// takes the place of the station's buttons.
+  final FocusNode? skipFocusNode;
+
+  /// Where the arrows go from "Sari peste" (its page's routes).
+  final KeyEventResult Function(TraversalDirection to)? onSkipArrow;
 
   /// The shell's countdown ([TvYoutubeAutoAdvance.countdown]).
   final ValueListenable<TvYoutubeCountdown?> countdown;
@@ -312,7 +321,11 @@ class TvYoutubeUpNextCard extends StatelessWidget {
                   ],
                 )
               else
-                _TvSkipButton(onSkip: onSkip),
+                _TvSkipButton(
+                  focusNode: skipFocusNode,
+                  onArrow: onSkipArrow,
+                  onSkip: onSkip,
+                ),
             ],
           ),
         ),
@@ -456,20 +469,37 @@ class _DesktopActionState extends State<_DesktopAction> {
 }
 
 class _TvSkipButton extends StatelessWidget {
-  const _TvSkipButton({required this.onSkip});
+  const _TvSkipButton({
+    required this.focusNode,
+    required this.onArrow,
+    required this.onSkip,
+  });
 
+  final FocusNode? focusNode;
+  final KeyEventResult Function(TraversalDirection to)? onArrow;
   final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
-    return DpadFocusable(
+    return TvFocusable(
+      focusNode: focusNode,
       autofocus: true,
       onSelect: onSkip,
-      builder: FocusEffects.scaleWithBorder(
-        scale: 1.06,
-        borderColor: TvColors.primary,
-        borderWidth: 3,
-        borderRadius: BorderRadius.circular(12),
+      onArrow: onArrow,
+      semanticLabel: 'Sari peste',
+      builder: (context, focused, child) => AnimatedScale(
+        scale: focused ? 1.06 : 1,
+        duration: TvLook.focusChange,
+        child: Container(
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(
+              color: focused ? TvColors.primary : const Color(0x00000000),
+              width: 3,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: child,
+        ),
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

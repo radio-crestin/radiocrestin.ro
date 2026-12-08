@@ -21,13 +21,14 @@ SharedPreferences get _prefs => GetIt.instance<SharedPreferences>();
 
 /// How loud the fireplace's crackle plays under the radio: a share of the
 /// radio's level. The crackle is mastered as loud as the stations (-16
-/// LUFS), so "Încet" is about a tenth of what the radio sounds. Apple TV's
-/// `FireplaceSoundLevel`.
+/// LUFS), so "Încet" plays about 9 dB under the radio: heard across a
+/// room, the radio still in front. At a tenth (-18 dB) the user did not
+/// hear it at all. Apple TV's `FireplaceSoundLevel`.
 enum TvFireplaceSoundLevel {
   off('Oprit', 'Doar imaginea focului, fără sunet.', 0),
-  quiet('Încet', 'Un trosnet abia auzit sub radio.', 0.12),
-  medium('Mediu', 'Focul se aude clar, radioul rămâne în față.', 0.25),
-  loud('Tare', 'Focul se aude aproape cât radioul.', 0.45);
+  quiet('Încet', 'Trosnetul focului, încet, sub radio.', 0.35),
+  medium('Mediu', 'Focul se aude clar, radioul rămâne în față.', 0.55),
+  loud('Tare', 'Focul se aude aproape cât radioul.', 0.8);
 
   const TvFireplaceSoundLevel(this.label, this.explanation, this.share);
 

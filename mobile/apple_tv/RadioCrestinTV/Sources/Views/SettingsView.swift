@@ -306,7 +306,7 @@ struct SettingsView: View {
                 }
             case .fireplace:
                 group("Șemineu", footer: fireplaceFooter) {
-                    valueRow("Buton șemineu", icon: "flame",
+                    valueRow("Șemineu în meniu", icon: "flame",
                              value: fireplace.isAvailable ? "Afișat" : "Ascuns") {
                         openChoice = .fireplace
                     }
@@ -471,15 +471,15 @@ struct SettingsView: View {
 
     private var fireplaceFooter: String {
         guard fireplace.isAvailable else {
-            return "Ascuns, butonul cu flacără nu mai apare în colțul de sus și focul rămâne stins."
+            return "Ascuns, șemineul nu mai apare în meniul de sub Setări și focul rămâne stins."
         }
         switch fireplace.isOn ? fireplaceFiles.files : .idle {
         case .downloading:
             return "Focul se descarcă o singură dată pe Apple TV, apoi pornește de aici, fără internet."
         case .failed:
-            return "Focul nu s-a putut descărca. Încercăm din nou peste câteva minute; butonul cu flacără din colțul de sus încearcă imediat."
+            return "Focul nu s-a putut descărca. Încercăm din nou peste câteva minute; „Reîncearcă șemineul”, în meniul de sub Setări, încearcă imediat."
         case .idle, .ready:
-            return "Butonul cu flacără din colțul de sus aprinde și stinge un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio, doar cât cântă radioul."
+            return "„Pornește șemineul”, în meniul de sub Setări din colțul de sus, aprinde un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio, doar cât cântă radioul; „Oprește șemineul” îl stinge."
         }
     }
 
@@ -584,8 +584,8 @@ struct SettingsView: View {
             )
         case .fireplace:
             ChoiceSheet(
-                title: "Buton șemineu",
-                explanation: "Butonul cu flacără din colțul de sus al listei și al paginii postului aprinde un foc de șemineu în spatele lor, în locul imaginilor de fundal, și îl stinge.",
+                title: "Șemineu în meniu",
+                explanation: "„Pornește șemineul”, în meniul care se deschide sub Setări în colțul de sus al listei și al paginii postului, aprinde un foc de șemineu în spatele lor, în locul imaginilor de fundal; „Oprește șemineul” îl stinge.",
                 choices: [
                     .init(value: true, label: "Afișat"),
                     .init(value: false, label: "Ascuns"),

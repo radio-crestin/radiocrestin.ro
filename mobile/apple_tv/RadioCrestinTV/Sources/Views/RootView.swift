@@ -43,7 +43,6 @@ struct RootView: View {
     @State private var restSoon = 0
     /// Changed when a card tunes a station in: the player takes the focus.
     @State private var playFocus: UUID?
-    @State private var isLyricsShown = false
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -86,7 +85,7 @@ struct RootView: View {
                 player: playback.player,
                 nightModes: nightModes,
                 // Now Playing has its own idle mode; Settings none.
-                isEnabled: !isNowPlayingPresented && !isSettingsPresented && !isLyricsShown,
+                isEnabled: !isNowPlayingPresented && !isSettingsPresented,
                 showRequest: restNow,
                 restSoonRequest: restSoon,
                 onWake: wakeFromScreensaver
@@ -188,6 +187,7 @@ struct RootView: View {
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
+                ambient: ambient,
                 gallery: gallery,
                 onCommand: handle,
                 onOpenSettings: { isSettingsPresented = true }
@@ -234,8 +234,6 @@ struct RootView: View {
             present(from: nil, station)
         case .restNow:
             restNow += 1
-        case let .lyricsShown(shown):
-            isLyricsShown = shown
         }
     }
 

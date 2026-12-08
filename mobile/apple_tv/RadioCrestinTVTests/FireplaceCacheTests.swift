@@ -299,6 +299,20 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         XCTAssertNotNil(store.soundFile)
     }
 
+    func test_lit_with_an_empty_list_it_fails_and_asks_for_the_list_again() async throws {
+        let videos = list
+        list = []
+        let store = launch(retryDelays: [.milliseconds(100)])
+        await store.refresh()
+
+        await store.prepareFiles()
+        XCTAssertEqual(store.files, .failed, "not \"on\" with no fire to show")
+
+        list = videos
+        try await waitUntil { store.files == .ready }
+        XCTAssertEqual(store.shown?.slug, "fireplace-hearth", "the list asked for again brought it")
+    }
+
     func test_turned_off_after_a_failure_it_tries_no_more() async throws {
         server.isDown = true
         let store = launch(retryDelays: [.milliseconds(100)])
@@ -367,16 +381,15 @@ final class BackgroundVideoDownloadTests: XCTestCase {
     }
 }
 
-/// The names under the corner button and in Settings while the files
+/// What the menu's fireplace row and Settings say while the files
 /// download or after they failed.
 @MainActor
 final class FireplaceDownloadNamesTests: XCTestCase {
-    func test_the_corner_button_says_how_far_the_download_is_or_that_it_failed() {
-        typealias Button = FireplaceCornerButton<Int>
-        XCTAssertEqual(Button.name(isOn: true, files: .downloading(0.42)), "Se descarcă șemineul · 42%")
-        XCTAssertEqual(Button.name(isOn: true, files: .failed), "Nu s-a descărcat · Reîncearcă")
-        XCTAssertEqual(Button.name(isOn: true, files: .ready), "Șemineu pornit")
-        XCTAssertEqual(Button.name(isOn: false, files: .failed), "Pornește șemineul")
+    func test_the_menu_row_says_how_far_the_download_is_or_that_it_failed() {
+        XCTAssertEqual(FireplaceMenuRow.detail(isOn: true, files: .downloading(0.42)), "Se descarcă · 42%")
+        XCTAssertEqual(FireplaceMenuRow.detail(isOn: true, files: .failed), "Nu s-a descărcat")
+        XCTAssertNil(FireplaceMenuRow.detail(isOn: true, files: .ready))
+        XCTAssertNil(FireplaceMenuRow.detail(isOn: false, files: .failed))
     }
 
     func test_settings_says_the_same() {
