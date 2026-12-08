@@ -14,7 +14,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import (
-    Artists, ContentCategory, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs, Stations,
+    Artists, ContentCategory, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs,
+    SongVariant, Stations,
     StationsNowPlaying, StationsNowPlayingHistory, YoutubeChannel,
 )
 from ..services import (
@@ -384,23 +385,33 @@ class LyricsWorkerApiTests(TestCase):
         response = self.post('api_v1_lyrics_worker_recorded', {'worker': 'gpu-1', 'video_id': 'v1'}, self.song.id)
         self.assertEqual(response.status_code, 409)
 
-    def test_a_finished_song_takes_the_real_name_the_model_gave_it_when_it_only_cleans_up(self):
-        self.song.name = 'Har minunat (Official Video)'
-        self.song.save()
+    def finish(self, details, upload_title='Elim - Har'):
         self.claim()
         self.post('api_v1_lyrics_worker_result', {
-            'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1', 'title': 'Corul Elim - Har minunat'},
-            'details': {'kind': 'song', 'title': 'Har minunat', 'artist': 'Corul Elim'}}, self.song.id)
-        song = Songs.objects.select_related('artist').get(pk=self.song.pk)
-        self.assertEqual((song.name, song.artist.name), ('Har minunat', 'Corul Elim'))
-        self.assertEqual(song_variants.find_or_create('Har minunat (Official Video)', 'Elim'), song)
+            'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1', 'title': upload_title},
+            'details': {'kind': 'song', **details}}, self.song.id)
+        SongRecording.objects.filter(song=self.song).update(status=RecordingStatus.PENDING)
+        return Songs.objects.select_related('artist').get(pk=self.song.pk)
 
-    def test_a_name_the_station_and_the_upload_do_not_hold_is_not_taken(self):
-        self.claim()
-        self.post('api_v1_lyrics_worker_result', {
-            'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1', 'title': 'Elim - Har'},
-            'details': {'kind': 'song', 'title': 'Aș dori să știe toți', 'artist': 'Elim'}}, self.song.id)
-        self.assertEqual(Songs.objects.get(pk=self.song.pk).name, 'Har')
+    def test_a_finished_song_takes_the_real_name_the_model_gave_it_when_it_only_cleans_up(self):
+        self.song.name = 'har minunat (Official Video)'
+        self.song.save()
+        song = self.finish({'title': 'Har minunat', 'artist': 'Elim'})
+        self.assertEqual((song.name, song.artist.name), ('Har minunat', 'Elim'))
+        self.assertEqual(song_variants.find_or_create('har minunat (Official Video)', 'Elim'), song)
+
+    def test_words_the_station_did_not_send_are_not_taken_even_from_the_upload(self):
+        # An upload's title and channel are anyone's to write: they could rename a song into another.
+        song = self.finish({'title': 'Aș dori să știe toți', 'artist': 'Elim'}, upload_title='Elim - Aș dori să știe toți')
+        self.assertEqual(song.name, 'Har')
+        song = self.finish({'title': 'Har', 'artist': 'Corul Elim'}, upload_title='Corul Elim - Har')
+        self.assertEqual(song.artist.name, 'Elim')
+
+    def test_a_song_an_editor_renamed_keeps_its_name(self):
+        SongVariant.objects.create(key='elim|har x', song=self.song, source='editor')
+        self.song.name = 'har'
+        self.song.save()
+        self.assertEqual(self.finish({'title': 'Har', 'artist': 'Elim'}).name, 'har')
 
     def test_two_songs_finished_with_the_same_upload_become_one(self):
         other = Songs.objects.create(name='Har (Live)', artist=Artists.objects.get(name='Elim'))

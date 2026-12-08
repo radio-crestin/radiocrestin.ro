@@ -35,6 +35,10 @@ class SongVariant(models.Model):
     source = models.CharField(_("Found by"), max_length=16, choices=SongVariantSource.choices,
                               default=SongVariantSource.SCRAPER)
     created_at = models.DateTimeField(_("First seen"), auto_now_add=True)
+    merged_song_id = models.PositiveIntegerField(
+        _("Merged from song"), null=True, blank=True, editable=False,
+        help_text=_("The id of the duplicate song this spelling was, before it was merged into this one."),
+    )
 
     class Meta:
         verbose_name = _("Song variant")

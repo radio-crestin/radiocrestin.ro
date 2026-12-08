@@ -92,9 +92,10 @@ class MergeTests(TestCase):
         SongRecording.objects.create(song=self.duplicate, status=RecordingStatus.DONE, youtube_video_id='v1')
         self.duplicate.categories.set([ContentCategory.objects.get(slug='praise')])
 
+        duplicate_id = self.duplicate.pk
         song_variants.merge(self.duplicate, self.kept)
 
-        self.assertFalse(Songs.objects.filter(pk=self.duplicate.pk).exists())
+        self.assertFalse(Songs.objects.filter(pk=duplicate_id).exists())
         self.assertEqual(StationsNowPlayingHistory.objects.get().song_id, self.kept.pk)
         self.assertEqual(Reviews.objects.get().song_id, self.kept.pk)
         self.assertEqual(SongRecording.objects.get().song_id, self.kept.pk)
@@ -103,6 +104,7 @@ class MergeTests(TestCase):
                          ('Har, har', 'lrclib', 'https://c/x.jpg'))
         self.assertEqual(list(self.kept.categories.values_list('slug', flat=True)), ['praise'])
         self.assertEqual(song_variants.find_or_create('Har (Live)', 'Elim'), self.kept)
+        self.assertEqual(SongVariant.objects.get(song=self.kept).merged_song_id, duplicate_id)
 
     def test_the_song_with_the_better_recording_is_kept(self):
         SongRecording.objects.create(song=self.duplicate, status=RecordingStatus.DONE, youtube_video_id='v1')

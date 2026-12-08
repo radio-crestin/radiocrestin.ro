@@ -17,6 +17,7 @@
 The lyrics worker finds the rest before spending on them: a song whose YouTube upload another song
 already has is merged into it (song_recordings.py).
 """
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -31,6 +32,8 @@ from ..models import (
     StationsNowPlaying, StationsNowPlayingHistory,
 )
 from . import on_demand, song_lyrics_versions, song_names
+
+logger = logging.getLogger(__name__)
 
 MAX_KEY = 500
 # Words that do not tell one recording of a song from another.
@@ -323,8 +326,12 @@ def merge(duplicate: Songs, into: Songs) -> Songs:
     if duplicate.pk == into.pk:
         return into
     list(Songs.objects.select_for_update().filter(pk__in=[duplicate.pk, into.pk]).order_by('pk'))
+    logger.info('Song %s %r merged into song %s %r', duplicate.pk, str(duplicate), into.pk, str(into))
     SongVariant.objects.filter(song=duplicate).update(song=into)
     remember(into, duplicate.name, _artist_name(duplicate), Sent(source=SongVariantSource.EXISTING))
+    # Which song each spelling was: what a merge did can be read back, and undone by hand.
+    SongVariant.objects.filter(key=key_of(duplicate.name, _artist_name(duplicate)), song=into,
+                               merged_song_id__isnull=True).update(merged_song_id=duplicate.pk)
     StationsNowPlayingHistory.objects.filter(song=duplicate).update(song=into)
     StationsNowPlaying.objects.filter(song=duplicate).update(song=into)
     _move_reviews(duplicate, into)

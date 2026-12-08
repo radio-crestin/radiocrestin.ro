@@ -21,7 +21,7 @@ class SongVariantAdmin(SuperAppModelAdmin):
     list_per_page = 50
     show_full_result_count = False
     fields = ['song_link', 'station', 'source', 'created_at', 'raw_title', 'raw_name', 'raw_artist', 'name',
-              'artist_name', 'key']
+              'artist_name', 'key', 'merged_song_id']
     readonly_fields = fields
 
     @admin.display(description=_("Sent"))

@@ -14,9 +14,9 @@
   is (`recorded_by`) comes back as `duplicate` and is merged into it before anything is downloaded; two
   songs a worker processed at once with the same upload are merged when the second finishes; and the
   song takes the real title and artist the worker's model gave it (`details`), merged with a song
-  already called so (services/song_variants.py). Only a cleanup is taken: every word of the new title
-  must be in the station's title and artist or the upload's title, every word of the artist there or in
-  its channel's name.
+  already called so (services/song_variants.py). Only a cleanup of what the station sent is taken: every
+  word of the new title and artist must be in the station's own title and artist (an upload's title and
+  channel are anyone's to write), and a song an editor renamed keeps its name.
 
 The worker's API (views/lyrics_worker_api.py) and its code (backend/lyrics_worker/) say how they
 are called.
@@ -253,7 +253,7 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     recording.save()
     on_demand.upsert(Songs.objects.filter(pk=song.pk))
     if status == RecordingStatus.DONE:
-        return _deduplicated(recording, _details(result.get('details')), youtube)
+        return _deduplicated(recording, _details(result.get('details')))
     return recording
 
 
@@ -278,23 +278,22 @@ def _words(*texts) -> set[str]:
     return set(song_variants._words(' '.join(text or '' for text in texts)))
 
 
-def _supported(details: dict, song: Songs, youtube: dict) -> bool:
-    """Whether the model's title and artist only clean up what the station and the upload say."""
-    station = (song.name, song.artist.name if song.artist else '')
-    channel = (youtube.get('channel') or {}).get('title', '') if isinstance(youtube.get('channel'), dict) else ''
-    return (bool(_words(details['title'])) and _words(details['title']) <= _words(*station, youtube.get('title'))
-            and _words(details['artist']) <= _words(*station, youtube.get('title'), channel))
+def _renamable(song: Songs, title: str, artist: str) -> bool:
+    """Whether the model's title and artist only clean up what the station sent (its spellings, order,
+    diacritics; words dropped, none added), on a song no editor renamed."""
+    station = _words(song.name, song.artist.name if song.artist else '')
+    return (bool(_words(title)) and _words(title) <= station and _words(artist) <= station
+            and not song.variants.filter(source=SongVariantSource.EDITOR).exists())
 
 
-def _deduplicated(recording: SongRecording, details: dict, youtube: dict) -> SongRecording:
+def _deduplicated(recording: SongRecording, details: dict) -> SongRecording:
     """A song another song's recording already is merges with it; then the song takes its real name."""
     song = recording.song
     if other := recorded_by(recording.youtube_video_id, song.pk):
         kept, merged = song_variants.keeper(song, Songs.objects.get(pk=other))
         song = song_variants.merge(merged, kept)
     title, artist = str(details.get('title') or '').strip(), str(details.get('artist') or '').strip()
-    if (title and details.get('kind') in RENAMED_KINDS
-            and _supported({'title': title, 'artist': artist}, song, youtube)):
+    if title and details.get('kind') in RENAMED_KINDS and _renamable(song, title, artist):
         song = song_variants.rename(song, title, artist or None,
                                     song_variants.Sent(source=SongVariantSource.WORKER))
     return SongRecording.objects.get(song=song)
