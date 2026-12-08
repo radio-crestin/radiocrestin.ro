@@ -91,10 +91,9 @@ class TvMainScreenState extends State<TvMainScreen>
   final _rowsFocus = TvHomeFocus();
   final _list = ScrollController();
 
-  /// What plays, over the rows, and the sleep timer and Settings, top
-  /// right.
+  /// What plays, over the rows, and Settings, top right (the sleep timer
+  /// is on the station page only).
   final _nowPlayingItem = FocusNode(debugLabel: 'list-now-playing');
-  final _sleepButton = FocusNode(debugLabel: 'list-sleep');
   final _settingsButton = FocusNode(debugLabel: 'list-settings');
 
   /// How far the station page shows over the list, 0 to 1 (Apple TV's
@@ -159,7 +158,7 @@ class TvMainScreenState extends State<TvMainScreen>
         if (node.hasFocus) _playerFocus.lastControl = i;
       });
     }
-    for (final node in [_nowPlayingItem, _sleepButton, _settingsButton]) {
+    for (final node in [_nowPlayingItem, _settingsButton]) {
       node.addListener(() {
         if (!node.hasFocus) return;
         setState(() => _pastFirstRow = false);
@@ -249,7 +248,6 @@ class TvMainScreenState extends State<TvMainScreen>
     _rowsFocus.dispose();
     _list.dispose();
     _nowPlayingItem.dispose();
-    _sleepButton.dispose();
     _settingsButton.dispose();
     _pageShown.dispose();
     _restNow.dispose();
@@ -680,19 +678,9 @@ class TvMainScreenState extends State<TvMainScreen>
     return KeyEventResult.handled;
   }
 
-  /// The corner's buttons: Left and Right between them, Down to what
-  /// plays, else the first row.
-  KeyEventResult _cornerArrow(FocusNode node, TraversalDirection to) {
-    switch (to) {
-      case TraversalDirection.left when node == _settingsButton:
-        _sleepButton.requestFocus();
-      case TraversalDirection.right when node == _sleepButton:
-        _settingsButton.requestFocus();
-      case TraversalDirection.down:
-        _focusUnderCorner();
-      default:
-        break;
-    }
+  /// Settings: Down to what plays, else the first row.
+  KeyEventResult _settingsArrow(TraversalDirection to) {
+    if (to == TraversalDirection.down) _focusUnderCorner();
     return KeyEventResult.handled;
   }
 
@@ -954,13 +942,9 @@ class TvMainScreenState extends State<TvMainScreen>
         _TopFade(isShown: _pastFirstRow),
         _ListHeader(
           isShown: !_pastFirstRow,
-          sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
-          sleepName: _sleepTitle(TvNightModes.instance),
-          sleep: _sleepButton,
           settings: _settingsButton,
-          onSleep: _openSleepMenu,
           onSettings: widget.onOpenSettings,
-          onArrow: _cornerArrow,
+          onArrow: _settingsArrow,
         ),
       ],
     );
@@ -974,9 +958,8 @@ class TvMainScreenState extends State<TvMainScreen>
       child: Align(
         alignment: Alignment.topLeft,
         child: Padding(
-          // The picture in line with the cards, the platter around it.
-          padding: const EdgeInsets.only(
-              left: TvLook.margin - TvNowPlayingItem.inset),
+          // Its edge on the cards' left edge.
+          padding: const EdgeInsets.only(left: TvLook.margin),
           child: TvNowPlayingItem(
             model: _player,
             focusNode: _nowPlayingItem,
@@ -1072,31 +1055,24 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 }
 
-/// The sleep timer and Settings, in the top right corner on the brand's
-/// line, as Apple TV's `HomeListHeader`. Up from what plays (or the first
-/// row, with nothing playing) reaches Settings; once a row under the first
-/// holds the focus they fade out with the brand, out of the focus's reach.
-/// Small areas, faded on their own.
+/// Settings, in the top right corner on the brand's line, as Apple TV's
+/// `HomeListHeader` (the user: "on homepage, don't display the sleep
+/// button.. only in the station"). Up from what plays (or the first row,
+/// with nothing playing) reaches it; once a row under the first holds the
+/// focus it fades out with the brand, out of the focus's reach. Small
+/// areas, faded on their own.
 class _ListHeader extends StatelessWidget {
   const _ListHeader({
     required this.isShown,
-    required this.sleepTimerRuns,
-    required this.sleepName,
-    required this.sleep,
     required this.settings,
-    required this.onSleep,
     required this.onSettings,
     required this.onArrow,
   });
 
   final bool isShown;
-  final bool sleepTimerRuns;
-  final String sleepName;
-  final FocusNode sleep;
   final FocusNode settings;
-  final VoidCallback onSleep;
   final VoidCallback onSettings;
-  final KeyEventResult Function(FocusNode node, TraversalDirection to) onArrow;
+  final KeyEventResult Function(TraversalDirection to) onArrow;
 
   static const _change = Duration(milliseconds: 200);
 
@@ -1121,29 +1097,12 @@ class _ListHeader extends StatelessWidget {
             child: AnimatedOpacity(
               opacity: isShown ? 1 : 0,
               duration: _change,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: TvLook.buttonGap,
-                children: [
-                  // Pink while it runs.
-                  TvCornerButton(
-                    focusNode: sleep,
-                    icon: sleepTimerRuns
-                        ? Icons.bedtime_rounded
-                        : Icons.bedtime_outlined,
-                    name: sleepName,
-                    tint: sleepTimerRuns ? TvColors.primary : null,
-                    onPressed: onSleep,
-                    onArrow: (to) => onArrow(sleep, to),
-                  ),
-                  TvCornerButton(
-                    focusNode: settings,
-                    icon: Icons.settings_outlined,
-                    name: 'Setări',
-                    onPressed: onSettings,
-                    onArrow: (to) => onArrow(settings, to),
-                  ),
-                ],
+              child: TvCornerButton(
+                focusNode: settings,
+                icon: Icons.settings_outlined,
+                name: 'Setări',
+                onPressed: onSettings,
+                onArrow: onArrow,
               ),
             ),
           ),

@@ -285,11 +285,10 @@ void main() {
           reason: 'Down from Settings comes back to what plays');
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
-      expect(focusedButton(app), 'Somn',
-          reason: 'Left from Settings reaches the sleep timer');
+      expect(focusedButton(app), 'Setări',
+          reason: 'the list\'s corner has Settings alone: the sleep timer '
+              'is on the station page only');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
-      expect(onNowPlaying(app, Stations.alpha), isTrue,
-          reason: 'Down from "Somn" comes back to what plays');
 
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => focusedButton(app) == 'Pauză',
