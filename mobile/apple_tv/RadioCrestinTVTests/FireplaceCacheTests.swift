@@ -314,6 +314,14 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         XCTAssertEqual(server.requests.count, asked)
     }
 
+    func test_the_button_shows_by_default_and_goes_when_hidden_in_settings() {
+        let settings = FireplaceSettings(defaults: defaults)
+        let fireplace = Fireplace(settings: settings, videos: launch())
+        XCTAssertTrue(fireplace.showsButton, "a fresh install shows it")
+        settings.setAvailable(false)
+        XCTAssertFalse(fireplace.showsButton)
+    }
+
     func test_nothing_downloads_until_the_button_lights_the_fire() async throws {
         let settings = FireplaceSettings(defaults: defaults)
         let store = launch()

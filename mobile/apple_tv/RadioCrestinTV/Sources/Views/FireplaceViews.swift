@@ -78,9 +78,10 @@ struct FireplaceCornerButton<Control: Hashable>: View {
     var onMove: ((MoveCommandDirection) -> Void)? = nil
 
     @ObservedObject private var videos = Fireplace.shared.videos
+    @ObservedObject private var fireplace = Fireplace.shared
 
     var body: some View {
-        if settings.isAvailable {
+        if fireplace.showsButton {
             let isOn = settings.isOn
             let files = videos.files
             let name = Self.name(isOn: isOn, files: files)

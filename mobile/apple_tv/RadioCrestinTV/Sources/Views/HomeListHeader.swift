@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The list's buttons, in the top right corner on the brand's line: the
-/// fireplace's, once Settings' "Șemineu" is on, and Settings. The sleep
-/// timer is the station page's (the user: "on homepage, don't display the
-/// sleep button.. only in the station").
+/// fireplace's (unless hidden in Settings or the station is a video), and
+/// Settings. The sleep timer is the station page's (the user: "on
+/// homepage, don't display the sleep button.. only in the station").
 ///
 /// Drawn over the page, not in it: the top of the page lies over the
 /// scroller's upper edge, where tvOS gives focus to nothing (see
@@ -26,6 +26,7 @@ struct HomeListHeader: View {
     private enum Item: Hashable { case fireplace, settings }
     @FocusState private var focused: Item?
     @ObservedObject private var fireplace = Fireplace.shared.settings
+    @ObservedObject private var fire = Fireplace.shared
 
     var body: some View {
         let takesFocus = isActive && !top.isPastFirstRow
@@ -58,7 +59,7 @@ struct HomeListHeader: View {
         .opacity(top.isPastFirstRow ? 0 : 1)
         .animation(HomeTop.change, value: top.isPastFirstRow)
         .accessibilityHidden(!takesFocus)
-        .animation(.easeInOut(duration: 0.25), value: fireplace.isAvailable)
+        .animation(.easeInOut(duration: 0.25), value: fire.showsButton)
         .onChange(of: focusRequest) { _, _ in
             guard takesFocus else { return }
             focused = .settings

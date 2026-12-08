@@ -24,12 +24,17 @@ final class Fireplace: ObservableObject {
     @Published private(set) var videoPlayer: AVQueuePlayer?
     /// The fire shows now: lit, its video here, the station not a video.
     @Published private(set) var isShowing = false
+    /// Its button stands in the corners: shown in Settings, and the
+    /// station not a video, which keeps its own picture (the fire could
+    /// not show).
+    @Published private(set) var showsButton = false
 
     private let sound = LoopingSoundOutput()
     private let mixer: FireplaceMixer
     private var videoLooper: AVPlayerLooper?
     private var videoFile: URL?
 
+    private var buttonInSettings = false
     private var burnsInSettings = false
     private var radioIsVideo = false
     private var radioPlays = false
@@ -105,6 +110,9 @@ final class Fireplace: ObservableObject {
             .sink { [weak self] available, isOn in
                 guard let self else { return }
                 let burned = self.burnsInSettings
+                // The values sent, not the settings' own: `@Published`
+                // sends before it stores.
+                self.buttonInSettings = available
                 self.burnsInSettings = available && isOn
                 self.update()
                 // Lit (or lit at launch): its files, downloaded first.
@@ -174,6 +182,8 @@ final class Fireplace: ObservableObject {
     }
 
     private func update() {
+        let shows = buttonInSettings && !radioIsVideo
+        if shows != showsButton { showsButton = shows }
         let burns = burnsInSettings && !radioIsVideo
         let showing = burns && videoPlayer != nil
         if showing != isShowing { isShowing = showing }

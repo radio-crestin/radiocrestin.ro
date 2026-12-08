@@ -29,8 +29,10 @@ struct HomeChrome: View {
     @ObservedObject var songRatings: SongRatings
     /// The night modes, in the Settings button's menu.
     @ObservedObject var nightModes: NightModes
-    /// The fireplace's corner button shows once Settings turned it on.
+    /// The fireplace: its corner button shows unless Settings hide it or
+    /// the station is a video (`Fireplace.showsButton`).
     @ObservedObject private var fireplace = Fireplace.shared.settings
+    @ObservedObject private var fire = Fireplace.shared
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
@@ -161,7 +163,7 @@ struct HomeChrome: View {
             hasPlaylist: station?.kind == .playlist,
             hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
             hasSubtitles: !player.subtitles.options.isEmpty,
-            hasFireplace: fireplace.isAvailable
+            hasFireplace: fire.showsButton
         )
     }
 
@@ -220,7 +222,7 @@ struct HomeChrome: View {
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         // Across the screen: Up from anywhere under it lands here.
         .focusSection()
-        .animation(.easeInOut(duration: 0.25), value: fireplace.isAvailable)
+        .animation(.easeInOut(duration: 0.25), value: fire.showsButton)
     }
 
     /// The way back to the list, where the brand stands on the list (the
