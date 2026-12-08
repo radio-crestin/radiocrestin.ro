@@ -279,13 +279,29 @@ void main() {
 
       await app.tester.tap(lyricsChip());
       final lines = StationCatalog.lyricLines(station);
-      await app.waitFor(
-        () =>
-            find.byType(SyncedLyricsView).evaluate().isNotEmpty &&
-            app.showsText(lines.first) &&
-            app.showsText(lines[1]),
-        reason: 'the synced lyrics to show',
-      );
+      // The lines on screen, by their index; which ones depends on how far
+      // into the song the listener is.
+      List<int> shownLines() => [
+            for (final (i, line) in lines.indexed)
+              if (app.showsText(line)) i,
+          ];
+      bool showsSynced() =>
+          find.byType(SyncedLyricsView).evaluate().isNotEmpty &&
+          shownLines().length >= 2;
+      final until = DateTime.now().add(const Duration(seconds: 20));
+      while (!showsSynced() && DateTime.now().isBefore(until)) {
+        await app.pumpFor(const Duration(milliseconds: 200));
+      }
+      final spinner = find.descendant(
+          of: find.byType(LyricsSheet),
+          matching: find.byType(CircularProgressIndicator));
+      expect(showsSynced(), isTrue,
+          reason: 'the synced lyrics to show; plain: '
+              '${find.byType(PlainLyricsView).evaluate().isNotEmpty}, '
+              'loading: ${spinner.evaluate().isNotEmpty}, '
+              'failed: ${app.showsText('Nu am putut încărca versurile.')}, '
+              'none: ${app.showsText('Melodia aceasta nu are versuri.')}, '
+              'lines: ${shownLines()}; ${app.describe()}');
       expect(
         find.descendant(
             of: find.byType(LyricsSheet),
@@ -296,12 +312,15 @@ void main() {
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station plays on under its lyrics');
 
-      // A drag reads further down; the lines stay put while it lasts.
+      // A drag reads further down; the song doesn't scroll the lines back
+      // while the listener reads.
+      final before = shownLines();
       await app.tester.drag(
           find.byType(SyncedLyricsView), const Offset(0, -300));
       await app.pumpFor(const Duration(seconds: 1));
-      expect(app.showsText(lines.first), isFalse,
-          reason: 'the drag scrolled the first line away');
+      final after = shownLines();
+      expect(after.first, greaterThan(before.first),
+          reason: 'the drag scrolled further down: $before, then $after');
 
       await app.tapTooltip('Închide');
       await app.waitFor(() => find.byType(LyricsSheet).evaluate().isEmpty,
