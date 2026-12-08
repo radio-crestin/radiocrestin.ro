@@ -106,9 +106,10 @@ class CopyThumbnailTaskTests(OurBucket, TestCase):
             station=make_station('aripi'), timestamp=timezone.now(), thumbnail_url=COVER, raw_data={})
 
     def _copy(self, url, content):
-        with patch.object(copy_task, '_download', return_value=content) as download:
+        download = content if isinstance(content, copy_task.Download) else copy_task.Download(content=content)
+        with patch.object(copy_task, '_download', return_value=download) as downloading:
             copy_task.copy_thumbnail(url)
-        return download
+        return downloading
 
     def test_every_song_showing_the_url_shows_our_copy(self):
         original = picture()
@@ -195,7 +196,10 @@ class PlaylistItemThumbnailTests(OurBucket, TestCase):
 
 
 class CopyThumbnailsCommandTests(OurBucket, TestCase):
-    def _run(self, download):
+    def _run(self, files):
+        def download(url):
+            return copy_task.Download(content=files(url))
+
         out = io.StringIO()
         with patch.object(copy_task, '_download', side_effect=download):
             with patch('superapp.apps.radio_crestin.management.commands.copy_thumbnails._download',
@@ -227,3 +231,105 @@ class CopyThumbnailsCommandTests(OurBucket, TestCase):
         self.assertEqual(station.thumbnail_url, f'{BUCKET_URL}stations/unison.png')
         with self.bucket.open('stations/unison.png') as stored:
             self.assertEqual(stored.read(), logo)
+
+
+class DeletedAtTheSourceTests(OurBucket, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.song = Songs.objects.create(name='Gone', thumbnail_url=COVER)
+        make_station('pod-station')
+
+    def test_a_deleted_file_is_removed_from_songs_and_never_downloaded_again(self):
+        with patch.object(copy_task, '_download', return_value=copy_task.Download(gone=True)) as download:
+            copy_task.copy_thumbnail(COVER)
+            copy_task.copy_thumbnail(COVER)
+        download.assert_called_once()
+        self.song.refresh_from_db()
+        self.assertIsNone(self.song.thumbnail_url)
+        self.assertEqual(SongThumbnailChecks.objects.get(url=COVER).source_bytes, 0)
+        result = report('pod-station', 'Gone again', thumbnail_url=COVER)
+        self.assertIsNone(Songs.objects.get(id=result['song_id']).thumbnail_url)
+
+
+class FakeResponse:
+    def __init__(self, status, body=b'', location=None):
+        self.status_code, self.headers = status, {'location': location} if location else {}
+        self.is_redirect = location is not None
+        self.raw = io.BytesIO(body)
+        self.raw.read = lambda amount=-1, decode_content=False, _read=self.raw.read: _read(amount)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class DownloadTests(SimpleTestCase):
+    ART = 'https://radio.radioelroi.com/api/station/radio_elroi/art/aff6b1cc-17961621'
+
+    def _download(self, *responses):
+        with patch.object(copy_task, '_is_public_http_url', return_value=True), \
+                patch.object(copy_task.requests, 'get', side_effect=list(responses)) as get:
+            return copy_task._download(self.ART), get
+
+    def test_a_redirect_to_a_station_default_art_is_a_placeholder(self):
+        download, get = self._download(FakeResponse(302, location='/static/uploads/radio_elroi/album_art.1.png'))
+        self.assertTrue(download.placeholder)
+        get.assert_called_once()
+
+    def test_a_redirect_to_a_picture_is_followed(self):
+        download, get = self._download(FakeResponse(302, location='https://cdn.test/a.jpg'),
+                                       FakeResponse(200, b'jpeg bytes'))
+        self.assertEqual(download.content, b'jpeg bytes')
+        self.assertEqual(get.call_args.args[0], 'https://cdn.test/a.jpg')
+
+    def test_redirects_stop_after_three(self):
+        download, get = self._download(*[FakeResponse(302, location='https://cdn.test/loop')] * 4)
+        self.assertEqual(download, copy_task.Download())
+        self.assertEqual(get.call_count, 4)
+
+    def test_deleted_files_are_gone_but_a_plain_403_is_not(self):
+        access_denied = b'<?xml version="1.0"?><Error><Code>AccessDenied</Code></Error>'
+        self.assertTrue(self._download(FakeResponse(403, access_denied))[0].gone)
+        self.assertTrue(self._download(FakeResponse(404))[0].gone)
+        self.assertEqual(self._download(FakeResponse(403, b'Forbidden'))[0], copy_task.Download())
+        self.assertEqual(self._download(FakeResponse(503))[0], copy_task.Download())
+
+
+ITUNES_100 = 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/cover.tif/100x100bb.jpg'
+ITUNES_600 = 'https://is1-ssl.mzstatic.com/image/thumb/Music4/v4/cover.tif/600x600bb.jpg'
+
+
+class ItunesCoverTests(OurBucket, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.song = Songs.objects.create(name='Shepherd Boy', thumbnail_url=ITUNES_100)
+
+    def _copy(self, files, again=False):
+        def download(url):
+            return copy_task.Download(content=files.get(url))
+
+        with patch.object(copy_task, '_download', side_effect=download) as downloading:
+            copy_task.copy_thumbnail(ITUNES_100, again=again)
+        return [call.args[0] for call in downloading.call_args_list]
+
+    def test_the_600_px_cover_is_copied_whatever_size_the_url_names(self):
+        self.assertEqual(self._copy({ITUNES_600: picture(size=(600, 600))}), [ITUNES_600])
+        self.assertEqual(SongThumbnailChecks.objects.get(url=ITUNES_100).width, 600)
+
+    def test_the_named_size_when_the_600_px_one_fails(self):
+        self.assertEqual(self._copy({ITUNES_100: picture(size=(100, 100))}), [ITUNES_600, ITUNES_100])
+        self.assertEqual(SongThumbnailChecks.objects.get(url=ITUNES_100).width, 100)
+
+    def test_a_small_copy_is_copied_again_and_songs_follow(self):
+        self._copy({ITUNES_100: picture(size=(100, 100))})
+        small_copy = Songs.objects.get(pk=self.song.pk).thumbnail_url
+        out = io.StringIO()
+        with patch.object(copy_task, '_download',
+                          side_effect=lambda url: copy_task.Download(content=picture(size=(600, 600)))):
+            call_command('copy_thumbnails', workers=1, stdout=out, stderr=io.StringIO())
+        self.assertIn('1 iTunes cover(s) to copy again at 600 px', out.getvalue())
+        self.song.refresh_from_db()
+        self.assertNotEqual(self.song.thumbnail_url, small_copy)
+        self.assertEqual(SongThumbnailChecks.objects.get(url=ITUNES_100).width, 600)

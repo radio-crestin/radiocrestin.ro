@@ -12,8 +12,10 @@ in the bucket and resizes it (utils/cdn_proxy.py).
 """
 import functools
 import io
+import re
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import urlsplit
 
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -33,10 +35,13 @@ KEEP_ORIGINAL_UNLESS = 0.9  # WebP must be under 90% of the original's size to r
 READABLE_FORMATS = {'JPEG', 'MPO', 'PNG', 'WEBP', 'GIF', 'AVIF'}
 KEPT_AS_THEY_ARE = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}  # formats the CDN reads
 EXIF_ORIENTATION = 0x0112
+# iTunes names the size it serves in the URL (.../100x100bb.jpg); covers are asked of it this large.
+ITUNES_SIZE = re.compile(r'/\d+x\d+bb\.(jpe?g|png|webp)$')
+ITUNES_COVER_SIDE = 600
 
 # Checks never to download again: a placeholder, or a file this copying code
-# downloaded (copied, or not a picture). A check made before copies existed has
-# no source_bytes: downloaded again, it gets its copy.
+# downloaded (copied, not a picture, or deleted at its source: 0 bytes). A check
+# made before copies existed has no source_bytes: downloaded again, it gets its copy.
 DOWNLOADED = Q(is_placeholder=True) | Q(source_bytes__isnull=False)
 
 
@@ -59,6 +64,14 @@ class StoredCopy:
 def is_remote(url: Optional[str]) -> bool:
     """True for an http(s) URL of another site than our bucket."""
     return bool(url) and url.startswith(('http://', 'https://')) and not bucket_path(url)
+
+
+def download_url(url: str) -> str:
+    """The URL to download for the thumbnail at `url`: an iTunes cover at
+    ITUNES_COVER_SIDE px, whatever size its URL names."""
+    if not (urlsplit(url).hostname or '').endswith('.mzstatic.com'):
+        return url
+    return ITUNES_SIZE.sub(rf'/{ITUNES_COVER_SIDE}x{ITUNES_COVER_SIDE}bb.\1', url)
 
 
 def compress(original: bytes) -> Optional[Compressed]:

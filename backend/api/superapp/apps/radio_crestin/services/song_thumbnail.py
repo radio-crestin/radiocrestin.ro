@@ -15,6 +15,7 @@ bucket (services/thumbnail_copies.py), and songs store our copy's URL.
 
 import functools
 import hashlib
+import re
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -40,6 +41,10 @@ def is_placeholder_song_thumbnail(url: Optional[str]) -> bool:
         return True
     # radio.co sends the station's logo as the artwork of a bare track.
     if host == 'images.radio.co' and path.startswith('/station_logos/'):
+        return True
+    # AzuraCast's station default art, where the art URL of a song without a
+    # cover redirects (Radio Elroi's /api/station/radio_elroi/art/<id>).
+    if re.match(r'/static/uploads/[^/]+/album_art\.', path):
         return True
     # Radio Filadelfia's logo, which its API also sends as a bare file name.
     return file_name.startswith('no_cover_image.')
@@ -68,13 +73,15 @@ def is_placeholder_image(content: bytes) -> bool:
 
 def screen_song_thumbnail_url(url: Optional[str]) -> Optional[str]:
     """`url` cleaned, and our copy of it once there is one; None when its URL
-    or a past check of its file shows it is a station logo."""
+    or a past check of its file shows it is a station logo or deleted at its
+    source (tasks/copy_thumbnail.py records no bytes for it)."""
     url = clean_song_thumbnail_url(url)
     if not url or bucket_path(url):
         return url
-    check = SongThumbnailChecks.objects.filter(url=url).values('is_placeholder', 'copy_url').first()
+    check = SongThumbnailChecks.objects.filter(url=url).values(
+        'is_placeholder', 'copy_url', 'source_bytes').first()
     if check is None:
         return url
-    if check['is_placeholder']:
+    if check['is_placeholder'] or check['source_bytes'] == 0:
         return None
     return check['copy_url'] or url
