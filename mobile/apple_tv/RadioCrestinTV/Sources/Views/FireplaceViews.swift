@@ -75,4 +75,13 @@ extension BackgroundVideoStore.FilesState {
         if case .downloading = self { return true }
         return false
     }
+
+    /// The fire shows: from its copy here, or from its stream while the
+    /// copy downloads.
+    var showsFire: Bool {
+        switch self {
+        case .ready, .streaming: true
+        case .idle, .downloading, .failed: false
+        }
+    }
 }

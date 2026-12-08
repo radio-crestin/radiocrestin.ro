@@ -456,7 +456,8 @@ struct SettingsView: View {
 
     /// The fireplace's value when it is not simply burning: its button
     /// hidden, the fire out, its files on their way, or their download
-    /// failed.
+    /// failed. From its stream it burns already (the footer says how far
+    /// its copy is).
     static func fireplaceState(
         isShown: Bool, isOn: Bool, files: BackgroundVideoStore.FilesState
     ) -> String? {
@@ -465,7 +466,7 @@ struct SettingsView: View {
         switch files {
         case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
         case .failed: return "Nu s-a descărcat"
-        case .idle, .ready: return nil
+        case .idle, .streaming, .ready: return nil
         }
     }
 
@@ -476,11 +477,19 @@ struct SettingsView: View {
         switch fireplace.isOn ? fireplaceFiles.files : .idle {
         case .downloading:
             return "Focul se descarcă o singură dată pe Apple TV, apoi pornește de aici, fără internet."
+        case let .streaming(fraction):
+            return Self.streamingFooter(fraction)
         case .failed:
             return "Focul nu s-a putut descărca. Încercăm din nou peste câteva minute; „Reîncearcă șemineul”, în meniul de sub Setări, încearcă imediat."
         case .idle, .ready:
             return "„Pornește șemineul”, în meniul de sub Setări din colțul de sus, aprinde un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio, doar cât cântă radioul; „Oprește șemineul” îl stinge."
         }
+    }
+
+    /// While the fire burns from its stream: where it comes from, and how
+    /// far its copy on this Apple TV is (the same words as on Android TV).
+    static func streamingFooter(_ fraction: Double) -> String {
+        "Focul vine acum de pe internet și se păstrează pe Apple TV (\(Int((fraction * 100).rounded()))%), apoi pornește de aici, fără internet."
     }
 
     static func dimLabel(_ level: Double) -> String {

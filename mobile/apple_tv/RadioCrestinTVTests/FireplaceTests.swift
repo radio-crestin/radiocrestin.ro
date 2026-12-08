@@ -313,4 +313,99 @@ final class BackgroundVideoStoreTests: XCTestCase {
         XCTAssertEqual(BackgroundVideoStore.firstFireplace(in: try videos())?.slug, "fireplace-hearth")
         XCTAssertNil(BackgroundVideoStore.firstFireplace(in: [try videos()[0]]))
     }
+
+    // MARK: - The stream and the qualities
+
+    /// The answer with the stream, as the API sends it.
+    private static let streamJSON = """
+    {"videos": [
+      {"id": 3, "slug": "fireplace-embers", "title": "Jar și flăcări mici", "kind": "fireplace",
+       "video_url": "https://cdn.example.com/embers/1080p-avc.mp4",
+       "hls_url": "https://cdn.example.com/embers/master.m3u8",
+       "qualities": [
+         {"name": "2160p-hevc", "url": "https://cdn.example.com/embers/2160p-hevc.mp4",
+          "width": 3840, "height": 2160, "codecs": "hvc1.2.4.L150.B0", "bitrate": 10061095, "bytes": 81042246},
+         {"name": "1080p-hevc", "url": "https://cdn.example.com/embers/1080p-hevc.mp4",
+          "width": 1920, "height": 1080, "codecs": "hvc1.2.4.L120.B0", "bitrate": 3525937, "bytes": 28402063},
+         {"name": "1080p-avc", "url": "https://cdn.example.com/embers/1080p-avc.mp4",
+          "width": 1920, "height": 1080, "codecs": "avc1.640028", "bitrate": 3287443, "bytes": 26480934},
+         {"name": "720p-avc", "url": "https://cdn.example.com/embers/720p-avc.mp4",
+          "width": 1280, "height": 720, "codecs": "avc1.64001f", "bitrate": 1350066, "bytes": 10875514}
+       ],
+       "poster_url": "https://cdn.example.com/embers/poster.jpg",
+       "sound_url": "https://cdn.example.com/embers/fire-crackle.m4a",
+       "author": "IslandHopper X", "source_url": "https://www.pexels.com/video/26583810/",
+       "a_field_from_later": {"any": [1, 2]}}
+    ]}
+    """
+
+    private func embers() throws -> BackgroundVideoStore.Video {
+        try JSONDecoder().decode(
+            BackgroundVideoStore.Envelope.self, from: Data(Self.streamJSON.utf8)
+        ).videos[0]
+    }
+
+    private static let tv4K = VideoAbility(outputs4K: true, decodesHEVC: true)
+    private static let tv1080 = VideoAbility(outputs4K: false, decodesHEVC: true)
+    private static let tvHD = VideoAbility(outputs4K: false, decodesHEVC: false)
+
+    private func kept(_ ability: VideoAbility, of video: BackgroundVideoStore.Video) -> String? {
+        video.keptVideo(for: ability)?.lastPathComponent
+    }
+
+    func test_decodes_the_stream_and_the_qualities_and_ignores_fields_it_does_not_know() throws {
+        let video = try embers()
+        XCTAssertEqual(video.stream?.absoluteString, "https://cdn.example.com/embers/master.m3u8")
+        XCTAssertEqual(video.qualities?.map(\.name), ["2160p-hevc", "1080p-hevc", "1080p-avc", "720p-avc"])
+        XCTAssertEqual(video.qualities?.first?.family, .hevc)
+        XCTAssertEqual(video.qualities?.last?.family, .h264)
+        XCTAssertEqual(video.video?.lastPathComponent, "1080p-avc.mp4", "the file older apps loop")
+    }
+
+    /// The list is saved for the next launch: one saved by an app before
+    /// the stream (or an answer from an API before it) still loads.
+    func test_a_list_from_before_the_stream_still_decodes_and_keeps_its_video() throws {
+        let hearth = try videos()[1]
+        XCTAssertNil(hearth.stream)
+        XCTAssertNil(hearth.qualities)
+        XCTAssertEqual(kept(Self.tv4K, of: hearth), "hearth.mp4")
+
+        let saved = try JSONEncoder().encode([try embers()])
+        let loaded = try JSONDecoder().decode([BackgroundVideoStore.Video].self, from: saved)
+        XCTAssertEqual(loaded, [try embers()], "saved and loaded again with its stream")
+    }
+
+    func test_a_4k_apple_tv_that_decodes_hevc_keeps_the_4k_quality() throws {
+        XCTAssertEqual(kept(Self.tv4K, of: try embers()), "2160p-hevc.mp4")
+    }
+
+    func test_at_1080p_it_keeps_1080p_hevc_and_without_hevc_1080p_h264() throws {
+        XCTAssertEqual(kept(Self.tv1080, of: try embers()), "1080p-hevc.mp4")
+        XCTAssertEqual(kept(Self.tvHD, of: try embers()), "1080p-avc.mp4")
+        XCTAssertEqual(kept(VideoAbility(outputs4K: true, decodesHEVC: false), of: try embers()),
+                       "1080p-avc.mp4", "4K out but no HEVC decoder")
+    }
+
+    func test_without_qualities_it_keeps_the_video_url() throws {
+        XCTAssertEqual(kept(Self.tv4K, of: try videos()[2]), "flames.mp4")
+    }
+
+    func test_a_quality_without_its_name_is_found_by_its_height_and_codec() {
+        typealias Quality = BackgroundVideoStore.Quality
+        let unnamed = [
+            Quality(name: nil, url: "https://cdn.example.com/a.mp4", height: 2160, codecs: "hvc1.2.4.L150.B0"),
+            Quality(name: "", url: "https://cdn.example.com/b.mp4", height: 1080, codecs: "avc1.640028"),
+        ]
+        XCTAssertEqual(Quality.kept(in: unnamed, for: Self.tv4K)?.url, "https://cdn.example.com/a.mp4")
+        XCTAssertEqual(Quality.kept(in: unnamed, for: Self.tvHD)?.url, "https://cdn.example.com/b.mp4")
+
+        let only720 = [
+            Quality(name: "2160p-hevc", url: "https://cdn.example.com/c.mp4", height: 2160, codecs: nil),
+            Quality(name: "720p-avc", url: "https://cdn.example.com/d.mp4", height: 720, codecs: nil),
+            Quality(name: "1080p-avc", url: "", height: 1080, codecs: nil),
+        ]
+        XCTAssertEqual(Quality.kept(in: only720, for: Self.tvHD)?.url, "https://cdn.example.com/d.mp4",
+                       "no 1080p H.264 with an address: the first H.264 one")
+        XCTAssertNil(Quality.kept(in: [], for: Self.tv4K))
+    }
 }
