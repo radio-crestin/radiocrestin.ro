@@ -308,7 +308,7 @@ final class AudioPlayer: ObservableObject {
     /// Periodic time observer feeding `vodPosition` for playlist VOD items.
     private var timeObserver: Any?
     /// The subtitles of the video that plays.
-    let subtitles = SubtitleSelection()
+    let subtitles: SubtitleSelection
     /// Where a seek that has not landed yet goes: the next press of the
     /// remote seeks on from there, so three quick presses jump 30 s, and
     /// the progress bar does not slide back to the old time meanwhile.
@@ -406,9 +406,11 @@ final class AudioPlayer: ObservableObject {
         originHosts: Set<String> = HlsStartVariant.hosts,
         isHoldProxyEnabled: @escaping () -> Bool = {
             HlsHoldProxyFlag.isEnabled
-        }
+        },
+        settings: UserDefaults = .standard
     ) {
         self.repository = repository
+        subtitles = SubtitleSelection(defaults: settings)
         self.reportError = reportError
         self.originHosts = Set(originHosts.map { $0.lowercased() })
         self.isHoldProxyEnabled = isHoldProxyEnabled
