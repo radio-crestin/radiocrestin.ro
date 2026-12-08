@@ -198,8 +198,6 @@ enum HomeCommand {
     /// The resting screen at once: the corner's screensaver button, or
     /// Back while a station plays (see `HomeBack`).
     case restNow
-    /// The lyrics opened or closed: the screensaver waits while they show.
-    case lyricsShown(Bool)
 }
 
 /// The home screen: the list of all the stations, in rows that scroll
@@ -239,6 +237,8 @@ struct HomeView: View {
     let player: AudioPlayer
     let songRatings: SongRatings
     let nightModes: NightModes
+    /// "Versuri pe ecranul de redare", for the lyrics button.
+    let ambient: AmbientSettings
     /// The landscape pictures behind the screen.
     let gallery: BackgroundGallery
 
@@ -352,6 +352,7 @@ struct HomeView: View {
                 player: player,
                 songRatings: songRatings,
                 nightModes: nightModes,
+                ambient: ambient,
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
                 onBack: closeStationPage,

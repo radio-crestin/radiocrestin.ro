@@ -22,9 +22,9 @@ import 'package:radio_crestin/tv/home/tv_now_playing_item.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
-import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
+import 'package:radio_crestin/tv/tv_playback_steps.dart';
 import 'package:radio_crestin/tv/widgets/tv_brand_mark.dart';
 import 'package:radio_crestin/tv/tv_logos.dart';
 import 'package:radio_crestin/tv/widgets/tv_artwork.dart';
@@ -94,55 +94,74 @@ void main() {
         label.endsWith(', pe ${station.title}');
   }
 
+  bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
+
+  /// From the station page, the corner's "Ascunde butoanele": the
+  /// resting screen at once.
+  Future<void> restNow(RadioApp app) async {
+    await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+        () => focusedButton(app) == 'Ascunde butoanele',
+        reason: 'the focus to reach "Ascunde butoanele"');
+    await app.pressRemote(LogicalKeyboardKey.select);
+    await app.waitFor(rests,
+        reason: 'the playing screen at once',
+        timeout: const Duration(seconds: 3));
+  }
+
   group('Lyrics', () {
-    test('the lyrics button opens the heard song\'s lyrics, Back closes them',
+    test(
+        'the lyrics button turns the song\'s words on the playing screen '
+        'off and on, as "Versuri pe ecranul de redare" in Settings',
         (app) async {
+      final settings = TvAmbientSettings.instance;
+      addTearDown(() => settings.setShowsRestingLyrics(true));
+      final notice = find.descendant(
+          of: find.byType(TvRestingScreen),
+          matching: find.text('Melodia are versuri'));
+      bool wordsShow() => app.tester
+          .widgetList<TvRestingLyricLine>(find.descendant(
+              of: find.byType(TvRestingScreen),
+              matching: find.byType(TvRestingLyricLine)))
+          .any((line) => line.alpha > 0);
+
       final pressedAt = await app.pressCard(Stations.beta);
       await expectPlays(app, Stations.beta, since: pressedAt);
       // On the page, play in focus; the lyrics come after the like and the
-      // dislike.
-      await app.pressRemoteUntil(
-          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Versuri',
-          reason: 'the focus to reach the lyrics button');
-      await app.pressRemote(LogicalKeyboardKey.select);
+      // dislike, named for what a press does: the words show by default.
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Ascunde versurile',
+          reason: 'the focus to reach the lyrics button, on');
 
-      final firstLine = StationCatalog.lyricLines(Stations.beta).first;
-      await app.waitFor(
-        () =>
-            find.byType(TvSyncedLyrics).evaluate().isNotEmpty &&
-            find.text(firstLine).evaluate().isNotEmpty,
-        reason: 'the synced lyrics to show',
-      );
-      // Down moves through the lines; the song keeps playing.
-      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Arată versurile',
+          reason: 'a press turns it off, the focus stays on it');
+      expect(settings.showsRestingLyrics, isFalse,
+          reason: 'the same value as Settings\' row');
+      expect(find.byType(TvSheetPanel), findsNothing,
+          reason: 'no page or sheet opens');
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: app.describe());
-      // Left reaches "Gata" under the song, Right goes back to the words.
-      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
-      expect(app.focusedLabel, 'Gata', reason: app.describe());
-      await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(app.focusedIn<TvSyncedLyrics>(), isNotNull,
-          reason: 'Right from "Gata" goes back to the words');
+      await restNow(app);
+      await app.waitFor(() => notice.evaluate().isNotEmpty,
+          reason: 'off, the playing screen says the song has lyrics');
+      expect(wordsShow(), isFalse, reason: 'and shows no words');
 
-      await app.tester.binding.handlePopRoute();
-      await app.waitFor(
-        () =>
-            find.byType(TvLyricsPage).evaluate().isEmpty &&
-            focusedButton(app) == 'Versuri',
-        reason: 'Back to close the lyrics, the focus on their button',
-      );
-
-      await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(() => app.focusedIn<TvSyncedLyrics>() != null,
-          reason: 'the lyrics to open again, on their words');
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
+      // It wakes on play; the presses of the half second after only end
+      // the wake.
+      await app.pumpFor(const Duration(milliseconds: 700));
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Arată versurile',
+          reason: 'the focus back on the lyrics button, off');
       await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(
-        () =>
-            find.byType(TvLyricsPage).evaluate().isEmpty &&
-            focusedButton(app) == 'Versuri',
-        reason: '"Gata" to close the lyrics',
-      );
+      await app.waitFor(() => focusedButton(app) == 'Ascunde versurile',
+          reason: 'a second press turns it on again');
+      expect(settings.showsRestingLyrics, isTrue);
+      await restNow(app);
+      await app.waitFor(wordsShow,
+          reason: 'on, the playing screen shows the song\'s words');
+      expect(notice, findsNothing, reason: 'the words show: no notice');
     });
 
     test('a song without lyrics has no lyrics button in reach', (app) async {
@@ -1482,12 +1501,12 @@ void main() {
       await restNow(app);
       await app.waitFor(
           () =>
-              shownLines().length >= 3 &&
-              shownLines().every(lines.contains),
-          reason: 'the song\'s lines to show on the resting screen, '
-              'a window of them: ${shownLines()}');
-      expect(shownLines().length, lessThanOrEqualTo(5),
-          reason: 'five lines at most: ${shownLines()}');
+              shownLines().isNotEmpty && shownLines().every(lines.contains),
+          reason: 'the song\'s lines to show on the resting screen: '
+              '${shownLines()}');
+      expect(shownLines().length, lessThanOrEqualTo(2),
+          reason: 'the sung line and the next one, no more: '
+              '${shownLines()}');
       expect(notice, findsNothing, reason: 'the words show: no notice');
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station plays on under its lyrics');
@@ -1679,17 +1698,22 @@ void main() {
       final tunedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: tunedAt);
 
+      // What the TV shows: the station picked, from the press's own frame
+      // until the player has it, then the player's.
+      String? shown() => (TvPlaybackSteps.picked ??
+              app.audio.currentStation.valueOrNull)
+          ?.slug;
+
       // The remote's next key 100 ms apart, without a frame drawn in
       // between, which a busy TV could make last longer than that.
       final presses = QuickPresses();
       for (var press = 0; press < 5; press++) {
-        final slug = app.audio.currentStation.value!.slug;
-        final next = app.audio.stationDataService.getNextStation(slug)!;
+        final next = app.audio.stationDataService.getNextStation(shown()!)!;
         final at = DateTime.now();
         await app.tester.sendKeyEvent(LogicalKeyboardKey.mediaTrackNext,
             platform: 'android');
         presses.add(Stations.bySlug(next.slug), at);
-        expect(app.audio.currentStation.value?.slug, next.slug,
+        expect(shown(), next.slug,
             reason: 'press ${press + 1} shows its station at once');
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }

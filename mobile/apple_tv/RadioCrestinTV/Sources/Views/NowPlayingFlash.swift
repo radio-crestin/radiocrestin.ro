@@ -20,7 +20,7 @@ struct NowPlayingFlash: View {
             if let station, shownAt != nil {
                 legibilityShade
                 AmbientNowPlaying(station: station, player: player)
-                    .padding(.leading, AmbientLayout.sideInset)
+                    .padding(.horizontal, AmbientLayout.sideInset)
                     .padding(.bottom, AmbientLayout.bottomInset)
             }
         }

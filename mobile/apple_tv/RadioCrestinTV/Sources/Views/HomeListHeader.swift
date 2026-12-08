@@ -74,6 +74,12 @@ struct HomeListHeader: View {
         }
         .onChange(of: focused) { _, item in
             if item != nil { onFocus() }
+            // On to the menu's first row, as on the station page.
+            if item == .settings, let first = rows.first {
+                Task { @MainActor in
+                    if focused == .settings { focused = first }
+                }
+            }
         }
     }
 
@@ -105,19 +111,19 @@ struct HomeListHeader: View {
             }
             .focused($focused, equals: row)
             .onMoveCommand { menuMoved($0, from: row, rows: rows) }
-            // Back: up to Settings, the menu still open under it.
-            .onExitCommand { focused = .settings }
+            // Back: the menu closes, the focus on the list.
+            .onExitCommand { onDown() }
         }
     }
 
     /// Along the rows one at a time, as on the station page: Up from the
-    /// first back to Settings, Down from the last to the list; sideways
-    /// stays in the menu.
+    /// first stays, Down from the last goes to the list; sideways stays in
+    /// the menu.
     private func menuMoved(_ direction: MoveCommandDirection, from row: Item, rows: [Item]) {
         guard let index = rows.firstIndex(of: row) else { return }
         switch direction {
         case .up:
-            focused = index > 0 ? rows[index - 1] : .settings
+            focused = index > 0 ? rows[index - 1] : row
         case .down where index < rows.count - 1:
             focused = rows[index + 1]
         case .down:

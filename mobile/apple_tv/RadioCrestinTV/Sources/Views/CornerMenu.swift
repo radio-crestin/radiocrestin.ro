@@ -21,9 +21,10 @@ struct CornerMenuPanel<Content: View>: View {
 
 enum CornerMenuLayout {
     static let width: CGFloat = 540
-    /// From the buttons' line to the menu: room for the focused button's
-    /// name under it (`focusedName`).
-    static let gap: CGFloat = 58
+    /// From the buttons' line to the menu: close under them (the user:
+    /// "make it a bit closer to the buttons"). The focus goes past
+    /// Settings to the first row, so no name shows under it.
+    static let gap: CGFloat = 22
 }
 
 extension AnyTransition {
@@ -43,15 +44,23 @@ extension Animation {
 }
 
 private extension View {
-    /// Liquid Glass from tvOS 26, the system's material before.
+    /// Clear Liquid Glass from tvOS 26 (the system's thinnest material
+    /// before): what is behind shows through (the user: "the background
+    /// easier to see"), over a light dim that keeps the rows legible, as
+    /// Apple asks of clear glass, and a fine light edge that draws the
+    /// platter on a dark picture.
     @ViewBuilder
     func menuPlatter() -> some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
-        if #available(tvOS 26.0, *) {
-            glassEffect(.regular, in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
+        Group {
+            if #available(tvOS 26.0, *) {
+                glassEffect(.clear, in: shape)
+            } else {
+                background(.ultraThinMaterial, in: shape)
+            }
         }
+        .background(Color.black.opacity(0.22), in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.22), lineWidth: 1.5))
     }
 }
 

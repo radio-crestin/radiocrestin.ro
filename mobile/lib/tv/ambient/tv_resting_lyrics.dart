@@ -9,50 +9,127 @@ import 'tv_ambient_settings.dart';
 import 'tv_resting_screens.dart';
 
 /// Which synced lines the resting screen shows, as Apple TV's
-/// `LyricsWindow`: five, the one just sung, the one being sung, and the
-/// three to come, moving down the song a line at a time.
+/// `LyricsWindow`: the one being sung, large, and the next one, faint,
+/// rising into its place when its time comes.
 abstract final class TvLyricsWindow {
-  /// Lines shown above the sung one.
-  static const before = 1;
-
-  /// Lines shown under it.
-  static const after = 3;
+  /// Lines shown under the sung one.
+  static const after = 1;
 
   /// The first line shown and the one after the last, while [current] is
-  /// sung. In the introduction (null) the first lines, waiting; past the
-  /// last line, the last ones.
+  /// sung. In the introduction (null) the first one, waiting; past the
+  /// last line, the last one.
   static (int, int) lines(int? current, int count) {
     if (count <= 0) return (0, 0);
-    if (current == null) return (0, math.min(count, after + 1));
+    if (current == null) return (0, 1);
     final sung = current.clamp(0, count - 1);
-    return (math.max(0, sung - before), math.min(count, sung + after + 1));
+    return (sung, math.min(count, sung + after + 1));
   }
 
-  /// How far [index] stands from the sung line: 0 for it, 1 for the next,
-  /// -1 for the one just sung. In the introduction the first line is next.
+  /// How far [index] stands from the sung line: 0 for it, 1 for the next.
+  /// In the introduction the first line is the next one.
   static int distance(int index, int? current) => index - (current ?? -1);
 
-  /// How bright a line is at [distance]: the sung one fully, the next ones
-  /// fading the further they are, the one sung dim.
+  /// How bright a line is: the sung one fully, the next one faintly.
   static double alpha(int distance) => switch (distance) {
         0 => 1,
-        1 => 0.6,
-        2 => 0.4,
-        -1 => 0.35,
-        _ => 0.28,
+        1 => 0.32,
+        _ => 0,
       };
+}
+
+/// How a lyrics line is laid out on the resting screen, as Apple TV's
+/// `LyricLineFit`: once, at a size that keeps it on one line in the
+/// lyrics' room, sung or not. Being sung only scales and brightens it, so
+/// it never wraps differently as it comes.
+abstract final class TvLyricLineFit {
+  /// The sung line's size: readable across the room.
+  static const sungSize = 32.0;
+
+  /// A long line is set smaller to stay on one line, down to this; past
+  /// it, it takes two.
+  static const minimumSize = 22.0;
+
+  /// The next line, drawn at the sung line's layout, scaled down.
+  static const hintScale = 0.6;
+
+  static const lineHeight = 1.2;
+
+  static TextStyle style(double size) => TextStyle(
+        fontSize: size,
+        fontWeight: FontWeight.w700,
+        height: lineHeight,
+      );
+
+  /// The size [text] is laid out at in [room]: the sung size when it fits
+  /// on one line, else as much smaller as it needs, not under the minimum.
+  static double fontSize(String text, double room) {
+    final width = _measure(text, sungSize, double.infinity).width;
+    final usable = room * 0.98;
+    if (room <= 0 || width <= usable) return sungSize;
+    return math.max(minimumSize, (sungSize * usable / width).floorToDouble());
+  }
+
+  /// The height [text] takes at [size] in [room], on one line or two.
+  static double height(String text, double size, double room) =>
+      _measure(text, size, room).height;
+
+  static Size _measure(String text, double size, double room) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style(size)),
+      maxLines: 2,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: room);
+    final measured = painter.size;
+    painter.dispose();
+    return measured;
+  }
+}
+
+/// Lyrics without times on the resting screen, as Apple TV's
+/// `PlainLyricsPages`: a page of a line or two at a time, never across
+/// verses, all as bright, the next page every [interval].
+abstract final class TvPlainLyricsPages {
+  static const linesPerPage = 2;
+
+  /// Long enough to read two lines from the sofa.
+  static const interval = Duration(seconds: 7);
+
+  static List<List<String>> pages(List<String> verses) => [
+        for (final verse in verses)
+          ..._chunks(verse
+              .split('\n')
+              .map((line) => line.trim())
+              .where((line) => line.isNotEmpty)
+              .toList()),
+      ];
+
+  static Iterable<List<String>> _chunks(List<String> lines) sync* {
+    for (var i = 0; i < lines.length; i += linesPerPage) {
+      yield lines.sublist(i, math.min(lines.length, i + linesPerPage));
+    }
+  }
+
+  /// The page shown [elapsed] into the song (or into the rest).
+  static int pageAt(Duration elapsed, int count) {
+    if (count <= 0 || elapsed.isNegative) return 0;
+    return (elapsed.inMilliseconds ~/ interval.inMilliseconds) % count;
+  }
 }
 
 /// The heard song's lyrics on the resting screen, above what plays, as
 /// Apple TV's `AmbientLyrics`, while "Versuri pe ecranul de redare" is on.
 ///
-/// Synced lyrics show as a window of five lines that moves down the song
-/// as the listener hears it ([TvLyricsWindow]): the line sung large and
-/// bright, the next ones fading, the one just sung dim. Lyrics without
-/// times show a verse at a time, the next every [verseInterval]. They come
-/// in once loaded, from the app's one store ([SongLyricsStore], one fetch a
-/// song), and fade out and in with the song, as an image of themselves.
-/// Nothing for a song without lyrics; its place stays, empty.
+/// Synced lyrics show the line being sung, large and bright, and the next
+/// one faint under it ([TvLyricsWindow]); when its time comes, the sung
+/// line glides up and fades while the next one rises into its place,
+/// growing and brightening, in one slow ease. Each line is laid out once,
+/// at its fitted size ([TvLyricLineFit]): being sung only scales it, so it
+/// never wraps anew. Lyrics without times show a line or two at a time,
+/// all as bright ([TvPlainLyricsPages]): nothing pretends to follow the
+/// singing. They come in once loaded, from the app's one store
+/// ([SongLyricsStore], one fetch a song), and fade out and in with the
+/// song, as an image of themselves. Nothing for a song without lyrics;
+/// its place stays, empty.
 class TvRestingLyrics extends StatefulWidget {
   const TvRestingLyrics({
     super.key,
@@ -65,17 +142,14 @@ class TvRestingLyrics extends StatefulWidget {
   /// The resting screen coming in.
   final Animation<double> appear;
 
-  /// Five lines, the sung one larger.
-  static const height = 180.0;
+  /// The sung line (on two lines at most) and the next one, faint.
+  static const height = 130.0;
 
   /// Above what plays.
   static const gap = 28.0;
 
-  /// Clear of the clock's column.
-  static const maxWidth = 620.0;
-
-  /// Long enough to read a verse from the sofa.
-  static const verseInterval = Duration(seconds: 9);
+  /// The lines' room: wide, clear of the right edge.
+  static const width = 800.0;
 
   /// Whether [playing]'s song has lyrics for the resting screen: a radio's
   /// song (a playlist and a TV have none, and a video rests alone).
@@ -126,7 +200,7 @@ class _TvRestingLyricsState extends State<TvRestingLyrics> {
   }
 
   /// What shows once the song's lyrics are loaded: its timed lines when
-  /// the song's start is known, else its verses.
+  /// the song's start is known, else its verses a page at a time.
   _Words? get _words {
     if (!_isShown) return null;
     final station = widget.playing.station;
@@ -137,8 +211,8 @@ class _TvRestingLyricsState extends State<TvRestingLyrics> {
     if (lyrics.synced.isNotEmpty && start != null) {
       return _SyncedWords(lyrics.synced, start);
     }
-    final verses = lyrics.verses;
-    return verses.isEmpty ? null : _VerseWords(verses);
+    final pages = TvPlainLyricsPages.pages(lyrics.verses);
+    return pages.isEmpty ? null : _PageWords(pages);
   }
 
   @override
@@ -148,8 +222,8 @@ class _TvRestingLyricsState extends State<TvRestingLyrics> {
     final Widget content = switch (words) {
       _SyncedWords(:final lines, :final songStart) => _SyncedLyrics(
           lines: lines, songStart: songStart, heardNow: heardNow),
-      _VerseWords(:final verses) => _Verses(
-          verses: verses,
+      _PageWords(:final pages) => _LyricsPages(
+          pages: pages,
           songStart: widget.playing.station.songStartedAt,
           heardNow: heardNow),
       null => const SizedBox.expand(),
@@ -164,9 +238,8 @@ class _TvRestingLyricsState extends State<TvRestingLyrics> {
             _LyricsShade(appear: widget.appear, isShown: words != null),
             Align(
               alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: TvRestingLyrics.maxWidth),
+              child: SizedBox(
+                width: TvRestingLyrics.width,
                 // The lines move on their own: the picture under them is
                 // not painted again with them.
                 child: RepaintBoundary(
@@ -178,6 +251,7 @@ class _TvRestingLyricsState extends State<TvRestingLyrics> {
                           SnapshotFadeTransition(
                               opacity: animation, child: child),
                       layoutBuilder: (current, previous) => Stack(
+                        clipBehavior: Clip.none,
                         fit: StackFit.expand,
                         children: [...previous, if (current != null) current],
                       ),
@@ -214,23 +288,26 @@ class _SyncedWords extends _Words {
   String get kind => 'synced';
 }
 
-class _VerseWords extends _Words {
-  const _VerseWords(this.verses);
+class _PageWords extends _Words {
+  const _PageWords(this.pages);
 
-  final List<String> verses;
+  final List<List<String>> pages;
 
   @override
-  String get kind => 'verses';
+  String get kind => 'pages';
 }
 
-const _move = Duration(milliseconds: 700);
+/// From one line, or one page, to the next: slow and soft (the user: "the
+/// animation to the next verse must be much more ease").
+const _move = Duration(milliseconds: 800);
 const _moveCurve = Curves.easeInOutCubic;
 
 // MARK: - Synced
 
-/// The window of lines around the one sung. Each line slides from its
-/// place to the next and grows or shrinks as it comes; the line leaving at
-/// the top and the one coming at the bottom fade, painted with an alpha.
+/// The sung line and the next one. Each line slides from its place to the
+/// next and grows as it comes; the sung line leaving glides up out of
+/// sight and the one after the next rises in from below, both painted
+/// with an alpha, never an opacity layer.
 class _SyncedLyrics extends StatefulWidget {
   const _SyncedLyrics({
     required this.lines,
@@ -245,10 +322,10 @@ class _SyncedLyrics extends StatefulWidget {
   /// follows the buffer and the pauses.
   final DateTime Function() heardNow;
 
-  /// A line's height, the sung one's and the others'.
-  static const sungHeight = 36.0;
-  static const lineHeight = 24.0;
-  static const spacing = 8.0;
+  static const spacing = 9.0;
+
+  /// How far the line leaving glides up, and the one coming rises.
+  static const drift = 28.0;
 
   @override
   State<_SyncedLyrics> createState() => _SyncedLyricsState();
@@ -259,6 +336,9 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
 
   /// The line being sung; null in the introduction.
   int? _current;
+
+  /// Each line's fitted size, measured once.
+  final Map<int, double> _sizes = {};
 
   @override
   void initState() {
@@ -282,6 +362,17 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     if (line != _current) setState(() => _current = line);
   }
 
+  String _text(int index) {
+    final text = widget.lines[index].text;
+    return text.isEmpty ? '♪' : text;
+  }
+
+  double _size(int index) => _sizes[index] ??=
+      TvLyricLineFit.fontSize(_text(index), TvRestingLyrics.width);
+
+  double _height(int index) =>
+      TvLyricLineFit.height(_text(index), _size(index), TvRestingLyrics.width);
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -293,131 +384,132 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
             duration: _move,
             curve: _moveCurve,
             left: 0,
-            right: 0,
+            width: TvRestingLyrics.width,
             top: line.top,
-            height: line.height,
-            child: TvRestingLyricLine(
-              text: widget.lines[line.index].text,
-              isSung: line.index == _current,
-              alpha: line.alpha,
+            height: _height(line.index),
+            child: AnimatedScale(
+              scale: line.isSung ? 1 : TvLyricLineFit.hintScale,
+              alignment: Alignment.topLeft,
+              duration: _move,
+              curve: _moveCurve,
+              child: TvRestingLyricLine(
+                text: _text(line.index),
+                isSung: line.isSung,
+                alpha: line.alpha,
+                fontSize: _size(line.index),
+              ),
             ),
           ),
       ],
     );
   }
 
-  /// Where each line stands: the window's from the top, the sung one
-  /// taller; and one line more on each side, unseen, so the one leaving
-  /// slides out of sight above and the one coming slides in from below.
-  List<({int index, double top, double height, double alpha})> _placed() {
+  /// Where each line stands: the sung one at the top, the next under it;
+  /// and one line more on each side, unseen, so the sung one leaving
+  /// glides up out of sight and the one coming rises in from below.
+  List<({int index, double top, bool isSung, double alpha})> _placed() {
     final count = widget.lines.length;
     final (first, end) = TvLyricsWindow.lines(_current, count);
-    const spacing = _SyncedLyrics.spacing;
-    final placed = <({int index, double top, double height, double alpha})>[
+    final placed = <({int index, double top, bool isSung, double alpha})>[
       if (first > 0)
         (
           index: first - 1,
-          top: -(_SyncedLyrics.lineHeight + spacing),
-          height: _SyncedLyrics.lineHeight,
+          top: -_SyncedLyrics.drift * 2,
+          // It leaves as it was sung, at its full size.
+          isSung: true,
           alpha: 0,
         ),
     ];
     var top = 0.0;
     for (var i = first; i < math.min(count, end + 1); i++) {
-      final height = i == _current
-          ? _SyncedLyrics.sungHeight
-          : _SyncedLyrics.lineHeight;
+      final isSung = i == _current;
+      final shown = i < end;
       final alpha =
-          i < end ? TvLyricsWindow.alpha(TvLyricsWindow.distance(i, _current)) : 0.0;
-      placed.add((index: i, top: top, height: height, alpha: alpha));
-      top += height + spacing;
+          shown ? TvLyricsWindow.alpha(TvLyricsWindow.distance(i, _current)) : 0.0;
+      placed.add((
+        index: i,
+        top: shown ? top : top + _SyncedLyrics.drift,
+        isSung: isSung,
+        alpha: alpha,
+      ));
+      top += _height(i) + _SyncedLyrics.spacing;
     }
     return placed;
   }
 }
 
-/// One line of the resting screen's window; a pause in the singing shows
-/// as a note. Its size and brightness move with the song, painted, never
-/// an opacity layer; a long line shrinks to stay on one.
+/// One line of the resting screen's lyrics, at its fitted size; a pause in
+/// the singing shows as a note. Its brightness moves with the song,
+/// painted, never an opacity layer.
 class TvRestingLyricLine extends StatelessWidget {
   const TvRestingLyricLine({
     super.key,
     required this.text,
     required this.isSung,
     required this.alpha,
+    this.fontSize = TvLyricLineFit.sungSize,
   });
 
   final String text;
 
-  /// The line being sung, large.
+  /// The line being sung, at its full size; the next one is scaled down.
   final bool isSung;
   final double alpha;
+
+  /// The size it is laid out at, sung or not ([TvLyricLineFit]).
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedDefaultTextStyle(
       duration: _move,
       curve: _moveCurve,
-      style: TextStyle(
+      style: TvLyricLineFit.style(fontSize).copyWith(
         color: Colors.white.withValues(alpha: alpha),
-        fontSize: isSung ? 29 : 19,
-        fontWeight: FontWeight.w700,
-        height: 1.2,
         shadows: [
           Shadow(
               color: Colors.black.withValues(alpha: 0.55 * alpha),
               blurRadius: 10),
         ],
       ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(text.isEmpty ? '♪' : text, maxLines: 1, softWrap: false),
-      ),
+      child: Text(text, maxLines: 2),
     );
   }
 }
 
-// MARK: - Verses
+// MARK: - Pages
 
-/// Lyrics without times: a verse at a time, the next one fading in every
-/// [TvRestingLyrics.verseInterval], from the first again after the last.
-/// They follow the song's time when it is known, else the rest's.
-class _Verses extends StatefulWidget {
-  const _Verses({
-    required this.verses,
+/// Lyrics without times: a page of a line or two, all as bright, the next
+/// page rising in as this one glides up every
+/// [TvPlainLyricsPages.interval]. They follow the song's time when it is
+/// known, else the rest's.
+class _LyricsPages extends StatefulWidget {
+  const _LyricsPages({
+    required this.pages,
     required this.songStart,
     required this.heardNow,
   });
 
-  final List<String> verses;
+  final List<List<String>> pages;
   final DateTime? songStart;
   final DateTime Function() heardNow;
 
-  /// The verse shown [elapsed] into the song (or into the rest).
-  static int verseAt(Duration elapsed, int count) {
-    if (count <= 0 || elapsed.isNegative) return 0;
-    return (elapsed.inMilliseconds ~/
-            TvRestingLyrics.verseInterval.inMilliseconds) %
-        count;
-  }
-
   @override
-  State<_Verses> createState() => _VersesState();
+  State<_LyricsPages> createState() => _LyricsPagesState();
 }
 
-class _VersesState extends State<_Verses> {
+class _LyricsPagesState extends State<_LyricsPages> {
   final _shownSince = DateTime.now();
   Timer? _clock;
-  int _verse = 0;
+  int _page = 0;
 
   @override
   void initState() {
     super.initState();
-    _verse = _verseNow();
+    _page = _pageNow();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      final verse = _verseNow();
-      if (verse != _verse) setState(() => _verse = verse);
+      final page = _pageNow();
+      if (page != _page) setState(() => _page = page);
     });
   }
 
@@ -427,39 +519,50 @@ class _VersesState extends State<_Verses> {
     super.dispose();
   }
 
-  int _verseNow() {
+  int _pageNow() {
     final start = widget.songStart;
     final elapsed = start == null
         ? DateTime.now().difference(_shownSince)
         : widget.heardNow().difference(start);
-    return _Verses.verseAt(elapsed, widget.verses.length);
+    return TvPlainLyricsPages.pageAt(elapsed, widget.pages.length);
   }
 
   @override
   Widget build(BuildContext context) {
-    final verse = widget.verses[_verse];
-    final lines = '\n'.allMatches(verse).length + 1;
+    final key = ValueKey(_page);
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 1200),
-      transitionBuilder: (child, animation) =>
-          SnapshotFadeTransition(opacity: animation, child: child),
+      duration: _move,
+      switchInCurve: _moveCurve,
+      switchOutCurve: _moveCurve,
+      // The page coming rises from below; the one going glides up.
+      transitionBuilder: (child, animation) => SlideTransition(
+        position: Tween(
+          begin: child.key == key ? const Offset(0, 0.25) : const Offset(0, -0.4),
+          end: Offset.zero,
+        ).animate(animation),
+        child: SnapshotFadeTransition(opacity: animation, child: child),
+      ),
       layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.centerLeft,
+        clipBehavior: Clip.none,
+        alignment: Alignment.topLeft,
         children: [...previous, if (current != null) current],
       ),
-      child: Text(
-        verse,
-        key: ValueKey(_verse),
-        maxLines: 8,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: Colors.white,
-          // A long verse a little smaller, to stay whole.
-          fontSize: lines <= 5 ? 20 : math.max(14, 100 / lines),
-          fontWeight: FontWeight.w700,
-          height: 1.4,
-          shadows: const [Shadow(color: Color(0x8C000000), blurRadius: 10)],
-        ),
+      child: Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final line in widget.pages[_page])
+            Padding(
+              padding: const EdgeInsets.only(bottom: _SyncedLyrics.spacing),
+              child: TvRestingLyricLine(
+                text: line,
+                isSung: true,
+                alpha: 1,
+                fontSize: TvLyricLineFit.fontSize(line, TvRestingLyrics.width),
+              ),
+            ),
+        ],
       ),
     );
   }
