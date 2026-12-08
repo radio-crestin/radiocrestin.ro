@@ -1,4 +1,5 @@
 import AVFoundation
+import MediaPlayer
 
 /// The subtitles of the video that plays: those its stream carries (HLS
 /// subtitle renditions, closed captions) and the one shown. The choice is
@@ -56,6 +57,46 @@ final class SubtitleSelection: ObservableObject {
         item.select(option?.media, in: group)
         selected = option
         defaults.set(option?.language ?? Self.offID, forKey: Self.savedLanguageKey)
+    }
+
+    // MARK: - The system's Now Playing (the iPhone's remote, Control Center)
+
+    /// The subtitles as the system offers them beside what plays: the
+    /// iPhone's Apple TV remote shows its subtitles button with them.
+    var nowPlayingGroup: MPNowPlayingInfoLanguageOptionGroup? {
+        let languageOptions = options.compactMap { $0.media.makeNowPlayingInfoLanguageOption() }
+        guard !languageOptions.isEmpty else { return nil }
+        return MPNowPlayingInfoLanguageOptionGroup(
+            languageOptions: languageOptions,
+            defaultLanguageOption: nil,
+            allowEmptySelection: true
+        )
+    }
+
+    /// The subtitles shown, as the system names them; none when off.
+    var nowPlayingSelection: [MPNowPlayingInfoLanguageOption] {
+        selected?.media.makeNowPlayingInfoLanguageOption().map { [$0] } ?? []
+    }
+
+    /// The remote turned `languageOption` on, or off. False when it is not
+    /// one of this video's subtitles.
+    func apply(_ languageOption: MPNowPlayingInfoLanguageOption, enabled: Bool) -> Bool {
+        guard languageOption.languageOptionType == .legible, !options.isEmpty
+        else { return false }
+        guard enabled else {
+            choose(nil)
+            return true
+        }
+        let automatic = languageOption.isAutomaticLegibleLanguageOption()
+        let match = automatic
+            ? option(for: Locale.preferredLanguages.first ?? "ro") ?? options.first
+            : options.first {
+                $0.media.makeNowPlayingInfoLanguageOption()?.identifier
+                    == languageOption.identifier
+            } ?? languageOption.languageTag.flatMap(option(for:))
+        guard let match else { return false }
+        choose(match)
+        return true
     }
 
     /// The ones a listener picks. Forced subtitles (signs, foreign lines)

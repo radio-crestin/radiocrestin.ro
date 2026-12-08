@@ -11,7 +11,7 @@ struct DailyVerseView: View {
     /// The picture shown for `.anyPicture`, changed as the gallery turns.
     @State private var anyPicture: BackgroundGallery.Picture?
 
-    private static let pixels: CGFloat = 1920
+    private static let pixels = BackgroundGallery.screenPixels
 
     var body: some View {
         ZStack {

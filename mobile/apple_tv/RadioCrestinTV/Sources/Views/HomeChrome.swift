@@ -65,9 +65,7 @@ struct HomeChrome: View {
                 ) { showsList = true }
                 .focused($focused, equals: .playlist)
                 .padding(.leading, HomeLayout.heroTextLeading)
-                .padding(.top, HomeLayout.heroSubtitleTop(
-                    hasScrubber: hasScrubber(hero.station)
-                ))
+                .padding(.top, HomeLayout.heroSubtitleTop)
             }
             if let hero, hasScrubber(hero.station) {
                 VodScrubber(
@@ -91,9 +89,7 @@ struct HomeChrome: View {
                     // section is their line only: over the whole room above
                     // them it kept Up from reaching the scrubber.
                     .focusSection()
-                    .padding(.top, HomeLayout.heroControlsTop(
-                        hasScrubber: hasScrubber(hero.station)
-                    ))
+                    .padding(.top, HomeLayout.heroControlsTop)
             }
             corner(hero: hero?.station)
         }
@@ -107,6 +103,8 @@ struct HomeChrome: View {
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
+        // The brand in its place, as on the list.
+        .brandInCorner()
         .accessibilityHidden(!isActive)
         .onChange(of: focused) { _, control in
             focusMoved(to: control)
@@ -160,7 +158,8 @@ struct HomeChrome: View {
             hasButtons: station != nil,
             hasScrubber: station.map(hasScrubber) ?? false,
             hasPlaylist: station?.kind == .playlist,
-            hasLyrics: station.map(LyricsButton.shows(for:)) ?? false
+            hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
+            hasSubtitles: !player.subtitles.options.isEmpty
         )
     }
 
@@ -171,16 +170,11 @@ struct HomeChrome: View {
     /// The station's favorite, sharing, the screensaver now and the night
     /// modes, then Settings, on the brand's line.
     private func corner(hero station: Station?) -> some View {
-        // Reached by going right past the last button, not by Up: the
-        // corner turns focusable once `toCorner` asks for it (or with no
-        // buttons, at once).
-        // Up from the topmost control reaches it (the user asked: "when i
-        // press to top the user can focus on the top buttons too"); Right
-        // past the last button too (`toCorner`).
+        // Up from the topmost control reaches the top line, on "Toate
+        // posturile" (`focusMoved`); Right from there, these.
         let reachable = takesFocus
         return HStack(alignment: .top, spacing: CircleControl.gap) {
-            backToList(isFocusable: reachable)
-            Spacer(minLength: 0)
+            allStations(isFocusable: reachable)
             if let station {
                 let isPlaylist = station.kind == .playlist
                 cornerButton(.list, isPlaylist ? "list.bullet" : "music.note.list",
@@ -195,7 +189,7 @@ struct HomeChrome: View {
                 }
                 cornerButton(.share, "square.and.arrow.up", "Distribuie",
                              isFocusable: reachable) { isSharing = true }
-                cornerButton(.rest, "sparkles.tv", "Ecran de redare",
+                cornerButton(.rest, "sparkles.tv", "Ascunde butoanele",
                              isFocusable: reachable) { onCommand(.restNow) }
             }
             CornerSlot(name: SleepTimerButton.name(nightModes), isFocused: focused == .sleep) {
@@ -207,22 +201,29 @@ struct HomeChrome: View {
             cornerButton(.settings, "gearshape", "Setări", isFocusable: reachable,
                          action: onOpenSettings)
         }
-        .padding(.horizontal, HomeLayout.margin)
+        .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         // Across the screen: Up from anywhere under it lands here.
         .focusSection()
     }
 
-    /// The way back to the list, where the brand stands on the list (the
-    /// user: "on the station page add a back button or toate statiile"):
-    /// named for where it leads, as the remote's Back goes there too.
-    private func backToList(isFocusable: Bool) -> some View {
-        BackButton(title: "Toate posturile", action: onBack)
-            .frame(height: HomeLayout.cornerButtonSide)
-            .disabled(!isFocusable)
-            .focused($focused, equals: .back)
-            .onMoveCommand(perform: downToPlay)
+    /// "Toate posturile", first of the corner's buttons, its name alone
+    /// (the user: "toate posturile shouldn't have any icon and move it to
+    /// the right group of icons"): back to the list, as the remote's Back.
+    /// Up from the page's topmost control lands on it (`focusMoved`).
+    private func allStations(isFocusable: Bool) -> some View {
+        Button(action: onBack) {
+            Text("Toate posturile")
+                .font(.system(size: 22, weight: .semibold))
+                .padding(.horizontal, 6)
+        }
+        .circleButtonStyle()
+        .buttonBorderShape(.capsule)
+        .frame(height: HomeLayout.cornerButtonSide)
+        .disabled(!isFocusable)
+        .focused($focused, equals: .back)
+        .onMoveCommand(perform: downToPlay)
     }
 
     /// Down from the sleep timer, a menu, which tvOS moves out of by
@@ -255,11 +256,6 @@ struct HomeChrome: View {
                 if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
             }
         }
-    }
-
-    /// Right past the last button: the corner takes the focus.
-    private func reachCorner() {
-        focused = .list
     }
 
     // MARK: - The hero's buttons
@@ -327,14 +323,17 @@ struct HomeChrome: View {
             .disabled(!takesFocus)
             .focused($focused, equals: .lyrics)
             .focusedName("Versuri", isFocused: focused == .lyrics, side: HomeLayout.heroSmallSide)
-            // Right of the last button: a swipe or a click there goes up
-            // to the corner (`focusMoved`).
-            Color.clear
-                .frame(width: 160, height: HomeLayout.heroPlaySide)
-                .contentShape(Rectangle())
-                .focusable(takesFocus)
-                .focused($focused, equals: .toCorner)
-                .accessibilityHidden(true)
+            // A video's subtitles, when its stream has some (the user: "the
+            // subtitles doesn't work"): the station page had lost the
+            // button the full-screen player has.
+            SubtitlesButton(
+                subtitles: player.subtitles,
+                size: HomeLayout.heroSmallSide,
+                isFocusable: takesFocus
+            )
+            .focused($focused, equals: .subtitles)
+            .focusedName("Subtitrări", isFocused: focused == .subtitles,
+                         side: HomeLayout.heroSmallSide)
         }
         .onChange(of: showsLyrics) { _, shown in onCommand(.lyricsShown(shown)) }
         .sheet(isPresented: $showsList) { listSheet(for: station) }
@@ -426,13 +425,11 @@ struct HomeChrome: View {
 
     private func focusMoved(to control: Control?) {
         switch control {
-        case .toCorner:
-            if lastControl?.isInCorner == true {
-                // Down from the corner: back to playback.
-                focused = .play
-            } else {
-                reachCorner()
-            }
+        case let control? where HomeControl.upLandsOnAllStations(from: lastControl, to: control):
+            // Up from the page: "Toate posturile" first, whichever corner
+            // button tvOS found above (the user: "when going up, focus on
+            // toate posturile button").
+            focused = .back
         case .some(let control):
             lastControl = control
             PlayerFocus.shared.set(!control.isInCorner)
@@ -446,17 +443,20 @@ struct HomeChrome: View {
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
     case back, favorite, share, rest, sleep, settings
-    case previous, play, next, like, dislike, lyrics, list
+    case previous, play, next, like, dislike, lyrics, subtitles, list
     /// A playlist item's progress, over the buttons.
     case scrubber
     /// A playlist's line under the title: its items.
     case playlist
-    /// Out of sight right of the last button: Right from there takes
-    /// the focus up to the corner.
-    case toCorner
-
     var isInCorner: Bool {
         [.back, .list, .favorite, .share, .rest, .sleep, .settings].contains(self)
+    }
+
+    /// Whether a move from `last` to `next` came up from the page to the
+    /// top line, which lands on "Toate posturile".
+    static func upLandsOnAllStations(from last: HomeControl?, to next: HomeControl) -> Bool {
+        guard let last, !last.isInCorner else { return false }
+        return next.isInCorner && next != .back
     }
 
     /// The control that takes the focus back once the screensaver ends:
@@ -468,14 +468,16 @@ enum HomeControl: Hashable {
         hasButtons: Bool,
         hasScrubber: Bool,
         hasPlaylist: Bool = false,
-        hasLyrics: Bool
+        hasLyrics: Bool,
+        hasSubtitles: Bool = false
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
-        case nil, .toCorner?: return .play
+        case nil: return .play
         case .scrubber? where !hasScrubber: return .play
         case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
+        case .subtitles? where !hasSubtitles: return .play
         case let last?: return last
         }
     }

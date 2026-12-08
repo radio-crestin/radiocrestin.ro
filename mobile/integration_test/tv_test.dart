@@ -6,16 +6,22 @@ import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/services/video_playback_service.dart';
+import 'package:radio_crestin/services/video_subtitles.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
+import 'package:radio_crestin/tv/ambient/tv_background_gallery.dart';
+import 'package:radio_crestin/tv/ambient/tv_gallery_picture.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
+import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_marquee_text.dart';
 import 'package:radio_crestin/tv/widgets/tv_sheet.dart';
+import 'package:radio_crestin/tv/widgets/tv_video_surface.dart';
 import 'package:radio_crestin/tv/widgets/tv_youtube_search_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -285,11 +291,10 @@ void main() {
           reason: 'Down from Settings comes back to what plays');
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
-      expect(focusedButton(app), 'Somn',
-          reason: 'Left from Settings reaches the sleep timer');
+      expect(focusedButton(app), 'Setări',
+          reason: 'the list\'s corner has Settings alone: the sleep timer '
+              'is on the station page only');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
-      expect(onNowPlaying(app, Stations.alpha), isTrue,
-          reason: 'Down from "Somn" comes back to what plays');
 
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => focusedButton(app) == 'Pauză',
@@ -304,6 +309,72 @@ void main() {
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
       expect(onNowPlaying(app, Stations.alpha), isTrue,
           reason: 'Up from the first row comes back to it');
+    });
+
+    test(
+        '"Toate posturile", left of the page\'s corner, goes back to the card '
+        'that opened the page, or to "Se aude acum"', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), 'Melodii recente', reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(app.focusedLabel, 'Toate posturile',
+          reason: 'Left from the corner\'s first button reaches it');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), 'Pauză', reason: 'Down from it reaches play');
+
+      Future<void> pressBackToList() async {
+        await app.pressRemote(LogicalKeyboardKey.arrowUp);
+        await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+        expect(app.focusedLabel, 'Toate posturile', reason: app.describe());
+        await app.pressRemote(LogicalKeyboardKey.select);
+      }
+
+      await pressBackToList();
+      await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
+          reason: '"Toate posturile" to close the page, back on its card');
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the station keeps playing');
+
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => onNowPlaying(app, Stations.alpha),
+          reason: 'Up to reach what plays', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: '"Se aude acum" to open the page, play in focus');
+      await pressBackToList();
+      await app.waitFor(() => onNowPlaying(app, Stations.alpha),
+          reason: '"Toate posturile" to go back to "Se aude acum"');
+    });
+
+    test(
+        'a YouTube station\'s page offers "Postul următor" over its card; '
+        'it tunes that station in on the same page, play in focus',
+        (app) async {
+      await app.pressCard(Stations.youtubePlaylist);
+      final nextButton = find.byType(TvNextStationButton);
+      await app.waitFor(
+          () =>
+              find.byType(TvYoutubeUpNextCard).evaluate().isNotEmpty &&
+              nextButton.evaluate().isNotEmpty,
+          reason: 'the YouTube card to show, "Postul următor" over it',
+          timeout: const Duration(seconds: 30));
+      final next = app.tester.widget<TvNextStationButton>(nextButton).station;
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => app.focusedLabel == 'Postul următor: ${next.title}',
+          reason: 'Up from the card to reach "Postul următor"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () =>
+              app.audio.currentStation.valueOrNull?.slug == next.slug &&
+              find.byType(TvYoutubeUpNextCard).evaluate().isEmpty &&
+              focusedButton(app) != null,
+          reason: '${next.title} to take over the page, its buttons in focus',
+          timeout: const Duration(seconds: 30));
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'play in focus on the next station\'s page');
     });
 
     test(
@@ -372,6 +443,63 @@ void main() {
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(focusedButton(app), anyOf('Pauză', 'Redă'),
           reason: 'Down from the corner comes back to play');
+    });
+  });
+
+  group('Subtitles', () {
+    /// The subtitle lines drawn over the video.
+    String shownSubtitles(RadioApp app) => [
+          for (final e in find
+              .descendant(
+                  of: find.byType(TvVideoSurface), matching: find.byType(Text))
+              .evaluate())
+            (e.widget as Text).data ?? '',
+        ].join().trim();
+
+    VideoPlaybackService video(RadioApp app) => app.audio.videoService;
+
+    test(
+        'a video with subtitles has "Subtitrări" after its buttons; a '
+        'language chosen shows its lines over the video, "Dezactivate" '
+        'hides them (needs the internet: Apple\'s bipbop sample)',
+        (app) async {
+      await app.pressCard(Stations.subtitlesVideo);
+      await app.waitFor(() => video(app).subtitleTracks.isNotEmpty,
+          reason: 'the video\'s subtitles to come',
+          timeout: const Duration(seconds: 60));
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Subtitrări',
+          reason: 'the focus to reach "Subtitrări"', presses: 10);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Dezactivate',
+          reason: 'the choice to open on "Dezactivate"');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Engleză',
+          reason: 'the languages to offer English', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => VideoSubtitles.isShown(video(app).selectedSubtitle),
+          reason: 'English subtitles to be chosen');
+      await app.waitFor(() => shownSubtitles(app).isNotEmpty,
+          reason: 'their lines to show over the video',
+          timeout: const Duration(seconds: 45));
+      final lines = shownSubtitles(app).split('\n');
+      expect(lines.toSet().length, lines.length,
+          reason: 'each line once: $lines');
+
+      // Back on the page (it may have rested into the video), then off.
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Subtitrări',
+          reason: 'the focus back on "Subtitrări"', presses: 10);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Dezactivate',
+          reason: 'the choice to open again');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () =>
+              !VideoSubtitles.isShown(video(app).selectedSubtitle) &&
+              shownSubtitles(app).isEmpty,
+          reason: '"Dezactivate" to hide the subtitles');
     });
   });
 
@@ -831,12 +959,12 @@ void main() {
   group('Resting', () {
     bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
 
-    /// From the station page, the corner's "Ecran de redare": the resting
-    /// screen at once.
+    /// From the station page, the corner's "Ascunde butoanele": the
+    /// resting screen at once.
     Future<void> restNow(RadioApp app) async {
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
-          () => focusedButton(app) == 'Ecran de redare',
-          reason: 'the focus to reach "Ecran de redare"');
+          () => focusedButton(app) == 'Ascunde butoanele',
+          reason: 'the focus to reach "Ascunde butoanele"');
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(rests,
           reason: 'the playing screen at once',
@@ -1020,6 +1148,76 @@ void main() {
               'page, not the resting screen');
       final after = Stations.bySlug(app.audio.currentStation.value!.slug);
       await expectPlays(app, after, since: channelAt);
+    });
+  });
+
+  group('Background pictures', () {
+    List<ServedRequest> batchRequests() => [
+          for (final request in server.requests)
+            if (request.path == '/api/v1/background-images/') request,
+        ];
+    Set<int> batch(int number) =>
+        StationCatalog.pictureBatches[number].toSet();
+    int? batchOf(TvPicture? picture) =>
+        [0, 1].where((n) => batch(n).contains(picture?.id)).firstOrNull;
+    DateTime? loadedAt(TvPicture picture) => server.requests
+        .where((r) => r.path == '/images/picture-${picture.id}.png')
+        .firstOrNull
+        ?.at;
+
+    test(
+        'the season\'s pictures come a batch at a time; the next batch, '
+        'asked for ahead in the same order with its first picture loaded, '
+        'takes over once every picture has shown, behind the list too',
+        (app) async {
+      final gallery = TvBackgroundGallery.instance;
+      await gallery.refresh();
+      await app.waitFor(() => batchOf(gallery.current) != null,
+          reason: 'a picture of the season on screen');
+
+      /// Advances, letting the next batch arrive, until it takes over;
+      /// the pictures of the batch on screen that showed until then.
+      Future<Set<int>> walkBatch() async {
+        final from = batchOf(gallery.current)!;
+        final shown = {gallery.current!.id};
+        for (var n = 0; n < 12 && batchOf(gallery.current) == from; n++) {
+          await app.pumpFor(const Duration(milliseconds: 500));
+          gallery.advance();
+          if (batchOf(gallery.current) == from) shown.add(gallery.current!.id);
+        }
+        final picture = gallery.current!;
+        expect(batchOf(picture), 1 - from,
+            reason: 'the next batch took over, after $shown');
+        expect(loadedAt(picture)?.isBefore(DateTime.now()), isTrue,
+            reason: 'its first picture was loaded before it showed');
+        return shown;
+      }
+
+      // The batch on screen showed some pictures before this test.
+      await walkBatch();
+      final whole = batchOf(gallery.current)!;
+      expect(await walkBatch(), batch(whole),
+          reason: 'every picture of a batch shows before the next batch');
+      final picture = gallery.current!;
+      await app.waitFor(
+          () => find
+              .byWidgetPredicate(
+                  (w) => w is TvGalleryPicture && w.url == picture.url)
+              .evaluate()
+              .isNotEmpty,
+          reason: 'the new batch\'s picture behind the list');
+
+      final first = batchRequests().first.query;
+      expect((first['season'], first['batch'], first['seed']),
+          ('current', '0', null),
+          reason: 'a new walk asks for today\'s season in the hour\'s order');
+      final requests = batchRequests().map((r) => r.query).toList();
+      expect(requests.map((q) => (q['batch'], q['seed'])),
+          contains(('1', StationCatalog.pictureSeed)),
+          reason: 'the next batch is asked for in the same order');
+      final walksAgain = requests.skip(1).where((q) => q['batch'] == '0');
+      expect(walksAgain.map((q) => q['seed']), everyElement(isNull),
+          reason: 'after the last batch a new walk starts');
     });
   });
 

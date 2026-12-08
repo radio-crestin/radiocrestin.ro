@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_airplay/flutter_airplay.dart';
-import 'package:media_kit/media_kit.dart' show VideoTrack;
+import 'package:media_kit/media_kit.dart' show SubtitleTrack, VideoTrack;
 
 import 'video_engine.dart';
 
@@ -102,6 +102,10 @@ class NativeVideoEngine implements VideoEngine {
     await _player.setQuality(_qualities[track.id]);
     _events.onSelectedVideoTrack(track);
   }
+
+  /// The phone offers no subtitles yet: none are reported, none shown.
+  @override
+  Future<void> setSubtitleTrack(SubtitleTrack track) async {}
 
   @override
   Future<void> play() => _player.play();

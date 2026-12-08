@@ -26,6 +26,9 @@ struct NowPlayingView: View {
 
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
+    /// The station the channel key's next tunes in, for the YouTube page's
+    /// "Postul următor".
+    var nextStation: Station? = nil
     let onPrev: () -> Void
     let onNext: () -> Void
 
@@ -241,7 +244,7 @@ struct NowPlayingView: View {
 
     /// Why nothing plays, beside a code that opens the station on the
     /// phone (`phoneURL`), where YouTube plays. The first clip holds the
-    /// focus. No station buttons: Back returns to the list, on the card
+    /// focus, under "Postul următor". Back returns to the list, on the card
     /// this page was opened from, and the remote's channel keys move to
     /// the station before or after.
     private func unavailableLayout(
@@ -306,6 +309,11 @@ struct NowPlayingView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(8)
                 .fixedSize(horizontal: false, vertical: true)
+            if let nextStation {
+                // Above the clips (the user: "add also a button above the
+                // playlist to continue to the next station").
+                NextStationButton(station: nextStation, action: onNext)
+            }
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
                     heading: "Clipuri",
@@ -437,7 +445,7 @@ struct NowPlayingView: View {
                 .onMoveCommand(perform: cornerMoved)
             CircleControl(
                 icon: "sparkles.tv",
-                label: "Ecran de redare",
+                label: "Ascunde butoanele",
                 size: Self.smallSide,
                 onFocusChange: controlFocusChanged
             ) { restNow += 1 }
@@ -1820,40 +1828,40 @@ private struct PlayerMenu: View {
     }
 }
 
-/// The video's subtitles, when its stream has some: a press opens the
-/// choice of language, or none (`ChoiceSheet`).
-private struct SubtitlesButton: View {
-    @ObservedObject var subtitles: SubtitleSelection
-    let onFocusChange: (String, Bool) -> Void
-
-    @State private var isChoosing = false
+/// The station after this one, named with its logo: a press tunes it in
+/// as the channel key does, on its own page.
+private struct NextStationButton: View {
+    let station: Station
+    let action: () -> Void
 
     var body: some View {
-        if !subtitles.options.isEmpty {
-            CircleControl(
-                icon: subtitles.selected == nil
-                    ? "captions.bubble" : "captions.bubble.fill",
-                tint: subtitles.selected == nil ? Theme.textPrimary : Theme.primary,
-                isSelected: subtitles.selected != nil,
-                label: "Subtitrări",
-                onFocusChange: onFocusChange
-            ) { isChoosing = true }
-            .sheet(isPresented: $isChoosing) {
-                ChoiceSheet(
-                    title: "Subtitrări",
-                    explanation: "Subtitrările acestui clip. Alegerea rămâne pentru următoarele.",
-                    choices: [.init(value: SubtitleSelection.offID, label: "Dezactivate")]
-                        + subtitles.options.map { .init(value: $0.id, label: $0.name) },
-                    selection: Binding(
-                        get: { subtitles.selected?.id ?? SubtitleSelection.offID },
-                        set: { id in
-                            subtitles.choose(subtitles.options.first { $0.id == id })
-                        }
-                    ),
-                    onClose: { isChoosing = false }
+        Button(action: action) {
+            HStack(spacing: 14) {
+                StationArtwork(
+                    station: station,
+                    cornerRadius: 8,
+                    targetSize: CGSize(width: 44, height: 44)
                 )
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Postul următor")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text(station.title)
+                        .font(.system(size: 24, weight: .semibold))
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 22, weight: .bold))
+                    .padding(.leading, 4)
             }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
         }
+        .circleButtonStyle()
+        .buttonBorderShape(.capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Postul următor: \(station.title)")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

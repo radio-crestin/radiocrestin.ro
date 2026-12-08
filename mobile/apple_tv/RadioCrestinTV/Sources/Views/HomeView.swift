@@ -31,56 +31,33 @@ enum HomeLayout {
     static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
     /// The player's lines: a long title slides within them.
     static let heroLinesWidth: CGFloat = 820
-    /// From the top of the screen to the hero's buttons.
-    static let heroControlsTop: CGFloat =
-        heroContentTop + heroLinesInset + HomeHero.linesHeight + heroLinesToControls
-
     // The lines and the buttons, one group in the middle of the artwork's
-    // height: as much room over it as under it, and the golden ratio's
-    // smaller part of that between the lines and the buttons.
+    // height, with the room of a playlist item's scrubber between them
+    // for every station: from one station to the next, nothing moves (the
+    // user: "when i press next, there is no layout shift keep the station
+    // name, listeners, song title and so on the same"). A radio leaves
+    // that room empty. The same golden spacing around each piece.
     static let goldenRatio: CGFloat = 1.618
-    private static var heroGroupRoom: CGFloat {
-        heroArtworkSide - HomeHero.linesHeight - heroPlaySide
-    }
-    /// From the artwork's top to the station's line.
-    static let heroLinesInset: CGFloat =
-        (heroGroupRoom / (2 + 1 / goldenRatio)).rounded()
-    /// From the artist's line to the buttons.
-    static let heroLinesToControls: CGFloat =
-        (heroLinesInset / goldenRatio).rounded()
-    // A playlist's item that plays has a scrubber between the lines and
-    // the buttons: the same golden spacing, around one more piece, the
-    // group still in the middle of the artwork's height.
     /// The scrubber's height (`VodProgressBar`): its dot's box, then the
     /// times under it.
     static let scrubberHeight: CGFloat = 36 + 4 + 22
-    private static var scrubbingRoom: CGFloat {
+    private static var groupRoom: CGFloat {
         heroArtworkSide - HomeHero.linesHeight - scrubberHeight - heroPlaySide
     }
-    private static let scrubbingLinesInset: CGFloat =
-        (scrubbingRoom / (2 + 2 / goldenRatio)).rounded()
-    private static let scrubbingGap: CGFloat =
-        (scrubbingLinesInset / goldenRatio).rounded()
+    /// From the artwork's top to the station's line.
+    static let heroLinesInset: CGFloat =
+        (groupRoom / (2 + 2 / goldenRatio)).rounded()
+    private static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
     /// From the top of the screen to a playlist item's scrubber.
     static let scrubberTop: CGFloat =
-        heroContentTop + scrubbingLinesInset + HomeHero.linesHeight + scrubbingGap
-
-    /// From the artwork's top to the station's line.
-    static func heroLinesInset(hasScrubber: Bool) -> CGFloat {
-        hasScrubber ? scrubbingLinesInset : heroLinesInset
-    }
-
+        heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
     /// From the top of the screen to the hero's buttons.
-    static func heroControlsTop(hasScrubber: Bool) -> CGFloat {
-        hasScrubber ? scrubberTop + scrubberHeight + scrubbingGap : heroControlsTop
-    }
-
+    static let heroControlsTop: CGFloat = scrubberTop + scrubberHeight + groupGap
     /// From the top of the screen to the line under the title: a
     /// playlist's, which opens its items (`HomeChrome`).
-    static func heroSubtitleTop(hasScrubber: Bool) -> CGFloat {
-        heroContentTop + heroLinesInset(hasScrubber: hasScrubber)
+    static let heroSubtitleTop: CGFloat =
+        heroContentTop + heroLinesInset
             + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
-    }
 
     /// The play button, larger than the buttons beside it. A little
     /// smaller than Now Playing's, in the measure of the station page's
@@ -439,7 +416,7 @@ struct HomeView: View {
             player: player,
             isActive: isActive,
             isFocused: $nowPlayingFocused,
-            action: openStationPage,
+            action: { pressNowPlaying(station) },
             onUp: { headerFocus = UUID() },
             onDown: { focusCard(in: appState.homeShelves.first { !$0.stations.isEmpty }) }
         )
@@ -448,6 +425,22 @@ struct HomeView: View {
             topHeldNowPlaying = true
             listTopTookFocus()
         }
+    }
+
+    /// A press on what plays: its page, the station playing. Shown but
+    /// not playing (paused, or the one heard last before the app opened),
+    /// it plays as a press on its card does, in that card's row (the user:
+    /// "when i get back and i press on it, it's not starting that exact
+    /// station").
+    private func pressNowPlaying(_ station: Station) {
+        let plays = appState.currentStation?.id == station.id && player.wantsToPlay
+        guard !plays, let shelf = appState.linkedStation(slug: station.slug)?.shelf
+            ?? appState.homeShelves.first(where: { $0.stations.contains { $0.id == station.id } })
+        else {
+            openStationPage()
+            return
+        }
+        onCommand(.press(station, in: shelf))
     }
 
     private func listTopTookFocus() {
@@ -477,8 +470,13 @@ struct HomeView: View {
             // moves it by exactly that. Each row still builds only the
             // cards on screen.
             VStack(alignment: .leading, spacing: 0) {
-                // The brand's and the list's buttons' room.
+                // The brand's and the list's buttons' room, and what plays.
+                // Where it stands tells how far the page scrolled: what
+                // plays, drawn over the page, goes up with it (`HomeTop`).
                 Color.clear.frame(height: HomeLayout.listTop(showsNowPlaying: showsNowPlaying))
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { minY in
+                        top.pageMoved(by: -minY - HomeLayout.scrollerTop(showsNowPlaying: showsNowPlaying))
+                    }
                 let lines = HomeShelves.lines(of: shelves, perLine: HomeLayout.cardsPerLine)
                 ForEach(lines) { line in
                     let shelf = line.shelf
@@ -658,6 +656,12 @@ private struct NowPlayingOverlay: View {
     /// not the one tvOS finds under the wide button.
     let onDown: () -> Void
 
+    /// Clear at the page's top, gone once it has risen to the brand's line.
+    static func opacity(scrolled: CGFloat) -> Double {
+        let rise = HomeLayout.listTop - HomeLayout.topBarTop
+        return Double(min(1, max(0, (rise - scrolled) / rise)))
+    }
+
     var body: some View {
         let takesFocus = isActive && !top.isPastFirstRow
         NowPlayingRow(station: station, player: player, action: action)
@@ -674,8 +678,12 @@ private struct NowPlayingOverlay: View {
             .padding(.leading, HomeLayout.margin)
             .padding(.top, HomeLayout.listTop)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .opacity(top.isPastFirstRow ? 0 : 1)
-            .animation(HomeTop.change, value: top.isPastFirstRow)
+            // Part of the list (the user: "make sure that the current
+            // playing on homescreen is part of the list and it's scrolled
+            // up when i go and focus on items"): it goes up with the page,
+            // fading out as it reaches the brand's line.
+            .offset(y: -top.scrolled)
+            .opacity(Self.opacity(scrolled: top.scrolled))
             .accessibilityHidden(!takesFocus)
             .transition(.opacity)
     }
@@ -728,6 +736,16 @@ final class HomeTop: ObservableObject {
 
     /// How the top's own controls come and go.
     static let change: Animation = .easeInOut(duration: 0.2)
+
+    /// How far the page has scrolled from its top, for what plays, which
+    /// goes up with it as if it were the list's first item. Published by
+    /// the half point: a scroll sends it at every frame.
+    @Published private(set) var scrolled: CGFloat = 0
+
+    func pageMoved(by offset: CGFloat) {
+        let offset = max(0, offset)
+        if abs(offset - scrolled) >= 0.5 { scrolled = offset }
+    }
 
     func cardTookFocus(in shelf: StationShelf.ID) {
         focusedShelf = shelf
@@ -792,22 +810,18 @@ private struct PlayingStationHero: View {
                     isConnecting: connecting.isOn && saysConnecting,
                     wasHeardLast: hero.reason == .heardLast,
                     isFavorite: appState.isFavorite(station),
-                    categories: HomeShelves.categoryNames(
-                        of: station.id, in: shelves
-                    ),
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
                     showsVideo: isCurrent && player.isVideoContent,
-                    hasScrubber: HomeHeroText.hasScrubber(
-                        station, isCurrent: isCurrent, playsItem: player.currentPlaylistItem != nil
-                    ),
                     subtitleIsButton: station.kind == .playlist
                 )
             } else {
                 Color.clear
             }
         }
-        // Another station fades in over the last one (see `HomeHero`).
-        .animation(Self.stationChange, value: hero?.station.id)
+        // Another station's lines replace the last one's at once, in the
+        // same places (see `HomeHero`); its picture fades in over the
+        // last one's, from memory (`prefetchNeighbours`).
+        .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
         .task(id: connecting) {
             saysConnecting = false
             guard connecting.isOn else { return }
@@ -833,7 +847,27 @@ private struct PlayingStationHero: View {
     private static let connectingGrace: Duration = .seconds(3)
 
     /// The app's content-change fade.
-    private static let stationChange: Animation = .easeInOut(duration: 0.25)
+    @Environment(\.displayScale) private var displayScale
+
+    /// The pictures of the stations before and after, as this page asks
+    /// for them: previous / next shows the new station's on the first
+    /// frame (the user: "optimize to have low latency, make sure that you
+    /// display it very fast").
+    private func prefetchNeighbours(of station: Station?) async {
+        guard let station else { return }
+        let neighbours = [
+            appState.nextStation(after: station),
+            appState.previousStation(before: station),
+        ].compactMap { $0 }
+        let requests = neighbours.map {
+            StationArtwork.urls(for: $0, width: HomeLayout.tilePictureWidth, scale: displayScale)
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for urls in requests {
+                group.addTask { @MainActor in _ = await ArtworkLoader.shared.image(for: urls) }
+            }
+        }
+    }
 }
 
 /// The video of the station that plays, a TV or a playlist's video, behind

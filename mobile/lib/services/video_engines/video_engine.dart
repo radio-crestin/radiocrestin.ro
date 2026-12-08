@@ -1,4 +1,4 @@
-import 'package:media_kit/media_kit.dart' show VideoTrack;
+import 'package:media_kit/media_kit.dart' show SubtitleTrack, VideoTrack;
 
 /// What a [VideoEngine] reports about the media it plays, to
 /// `VideoPlaybackService`, which keeps it for the app.
@@ -21,6 +21,18 @@ abstract interface class VideoEngineEvents {
   /// The qualities the current media offers (HLS variants).
   void onVideoTracks(List<VideoTrack> tracks);
   void onSelectedVideoTrack(VideoTrack track);
+
+  /// The subtitle tracks the player found in the current media, and the
+  /// one it shows.
+  void onSubtitleTracks(List<SubtitleTrack> tracks);
+  void onSelectedSubtitle(SubtitleTrack track);
+
+  /// The WebVTT renditions of the current media's HLS master, which the
+  /// player itself leaves out; [VideoEngine.setSubtitleTrack] loads one.
+  void onSubtitleRenditions(List<SubtitleTrack> renditions);
+
+  /// The subtitle text on screen now.
+  void onSubtitleText(List<String> texts);
 
   /// Whether an AirPlay device (an Apple TV) plays the video now.
   void onExternal(bool external);
@@ -55,6 +67,10 @@ abstract class VideoEngine {
   /// One of the tracks [VideoEngineEvents.onVideoTracks] offered, or
   /// [VideoTrack.auto].
   Future<void> setVideoTrack(VideoTrack track);
+
+  /// Shows [track] (one the events offered, or one read from its
+  /// playlist), or none with [SubtitleTrack.no].
+  Future<void> setSubtitleTrack(SubtitleTrack track);
 
   Future<void> dispose();
 }

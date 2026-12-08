@@ -5,6 +5,7 @@
     "photographer": "Thomas Griesbeck",
     "source_url": "https://unsplash.com/photos/evergreen-trees-in-dense-mountain-fog-BS-Uxe8wU5Y",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit",
       "natura"
@@ -16,6 +17,7 @@
     "photographer": "Paul Pastourmatzis",
     "source_url": "https://unsplash.com/photos/landscape-photography-of-mountains-qKIaA41lMjM",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "natura"
@@ -27,6 +29,7 @@
     "photographer": "Alessio Soggetti",
     "source_url": "https://unsplash.com/photos/view-of-mountain-PdGBci-4jR8",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "natura"
     ]
@@ -37,6 +40,7 @@
     "photographer": "Roberto Nickson",
     "source_url": "https://unsplash.com/photos/calm-mountain-lake-reflecting-snowy-peaks-vZ1JAXUO3-0",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "linistit",
@@ -50,6 +54,7 @@
     "photographer": "Jonathan Bean",
     "source_url": "https://unsplash.com/photos/calm-sea-under-golden-clouds-ywnnwzcdR5o",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "linistit",
@@ -62,6 +67,7 @@
     "photographer": "Peter F",
     "source_url": "https://unsplash.com/photos/body-of-water-during-sunset-fibrknjbpUo",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "lauda",
       "rugaciune"
@@ -73,6 +79,7 @@
     "photographer": "Explore with Joshua",
     "source_url": "https://unsplash.com/photos/body-of-water-under-blue-sky-during-sunset-a3xymeWNDso",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "speranta"
@@ -84,6 +91,7 @@
     "photographer": "Chris Galbraith",
     "source_url": "https://unsplash.com/photos/landscape-photography-of-sunset-j_3qB1KygQ4",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune"
     ]
@@ -94,6 +102,7 @@
     "photographer": "Chris Lawton",
     "source_url": "https://unsplash.com/photos/mountain-with-trees-covered-with-fogs-at-daytime-6tfO1M8_gas",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "linistit",
@@ -107,6 +116,7 @@
     "photographer": "Arturrro",
     "source_url": "https://unsplash.com/photos/misty-forest-x48QL8gNYZ8",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit",
@@ -119,6 +129,7 @@
     "photographer": "Jack Prommel",
     "source_url": "https://unsplash.com/photos/green-trees-on-brown-field-during-daytime-nK4VdS1izPw",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit",
       "natura"
@@ -130,6 +141,7 @@
     "photographer": "Friso Baaij",
     "source_url": "https://unsplash.com/photos/grass-during-golden-hour-TdCGeph5hCQ",
     "time_of_day": "day",
+    "season": "summer",
     "categories": [
       "lauda",
       "multumire",
@@ -142,6 +154,7 @@
     "photographer": "Benoît Deschasaux",
     "source_url": "https://unsplash.com/photos/a-field-of-wheat-k1aKwgXB3u0",
     "time_of_day": "day",
+    "season": "summer",
     "categories": [
       "lauda",
       "multumire",
@@ -154,6 +167,7 @@
     "photographer": "Waranont (Joe)",
     "source_url": "https://unsplash.com/photos/aerial-photography-of-trees-on-hills-acJmkKwEMR4",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "natura",
@@ -166,6 +180,7 @@
     "photographer": "Alessio Soggetti",
     "source_url": "https://unsplash.com/photos/snow-covered-mountain-summit-wH3POmZAsio",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer",
@@ -178,6 +193,7 @@
     "photographer": "Alessio Soggetti",
     "source_url": "https://unsplash.com/photos/snow-covered-mountain-under-blue-sky-during-daytime-xXIRSZmzvU8",
     "time_of_day": "day",
+    "season": "winter",
     "categories": [
       "lauda",
       "natura",
@@ -190,6 +206,7 @@
     "photographer": "Patrick Mueller",
     "source_url": "https://unsplash.com/photos/snow-covered-trees-during-daytime-9lEGCbgAQSQ",
     "time_of_day": "day",
+    "season": "winter",
     "categories": [
       "linistit",
       "natura",
@@ -202,6 +219,7 @@
     "photographer": "Tapio Haaja",
     "source_url": "https://unsplash.com/photos/gray-tall-trees-Ho9GO6v-HdM",
     "time_of_day": "day",
+    "season": "winter",
     "categories": [
       "natura",
       "craciun"
@@ -213,6 +231,7 @@
     "photographer": "Pascal Debrunner",
     "source_url": "https://unsplash.com/photos/the-sun-shines-through-the-trees-in-a-snowy-forest-O-MG9HpNKgI",
     "time_of_day": "day",
+    "season": "winter",
     "categories": [
       "speranta",
       "natura",
@@ -225,6 +244,7 @@
     "photographer": "Johannes Plenio",
     "source_url": "https://unsplash.com/photos/forest-heat-by-sunbeam-RwHv7LgeC7s",
     "time_of_day": "day",
+    "season": "autumn",
     "categories": [
       "lauda",
       "multumire",
@@ -238,6 +258,7 @@
     "photographer": "Sebastian Unrau",
     "source_url": "https://unsplash.com/photos/autumn-path-through-misty-forest-CoD2Q92UaEg",
     "time_of_day": "day",
+    "season": "autumn",
     "categories": [
       "multumire",
       "linistit",
@@ -250,6 +271,7 @@
     "photographer": "Luca Bravo",
     "source_url": "https://unsplash.com/photos/aerial-view-photography-of-forest-A-fubu9QJxE",
     "time_of_day": "day",
+    "season": "autumn",
     "categories": [
       "lauda",
       "multumire"
@@ -261,6 +283,7 @@
     "photographer": "Lukasz Szmigiel",
     "source_url": "https://unsplash.com/photos/pathway-between-inline-trees-during-golden-hour-ps2daRcXYes",
     "time_of_day": "day",
+    "season": "autumn",
     "categories": [
       "lauda",
       "multumire",
@@ -273,6 +296,7 @@
     "photographer": "Wes Hicks",
     "source_url": "https://unsplash.com/photos/green-grass-field-during-daytime-jr7bl8PVOfw",
     "time_of_day": "day",
+    "season": "spring",
     "categories": [
       "natura",
       "copii"
@@ -284,6 +308,7 @@
     "photographer": "Benjamin Voros",
     "source_url": "https://unsplash.com/photos/snow-mountain-under-stars-phIFdC6lA4E",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer",
@@ -296,6 +321,7 @@
     "photographer": "Martin Jernberg",
     "source_url": "https://unsplash.com/photos/snow-covered-brown-mountain-UdURxHDhrgY",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer"
@@ -307,6 +333,7 @@
     "photographer": "Casey Horner",
     "source_url": "https://unsplash.com/photos/half-dome-under-stars-in-yosemite-O0R5XZfKUGQ",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer"
@@ -318,6 +345,7 @@
     "photographer": "Nitish Meena",
     "source_url": "https://unsplash.com/photos/landscape-photography-of-mountains-with-cloudy-skies-during-golden-hour-RbbdzZBKRDY",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "cer",
@@ -330,6 +358,7 @@
     "photographer": "Arto Marttinen",
     "source_url": "https://unsplash.com/photos/sea-of-clouds-fHXP17AxOEk",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "cer"
@@ -341,6 +370,7 @@
     "photographer": "Tom Barrett",
     "source_url": "https://unsplash.com/photos/sunlight-through-clouds-photography-7FNOH-qSxMI",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "speranta",
       "cer",
@@ -353,6 +383,7 @@
     "photographer": "Andreas Kind",
     "source_url": "https://unsplash.com/photos/mountain-covered-with-clouds-bUhzlj3gGso",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "cer"
@@ -364,6 +395,7 @@
     "photographer": "Sam Schooler",
     "source_url": "https://unsplash.com/photos/cloudy-sky-during-daytime-E9aetBe2w40",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "speranta",
@@ -377,6 +409,7 @@
     "photographer": "Todd Quackenbush",
     "source_url": "https://unsplash.com/photos/cumulunimbus-clouds-with-sun-rays-RmNAdoJNFJs",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "speranta",
@@ -389,6 +422,7 @@
     "photographer": "Emma Harper",
     "source_url": "https://unsplash.com/photos/wide-lake-over-sunset-view-j3CjZYckM88",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit"
@@ -400,6 +434,7 @@
     "photographer": "Intricate Explorer",
     "source_url": "https://unsplash.com/photos/body-of-water-near-mountain-during-daytime-YfuhiAIy5e0",
     "time_of_day": "day",
+    "season": "autumn",
     "categories": [
       "multumire",
       "linistit",
@@ -412,6 +447,7 @@
     "photographer": "Davide Cantelli",
     "source_url": "https://unsplash.com/photos/sun-reflection-on-calm-water-near-green-mountains-H3giJcTw__w",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "speranta",
@@ -424,6 +460,7 @@
     "photographer": "Jay Mantri",
     "source_url": "https://unsplash.com/photos/top-view-of-river-ZrOykAWzLaM",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit",
       "natura",
@@ -436,6 +473,7 @@
     "photographer": "Jeremy Bishop",
     "source_url": "https://unsplash.com/photos/landscape-photography-of-empty-deset--FKhxUvwImw",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit",
@@ -448,6 +486,7 @@
     "photographer": "Mikk Tõnissoo",
     "source_url": "https://unsplash.com/photos/black-textile-PWf-Dr2qpOo",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "natura"
@@ -459,6 +498,7 @@
     "photographer": "Arindam Saha",
     "source_url": "https://unsplash.com/photos/mountains-covered-with-fogs-PwzISwC2kLs",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit",
       "natura",
@@ -471,6 +511,7 @@
     "photographer": "Nikola Majksner",
     "source_url": "https://unsplash.com/photos/grass-field-and-mountain-ranges-hXNGeAFOgT4",
     "time_of_day": "day",
+    "season": "summer",
     "categories": [
       "natura",
       "copii"
@@ -482,6 +523,7 @@
     "photographer": "Dimitri Iakymuk",
     "source_url": "https://unsplash.com/photos/purple-flower-field-under-blue-sky-during-daytime-mCR10j_B6sM",
     "time_of_day": "day",
+    "season": "summer",
     "categories": [
       "cer",
       "natura",
@@ -494,6 +536,7 @@
     "photographer": "v2osk",
     "source_url": "https://unsplash.com/photos/aurora-borealis-Ovn1hyBge38",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "linistit",
       "speranta",
@@ -506,6 +549,7 @@
     "photographer": "Vincent Guth",
     "source_url": "https://unsplash.com/photos/silhouette-of-trees-near-aurora-borealis-at-night-62V7ntlKgL8",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "speranta",
       "cer",
@@ -518,6 +562,7 @@
     "photographer": "John Thomas",
     "source_url": "https://unsplash.com/photos/a-small-waterfall-in-the-middle-of-a-forest-SqrZCO21V-Y",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit",
       "natura"
@@ -529,6 +574,7 @@
     "photographer": "Craig Melville",
     "source_url": "https://unsplash.com/photos/brown-rocky-mountain-beside-body-of-water-during-daytime-NDIegxhmeWw",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "natura"
@@ -540,6 +586,7 @@
     "photographer": "Joshua Woroniecki",
     "source_url": "https://unsplash.com/photos/mountains-reflect-in-a-serene-turquoise-lake-o5nOR7XVPZw",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "lauda",
       "linistit",
@@ -553,6 +600,7 @@
     "photographer": "Louise Pilgaard",
     "source_url": "https://unsplash.com/photos/green-grass-near-lake-under-cloudy-sky-during-daytime-Phe8Ot-wgCM",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit"
     ]
@@ -563,6 +611,7 @@
     "photographer": "Luca Bravo",
     "source_url": "https://unsplash.com/photos/body-of-water-surrounded-by-pine-trees-during-daytime-ESkw2ayO2As",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "natura"
     ]
@@ -573,6 +622,7 @@
     "photographer": "Tobias Tullius",
     "source_url": "https://unsplash.com/photos/trees-covered-with-fog-RhjVGxILcqE",
     "time_of_day": "day",
+    "season": "any",
     "categories": [
       "linistit",
       "natura"
@@ -584,6 +634,7 @@
     "photographer": "Phil Botha",
     "source_url": "https://unsplash.com/photos/silhouette-of-mountain-peak-at-nighttime-a0TJ3hy-UD8",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer",
@@ -596,6 +647,7 @@
     "photographer": "Colin Watts",
     "source_url": "https://unsplash.com/photos/a-view-of-the-night-sky-with-the-milky-in-the-distance-eYXrvDWeJWs",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "lauda",
       "rugaciune",
@@ -608,6 +660,7 @@
     "photographer": "Juskteez Vu",
     "source_url": "https://unsplash.com/photos/milky-way-over-mountain-and-lake-mwhklqGVzck",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit",
@@ -621,6 +674,7 @@
     "photographer": "Jackson Hendry",
     "source_url": "https://unsplash.com/photos/silhouette-of-trees-near-body-of-water-under-sky-with-stars-eodA_8CTOFo",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit",
@@ -634,6 +688,7 @@
     "photographer": "Bas van der Horst",
     "source_url": "https://unsplash.com/photos/snow-filled-tall-trees-under-purple-sky-full-of-stars-egzVUq4o7bM",
     "time_of_day": "night",
+    "season": "winter",
     "categories": [
       "rugaciune",
       "cer",
@@ -647,6 +702,7 @@
     "photographer": "brandon siu",
     "source_url": "https://unsplash.com/photos/icy-mountains-under-starry-night-nI7knd5sQfo",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer",
@@ -659,6 +715,7 @@
     "photographer": "Slava Auchynnikau",
     "source_url": "https://unsplash.com/photos/snowy-lunar-landscape-under-a-starry-night-sky-DjPMpSqHxPs",
     "time_of_day": "night",
+    "season": "winter",
     "categories": [
       "rugaciune",
       "cer",
@@ -672,6 +729,7 @@
     "photographer": "Marek Piwnicki",
     "source_url": "https://unsplash.com/photos/snowy-mountains-under-a-starry-night-sky-SumjjLhysZM",
     "time_of_day": "night",
+    "season": "winter",
     "categories": [
       "rugaciune",
       "cer",
@@ -685,6 +743,7 @@
     "photographer": "Parker Hilton",
     "source_url": "https://unsplash.com/photos/a-moon-over-a-forest-vFzZ1_LPttk",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "natura"
@@ -696,6 +755,7 @@
     "photographer": "Y S",
     "source_url": "https://unsplash.com/photos/a-full-moon-rising-over-a-lake-with-mountains-in-the-background-jrHaA9zyGV0",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit",
@@ -708,6 +768,7 @@
     "photographer": "Mateusz Klein",
     "source_url": "https://unsplash.com/photos/a-full-moon-rising-over-a-snowy-mountain-a1BlhTu0lMI",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "craciun"
@@ -719,6 +780,7 @@
     "photographer": "Dulcey Lima",
     "source_url": "https://unsplash.com/photos/a-full-moon-rising-over-a-mountain-range-t1-oTgo0O2M",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune"
     ]
@@ -729,6 +791,7 @@
     "photographer": "Priscilla Du Preez 🇨🇦",
     "source_url": "https://unsplash.com/photos/reflecting-photography-mountain-HhCANDrFzZ0",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "linistit",
       "speranta",
@@ -742,6 +805,7 @@
     "photographer": "Jonatan Pie",
     "source_url": "https://unsplash.com/photos/aurora-borealis-over-dark-mountain-lake-e2MnKlEFcTg",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "linistit",
       "speranta",
@@ -754,6 +818,7 @@
     "photographer": "Vincent Guth",
     "source_url": "https://unsplash.com/photos/river-beside-snowfield-under-aurora-borealis-Sdc35GnHgvI",
     "time_of_day": "night",
+    "season": "winter",
     "categories": [
       "linistit",
       "speranta",
@@ -767,6 +832,7 @@
     "photographer": "Jonatan Pie",
     "source_url": "https://unsplash.com/photos/reflection-of-snow-covered-mountain-on-river-during-night-fa9UZWQmWIg",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "speranta",
       "cer",
@@ -780,6 +846,7 @@
     "photographer": "Michael Kucharski",
     "source_url": "https://unsplash.com/photos/brown-rock-formation-on-body-of-water-during-daytime-GSf2UBfZ14Y",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "linistit"
@@ -791,6 +858,7 @@
     "photographer": "Zoltan Tasi",
     "source_url": "https://unsplash.com/photos/sunset-in-ocean-S3-P9mi2mSQ",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune",
       "cer"
@@ -802,6 +870,7 @@
     "photographer": "Brian Yurasits",
     "source_url": "https://unsplash.com/photos/calm-sea-under-full-moon-view-4W__MinUHok",
     "time_of_day": "night",
+    "season": "any",
     "categories": [
       "rugaciune"
     ]
@@ -812,10 +881,4477 @@
     "photographer": "Kym MacKinnon",
     "source_url": "https://unsplash.com/photos/black-rock-formations-at-night-time-VgWmgw4BDdY",
     "time_of_day": "night",
+    "season": "winter",
     "categories": [
       "rugaciune",
       "natura",
       "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1776493929451-ea8c09a2b09f",
+    "description": "Misty lake reflects colorful autumn trees on a mountainside",
+    "photographer": "Ryan Liu",
+    "source_url": "https://unsplash.com/photos/misty-lake-reflects-colorful-autumn-trees-on-a-mountainside-EpyJ6JL4BaI",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1759395073808-17782f3d8d66",
+    "description": "Lake reflecting trees and mountains at sunset",
+    "photographer": "Pascal Debrunner",
+    "source_url": "https://unsplash.com/photos/lake-reflecting-trees-and-mountains-at-sunset-_JS8-6Nm_6o",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1759579059689-5a6166922871",
+    "description": "Autumn trees on a mountainside",
+    "photographer": "Wendi Wells",
+    "source_url": "https://unsplash.com/photos/autumn-trees-on-a-mountainside-under-a-blue-sky-rse_ZoJNBVg",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1470748085385-5fbb3018c796",
+    "description": "Autumn forest and a cabin reflected in a lake",
+    "photographer": "Sašo Tušar",
+    "source_url": "https://unsplash.com/photos/reflective-photography-of-cabin-in-forest-s-k-2N90yuY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1670180909163-211c7a1fa3cf",
+    "description": "Autumn hills above a misty valley",
+    "photographer": "Dawid Tkocz",
+    "source_url": "https://unsplash.com/photos/a-town-in-the-valley-Rd3kqFjnWvk",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1595444042058-f038c7e0e778",
+    "description": "Golden wheat field under white clouds",
+    "photographer": "Nick Fewings",
+    "source_url": "https://unsplash.com/photos/brown-wheat-field-under-blue-and-white-cloudy-sky-during-daytime-aEJP6b-VMxY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1633433087211-bee8e14a9d1b",
+    "description": "Moon above an autumn forest",
+    "photographer": "Abbas Tehrani",
+    "source_url": "https://unsplash.com/photos/a-full-moon-is-seen-above-a-forest-DkbzEAoM6Kw",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1728864146349-8a368ace3e4c",
+    "description": "Sun shining through an autumn forest",
+    "photographer": "Emerson Peters",
+    "source_url": "https://unsplash.com/photos/the-sun-is-shining-through-the-trees-in-the-woods-sWJTOyV-ID8",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "speranta",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1731652374450-e7058b5f8018",
+    "description": "Autumn hillside with colorful trees",
+    "photographer": "Jay Alexander",
+    "source_url": "https://unsplash.com/photos/a-scenic-view-of-a-hillside-with-trees-in-the-foreground-12RICHRtb_A",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1725799958900-fd32851ae5a9",
+    "description": "Autumn trees under a cloudy sky",
+    "photographer": "Nastia Petruk",
+    "source_url": "https://unsplash.com/photos/a-field-with-trees-and-clouds-in-the-background-mf3z-hS6jrI",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1725974044446-5bd199ed505d",
+    "description": "Golden autumn tree in a meadow",
+    "photographer": "Michael Hamments",
+    "source_url": "https://unsplash.com/photos/a-tree-with-yellow-leaves-in-a-field-PSN-gFlXamg",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1599069563038-ab4d34f8f2b9",
+    "description": "Rocky slope above a small mountain lake",
+    "photographer": "Taylor Brandon",
+    "source_url": "https://unsplash.com/photos/brown-mountain-near-body-of-water-during-daytime-x_IVJTkmgTY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1607945847939-59e23620de4a",
+    "description": "Autumn hills at sunset",
+    "photographer": "Adam Gavlák",
+    "source_url": "https://unsplash.com/photos/green-trees-on-green-grass-field-near-mountains-during-daytime-mDXEG1R--TA",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1666033402224-32e982c253f7",
+    "description": "Sheep grazing below autumn woods",
+    "photographer": "Rachel Reinhardt",
+    "source_url": "https://unsplash.com/photos/a-herd-of-sheep-grazing-in-a-field-PPTQyCVx22w",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1507371341162-763b5e419408",
+    "description": "Lake framed by autumn forest",
+    "photographer": "Ricardo Gomez Angel",
+    "source_url": "https://unsplash.com/photos/lake-sorrounded-by-trees-4hhP-Ud4e84",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1635996343716-ebcc2f2639f8",
+    "description": "Autumn hedgerow before green hills",
+    "photographer": "Gary Yost",
+    "source_url": "https://unsplash.com/photos/a-wooden-post-in-the-middle-of-a-field-XbI88fNPZJE",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1583599507487-eea43bae3604",
+    "description": "Red maple over a turquoise lake",
+    "photographer": "Kishor",
+    "source_url": "https://unsplash.com/photos/brown-and-yellow-leaves-tree-near-body-of-water-during-daytime-VW2vRZVYILI",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1670316857992-dea1a7fad333",
+    "description": "Autumn valleys under a sea of fog",
+    "photographer": "martin bennie",
+    "source_url": "https://unsplash.com/photos/a-view-of-a-mountain-range-and-clouds-from-above-oJxoDn1NfZQ",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1781658124873-10a4a75332e3",
+    "description": "Sunlight illuminating a field of dry grass with distant mountains",
+    "photographer": "Arian Montazeri",
+    "source_url": "https://unsplash.com/photos/sunlight-illuminating-a-field-of-dry-grass-with-distant-mountains-3riSspta6us",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "speranta",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1765717303037-4fd4474fec48",
+    "description": "Autumn trees reflected in a calm lake at sunset",
+    "photographer": "Sergiu Vălenaș",
+    "source_url": "https://unsplash.com/photos/autumn-trees-reflected-in-a-calm-lake-at-sunset-A5_pqg7V9dk",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1572982225044-96571a3c6953",
+    "description": "Red autumn tree against the sky",
+    "photographer": "Kelly Sikkema",
+    "source_url": "https://unsplash.com/photos/red-leaved-tree-JNRZil3n-OQ",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1773009082212-4f65c8975185",
+    "description": "Bare trees and green hills in late autumn",
+    "photographer": "Alex W",
+    "source_url": "https://unsplash.com/photos/bare-trees-in-a-forest-with-mountains-in-background-HmAzSEyCRlw",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1601253284016-5474ecdbcab7",
+    "description": "Rocky lakeshore with autumn trees and mountains",
+    "photographer": "Dayne Topkin",
+    "source_url": "https://unsplash.com/photos/green-trees-near-lake-during-daytime-zWrm6oSsGtY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1666033390776-2dc8c6f6a2ca",
+    "description": "Autumn woods at the edge of a meadow",
+    "photographer": "Rachel Reinhardt",
+    "source_url": "https://unsplash.com/photos/a-field-with-trees-in-the-back-be818SXk1DI",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1759806642296-5ba05e043d84",
+    "description": "Abstract autumn forest with blurred trees and foliage",
+    "photographer": "Eugene Golovesov",
+    "source_url": "https://unsplash.com/photos/abstract-autumn-forest-with-blurred-trees-and-foliage-bwgZcOY7tA4",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1665320666983-d6fa96990f3a",
+    "description": "Golden field under a cloudy sky",
+    "photographer": "Lynn Danielson",
+    "source_url": "https://unsplash.com/photos/a-field-of-yellow-flowers-dUq_XvzRaRI",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "multumire",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1509367851641-69176fc69f79",
+    "description": "Autumn forest reflected in a still lake",
+    "photographer": "Ricardo Gomez Angel",
+    "source_url": "https://unsplash.com/photos/calm-body-of-water-near-trees-1BDktacpTVc",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1697302008253-36808a1b119d",
+    "description": "Autumn forest in fog",
+    "photographer": "David J. Boozer",
+    "source_url": "https://unsplash.com/photos/a-foggy-forest-filled-with-lots-of-trees-oQLR2X7pRLg",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1674923553963-33f0c1712972",
+    "description": "Hay bale on a harvested field",
+    "photographer": "Gabi Repaska",
+    "source_url": "https://unsplash.com/photos/a-hay-field-with-a-bale-of-hay-in-the-foreground-ZY677c5H798",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1673474417867-b7d60a85363e",
+    "description": "Autumn meadow framed by trees",
+    "photographer": "Johannes Sejer",
+    "source_url": "https://unsplash.com/photos/a-grassy-field-with-trees-in-the-background-YP7m4a_87BE",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1612461456016-7c1955f53dc4",
+    "description": "Autumn trees on a rocky shore",
+    "photographer": "Abigail Ducote",
+    "source_url": "https://unsplash.com/photos/green-and-brown-trees-on-brown-rock-formation-beside-blue-sea-during-daytime-pzIZcQSzTE4",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1786410830076-957e96ff8a31",
+    "description": "Lake surrounded by colorful autumn trees and rolling green hills under a cloudy sky",
+    "photographer": "Attila Pál",
+    "source_url": "https://unsplash.com/photos/lake-surrounded-by-autumn-hills-x0gKTGkstmI",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "cer",
+      "multumire",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1628440622704-59047e272aed",
+    "description": "Golden path through an autumn forest",
+    "photographer": "Billy Freeman",
+    "source_url": "https://unsplash.com/photos/brown-trees-on-rocky-ground-during-daytime-qQxWAnfhUA8",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1697044399245-2ba932fca8ef",
+    "description": "Snowy peak above golden aspens",
+    "photographer": "Joel Holland",
+    "source_url": "https://unsplash.com/photos/a-view-of-a-mountain-range-with-trees-in-the-foreground-a0n_2JE5D00",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1583599208148-4051bf65e903",
+    "description": "Still lake among autumn hills",
+    "photographer": "Kishor",
+    "source_url": "https://unsplash.com/photos/lake-near-mountain-during-daytime-1LtTdcXuX98",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1543188458-8b1710869792",
+    "description": "Misty forest in autumn",
+    "photographer": "Simone Viani",
+    "source_url": "https://unsplash.com/photos/forest-with-fog-bW4llzVoqhQ",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1609129459698-90a2a3e4b146",
+    "description": "Ripe wheat under white clouds",
+    "photographer": "Beth Macdonald",
+    "source_url": "https://unsplash.com/photos/brown-wheat-field-under-white-clouds-and-blue-sky-during-daytime-1OaAaZBpRDE",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1663252786957-2ec769da76ef",
+    "description": "Autumn trees above a lake in the hills",
+    "photographer": "martin bennie",
+    "source_url": "https://unsplash.com/photos/a-lake-surrounded-by-mountains-_svd6k_n4HY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1699221626420-0540e47d989e",
+    "description": "Sun over a lake in autumn",
+    "photographer": "snap shoot",
+    "source_url": "https://unsplash.com/photos/the-sun-is-shining-brightly-over-a-lake-7dho0FfdnaY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1779132166042-849643800421",
+    "description": "Autumn mountain landscape with lake, pine trees, and colorful foliage",
+    "photographer": "Nunzio Guerrera",
+    "source_url": "https://unsplash.com/photos/autumn-mountain-landscape-with-lake-pine-trees-and-colorful-foliage-CVpNb10RPlA",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1698681889353-d39a24b78bac",
+    "description": "Autumn forest from above",
+    "photographer": "Claudio Schwarz",
+    "source_url": "https://unsplash.com/photos/an-aerial-view-of-a-forest-with-lots-of-trees-3N-QY4VqvnQ",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1486604028229-1b239b521631",
+    "description": "Snowy peaks above an autumn forest",
+    "photographer": "Nathan Anderson",
+    "source_url": "https://unsplash.com/photos/mountains-with-snow-SAB5Y1HS7NY",
+    "time_of_day": "day",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1774444487684-a796af0c2841",
+    "description": "Starry night sky over a calm lake reflecting stars",
+    "photographer": "Evgeni Tcherkasski",
+    "source_url": "https://unsplash.com/photos/starry-night-sky-over-a-calm-lake-reflecting-stars-Wfmjg9oySJY",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1509185402190-f3e3de0edf71",
+    "description": "Full moon through bare branches",
+    "photographer": "Aron Visuals",
+    "source_url": "https://unsplash.com/photos/selective-color-photography-of-full-moon-DdoXpQXobQs",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1760299824486-9f5ed4875c1b",
+    "description": "Sunset clouds reflect on a calm lake at dusk",
+    "photographer": "Juraj Lenoch",
+    "source_url": "https://unsplash.com/photos/sunset-clouds-reflect-on-a-calm-lake-at-dusk-kE_S0m9nnpo",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1636441223299-55039f1d3f8e",
+    "description": "Sea of clouds over a forest at dusk",
+    "photographer": "Zetong Li",
+    "source_url": "https://unsplash.com/photos/a-large-amount-of-clouds-over-a-forest-sNBLfMvwW8k",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1793041954615-e49e00ee7d21",
+    "description": "Pine branches against a glowing evening sky",
+    "photographer": "Francesco Ungaro",
+    "source_url": "https://unsplash.com/photos/coniferous-tree-branches-in-silhouette-ArHuesmQiDI",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "speranta",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1541782211150-275829de291c",
+    "description": "Trees under the evening stars",
+    "photographer": "Aurélien Lemasson-Théobald",
+    "source_url": "https://unsplash.com/photos/trees-in-field-S2gPnFZRvps",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1606254792191-1622f288b8b0",
+    "description": "Starry sky framed by autumn trees",
+    "photographer": "Charu Jain",
+    "source_url": "https://unsplash.com/photos/brown-leaf-trees-under-blue-sky-ThKyszxFELs",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1589779677490-f41e58b6f4c7",
+    "description": "Mountain lake at dusk",
+    "photographer": "Mitsuo Komoriya",
+    "source_url": "https://unsplash.com/photos/lake-in-the-middle-of-mountains-pRcWvaLfdBo",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1572459487986-d44efd1deb8f",
+    "description": "Lake at sunset with autumn trees",
+    "photographer": "Noah Smith",
+    "source_url": "https://unsplash.com/photos/lake-scenery-and-green-trees-3GxsA1YAvzE",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1517514753542-06d521f07a7a",
+    "description": "Full moon behind a tree silhouette",
+    "photographer": "Tim Dennert",
+    "source_url": "https://unsplash.com/photos/lunar-eclipse-at-night-L5HNkE5Xuog",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1786700047569-443b7d99db3e",
+    "description": "Starry night sky framed by the dark silhouettes of tree branches",
+    "photographer": "Faruk Kuğu",
+    "source_url": "https://unsplash.com/photos/starry-night-sky-with-tree-branches-D_wV7KXk9zM",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1509001333319-944a48ef262b",
+    "description": "Orange-leaved tree under a starry sky",
+    "photographer": "John Jennings",
+    "source_url": "https://unsplash.com/photos/orange-leafed-tree-under-starry-sky-qMWmODqEn3I",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1481819434877-23b892ca68ff",
+    "description": "Orange moon behind bare trees",
+    "photographer": "Neven Krcmarek",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-during-red-moon-2Ni0lCRF9bw",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1636730743505-cf8482305996",
+    "description": "Tree by a lake at sunset",
+    "photographer": "Zdeněk Macháček",
+    "source_url": "https://unsplash.com/photos/a-tree-that-is-next-to-a-body-of-water-DlFhJiyiLxY",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1609508179026-0e6e6e4dbe97",
+    "description": "Lone tree in the night mist",
+    "photographer": "Jody Hodnett",
+    "source_url": "https://unsplash.com/photos/green-grass-field-with-fog-during-daytime-weoP5EiEHHQ",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1779936335715-0b58bcdc7d1e",
+    "description": "Bare trees silhouetted against a dramatic orange and purple sunset",
+    "photographer": "K T",
+    "source_url": "https://unsplash.com/photos/bare-trees-silhouetted-against-a-dramatic-orange-and-purple-sunset-tDf9rUA0mb4",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1601458498849-86bf5b9f8bc9",
+    "description": "Aurora over a forest lake",
+    "photographer": "Sami Matias Breilin",
+    "source_url": "https://unsplash.com/photos/green-trees-beside-river-under-blue-sky-during-daytime-jFNvHXaLrHI",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1769203908509-d84e69f02229",
+    "description": "Flock of birds flying against a dramatic sunset sky",
+    "photographer": "Nastia Petruk",
+    "source_url": "https://unsplash.com/photos/flock-of-birds-flying-against-a-dramatic-sunset-sky-AGPkZMTeGwA",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1609667040845-b9e1350eff4a",
+    "description": "Wooden dock in the mist at sunset",
+    "photographer": "Jan Huber",
+    "source_url": "https://unsplash.com/photos/brown-wooden-dock-on-body-of-water-during-sunset-vEeJWlcjBoU",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1698864151708-12fb6ee4ae2b",
+    "description": "Full moon among dusk clouds",
+    "photographer": "Joseph Corl",
+    "source_url": "https://unsplash.com/photos/a-full-moon-is-seen-through-the-clouds-M3P9t_PeZeU",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1762862064886-72a3dcc25230",
+    "description": "Orange moon rising over silhouetted trees",
+    "photographer": "Maksim Samuilionak",
+    "source_url": "https://unsplash.com/photos/bright-orange-moon-rising-over-silhouetted-trees-at-night-SY1yaSaTIQ8",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1536061345835-e7f2e53a3b19",
+    "description": "Full moon over mountain silhouettes",
+    "photographer": "Annie Spratt",
+    "source_url": "https://unsplash.com/photos/full-moon-illustration-ziSkGWuM1yk",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1759710121529-0276234368a1",
+    "description": "Calm lake reflects colorful sunset over forested hills",
+    "photographer": "Kim R-K",
+    "source_url": "https://unsplash.com/photos/calm-lake-reflects-colorful-sunset-over-forested-hills-HkXVKGfkbu4",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1634713446438-324cd41693ec",
+    "description": "Waves of fog over the forest at dusk",
+    "photographer": "Zetong Li",
+    "source_url": "https://unsplash.com/photos/a-view-of-a-mountain-covered-in-clouds-UwEC_Ub6gPc",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1785160580441-dc0868853fb6",
+    "description": "Bare trees silhouetted against a colorful sunset sky",
+    "photographer": "Octavian 🌱",
+    "source_url": "https://unsplash.com/photos/bare-trees-silhouetted-against-a-colorful-sunset-sky-CqJ43bsPOcE",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1507242398447-e8f91ca2adca",
+    "description": "Aurora over a quiet beach and mountains",
+    "photographer": "Federico Bottos",
+    "source_url": "https://unsplash.com/photos/photography-of-aurora-light-aADJI_1kkDM",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1793243943575-b4ee7a9437c7",
+    "description": "Autumnal trees with colorful foliage reflected in the calm water of a river",
+    "photographer": "Yubraj Khatri",
+    "source_url": "https://unsplash.com/photos/autumnal-trees-reflected-in-river-7NBfdoAEhFM",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1612461466491-0ff491c04665",
+    "description": "Lake surrounded by trees with a mountain in the background",
+    "photographer": "Abigail Ducote",
+    "source_url": "https://unsplash.com/photos/a-lake-surrounded-by-trees-with-a-mountain-in-the-background-LfUarDiszrU",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1598837796012-c5a217f0510b",
+    "description": "Full moon above pink clouds",
+    "photographer": "Terra Raponi",
+    "source_url": "https://unsplash.com/photos/full-moon-over-the-clouds-qpCe6PD3j2E",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1790215493328-66d1efe38d66",
+    "description": "Crescent moon in a twilight sky behind blurred dark tree branches",
+    "photographer": "Leo D",
+    "source_url": "https://unsplash.com/photos/crescent-moon-behind-blurred-tree-branches-1o5hFRQ77l0",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1643212575474-e650ae1e511a",
+    "description": "Field with trees and a sunset in the background",
+    "photographer": "sd wang",
+    "source_url": "https://unsplash.com/photos/a-field-with-trees-and-a-sunset-in-the-background-IhuuIpZwcgU",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1574623517851-37c2b22d6024",
+    "description": "Bare trees in blue fog",
+    "photographer": "Branimir Balogović",
+    "source_url": "https://unsplash.com/photos/bare-trees-surrounded-by-fogs-puHRFLQhgUw",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1785160580867-9efb36ddddce",
+    "description": "Silhouetted bare trees against a gradient sky of deep blue and warm orange",
+    "photographer": "Octavian 🌱",
+    "source_url": "https://unsplash.com/photos/silhouetted-bare-trees-against-gradient-sky-8KFemJalNpU",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1735529973735-f985141078ee",
+    "description": "Lake surrounded by mountains under a star filled sky",
+    "photographer": "Dennis Haug",
+    "source_url": "https://unsplash.com/photos/a-lake-surrounded-by-mountains-under-a-star-filled-sky-Jn8N5TSzjXo",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1793243942856-d5f47f5fda36",
+    "description": "Calm lake reflecting a dense forest with autumn foliage under a clear sky",
+    "photographer": "Yubraj Khatri",
+    "source_url": "https://unsplash.com/photos/autumn-forest-reflecting-in-calm-lake-yLWpcyF8pR8",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1729542148821-b0dac1241686",
+    "description": "Dock on a lake with mountains in the background",
+    "photographer": "erika m",
+    "source_url": "https://unsplash.com/photos/a-dock-on-a-lake-with-mountains-in-the-background-fkunyg0hfa4",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1646383253862-d66ec4529c79",
+    "description": "Full moon above a sea of fog",
+    "photographer": "Andreas Slotosch",
+    "source_url": "https://unsplash.com/photos/a-full-moon-is-seen-above-the-clouds-cXDJDez92zA",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1784984462245-128a547b053d",
+    "description": "Golden sunset over tall grasses in a field",
+    "photographer": "Aaron Burden",
+    "source_url": "https://unsplash.com/photos/golden-sunset-over-tall-grasses-in-a-field-3gIrveH_EY0",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1560884615-9b38c5d6a5ed",
+    "description": "Misty lake at dusk",
+    "photographer": "Timur Repin",
+    "source_url": "https://unsplash.com/photos/body-of-water-surrounding-trees-during-daytime-AarqJKlwhyI",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1712382144969-499e814d6f69",
+    "description": "Sun setting behind bare trees",
+    "photographer": "Werner Hilversum",
+    "source_url": "https://unsplash.com/photos/the-sun-is-setting-behind-some-trees-qXZ5E3PsXrk",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1794883864182-5379efe30004",
+    "description": "Starry night sky over the granite cliffs and forest of Yosemite Valley in California",
+    "photographer": "Dennis Zhang",
+    "source_url": "https://unsplash.com/photos/starry-night-sky-over-yosemite-valley-ogY5EedkXb8",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "multumire"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1604508046190-e0c941a7be53",
+    "description": "Dusk over a valley lake and dry grass",
+    "photographer": "Jac Alexandru",
+    "source_url": "https://unsplash.com/photos/brown-grass-field-near-lake-during-daytime-YKgBMApUABQ",
+    "time_of_day": "night",
+    "season": "autumn",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1649848648485-30a50cd79cee",
+    "description": "Yellow rapeseed under a blue sky",
+    "photographer": "Marek Studzinski",
+    "source_url": "https://unsplash.com/photos/a-field-full-of-yellow-flowers-under-a-blue-sky-hbe1hmPDixQ",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1470240731273-7821a6eeb6bd",
+    "description": "Wildflower meadow under evening clouds",
+    "photographer": "Joel Holland",
+    "source_url": "https://unsplash.com/photos/aerial-photography-of-flowers-at-daytime-TRhGEGdw-YY",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1656508731715-711d60d707e5",
+    "description": "Alley of blossoming pink trees",
+    "photographer": "Christiana Kamprogianni",
+    "source_url": "https://unsplash.com/photos/a-path-through-a-park-with-trees-AIuXyk8zhGU",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1778494824865-4360881917da",
+    "description": "Field of yellow and red wildflowers in sunlight",
+    "photographer": "Alexander Lunyov",
+    "source_url": "https://unsplash.com/photos/field-of-yellow-and-red-wildflowers-in-sunlight-Hy-amfjXgpo",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1684749637408-6972e65e9863",
+    "description": "Rows of blossoming apple trees",
+    "photographer": "Lipetskaya Zemlya",
+    "source_url": "https://unsplash.com/photos/a-row-of-trees-with-white-flowers-on-them-N6CQ6cb8Ewg",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1774479341808-def72e8236ac",
+    "description": "Vibrant rows of colorful tulips in a field",
+    "photographer": "Fred Amini",
+    "source_url": "https://unsplash.com/photos/vibrant-rows-of-colorful-tulips-in-a-field-TzoWpI57mGw",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1633285238113-068b48e13d6f",
+    "description": "Green rolling hills at dusk",
+    "photographer": "Vazgen",
+    "source_url": "https://unsplash.com/photos/a-hill-covered-in-green-hills-under-a-cloudy-sky-c87d9-PwxII",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1679082310270-4fdaf3c67a7c",
+    "description": "Golden evening over a spring field",
+    "photographer": "Hannah McBride",
+    "source_url": "https://unsplash.com/photos/the-sun-is-setting-over-a-field-of-tall-grass-a4No3gFNdUk",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1714078104779-102b39499a3f",
+    "description": "Green wheat field at sunset",
+    "photographer": "Manav Jain",
+    "source_url": "https://unsplash.com/photos/a-field-of-green-grass-with-trees-in-the-background-iXyYhGo2_XU",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1686855579006-7560f9a65a7d",
+    "description": "White and yellow wildflowers in a meadow",
+    "photographer": "Lucas Chizzali",
+    "source_url": "https://unsplash.com/photos/a-field-full-of-white-and-yellow-flowers-do2LhurHFT4",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1590167168350-c4c1170eadf9",
+    "description": "Spring meadow in golden light",
+    "photographer": "Vladimir Vinogradov",
+    "source_url": "https://unsplash.com/photos/yellow-flower-in-green-grass-field-during-daytime-_5JDiJ3l93E",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1615578910938-3f46e36aec82",
+    "description": "Blossoming orchard at sunset",
+    "photographer": "Pedro Sanz",
+    "source_url": "https://unsplash.com/photos/leafless-trees-on-green-grass-field-during-daytime-fd4KegLUgOA",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "multumire",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1779543766257-fe784b9670c8",
+    "description": "Sunlit park with tall trees",
+    "photographer": "Bruno BD",
+    "source_url": "https://unsplash.com/photos/sunlight-streams-through-bare-trees-in-a-serene-park-ygOT5OhXSw8",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1580945823488-50ae59b6bf38",
+    "description": "Horses grazing in a spring pasture",
+    "photographer": "maks_d",
+    "source_url": "https://unsplash.com/photos/brown-horses-on-green-grass-field-during-daytime-yWcN7xN9Mno",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1775618189760-792fba0eb0f3",
+    "description": "Sunlight streams through trees onto a field of purple flowers",
+    "photographer": "Uran Wang",
+    "source_url": "https://unsplash.com/photos/sunlight-streams-through-trees-onto-a-field-of-purple-flowers-TVORvlpH2ZY",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1624970415514-2d47e9ec3721",
+    "description": "Tree in white bloom on a green lawn",
+    "photographer": "Robert Thiemann",
+    "source_url": "https://unsplash.com/photos/white-leaf-trees-on-green-grass-field-during-daytime-Cj5XY4Xh4Eo",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1713439340151-6f1e7f6fb9c9",
+    "description": "Field of wildflowers with a mountain in the background",
+    "photographer": "Claudio Biesele",
+    "source_url": "https://unsplash.com/photos/a-field-of-wildflowers-with-a-mountain-in-the-background-0eRxPqdVqlM",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1709618526707-4d7ac66c8180",
+    "description": "Row of trees in bloom along a dirt road",
+    "photographer": "Charli Long",
+    "source_url": "https://unsplash.com/photos/a-row-of-trees-in-bloom-along-a-dirt-road-7F8SjlOrAG4",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1639160905601-e4fdadfde3ff",
+    "description": "Field full of red and pink tulips under a cloudy sky",
+    "photographer": "samantha",
+    "source_url": "https://unsplash.com/photos/a-field-full-of-red-and-pink-tulips-under-a-cloudy-sky-Y4HoJv07kJQ",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1713669373983-51fe23d67e23",
+    "description": "Lush green hills with oaks",
+    "photographer": "Spencer DeMera",
+    "source_url": "https://unsplash.com/photos/a-lush-green-hillside-covered-in-trees-and-grass-4KXrdj3wKsM",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1621626342745-c8d60a1cb3bc",
+    "description": "Blossoming tree beside a green field at dusk",
+    "photographer": "Heike Trautmann",
+    "source_url": "https://unsplash.com/photos/brown-tree-on-green-grass-field-during-sunset-WWLjjMDbzfk",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1765375979969-50f9173b973f",
+    "description": "Golden sunset over a grassy hill with trees",
+    "photographer": "SR LEE",
+    "source_url": "https://unsplash.com/photos/golden-sunset-over-a-grassy-hill-with-trees-jCvESoozXyc",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1621483512002-0536ce470c9c",
+    "description": "Misty spring meadow at sunrise",
+    "photographer": "Kyle",
+    "source_url": "https://unsplash.com/photos/green-grass-field-under-white-sky-during-daytime-0FBFheQ_MOo",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "cer",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1774386897665-b80b5c9c6ce9",
+    "description": "Cherry blossoms bloom against a soft blue sky",
+    "photographer": "Arlind Photography",
+    "source_url": "https://unsplash.com/photos/cherry-blossoms-bloom-against-a-soft-blue-sky-uKUFMhfTtj4",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1766082636927-09bcf0a152e1",
+    "description": "Lush green park with a calm river and trees",
+    "photographer": "Alexander Kubanov",
+    "source_url": "https://unsplash.com/photos/lush-green-park-with-a-calm-river-and-trees-8SZl_E9g81E",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1647290577730-dae14eb60a68",
+    "description": "Sunlight through blossoming cherry trees",
+    "photographer": "J. Balla Photography",
+    "source_url": "https://unsplash.com/photos/the-sun-is-shining-through-the-trees-in-the-park-YOi3_KH71yI",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1618468355232-88a329df0182",
+    "description": "Poppies before green hills",
+    "photographer": "Angelo Casto",
+    "source_url": "https://unsplash.com/photos/red-flowers-on-green-grass-field-under-white-clouds-and-blue-sky-during-daytime-qYzQjxsvknU",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1773746685978-a189e5b87b3b",
+    "description": "Rows of blooming peach trees in soft sunlight",
+    "photographer": "Kiriakos Verros",
+    "source_url": "https://unsplash.com/photos/rows-of-blooming-peach-trees-in-soft-sunlight-DoPDKjGzLPo",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1629725593792-727bbe2255b2",
+    "description": "Rows of colorful tulips",
+    "photographer": "Ken Shono",
+    "source_url": "https://unsplash.com/photos/yellow-red-and-purple-flower-field-during-daytime-QdUvMdmbrRg",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1676946502897-7fc2c527d7f9",
+    "description": "Green rolling hills under a blue sky",
+    "photographer": "Spencer DeMera",
+    "source_url": "https://unsplash.com/photos/a-lush-green-hillside-covered-in-grass-under-a-blue-sky-ENqa4RCd5y4",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1743871965788-d15eee0ad686",
+    "description": "Sunset casts a warm glow over a meadow",
+    "photographer": "Ioana Trandafir",
+    "source_url": "https://unsplash.com/photos/sunset-casts-a-warm-glow-over-a-meadow-aZy5woQLYq8",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1794515566276-3d330da81e88",
+    "description": "Pink wildflowers in a meadow illuminated by the warm glow of the low sun",
+    "photographer": "Anatoly Semenov",
+    "source_url": "https://unsplash.com/photos/pink-wildflowers-in-warm-low-sun-nygLRe-wmpk",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1616443397493-3ed41402581b",
+    "description": "Tall grass in golden evening light",
+    "photographer": "Peter Burdon",
+    "source_url": "https://unsplash.com/photos/green-grass-field-during-daytime-ceMeU-toJ1k",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1588152850700-c82ecb8ba9b1",
+    "description": "Sheep on green hills in soft light",
+    "photographer": "Illiya Vjestica",
+    "source_url": "https://unsplash.com/photos/herd-of-sheep-on-green-grass-field-during-daytime-W5FdAcHp7l8",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1594305668914-f104124324d3",
+    "description": "Spring forest by a misty lake",
+    "photographer": "Dave Hoefler",
+    "source_url": "https://unsplash.com/photos/green-trees-beside-body-of-water-during-daytime-FhK9ZzCNp40",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1792821809568-426711716ac5",
+    "description": "Pink blossoms on the thin branches of a tree against a clear blue sky",
+    "photographer": "Rittik",
+    "source_url": "https://unsplash.com/photos/pink-blossoms-on-tree-branches-v8G7f9HFmuk",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1590252497717-dc039b62f57e",
+    "description": "Green alpine valley in spring",
+    "photographer": "Lukas Gächter",
+    "source_url": "https://unsplash.com/photos/green-grass-field-near-green-mountains-during-daytime-gEhv8fe8lVo",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1711218563294-147934428eab",
+    "description": "Orchard of pink-blossoming trees",
+    "photographer": "Patti Black",
+    "source_url": "https://unsplash.com/photos/a-field-full-of-trees-with-pink-flowers-RyHgCqc9HuQ",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "multumire",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1613306645984-65ba17f7d846",
+    "description": "Red tulip field",
+    "photographer": "Tom Robak",
+    "source_url": "https://unsplash.com/photos/red-flower-field-under-blue-sky-during-daytime-7W4JNJpxq5w",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1678070803622-226b432921d5",
+    "description": "Green hills under a blue sky",
+    "photographer": "Spencer DeMera",
+    "source_url": "https://unsplash.com/photos/a-grassy-hill-with-a-blue-sky-in-the-background-K-hzIFI9KM0",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1591947302458-289c7a724737",
+    "description": "White wildflowers at the edge of a forest",
+    "photographer": "Elisa",
+    "source_url": "https://unsplash.com/photos/green-grass-and-trees-during-daytime-h69nMWyeWTA",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1526344966-89049886b28d",
+    "description": "Cherry blossoms along a quiet lake",
+    "photographer": "Mark Tegethoff",
+    "source_url": "https://unsplash.com/photos/body-of-water-beside-cherry-blossom-trees-NMLv5HQZnK4",
+    "time_of_day": "day",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1775398909554-41531a7a0464",
+    "description": "Cherry blossoms against a dark night sky",
+    "photographer": "Da-shika",
+    "source_url": "https://unsplash.com/photos/cherry-blossoms-against-a-dark-night-sky-Oa4IIXrZ_IU",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1560455484-bd8b34ebdec4",
+    "description": "Sunset over green spring fields",
+    "photographer": "Alex Escu",
+    "source_url": "https://unsplash.com/photos/green-grass-field-QBcoNiS7gNI",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1786658729518-c49b8a4eb836",
+    "description": "Milky Way above a blossoming tree",
+    "photographer": "José Luis Vanasco",
+    "source_url": "https://unsplash.com/photos/milky-way-above-trees-at-night-3SRDxsctECY",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1790621126357-5f43e2a23943",
+    "description": "Milky Way above silhouetted trees",
+    "photographer": "Oskar Kadaksoo",
+    "source_url": "https://unsplash.com/photos/milky-way-galaxy-above-dark-trees-hiEaOmkyRV8",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1741746860247-8145307f1d83",
+    "description": "Sun shines through tall grass at dusk",
+    "photographer": "Dima Zimakov",
+    "source_url": "https://unsplash.com/photos/sun-shines-through-tall-grass-at-dusk-Z5hFho1n4Oo",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1726912085207-0d2b9a527410",
+    "description": "Field of tall grass with the sun setting in the background",
+    "photographer": "Annie Spratt",
+    "source_url": "https://unsplash.com/photos/a-field-of-tall-grass-with-the-sun-setting-in-the-background-wwnLsf0oKOI",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1680700634000-bde1ba862aef",
+    "description": "Sunset through a blossoming tree",
+    "photographer": "Photos of Korea",
+    "source_url": "https://unsplash.com/photos/the-sun-shines-through-the-branches-of-a-tree-5DBQn1lOhXc",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "lauda",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1778084708646-b0807a20da19",
+    "description": "Mountains silhouetted against a pastel sky with clouds",
+    "photographer": "Marek Piwnicki",
+    "source_url": "https://unsplash.com/photos/mountains-silhouetted-against-a-pastel-sky-with-clouds-HZdPYe8gDG0",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1676197980860-450b089ae276",
+    "description": "Hay bales in a misty field at dusk",
+    "photographer": "Armands Brants",
+    "source_url": "https://unsplash.com/photos/hay-bales-in-a-field-on-a-foggy-day-o9vNNYEdUUI",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1777750496287-98501c4deeb4",
+    "description": "Cherry blossoms bloom against a dark, moody background",
+    "photographer": "Jerry Wei",
+    "source_url": "https://unsplash.com/photos/cherry-blossoms-bloom-against-a-dark-moody-background-h-ghoFr1D5s",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1757852058357-eef096c564b1",
+    "description": "Sunset over a dark, silhouetted landscape",
+    "photographer": "Kristin O Karlsen",
+    "source_url": "https://unsplash.com/photos/sunset-over-a-dark-silhouetted-landscape--ohbuW9mFu4",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1649692480366-8dad39afe01d",
+    "description": "Tree with white flowers and a moon in the sky",
+    "photographer": "Park eunjin",
+    "source_url": "https://unsplash.com/photos/a-tree-with-white-flowers-and-a-moon-in-the-sky-IeThWhvSeL4",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1785462717480-bf0315c6bfaf",
+    "description": "Milky Way above a dark rock",
+    "photographer": "Dennis Zhang",
+    "source_url": "https://unsplash.com/photos/milky-way-galaxy-above-a-dark-silhouetted-rock-formation-MRl02VYm-Tg",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1771587085806-fff8d5289216",
+    "description": "Wildflowers bloom in a hazy, muted landscape at dawn",
+    "photographer": "Trương Tuyết Ly",
+    "source_url": "https://unsplash.com/photos/wildflowers-bloom-in-a-hazy-muted-landscape-at-dawn-sZXlOY-dhJY",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1597246630906-ad07fe074a0a",
+    "description": "Clover meadow at sunset",
+    "photographer": "Darby P.",
+    "source_url": "https://unsplash.com/photos/purple-flower-field-during-sunset-l0qRqjb8UQM",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1587932100099-677ef3e0c44a",
+    "description": "Lilac blossoms at dusk",
+    "photographer": "V",
+    "source_url": "https://unsplash.com/photos/pink-flowers-with-green-leaves-during-daytime-xzjMTKijcVA",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1779462303506-c46eb40de2c9",
+    "description": "Crescent moon in a serene twilight sky with clouds",
+    "photographer": "Dejan Zakic",
+    "source_url": "https://unsplash.com/photos/crescent-moon-in-a-serene-twilight-sky-with-clouds-NDXEunYZcQE",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1676197979485-5a6f43134449",
+    "description": "Hay bale in a field at blue hour",
+    "photographer": "Carter Bilawchuk",
+    "source_url": "https://unsplash.com/photos/a-field-with-hay-bales-in-the-distance-YiVHghqo3mM",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "rugaciune",
+      "multumire",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1554256318-7b5ff1d203ab",
+    "description": "White blossoms against a dark blue sky",
+    "photographer": "XINYI SONG",
+    "source_url": "https://unsplash.com/photos/white-petaled-flowers-DdBs-0CGr7c",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1567234495729-2015d9058e45",
+    "description": "Sun is setting behind some tall grass",
+    "photographer": "Sergiu Vălenaș",
+    "source_url": "https://unsplash.com/photos/the-sun-is-setting-behind-some-tall-grass-zf7RYwSN0Z8",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1777053947434-95301f463947",
+    "description": "Tree with white blossoms against a twilight sky",
+    "photographer": "Witchy Refuge",
+    "source_url": "https://unsplash.com/photos/a-tree-with-white-blossoms-against-a-twilight-sky-o9VIpO0YKbY",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1724667523173-d0305380fcdc",
+    "description": "Starry sky with the Milky Way",
+    "photographer": "Muhammad Fadil",
+    "source_url": "https://unsplash.com/photos/the-night-sky-with-stars-and-the-milky-FpYzGm-Zg0c",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1792258679715-cec91b482148",
+    "description": "Low sun glowing behind trees in a grassy field under a purple and blue sky",
+    "photographer": "Antje Winkler",
+    "source_url": "https://unsplash.com/photos/low-sun-over-grassy-field--Og4-F-9prM",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "speranta",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1593219961751-71897ce5ff36",
+    "description": "Sunset over a spring field and distant hills",
+    "photographer": "Robert Wiedemann",
+    "source_url": "https://unsplash.com/photos/green-grass-field-near-mountain-during-sunset-7VIEHC9kZZ0",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1614971218932-07cb60be81d3",
+    "description": "Blossoming branch against an orange sky",
+    "photographer": "Andréas BRUN",
+    "source_url": "https://unsplash.com/photos/leafless-tree-under-orange-sky-d4xsLjQxirI",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1741744951022-5b1f79ed343e",
+    "description": "Sunset reflects upon the calm river waters",
+    "photographer": "Dima Zimakov",
+    "source_url": "https://unsplash.com/photos/sunset-reflects-upon-the-calm-river-waters-w1aHJxHv8ug",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1745173036546-c56551790fb8",
+    "description": "Granite cliff under a starry sky",
+    "photographer": "Obaid Awan",
+    "source_url": "https://unsplash.com/photos/a-mountain-under-a-starry-night-sky-tuRraTuflBA",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1553391604-f44b27907808",
+    "description": "Red blossoms against the evening sky",
+    "photographer": "Christian Bowen",
+    "source_url": "https://unsplash.com/photos/pink-tree-digital-wallpaper-pckE6Gr9cmw",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1520334063643-1a34645c4df0",
+    "description": "Hills at dusk under a pastel sky",
+    "photographer": "Guillermo Álvarez",
+    "source_url": "https://unsplash.com/photos/rocky-mountain-under-blue-sky-FHFSJxtfjds",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1779901346053-6d87589e9387",
+    "description": "Star trails over pink blossoms and snow-capped mountains at night",
+    "photographer": "Han mo",
+    "source_url": "https://unsplash.com/photos/star-trails-over-pink-blossoms-and-snow-capped-mountains-at-night-G31A_ZlsKlQ",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1759134785730-1fa36e7d348f",
+    "description": "Milky Way over a night forest",
+    "photographer": "Oskar Kadaksoo",
+    "source_url": "https://unsplash.com/photos/the-milky-way-galaxy-stretches-across-a-dark-night-sky-qwR4vkiUdz4",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1772390149094-f76c630ebf23",
+    "description": "Tall grass silhouetted against a warm, hazy sky",
+    "photographer": "Péter Sebestyén",
+    "source_url": "https://unsplash.com/photos/tall-grass-silhouetted-against-a-warm-hazy-sky-Sn-iSXWRoVw",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1620072908168-93dcd5db3c2a",
+    "description": "Spring meadow at sunset",
+    "photographer": "Patrick Pahlke",
+    "source_url": "https://unsplash.com/photos/green-grass-field-during-sunset-kAWlqaZpcr0",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1614971220389-5d9a41931383",
+    "description": "Blossoming branches against evening clouds",
+    "photographer": "Andréas BRUN",
+    "source_url": "https://unsplash.com/photos/black-tree-under-white-clouds-during-daytime-ofyr5ZDqQTc",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1587321645657-5bbbd99b1fdb",
+    "description": "Silhouette of trees during sunset",
+    "photographer": "Nigel Cohen",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-during-sunset-Q9hhk69cvcM",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1684437077526-6706add4cdeb",
+    "description": "Sunset with clouds and trees in the background",
+    "photographer": "Bryan Dickerson",
+    "source_url": "https://unsplash.com/photos/a-sunset-with-clouds-and-trees-in-the-background-Ndj3kwzUYWY",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1480983781676-79bfa184cc9f",
+    "description": "Old wooden cabin under the stars",
+    "photographer": "Conservation Commons",
+    "source_url": "https://unsplash.com/photos/gray-and-brown-wooden-house-surrounded-by-grass-near-mountain-J8KMIolTmGA",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1789055746501-f6cdb841efd4",
+    "description": "Purple fireweed flowers in a mountain meadow with dark peaks in the distance",
+    "photographer": "Anton Tseiko",
+    "source_url": "https://unsplash.com/photos/fireweed-flowers-in-mountain-meadow-UAH57GtfRYc",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1612530855141-e3c9705f9e5a",
+    "description": "White horse in a pasture under a crescent moon",
+    "photographer": "Patrick Rosenkranz",
+    "source_url": "https://unsplash.com/photos/white-horse-on-green-grass-field-under-blue-sky-during-daytime-KConNJlDTv8",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1665021450966-7cd2db31f7d0",
+    "description": "Lake among green hills at dusk",
+    "photographer": "Kyle Mesdag",
+    "source_url": "https://unsplash.com/photos/a-body-of-water-with-trees-and-hills-around-it-Wty2bC0xxkI",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1418513110185-f0ec221e47b4",
+    "description": "Pink and purple sky reflected in calm water",
+    "photographer": "davide ragusa",
+    "source_url": "https://unsplash.com/photos/beautiful-purple-and-pink-horizon-sunrise-in-the-sky-in-cuxhaven-YjW8Qn85V6Y",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "linistit",
+      "speranta",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1767543654584-bec12aad149e",
+    "description": "Wild grasses against a stormy evening sky",
+    "photographer": "Anatoly Semenov",
+    "source_url": "https://unsplash.com/photos/silhouetted-dry-plants-against-a-cloudy-sky-Ph8V4Lhwvqk",
+    "time_of_day": "night",
+    "season": "spring",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb",
+    "description": "River flowing through Yosemite Valley with granite cliffs and pine trees at low light",
+    "photographer": "Bailey Zindel",
+    "source_url": "https://unsplash.com/photos/river-in-yosemite-valley-at-low-light-NRQV-hBF10M",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1600759487717-62bbb608106e",
+    "description": "Rows of purple lavender in Valensole, France, under a soft pink sky",
+    "photographer": "Antony BEC",
+    "source_url": "https://unsplash.com/photos/lavender-fields-in-valensole-france-nD9tEn63suc",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1474540412665-1cdae210ae6b",
+    "description": "Pastel sea at dawn",
+    "photographer": "Harli Marten",
+    "source_url": "https://unsplash.com/photos/photo-of-blue-and-pink-sea-n7a2OJDSZns",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "speranta"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1536633125620-8a3245c11ffa",
+    "description": "Sunflower field under a sunset sky",
+    "photographer": "Jeb Buchman",
+    "source_url": "https://unsplash.com/photos/yellow-sunflower-lot-NjrjrdJE8As",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1650493359585-f394207e8460",
+    "description": "Beautiful blue lake surrounded by mountains and trees",
+    "photographer": "M B",
+    "source_url": "https://unsplash.com/photos/a-beautiful-blue-lake-surrounded-by-mountains-and-trees-Tr-faG4v38w",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1617067128946-8c4f807d91e1",
+    "description": "Wildflower meadow on hillside at sunset",
+    "photographer": "Daniel Pintilei",
+    "source_url": "https://unsplash.com/photos/wildflower-meadow-on-hillside-at-sunset-cPaGBl8R_1M",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1699695210249-eae756ccce84",
+    "description": "Mountains under evening clouds",
+    "photographer": "Alessandra Lavazza",
+    "source_url": "https://unsplash.com/photos/a-view-of-a-mountain-range-with-clouds-in-the-sky-sq7h5GT2vDM",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1506260408121-e353d10b87c7",
+    "description": "Green hills with forest under a cloudy sky",
+    "photographer": "Claudio Testa",
+    "source_url": "https://unsplash.com/photos/green-hills-with-forest-under-cloudy-sky-during-daytime--SO3JtE3gZo",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1784105992783-a48345381a78",
+    "description": "Beautiful lavender field at sunset with distant mountains",
+    "photographer": "Héctor J. Rivas",
+    "source_url": "https://unsplash.com/photos/a-beautiful-lavender-field-at-sunset-with-distant-mountains-vRLz5so6Zok",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1776590976752-3a157f8d31dc",
+    "description": "Lone sailboat on the vast blue ocean horizon",
+    "photographer": "XXWW",
+    "source_url": "https://unsplash.com/photos/a-lone-sailboat-on-the-vast-blue-ocean-horizon-KRKW8BKLdrs",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1786658054271-e6885f2cab30",
+    "description": "Field of sunflowers backlit by low sun in a warm sky",
+    "photographer": "Kristaps Ungurs",
+    "source_url": "https://unsplash.com/photos/sunflowers-in-field-under-low-sun-oZDypWhABlg",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1781212893105-796e0e6f5ed6",
+    "description": "Turquoise mountain lake surrounded by golden larches and rocky peaks",
+    "photographer": "Rafael Peier",
+    "source_url": "https://unsplash.com/photos/turquoise-mountain-lake-surrounded-by-golden-larches-and-rocky-peaks-ibuCW_u6org",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1686866694468-0d452973ce7c",
+    "description": "Poppy meadow",
+    "photographer": "M Polinder",
+    "source_url": "https://unsplash.com/photos/a-field-of-wildflowers-and-other-wild-flowers-QLoT66ztNGg",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1471922694854-ff1b63b20054",
+    "description": "Seabirds over a sunlit beach",
+    "photographer": "frank mckenna",
+    "source_url": "https://unsplash.com/photos/five-birds-flying-on-the-sea-OD9EOzfSOh0",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1532274402911-5a369e4c4bb5",
+    "description": "Stone path through purple flowers leading to a wooden pier on Lake Atitlan",
+    "photographer": "Mark Harpur",
+    "source_url": "https://unsplash.com/photos/stone-path-to-lake-atitlan-pier-K2s_YE031CA",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1636730740168-c94f3ab802e6",
+    "description": "Small sailboat on a calm sea",
+    "photographer": "Daniel Stenholm",
+    "source_url": "https://unsplash.com/photos/a-small-sailboat-floating-on-a-large-body-of-water-ZGYWhxaiMOc",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1530655937400-7f00928c51e1",
+    "description": "Sunflower fields",
+    "photographer": "meriç tuna",
+    "source_url": "https://unsplash.com/photos/sunflower-fields-Rh8vxWHc5DA",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1532643730597-0d001b5224da",
+    "description": "Turquoise lake below snowy peaks",
+    "photographer": "Ryan Stone",
+    "source_url": "https://unsplash.com/photos/banff-national-park-canada-YQUOx1Jfaac",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1532028205213-4c4fa81306d4",
+    "description": "Golden summer grass in the sun",
+    "photographer": "Niklas Hamann",
+    "source_url": "https://unsplash.com/photos/selective-focus-photography-of-flowers-Cxjh4S2Pmt8",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1437209484568-e63b90a34f8b",
+    "description": "Mountain lake in green hills",
+    "photographer": "Ales Krivec",
+    "source_url": "https://unsplash.com/photos/body-of-water-on-mountain-y0i1lh-T0_w",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1599337437962-c4e84edbdb4d",
+    "description": "Lavender field at sunset",
+    "photographer": "Thomas Despeyroux",
+    "source_url": "https://unsplash.com/photos/blue-flowers-under-orange-sky-during-sunset-2fOUiERzYYo",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1663971331601-3e92cf0af984",
+    "description": "Clear sea with islands on the horizon",
+    "photographer": "Armand Khoury",
+    "source_url": "https://unsplash.com/photos/a-body-of-water-with-islands-in-the-distance-xQCMaK_1qjo",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1720481642350-8448196e41de",
+    "description": "Large field of sunflowers with a sunset in the background",
+    "photographer": "Rusty Watson",
+    "source_url": "https://unsplash.com/photos/a-large-field-of-sunflowers-with-a-sunset-in-the-background-xbA9YczV1HE",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1693125631152-53a6cb24274c",
+    "description": "Lake between forested mountains",
+    "photographer": "Alexandr Nadtoka",
+    "source_url": "https://unsplash.com/photos/a-view-of-a-lake-surrounded-by-trees-YZfmf4Lh5kg",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1635776033895-080207b89a06",
+    "description": "Field full of wildflowers and trees",
+    "photographer": "Jake Anthony",
+    "source_url": "https://unsplash.com/photos/a-field-full-of-wildflowers-and-trees-iGCkSfoZHdo",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1705518072779-eaf101a185a4",
+    "description": "Field of yellow flowers under a cloudy blue sky",
+    "photographer": "Seven Colors",
+    "source_url": "https://unsplash.com/photos/a-field-of-yellow-flowers-under-a-cloudy-blue-sky-BF-rIvDy_KI",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1769799188889-156739fa4f66",
+    "description": "Field of vibrant purple lavender",
+    "photographer": "Grant Sams",
+    "source_url": "https://unsplash.com/photos/a-field-of-vibrant-purple-lavender-under-a-blue-sky-7TzQ3q6_8Ig",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1468581264429-2548ef9eb732",
+    "description": "Calm sea under a blue sky",
+    "photographer": "Thomas Vimare",
+    "source_url": "https://unsplash.com/photos/body-of-water-under-blue-and-white-sky-at-daytime-IZ01rjX0XQA",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1595332497907-f1c391287c28",
+    "description": "Sunflower field",
+    "photographer": "Herr Bohn",
+    "source_url": "https://unsplash.com/photos/sunflower-field-under-blue-sky-during-daytime-Ds0rnId84QQ",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1767220225951-fa2fbb5e3651",
+    "description": "Turquoise lake nestled between majestic mountains and pine trees",
+    "photographer": "Gabriel Cirelli",
+    "source_url": "https://unsplash.com/photos/turquoise-lake-nestled-between-majestic-mountains-and-pine-trees-qTkMs5FataM",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1574417792951-72a78328d492",
+    "description": "Fireweed meadow before a forest",
+    "photographer": "Harald Attila",
+    "source_url": "https://unsplash.com/photos/purple-flowers-during-daytime-rEjfqRCFVFo",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e",
+    "description": "Sea foam on a sandy beach in golden light",
+    "photographer": "Sean Oulashin",
+    "source_url": "https://unsplash.com/photos/seashore-during-golden-hour-KMn4VEeEPR8",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1628329559503-0b0c32cf8f50",
+    "description": "Lone tree in a lavender field",
+    "photographer": "Julius Yls",
+    "source_url": "https://unsplash.com/photos/green-tree-on-green-grass-field-during-daytime-Djwbq1ZclIw",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1457195740896-7f345efef228",
+    "description": "Calm blue sea",
+    "photographer": "yucar studios",
+    "source_url": "https://unsplash.com/photos/blue-ocean-water-during-daytime-cfR-V1QuEKw",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1535222830855-fd60aca7e065",
+    "description": "Yellow sunflower field",
+    "photographer": "Bonnie Kittle",
+    "source_url": "https://unsplash.com/photos/yellow-sunflower-field-under-blue-sky-5US9_Gep0qY",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1646680827787-ab9b44a0fdde",
+    "description": "Mountain lake surrounded by trees and rocks",
+    "photographer": "John Bewlay",
+    "source_url": "https://unsplash.com/photos/a-mountain-lake-surrounded-by-trees-and-rocks-bAB0Qptcz34",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1598711000301-de3eade4365f",
+    "description": "Wildflower meadow with a barn at dusk",
+    "photographer": "Anne Nygård",
+    "source_url": "https://unsplash.com/photos/purple-flower-field-near-house-during-daytime-XLCNxblrkaI",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "rugaciune",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1785320113080-b85e568779a9",
+    "description": "Country road through fields toward the mountains",
+    "photographer": "Sergei Gussev",
+    "source_url": "https://unsplash.com/photos/a-winding-road-leads-through-fields-towards-distant-mountains-aRRQUFjigJ0",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1600699260196-aca47e6d2125",
+    "description": "Lavender field under a blue sky",
+    "photographer": "Dimitri Iakymuk",
+    "source_url": "https://unsplash.com/photos/green-grass-field-under-blue-sky-during-daytime-7caibmZC9AE",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1464646690318-73d48f8bdc15",
+    "description": "Pebble beach and turquoise sea",
+    "photographer": "Jamie Street",
+    "source_url": "https://unsplash.com/photos/blue-body-of-water-under-blue-sky-photography-gZlQZFCA1Vc",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1783625992553-d60067624bab",
+    "description": "Vast field of vibrant sunflowers",
+    "photographer": "István Gerényi",
+    "source_url": "https://unsplash.com/photos/a-vast-field-of-vibrant-sunflowers-under-a-blue-sky-KfT7qJR-Us8",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1787035957656-4fdf60760685",
+    "description": "Purple wildflowers in the foreground of a glacial lake surrounded by rugged mountain peaks",
+    "photographer": "Pascal Debrunner",
+    "source_url": "https://unsplash.com/photos/wildflowers-by-glacial-mountain-lake-d7Bvh_2cFnA",
+    "time_of_day": "day",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "copii",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1599823013958-e0adc8cd54c0",
+    "description": "Lavender rows at blue hour below a volcano",
+    "photographer": "Thomas Despeyroux",
+    "source_url": "https://unsplash.com/photos/black-sand-under-white-sky-during-daytime-r6seLvRxIyc",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "copii"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1652447385283-817463bd31af",
+    "description": "Sailboat on the sea at sunset",
+    "photographer": "Benoît Deschasaux",
+    "source_url": "https://unsplash.com/photos/a-sailboat-in-the-middle-of-the-ocean-XA8xxmPdMZY",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1608458912645-166d2d908f56",
+    "description": "Moon in purple night clouds",
+    "photographer": "Sofiia Sakharova",
+    "source_url": "https://unsplash.com/photos/white-clouds-and-blue-sky-sF6epgFkUAo",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1649212056819-983d39d12e5d",
+    "description": "Milky Way over a jetty",
+    "photographer": "Jason Bonnicksen",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-filled-with-stars-above-a-body-of-water-R2uhkW7ik_Y",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1503803548695-c2a7b4a5b875",
+    "description": "Golden sunset over the sea",
+    "photographer": "Sebastien Gabriel",
+    "source_url": "https://unsplash.com/photos/sea-under-white-clouds-at-golden-hour--IMlv9Jlb24",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1598332504664-4717290189e5",
+    "description": "Milky Way over snowy peaks",
+    "photographer": "Lukas Leitner",
+    "source_url": "https://unsplash.com/photos/snow-covered-mountain-under-starry-night-S0js7rafNAI",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1500688003608-c0562ace82ec",
+    "description": "Stars above tree silhouettes",
+    "photographer": "Isaac Mehegan",
+    "source_url": "https://unsplash.com/photos/low-angle-photo-of-starry-night-jcfvPR-dTDk",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1456530308602-976f6a4bb440",
+    "description": "Peak above the clouds at blue hour",
+    "photographer": "Martin Jernberg",
+    "source_url": "https://unsplash.com/photos/mountain-and-clouds-during-nighttime-veMLshzPEq0",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1610727220261-9a327a42cd86",
+    "description": "Comet over a dusk sky",
+    "photographer": "Kacper Staszczyk",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-during-sunset-3rIKFYkkUVk",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1620399084079-95c6ef9de9c4",
+    "description": "Stars over a quiet lake",
+    "photographer": "Jason Buscema",
+    "source_url": "https://unsplash.com/photos/body-of-water-under-starry-night-dqkVh_1LLcA",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1616036740257-9449ea1f6605",
+    "description": "Waves at sunset",
+    "photographer": "Sergio Mena Ferreira",
+    "source_url": "https://unsplash.com/photos/ocean-waves-crashing-on-shore-during-sunset-N5sC8zZUgy4",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1720675009618-a38716724700",
+    "description": "Milky Way over a dark valley",
+    "photographer": "Sultonbek Ikromov",
+    "source_url": "https://unsplash.com/photos/a-view-of-the-night-sky-with-the-milky-in-the-distance-ULDBQgDVjas",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1782204275322-7a882c472759",
+    "description": "Calm lake reflecting a colorful twilight sky and crescent moon",
+    "photographer": "Adrian Schledorn",
+    "source_url": "https://unsplash.com/photos/calm-lake-reflecting-a-colorful-twilight-sky-and-crescent-moon-NF5fGs6g-Ig",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1595520519880-a86c48ea536c",
+    "description": "Glowing night clouds over a ridge",
+    "photographer": "Joshua Woroniecki",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-under-blue-sky-0289jpHHk0o",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "speranta",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1501418611786-e29f9929fe03",
+    "description": "Bright moon and scattered stars above a dark silhouette of coastal vegetation",
+    "photographer": "Aral Tasher",
+    "source_url": "https://unsplash.com/photos/moon-and-stars-over-coastal-silhouette-njMi2OFoQqQ",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1790896727013-1504cea35913",
+    "description": "Bright meteor streaking across a starry night sky above a calm lake",
+    "photographer": "Stephen Crane",
+    "source_url": "https://unsplash.com/photos/meteor-over-starry-lake-night-Wq_P3SEpqH0",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1783442992867-6318308be6ec",
+    "description": "Vibrant sunset over mountains and ocean",
+    "photographer": "Wojciech Wyszkowski",
+    "source_url": "https://unsplash.com/photos/a-vibrant-sunset-over-mountains-and-ocean-VCGXA-K_51s",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1536074808732-f9bad19caee8",
+    "description": "Milky Way over a mountain ridge",
+    "photographer": "Tim Dennert",
+    "source_url": "https://unsplash.com/photos/mountain-alps-with-clouds-Am-P8zEhG0A",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1763953282234-e919094579a2",
+    "description": "Fireflies glowing in a dark forest at dusk",
+    "photographer": "Rain Wu",
+    "source_url": "https://unsplash.com/photos/fireflies-glowing-in-a-dark-forest-at-dusk-Qgz6Dranj9I",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "speranta",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1641895958846-19dab3471449",
+    "description": "Night sky is filled with stars and trees",
+    "photographer": "Luca Nicoletti",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-filled-with-stars-and-trees-jKZ2iUsaqXk",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1685336334500-0c25bed09d08",
+    "description": "Lake surrounded by a forest under a night sky",
+    "photographer": "Nicolas Houdayer",
+    "source_url": "https://unsplash.com/photos/a-lake-surrounded-by-a-forest-under-a-night-sky-ByZYiVpcRF8",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1659290608584-ce0c20308d53",
+    "description": "Starry night sky with trees",
+    "photographer": "Donna Elliot",
+    "source_url": "https://unsplash.com/photos/a-starry-night-sky-with-trees-J55lQ59mNZg",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1777312406578-0c08985a6b16",
+    "description": "Golden sunset over the calm ocean waves",
+    "photographer": "Meizon Sanchez Herrera",
+    "source_url": "https://unsplash.com/photos/golden-sunset-over-the-calm-ocean-waves-tLIm3Lb1Ulc",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1753298999301-e68f1a1bacc3",
+    "description": "Tree silhouetted against a starry sky",
+    "photographer": "Troy Olson",
+    "source_url": "https://unsplash.com/photos/a-tree-silhouetted-against-a-starry-sky-LMctW8yaiw8",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1534274072914-70a682ff32b9",
+    "description": "Silhouette of trees under starry sky",
+    "photographer": "Tim Foster",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-under-starry-sky-BeA744ATibI",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1502957291543-d85480254bf8",
+    "description": "Night sky is filled with stars above a mountain",
+    "photographer": "Calwaen Liew",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-filled-with-stars-above-a-mountain-u4u8yUXkcyE",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1531103895994-aa25726abf34",
+    "description": "Blue hour over a forest edge",
+    "photographer": "Jenny Smith",
+    "source_url": "https://unsplash.com/photos/landscape-photography-of-silhouette-of-trees-m26c88Gqt_o",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1741936428950-3f66f0a69320",
+    "description": "Milky Way galaxy and shooting star over the lake",
+    "photographer": "Evgeni Tcherkasski",
+    "source_url": "https://unsplash.com/photos/milky-way-galaxy-and-shooting-star-over-the-lake-eALgIl0Cm-A",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1599600197870-4bfaf17d5f42",
+    "description": "Red sunset over the sea",
+    "photographer": "Thomas Fryatt",
+    "source_url": "https://unsplash.com/photos/body-of-water-during-sunset-jm5w8U-mJkw",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1464983953574-0892a716854b",
+    "description": "Mountains at dusk",
+    "photographer": "Dino Reichmuth",
+    "source_url": "https://unsplash.com/photos/landscape-photography-of-black-and-white-mountain-kk3W5-0b6e0",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1592636120953-3d2b28ebfd69",
+    "description": "Milky Way reflected in a lake",
+    "photographer": "Chirayu Sharma",
+    "source_url": "https://unsplash.com/photos/body-of-water-under-starry-night-27heHQl2JtY",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1597838911555-4f57510d9373",
+    "description": "Milky Way above trees",
+    "photographer": "Oskar Kadaksoo",
+    "source_url": "https://unsplash.com/photos/green-trees-under-blue-sky-during-night-time-Bw-2C7tWIRw",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1646582313604-62c23a1961f3",
+    "description": "Milky Way arc reflected in a lake",
+    "photographer": "Aram",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-reflected-in-the-water-sksu0n-mySo",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1526420420164-b4ae06c5f886",
+    "description": "Sun setting into the sea",
+    "photographer": "Paul Pastourmatzis",
+    "source_url": "https://unsplash.com/photos/view-of-ocean-during-sunset-9kQVQgn1Cgc",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1774462578811-358d5a76b566",
+    "description": "Milky Way arching over a rocky mountain path",
+    "photographer": "Sebastian Knoll",
+    "source_url": "https://unsplash.com/photos/milky-way-arching-over-a-rocky-mountain-path-IPCh5x1whiQ",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1506105524407-94b39b1e7415",
+    "description": "Starry sky over a lake with distant lights",
+    "photographer": "Tim Foster",
+    "source_url": "https://unsplash.com/photos/body-of-water-during-night-zlGFO4rS4Yo",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1763953239955-ff27e74e7e84",
+    "description": "Fireflies glowing in a dark forest at night",
+    "photographer": "Rain Wu",
+    "source_url": "https://unsplash.com/photos/fireflies-glowing-in-a-dark-forest-at-night-x52XJOS0kKc",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "speranta",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1659290596026-88471b398453",
+    "description": "Mountain with a starry sky above it",
+    "photographer": "Donna Elliot",
+    "source_url": "https://unsplash.com/photos/a-mountain-with-a-starry-sky-above-it-nLSCwt6j4d8",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1568140457903-3755df7a9206",
+    "description": "Sunset over the sea",
+    "photographer": "Daniella Bird",
+    "source_url": "https://unsplash.com/photos/ocean-during-golden-hour-EVrtfeTVDCA",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1724685203633-127d78e3fb57",
+    "description": "Milky Way over a dark horizon",
+    "photographer": "Troy Olson",
+    "source_url": "https://unsplash.com/photos/the-night-sky-with-stars-and-the-milky-KF4EMQPxbGQ",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1760627529541-b7f2a79fa283",
+    "description": "Starry night sky over a dark ocean horizon",
+    "photographer": "Sunny Young",
+    "source_url": "https://unsplash.com/photos/starry-night-sky-over-a-dark-ocean-horizon-iSASvVsJX50",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1674893798983-c64f80efc2f1",
+    "description": "Milky Way over a red cliff by the sea",
+    "photographer": "Dima Kletsel",
+    "source_url": "https://unsplash.com/photos/the-night-sky-over-the-ocean-with-stars-above-it-P3ojbX20pqY",
+    "time_of_day": "night",
+    "season": "summer",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1480497490787-505ec076689f",
+    "description": "Snow-covered mountains reflected in the calm, icy water of a lake in the Dolomites",
+    "photographer": "Tim Stief",
+    "source_url": "https://unsplash.com/photos/snowy-mountains-reflected-in-dolomites-lake-YFFGkE3y4F8",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22",
+    "description": "Snowy glacier valley",
+    "photographer": "Erol Ahmed",
+    "source_url": "https://unsplash.com/photos/mountains-covered-with-snow-d3pTF3r_hwY",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1558737429-fcfe14025e9c",
+    "description": "Ice floes on a frozen lake",
+    "photographer": "Scott Osborn",
+    "source_url": "https://unsplash.com/photos/ice-shards-on-body-of-water-memHDKU26nQ",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1518873890627-d4b177c06e51",
+    "description": "Snowy forest by a mountain lake",
+    "photographer": "Joel & Jasmin Førestbird",
+    "source_url": "https://unsplash.com/photos/landscape-photography-of-snowy-mountain-and-body-of-water-efuwb5eBDrI",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1645353142487-06deab9328c4",
+    "description": "Frost-covered trees beside a country lane",
+    "photographer": "Niko Lewman",
+    "source_url": "https://unsplash.com/photos/a-dirt-road-in-the-middle-of-a-snowy-field-FITe-VjLcmg",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1764957078546-35495d3d2cbb",
+    "description": "Lone pine tree on snowy hill at sunrise",
+    "photographer": "David Becker",
+    "source_url": "https://unsplash.com/photos/lone-pine-tree-on-snowy-hill-at-sunrise-8Lp_S_0vfcA",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1520273288003-a449a25c5103",
+    "description": "Snowy forest along a river",
+    "photographer": "Jeremy Bishop",
+    "source_url": "https://unsplash.com/photos/lake-in-middle-of-forest-with-pine-trees-8JQzyO0zAk4",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1613083417835-023a52f881d8",
+    "description": "Snow-covered spruces",
+    "photographer": "Anne Nygård",
+    "source_url": "https://unsplash.com/photos/snow-covered-trees-under-blue-sky-during-daytime-llG16MKEE3c",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1710752441470-9a45fe886a64",
+    "description": "Snowy mountains at sunset",
+    "photographer": "Dmitrii Shirnin",
+    "source_url": "https://unsplash.com/photos/the-mountains-are-covered-in-snow-and-clouds-u1PxoA8Elwk",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1491002052546-bf38f186af56",
+    "description": "Snowy pine forest in fog",
+    "photographer": "Adam Chang",
+    "source_url": "https://unsplash.com/photos/snow-field-and-green-pine-trees-during-daytime-IWenq-4JHqo",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1775641993731-266c30dc1833",
+    "description": "Vast snowy mountain range",
+    "photographer": "Ilia Bronskiy",
+    "source_url": "https://unsplash.com/photos/vast-snowy-mountain-range-under-a-clear-blue-sky-Z6QC1ey6XAw",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1718115575222-6d26c5e5e0b9",
+    "description": "Frozen mountain pool under storm clouds",
+    "photographer": "Pranshu Patel",
+    "source_url": "https://unsplash.com/photos/a-snow-covered-mountain-with-a-circular-pool-of-water-juKmn-JTb3Y",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1675302088351-d52c7470899d",
+    "description": "Snowy forest path",
+    "photographer": "Sporisevic Photography",
+    "source_url": "https://unsplash.com/photos/a-snow-covered-road-surrounded-by-pine-trees-V-g8k1xUZmc",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1768517296603-9ec1fac8d32a",
+    "description": "Winter sunset over snow-covered trees",
+    "photographer": "Himmel S",
+    "source_url": "https://unsplash.com/photos/winter-sunset-over-snow-covered-trees-FHErueaEA70",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1514808965093-5479c1652ea8",
+    "description": "Snowy alpine lake from above",
+    "photographer": "Christian Holzinger",
+    "source_url": "https://unsplash.com/photos/mountains-covered-with-snow-J9S-vMJUt7w",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1603444863825-8eca773fa272",
+    "description": "Snowy path at sunset",
+    "photographer": "Bas van der Horst",
+    "source_url": "https://unsplash.com/photos/snow-covered-field-and-trees-during-daytime-8Qk5DwzDcIY",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1423145406370-2b342ae5b597",
+    "description": "Tall pine trees covered with snow during winter",
+    "photographer": "Annie Spratt",
+    "source_url": "https://unsplash.com/photos/tall-pine-trees-covered-with-snow-during-winter-OxTT6kZs_gU",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1512273222628-4daea6e55abb",
+    "description": "Snowy peaks above the clouds",
+    "photographer": "Denis Linine",
+    "source_url": "https://unsplash.com/photos/snow-covered-mountain-during-daytime-W4o1oWx0k0g",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1437603302059-a393cb1ae9b4",
+    "description": "Calm lake at dusk below a snowy ridge",
+    "photographer": "Patrick Fore",
+    "source_url": "https://unsplash.com/photos/overlooking-view-of-mountain-under-nimbus-clouds-biwr8RaLNfU",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1545586860-95d2040c1680",
+    "description": "Snowy forest at golden sunrise",
+    "photographer": "Jaanus Jagomägi",
+    "source_url": "https://unsplash.com/photos/aerial-view-of-snow-covered-trees-FFUPFHcp2YU",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1639380540776-1a8c1376b26d",
+    "description": "Snowy hill under a pink sky",
+    "photographer": "Oleg Demakov",
+    "source_url": "https://unsplash.com/photos/a-snow-covered-hill-with-trees-and-a-house-in-the-distance-MKz3lYOH7vA",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1641030861015-c2c1d2c16e04",
+    "description": "Snowy mountains in mist",
+    "photographer": "Jonathan Fors",
+    "source_url": "https://unsplash.com/photos/a-view-of-a-mountain-range-covered-in-snow-HfVFxWhGFQY",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1706654501618-80b8c65c3800",
+    "description": "Snowy peak under a blue sky",
+    "photographer": "Niels Baars",
+    "source_url": "https://unsplash.com/photos/a-mountain-covered-in-snow-under-a-blue-sky-6Wrc35OrDNY",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1722682446067-5da6ad1fd00e",
+    "description": "Snowy field under a pastel dawn",
+    "photographer": "Pietro Donà",
+    "source_url": "https://unsplash.com/photos/a-snow-covered-field-with-trees-in-the-background-06CNAF49HI0",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1777813317629-6874ec3f6a26",
+    "description": "Snowy mountain range with a frozen lake below",
+    "photographer": "Timothy Cohen",
+    "source_url": "https://unsplash.com/photos/snowy-mountain-range-with-a-frozen-lake-below-Ith060c4Ms4",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1767450327248-004c05608993",
+    "description": "Frozen lake with mist rising from the trees",
+    "photographer": "Kristaps Ungurs",
+    "source_url": "https://unsplash.com/photos/frozen-lake-with-mist-rising-from-the-trees-ps6vu4UdtQk",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1614963168793-a02c3291c0d6",
+    "description": "Snowy forest",
+    "photographer": "Piotr Szajewski",
+    "source_url": "https://unsplash.com/photos/snow-covered-trees-during-daytime-sWLNP9Md8zI",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1518627675569-e9d4fb90cdb5",
+    "description": "Frosted birches under a pink sky",
+    "photographer": "Yang",
+    "source_url": "https://unsplash.com/photos/snowfield-with-dried-trees-uYHYGgvkz_Y",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1513352482369-d4a63d82f281",
+    "description": "Snowy canyon from above",
+    "photographer": "Robert Bye",
+    "source_url": "https://unsplash.com/photos/birds-eye-view-of-mountain-and-river-Gb_n1qQNeiA",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1612441832580-8423fcc64ea0",
+    "description": "Snowy mountains at golden hour",
+    "photographer": "Simon Lohmann",
+    "source_url": "https://unsplash.com/photos/gray-rocky-mountain-under-gray-sky-J7PJTE99yg0",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1612099452850-ed8efe7d58ff",
+    "description": "Snowy spruces in fog",
+    "photographer": "Tomáš Malík",
+    "source_url": "https://unsplash.com/photos/snow-covered-trees-during-daytime-PrWCad_Vy_w",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1596716005561-2f9e129bf613",
+    "description": "Snowy peaks under a blue sky",
+    "photographer": "Brigitta Schneiter",
+    "source_url": "https://unsplash.com/photos/snow-covered-mountains-under-blue-sky-during-daytime-ipBuOAhWVec",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1609275805091-73a36a41da1a",
+    "description": "Snowy dock on a quiet lake",
+    "photographer": "Gregory Brainard",
+    "source_url": "https://unsplash.com/photos/brown-wooden-dock-on-lake-during-daytime-U7WNSaF8QqU",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1519882519263-b417ecfdcb68",
+    "description": "Snowy road through the forest",
+    "photographer": "Meera Parat",
+    "source_url": "https://unsplash.com/photos/road-and-trees-with-snow-w6cETx5yHDg",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1487338442039-e2ca3b9924f4",
+    "description": "Sun over snowy hills and pines",
+    "photographer": "Cristina Gottardi",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-during-sunset-1HplMDoRvTo",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1608478119282-00a91aa9317d",
+    "description": "Steep snowy slope",
+    "photographer": "Vincentiu Solomon",
+    "source_url": "https://unsplash.com/photos/snow-covered-mountain-during-daytime--6DyABygdY0",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1635420280816-c0dc0ee8a7a7",
+    "description": "Frosted trees under a blue sky",
+    "photographer": "Fabien TWB",
+    "source_url": "https://unsplash.com/photos/a-snow-covered-field-with-trees-in-the-background-6K_WE8FB3bE",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1465220183275-1faa863377e3",
+    "description": "Snowy valley below the peaks",
+    "photographer": "Chris Biron",
+    "source_url": "https://unsplash.com/photos/snowy-mountain-JVtcrWcbj1c",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1459695452562-46cc57bef5f6",
+    "description": "Misty lake with pines",
+    "photographer": "Dominik Dombrowski",
+    "source_url": "https://unsplash.com/photos/pine-trees-near-water-with-fog-KNUp-YBwBSE",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1486140525285-12e658d9ac0f",
+    "description": "Snowy forest lane at sunrise",
+    "photographer": "simon",
+    "source_url": "https://unsplash.com/photos/snow-covered-trees-and-road-during-daytime--O8r5oLosYo",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1768431976246-832770885ef2",
+    "description": "Snowy trees on a hill at dusk",
+    "photographer": "Himmel S",
+    "source_url": "https://unsplash.com/photos/snowy-trees-on-a-hill-at-dusk-paOBX9h578k",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1668686113360-bb7ed3ed1267",
+    "description": "Snowy mountain landscape",
+    "photographer": "Siddhant Sharma",
+    "source_url": "https://unsplash.com/photos/a-snowy-mountain-landscape-85MkfB6JmXE",
+    "time_of_day": "day",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1460355976672-71c3f0a4bdac",
+    "description": "Night sky over a snowy mountain range",
+    "photographer": "Nathan Anderson",
+    "source_url": "https://unsplash.com/photos/the-night-sky-over-a-snowy-mountain-range-iYO-EGosrCo",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1771106311249-c9ebfb6e9785",
+    "description": "Aurora borealis over a snowy field at night",
+    "photographer": "Oskar Kadaksoo",
+    "source_url": "https://unsplash.com/photos/aurora-borealis-over-a-snowy-field-at-night-PqgalQDYe-Q",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1504557708456-9521e9e347e3",
+    "description": "Snowy mountains reflected in a lake at night",
+    "photographer": "Kevin H",
+    "source_url": "https://unsplash.com/photos/body-of-water-surrounded-with-mountain-B0JP_gtXniI",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1619802853759-a90b1473770a",
+    "description": "Snowy peaks glowing at dusk",
+    "photographer": "Colter Olmstead",
+    "source_url": "https://unsplash.com/photos/snow-covered-mountains-during-daytime-d_bnuD2go9k",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "lauda",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1518812326523-58f0a18519c4",
+    "description": "Snowy forest in deep blue light",
+    "photographer": "Michael & Diane Weidner",
+    "source_url": "https://unsplash.com/photos/landscape-photography-of-bare-trees-p_k45N9q6KA",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1639380540745-e356a591b75d",
+    "description": "Snowy forest at dusk",
+    "photographer": "Oleg Demakov",
+    "source_url": "https://unsplash.com/photos/the-sun-is-setting-in-a-snowy-forest-MxHdNqiINO0",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1531366936337-7c912a4589a7",
+    "description": "Northern lights over snow-capped mountain",
+    "photographer": "Lightscape",
+    "source_url": "https://unsplash.com/photos/northern-lights-over-snow-capped-mountian-LtnPejWDSAY",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1571371867188-fdc3f1f8e62d",
+    "description": "Aurora over a snowy plain",
+    "photographer": "Nicolas J Leclercq",
+    "source_url": "https://unsplash.com/photos/aurora-borealis-vUePu7hAYAQ",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1774017082273-4dccd73da6aa",
+    "description": "Snowy mountains under a starry night sky",
+    "photographer": "Felix Rottmann",
+    "source_url": "https://unsplash.com/photos/snowy-mountains-under-a-starry-night-sky-ftCKJEL3Qgk",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1596016691838-70260f1e21c6",
+    "description": "Snowy peak at dusk under the first stars",
+    "photographer": "Explore with Joshua",
+    "source_url": "https://unsplash.com/photos/snow-covered-mountain-under-blue-sky-during-night-time-4yBogrmcEmM",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1607453813812-6f5a490c6072",
+    "description": "Misty valley at blue hour",
+    "photographer": "Daniel Seßler",
+    "source_url": "https://unsplash.com/photos/green-trees-near-lake-under-blue-sky-during-daytime-jw-Ju77T-vc",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1514897575457-c4db467cf78e",
+    "description": "Crescent moon above mountain",
+    "photographer": "Benjamin Voros",
+    "source_url": "https://unsplash.com/photos/crescent-moon-above-mountain-U-Kty6HxcQc",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1678054055852-0f9d40a24dab",
+    "description": "Night sky is filled with stars above a snowy mountain",
+    "photographer": "Feruz Ibadullaev",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-filled-with-stars-above-a-snowy-mountain-5SG4dICFJ7Y",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1485870458886-d489883a6751",
+    "description": "Moonlight through snowy branches",
+    "photographer": "Dawid Zawiła",
+    "source_url": "https://unsplash.com/photos/black-and-white-tree-painting-t7mzUbh_FTU",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1529963183134-61a90db47eaf",
+    "description": "Aurora over icy rocks",
+    "photographer": "Jonatan Pie",
+    "source_url": "https://unsplash.com/photos/landscape-photo-of-aurora-lights-va_nrBLonf8",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1610830554426-f78b1ae49460",
+    "description": "Snow falling on a night forest",
+    "photographer": "Robert Katzki",
+    "source_url": "https://unsplash.com/photos/silhouette-of-trees-under-blue-sky-during-night-time-w-0Gb3AfxKw",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "multumire",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1735977845441-9841cb19d480",
+    "description": "Moon rising over a winter field",
+    "photographer": "Kseniia Zapiatkina",
+    "source_url": "https://unsplash.com/photos/a-night-sky-with-a-full-moon-and-some-trees-cHB8POdvfM8",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1609724318744-0da0a2767e34",
+    "description": "Snowy lakeshore at blue hour",
+    "photographer": "Martin Edholm",
+    "source_url": "https://unsplash.com/photos/body-of-water-near-mountain-during-daytime-rYUkROWk-ug",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1495855720902-bb60e936d7ca",
+    "description": "Full moon over snowy peaks",
+    "photographer": "Nathan Anderson",
+    "source_url": "https://unsplash.com/photos/full-moon-during-dawn-pTgMXg2WrHY",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "lauda",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1743432651377-24367baf1342",
+    "description": "Snowy hill lit at night",
+    "photographer": "Lu",
+    "source_url": "https://unsplash.com/photos/snowy-landscape-illuminated-by-a-mysterious-light-D8ZBx-nUyxw",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1637055972140-64608c1abe53",
+    "description": "Mountain covered in snow under a green and purple sky",
+    "photographer": "J dG",
+    "source_url": "https://unsplash.com/photos/a-mountain-covered-in-snow-under-a-green-and-purple-sky-1uwLmA5LFfg",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1639849324111-96487086694c",
+    "description": "Night sky with stars above a snowy mountain",
+    "photographer": "Ludovico Bee",
+    "source_url": "https://unsplash.com/photos/the-night-sky-with-stars-above-a-snowy-mountain-7yLs5rcveY8",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1463780324318-d1a8ddc05a11",
+    "description": "Pine trees covered with snow under starry sky",
+    "photographer": "Alessandro Viaro",
+    "source_url": "https://unsplash.com/photos/pine-trees-covered-with-snow-under-starry-sky-fwWj5Y1IgQg",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1767620695171-15902a903be5",
+    "description": "Snow-covered trees under a dark blue sky",
+    "photographer": "Nikola Tomašić",
+    "source_url": "https://unsplash.com/photos/snow-covered-trees-under-a-dark-blue-sky-AysvekROdDc",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1538936494148-deafc1519ded",
+    "description": "Moon behind a snowy peak",
+    "photographer": "Kym MacKinnon",
+    "source_url": "https://unsplash.com/photos/moon-behind-rock-mountain-arqV7EvCt8k",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1635348645548-29ddecfef517",
+    "description": "Cabin on a snowy mountain under a night sky",
+    "photographer": "Rodney Saigeon",
+    "source_url": "https://unsplash.com/photos/a-cabin-on-a-snowy-mountain-under-a-night-sky-kUqemVJhJWw",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1604608672516-f1b9b1d37076",
+    "description": "Aurora above a snowy valley",
+    "photographer": "Ken Cheung",
+    "source_url": "https://unsplash.com/photos/green-aurora-lights-during-night-time-gBC_oFh_lQM",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1671991397943-c96b671802a1",
+    "description": "Stars over snowy spruces",
+    "photographer": "Juho Luomala",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-lit-up-over-a-snowy-forest-mtmx7Ze0JU4",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1519895710315-a04b64f04a36",
+    "description": "Snowy peaks under the stars",
+    "photographer": "Patrick Carr",
+    "source_url": "https://unsplash.com/photos/snow-mountains-under-nightsky-pAoo1Rs1Yy8",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1587157531840-5f42874c4de7",
+    "description": "Full moon over snow covered field",
+    "photographer": "Mark Weber",
+    "source_url": "https://unsplash.com/photos/full-moon-over-snow-covered-field-v5f0DT3baZ4",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1642517358623-a59b74fbb228",
+    "description": "Moon behind snowy pine branches",
+    "photographer": "Saa R",
+    "source_url": "https://unsplash.com/photos/the-sun-shines-through-the-snow-covered-branches-of-a-pine-tree-7jWlwU879nA",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "speranta",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1612686635542-2244ed9f8ddc",
+    "description": "Aurora over a snowy shore",
+    "photographer": "Jonatan Pie",
+    "source_url": "https://unsplash.com/photos/green-and-blue-sky-with-stars-MsQDkYw-PTk",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1639162147585-60019ada4361",
+    "description": "Tree in the dark with a moon in the background",
+    "photographer": "Kate Shashina",
+    "source_url": "https://unsplash.com/photos/a-tree-in-the-dark-with-a-moon-in-the-background-mEk1VALH6NI",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1574610758891-5b809b6e6e2e",
+    "description": "Snow-covered mountain peak under a dark night sky filled with bright stars",
+    "photographer": "Haseeb Jamil",
+    "source_url": "https://unsplash.com/photos/snowy-mountain-peak-under-starry-sky-3s85IxVDyXE",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1644326729802-b458601cc476",
+    "description": "Moon is setting over a mountain range",
+    "photographer": "Jana Kowalewicz",
+    "source_url": "https://unsplash.com/photos/the-moon-is-setting-over-a-mountain-range-6t1an3Gvfc4",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1638359664216-34607c9b0d3b",
+    "description": "Stars over a snowy forest edge",
+    "photographer": "Juho Luomala",
+    "source_url": "https://unsplash.com/photos/the-night-sky-is-lit-up-over-a-snowy-field-Zz4ZEfDWOag",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1531366599837-ce0c0e17657c",
+    "description": "Aurora over the snow",
+    "photographer": "Johannes Groll",
+    "source_url": "https://unsplash.com/photos/aurora-lights-Eeaf2izntuM",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1641805749250-4411e9eabea6",
+    "description": "Twilight over a snowy forest",
+    "photographer": "Matthew",
+    "source_url": "https://unsplash.com/photos/the-moon-and-venus-are-seen-through-the-trees-zlIVrpXpMsA",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1765921964635-946e29733faf",
+    "description": "Starry night sky over mountains and a lake",
+    "photographer": "Dhaivat Shah",
+    "source_url": "https://unsplash.com/photos/starry-night-sky-over-mountains-and-a-lake-8W9nKu1PLu4",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1429892494097-cccc61109f58",
+    "description": "Full moon above snow-capped mountain peaks against a deep blue sky",
+    "photographer": "Benjamin Child",
+    "source_url": "https://unsplash.com/photos/full-moon-over-snow-capped-mountains-6msS8vT5pzw",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "lauda",
+      "cer",
+      "rugaciune",
+      "craciun"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1735527919007-3ba8d909049e",
+    "description": "Cabin lights in a snowy forest",
+    "photographer": "Dennis Haug",
+    "source_url": "https://unsplash.com/photos/a-house-in-the-middle-of-a-snow-covered-forest-QJ2nHy1YGFY",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "rugaciune",
+      "craciun",
+      "natura"
+    ]
+  },
+  {
+    "image_url": "https://images.unsplash.com/photo-1494243762909-b498c7e440a9",
+    "description": "Aurora over a lake and rocks",
+    "photographer": "Johny Goerend",
+    "source_url": "https://unsplash.com/photos/mountain-beside-body-of-water-upXoQv5GAr8",
+    "time_of_day": "night",
+    "season": "winter",
+    "categories": [
+      "linistit",
+      "lauda",
+      "cer",
+      "rugaciune"
     ]
   }
 ]

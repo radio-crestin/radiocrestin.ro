@@ -44,6 +44,11 @@ class Songs(models.Model):
         _("Lyrics looked up at"), null=True, blank=True,
         help_text=_("When LRCLIB was last asked for this song's lyrics."),
     )
+    lyrics_not_needed = models.BooleanField(
+        _("Not a song"), default=False,
+        help_text=_("A jingle, promo, news, sermon, Bible reading or instrumental: it has no lyrics to show. "
+                    "Kept off the list of songs without lyrics and never looked up on LRCLIB."),
+    )
     # Kept with the song so the now-playing payloads can say so without loading the lyrics.
     has_lyrics = models.BooleanField(_("Has lyrics"), default=False, editable=False)
     categories = models.ManyToManyField(

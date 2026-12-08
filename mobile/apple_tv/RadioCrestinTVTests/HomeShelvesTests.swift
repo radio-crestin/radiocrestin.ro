@@ -387,7 +387,6 @@ final class HomeShelvesTests: XCTestCase {
         XCTAssertEqual(
             shelves.map { $0.stations.map(\.id) }, [[], [1], [2, 3], [4]]
         )
-        XCTAssertEqual(HomeShelves.categoryNames(of: 2, in: shelves), ["Popular"])
     }
 
     /// A "Popular" with none of the app's stations takes none away.
@@ -405,27 +404,6 @@ final class HomeShelvesTests: XCTestCase {
         XCTAssertEqual(
             shelves.first { $0.id == .group(2) }?.stations.map(\.id), [2, 3]
         )
-    }
-
-    // MARK: - The hero's categories
-
-    /// In the order of the rows: "Copii" stands over "Muzica".
-    func test_the_hero_names_a_stations_first_two_categories() {
-        let shelves = rows(
-            favorites: [1],
-            groups: [
-                group(1, "general", order: 1, holding: [1, 2]),
-                group(2, "muzica", order: 2, holding: [1, 3]),
-                group(11, "copii", order: 9, holding: [1, 4]),
-            ]
-        )
-
-        XCTAssertEqual(
-            HomeShelves.categoryNames(of: 1, in: shelves),
-            ["General", "Copii"]
-        )
-        XCTAssertEqual(HomeShelves.categoryNames(of: 4, in: shelves), ["Copii"])
-        XCTAssertEqual(HomeShelves.categoryNames(of: 99, in: shelves), [])
     }
 }
 
@@ -604,10 +582,19 @@ final class HomeControlRestoreTests: XCTestCase {
         XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
     }
 
-    /// The strips that only pass the focus on are never where it rests.
-    func test_the_passing_strips_give_play() {
-        XCTAssertEqual(restored(.toCorner), .play)
+    func test_nothing_held_gives_play() {
         XCTAssertEqual(restored(nil), .play)
+    }
+
+    /// "when going up, focus on toate posturile button": Up from the page
+    /// lands on it, whichever corner button tvOS found; moves along the top
+    /// line stay where they go.
+    func test_up_from_the_page_lands_on_all_stations() {
+        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .play, to: .list))
+        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .scrubber, to: .settings))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .play, to: .back))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .back, to: .list))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: nil, to: .favorite))
     }
 
     func test_without_buttons_settings_takes_it() {
@@ -855,27 +842,24 @@ final class StationCatalogTests: XCTestCase {
 }
 
 /// A playlist item's scrubber has its own room between the hero's lines
-/// and its buttons: it once stood over the playlist's line.
+/// and its buttons: it once stood over the playlist's line. Every station
+/// keeps that room, so nothing moves from one station to the next.
 final class HeroScrubberLayoutTests: XCTestCase {
 
     func test_the_scrubber_stands_under_the_playlist_line() {
-        let lineBottom = HomeLayout.heroSubtitleTop(hasScrubber: true) + HomeHero.songHeight
+        let lineBottom = HomeLayout.heroSubtitleTop + HomeHero.songHeight
         XCTAssertGreaterThan(HomeLayout.scrubberTop, lineBottom + 12)
     }
 
     func test_the_buttons_stand_under_the_scrubber() {
         XCTAssertGreaterThan(
-            HomeLayout.heroControlsTop(hasScrubber: true),
+            HomeLayout.heroControlsTop,
             HomeLayout.scrubberTop + HomeLayout.scrubberHeight
         )
     }
 
     func test_the_group_stays_within_the_artwork() {
-        let bottom = HomeLayout.heroControlsTop(hasScrubber: true) + HomeLayout.heroPlaySide
+        let bottom = HomeLayout.heroControlsTop + HomeLayout.heroPlaySide
         XCTAssertLessThanOrEqual(bottom, HomeLayout.heroContentTop + HomeLayout.heroArtworkSide)
-    }
-
-    func test_without_a_scrubber_the_hero_is_as_before() {
-        XCTAssertEqual(HomeLayout.heroControlsTop(hasScrubber: false), HomeLayout.heroControlsTop)
     }
 }

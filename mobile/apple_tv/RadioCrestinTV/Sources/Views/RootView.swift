@@ -46,6 +46,9 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var isNowPlayingPresented = false
+    /// The full-screen page closes onto the station page of what plays:
+    /// next or previous led to a station that page plays.
+    @State private var opensStationPageOnClose = false
     /// Now Playing was opened from the screensaver: it shows the idle
     /// screen first, then fades its controls in (no slide).
     @State private var opensFromScreensaver = false
@@ -93,6 +96,9 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .onChange(of: nightModes.isAsleep) { _, asleep in
             if asleep { fallAsleep() }
+        }
+        .onChange(of: appState.currentStation?.id) { _, _ in
+            leaveFullScreenForStationPage()
         }
         .onChange(of: nightModes.isNightTime, initial: true) { _, night in
             gallery.forceNight(night)
@@ -355,8 +361,28 @@ struct RootView: View {
     }
 
     /// Now Playing closed: the card it was opened from takes focus back.
+    /// Next or previous from the full-screen page (its button, the channel
+    /// keys, the iPhone's remote) to a station the station page plays: that
+    /// page shows it, play in focus, as when going through the channels
+    /// from it (the user: "i want the UX so that the user feel in the same
+    /// flow while going through the channels"). A YouTube station stays on
+    /// the full-screen page.
+    private func leaveFullScreenForStationPage() {
+        guard isNowPlayingPresented,
+              let station = appState.currentStation, !station.showsFullScreen
+        else { return }
+        openedCard = nil
+        opensStationPageOnClose = true
+        isNowPlayingPresented = false
+    }
+
     private func nowPlayingClosed() {
         opensFromScreensaver = false
+        if opensStationPageOnClose {
+            opensStationPageOnClose = false
+            playFocus = UUID()
+            return
+        }
         let opened = openedCard
         openedCard = nil
         guard let opened else { return }
@@ -485,6 +511,7 @@ private struct NowPlayingScreen: View {
                     nightModes: nightModes,
                     onBack: onBack,
                     onToggleFavorite: { appState.toggleFavorite(station) },
+                    nextStation: appState.nextStation(after: station),
                     onPrev: { playback.skip(by: -1) },
                     onNext: { playback.skip(by: 1) }
                 )
@@ -599,8 +626,13 @@ private struct HomeAmbient: View {
         .task(id: VerseWait(since: activity.lastActivity,
                             stoppedAt: player.stoppedPlayingAt,
                             isPlaying: player.wantsToPlay)) {
-            showsVerse = false
-            guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
+            // A press wakes the whole idle screen: the verse stays while it
+            // goes, so the station's page comes straight from the verse, not
+            // through the playing screen (the user: "from Bible verse, don't
+            // go through screen saver … go directly to station page"). Only
+            // a station that starts playing takes the verse's place.
+            if player.wantsToPlay { showsVerse = false }
+            guard ambient.verseDelay > 0, !player.wantsToPlay, !showsVerse else { return }
             let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
             let left = restingSince
                 .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow

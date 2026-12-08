@@ -10,12 +10,23 @@ class TimeOfDay(models.TextChoices):
     ANY = 'any', _('Day and night')
 
 
+class Season(models.TextChoices):
+    ANY = 'any', _('Any season')
+    WINTER = 'winter', _('Winter')
+    SPRING = 'spring', _('Spring')
+    SUMMER = 'summer', _('Summer')
+    AUTUMN = 'autumn', _('Autumn')
+
+
 class BackgroundImage(models.Model):
     """A picture the TV apps show full screen behind the player and in their screensaver.
 
     The apps load the enabled ones from /api/v1/background-images/, shuffle them and fade
     from one to the next: the night ones while it is dark outside, the day ones otherwise.
     While a song with categories plays, the pictures sharing one come up more often.
+    Every app gets the pictures of the season and the "any season" ones, and a season with too few by day or
+    by night borrows the best fitting ones of other seasons; newer apps 50 at a time
+    (services/background_images.py).
     """
 
     image_url = models.URLField(
@@ -31,6 +42,11 @@ class BackgroundImage(models.Model):
     time_of_day = models.CharField(
         _("Shown"), max_length=8, choices=TimeOfDay.choices, default=TimeOfDay.ANY,
         help_text=_("Night pictures (stars, dusk, aurora) show while it is dark outside, day ones otherwise."),
+    )
+    season = models.CharField(
+        _("Season"), max_length=8, choices=Season.choices, default=Season.ANY, db_index=True,
+        help_text=_("Shown only in its season (in Romania: winter December to February, spring March to May, "
+                    "summer June to August, autumn September to November); \"Any season\" all year."),
     )
     categories = models.ManyToManyField(
         ContentCategory, verbose_name=_("Categories"), related_name='background_images', blank=True,

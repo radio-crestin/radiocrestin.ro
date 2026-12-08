@@ -304,11 +304,21 @@ class _LegalTextState extends State<_LegalText> {
     }
   }
 
-  static final _tags = RegExp(r'<(h2|h3|p|li)[^>]*>(.*?)</\1>',
+  /// A tag's name ends at a space or `>`: `<li` is not `<link`.
+  static final _tags = RegExp(r'<(h2|h3|p|li)(?:\s[^>]*)?>(.*?)</\1>',
+      caseSensitive: false, dotAll: true);
+  static final _main =
+      RegExp(r'<main\b[^>]*>.*</main>', caseSensitive: false, dotAll: true);
+  static final _code = RegExp(r'<(script|style)\b.*?</\1>',
       caseSensitive: false, dotAll: true);
 
-  static List<_LegalBlock> _parse(String html) => [
-        for (final match in _tags.allMatches(html))
+  /// The page's own text: its `<main>` (the whole page if it has none),
+  /// without scripts or styles, so the head's code never shows.
+  static String _text(String page) =>
+      (_main.firstMatch(page)?.group(0) ?? page).replaceAll(_code, '');
+
+  static List<_LegalBlock> _parse(String page) => [
+        for (final match in _tags.allMatches(_text(page)))
           if (_plain(match.group(2)!) case final text when text.isNotEmpty)
             (
               isHeading: match.group(1)!.toLowerCase().startsWith('h'),

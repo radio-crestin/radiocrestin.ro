@@ -50,6 +50,12 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
                 },
                 {
+                    "title": lambda request: _("Songs without lyrics"),
+                    "icon": "lyrics",
+                    "link": reverse_lazy("admin:radio_crestin_songwithoutlyrics_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
+                },
+                {
                     "title": lambda request: _("Song and Picture Categories"),
                     "icon": "sell",
                     "link": reverse_lazy("admin:radio_crestin_contentcategory_changelist"),

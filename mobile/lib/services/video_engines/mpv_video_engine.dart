@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../tv/tv_platform.dart';
 import '../hls_master_playlist.dart';
+import '../video_subtitles.dart';
 import 'video_engine.dart';
 
 /// The app's video player on Android (phone and TV) and the desktop:
@@ -139,10 +140,13 @@ class MpvVideoEngine implements VideoEngine {
       // Media that is not an HLS master offers libmpv's own tracks.
       stream.tracks.listen((tracks) {
         if (_master == null) _events.onVideoTracks(tracks.video);
+        _events.onSubtitleTracks(tracks.subtitle);
       }),
       stream.track.listen((track) {
         if (_master == null) _events.onSelectedVideoTrack(track.video);
+        _events.onSelectedSubtitle(track.subtitle);
       }),
+      stream.subtitle.listen(_events.onSubtitleText),
     ]);
   }
 
@@ -166,19 +170,20 @@ class MpvVideoEngine implements VideoEngine {
     _events.onVideoTracks(const []);
     _events.onSelectedVideoTrack(VideoTrack.auto());
     // The player and the master playlist, at the same time.
-    final master = (await Future.wait([prepare(), _readMaster(url)]))[1]
-        as HlsMasterPlaylist?;
+    final read = (await Future.wait([prepare(), _readMaster(url)]))[1]
+        as _Master?;
     if (generation != _generation) return;
-    _master = master;
+    final master = _master = read?.playlist;
     await _load(
       generation,
       master?.pick(maxHeight: _autoMaxHeight),
       play: play,
       start: live ? null : startPosition,
     );
-    if (master != null && generation == _generation) {
-      _events.onVideoTracks(_tracksOf(master));
-    }
+    if (read == null || generation != _generation) return;
+    _events.onVideoTracks(_tracksOf(read.playlist));
+    // Once the media is loading: libmpv adds a subtitle to the file it has.
+    _events.onSubtitleRenditions(read.subtitles);
   }
 
   /// Opens the current media in libmpv: [variant] alone when it is an HLS
@@ -214,9 +219,10 @@ class MpvVideoEngine implements VideoEngine {
   static final _http = HttpClient()
     ..connectionTimeout = const Duration(seconds: 5);
 
-  /// [url]'s master playlist, or null when it is not one (a media playlist,
-  /// a file) or cannot be read: libmpv then opens [url] itself.
-  static Future<HlsMasterPlaylist?> _readMaster(String url) async {
+  /// [url]'s master playlist and its WebVTT renditions, or null when it is
+  /// not one (a media playlist, a file) or cannot be read: libmpv then
+  /// opens [url] itself.
+  static Future<_Master?> _readMaster(String url) async {
     if (!_isHls(url)) return null;
     try {
       final request = await _http.getUrl(Uri.parse(url));
@@ -232,7 +238,12 @@ class MpvVideoEngine implements VideoEngine {
       for (final redirect in response.redirects) {
         base = base.resolveUri(redirect.location);
       }
-      return HlsMasterPlaylist.parse(base, text);
+      final playlist = HlsMasterPlaylist.parse(base, text);
+      if (playlist == null) return null;
+      return (
+        playlist: playlist,
+        subtitles: VideoSubtitles.renditions(text, base),
+      );
     } catch (e) {
       debugPrint('MpvVideoEngine: master playlist unreadable: $e');
       return null;
@@ -287,6 +298,10 @@ class MpvVideoEngine implements VideoEngine {
   }
 
   @override
+  Future<void> setSubtitleTrack(SubtitleTrack track) async =>
+      _player?.setSubtitleTrack(track);
+
+  @override
   Future<void> play() async => _player?.play();
 
   @override
@@ -320,3 +335,10 @@ class MpvVideoEngine implements VideoEngine {
     await player?.dispose();
   }
 }
+
+/// An HLS master as [MpvVideoEngine] read it: its variants, and its WebVTT
+/// renditions, which libmpv's HLS reader leaves out.
+typedef _Master = ({
+  HlsMasterPlaylist playlist,
+  List<SubtitleTrack> subtitles,
+});
