@@ -25,7 +25,16 @@ import AVFoundation
 /// * after a stream ended an outage, every other stream gets one try
 ///   (wrapping to the first) before the engine waits; when all of them
 ///   failed, it waits per `RetryBackoff` and starts again from the first
-///   stream (HLS), or at once when the network comes back.
+///   stream (HLS), or at once when the network comes back;
+/// * a stream that plays is kept: after a fallback to the direct stream,
+///   HLS is tried again only once that one fails, or at the next play
+///   request.
+///
+/// A stream that plays silence counts as playing: its playhead moves. No
+/// other stream would sound either, since the HLS restream is made from
+/// the station's direct stream. RVE București sent 100 s of digital zeros
+/// on 2026-12-08 (10:12:35 UTC); both its streams carried them, and the
+/// pod logs such dead air (`health_server.py`, `DEAD_AIR_AFTER`).
 ///
 /// A pure value type: it is fed the time (seconds on a monotonic clock),
 /// what AVPlayer reports and the playhead, and returns what to do. The

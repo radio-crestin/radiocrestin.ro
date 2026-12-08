@@ -31,56 +31,33 @@ enum HomeLayout {
     static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
     /// The player's lines: a long title slides within them.
     static let heroLinesWidth: CGFloat = 820
-    /// From the top of the screen to the hero's buttons.
-    static let heroControlsTop: CGFloat =
-        heroContentTop + heroLinesInset + HomeHero.linesHeight + heroLinesToControls
-
     // The lines and the buttons, one group in the middle of the artwork's
-    // height: as much room over it as under it, and the golden ratio's
-    // smaller part of that between the lines and the buttons.
+    // height, with the room of a playlist item's scrubber between them
+    // for every station: from one station to the next, nothing moves (the
+    // user: "when i press next, there is no layout shift keep the station
+    // name, listeners, song title and so on the same"). A radio leaves
+    // that room empty. The same golden spacing around each piece.
     static let goldenRatio: CGFloat = 1.618
-    private static var heroGroupRoom: CGFloat {
-        heroArtworkSide - HomeHero.linesHeight - heroPlaySide
-    }
-    /// From the artwork's top to the station's line.
-    static let heroLinesInset: CGFloat =
-        (heroGroupRoom / (2 + 1 / goldenRatio)).rounded()
-    /// From the artist's line to the buttons.
-    static let heroLinesToControls: CGFloat =
-        (heroLinesInset / goldenRatio).rounded()
-    // A playlist's item that plays has a scrubber between the lines and
-    // the buttons: the same golden spacing, around one more piece, the
-    // group still in the middle of the artwork's height.
     /// The scrubber's height (`VodProgressBar`): its dot's box, then the
     /// times under it.
     static let scrubberHeight: CGFloat = 36 + 4 + 22
-    private static var scrubbingRoom: CGFloat {
+    private static var groupRoom: CGFloat {
         heroArtworkSide - HomeHero.linesHeight - scrubberHeight - heroPlaySide
     }
-    private static let scrubbingLinesInset: CGFloat =
-        (scrubbingRoom / (2 + 2 / goldenRatio)).rounded()
-    private static let scrubbingGap: CGFloat =
-        (scrubbingLinesInset / goldenRatio).rounded()
+    /// From the artwork's top to the station's line.
+    static let heroLinesInset: CGFloat =
+        (groupRoom / (2 + 2 / goldenRatio)).rounded()
+    private static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
     /// From the top of the screen to a playlist item's scrubber.
     static let scrubberTop: CGFloat =
-        heroContentTop + scrubbingLinesInset + HomeHero.linesHeight + scrubbingGap
-
-    /// From the artwork's top to the station's line.
-    static func heroLinesInset(hasScrubber: Bool) -> CGFloat {
-        hasScrubber ? scrubbingLinesInset : heroLinesInset
-    }
-
+        heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
     /// From the top of the screen to the hero's buttons.
-    static func heroControlsTop(hasScrubber: Bool) -> CGFloat {
-        hasScrubber ? scrubberTop + scrubberHeight + scrubbingGap : heroControlsTop
-    }
-
+    static let heroControlsTop: CGFloat = scrubberTop + scrubberHeight + groupGap
     /// From the top of the screen to the line under the title: a
     /// playlist's, which opens its items (`HomeChrome`).
-    static func heroSubtitleTop(hasScrubber: Bool) -> CGFloat {
-        heroContentTop + heroLinesInset(hasScrubber: hasScrubber)
+    static let heroSubtitleTop: CGFloat =
+        heroContentTop + heroLinesInset
             + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
-    }
 
     /// The play button, larger than the buttons beside it. A little
     /// smaller than Now Playing's, in the measure of the station page's
@@ -797,17 +774,16 @@ private struct PlayingStationHero: View {
                     ),
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
                     showsVideo: isCurrent && player.isVideoContent,
-                    hasScrubber: HomeHeroText.hasScrubber(
-                        station, isCurrent: isCurrent, playsItem: player.currentPlaylistItem != nil
-                    ),
                     subtitleIsButton: station.kind == .playlist
                 )
             } else {
                 Color.clear
             }
         }
-        // Another station fades in over the last one (see `HomeHero`).
-        .animation(Self.stationChange, value: hero?.station.id)
+        // Another station's lines replace the last one's at once, in the
+        // same places (see `HomeHero`); its picture fades in over the
+        // last one's, from memory (`prefetchNeighbours`).
+        .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
         .task(id: connecting) {
             saysConnecting = false
             guard connecting.isOn else { return }
@@ -833,7 +809,27 @@ private struct PlayingStationHero: View {
     private static let connectingGrace: Duration = .seconds(3)
 
     /// The app's content-change fade.
-    private static let stationChange: Animation = .easeInOut(duration: 0.25)
+    @Environment(\.displayScale) private var displayScale
+
+    /// The pictures of the stations before and after, as this page asks
+    /// for them: previous / next shows the new station's on the first
+    /// frame (the user: "optimize to have low latency, make sure that you
+    /// display it very fast").
+    private func prefetchNeighbours(of station: Station?) async {
+        guard let station else { return }
+        let neighbours = [
+            appState.nextStation(after: station),
+            appState.previousStation(before: station),
+        ].compactMap { $0 }
+        let requests = neighbours.map {
+            StationArtwork.urls(for: $0, width: HomeLayout.tilePictureWidth, scale: displayScale)
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for urls in requests {
+                group.addTask { @MainActor in _ = await ArtworkLoader.shared.image(for: urls) }
+            }
+        }
+    }
 }
 
 /// The video of the station that plays, a TV or a playlist's video, behind

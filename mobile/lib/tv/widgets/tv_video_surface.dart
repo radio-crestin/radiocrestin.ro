@@ -43,9 +43,13 @@ class TvVideoSurface extends StatelessWidget {
                 controls: NoVideoControls,
                 fit: fit,
                 fill: Colors.black,
+                // Drawn here instead ([_Subtitles]), each line once.
+                subtitleViewConfiguration:
+                    const SubtitleViewConfiguration(visible: false),
               );
             },
           ),
+          _Subtitles(videoService: videoService),
           StreamBuilder<bool>(
             stream: videoService.bufferingStream,
             initialData: videoService.isBuffering,
@@ -124,6 +128,55 @@ class TvLivePill extends StatelessWidget {
 /// the playlist moves on even when this card is not on screen. The card only
 /// renders that [countdown]: its bar ends when the playlist actually moves
 /// on, however late the card was opened, and it waits while paused.
+/// The video's subtitles (the user: "the subtitles doesn't work"), read
+/// from across the room: white on a dark band, centred above the screen's
+/// lower edge.
+class _Subtitles extends StatelessWidget {
+  const _Subtitles({required this.videoService});
+
+  final VideoPlaybackService videoService;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: StreamBuilder<List<String>>(
+        stream: videoService.subtitleLinesStream,
+        initialData: const [],
+        builder: (context, snapshot) {
+          final lines = snapshot.data ?? const [];
+          if (lines.isEmpty) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(60, 0, 60, 36),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xB3000000),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  child: Text(
+                    lines.join('\n'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class TvYoutubeUpNextCard extends StatelessWidget {
   const TvYoutubeUpNextCard({
     super.key,
@@ -144,6 +197,9 @@ class TvYoutubeUpNextCard extends StatelessWidget {
   /// The countdown's full length ([TvYoutubeAutoAdvance.delay]).
   final Duration delay;
 
+  /// The widest it gets.
+  static const maxWidth = 520.0;
+
   Future<void> _openOnYoutube() async {
     final url = item.url;
     if (url.isEmpty) return;
@@ -158,7 +214,7 @@ class TvYoutubeUpNextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: const BoxConstraints(maxWidth: maxWidth),
         child: Container(
           padding: const EdgeInsets.all(TvSpacing.lg),
           decoration: BoxDecoration(

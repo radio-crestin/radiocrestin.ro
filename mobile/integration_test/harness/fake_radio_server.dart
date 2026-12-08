@@ -219,6 +219,10 @@ class FakeRadioServer {
 
   Future<void> _api(Uri uri, _Connection connection) {
     final path = uri.path;
+    if (path == '/video/subtitled/master.m3u8') {
+      return connection.send(utf8.encode(StationCatalog.subtitledVideoMaster),
+          'application/vnd.apple.mpegurl');
+    }
     if (path == '/api/v1/announcements/') return _announcementList(connection);
     if (path.startsWith('/api/v1/forms/') && path.endsWith('/page/')) {
       return connection.send(
@@ -249,6 +253,8 @@ class FakeRadioServer {
           int.tryParse(uri.queryParameters['to_timestamp'] ?? ''),
         ),
       '/api/v1/devices/register/' => {'data': <String, Object>{}},
+      '/api/v1/background-images/' =>
+        catalog.backgroundImagesResponse(uri.queryParameters),
       _ => null,
     };
     if (body == null) return connection.status(HttpStatus.notFound);

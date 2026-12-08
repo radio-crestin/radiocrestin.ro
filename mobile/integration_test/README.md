@@ -53,6 +53,8 @@ app back on its home screen, silent, on a healthy network.
   the server serves as the backend does (`/songs/<id>/lyrics/`). Delta played a song every 4 minutes for
   the last 5 hours (`stations-metadata-history`, any window, each song named after its start); the other
   stations have no history.
+  It also serves the TV's background pictures (`/background-images/`) as the backend batches a season's:
+  two batches of three, the walk's `seed` sent back with the second.
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
 

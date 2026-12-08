@@ -1,6 +1,9 @@
 FROM mirror.gcr.io/library/alpine:3.21
 
-RUN apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext \
+# Alpine's fixes reach its package repository before the base image: on 2026-12-08
+# alpine:3.21 still had busybox 1.37.0-r14 (CVE-2026-140044, fixed in r15).
+RUN apk upgrade --no-cache \
+ && apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext \
     chromaprint-libs
 
 # Install ffmpeg with libfdk_aac for high-quality AAC-LC encoding.
