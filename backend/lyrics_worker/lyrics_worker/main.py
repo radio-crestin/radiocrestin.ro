@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .backend import Backend, BackendError
-from .config import Settings
+from .config import Settings, load_env_file
 from .llm import Questions, language_model
 from .lrclib import Lrclib
 from .pipeline import Pipeline
@@ -140,6 +140,7 @@ def main() -> None:
     parser.add_argument('command', nargs='?', default='run', choices=['run', 'check'])
     command = parser.parse_args().command
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+    load_env_file()
     if command == 'check':
         sys.exit(check(Settings.from_env(need_backend=False)))
     settings = Settings.from_env()

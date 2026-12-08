@@ -1,12 +1,12 @@
 # The lyrics worker on a machine with an NVIDIA GPU (README.md): `docker compose up -d --build`
-# from this folder, with .env from .env.example. Without a GPU, remove `deploy`.
+# from this folder, with backend/.env from backend/.env.example. Without a GPU, remove `deploy`.
 services:
   lyrics-worker:
     build:
       context: ..
       dockerfile: lyrics_worker/Dockerfile
     restart: unless-stopped
-    env_file: .env
+    env_file: ../.env
     environment:
       YOUTUBE_POT_PROVIDER_URL: http://pot-provider:4416
     depends_on:

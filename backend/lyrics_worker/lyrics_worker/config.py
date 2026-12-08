@@ -2,6 +2,23 @@
 import os
 import socket
 from dataclasses import dataclass
+from pathlib import Path
+
+# The backend's settings file, which holds the worker's too (backend/.env.example).
+BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
+
+
+def load_env_file(path: Path = BACKEND_ENV) -> None:
+    """Settings from a .env file into the environment, under those already set; an empty one is
+    not set (`ANTHROPIC_API_KEY=` must not hide the SDK's other credentials). None without the file:
+    the Docker image gets them from docker-compose.yaml's env_file."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        name, _, value = line.strip().partition('=')
+        value = value.strip().strip('"').strip("'")
+        if name and value and not name.startswith('#'):
+            os.environ.setdefault(name.strip(), value)
 
 DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-flash-latest'}
 LANGUAGE_NAMES = {'ro': 'Romanian', 'en': 'English'}

@@ -31,8 +31,8 @@ shows what the worker did with each, and sends songs back ("Process again", "Tra
 On a machine with an NVIDIA GPU (8 GB of video memory or more), Docker and the NVIDIA Container Toolkit:
 
 ```bash
+cp backend/.env.example backend/.env    # its lyrics worker lines: BACKEND_URL, LYRICS_WORKER_API_KEY, the LLM key
 cd backend/lyrics_worker
-cp .env.example .env        # BACKEND_URL, LYRICS_WORKER_API_KEY, ANTHROPIC_API_KEY at least
 docker compose run --rm lyrics-worker python -m lyrics_worker check   # can YouTube be reached from here?
 docker compose up -d --build
 docker compose logs -f lyrics-worker
@@ -46,15 +46,16 @@ Natively (development, any OS): Python 3.12, `ffmpeg`, `deno` and libchromaprint
 `pip install torch -r requirements.txt` and `python -m lyrics_worker` with the settings below exported.
 Against a local backend: `BACKEND_URL=http://localhost:8080`, `LYRICS_WORKER_API_KEY=dev-lyrics-worker-key`.
 
-Local settings and keys live in the main checkout's `backend/lyrics_worker/.env` (ignored by git). New
-worktrees get a copy (`.worktreeinclude` at the repository root); an older worktree links to it:
-`ln -s <main checkout>/backend/lyrics_worker/.env backend/lyrics_worker/.env`.
+The worker reads `backend/.env`, the backend's settings file (ignored by git): `docker-compose.yaml` loads
+it, and a native run loads it too, under variables already set. Keys go in the main checkout's file; new
+worktrees get a copy (`.worktreeinclude` at the repository root), and an older worktree links to it:
+`ln -sf <main checkout>/backend/.env backend/.env`.
 
 Tests (no models, no network): `python -m pytest -q tests` from this folder.
 
 ## Settings
 
-Environment variables; `.env.example` has the usual ones.
+Environment variables, in `backend/.env`; `backend/.env.example` has the usual ones.
 
 | Variable | Default | |
 |---|---|---|
