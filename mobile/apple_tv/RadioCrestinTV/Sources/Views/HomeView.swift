@@ -320,6 +320,9 @@ struct HomeView: View {
             ZStack {
                 HomeBackdrop()
                 PictureBackdrop(gallery: gallery)
+                // As dark as the picture's dim (0.62) leaves a bright
+                // landscape: the fire itself is dark.
+                FireplaceBackdrop(dim: 0.45)
                 VideoBackdrop(player: player)
                     .opacity(showsStationPage ? 1 : 0)
                 PlayerShade()

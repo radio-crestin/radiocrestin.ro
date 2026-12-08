@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The list's button, in the top right corner on the brand's line:
-/// Settings. The sleep timer is the station page's (the user: "on
-/// homepage, don't display the sleep button.. only in the station").
+/// The list's buttons, in the top right corner on the brand's line: the
+/// fireplace's, once Settings' "Șemineu" is on, and Settings. The sleep
+/// timer is the station page's (the user: "on homepage, don't display the
+/// sleep button.. only in the station").
 ///
 /// Drawn over the page, not in it: the top of the page lies over the
 /// scroller's upper edge, where tvOS gives focus to nothing (see
@@ -22,12 +23,20 @@ struct HomeListHeader: View {
     /// cards under the corner.
     let onDown: () -> Void
 
-    private enum Item: Hashable { case settings }
+    private enum Item: Hashable { case fireplace, settings }
     @FocusState private var focused: Item?
+    @ObservedObject private var fireplace = Fireplace.shared.settings
 
     var body: some View {
         let takesFocus = isActive && !top.isPastFirstRow
         HStack(alignment: .top, spacing: CircleControl.gap) {
+            FireplaceCornerButton(
+                settings: fireplace,
+                isFocusable: takesFocus,
+                focus: $focused,
+                control: .fireplace,
+                onMove: moved
+            )
             CornerSlot(name: "Setări", isFocused: focused == .settings) {
                 CircleControl(
                     icon: "gearshape",
@@ -49,6 +58,7 @@ struct HomeListHeader: View {
         .opacity(top.isPastFirstRow ? 0 : 1)
         .animation(HomeTop.change, value: top.isPastFirstRow)
         .accessibilityHidden(!takesFocus)
+        .animation(.easeInOut(duration: 0.25), value: fireplace.isAvailable)
         .onChange(of: focusRequest) { _, _ in
             guard takesFocus else { return }
             focused = .settings

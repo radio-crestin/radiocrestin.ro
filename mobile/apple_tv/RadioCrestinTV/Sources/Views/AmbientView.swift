@@ -26,6 +26,8 @@ struct AmbientView: View {
         ZStack {
             Theme.background
             BackgroundPicture(gallery: gallery, fallback: station)
+            // The fire, while the fireplace burns, over the picture.
+            FireplaceBackdrop()
             legibilityShade
             VStack(alignment: .leading) {
                 HStack(alignment: .top) {
@@ -38,7 +40,7 @@ struct AmbientView: View {
                         AmbientNowPlaying(station: station, player: player)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
-                    PictureCredit(picture: gallery.current)
+                    BackdropCredit(picture: gallery.current)
                 }
             }
             .padding(.horizontal, AmbientLayout.sideInset)
