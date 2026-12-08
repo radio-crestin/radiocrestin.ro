@@ -245,6 +245,7 @@ class _Groups extends StatelessWidget {
     TvAmbientSettings.instance,
     TvNightModes.instance,
     TvFireplaceSettings.instance,
+    TvFireplace.instance,
     SeekModeManager.seekMode,
   ]);
 

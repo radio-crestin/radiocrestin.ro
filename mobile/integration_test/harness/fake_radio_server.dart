@@ -93,6 +93,18 @@ class FakeRadioServer {
   static const fireplaceVideoPath = '/images/fireplace.mp4';
   static const fireCracklePath = '/images/fire-crackle.m4a';
 
+  /// The fireplace's version the list offers: another one is a new video
+  /// at a new address, `/images/fireplace-2.mp4`.
+  int fireplaceVersion = 1;
+
+  /// The fireplace's video address in the list now.
+  String get fireplaceVideoPathNow => fireplaceVersion == 1
+      ? fireplaceVideoPath
+      : '/images/fireplace-$fireplaceVersion.mp4';
+
+  /// Media paths that fail with a server error (500), as a CDN in trouble.
+  final Set<String> failingMediaPaths = {};
+
   /// `GET /background-videos/`, as the backend lists them: a fireplace
   /// with its sound, after a video of another kind.
   Map<String, Object?> backgroundVideosResponse() => {
@@ -113,7 +125,7 @@ class FakeRadioServer {
             'slug': 'fireplace-hearth',
             'title': 'Șemineu cu lemne',
             'kind': 'fireplace',
-            'video_url': '$baseUrl$fireplaceVideoPath',
+            'video_url': '$baseUrl$fireplaceVideoPathNow',
             'poster_url': '$baseUrl/images/fireplace.png',
             'sound_url': '$baseUrl$fireCracklePath',
             'author': 'dabatepatvideos',
@@ -155,6 +167,8 @@ class FakeRadioServer {
     announcementSettings = defaultAnnouncementSettings;
     announcementListDelay = Duration.zero;
     forms.clear();
+    fireplaceVersion = 1;
+    failingMediaPaths.clear();
     catalog.resetPlaylists();
     for (final stream in _hls.values) {
       stream.unfreeze();
@@ -243,7 +257,11 @@ class FakeRadioServer {
         if (uri.path.endsWith('.svg')) {
           return connection.send(utf8.encode(iconSvg), 'image/svg+xml');
         }
-        if (uri.path == fireplaceVideoPath) {
+        if (failingMediaPaths.contains(uri.path)) {
+          return connection.status(HttpStatus.internalServerError);
+        }
+        if (uri.path.startsWith('/images/fireplace') &&
+            uri.path.endsWith('.mp4')) {
           return connection.send(base64Decode(fireplaceMp4Base64), 'video/mp4');
         }
         if (uri.path == fireCracklePath) {

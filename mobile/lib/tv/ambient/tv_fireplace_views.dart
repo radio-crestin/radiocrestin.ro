@@ -115,6 +115,8 @@ class _TvFireplaceBackdropState extends State<TvFireplaceBackdrop>
 
 /// The fireplace's button in a top right corner, two states: the fire
 /// lit (a filled pink flame) or out. Shown once Settings' "Șemineu" is on.
+/// While the fire's files download it spins, its name saying how far; a
+/// download that failed says so, and a press tries again.
 class TvFireplaceButton extends StatelessWidget {
   const TvFireplaceButton({
     super.key,
@@ -129,21 +131,40 @@ class TvFireplaceButton extends StatelessWidget {
   static String name({required bool isOn}) =>
       isOn ? 'Șemineu pornit' : 'Pornește șemineul';
 
+  /// The name while lit depends on its files: downloading, failed.
+  static String nameFor(TvFireplace fireplace, {required bool isOn}) {
+    if (!isOn) return name(isOn: false);
+    return switch (fireplace.files) {
+      TvFireplaceFiles.downloading =>
+        'Se descarcă șemineul · ${tvPercent(fireplace.downloadProgress)}',
+      TvFireplaceFiles.failed => 'Șemineul nu s-a descărcat · Reîncearcă',
+      _ => name(isOn: true),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = TvFireplaceSettings.instance;
+    final fireplace = TvFireplace.instance;
     return ListenableBuilder(
-      listenable: settings,
+      listenable: Listenable.merge([settings, fireplace]),
       builder: (context, _) {
         final isOn = settings.isOn;
+        final files = fireplace.files;
+        final burns = isOn && files != TvFireplaceFiles.failed;
         return TvCornerButton(
           focusNode: focusNode,
-          icon: isOn
+          icon: burns
               ? Icons.local_fire_department_rounded
               : Icons.local_fire_department_outlined,
-          name: name(isOn: isOn),
-          tint: isOn ? TvColors.primary : null,
-          onPressed: settings.toggle,
+          name: nameFor(fireplace, isOn: isOn),
+          tint: isOn && files == TvFireplaceFiles.ready
+              ? TvColors.primary
+              : null,
+          isLoading: isOn && files == TvFireplaceFiles.downloading,
+          onPressed: () => isOn && files == TvFireplaceFiles.failed
+              ? fireplace.retryNow()
+              : settings.toggle(),
           onArrow: onArrow,
         );
       },
@@ -151,11 +172,14 @@ class TvFireplaceButton extends StatelessWidget {
   }
 }
 
+/// "42%".
+String tvPercent(double fraction) => '${(fraction * 100).round()}%';
+
 /// The fire's credit on the resting screen, in place of the picture's:
 /// "Video: … · Pexels".
 String? tvFireplaceCredit() {
   final fireplace = TvFireplace.instance;
-  final video = fireplace.video;
+  final video = fireplace.shown;
   if (!fireplace.isShowing || video == null || video.author.isEmpty) {
     return null;
   }

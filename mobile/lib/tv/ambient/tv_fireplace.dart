@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
-import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../appAudioHandler.dart';
 import '../../constants.dart';
+import 'tv_media_file_cache.dart';
 
 SharedPreferences get _prefs => GetIt.instance<SharedPreferences>();
 
@@ -38,9 +39,10 @@ enum TvFireplaceSoundLevel {
 }
 
 /// The fireplace's settings, kept across launches, as Apple TV's
-/// `FireplaceSettings`: Settings' "Șemineu" (off by default) shows a
-/// two-state button in the top right corners, which lights the fire or
-/// puts it out; turning it on in Settings lights it at once.
+/// `FireplaceSettings`: a two-state button in the top right corners lights
+/// the fire or puts it out, shown from the first launch with the fire out
+/// until it is pressed; Settings' "Buton șemineu" hides it, and the fire
+/// with it.
 class TvFireplaceSettings extends ChangeNotifier {
   TvFireplaceSettings._() {
     _load();
@@ -53,10 +55,10 @@ class TvFireplaceSettings extends ChangeNotifier {
   static const soundKey = 'tv.fireplaceSound';
   static const keys = [availableKey, onKey, soundKey];
 
-  /// Settings' "Șemineu": the corner button shows.
+  /// Settings' "Buton șemineu": the corner button shows. On by default.
   late bool isAvailable;
 
-  /// The corner button: the fire burns.
+  /// The corner button: the fire burns. Out until it is pressed.
   late bool isOn;
 
   /// Settings' "Sunet șemineu".
@@ -66,20 +68,19 @@ class TvFireplaceSettings extends ChangeNotifier {
   bool get burns => isAvailable && isOn;
 
   void _load() {
-    isAvailable = _prefs.getBool(availableKey) ?? false;
-    isOn = _prefs.getBool(onKey) ?? true;
+    isAvailable = _prefs.getBool(availableKey) ?? true;
+    isOn = _prefs.getBool(onKey) ?? false;
     soundLevel = TvFireplaceSoundLevel.values.firstWhere(
       (level) => level.name == _prefs.getString(soundKey),
       orElse: () => TvFireplaceSoundLevel.quiet,
     );
   }
 
-  /// Settings' "Șemineu": on, the fire is lit at once.
+  /// Settings' "Buton șemineu": shown or hidden. The fire stays as the
+  /// button left it.
   void setAvailable(bool available) {
     isAvailable = available;
-    if (available) isOn = true;
     unawaited(_prefs.setBool(availableKey, available));
-    unawaited(_prefs.setBool(onKey, isOn));
     notifyListeners();
   }
 
@@ -149,6 +150,9 @@ class TvBackgroundVideo {
     return null;
   }
 
+  /// Its files: the video, then its sound if it has one.
+  List<String> get files => [videoUrl, if (soundUrl case final sound?) sound];
+
   /// The list's first fireplace: the editor's order.
   static TvBackgroundVideo? firstFireplace(List<TvBackgroundVideo> videos) =>
       videos
@@ -214,6 +218,23 @@ class TvFireplaceSoundInputs {
       Object.hash(fireBurns, level, radioIsHeard, isAppActive, hasSound);
 }
 
+/// Where the fire's files are (Apple TV's `BackgroundVideoStore.FilesState`).
+enum TvFireplaceFiles {
+  /// Not asked for (the fireplace is off in Settings), or no fire.
+  idle,
+
+  /// On their way ([TvFireplace.downloadProgress]); the fire shows once
+  /// they are here.
+  downloading,
+
+  /// Here: the fire plays from this TV.
+  ready,
+
+  /// The last download failed and no copy is here: the fire stays out
+  /// until a later try or a press of its button brings them.
+  failed,
+}
+
 /// The fireplace, as Apple TV's `Fireplace`: a fire's video looping,
 /// muted, behind the list, the station page and the resting screen in
 /// place of the pictures, and its crackle softly under the radio.
@@ -225,14 +246,18 @@ class TvFireplaceSoundInputs {
 /// media_kit players of their own, which take no audio focus: the radio is
 /// never ducked.
 ///
-/// The files are downloaded once, into the cache, when the listener turns
-/// the fireplace on, and loop from there.
+/// The files are downloaded first, into the app's cache folder
+/// ([TvMediaFileCache]), when the listener lights the fire (or at launch if
+/// it burns), and loop from there: the fire shows only once both
+/// are here, never streamed. A download that fails leaves the fire out,
+/// says so ([files]) and is tried again later.
 class TvFireplace extends ChangeNotifier {
   TvFireplace._();
 
   static final instance = TvFireplace._();
 
-  static const _cacheKey = 'tv.backgroundVideos';
+  static const _listKey = 'tv.backgroundVideos';
+  static const _filesKey = 'tv.backgroundVideos.files';
   static const _fadeDuration = Duration(milliseconds: 500);
   static const _fadeSteps = 10;
 
@@ -240,14 +265,37 @@ class TvFireplace extends ChangeNotifier {
   final List<StreamSubscription<Object?>> _subscriptions = [];
   AppLifecycleListener? _lifecycle;
   bool _started = false;
+  bool _wasBurning = false;
 
-  /// The fireplace shown, null until a list with one loads.
+  /// After a failed download, the waits before the next tries (the last
+  /// repeats).
+  List<Duration> retryDelays = const [
+    Duration(seconds: 30),
+    Duration(minutes: 2),
+    Duration(minutes: 10),
+    Duration(minutes: 30),
+  ];
+
+  /// The fireplace the list offers, null until a list with one loads.
   TvBackgroundVideo? video;
-  String? _videoFile;
-  String? _soundFile;
+
+  /// The fireplace whose files play now: the one before, while a new one
+  /// the list offers downloads.
+  TvBackgroundVideo? shown;
+
+  /// Where the fire's files are, for the corner button and Settings.
+  TvFireplaceFiles files = TvFireplaceFiles.idle;
+
+  /// How far the download is, 0 to 1, while [files] is downloading.
+  double downloadProgress = 0;
+
+  TvMediaFileCache? _cache;
   Future<void>? _preparing;
+  Timer? _retry;
+  int _failures = 0;
 
   Player? _videoPlayer;
+  String? _videoFile;
 
   /// The fire's video, once its file is here and opened.
   VideoController? videoController;
@@ -273,11 +321,14 @@ class TvFireplace extends ChangeNotifier {
   /// What the crackle follows now.
   TvFireplaceSoundInputs get soundInputs => _inputs;
 
+  /// The video file playing now, in the cache folder (for the e2e tests).
+  String? get videoFile => _videoFile;
+
   /// Starts following the settings, the radio and the app; Android TV only.
   void start() {
     if (_started) return;
     _started = true;
-    final saved = _prefs.getString(_cacheKey);
+    final saved = _prefs.getString(_listKey);
     if (saved != null) video = _firstFireplace(saved);
     settings.addListener(_onSettings);
     final audio = GetIt.instance<AppAudioHandler>();
@@ -289,11 +340,15 @@ class TvFireplace extends ChangeNotifier {
       }));
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     _inputs = _inputs.copyWith(level: settings.soundLevel);
+    _wasBurning = settings.burns;
+    // Lit at launch: the files kept from before play at once.
+    if (settings.burns) unawaited(_prepare());
     unawaited(refresh());
   }
 
   /// Loads the list of videos, then the fire's files once the listener
-  /// turned the fireplace on: nobody else downloads them.
+  /// lit it: nobody else downloads them. A new fireplace downloads while
+  /// the old one plays; with the fire out, the old files go.
   Future<void> refresh() async {
     final hour = DateTime.now().millisecondsSinceEpoch ~/ 1000 ~/ 3600 * 3600;
     try {
@@ -302,21 +357,21 @@ class TvFireplace extends ChangeNotifier {
               '${CONSTANTS.API_BASE_URL}/background-videos/?timestamp=$hour'))
           .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
-        unawaited(_prefs.setString(_cacheKey, response.body));
+        unawaited(_prefs.setString(_listKey, response.body));
         final first = _firstFireplace(response.body);
-        if (first?.videoUrl != video?.videoUrl ||
-            first?.soundUrl != video?.soundUrl) {
+        if (!listEquals(first?.files, video?.files)) {
           video = first;
-          _videoFile = null;
-          _soundFile = null;
-          await _closePlayers();
+          if (!settings.burns) await _dropFiles();
         }
       }
     } catch (e) {
       debugPrint('TvFireplace: refresh failed: $e');
     }
-    if (settings.isAvailable) await _prepare();
+    if (settings.burns) await _prepare();
   }
+
+  /// A download that failed, tried again at once (the corner button).
+  void retryNow() => unawaited(_prepare());
 
   static TvBackgroundVideo? _firstFireplace(String body) {
     try {
@@ -333,7 +388,13 @@ class TvFireplace extends ChangeNotifier {
 
   void _onSettings() {
     _inputs = _inputs.copyWith(level: settings.soundLevel);
-    if (settings.isAvailable) unawaited(_prepare());
+    final burns = settings.burns;
+    if (burns && !_wasBurning) {
+      unawaited(_prepare());
+    } else if (!burns && _wasBurning) {
+      _release();
+    }
+    _wasBurning = burns;
     _update();
   }
 
@@ -354,109 +415,169 @@ class TvFireplace extends ChangeNotifier {
     if (active == _inputs.isAppActive) return;
     _inputs = _inputs.copyWith(isAppActive: active);
     _update();
+    // Back in the app: a new list, or a try at files that failed.
+    if (active) unawaited(refresh());
   }
 
   // MARK: - Files
 
-  /// Downloads the fire's video and sound unless they are here already,
-  /// then opens them. One download at a time.
-  Future<void> _prepare() => _preparing ??= _downloadAndOpen().whenComplete(
-        () => _preparing = null,
+  Future<TvMediaFileCache> _fileCache() async => _cache ??= TvMediaFileCache(
+        folder: Directory('${(await getApplicationCacheDirectory()).path}'
+            '/background_videos'),
+        prefs: _prefs,
+        key: _filesKey,
       );
 
-  Future<void> _downloadAndOpen() async {
-    final fire = video;
-    if (fire == null) return;
-    final folder = Directory('${(await getApplicationCacheDirectory()).path}'
-        '/background_videos');
-    await folder.create(recursive: true);
-    _videoFile ??= await _store(fire.videoUrl, folder);
-    final sound = fire.soundUrl;
-    if (sound != null) _soundFile ??= await _store(sound, folder);
-    await _removeOtherFiles(folder);
-    await _openPlayers();
-  }
-
-  /// The file [url] is kept in, downloaded unless it is there: named
-  /// after the URL, so a new file at another address is downloaded again.
-  Future<String?> _store(String url, Directory folder) async {
-    final uri = Uri.parse(url);
-    final name = '${md5.convert(utf8.encode(url))}-${uri.pathSegments.last}';
-    final file = File('${folder.path}/$name');
-    if (await file.exists() && await file.length() > 0) return file.path;
-    final partial = File('${file.path}.part');
-    final client = http.Client();
+  /// Brings the fire's files, from the cache or downloaded first, then
+  /// opens them. One run at a time; a call meanwhile waits for it, then
+  /// runs again if the list changed.
+  Future<void> _prepare() async {
+    _retry?.cancel();
+    final running = _preparing;
+    if (running != null) {
+      await running;
+      if (shown == video && files == TvFireplaceFiles.ready) return;
+      final another = _preparing;
+      if (another != null) return another;
+    }
+    final run = _bringFiles();
+    _preparing = run;
     try {
-      final response = await client
-          .send(http.Request('GET', uri))
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) return null;
-      final sink = partial.openWrite();
-      await response.stream.pipe(sink);
-      await partial.rename(file.path);
-      return file.path;
-    } catch (e) {
-      debugPrint('TvFireplace: download of $url failed: $e');
-      if (await partial.exists()) await partial.delete();
-      return null;
+      await run;
     } finally {
-      client.close();
+      if (_preparing == run) _preparing = null;
     }
   }
 
-  Future<void> _removeOtherFiles(Directory folder) async {
-    final kept = {_videoFile, _soundFile};
-    await for (final entry in folder.list()) {
-      if (entry is File && !kept.contains(entry.path)) {
-        await entry.delete();
-      }
+  Future<void> _bringFiles() async {
+    final fire = video;
+    if (fire == null) {
+      _setFiles(TvFireplaceFiles.idle);
+      return;
     }
+    final cache = await _fileCache();
+    final urls = fire.files;
+    // The progress shows only while no fire is here to show.
+    if (videoController == null) _setFiles(TvFireplaceFiles.downloading);
+    try {
+      final local = <String>[];
+      for (final (index, url) in urls.indexed) {
+        local.add(await cache.file(url, onProgress: (fraction) {
+          if (files != TvFireplaceFiles.downloading) return;
+          downloadProgress = (index + fraction) / urls.length;
+          notifyListeners();
+        }));
+      }
+      if (video != fire || !settings.burns) return;
+      await _openPlayers(fire, local);
+      await cache.keepOnly(urls);
+      _failures = 0;
+    } catch (e) {
+      debugPrint('TvFireplace: download failed: $e');
+      if (videoController == null) _setFiles(TvFireplaceFiles.failed);
+      _scheduleRetry();
+    }
+  }
+
+  void _setFiles(TvFireplaceFiles state) {
+    files = state;
+    if (state == TvFireplaceFiles.downloading) downloadProgress = 0;
+    notifyListeners();
+  }
+
+  void _scheduleRetry() {
+    if (!settings.burns || retryDelays.isEmpty) return;
+    final delay = retryDelays[math.min(_failures, retryDelays.length - 1)];
+    _failures++;
+    _retry?.cancel();
+    _retry = Timer(delay, () {
+      if (settings.burns) unawaited(_prepare());
+    });
+  }
+
+  /// The fire put out (or its button hidden): no more tries. The files
+  /// and the paused players stay for the next time it is lit.
+  void _release() {
+    _retry?.cancel();
+    _failures = 0;
+    if (files != TvFireplaceFiles.ready) _setFiles(TvFireplaceFiles.idle);
+  }
+
+  /// A new fireplace while it is off: the old files go.
+  Future<void> _dropFiles() async {
+    await _closePlayers();
+    final cache = await _fileCache();
+    await cache.keepOnly(video?.files ?? const []);
   }
 
   // MARK: - Players
 
-  Future<void> _openPlayers() async {
+  /// Opens [fire]'s local files, unless they play already. A fire before
+  /// it closes only once the new one stands in its place, a moment later:
+  /// the backdrop must never hold a player already gone.
+  Future<void> _openPlayers(TvBackgroundVideo fire, List<String> local) async {
+    if (shown == fire && _videoFile == local.first && _videoPlayer != null) {
+      _setFiles(TvFireplaceFiles.ready);
+      return;
+    }
     MediaKit.ensureInitialized();
-    final videoFile = _videoFile;
-    if (videoFile != null && _videoPlayer == null) {
-      final player = Player(
-        configuration: const PlayerConfiguration(title: 'Radio Crestin'),
-      );
-      await player.setVolume(0);
-      await player.setPlaylistMode(PlaylistMode.single);
-      final controller = VideoController(player);
-      await player.open(Media(Uri.file(videoFile).toString()), play: false);
-      _videoPlayer = player;
-      videoController = controller;
-    }
-    final soundFile = _soundFile;
-    if (soundFile != null && _soundPlayer == null) {
-      final player = Player(
-        configuration: const PlayerConfiguration(title: 'Radio Crestin'),
-      );
-      await player.setVolume(0);
-      await player.setPlaylistMode(PlaylistMode.single);
-      await player.open(Media(Uri.file(soundFile).toString()), play: false);
-      _soundPlayer = player;
-    }
-    _inputs = _inputs.copyWith(hasSound: _soundPlayer != null);
+    final videoPlayer = await _loopPlayer(local.first);
+    final soundPlayer =
+        fire.soundUrl == null ? null : await _loopPlayer(local.last);
+    final before = [_videoPlayer, _soundPlayer];
+    _fade?.cancel();
+    _soundPlays = false;
+    _soundVolume = 0;
+    _videoPlayer = videoPlayer;
+    _videoFile = local.first;
+    videoController = VideoController(videoPlayer);
+    _soundPlayer = soundPlayer;
+    shown = fire;
+    files = TvFireplaceFiles.ready;
+    _inputs = _inputs.copyWith(hasSound: soundPlayer != null);
     _update();
+    _disposeLater(before);
   }
 
-  /// Another fireplace replaced this one: its players go with its files.
+  /// A muted player looping [file], paused.
+  static Future<Player> _loopPlayer(String file) async {
+    final player = Player(
+      configuration: const PlayerConfiguration(title: 'Radio Crestin'),
+    );
+    await player.setVolume(0);
+    await player.setPlaylistMode(PlaylistMode.single);
+    await player.open(Media(Uri.file(file).toString()), play: false);
+    return player;
+  }
+
+  /// The fire's files went from the cache (a new fireplace listed while
+  /// the fire is out): its players go with them.
   Future<void> _closePlayers() async {
     _fade?.cancel();
-    final players = [_videoPlayer, _soundPlayer];
+    final before = [_videoPlayer, _soundPlayer];
     _videoPlayer = null;
     _soundPlayer = null;
+    _videoFile = null;
     videoController = null;
+    shown = null;
     _soundPlays = false;
     _soundVolume = 0;
     _inputs = _inputs.copyWith(hasSound: false);
     notifyListeners();
+    _disposeLater(before);
+  }
+
+  /// After the backdrop's fade (0.8 s), which may still show [players].
+  static void _disposeLater(List<Player?> players) {
+    if (players.every((player) => player == null)) return;
     for (final player in players) {
-      await player?.dispose();
+      unawaited(player?.pause());
     }
+    Timer(const Duration(seconds: 2), () {
+      for (final player in players) {
+        unawaited(player?.dispose());
+      }
+    });
   }
 
   void _update() {

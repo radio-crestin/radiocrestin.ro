@@ -7,6 +7,7 @@ import '../../services/station_data_service.dart';
 import '../../services/station_filter.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../ambient/tv_fireplace.dart';
+import '../ambient/tv_fireplace_views.dart' show tvPercent;
 import '../widgets/tv_sheet.dart';
 import 'tv_settings_rows.dart';
 import 'tv_category_picker.dart';
@@ -18,6 +19,7 @@ final _settingsChanges = Listenable.merge([
   TvAmbientSettings.instance,
   TvNightModes.instance,
   TvFireplaceSettings.instance,
+  TvFireplace.instance,
 ]);
 
 /// A group of Settings in a modal of its own, opened from its row on the
@@ -32,13 +34,46 @@ enum TvSettingsSection {
   legal,
 }
 
-/// "Pornit · Încet", or "Oprit".
+/// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
 String tvFireplaceLabel(TvFireplaceSettings fireplace) {
-  if (!fireplace.isAvailable) return 'Oprit';
+  if (tvFireplaceState(fireplace) case final state?) return state;
   final level = fireplace.soundLevel;
   return level == TvFireplaceSoundLevel.off
       ? 'Pornit'
       : 'Pornit · ${level.label}';
+}
+
+/// The fireplace's value when it is not simply burning: its button
+/// hidden, the fire out, its files on their way, or their download failed.
+String? tvFireplaceState(TvFireplaceSettings fireplace) {
+  if (!fireplace.isAvailable) return 'Ascuns';
+  if (!fireplace.isOn) return 'Oprit';
+  final fire = TvFireplace.instance;
+  return switch (fire.files) {
+    TvFireplaceFiles.downloading =>
+      'Se descarcă · ${tvPercent(fire.downloadProgress)}',
+    TvFireplaceFiles.failed => 'Nu s-a descărcat',
+    _ => null,
+  };
+}
+
+String _fireplaceFooter(TvFireplaceSettings fireplace) {
+  if (!fireplace.isAvailable) {
+    return 'Ascuns, butonul cu flacără nu mai apare în colțul de sus și '
+        'focul rămâne stins.';
+  }
+  final files =
+      fireplace.isOn ? TvFireplace.instance.files : TvFireplaceFiles.idle;
+  return switch (files) {
+    TvFireplaceFiles.downloading => 'Focul se descarcă o singură dată pe '
+        'televizor, apoi pornește de aici, fără internet.',
+    TvFireplaceFiles.failed => 'Focul nu s-a putut descărca. Încercăm din '
+        'nou peste câteva minute; butonul cu flacără din colțul de sus '
+        'încearcă imediat.',
+    _ => 'Butonul cu flacără din colțul de sus aprinde și stinge un foc de '
+        'șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub '
+        'radio, doar cât cântă radioul.',
+  };
 }
 
 /// "21:00 – 06:00", or "Oprit".
@@ -108,16 +143,12 @@ class _FireplaceGroup extends StatelessWidget {
       builder: (context, _) {
         final fireplace = TvFireplaceSettings.instance;
         return TvSettingsGroup('Șemineu',
-            footer: fireplace.isAvailable
-                ? 'Butonul cu flacără din colțul de sus aprinde și stinge '
-                    'focul. Sunetul focului se aude doar cât cântă radioul.'
-                : 'Un foc de șemineu în locul imaginilor de fundal, cu '
-                    'trosnetul lui încet sub radio. Pornește-l, apoi '
-                    'aprinde-l sau stinge-l din butonul cu flacără din '
-                    'colțul de sus.',
+            footer: _fireplaceFooter(fireplace),
             rows: [
-              TvSettingsRow('Șemineu', Icons.local_fire_department_outlined,
-                  fireplace.isAvailable ? 'Pornit' : 'Oprit',
+              TvSettingsRow(
+                  'Buton șemineu',
+                  Icons.local_fire_department_outlined,
+                  fireplace.isAvailable ? 'Afișat' : 'Ascuns',
                   autofocus: true, onPressed: () => _chooseFireplace(context)),
               if (fireplace.isAvailable)
                 TvSettingsRow('Sunet șemineu', Icons.volume_down_rounded,
@@ -131,13 +162,12 @@ class _FireplaceGroup extends StatelessWidget {
 
 void _chooseFireplace(BuildContext context) => showTvChoiceSheet<bool>(
       context,
-      title: 'Șemineu',
-      explanation: 'Un foc de șemineu în spatele listei, al paginii postului '
-          'și al ecranului de redare, în locul imaginilor de fundal. Când e '
-          'pornit, în colțul de sus apare un buton care aprinde și stinge '
-          'focul.',
+      title: 'Buton șemineu',
+      explanation: 'Butonul cu flacără din colțul de sus al listei și al '
+          'paginii postului aprinde un foc de șemineu în spatele lor, în '
+          'locul imaginilor de fundal, și îl stinge.',
       selected: TvFireplaceSettings.instance.isAvailable,
-      choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
+      choices: const [TvChoice(true, 'Afișat'), TvChoice(false, 'Ascuns')],
       onChoose: TvFireplaceSettings.instance.setAvailable,
     );
 

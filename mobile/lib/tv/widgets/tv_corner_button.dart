@@ -14,6 +14,7 @@ class TvCornerButton extends StatelessWidget {
     required this.onPressed,
     required this.onArrow,
     this.tint,
+    this.isLoading = false,
   });
 
   final FocusNode focusNode;
@@ -22,6 +23,9 @@ class TvCornerButton extends StatelessWidget {
   final VoidCallback onPressed;
   final KeyEventResult Function(TraversalDirection to) onArrow;
   final Color? tint;
+
+  /// A spinner in place of the icon: the fireplace while it downloads.
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +39,7 @@ class TvCornerButton extends StatelessWidget {
         label: name,
         size: side,
         tint: tint,
+        isLoading: isLoading,
         focusNode: focusNode,
         onArrow: onArrow,
         onPressed: onPressed,
