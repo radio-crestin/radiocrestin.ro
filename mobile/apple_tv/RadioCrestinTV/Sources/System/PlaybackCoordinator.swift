@@ -125,6 +125,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// played last, as Apple Music resumes its last item, without opening
     /// Now Playing over the screen the listener is on.
     func togglePlayback() {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let appState else { return }
         guard let station = appState.currentStation else {
             if let last = appState.lastPlayedStation {
@@ -147,6 +150,7 @@ final class PlaybackCoordinator: ObservableObject {
     /// failure: a press on its card on the home screen. Nothing to do
     /// while it plays or connects.
     func resume() {
+        StationStartTimeline.shared.pressed()
         guard let station = appState?.currentStation, !player.wantsToPlay
         else { return }
         if case .idle = player.state {
@@ -160,6 +164,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// one was opened from. Returns false when there is none.
     @discardableResult
     func skip(by step: Int) -> Bool {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let appState, let current = appState.currentStation else {
             return false
         }
@@ -176,6 +183,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// Returns false when there is nothing that way.
     @discardableResult
     func step(by step: Int) -> Bool {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let station = appState?.currentStation else { return false }
         guard station.kind == .playlist else { return skip(by: step) }
         var moved = true

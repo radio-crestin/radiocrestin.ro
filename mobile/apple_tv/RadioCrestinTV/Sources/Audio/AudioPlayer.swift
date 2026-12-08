@@ -437,6 +437,7 @@ final class AudioPlayer: ObservableObject {
     // MARK: - Public API
 
     func play(_ station: Station) {
+        StationStartTimeline.shared.began(station.slug)
         // Another station is heard at another distance behind live, and
         // was not paused.
         if station.id != currentStation?.id {
@@ -1116,6 +1117,7 @@ final class AudioPlayer: ObservableObject {
         player.replaceCurrentItem(with: item)
         subtitles.attach(to: currentStation?.kind == .tv ? item : nil)
         player.play()
+        StationStartTimeline.shared.reached(.item)
     }
 
     /// The forward buffer for a live item that starts `offset` seconds
@@ -1222,6 +1224,7 @@ final class AudioPlayer: ObservableObject {
         guard playbackMode == .stream, attempt == liveAttemptID else { return }
         switch event {
         case .readyToPlay:
+            StationStartTimeline.shared.reached(.ready)
             rememberWhatTheReloadsFoundOut()
             // A ready item can make a `.playing` reading count.
             sampleLivePlayback()
@@ -1367,6 +1370,7 @@ final class AudioPlayer: ObservableObject {
         if display == .playing, let attempt = liveAttemptID,
            attempt != startedAttempt {
             startedAttempt = attempt
+            StationStartTimeline.shared.reached(.playing)
             onLiveAudioStarted?()
         }
     }
@@ -1490,6 +1494,7 @@ final class AudioPlayer: ObservableObject {
         player.replaceCurrentItem(with: item)
         subtitles.attach(to: playlistItem.isVideo ? item : nil)
         addTimeObserver()
+        StationStartTimeline.shared.reached(.item)
     }
 
     private func handlePlaylistItemEvent(_ event: PlayerItemObserver.Event) {
@@ -1500,6 +1505,8 @@ final class AudioPlayer: ObservableObject {
             // paused before it was ready stays paused.
             if case .connecting(let title) = state {
                 state = .playing(title)
+                StationStartTimeline.shared.reached(.ready)
+                StationStartTimeline.shared.reached(.playing)
             }
             // A clean start clears the broken-playlist error budget.
             consecutivePlaylistErrors = 0

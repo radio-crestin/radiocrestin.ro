@@ -190,6 +190,9 @@ struct RootView: View {
     // MARK: - Navigation
 
     private func handle(_ command: HomeCommand) {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         switch command {
         case let .press(station, shelf):
             pressed(station, in: shelf)
