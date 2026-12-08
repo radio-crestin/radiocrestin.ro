@@ -274,13 +274,22 @@ class _LyricsSheetState extends State<LyricsSheet> {
     final start = station.songStartedAt;
     if (lyrics.synced.isNotEmpty && start != null) {
       return SyncedLyricsView(
-        lines: lyrics.synced,
+        lines: _oneNotePerPause(lyrics.synced),
         songStart: start,
         heardNow: _heardNow,
       );
     }
     return PlainLyricsView(verses: lyrics.verses);
   }
+
+  /// The lines without an empty one right after another: LRC files often
+  /// mark a long pause twice, which would show two notes. The first note
+  /// then lasts the whole pause.
+  static List<LyricLine> _oneNotePerPause(List<LyricLine> lines) => [
+        for (final (i, line) in lines.indexed)
+          if (line.text.isNotEmpty || i == 0 || lines[i - 1].text.isNotEmpty)
+            line,
+      ];
 }
 
 /// The sheet's colors: a flat wine in the dark theme and white in the light
