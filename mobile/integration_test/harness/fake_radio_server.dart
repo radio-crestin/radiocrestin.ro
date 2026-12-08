@@ -125,6 +125,13 @@ class FakeRadioServer {
   /// Media paths that fail with a server error (500), as a CDN in trouble.
   final Set<String> failingMediaPaths = {};
 
+  /// How long a song's picture takes to come (the logos come at once).
+  Duration coverDelay = Duration.zero;
+
+  /// False: the list offers no fireplace, as between a deploy's migration
+  /// and its seed.
+  bool listsFireplace = true;
+
   /// The list offers the fire as the backend does since it streams it: an
   /// HLS master (`hls_url`) and four qualities (`qualities`), each the same
   /// small fragmented MP4 ([fireHlsMp4Base64]) under its own name, also
@@ -165,9 +172,9 @@ class FakeRadioServer {
             'author': '',
             'source_url': '',
           },
-          if (fireplaceStreams)
+          if (listsFireplace && fireplaceStreams)
             _streamedFireplace()
-          else
+          else if (listsFireplace)
             {
               'id': 1,
               'slug': 'fireplace-hearth',
@@ -263,9 +270,12 @@ class FakeRadioServer {
     announcementListDelay = Duration.zero;
     forms.clear();
     fireplaceVersion = 1;
+    listsFireplace = true;
     fireplaceStreams = false;
     holdsFireVideoDownloads = false;
     failingMediaPaths.clear();
+    coverDelay = Duration.zero;
+    catalog.songVersion = 1;
     catalog.resetPlaylists();
     catalog.resetSongs();
     for (final stream in _hls.values) {
@@ -349,7 +359,7 @@ class FakeRadioServer {
     }
   }
 
-  Future<void> _route(Uri uri, _Connection connection) {
+  Future<void> _route(Uri uri, _Connection connection) async {
     switch (connection.served.origin) {
       case Origin.api:
         return _api(uri, connection);
@@ -374,6 +384,10 @@ class FakeRadioServer {
         if (uri.path == fireCracklePath) {
           return connection.send(
               base64Decode(fireCrackleM4aBase64), 'audio/mp4');
+        }
+        if (uri.path.startsWith('/images/cover-') &&
+            coverDelay > Duration.zero) {
+          await Future<void>.delayed(coverDelay);
         }
         return connection.send(
             base64Decode(thumbnailPngBase64), 'image/png');

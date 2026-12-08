@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../home/tv_home_text.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_marquee_text.dart';
 import '../widgets/tv_playing_bars.dart';
@@ -584,7 +584,8 @@ class _NowPlaying extends StatelessWidget {
   }
 }
 
-/// A playlist item's picture when it has one, else the station's.
+/// The station's logo at once, then a playlist item's picture or the
+/// song's once loaded ([TvArtwork]).
 class _Artwork extends StatelessWidget {
   const _Artwork({required this.station, required this.item});
 
@@ -593,19 +594,11 @@ class _Artwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumb = item?.thumbnailUrl;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
-      child: thumb != null && thumb.isNotEmpty
-          ? ExtendedImage.network(thumb,
-              key: ValueKey(thumb),
-              cache: true,
-              cacheWidth: 260,
-              fit: BoxFit.cover)
-          : KeyedSubtree(
-              key: ValueKey('station-${station.id}'),
-              child: station.displayThumbnail(cacheWidth: 260),
-            ),
+    // The cards' size: the song's picture comes from memory.
+    return TvArtwork(
+      key: ValueKey(station.id),
+      station: station,
+      itemPicture: item?.thumbnailUrl,
     );
   }
 }

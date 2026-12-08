@@ -24,6 +24,8 @@ import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
+import 'package:radio_crestin/services/video_subtitles.dart';
+import 'package:radio_crestin/tv/ambient/tv_idle_layer.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
@@ -246,7 +248,9 @@ class RadioApp {
     }
     await pressRemoteUntil(
         LogicalKeyboardKey.arrowDown, () => focusedCardSlug != null,
-        reason: 'the focus to reach the rows', presses: 3);
+        reason: 'the focus to reach the rows, from '
+            '${FocusManager.instance.primaryFocus}',
+        presses: 3);
     // Each row from its start to its end, then down to the next one.
     for (var row = 0; row < 12 && focusedCardSlug != station.slug; row++) {
       await _moveToRowEnd(LogicalKeyboardKey.arrowLeft, station);
@@ -325,6 +329,8 @@ class RadioApp {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(PlaybackPreferences.preferDirectStreamsKey);
     await prefs.remove(_developerModePrefsKey);
+    // No subtitles chosen: the next video shows libmpv's pick.
+    await prefs.remove(VideoSubtitles.savedKey);
     // Off, as a fresh install has it here: on, every relaunch would start
     // a station.
     await prefs.setBool(_autoStartPrefsKey, false);
@@ -1113,6 +1119,9 @@ void e2eTest(
   testWidgets(skip: skip, description, (tester) async {
     RadioApp.captureBindingErrorHandler();
     _narrowTo(_e2eWidth, tester.view);
+    // The TV's station page rests 5 s after a press on its buttons: a test
+    // waits on it longer. The tests of that rest put the 5 s back.
+    TvIdleLayer.onPlayerDelay = const Duration(minutes: 1);
     final app = await RadioApp.open(tester, server(),
         beforeLaunch: beforeLaunch, withoutScreen: withoutScreen);
     try {

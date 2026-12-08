@@ -26,6 +26,7 @@ import 'ambient/tv_daily_verse.dart';
 import 'ambient/tv_fireplace.dart';
 import 'desktop_shell.dart';
 import 'tv_lifecycle.dart';
+import 'tv_logos.dart';
 import 'tv_media_keys.dart';
 import 'tv_platform.dart';
 import 'tv_theme.dart';
@@ -107,6 +108,9 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       _startAmbient();
       // Handle deep links (e.g. from TV home screen channel programs)
       _initDeepLinks();
+      // Every logo decoded ahead: any station shows its own at once.
+      _subscriptions
+          .add(TvLogos.instance.follow(_stationDataService.stations.stream));
     }
 
     _subscriptions.add(

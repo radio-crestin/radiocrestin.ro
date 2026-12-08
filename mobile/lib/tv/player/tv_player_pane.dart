@@ -1,6 +1,6 @@
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/video_subtitles.dart';
 import '../../types/Station.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../ambient/tv_fireplace.dart';
@@ -8,8 +8,10 @@ import '../ambient/tv_fireplace_views.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_circle_button.dart';
 import '../widgets/tv_corner_button.dart';
+import '../widgets/tv_corner_menu.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
 import 'tv_player_model.dart';
@@ -21,20 +23,55 @@ const heroTextShadow = [
 ];
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner, scrubber, playlistLine, back }
+enum TvSpot {
+  control,
+  scrubber,
+  playlistLine,
+  favorite,
+  back,
+  settings,
+  restNow,
+  menu,
+}
+
+/// A row of the menu that opens under Settings, as Apple TV's
+/// `HomeControl` rows: the recent songs (a playlist's items), sharing, a
+/// video's subtitles, the words on the playing screen, the fireplace and
+/// its crackle's level, the sleep timer, all the settings.
+enum TvMenuRow {
+  list,
+  share,
+  subtitles,
+  lyrics,
+  fireplace,
+  fireplaceSound,
+  sleep,
+  allSettings,
+}
 
 /// The player's focus: its buttons, a playlist item's progress bar over
-/// them, the playlist's line over that, and its corner.
+/// them, the playlist's line over that, its corner and the corner's menu.
 class TvPlayerFocus {
-  final controls = List.generate(7, (i) => FocusNode(debugLabel: 'control-$i'),
-      growable: false);
-  final corner = List.generate(7, (i) => FocusNode(debugLabel: 'corner-$i'),
+  final controls = List.generate(5, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
 
-  /// "Toate posturile", first in the corner: back to the list.
+  final favorite = FocusNode(debugLabel: 'corner-favorite');
+
+  /// "Toate posturile": back to the list. Up from the page lands on it.
   final back = FocusNode(debugLabel: 'back-to-list');
+  final settings = FocusNode(debugLabel: 'corner-settings');
+
+  /// "Ascunde butoanele", last in the corner: the playing screen at once.
+  final restNow = FocusNode(debugLabel: 'corner-rest-now');
+  final menu = {
+    for (final row in TvMenuRow.values)
+      row: FocusNode(debugLabel: 'menu-${row.name}'),
+  };
+
+  /// Settings' menu: a press on Settings opens it.
+  final settingsMenu = TvCornerMenuController();
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -44,39 +81,61 @@ class TvPlayerFocus {
   static const next = 2;
   static const like = 3;
   static const dislike = 4;
-  static const lyrics = 5;
-  static const subtitles = 6;
-
-  static const list = 0;
-  static const favorite = 1;
-  static const share = 2;
-  static const rest = 3;
-
-  /// Shown once Settings' "Șemineu" is on.
-  static const fireplace = 4;
-  static const sleep = 5;
-  static const settings = 6;
 
   /// The corner's buttons on screen now, left to right.
-  static List<int> cornerShown(
-          {required bool hasStation, required bool hasFireplace}) =>
+  static List<TvSpot> cornerShown({required bool hasStation}) => [
+        if (hasStation) TvSpot.favorite,
+        TvSpot.back,
+        TvSpot.settings,
+        if (hasStation) TvSpot.restNow,
+      ];
+
+  /// The corner's button at [spot].
+  FocusNode cornerNode(TvSpot spot) => switch (spot) {
+        TvSpot.favorite => favorite,
+        TvSpot.settings => settings,
+        TvSpot.restNow => restNow,
+        _ => back,
+      };
+
+  /// The menu's rows on screen now, top to bottom, as Apple TV's
+  /// `menuRows`: a video's subtitles when it has some; the words on the
+  /// playing screen not for a TV channel or a video, which rest into
+  /// themselves; the fireplace while Settings' "Șemineu în meniu" is on and
+  /// no video plays, and while it is lit how loud it crackles.
+  static List<TvMenuRow> menuShown(
+          {required Station? station,
+          required bool isVideo,
+          required bool hasSubtitles,
+          required bool hasFireplace,
+          required bool fireIsLit}) =>
       [
-        if (hasStation) ...[list, favorite, share, rest],
-        if (hasFireplace) fireplace,
-        sleep,
-        settings,
+        if (station != null) ...[
+          TvMenuRow.list,
+          TvMenuRow.share,
+          if (hasSubtitles) TvMenuRow.subtitles,
+          if (!station.isTv && !isVideo) TvMenuRow.lyrics,
+        ],
+        if (hasFireplace) TvMenuRow.fireplace,
+        if (hasFireplace && fireIsLit) TvMenuRow.fireplaceSound,
+        if (station != null) TvMenuRow.sleep,
+        TvMenuRow.allSettings,
       ];
 
   void dispose() {
     for (final node in [
       ...controls,
-      ...corner,
       scrubber,
       playlistLine,
+      favorite,
       back,
+      settings,
+      restNow,
+      ...menu.values,
     ]) {
       node.dispose();
     }
+    settingsMenu.dispose();
   }
 }
 
@@ -90,6 +149,7 @@ class TvPlayerActions {
     required this.onRestNow,
     required this.onBack,
     required this.onSleep,
+    required this.onSettingsButton,
     required this.onSettings,
   });
 
@@ -105,17 +165,24 @@ class TvPlayerActions {
   /// Back to the list, as the remote's Back.
   final VoidCallback onBack;
   final VoidCallback onSleep;
+
+  /// A press on Settings: its menu opens, or closes.
+  final VoidCallback onSettingsButton;
+
+  /// All the settings ("Toate setările").
   final VoidCallback onSettings;
 }
 
 /// The station page of the Android TV app, full screen, as Apple TV's: top
-/// right "Toate posturile", then the recent songs, favorite, share,
-/// screensaver, the sleep timer and Settings, each named under it (the
-/// brand stays top left, drawn by the screen under both the list and the
-/// page); in the middle the artwork, the station line (name, listeners,
-/// rating), one title line that slides when long, the artist, and one line
-/// of buttons (previous, play, next, then like, dislike and the song's
-/// lyrics).
+/// right the favorite, "Toate posturile", Settings and "Ascunde
+/// butoanele", round, each named under it in focus, and under Settings the
+/// menu a press on it opens ([TvCornerMenu]: the recent songs, sharing, a
+/// video's subtitles, the words on the playing screen, the fireplace, the
+/// sleep timer, all the settings); the brand stays top left, drawn by the
+/// screen under both the list and the page. In the middle the artwork, the
+/// station line (name, listeners, rating), one title line that slides when
+/// long, the artist, and one line of buttons (previous, play, next, then
+/// like and dislike).
 ///
 /// Laid out from the top at fixed places, so nothing moves from one
 /// station or song to the next.
@@ -126,7 +193,7 @@ class TvPlayerPane extends StatelessWidget {
     required this.focus,
     required this.actions,
     required this.sleepTimerRuns,
-    required this.sleepName,
+    required this.sleepDetail,
     this.showsBody = true,
     this.shown = kAlwaysCompleteAnimation,
   });
@@ -143,11 +210,11 @@ class TvPlayerPane extends StatelessWidget {
   final TvPlayerFocus focus;
   final TvPlayerActions actions;
 
-  /// The sleep timer runs: its button is pink.
+  /// The sleep timer runs: its row is pink.
   final bool sleepTimerRuns;
 
-  /// The sleep timer's name: "Somn", and when it ends while it runs.
-  final String sleepName;
+  /// The sleep timer's row's value: "Oprit", or "până la 23:10".
+  final String sleepDetail;
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
@@ -216,11 +283,6 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned(
-          top: TvLook.topBarTop,
-          right: TvLook.margin,
-          child: _Recede(fade: fade, child: _Corner(pane: this)),
-        ),
         if (body) ...[
           Positioned(
             top: contentTop,
@@ -267,6 +329,14 @@ class TvPlayerPane extends StatelessWidget {
             child: _Recede(fade: fade, child: _Buttons(pane: this)),
           ),
         ],
+        // Over the page: the menu hangs over the station's lines. Keyed:
+        // the page's parts come and go before it.
+        Positioned(
+          key: const ValueKey('corner'),
+          top: TvLook.topBarTop,
+          right: TvLook.margin,
+          child: _Recede(fade: fade, child: _Corner(pane: this)),
+        ),
       ],
     );
   }
@@ -288,10 +358,10 @@ class _Recede extends StatelessWidget {
   }
 }
 
-/// The top right corner, left to right: "Toate posturile", the recent
-/// songs (a playlist's items), favorite, share, the screensaver, the sleep
-/// timer and Settings, at the buttons' usual spacing; the selected one's
-/// name shows under it.
+/// The top right corner, as Apple TV's: the station's favorite, "Toate
+/// posturile", Settings and "Ascunde butoanele", round, at the buttons'
+/// usual spacing, the one in focus named under it; under Settings its
+/// menu, right-aligned to it.
 class _Corner extends StatelessWidget {
   const _Corner({required this.pane});
 
@@ -300,89 +370,165 @@ class _Corner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = pane.model;
+    final focus = pane.focus;
     final actions = pane.actions;
-    final isPlaylist = model.isPlaylist;
-    final sleepOn = pane.sleepTimerRuns;
-    Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
-            {Color? tint}) =>
-        TvCornerButton(
-          // Keyed: the four slots that come with a station go in before
-          // the sleep timer and Settings, which must keep their own
-          // buttons (and their focus look).
-          key: ValueKey(i),
-          focusNode: pane.focus.corner[i],
-          icon: icon,
-          name: name,
-          tint: tint,
-          onPressed: onPressed,
-          onArrow: (to) => actions.onArrow(TvSpot.corner, i, to),
-        );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: TvLook.buttonGap,
+    final station = model.station;
+    final rows = TvPlayerFocus.menuShown(
+      station: station,
+      isVideo: model.isVideoMode,
+      hasSubtitles: model.hasSubtitles,
+      hasFireplace: TvFireplace.instance.showsButton,
+      fireIsLit: TvFireplaceSettings.instance.isOn,
+    );
+    KeyEventResult Function(TraversalDirection) from(TvSpot spot) =>
+        (to) => actions.onArrow(spot, 0, to);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: TvCornerMenu.gap,
       children: [
-        // Back to the list, as the remote's Back, its name alone (the
-        // user: "toate posturile shouldn't have any icon and move it to
-        // the right group of icons"). Up from the page lands on it.
-        TvCapsuleButton(
-          key: const ValueKey('all-stations'),
-          title: 'Toate posturile',
-          height: TvLook.cornerButtonSide,
-          fontSize: 12,
-          focusNode: pane.focus.back,
-          onPressed: actions.onBack,
-          onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TvLook.buttonGap,
+          children: [
+            if (station != null)
+              TvCornerButton(
+                key: const ValueKey('favorite'),
+                focusNode: focus.favorite,
+                icon: model.isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                name: model.isFavorite ? 'Favorit' : 'Adaugă la favorite',
+                tint: model.isFavorite ? TvColors.primary : null,
+                onPressed: model.toggleFavorite,
+                onArrow: from(TvSpot.favorite),
+              ),
+            // Back to the list, as the remote's Back: a round icon as the
+            // others, its name under it only in focus (the user: "remove
+            // toate posturile label, make it just an icon there"). Up from
+            // the page lands on it.
+            TvCornerButton(
+              key: const ValueKey('all-stations'),
+              focusNode: focus.back,
+              icon: Icons.grid_view_rounded,
+              name: 'Toate posturile',
+              onPressed: actions.onBack,
+              onArrow: from(TvSpot.back),
+            ),
+            // A press opens its menu, another closes it (the user: "the
+            // quick settings menu should be opened on click not on
+            // hover"); its name hides while the menu hangs under it.
+            ListenableBuilder(
+              listenable: focus.settingsMenu,
+              builder: (context, _) => TvCornerButton(
+                key: const ValueKey('settings'),
+                focusNode: focus.settings,
+                icon: Icons.settings_outlined,
+                name: 'Setări',
+                showsName: !focus.settingsMenu.isOpen,
+                onPressed: actions.onSettingsButton,
+                onArrow: from(TvSpot.settings),
+              ),
+            ),
+            // The playing screen at once (the user: "to the right of
+            // settings with a different icon, like an x or hide... make it
+            // intuitive"); it also comes by itself 5 s after a press on the
+            // station's buttons.
+            if (station != null)
+              TvCornerButton(
+                key: const ValueKey('rest-now'),
+                focusNode: focus.restNow,
+                icon: Icons.visibility_off_rounded,
+                name: 'Ascunde butoanele',
+                onPressed: actions.onRestNow,
+                onArrow: from(TvSpot.restNow),
+              ),
+          ],
         ),
-        if (model.station != null) ...[
-          slot(
-            TvPlayerFocus.list,
-            isPlaylist
-                ? Icons.format_list_bulleted_rounded
-                : Icons.queue_music_rounded,
-            isPlaylist ? 'Listă de redare' : 'Melodii recente',
-            actions.onList,
+        // Right-aligned to Settings, not to the corner's edge.
+        Padding(
+          padding: EdgeInsets.only(
+              right: station == null
+                  ? 0
+                  : TvLook.cornerButtonSide + TvLook.buttonGap),
+          child: TvCornerMenu(
+            controller: focus.settingsMenu,
+            settings: focus.settings,
+            rowFocus: [for (final row in rows) focus.menu[row]!],
+            rows: [for (final row in rows) _MenuRow(pane: pane, row: row)],
           ),
-          slot(
-            TvPlayerFocus.favorite,
-            model.isFavorite
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
-            model.isFavorite ? 'Favorit' : 'Adaugă la favorite',
-            model.toggleFavorite,
-            tint: model.isFavorite ? TvColors.primary : null,
-          ),
-          slot(TvPlayerFocus.share, Icons.ios_share_rounded, 'Distribuie',
-              actions.onShare),
-          slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
-              'Ascunde butoanele', actions.onRestNow),
-        ],
-        // Lights the fire or puts it out, pink while it burns.
-        if (TvFireplace.instance.showsButton)
-          TvFireplaceButton(
-            key: const ValueKey(TvPlayerFocus.fireplace),
-            focusNode: pane.focus.corner[TvPlayerFocus.fireplace],
-            onArrow: (to) =>
-                actions.onArrow(TvSpot.corner, TvPlayerFocus.fireplace, to),
-          ),
-        // Its own button, pink while it runs (the user: "move somn button
-        // to be a native button and the settings will open directly all
-        // settings").
-        slot(
-          TvPlayerFocus.sleep,
-          sleepOn ? Icons.bedtime_rounded : Icons.bedtime_outlined,
-          pane.sleepName,
-          actions.onSleep,
-          tint: sleepOn ? TvColors.primary : null,
         ),
-        slot(TvPlayerFocus.settings, Icons.settings_outlined, 'Setări',
-            actions.onSettings),
       ],
     );
   }
 }
 
-/// The playing item's picture, else the station's; the next and previous
-/// stations' load ahead, unseen, so either shows at once (the user:
+/// A row of the corner's menu.
+class _MenuRow extends StatelessWidget {
+  _MenuRow({required this.pane, required this.row}) : super(key: ValueKey(row));
+
+  final TvPlayerPane pane;
+  final TvMenuRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = pane.actions;
+    final node = pane.focus.menu[row]!;
+    KeyEventResult arrow(TraversalDirection to) =>
+        actions.onArrow(TvSpot.menu, row.index, to);
+    final isPlaylist = pane.model.isPlaylist;
+    final sleepOn = pane.sleepTimerRuns;
+    return switch (row) {
+      TvMenuRow.list => TvCornerMenuRow(
+          focusNode: node,
+          icon: isPlaylist
+              ? Icons.format_list_bulleted_rounded
+              : Icons.queue_music_rounded,
+          title: isPlaylist ? 'Listă de redare' : 'Melodii recente',
+          onPressed: actions.onList,
+          onArrow: arrow,
+        ),
+      TvMenuRow.share => TvCornerMenuRow(
+          focusNode: node,
+          icon: Icons.ios_share_rounded,
+          title: 'Distribuie',
+          onPressed: actions.onShare,
+          onArrow: arrow,
+        ),
+      TvMenuRow.subtitles => _SubtitlesRow(
+          model: pane.model,
+          focusNode: node,
+          onPressed: actions.onSubtitles,
+          onArrow: arrow,
+        ),
+      TvMenuRow.lyrics => _LyricsRow(focusNode: node, onArrow: arrow),
+      TvMenuRow.fireplace =>
+        TvFireplaceMenuRow(focusNode: node, onArrow: arrow),
+      TvMenuRow.fireplaceSound =>
+        TvFireplaceSoundMenuRow(focusNode: node, onArrow: arrow),
+      // Its delays in a menu, the one set checked.
+      TvMenuRow.sleep => TvCornerMenuRow(
+          focusNode: node,
+          icon: sleepOn ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+          title: 'Somn',
+          detail: pane.sleepDetail,
+          isOn: sleepOn,
+          onPressed: actions.onSleep,
+          onArrow: arrow,
+        ),
+      TvMenuRow.allSettings => TvCornerMenuRow(
+          focusNode: node,
+          icon: Icons.settings_outlined,
+          title: 'Toate setările',
+          onPressed: actions.onSettings,
+          onArrow: arrow,
+        ),
+    };
+  }
+}
+
+/// The station's logo at once, then the playing item's picture or the
+/// song's once loaded ([TvArtwork]); the next and previous stations' load
+/// ahead, unseen, so either shows its song at once too (the user:
 /// "optimize to have low latency, make sure that you display it very
 /// fast").
 class _Artwork extends StatelessWidget {
@@ -404,15 +550,15 @@ class _Artwork extends StatelessWidget {
             top: 0,
             width: 1,
             height: 1,
-            child: Opacity(opacity: 0, child: _picture(station)),
+            child: Opacity(
+              opacity: 0,
+              child: TvArtwork(station: station, pixels: _pixels),
+            ),
           ),
         _frame(),
       ],
     );
   }
-
-  static Widget _picture(Station station) =>
-      station.displayThumbnail(cacheWidth: _pixels, sourceWidth: _pixels);
 
   Widget _frame() {
     final station = model.station!;
@@ -429,18 +575,12 @@ class _Artwork extends StatelessWidget {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: thumb != null && thumb.isNotEmpty
-            ? ExtendedImage.network(thumb,
-                key: ValueKey(thumb),
-                cache: true,
-                cacheWidth: _pixels,
-                fit: BoxFit.cover)
-            : KeyedSubtree(
-                key: ValueKey('station-${station.id}'),
-                child: _picture(station),
-              ),
+      // Another station shows its own logo on the press's frame.
+      child: TvArtwork(
+        key: ValueKey(station.id),
+        station: station,
+        itemPicture: thumb,
+        pixels: _pixels,
       ),
     );
   }
@@ -788,27 +928,6 @@ class _Buttons extends StatelessWidget {
               onArrow: from(TvPlayerFocus.dislike),
               onPressed: model.toggleDislike,
             )),
-            const SizedBox(width: TvLook.buttonGap),
-            _LyricsButton(
-              shows: model.hasLyrics,
-              focusNode: focus.controls[TvPlayerFocus.lyrics],
-              onArrow: from(TvPlayerFocus.lyrics),
-            ),
-          ],
-          // A video with subtitles: their choice, pink while they show.
-          if (model.hasSubtitles) ...[
-            const SizedBox(width: TvLook.playerGroupGap),
-            _Named(TvCircleButton(
-              icon: model.showsSubtitles
-                  ? Icons.closed_caption_rounded
-                  : Icons.closed_caption_off_outlined,
-              label: 'Subtitrări',
-              size: TvLook.pageSmallSide,
-              tint: model.showsSubtitles ? TvColors.primary : null,
-              focusNode: focus.controls[TvPlayerFocus.subtitles],
-              onArrow: from(TvPlayerFocus.subtitles),
-              onPressed: actions.onSubtitles,
-            )),
           ],
         ],
       ),
@@ -816,55 +935,73 @@ class _Buttons extends StatelessWidget {
   }
 }
 
-/// Turns the heard song's words on the playing screen on and off, as
-/// Apple TV's `LyricsButton`: the same value as Settings' "Versuri pe
-/// ecranul de redare" ([TvAmbientSettings.showsRestingLyrics]). On, its
-/// icon is filled pink and its name says it hides them; off, an outline
-/// that shows them. It keeps its place when the song has none, empty and
-/// out of the focus's reach, so nothing beside it moves from song to song.
-class _LyricsButton extends StatelessWidget {
-  const _LyricsButton({
-    required this.shows,
+/// A video's subtitles, a row of the Settings menu (the user: "move the
+/// subtitles in the quick settings"; it was a button after the station's):
+/// on the right the language shown, or "Dezactivate"; pink while they
+/// show. A press lists them, the one shown checked.
+class _SubtitlesRow extends StatelessWidget {
+  const _SubtitlesRow({
+    required this.model,
     required this.focusNode,
+    required this.onPressed,
     required this.onArrow,
   });
 
-  final bool shows;
+  final TvPlayerModel model;
+  final FocusNode focusNode;
+  final VoidCallback onPressed;
+  final KeyEventResult Function(TraversalDirection) onArrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final shows = model.showsSubtitles;
+    return TvCornerMenuRow(
+      focusNode: focusNode,
+      icon: shows
+          ? Icons.closed_caption_rounded
+          : Icons.closed_caption_off_outlined,
+      title: 'Subtitrări',
+      detail:
+          shows ? VideoSubtitles.name(model.selectedSubtitle) : 'Dezactivate',
+      isOn: shows,
+      onPressed: onPressed,
+      onArrow: onArrow,
+    );
+  }
+}
+
+/// Turns the heard song's words on the playing screen on and off, a row
+/// of the Settings menu, as Apple TV's `LyricsMenuRow` (the user: "move
+/// verse display in the settings menu"; it was a button after dislike):
+/// the same value as Settings' "Versuri pe ecranul de redare"
+/// ([TvAmbientSettings.showsRestingLyrics]). Its name says what a press
+/// does; pink while the words show.
+class _LyricsRow extends StatelessWidget {
+  const _LyricsRow({required this.focusNode, required this.onArrow});
+
   final FocusNode focusNode;
   final KeyEventResult Function(TraversalDirection) onArrow;
 
-  /// The name under it in focus: what a press does.
+  /// What a press does.
   static String name({required bool isOn}) =>
       isOn ? 'Ascunde versurile' : 'Arată versurile';
 
   @override
   Widget build(BuildContext context) {
     final settings = TvAmbientSettings.instance;
-    return ExcludeFocus(
-      excluding: !shows,
-      child: ExcludeSemantics(
-        excluding: !shows,
-        child: AnimatedOpacity(
-          opacity: shows ? 1 : 0,
-          duration: TvLook.contentChange,
-          curve: Curves.easeInOut,
-          child: ListenableBuilder(
-            listenable: settings,
-            builder: (context, _) {
-              final isOn = settings.showsRestingLyrics;
-              return _Named(TvCircleButton(
-                icon: isOn ? Icons.lyrics_rounded : Icons.lyrics_outlined,
-                label: name(isOn: isOn),
-                size: TvLook.pageSmallSide,
-                tint: isOn ? TvColors.primary : null,
-                focusNode: focusNode,
-                onArrow: onArrow,
-                onPressed: () => settings.setShowsRestingLyrics(!isOn),
-              ));
-            },
-          ),
-        ),
-      ),
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final isOn = settings.showsRestingLyrics;
+        return TvCornerMenuRow(
+          focusNode: focusNode,
+          icon: isOn ? Icons.lyrics_rounded : Icons.lyrics_outlined,
+          title: name(isOn: isOn),
+          isOn: isOn,
+          onPressed: () => settings.setShowsRestingLyrics(!isOn),
+          onArrow: onArrow,
+        );
+      },
     );
   }
 }
