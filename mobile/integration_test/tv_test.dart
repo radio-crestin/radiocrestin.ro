@@ -94,9 +94,10 @@ void main() {
 
   bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
 
-  /// From the station page, the corner's "Ascunde butoanele": the
-  /// resting screen at once.
+  /// From the station page's buttons, Up to the corner and its "Ascunde
+  /// butoanele": the resting screen at once.
   Future<void> restNow(RadioApp app) async {
+    await app.pressRemote(LogicalKeyboardKey.arrowUp);
     await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
         () => focusedButton(app) == 'Ascunde butoanele',
         reason: 'the focus to reach "Ascunde butoanele"');
@@ -1255,21 +1256,6 @@ void main() {
   });
 
   group('Resting', () {
-    bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
-
-    /// From the station page, the corner's "Ascunde butoanele": the
-    /// resting screen at once.
-    Future<void> restNow(RadioApp app) async {
-      await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
-          () => focusedButton(app) == 'Ascunde butoanele',
-          reason: 'the focus to reach "Ascunde butoanele"');
-      await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(rests,
-          reason: 'the playing screen at once',
-          timeout: const Duration(seconds: 3));
-    }
-
     test(
         'a tune-in from a card brings the focus to play and rests the '
         'screen after "Pornește după", a minute at most, not seconds; a '
@@ -1429,14 +1415,19 @@ void main() {
       final pressedAt = await app.pressCard(Stations.beta);
       await expectPlays(app, Stations.beta, since: pressedAt);
       await restNow(app);
+      // Between two scrolls: the line sung between the one before and the
+      // one after (or the first two, waiting), all at one size.
       await app.waitFor(
           () =>
-              shownLines().isNotEmpty && shownLines().every(lines.contains),
-          reason: 'the song\'s lines to show on the resting screen: '
-              '${shownLines()}');
-      expect(shownLines().length, lessThanOrEqualTo(2),
-          reason: 'the sung line and the next one, no more: '
-              '${shownLines()}');
+              shownLines().length >= 2 &&
+              shownLines().length <= 3 &&
+              shownLines().every(lines.contains),
+          reason: 'the song\'s lines to show on the resting screen, three '
+              'at most: ${shownLines()}');
+      final shown = app.tester.widgetList<TvRestingLyricLine>(
+          onRestingScreen(find.byType(TvRestingLyricLine)));
+      expect({for (final line in shown) line.fontSize}, hasLength(1),
+          reason: 'one size for the sung line and the others');
       expect(notice, findsNothing, reason: 'the words show: no notice');
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station plays on under its lyrics');
@@ -1739,10 +1730,14 @@ void main() {
           timeout: const Duration(seconds: 10),
         );
 
-    /// A fresh install's: the button shown, the fire out.
+    /// A fresh install's: the button shown, the fire out, its sound
+    /// "Încet".
     void restoreDefaults() {
       if (settings.isOn) settings.toggle();
       if (!settings.isAvailable) settings.setAvailable(true);
+      if (settings.soundLevel != TvFireplaceSoundLevel.quiet) {
+        settings.setSoundLevel(TvFireplaceSoundLevel.quiet);
+      }
     }
 
     test(
@@ -1777,8 +1772,9 @@ void main() {
 
     test(
         'pressed, the fire downloads into the app\'s cache first, then shows '
-        'and crackles under the radio only while it plays; lit again, it '
-        'comes from the cache', (app) async {
+        'and crackles, under the radio and while it pauses; silent at '
+        '"Oprit", put out and out of the app; lit again, it comes from the '
+        'cache', (app) async {
       final since = DateTime.now();
       try {
         await playAlpha(app);
@@ -1802,20 +1798,31 @@ void main() {
         await expectCrackle(app,
             plays: true, reason: 'the crackle to play quietly under the radio');
 
-        // The radio paused: the crackle fades out; played: it comes back.
+        // The radio paused: the crackle goes on, alone, past a fade.
         await app.pressRemote(LogicalKeyboardKey.arrowDown);
         expect(focusedButton(app), 'Pauză');
         await app.pressRemote(LogicalKeyboardKey.select);
         await app.waitFor(() => !app.audio.playbackState.value.playing,
             reason: 'the radio to pause');
-        await expectCrackle(app,
-            plays: false, reason: 'the crackle to stop with the radio');
-        expect(fireplace.isShowing, isTrue,
-            reason: 'the fire still burns, without a sound');
+        await app.pumpFor(const Duration(seconds: 2));
+        expect(fireplace.soundIsPlaying, isTrue,
+            reason: 'the crackle goes on while the radio pauses');
+        expect(fireplace.soundVolume, TvFireplaceSoundLevel.quiet.share,
+            reason: 'at its level, as under the radio');
         await app.pressRemote(LogicalKeyboardKey.select);
         await expectPlays(app, Stations.alpha, since: DateTime.now());
         await expectCrackle(app,
-            plays: true, reason: 'the crackle to come back with the radio');
+            plays: true, reason: 'the crackle to go on under the radio');
+
+        // "Sunet șemineu" at "Oprit": the fire burns without a sound.
+        settings.setSoundLevel(TvFireplaceSoundLevel.off);
+        await expectCrackle(app,
+            plays: false, reason: 'the crackle to stop at "Oprit"');
+        expect(fireplace.isShowing, isTrue,
+            reason: 'the fire still burns, without a sound');
+        settings.setSoundLevel(TvFireplaceSoundLevel.quiet);
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to come back at "Încet"');
 
         // Put out from the corner: no fire, no crackle, the radio plays on.
         await reachCorner(app, 'Șemineu pornit');
@@ -1836,6 +1843,12 @@ void main() {
             plays: true, reason: 'the crackle to come back with the fire');
         expect(fireDownloads(since), hasLength(2),
             reason: 'lit again from the cache: nothing downloaded again');
+
+        // Out of the app: silent; back in it, the crackle comes back.
+        await app.inBackground(() => expectCrackle(app,
+            plays: false, reason: 'the crackle to stop out of the app'));
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to come back with the app');
       } finally {
         restoreDefaults();
       }

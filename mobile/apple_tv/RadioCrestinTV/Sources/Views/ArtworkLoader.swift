@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 
@@ -37,6 +38,28 @@ final class ArtworkLoader {
         return cache
     }()
 
+    /// Every station's logo at the size the hero and the cards ask for it
+    /// (`StationLogos`), so that any station picked shows its logo in the
+    /// frame of the press. Apart from `images`, which the song pictures
+    /// fill and turn over. The live catalog's 70 logos take 21.5 MB decoded
+    /// at 1080p (300 px) and 57.8 MB at 4K (600 px), measured 2026-12-08:
+    /// the limit leaves room for a quarter more stations.
+    private let logos: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.totalCostLimit = 72 << 20
+        return cache
+    }()
+
+    /// The URLs `preload(logos:)` was given: what loads for them is kept in
+    /// `logos`.
+    private var logoURLs: Set<URL> = []
+
+    /// Stations' logos at once, in parallel: few enough to leave the
+    /// network to the pictures on screen.
+    private static let preloadWidth = 4
+
+    private static let log = Logger(subsystem: "ro.radiocrestin.tv", category: "Artwork")
+
     /// URLs the server refused or that held no picture: not asked for again
     /// on every appearance. Network errors and server faults (5xx) are not
     /// remembered, so the next appearance tries again.
@@ -51,25 +74,15 @@ final class ArtworkLoader {
         self.session = session
     }
 
-    /// The first of `urls` that can show now, in order of preference: a
-    /// picture in memory, skipping URLs known to be refused. Nil while a
-    /// preferred URL is still unknown, so a station logo in memory never
-    /// shows for a moment before the song cover meant to cover it.
-    func cachedImage(for urls: [URL]) -> UIImage? {
-        for url in urls {
-            if let image = images.object(forKey: url as NSURL) {
-                return image
-            }
-            if !refused.contains(url) { return nil }
-        }
-        return nil
+    /// The first of `urls` in memory, whatever is known of those before
+    /// it: the station's logo shows while the song's picture loads (the
+    /// user: "display it until the song thumbnail is loaded").
+    func anyCachedImage(for urls: [URL]) -> UIImage? {
+        urls.lazy.compactMap { self.memoryImage(for: $0) }.first
     }
 
-    /// The first of `urls` in memory, whatever is known of those before
-    /// it: for the system's Now Playing, which shows the station logo
-    /// rather than nothing while the song cover loads.
-    func anyCachedImage(for urls: [URL]) -> UIImage? {
-        urls.lazy.compactMap { self.images.object(forKey: $0 as NSURL) }.first
+    private func memoryImage(for url: URL) -> UIImage? {
+        images.object(forKey: url as NSURL) ?? logos.object(forKey: url as NSURL)
     }
 
     /// The first of `urls` that loads, tried in order; nil when none does.
@@ -81,7 +94,7 @@ final class ArtworkLoader {
     }
 
     func image(for url: URL) async -> UIImage? {
-        if let image = images.object(forKey: url as NSURL) { return image }
+        if let image = memoryImage(for: url) { return image }
         if refused.contains(url) { return nil }
         let task = inFlight[url] ?? startLoading(url)
         return await task.value
@@ -89,6 +102,36 @@ final class ArtworkLoader {
 
     func removeAllImages() {
         images.removeAllObjects()
+        logos.removeAllObjects()
+    }
+
+    /// Loads the stations' logos, `urls`, into memory and keeps them there,
+    /// a few at a time and at the caller's priority. Those already loading
+    /// or in memory are not asked for again.
+    func preload(logos urls: [URL]) async {
+        logoURLs.formUnion(urls)
+        for url in urls {
+            // Loaded before it was known as a logo: moved where it stays.
+            if let image = images.object(forKey: url as NSURL) {
+                logos.setObject(image, forKey: url as NSURL, cost: image.byteCount)
+                images.removeObject(forKey: url as NSURL)
+            }
+        }
+        let missing = urls.filter { memoryImage(for: $0) == nil && !refused.contains($0) }
+        for start in stride(from: 0, to: missing.count, by: Self.preloadWidth) {
+            guard !Task.isCancelled else { return }
+            let batch = missing[start..<min(start + Self.preloadWidth, missing.count)]
+            await withTaskGroup(of: Void.self) { group in
+                for url in batch {
+                    group.addTask { @MainActor in _ = await self.image(for: url) }
+                }
+            }
+        }
+        let kept = urls.compactMap { logos.object(forKey: $0 as NSURL) }
+        let megabytes = Double(kept.reduce(0) { $0 + $1.byteCount }) / Double(1 << 20)
+        Self.log.notice(
+            "Station logos in memory: \(kept.count, privacy: .public) of \(urls.count, privacy: .public), \(megabytes, format: .fixed(precision: 1), privacy: .public) MB"
+        )
     }
 
     private func startLoading(_ url: URL) -> Task<UIImage?, Never> {
@@ -107,7 +150,8 @@ final class ArtworkLoader {
         inFlight[url] = nil
         switch result {
         case .image(let image):
-            images.setObject(image, forKey: url as NSURL, cost: image.byteCount)
+            let cache = logoURLs.contains(url) ? logos : images
+            cache.setObject(image, forKey: url as NSURL, cost: image.byteCount)
         case .refused:
             refused.insert(url)
         case .failed:
@@ -197,49 +241,69 @@ private extension UIImage {
 
 /// A remote picture through `ArtworkLoader`, cropped to cover its slot.
 ///
-/// A picture in memory shows on the first frame, without a fade, so a card
-/// scrolled back into view looks as it did. Otherwise the picture fades in
-/// over what is behind it once loaded. `urls` are tried in order and the
-/// first that loads wins. When `urls` change (a new song, another
-/// station), the picture on screen stays until the new one is ready, so
-/// the placeholder never flashes in between. The new one then fades in
-/// over it while it stays fully opaque: a crossfade of two part
-/// transparent pictures let the dark backdrop through, and the artwork
-/// dimmed for a moment.
+/// What is in memory shows on the first frame: the first of `urls` there,
+/// or else a stand-in, so the station's logo shows until the song's picture
+/// has loaded, never a blank slot (the user: "display it until the song
+/// thumbnail is loaded"). `urls` are tried in order and the first that
+/// loads wins. When `urls` change for the same subject (a new song), the
+/// picture on screen stays until the next one is ready, which then fades in
+/// over it while it stays fully opaque: a crossfade of two part transparent
+/// pictures let the dark backdrop through, and the artwork dimmed for a
+/// moment.
+///
+/// Another station's picture replaces the last one's in the frame the
+/// station changes, as a cut (`StationChange`): its song's picture or its
+/// logo from memory, else nothing over the placeholder behind. The last
+/// station's picture never stays on the new one: it stayed until the new
+/// one had loaded, seconds for a song's picture on a slow network (the
+/// user: "when i change the station the station thumbnail was not
+/// changed"). What loads after the change fades in over the logo or the
+/// placeholder (`arrivalFade`).
 struct ArtworkImage: View {
     let urls: [URL]
+    /// Pictures in memory that show while `urls` load: the station's logo
+    /// at the size every station's is kept at (`StationLogos`).
+    var standIns: [URL] = []
+    /// The station the picture is of; nil for pictures of one subject.
+    var station: Int? = nil
     /// How the next picture fades in: the app's content-change fade, or a
     /// slower one for the background pictures.
     var fade: Animation = ArtworkImage.contentFade
-    /// A next picture already in memory replaces the one on screen in the
-    /// frame its `urls` change, with no fade: the home hero, whose lines
-    /// change at once too. Its picture otherwise came a frame or more
-    /// later, the time to ask the loader, and then took the fade's quarter
-    /// of a second.
-    var changesAtOnce = false
 
     /// The pictures on screen, the newest on top: one, or two while the
     /// newest fades in.
     @State private var layers: [UIImage]
+    /// The station changed and its picture from `urls` has not loaded yet:
+    /// it fades in with `arrivalFade`.
+    @State private var stationChangeIsPending = false
+    /// The station changed and none of its pictures showed yet: the first
+    /// one is the start's `picture` milestone.
+    @State private var awaitsStationPicture = false
 
     init(
         urls: [URL],
-        fade: Animation = ArtworkImage.contentFade,
-        changesAtOnce: Bool = false
+        standIns: [URL] = [],
+        station: Int? = nil,
+        fade: Animation = ArtworkImage.contentFade
     ) {
         self.urls = urls
+        self.standIns = standIns
+        self.station = station
         self.fade = fade
-        self.changesAtOnce = changesAtOnce
         // Only for a new view: one already on screen keeps its pictures
         // while the next `urls` load.
         _layers = State(
-            initialValue: ArtworkLoader.shared.cachedImage(for: urls)
+            initialValue: ArtworkLoader.shared.anyCachedImage(for: urls + standIns)
                 .map { [$0] } ?? []
         )
     }
 
     /// The app's content-change fade.
     static let contentFade = Animation.easeInOut(duration: 0.25)
+
+    /// A station's picture that loads after the station changed, over its
+    /// logo or the placeholder: gentle, the change itself was a cut.
+    static let arrivalFade = Animation.easeInOut(duration: 0.3)
 
     var body: some View {
         Color.clear
@@ -255,29 +319,41 @@ struct ArtworkImage: View {
             .accessibilityHidden(true)
             // Before the frame is drawn: a state change here is part of
             // the same update.
-            .onChange(of: urls) { _, urls in
-                guard changesAtOnce,
-                      let image = ArtworkLoader.shared.cachedImage(for: urls)
-                else { return }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { layers = [image] }
-            }
+            .onChange(of: station) { _, _ in stationChanged() }
             .task(id: urls) {
                 let image = await ArtworkLoader.shared.image(for: urls)
                 guard !Task.isCancelled else { return }
-                show(image)
+                show(image ?? ArtworkLoader.shared.anyCachedImage(for: standIns))
             }
     }
 
+    /// The new station's picture in memory, its song's or its logo,
+    /// replaces the last station's in this frame; without one, the
+    /// placeholder behind shows until a picture loads.
+    private func stationChanged() {
+        let image = ArtworkLoader.shared.anyCachedImage(for: urls + standIns)
+        withTransaction(StationChange.transaction) {
+            layers = image.map { [$0] } ?? []
+        }
+        stationChangeIsPending = true
+        awaitsStationPicture = image == nil
+        if image != nil { StationStartTimeline.shared.reached(.picture) }
+    }
+
     private func show(_ image: UIImage?) {
+        let animation = stationChangeIsPending ? Self.arrivalFade : fade
+        stationChangeIsPending = false
         guard let image else {
             // Nothing loads for these URLs: what is behind shows again.
-            withAnimation(fade) { layers = [] }
+            withAnimation(animation) { layers = [] }
             return
         }
         guard image !== layers.last else { return }
-        withAnimation(fade) {
+        if awaitsStationPicture {
+            awaitsStationPicture = false
+            StationStartTimeline.shared.reached(.picture)
+        }
+        withAnimation(animation) {
             // A picture back before the one over it finished fading in
             // (next, then previous at once) moves to the top: twice in
             // the list, its id would name two layers.

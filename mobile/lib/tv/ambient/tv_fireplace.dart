@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -65,7 +64,7 @@ class TvFireplaceSettings extends ChangeNotifier {
   /// Settings' "Sunet șemineu".
   late TvFireplaceSoundLevel soundLevel;
 
-  /// The fire shows (and, with the radio playing, crackles).
+  /// The fire shows and, in the app, crackles.
   bool get burns => isAvailable && isOn;
 
   void _load() {
@@ -168,7 +167,6 @@ class TvFireplaceSoundInputs {
   const TvFireplaceSoundInputs({
     this.fireBurns = false,
     this.level = TvFireplaceSoundLevel.quiet,
-    this.radioIsHeard = false,
     this.isAppActive = true,
     this.hasSound = false,
   });
@@ -177,9 +175,6 @@ class TvFireplaceSoundInputs {
   final bool fireBurns;
   final TvFireplaceSoundLevel level;
 
-  /// The radio is heard now: it plays and is not connecting or buffering.
-  final bool radioIsHeard;
-
   /// The app is in front: out of it, the radio goes on alone.
   final bool isAppActive;
 
@@ -187,20 +182,19 @@ class TvFireplaceSoundInputs {
   final bool hasSound;
 
   /// The crackle's volume now, 0 to 1; 0 keeps it silent and paused.
-  double get volume =>
-      fireBurns && isAppActive && radioIsHeard && hasSound ? level.share : 0;
+  /// Whatever the radio does (plays, pauses, buffers, nothing tuned): the
+  /// fire is heard as long as it burns in the app in front.
+  double get volume => fireBurns && isAppActive && hasSound ? level.share : 0;
 
   TvFireplaceSoundInputs copyWith({
     bool? fireBurns,
     TvFireplaceSoundLevel? level,
-    bool? radioIsHeard,
     bool? isAppActive,
     bool? hasSound,
   }) =>
       TvFireplaceSoundInputs(
         fireBurns: fireBurns ?? this.fireBurns,
         level: level ?? this.level,
-        radioIsHeard: radioIsHeard ?? this.radioIsHeard,
         isAppActive: isAppActive ?? this.isAppActive,
         hasSound: hasSound ?? this.hasSound,
       );
@@ -210,13 +204,12 @@ class TvFireplaceSoundInputs {
       other is TvFireplaceSoundInputs &&
       other.fireBurns == fireBurns &&
       other.level == level &&
-      other.radioIsHeard == radioIsHeard &&
       other.isAppActive == isAppActive &&
       other.hasSound == hasSound;
 
   @override
   int get hashCode =>
-      Object.hash(fireBurns, level, radioIsHeard, isAppActive, hasSound);
+      Object.hash(fireBurns, level, isAppActive, hasSound);
 }
 
 /// Where the fire's files are (Apple TV's `BackgroundVideoStore.FilesState`).
@@ -240,9 +233,10 @@ enum TvFireplaceFiles {
 /// muted, behind the list, the station page and the resting screen in
 /// place of the pictures, and its crackle softly under the radio.
 ///
-/// The crackle plays only while the radio is heard, fading in and out with
-/// it in half a second (a pause, a stall while it buffers, a station that
-/// connects), and stops at once when the app leaves the screen. A station
+/// The crackle plays while the fire burns in the app in front, whether the
+/// radio plays, pauses or buffers; it fades in and out in half a second
+/// (the fire lit or put out, "Sunet șemineu" changed) and stops at once
+/// when the app leaves the screen. A station
 /// that is a video puts the fire out while it plays. Both play on
 /// media_kit players of their own, which take no audio focus: the radio is
 /// never ducked.
@@ -337,12 +331,10 @@ class TvFireplace extends ChangeNotifier {
     if (saved != null) video = _firstFireplace(saved);
     settings.addListener(_onSettings);
     final audio = GetIt.instance<AppAudioHandler>();
-    _subscriptions
-      ..add(audio.playbackState.stream.listen(_onPlayback))
-      ..add(audio.isVideoMode.stream.listen((isVideo) {
-        _radioIsVideo = isVideo;
-        _update();
-      }));
+    _subscriptions.add(audio.isVideoMode.stream.listen((isVideo) {
+      _radioIsVideo = isVideo;
+      _update();
+    }));
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     _inputs = _inputs.copyWith(level: settings.soundLevel);
     _wasBurning = settings.burns;
@@ -401,14 +393,6 @@ class TvFireplace extends ChangeNotifier {
     }
     _wasBurning = burns;
     _update();
-  }
-
-  void _onPlayback(PlaybackState state) {
-    final heard = state.playing &&
-        state.processingState == AudioProcessingState.ready;
-    if (heard == _inputs.radioIsHeard) return;
-    _inputs = _inputs.copyWith(radioIsHeard: heard);
-    _applySound();
   }
 
   void _onLifecycle(AppLifecycleState state) {

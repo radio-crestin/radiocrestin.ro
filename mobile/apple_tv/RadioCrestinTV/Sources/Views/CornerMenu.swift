@@ -175,7 +175,7 @@ struct FireplaceMenuRow: View {
             title: Self.title(isOn: isOn, files: files),
             detail: Self.detail(isOn: isOn, files: files),
             isLoading: isOn && files.isDownloading,
-            isOn: isOn && files == .ready,
+            isOn: isOn && files.showsFire,
             action: press
         )
     }
@@ -194,13 +194,15 @@ struct FireplaceMenuRow: View {
         return files == .failed ? "Reîncearcă șemineul" : "Oprește șemineul"
     }
 
-    /// How the fire's files are, while it burns: downloading, failed.
+    /// How the fire's files are, while it burns: downloading, failed. Its
+    /// stream shows the fire meanwhile: the row is lit, as once they are
+    /// here; Settings says how far its copy is.
     static func detail(isOn: Bool, files: BackgroundVideoStore.FilesState) -> String? {
         guard isOn else { return nil }
         switch files {
         case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
         case .failed: return "Nu s-a descărcat"
-        case .idle, .ready: return nil
+        case .idle, .streaming, .ready: return nil
         }
     }
 }
