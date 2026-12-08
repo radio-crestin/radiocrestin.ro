@@ -1,10 +1,11 @@
 """The TV apps' background pictures, as /api/v1/background-images/ serves them.
 
-Two forms of the list:
+Every app gets the pictures of a season: its pool, the season's own pictures and the "any season" ones
+(`season_pool`). Two forms of the list:
 
-- `payload()`: every enabled picture, for the apps already in the stores (they ask without parameters).
-- `batch_payload()`: newer apps ask for the pictures of a season, BATCH_SIZE at a time. A season's pool is its
-  own pictures and the "any season" ones. Its night pictures and its other ones (day or any hour) are shuffled
+- `payload()`: today's pool whole, for the apps already in the stores (they ask without `season` or `batch`).
+- `batch_payload()`: newer apps ask for a season's pool BATCH_SIZE at a time. Its night pictures and its other
+  ones (day or any hour) are shuffled
   apart, in an order seeded by the hour, and every batch takes the next slice of each: a batch always brings
   night pictures (the apps pick by whether it is dark outside), consecutive batches never share a picture once
   the pool has 2 x BATCH_SIZE, and `next_batch` returns to 0 once the batches have walked the whole pool.
@@ -80,12 +81,14 @@ def _enabled():
 
 
 def payload() -> dict:
-    """Every enabled picture, in admin order; the apps shuffle them and pick day or night themselves.
+    """Today's pool, in admin order; the apps shuffle it and pick day or night themselves.
 
+    The apps already in the stores ask for this list and decode only `images` (id, url, description,
+    photographer, time_of_day): they got every season's pictures until the pool was given to them too.
     `categories` (slugs) came later: the apps show the pictures sharing one with the song heard more often,
     and older apps ignore it. So do they `season`.
     """
-    return {'images': [_picture(image) for image in _enabled()]}
+    return {'images': season_pool(current_season())}
 
 
 def season_pool(season: str) -> list[dict]:

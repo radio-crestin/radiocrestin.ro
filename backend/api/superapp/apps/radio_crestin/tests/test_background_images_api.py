@@ -1,7 +1,8 @@
-"""The TV apps' background pictures: the public list (every picture, or the season's 50 at a time), its caches,
+"""The TV apps' background pictures: the public list (the season's pictures whole, or 50 at a time), its caches,
 the seed and the admin."""
 import json
 from collections import Counter
+from itertools import count
 from datetime import datetime, timezone as dt_timezone
 from unittest.mock import patch
 
@@ -22,17 +23,18 @@ LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMem
 NO_TOOLBAR = {"SHOW_TOOLBAR_CALLBACK": lambda request: False}
 API = '/api/v1/background-images/'
 SEED_ENTRIES = json.loads(DATA.read_text())
+PHOTO_NUMBERS = count(1)
 
 
 def utc(*args):
     return datetime(*args, tzinfo=dt_timezone.utc)
 
 
-def add_pictures(count, season='any', time_of_day='day'):
+def add_pictures(count, season='any', time_of_day='day', description=''):
     BackgroundImage.objects.bulk_create([
-        BackgroundImage(image_url=f'https://images.unsplash.com/photo-{season}-{time_of_day}-{n}',
-                        season=season, time_of_day=time_of_day)
-        for n in range(count)
+        BackgroundImage(image_url=f'https://images.unsplash.com/photo-{next(PHOTO_NUMBERS)}',
+                        season=season, time_of_day=time_of_day, description=description)
+        for _ in range(count)
     ])
 
 
@@ -42,14 +44,14 @@ def ids(answer):
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
 class BackgroundImagesApiTests(TestCase):
-    """Without parameters: the list the apps already in the stores read."""
+    """Without `season` or `batch`: the list the apps already in the stores read."""
 
     def setUp(self):
         # The site-wide page cache keys on the URL: one test's answer must not reach the next.
         cache.clear()
 
-    def get(self):
-        response = self.client.get(API)
+    def get(self, query=''):
+        response = self.client.get(API + query)
         self.assertEqual(response.status_code, 200)
         return response
 
@@ -68,17 +70,48 @@ class BackgroundImagesApiTests(TestCase):
         self.assertEqual(images[0]['source_url'], 'https://unsplash.com/photos/a')
         self.assertEqual(images[0]['time_of_day'], 'any')
 
-    def test_every_season_comes_in_one_list_as_before(self):
-        add_pictures(60, season='winter')
-        add_pictures(3, season='summer', time_of_day='night')
+    def test_the_apps_in_the_stores_get_todays_season_and_the_any_season_pictures_as_before(self):
+        add_pictures(30, season='winter', description='Snowy forest')
+        add_pictures(3, season='summer', time_of_day='night', description='Fireflies on the beach')
+        add_pictures(2, season='autumn', description='Autumn leaves')
         add_pictures(2)
+        # Apple TV and the cast receiver send the day (`?timestamp=`); the first Apple TV build sent nothing.
+        for query in ('?timestamp=1765152000', ''):
+            with self.subTest(query=query), patch.object(background_images.timezone, 'now',
+                                                         return_value=utc(2026, 12, 8, 10)):
+                body = self.get(query).json()
 
-        body = self.get().json()
+                self.assertEqual(list(body), ['images'])
+                self.assertEqual(Counter(image['season'] for image in body['images']), {'winter': 30, 'any': 2})
+                for image in body['images']:
+                    self.assertIsInstance(image['id'], int)
+                    for text in ('url', 'description', 'photographer', 'time_of_day'):
+                        self.assertIsInstance(image[text], str)
 
-        self.assertEqual(list(body), ['images'])
-        self.assertEqual(len(body['images']), 65)
-        self.assertEqual(Counter(image['season'] for image in body['images']),
-                         {'winter': 60, 'summer': 3, 'any': 2})
+    def test_the_list_follows_the_season_of_today(self):
+        add_pictures(2, season='winter', description='Snowy forest')
+        add_pictures(3, season='summer', description='Sunflower field')
+        add_pictures(1)
+        with patch.object(background_images.timezone, 'now', return_value=utc(2027, 7, 1, 12)):
+            images = self.get().json()['images']
+
+        self.assertEqual(Counter(image['season'] for image in images), {'summer': 3, 'any': 1})
+
+    def test_is_kept_an_hour_on_the_server_one_list_for_each_season(self):
+        add_pictures(2, season='autumn', description='Autumn leaves')
+        add_pictures(3, season='winter', description='Snowy forest')
+        autumn, winter = utc(2026, 11, 30, 21, 30), utc(2026, 11, 30, 22, 30)  # 23:30 and 00:30 in Bucharest
+
+        def seasons(moment, query):
+            with patch.object(background_images.timezone, 'now', return_value=moment):
+                return Counter(image['season'] for image in self.get(query).json()['images'])
+
+        self.assertEqual(seasons(autumn, '?timestamp=1'), {'autumn': 2})
+        add_pictures(1, season='autumn', description='Autumn leaves')
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(seasons(autumn, '?timestamp=2'), {'autumn': 2})
+        self.assertFalse([q for q in queries.captured_queries if 'background_images' in q['sql']])
+        self.assertEqual(seasons(winter, '?timestamp=3'), {'winter': 3})
 
     def test_is_cached_for_a_day_by_everyone(self):
         response = self.get()

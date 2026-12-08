@@ -17,7 +17,8 @@ SEED = re.compile(r'\d{1,12}')
 class BackgroundImageListView(View):
     """GET /api/v1/background-images/ - the TV apps' background pictures, enabled ones only.
 
-    Without parameters: every picture (the apps already in the stores). With `season` (`current` or
+    Without `season` or `batch` (the apps already in the stores, which send only `?timestamp=<day>` or
+    nothing): today's season's pictures, all in one list. With `season` (`current` or
     winter/spring/summer/autumn) or `batch` (0, 1, 2...): up to 50 pictures of the season, then the next 50
     with `batch=<next_batch>&seed=<seed>` of the answer (services/background_images.py).
     """
