@@ -75,6 +75,7 @@ struct SettingsView: View {
     /// A setting whose choices open on their own.
     private enum Setting: String, Identifiable {
         case seekMode, stationFilter, layout, categories, screensaver, pictures, verseDelay, verseBackground
+        case restingLyrics
         case nightHours, nightStart, nightEnd, nightDim
         var id: String { rawValue }
     }
@@ -286,6 +287,8 @@ struct SettingsView: View {
                              value: DelayLabel.text(ambient.screensaverDelay)) { openChoice = .screensaver }
                     valueRow("Schimbă imaginea de fundal", icon: "photo.on.rectangle",
                              value: DelayLabel.text(ambient.pictureInterval)) { openChoice = .pictures }
+                    valueRow("Versuri pe ecranul de redare", icon: "quote.bubble",
+                             value: ambient.showsRestingLyrics ? "Pornit" : "Oprit") { openChoice = .restingLyrics }
                 }
             case .verse:
                 group("Versetul zilei") {
@@ -521,6 +524,17 @@ struct SettingsView: View {
                 explanation: "Cât de întunecat e ecranul în orele de noapte.",
                 choices: NightModes.dimLevels.map { .init(value: $0, label: Self.dimLabel($0)) },
                 selection: $nightModes.nightDim,
+                onClose: { openChoice = nil }
+            )
+        case .restingLyrics:
+            ChoiceSheet(
+                title: "Versuri pe ecranul de redare",
+                explanation: "Când melodia are versuri, ecranul de redare le arată pe măsură ce se cântă. Oprit, ecranul arată doar că melodia are versuri; le poți deschide de pe pagina postului.",
+                choices: [
+                    .init(value: true, label: "Pornit"),
+                    .init(value: false, label: "Oprit"),
+                ],
+                selection: $ambient.showsRestingLyrics,
                 onClose: { openChoice = nil }
             )
         case .pictures:

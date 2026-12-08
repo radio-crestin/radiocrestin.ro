@@ -24,6 +24,13 @@ final class AmbientSettings: ObservableObject {
         didSet { defaults.set(verseBackground.rawValue, forKey: Keys.verseBackground) }
     }
 
+    /// "Versuri pe ecranul de redare": the resting screen shows the heard
+    /// song's lyrics as it is sung (`AmbientLyrics`); off, only a notice
+    /// that the song has some.
+    @Published var showsRestingLyrics: Bool {
+        didSet { defaults.set(showsRestingLyrics, forKey: Keys.restingLyrics) }
+    }
+
     static let verseChoices: [TimeInterval] = [0, 30, 60, 180, 300, 600, 900]
 
     static let screensaverChoices: [TimeInterval] = [0, 30, 60, 120, 300, 600, 900]
@@ -41,6 +48,7 @@ final class AmbientSettings: ObservableObject {
             as? TimeInterval ?? 60
         verseBackground = defaults.string(forKey: Keys.verseBackground)
             .flatMap(VerseBackground.init(rawValue:)) ?? .dayAndNight
+        showsRestingLyrics = defaults.object(forKey: Keys.restingLyrics) as? Bool ?? true
     }
 
     /// Settings' "Valori implicite".
@@ -49,6 +57,7 @@ final class AmbientSettings: ObservableObject {
         pictureInterval = 60
         verseDelay = 60
         verseBackground = .dayAndNight
+        showsRestingLyrics = true
     }
 
     private enum Keys {
@@ -56,6 +65,7 @@ final class AmbientSettings: ObservableObject {
         static let pictureInterval = "tv.backgroundPictureInterval"
         static let verseDelay = "tv.verseDelay"
         static let verseBackground = "tv.verseBackground"
+        static let restingLyrics = "tv.restingLyrics"
     }
 }
 
@@ -98,7 +108,7 @@ enum SettingsDefaults {
     static let keys = [
         "tv.seekMode", "tv.subtitleLanguage",
         "tv.playerIdleDelay", "tv.screensaverDelay", "tv.backgroundPictureInterval",
-        "tv.verseDelay", "tv.verseBackground",
+        "tv.verseDelay", "tv.verseBackground", "tv.restingLyrics",
         "tv.dimsScreen", "tv.hasNightHours", "tv.nightStart", "tv.nightEnd", "tv.nightDim",
     ]
     private static let versionKey = "tv.settingsVersion"

@@ -21,6 +21,9 @@ struct AmbientView: View {
     let station: Station?
     @ObservedObject var player: AudioPlayer
     @ObservedObject var gallery: BackgroundGallery
+    /// The song's lyrics above it, or a notice that it has some
+    /// (`AmbientLyrics`); none where the screen shows no lyrics.
+    var lyrics: AmbientLyricsSource? = nil
 
     var body: some View {
         ZStack {
@@ -33,9 +36,11 @@ struct AmbientView: View {
                     AmbientClock()
                 }
                 Spacer()
+                lyricsBlock
                 HStack(alignment: .bottom) {
                     if let station {
-                        AmbientNowPlaying(station: station, player: player)
+                        AmbientNowPlaying(station: station, player: player,
+                                          showsLyricsNotice: showsLyricsNotice)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
                     PictureCredit(picture: gallery.current)
@@ -134,6 +139,8 @@ struct AmbientClock: View {
 struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
+    /// "Melodia are versuri" over the song (`AmbientLyricsNotice`).
+    var showsLyricsNotice = false
 
     private static let side: CGFloat = 220
 
@@ -162,6 +169,12 @@ struct AmbientNowPlaying: View {
 
     private var songAndStation: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Over the lines, beside the picture's upper half: the lines
+            // stand where they were.
+            if showsLyricsNotice {
+                AmbientLyricsNotice()
+                    .padding(.bottom, 6)
+            }
             // The paused badge after the name: before it, it moved the name.
             // As on the player: its name, who listens, its rating.
             HStack(spacing: Theme.Spacing.sm) {

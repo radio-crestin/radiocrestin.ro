@@ -615,7 +615,9 @@ private struct HomeAmbient: View {
                     station: player.wantsToPlay || appState.isPlaybackPaused
                         ? appState.currentStation : nil,
                     player: player,
-                    gallery: gallery
+                    gallery: gallery,
+                    lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
+                                                showsWords: ambient.showsRestingLyrics)
                 )
                 .transition(.opacity)
             }
