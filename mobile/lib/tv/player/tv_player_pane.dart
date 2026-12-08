@@ -32,7 +32,7 @@ class TvPlayerFocus {
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
 
-  /// "Toate posturile", top left: back to the list.
+  /// "Toate posturile", first in the corner: back to the list.
   final back = FocusNode(debugLabel: 'back-to-list');
 
   /// The player button last in focus: Up from the rows comes back to it.
@@ -109,12 +109,14 @@ class TvPlayerActions {
   final VoidCallback onSettings;
 }
 
-/// The station page of the Android TV app, full screen, as Apple TV's: the
-/// brand top left; recent songs, favorite, share, screensaver and Settings
-/// top right, each named under it; in the middle the artwork, the station
-/// line (name, listeners, rating), one title line that slides when long,
-/// the artist, and one line of buttons (previous, play, next, then like,
-/// dislike and the song's lyrics).
+/// The station page of the Android TV app, full screen, as Apple TV's: top
+/// right "Toate posturile", then the recent songs, favorite, share,
+/// screensaver, the sleep timer and Settings, each named under it (the
+/// brand stays top left, drawn by the screen under both the list and the
+/// page); in the middle the artwork, the station line (name, listeners,
+/// rating), one title line that slides when long, the artist, and one line
+/// of buttons (previous, play, next, then like, dislike and the song's
+/// lyrics).
 ///
 /// Laid out from the top at fixed places, so nothing moves from one
 /// station or song to the next.
@@ -176,49 +178,32 @@ class TvPlayerPane extends StatelessWidget {
   static const linesHeight = 16 + 4 + 33 + 3 + 20;
 
   // The lines and the buttons, one group in the middle of the artwork's
-  // height, as Apple TV's: as much room over it as under it, and the
-  // golden ratio's smaller part of that between the lines and the buttons.
+  // height, as Apple TV's, with the room of a playlist item's progress bar
+  // between them for every station: from one station to the next nothing
+  // moves (the user: "when i press next, there is no layout shift keep the
+  // station name, listeners, song title and so on the same"). A radio
+  // leaves that room empty. The golden ratio's spacing around each piece.
   static const _goldenRatio = 1.618;
-  static const _groupRoom = artworkSide - linesHeight - TvLook.pagePlaySide;
-
-  /// From the artwork's top to the station's line.
-  static final linesInset =
-      (_groupRoom / (2 + 1 / _goldenRatio)).roundToDouble();
-
-  /// From the artist's line to the buttons.
-  static final linesToControls = (linesInset / _goldenRatio).roundToDouble();
-
-  /// From the top of the pane to the buttons.
-  static final controlsTop =
-      contentTop + linesInset + linesHeight + linesToControls;
-
-  // A playlist's item has its progress bar between the lines and the
-  // buttons: the same golden spacing around one more piece, the group
-  // still in the middle of the artwork's height (the lines move up).
 
   /// The progress bar's height: its dot's box (16), a gap (1) and the
   /// times under it (13).
   static const scrubberHeight = 16.0 + 1 + 13;
-  static const _scrubbingRoom = _groupRoom - scrubberHeight;
-  static final _scrubbingLinesInset =
-      (_scrubbingRoom / (2 + 2 / _goldenRatio)).roundToDouble();
-  static final _scrubbingGap =
-      (_scrubbingLinesInset / _goldenRatio).roundToDouble();
+  static const _groupRoom =
+      artworkSide - linesHeight - scrubberHeight - TvLook.pagePlaySide;
 
-  /// From the top of the pane to a playlist item's progress bar.
-  static final scrubberTop =
-      contentTop + _scrubbingLinesInset + linesHeight + _scrubbingGap;
+  /// From the artwork's top to the station's line.
+  static final linesInset =
+      (_groupRoom / (2 + 2 / _goldenRatio)).roundToDouble();
+  static final _groupGap = (linesInset / _goldenRatio).roundToDouble();
 
   /// From the top of the pane to the station's line.
-  static double linesTop({required bool hasScrubber}) =>
-      contentTop + (hasScrubber ? _scrubbingLinesInset : linesInset);
+  static final linesTop = contentTop + linesInset;
+
+  /// From the top of the pane to a playlist item's progress bar.
+  static final scrubberTop = linesTop + linesHeight + _groupGap;
 
   /// From the top of the pane to the buttons.
-  static double buttonsTop({required bool hasScrubber}) =>
-      hasScrubber ? scrubberTop + scrubberHeight + _scrubbingGap : controlsTop;
-
-  /// The lines and the buttons move to make room for a progress bar.
-  static const _roomChange = Duration(milliseconds: 250);
+  static final buttonsTop = scrubberTop + scrubberHeight + _groupGap;
 
   @override
   Widget build(BuildContext context) {
@@ -232,23 +217,6 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Where the brand stands on the list (the user: "on the station
-        // page add a back button or toate statiile"), on the corner
-        // buttons' line.
-        Positioned(
-          top: TvLook.topBarTop,
-          left: TvLook.margin,
-          child: _Recede(
-            fade: fade,
-            child: TvBackButton(
-              title: 'Toate posturile',
-              height: TvLook.cornerButtonSide,
-              focusNode: focus.back,
-              onPressed: actions.onBack,
-              onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
-            ),
-          ),
-        ),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
@@ -260,14 +228,21 @@ class TvPlayerPane extends StatelessWidget {
             left: leading,
             child: _Recede(fade: fade, child: _Artwork(model: model)),
           ),
-          AnimatedPositioned(
-            duration: _roomChange,
-            curve: Curves.easeInOut,
-            top: linesTop(hasScrubber: hasScrubber),
+          Positioned(
+            top: linesTop,
             left: textLeading,
             width: linesWidth,
             child: _Recede(
-                fade: fade, child: _Info(pane: this, station: station!)),
+              fade: fade,
+              // Another station's lines replace the last one's at once, in
+              // the same places: a fade of one over the other read as a
+              // slow, shifting change. Its own songs still fade from one
+              // to the next.
+              child: KeyedSubtree(
+                key: ValueKey(station!.id),
+                child: _Info(pane: this, station: station),
+              ),
+            ),
           ),
           // Keyed: whatever comes in or goes over them, the buttons keep
           // their element, and play its focus.
@@ -286,11 +261,9 @@ class TvPlayerPane extends StatelessWidget {
                 ),
               ),
             ),
-          AnimatedPositioned(
+          Positioned(
             key: const ValueKey('buttons'),
-            duration: _roomChange,
-            curve: Curves.easeInOut,
-            top: buttonsTop(hasScrubber: hasScrubber),
+            top: buttonsTop,
             left: textLeading,
             child: _Recede(fade: fade, child: _Buttons(pane: this)),
           ),
@@ -316,9 +289,10 @@ class _Recede extends StatelessWidget {
   }
 }
 
-/// The top right corner, left to right: the recent songs (a playlist's
-/// items), favorite, share, the screensaver and Settings, at the buttons'
-/// usual spacing; the selected one's name shows under it.
+/// The top right corner, left to right: "Toate posturile", the recent
+/// songs (a playlist's items), favorite, share, the screensaver, the sleep
+/// timer and Settings, at the buttons' usual spacing; the selected one's
+/// name shows under it.
 class _Corner extends StatelessWidget {
   const _Corner({required this.pane});
 
@@ -348,6 +322,18 @@ class _Corner extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TvLook.buttonGap,
       children: [
+        // Back to the list, as the remote's Back, its name alone (the
+        // user: "toate posturile shouldn't have any icon and move it to
+        // the right group of icons"). Up from the page lands on it.
+        TvCapsuleButton(
+          key: const ValueKey('all-stations'),
+          title: 'Toate posturile',
+          height: TvLook.cornerButtonSide,
+          fontSize: 12,
+          focusNode: pane.focus.back,
+          onPressed: actions.onBack,
+          onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
+        ),
         if (model.station != null) ...[
           slot(
             TvPlayerFocus.list,
@@ -396,13 +382,40 @@ class _Corner extends StatelessWidget {
   }
 }
 
+/// The playing item's picture, else the station's; the next and previous
+/// stations' load ahead, unseen, so either shows at once (the user:
+/// "optimize to have low latency, make sure that you display it very
+/// fast").
 class _Artwork extends StatelessWidget {
   const _Artwork({required this.model});
 
   final TvPlayerModel model;
 
+  static const _pixels = 400;
+
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final station in model.neighbours)
+          Positioned(
+            key: ValueKey('ahead-${station.id}'),
+            left: 0,
+            top: 0,
+            width: 1,
+            height: 1,
+            child: Opacity(opacity: 0, child: _picture(station)),
+          ),
+        _frame(),
+      ],
+    );
+  }
+
+  static Widget _picture(Station station) =>
+      station.displayThumbnail(cacheWidth: _pixels, sourceWidth: _pixels);
+
+  Widget _frame() {
     final station = model.station!;
     final thumb = model.isPlaylist ? model.playlistItem?.thumbnailUrl : null;
     return Container(
@@ -423,12 +436,11 @@ class _Artwork extends StatelessWidget {
             ? ExtendedImage.network(thumb,
                 key: ValueKey(thumb),
                 cache: true,
-                cacheWidth: 400,
+                cacheWidth: _pixels,
                 fit: BoxFit.cover)
             : KeyedSubtree(
                 key: ValueKey('station-${station.id}'),
-                child:
-                    station.displayThumbnail(cacheWidth: 400, sourceWidth: 400),
+                child: _picture(station),
               ),
       ),
     );
@@ -446,14 +458,11 @@ class _Info extends StatelessWidget {
     final model = pane.model;
     final item = model.isPlaylist ? model.playlistItem : null;
     final isRadio = !station.isTv && !station.isPlaylist;
-    final hasSong = isRadio && station.songTitle.isNotEmpty;
-    // Apple TV's `HomeHeroText.title` and `subtitle`.
-    final title = item?.title ?? (hasSong ? station.songTitle : station.title);
-    final subtitle = hasSong
-        ? station.songArtist
-        : isRadio
-            ? ''
-            : TvHomeText.cardSubtitle(station);
+    // Apple TV's `HomeHeroText.title` and `subtitle`; a radio without a
+    // song names itself on the song's line ([TvHomeText.song]).
+    final song = TvHomeText.song(station);
+    final title = item?.title ?? (isRadio ? song.title : station.title);
+    final subtitle = isRadio ? song.artist : TvHomeText.cardSubtitle(station);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

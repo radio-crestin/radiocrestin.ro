@@ -125,7 +125,6 @@ class TvBackButton extends StatelessWidget {
   const TvBackButton({
     super.key,
     this.title = 'Înapoi',
-    this.height = 36,
     required this.onPressed,
     this.focusNode,
     this.autofocus = false,
@@ -133,7 +132,6 @@ class TvBackButton extends StatelessWidget {
   });
 
   final String title;
-  final double height;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -141,6 +139,45 @@ class TvBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TvCapsuleButton(
+      title: title,
+      icon: Icons.chevron_left_rounded,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      onPressed: onPressed,
+      onArrow: onArrow,
+    );
+  }
+}
+
+/// Words in a capsule, after an [icon] when it has one, as Apple TV's
+/// capsule buttons: the buttons' fill at rest, black on white in focus, a
+/// little larger.
+class TvCapsuleButton extends StatelessWidget {
+  const TvCapsuleButton({
+    super.key,
+    required this.title,
+    this.icon,
+    this.height = 36,
+    this.fontSize = 14,
+    required this.onPressed,
+    this.focusNode,
+    this.autofocus = false,
+    this.onArrow,
+  });
+
+  final String title;
+  final IconData? icon;
+  final double height;
+  final double fontSize;
+  final VoidCallback onPressed;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final KeyEventResult Function(TraversalDirection direction)? onArrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = this.icon;
     return TvFocusable(
       focusNode: focusNode,
       autofocus: autofocus,
@@ -163,13 +200,15 @@ class TvBackButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.chevron_left_rounded, size: 22, color: color),
-                const SizedBox(width: 4),
+                if (icon != null) ...[
+                  Icon(icon, size: 22, color: color),
+                  const SizedBox(width: 4),
+                ],
                 Text(
                   title,
                   style: TextStyle(
                     color: color,
-                    fontSize: 14,
+                    fontSize: fontSize,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

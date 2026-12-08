@@ -74,7 +74,21 @@ abstract final class TvHomeText {
         .join(' · ');
   }
 
-  /// The line under a card's name.
+  /// What a radio plays, as every Android TV screen shows it: the song and
+  /// its artist. Without them (a station with no metadata) the station's
+  /// name stands on the song's line and the artist's line stays empty, in
+  /// its room, so nothing moves when a song starts or ends (the user: "when
+  /// a station doesn't have metadata, keep displaying the same station
+  /// title, and as song name display again the station name", "we want
+  /// predictable UI everywhere").
+  static ({String title, String artist}) song(Station station) {
+    final title = station.songTitle.trim();
+    if (title.isEmpty) return (title: station.title as String, artist: '');
+    return (title: title, artist: station.songArtist.trim());
+  }
+
+  /// The line under a card's name: the song (the station's name without
+  /// one, [song]), or what a TV or a playlist is.
   static String cardSubtitle(Station station) {
     if (station.isTv) return 'Transmisiune live';
     if (station.isPlaylist) {
@@ -84,7 +98,7 @@ abstract final class TvHomeText {
           ? 'Listă de redare · o piesă'
           : 'Listă de redare · $items piese';
     }
-    return station.songTitle;
+    return song(station).title;
   }
 
   /// A count with its noun, as Romanian says it: "1 ascultător",

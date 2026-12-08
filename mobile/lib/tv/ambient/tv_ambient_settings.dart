@@ -294,9 +294,8 @@ abstract final class TvSettingsDefaults {
     TvFireplaceSettings.instance.reload();
   }
 
-  static Future<void> _clear() async {
-    for (final key in keys) {
-      await _prefs.remove(key);
-    }
-  }
+  /// Every key at once: the stored values go on the call (the writes
+  /// follow), so a choice made meanwhile is not cleared after it.
+  static Future<void> _clear() =>
+      Future.wait([for (final key in keys) _prefs.remove(key)]);
 }

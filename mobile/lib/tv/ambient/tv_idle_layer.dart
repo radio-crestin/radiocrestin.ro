@@ -127,15 +127,19 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   FocusNode? _focusBefore;
   Timer? _due;
 
+  /// The rest [_due] brings, and after how long without a press.
+  (TvRest, Duration)? _scheduled;
+
   /// Playing as last seen, and when it last stopped (nothing played: since
-  /// the app opened).
-  late bool _wasPlaying = widget.inputs().isPlaying;
+  /// the app opened). Read when the layer comes ([initState]): read lazily,
+  /// on the first change, it took that change's value and missed it.
+  late bool _wasPlaying;
   DateTime _stoppedAt = DateTime.now();
   Timer? _verseDue;
 
   /// A video as last seen, and the wait before a resting video, gone, gives
   /// way to the playing screen ([_followVideo]).
-  late bool _wasVideo = widget.inputs().isVideo;
+  late bool _wasVideo;
   Timer? _videoGone;
 
   /// From one TV channel to the next the video stops for a moment: only a
@@ -148,6 +152,9 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   @override
   void initState() {
     super.initState();
+    final inputs = widget.inputs();
+    _wasPlaying = inputs.isPlaying;
+    _wasVideo = inputs.isVideo;
     _activity.addListener(_onActivity);
     _settings.addListener(_schedule);
     // A move of the focus is the listener browsing (the delay also
@@ -254,16 +261,27 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void _onRestNow() =>
       _show(widget.inputs().isVideo ? TvRest.chromeHidden : TvRest.picture);
 
-  /// Playing started or stopped: the delays differ, and a resting screen
-  /// turns to the verse a while after a pause, or back from it on a play.
+  /// What plays changed: the rest due follows it (a video rests seconds
+  /// after its tune-in, a radio's playing screen comes sooner than the
+  /// verse), and a resting screen turns to the verse a while after a
+  /// pause, or back from it on a play.
+  ///
+  /// The rest due is checked against what the timer waits for, not
+  /// against the last change seen here: a focus move between a tune-in
+  /// and its sound timed the verse's minute, and the sound coming changed
+  /// nothing seen here.
   void _onPlayback() {
     _followVideo();
     final playing = widget.inputs().isPlaying;
-    if (playing == _wasPlaying) return;
-    _wasPlaying = playing;
-    if (!playing) _stoppedAt = DateTime.now();
-    _schedule();
-    _scheduleVerse();
+    final playingChanged = playing != _wasPlaying;
+    if (playingChanged) {
+      _wasPlaying = playing;
+      if (!playing) _stoppedAt = DateTime.now();
+    }
+    if (_rest == TvRest.none && _restFor(widget.inputs()) != _scheduled) {
+      _schedule();
+    }
+    if (playingChanged) _scheduleVerse();
   }
 
   /// A channel key while resting turns a video into a radio or back: the
@@ -334,9 +352,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   /// When the screen rests next, from the last press.
   void _schedule() {
     _due?.cancel();
+    _scheduled = null;
     if (_rest != TvRest.none) return;
-    final inputs = widget.inputs();
-    final (rest, delay) = _restFor(inputs);
+    final (rest, delay) = _restFor(widget.inputs());
+    _scheduled = (rest, delay);
     if (rest == TvRest.none || delay <= Duration.zero) return;
     final left = _activity.lastActivity.add(delay).difference(DateTime.now());
     _due = Timer(left.isNegative ? Duration.zero : left, _restIfDue);
