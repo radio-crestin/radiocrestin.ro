@@ -1,0 +1,12 @@
+{
+  "name": "image-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}
