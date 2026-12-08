@@ -490,6 +490,14 @@ extension Station {
             .flatMap(SongTimestamp.date(from:))
             .flatMap { SongTimestamp.songStart($0, seenAt: Date()) }
     }
+
+    /// When the current song's recording started on the broadcast timeline
+    /// (`now_playing.recording_started_at`), nil until it is measured.
+    var recordingStartDate: Date? {
+        nowPlaying?.recordingStartedAt
+            .flatMap(SongTimestamp.date(from:))
+            .flatMap { SongTimestamp.songStart($0, seenAt: Date()) }
+    }
 }
 
 /// Parses the API's ISO-8601 song timestamps, which carry microseconds

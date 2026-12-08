@@ -224,6 +224,8 @@ struct NowPlayingMetadata: Decodable {
     let timestamp: String?
     let listeners: Int?
     let song: Song?
+    /// See `NowPlaying.recordingStartedAt`.
+    var recording_started_at: String?
 }
 
 // MARK: - Song history wire types

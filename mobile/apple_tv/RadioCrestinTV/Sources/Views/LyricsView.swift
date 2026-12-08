@@ -93,7 +93,7 @@ struct LyricsView: View {
             switch entry {
             case .loaded(let lyrics) where !lyrics.isEmpty:
                 if let lines = lyrics.synced, !lines.isEmpty,
-                   let songStart = station.songStartDate {
+                   let songStart = LyricsTiming.songStart(of: lyrics, on: station) {
                     SyncedLyricsList(lines: lines, songStart: songStart, heardClock: heardClock)
                 } else {
                     PlainLyricsList(verses: lyrics.verses.isEmpty

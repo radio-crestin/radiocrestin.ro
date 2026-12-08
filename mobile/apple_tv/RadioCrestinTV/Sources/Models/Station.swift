@@ -206,7 +206,8 @@ struct Station: Codable, Identifiable, Hashable {
             copy.nowPlaying = NowPlaying(
                 id: nowPlaying?.id ?? 0,
                 timestamp: np.timestamp,
-                song: np.song
+                song: np.song,
+                recordingStartedAt: np.recording_started_at
             )
             copy.totalListeners = liveListeners ?? np.listeners ?? totalListeners
         }
@@ -299,6 +300,16 @@ struct NowPlaying: Codable, Hashable {
     let id: Int
     let timestamp: String?
     let song: Song?
+    /// When the song's recording, as the lyrics worker found it on YouTube,
+    /// started on the station's audio: measured by matching the station's
+    /// sound to the recording, a little after the song starts. Synced
+    /// lyrics timed on that recording count from it (`LyricsTiming`).
+    var recordingStartedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, timestamp, song
+        case recordingStartedAt = "recording_started_at"
+    }
 }
 
 struct Song: Codable, Hashable {

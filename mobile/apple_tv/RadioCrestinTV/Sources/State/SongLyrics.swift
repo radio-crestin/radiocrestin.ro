@@ -6,6 +6,15 @@ import Foundation
 struct SongLyrics: Decodable, Equatable {
     let lyrics: String?
     let synced: [LyricLine]?
+    /// Whether the lines' times count from the start of the recording the
+    /// lyrics worker found (then `NowPlaying.recordingStartedAt` says when
+    /// it started on the station), not from an unknown version's start.
+    var syncedToRecording: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case lyrics, synced
+        case syncedToRecording = "synced_to_recording"
+    }
 
     /// Its verses for reading: blocks of lines, split at blank lines.
     var verses: [String] {
@@ -43,6 +52,17 @@ enum LyricsTiming {
     /// When the next line starts after `elapsed`, nil after the last one.
     static func nextChange(after elapsed: TimeInterval, in lines: [LyricLine]) -> TimeInterval? {
         lines.first { $0.time > elapsed }?.time
+    }
+
+    /// When the lines' times count from on the broadcast timeline: the
+    /// recording's start where the lines were timed on it and the station's
+    /// audio was matched to it, else the song's start in the metadata,
+    /// which can be seconds off (a crossfade, a late title).
+    static func songStart(of lyrics: SongLyrics, on station: Station) -> Date? {
+        if lyrics.syncedToRecording == true, let recordingStart = station.recordingStartDate {
+            return recordingStart
+        }
+        return station.songStartDate
     }
 
     /// How far into its song the listener is: from the song's start on the
