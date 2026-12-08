@@ -12,6 +12,8 @@ from typing import Optional, Protocol
 MAX_TOKENS = 8000
 # Less sure than this that something is not a song, and the worker treats it as one.
 NOT_A_SONG_CONFIDENCE = 0.85
+# Gemini requests, the first included (google-genai backs off 1, 2, 4 s between them).
+GEMINI_ATTEMPTS = 4
 
 
 class LanguageModelError(Exception):
@@ -44,7 +46,12 @@ class AnthropicModel:
 class GeminiModel:
     def __init__(self, model: str):
         from google import genai
-        self.client = genai.Client()
+        from google.genai import types
+        # Rate limits (429), server errors and timeouts are tried again, as the Anthropic SDK does on
+        # its own: google-genai retries nothing unless asked, and a failed question fails the song
+        # after its GPU work.
+        self.client = genai.Client(http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(attempts=GEMINI_ATTEMPTS)))
         self.model = model
 
     def json(self, system: str, prompt: str, schema: dict) -> dict:
