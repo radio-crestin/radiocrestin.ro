@@ -148,6 +148,18 @@ final class BackgroundGalleryBatchTests: XCTestCase {
         XCTAssertEqual(batch.seed, "2026120812")
         XCTAssertEqual(batch.images.map(\.timeOfDay), ["night"])
     }
+
+    /// The backend live before the batches sends every picture and no
+    /// `next_batch`: the pictures still show, as one walk.
+    func test_the_answer_of_a_backend_without_batches_still_decodes() throws {
+        let batch = try JSONDecoder().decode(BackgroundGallery.Batch.self, from: Data("""
+            {"images": [{"id": 1, "url": "u", "description": "", "photographer": "",
+                         "source_url": "", "time_of_day": "day", "categories": []}]}
+            """.utf8))
+        XCTAssertEqual(batch.nextBatch, 0)
+        XCTAssertNil(batch.seed)
+        XCTAssertEqual(batch.images.count, 1)
+    }
 }
 
 extension BackgroundGallery.Batch {

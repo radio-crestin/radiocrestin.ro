@@ -54,6 +54,21 @@ final class BackgroundGallery: ObservableObject {
             case images, seed
             case nextBatch = "next_batch"
         }
+
+        init(images: [Picture], nextBatch: Int, seed: String?) {
+            self.images = images
+            self.nextBatch = nextBatch
+            self.seed = seed
+        }
+
+        /// A backend from before the batches answers with every picture
+        /// and no `next_batch`: one walk, asked for again from its start.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            images = try container.decode([Picture].self, forKey: .images)
+            nextBatch = try container.decodeIfPresent(Int.self, forKey: .nextBatch) ?? 0
+            seed = try container.decodeIfPresent(String.self, forKey: .seed)
+        }
     }
 
     /// Which batch to ask for: `seed` nil starts a walk in the order of
