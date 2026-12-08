@@ -10,6 +10,7 @@ from superapp.apps.radio_crestin.models import (
     Stations, StationsNowPlaying, StationsNowPlayingHistory,
     Songs, Artists, Posts
 )
+from superapp.apps.radio_crestin.services import audio_identification
 from superapp.apps.radio_crestin.services.history_timeline import (
     place_report,
 )
@@ -83,11 +84,17 @@ class StationService:
             # Capture previous state before update (1 indexed single-row SELECT)
             previous = StationsNowPlaying.objects.filter(
                 station_id=station_id
-            ).values('song_id', 'listeners', 'timestamp').first()
+            ).values('song_id', 'listeners', 'timestamp', 'raw_data').first()
 
             # A scrape has no stream position, so a song is dated when it was
             # first seen. `data.timestamp` is only when this scrape ran.
             now = timezone.now()
+            raw_data, error = data.raw_data, data.error
+            if audio_identification.holds(previous, song.id if song else None, now):
+                # The station's audio named the song and this scrape brings no new
+                # title (services/audio_identification.py): the song stays.
+                song = Songs.objects.filter(id=previous['song_id']).first()
+                raw_data, error = previous['raw_data'], None
             placed = place_report(station_id, previous,
                                   song.id if song else None, data.listeners,
                                   now, now)
@@ -99,8 +106,8 @@ class StationService:
                     'timestamp': placed.song_started_at,
                     'song': song,
                     'listeners': data.listeners,
-                    'raw_data': data.raw_data,
-                    'error': data.error,
+                    'raw_data': raw_data,
+                    'error': error,
                 }
             )
 

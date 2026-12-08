@@ -29,7 +29,8 @@ class SongRecordingAdmin(SuperAppModelAdmin):
                            'leased_by', 'leased_until', 'processed_at']}),
         (_("YouTube"), {'fields': ['youtube_link', 'youtube_kind', 'youtube_title', 'channel', 'duration_seconds',
                                    'match_confidence', 'match_reason']}),
-        (_("Files"), {'fields': ['audio_player', 'cover_preview', 'fingerprint_length', 'lrclib_published_at']}),
+        (_("Files"), {'fields': ['audio_player', 'cover_preview', 'fingerprint_length', 'fingerprint_indexed_at',
+                                    'lrclib_published_at']}),
     )
 
     def get_readonly_fields(self, request, obj=None):

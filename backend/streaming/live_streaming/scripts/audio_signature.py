@@ -15,6 +15,11 @@ Django stores when the recording's 0:00 played, its rate and when the song start
 (services/audio_sync.py); the apps time lyrics from them. Each window also says when the title was
 read (`title_read_at`, before the station's delay offset): Django sets the offset from it.
 
+Apart from those, an identification window (the newest IDENTIFY_SECONDS, `identify: true`) goes when
+Django's last answer said (`identify_in`): every 5 minutes while the station's metadata is fine, every
+20 s while it is missing or stale, when Django finds the song by its sound and shows it
+(services/audio_identification.py). Nothing more is decoded for it.
+
 AUDIO_SIGNATURE=0 turns it off (entrypoint.sh does not start it).
 """
 import base64
@@ -46,6 +51,12 @@ KEEP_SECONDS = 90
 # must not span them, as Django counts its items from the first one's time.
 MAX_ITEM_GAP = 0.05
 DECODE_TIMEOUT = 15
+# Identification windows: their length, the wait when Django's answer names none (an older Django),
+# the wait after a failed send, and the bounds of any wait.
+IDENTIFY_SECONDS = 20
+IDENTIFY_DEFAULT_WAIT = 300
+IDENTIFY_RETRY_WAIT = 60
+IDENTIFY_WAIT_BOUNDS = (10, 3600)
 
 
 class Timeline:
@@ -158,7 +169,31 @@ class SongWindows:
             self.wanted = False
 
 
-def window_body(window, item_seconds: float, title_read_at: float | None = None) -> dict:
+class Identification:
+    """When to send the next identification window: as soon as there is a whole one, then when
+    Django's last answer said."""
+
+    def __init__(self):
+        self.next_at = None
+
+    def due(self, items, item_seconds: float, now: float) -> list[tuple[float, int]] | None:
+        if self.next_at is not None and now < self.next_at:
+            return None
+        tail = contiguous_tail(items, item_seconds)
+        if not tail or tail[-1][0] - tail[0][0] < IDENTIFY_SECONDS - item_seconds:
+            return None
+        return [entry for entry in tail if entry[0] > tail[-1][0] - IDENTIFY_SECONDS]
+
+    def answered(self, answer: dict | None, now: float) -> None:
+        if answer is None:
+            wait = IDENTIFY_RETRY_WAIT
+        else:
+            wait = answer.get("identify_in", IDENTIFY_DEFAULT_WAIT)
+        low, high = IDENTIFY_WAIT_BOUNDS
+        self.next_at = now + min(max(float(wait or IDENTIFY_DEFAULT_WAIT), low), high)
+
+
+def window_body(window, item_seconds: float, title_read_at: float | None = None, identify: bool = False) -> dict:
     start = datetime.fromtimestamp(window[0][0], tz=timezone.utc)
     items = struct.pack(f'<{len(window)}I', *(item for _, item in window))
     body = {
@@ -169,6 +204,8 @@ def window_body(window, item_seconds: float, title_read_at: float | None = None)
     if title_read_at:
         body["title_read_at"] = datetime.fromtimestamp(title_read_at, tz=timezone.utc).isoformat(
             timespec="milliseconds")
+    if identify:
+        body["identify"] = True
     return body
 
 
@@ -206,6 +243,7 @@ def run() -> None:
 
     stream = SignatureStream()
     windows = SongWindows()
+    identification = Identification()
     last_seq, history_mtime = None, 0.0
     print(f"audio_signature: {WINDOW_SECONDS}s windows after each song change", flush=True)
     while True:
@@ -229,6 +267,11 @@ def run() -> None:
             answer = django_api_client.report_audio_signature(
                 window_body(window, stream.item_seconds, windows.title_read_at))
             windows.answered(window, answer)
+        window = identification.due(stream.items, stream.item_seconds, time.time())
+        if window:
+            answer = django_api_client.report_audio_signature(
+                window_body(window, stream.item_seconds, identify=True))
+            identification.answered(answer, time.time())
         time.sleep(POLL_SECONDS)
 
 

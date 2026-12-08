@@ -73,6 +73,9 @@ class SongRecording(models.Model):
     # Where the recording's sound starts (its leading silence): the song's start on a station that
     # plays it from its beginning.
     fingerprint_sound_start_seconds = models.FloatField(null=True, blank=True, editable=False)
+    # When the fingerprint went into the index that finds songs by their sound
+    # (services/fingerprint_index.py); empty: not yet, or a new fingerprint since.
+    fingerprint_indexed_at = models.DateTimeField(null=True, blank=True, editable=False)
     lrclib_published_at = models.DateTimeField(
         _("Published to LRCLIB"), null=True, blank=True,
         help_text=_("When the worker sent the lyrics it transcribed to lrclib.net."),
@@ -86,6 +89,9 @@ class SongRecording(models.Model):
             # The worker's queue: what is waiting, most played first.
             models.Index(fields=['-priority', '-id'], name='idx_song_rec_pending',
                          condition=models.Q(status='pending')),
+            # Fingerprints waiting for the index (fingerprint_index.upsert).
+            models.Index(fields=['id'], name='idx_song_rec_unindexed',
+                         condition=models.Q(fingerprint__isnull=False, fingerprint_indexed_at__isnull=True)),
         ]
 
     def __str__(self):

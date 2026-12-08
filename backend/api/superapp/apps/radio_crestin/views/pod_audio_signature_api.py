@@ -4,12 +4,13 @@ import json
 from datetime import datetime
 
 from django.http import JsonResponse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
 from ..models import Stations
-from ..services import audio_sync
+from ..services import audio_identification, audio_sync
 from ..utils.streaming_pod_auth import is_streaming_pod
 
 # ~60 s of Chromaprint items; a window is ~20 s.
@@ -23,8 +24,10 @@ class PodAudioSignatureView(View):
     POST /api/v1/pod-audio-signature/   (X-Streaming-Api-Key)
     Body: {station_slug, start: ISO time item 0 played (segment PDT), item_seconds, items: base64 of
            little-endian uint32 Chromaprint items, title_read_at: optional ISO time the pod read the
-           current song's ICY title, before the station's delay offset}
+           current song's ICY title, before the station's delay offset, identify: optional true}
     Answer: {want: bool, matched: [song ids]}: whether to keep sending windows for the current song.
+    With identify (services/audio_identification.py): {identify_in: seconds until the next
+    identification window, song_id: the song heard or null}.
     """
 
     def post(self, request):
@@ -45,4 +48,6 @@ class PodAudioSignatureView(View):
         station_id = Stations.objects.filter(slug=slug).values_list('id', flat=True).first()
         if station_id is None:
             return JsonResponse({'error': 'Station not found'}, status=404)
+        if body.get('identify') is True:
+            return JsonResponse(audio_identification.upsert(station_id, start, items, item_seconds, timezone.now()))
         return JsonResponse(audio_sync.upsert(station_id, start, items, item_seconds, title_read_at))

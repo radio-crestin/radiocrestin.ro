@@ -279,6 +279,11 @@ def extend_superapp_settings(main_settings):
                 # Feeds the lyrics worker (backend/lyrics_worker/); harmless while none runs.
                 'schedule': crontab(minute='5-59/10'),
             },
+            'index-song-fingerprints': {
+                'task': 'superapp.apps.radio_crestin.tasks.index_song_fingerprints.index_song_fingerprints',
+                # The index that finds a station's song by its sound (services/fingerprint_index.py).
+                'schedule': crontab(minute='*'),
+            },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute

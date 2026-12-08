@@ -5,6 +5,7 @@ from typing import Optional
 from django.db import transaction
 from django.utils import timezone
 
+from superapp.apps.radio_crestin.services import audio_identification
 from superapp.apps.radio_crestin.services.history_timeline import (
     place_report,
 )
@@ -93,9 +94,16 @@ class PodMetadataService:
         # Read previous state
         previous = StationsNowPlaying.objects.filter(
             station_id=station.id
-        ).values('song_id', 'listeners', 'timestamp').first()
+        ).values('song_id', 'listeners', 'timestamp', 'raw_data').first()
 
         new_song_id = song.id if song else None
+        raw_data = {'raw_title': input.raw_title or ''}
+        if audio_identification.holds(previous, new_song_id, now):
+            # The station's audio named the song and this report brings no new title
+            # (services/audio_identification.py): the song stays.
+            song = Songs.objects.select_related('artist').filter(id=previous['song_id']).first()
+            artist = song.artist if song else None
+            new_song_id, song_thumbnail_url, raw_data = previous['song_id'], None, previous['raw_data']
         # A song change is dated by when it started in the stream.
         placed = place_report(station.id, previous, new_song_id,
                               input.listeners, scraper_ts or id3_ts or now, now)
@@ -111,7 +119,7 @@ class PodMetadataService:
             'song': song,
             'listeners': input.listeners,
             'thumbnail_url': thumbnail_url,
-            'raw_data': {'raw_title': input.raw_title or ''},
+            'raw_data': raw_data,
             'error': None,
         }
         # Another play starts: the last one's measured recording start no longer applies

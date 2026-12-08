@@ -282,6 +282,7 @@ class LyricsWorkerApiTests(TestCase):
         self.assertEqual((recording.channel.channel_id, recording.channel.handle), ('UCelim', '@elim'))
         self.assertEqual(audio_sync.items_of(bytes(recording.fingerprint)), tuple(items))
         self.assertEqual(recording.fingerprint_sound_start_seconds, 0.4)
+        self.assertIsNone(recording.fingerprint_indexed_at)     # waits for the index that finds songs by sound
         self.assertIsNotNone(recording.lrclib_published_at)
         song = Songs.objects.get(pk=self.song.pk)
         self.assertEqual((song.lyrics_source, song.lyrics, song.synced_lyrics_on_recording), ('ai', 'Har, har', True))

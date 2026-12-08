@@ -15,6 +15,7 @@ from .update_announcement_stat_buckets import update_announcement_stat_buckets
 from .sync_daily_verses import sync_daily_verses
 from .fill_in_song_lyrics import fill_in_song_lyrics
 from .queue_song_recordings import queue_song_recordings
+from .index_song_fingerprints import index_song_fingerprints
 
 __all__ = [
     'delete_stale_listening_sessions',
@@ -30,4 +31,5 @@ __all__ = [
     'sync_daily_verses',
     'fill_in_song_lyrics',
     'queue_song_recordings',
+    'index_song_fingerprints',
 ]

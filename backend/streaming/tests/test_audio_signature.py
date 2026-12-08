@@ -117,7 +117,40 @@ class SongWindowsTests(unittest.TestCase):
         self.assertGreaterEqual(window.due(items, ITEM)[0][0], 130)
 
 
+class IdentificationTests(unittest.TestCase):
+    def items(self, start, seconds):
+        return [(start + i * ITEM, i) for i in range(int(seconds / ITEM))]
+
+    def test_the_first_window_goes_once_there_are_twenty_seconds(self):
+        identification = sig.Identification()
+        self.assertIsNone(identification.due(self.items(100, 15), ITEM, 115))
+        window = identification.due(self.items(100, 40), ITEM, 140)
+        self.assertAlmostEqual(window[-1][0] - window[0][0], sig.IDENTIFY_SECONDS, delta=2 * ITEM)
+        self.assertAlmostEqual(window[-1][0], 140, delta=ITEM)
+
+    def test_the_next_goes_when_django_said(self):
+        identification = sig.Identification()
+        identification.answered({"identify_in": 20, "song_id": 7}, 1000)
+        self.assertIsNone(identification.due(self.items(970, 40), ITEM, 1019))
+        self.assertIsNotNone(identification.due(self.items(970, 50), ITEM, 1020))
+
+    def test_an_older_django_or_a_failed_send_waits_and_tries_again(self):
+        identification = sig.Identification()
+        identification.answered({"want": True, "matched": []}, 1000)
+        self.assertEqual(identification.next_at, 1000 + sig.IDENTIFY_DEFAULT_WAIT)
+        identification.answered(None, 1000)
+        self.assertEqual(identification.next_at, 1000 + sig.IDENTIFY_RETRY_WAIT)
+        identification.answered({"identify_in": 0}, 1000)
+        self.assertEqual(identification.next_at, 1000 + sig.IDENTIFY_DEFAULT_WAIT)
+        identification.answered({"identify_in": 1}, 1000)
+        self.assertEqual(identification.next_at, 1000 + sig.IDENTIFY_WAIT_BOUNDS[0])
+
+
 class WindowBodyTests(unittest.TestCase):
+    def test_an_identification_window_says_so(self):
+        self.assertIs(sig.window_body([(100.0, 1)], 0.5, identify=True)["identify"], True)
+        self.assertNotIn("identify", sig.window_body([(100.0, 1)], 0.5))
+
     def test_the_title_s_reading_time_goes_with_the_window(self):
         body = sig.window_body([(100.0, 1), (100.5, 2)], 0.5, title_read_at=90.25)
         self.assertEqual(body["title_read_at"], "1970-01-01T00:01:30.250+00:00")

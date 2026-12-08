@@ -110,19 +110,14 @@ def _plays(station_id: int, start: datetime, end: datetime) -> list[Play]:
     return [play for play in plays if play.song_id]
 
 
-def _place(play: Play, recording: SongRecording, start: datetime, live: tuple[int, ...],
-           item_seconds: float) -> Optional[Place]:
-    """Where the window is in the recording (fingerprint_match.placed), or None."""
-    reference = items_of(bytes(recording.fingerprint))
-    elapsed_items = round((start - play.started_at).total_seconds() / item_seconds)
-    placement = fingerprint_match.placed(reference, live, near=elapsed_items,
-                                         search=round(MAX_SHIFT.total_seconds() / item_seconds))
+def place_on(recording: SongRecording, start: datetime, live: tuple[int, ...], item_seconds: float,
+             near: Optional[int] = None, search: Optional[int] = None) -> Optional[Place]:
+    """Where the window is in the recording (fingerprint_match.placed; `near` and `search` limit where
+    its item 0 may be), or None."""
+    placement = fingerprint_match.placed(items_of(bytes(recording.fingerprint)), live, near=near, search=search)
     if placement is None:
         return None
-    delay = recording.fingerprint_delay_seconds
-    zero = start - timedelta(seconds=delay + placement.offset * item_seconds)
-    if abs(zero - play.started_at) > MAX_SHIFT:
-        return None
+    zero = start - timedelta(seconds=recording.fingerprint_delay_seconds + placement.offset * item_seconds)
     heard = None
     if placement.first > 0:         # the window reaches back to before the song
         heard = (zero + timedelta(seconds=recording.fingerprint_sound_start_seconds or 0) if placement.from_start
@@ -131,7 +126,16 @@ def _place(play: Play, recording: SongRecording, start: datetime, live: tuple[in
     return Place(zero, start + timedelta(seconds=tail_start * item_seconds), placement.ber, heard)
 
 
-def _measurement(play: Play, place: Place) -> Optional[Measurement]:
+def _place(play: Play, recording: SongRecording, start: datetime, live: tuple[int, ...],
+           item_seconds: float) -> Optional[Place]:
+    """Where the window is in the play's recording, with 0:00 near the metadata's song start, or None."""
+    elapsed_items = round((start - play.started_at).total_seconds() / item_seconds)
+    place = place_on(recording, start, live, item_seconds, near=elapsed_items,
+                     search=round(MAX_SHIFT.total_seconds() / item_seconds))
+    return place if place is not None and abs(place.zero - play.started_at) <= MAX_SHIFT else None
+
+
+def next_measurement(play: Play, place: Place) -> Optional[Measurement]:
     """What this window changes: the first 0:00; the rate, from one at least RATE_SPAN after it
     that agrees; or a new 0:00 where the station's audio no longer follows ours. None: nothing."""
     heard = play.audio_started_at or place.audio_started_at
@@ -165,7 +169,7 @@ def _icy_delay(play: Play, measurement: Measurement, title_read_at: Optional[dat
 
 
 @transaction.atomic
-def _store(station_id: int, play: Play, measurement: Measurement, icy_delay: Optional[float] = None) -> None:
+def store(station_id: int, play: Play, measurement: Measurement, icy_delay: Optional[float] = None) -> None:
     """Writes the measurement on the play's history rows and, while it plays, on the station's now
     playing plus one more history row: like a listener-count change, it makes the station part of
     the apps' next `changes_from_timestamp` diff, which only sees new rows."""
@@ -213,13 +217,13 @@ def upsert(station_id: int, start: datetime, live: tuple[int, ...], item_seconds
         # The playing song's windows keep coming until its rate is measured too.
         want = want or index == 0
         place = _place(play, recording, start, live, item_seconds)
-        measurement = place and _measurement(play, place)
+        measurement = place and next_measurement(play, place)
         if measurement is None:
             continue
         if measurement.rate is not None:
             want = want and index != 0
         icy_delay = _icy_delay(play, measurement, title_read_at if index == 0 else None)
-        _store(station_id, play, measurement, icy_delay)
+        store(station_id, play, measurement, icy_delay)
         matched.append(play.song_id)
         if icy_delay is not None and play.icy_delay_seconds is None:
             station_metadata_delay.upsert(station_id)

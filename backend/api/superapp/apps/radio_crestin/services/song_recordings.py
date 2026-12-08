@@ -215,6 +215,7 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     if fingerprint := _fingerprint(result.get('fingerprint')):
         (recording.fingerprint, recording.fingerprint_item_seconds,
          recording.fingerprint_delay_seconds, recording.fingerprint_sound_start_seconds) = fingerprint
+        recording.fingerprint_indexed_at = None     # into the index again (services/fingerprint_index.py)
     if result.get('lrclib_published'):
         recording.lrclib_published_at = timezone.now()
 
