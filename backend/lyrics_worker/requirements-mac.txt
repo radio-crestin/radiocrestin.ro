@@ -1,0 +1,6 @@
+# The model server on an Apple Silicon Mac's GPU (serve-models-mac.sh): MLX for the vocals and the
+# transcription, PyTorch on Metal (MPS) for the line timing (and to convert the vocals model to MLX once).
+-r requirements-models.txt
+torch>=2.15
+mlx-audio-separator>=0.1.20
+mlx-qwen3-asr>=0.4.4

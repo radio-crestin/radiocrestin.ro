@@ -7,7 +7,7 @@ import pytest
 from lyrics_worker.config import Settings
 from lyrics_worker.llm import Verdict
 from lyrics_worker.main import Runner
-from lyrics_worker.models import Alignment, TimedLine, Transcript
+from lyrics_worker.models import Alignment, ModelsUnavailable, TimedLine, Transcript
 from lyrics_worker.pipeline import Pipeline
 from lyrics_worker.youtube import Candidate, Download, MusicLyrics, YouTubeBlocked
 
@@ -223,6 +223,18 @@ def test_youtube_refusing_us_puts_the_song_back_and_pauses_the_worker(tmp_path):
     assert backend.results[7]['status'] == 'retry' and blocked == [True]
 
 
+def test_a_model_server_that_does_not_answer_puts_the_song_back_and_pauses_claiming(tmp_path):
+    class Down(FakeModels):
+        def vocals(self, source, folder):
+            raise ModelsUnavailable('http://models:8790/vocals: connection refused')
+    backend = FakeBackend()
+    pipeline = Pipeline(settings(tmp_path), backend, FakeYouTube(), FakeQuestions(), FakeLrclib(), Down())
+    runner = Runner(settings(tmp_path), FakeBackend(), pipeline)
+    pipeline.run({'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False})
+    assert backend.results[7]['status'] == 'retry' and 'model server' in backend.results[7]['error']
+    assert runner._models_back_at > 0 and not runner.paused()      # not a YouTube pause
+
+
 def test_a_song_to_transcribe_again_reuses_its_stored_recording(tmp_path):
     youtube = FakeYouTube(description=f'{LYRICS}' + 'x' * 200)
     result, backend, _ = run(tmp_path, youtube=youtube, task={
@@ -252,7 +264,7 @@ def test_the_pause_after_a_refusal_doubles_and_resets_after_a_normal_song(tmp_pa
     assert runner._pause == 25
 
 
-@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('DEVICE', 'tpu')])
+@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('GPU_JOBS', '0')])
 def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value):
     monkeypatch.setenv('BACKEND_URL', 'http://backend')
     monkeypatch.setenv('LYRICS_WORKER_API_KEY', 'k')

@@ -3,7 +3,8 @@ import hashlib
 
 import numpy as np
 
-from lyrics_worker import ctc, text
+from lyrics_models import ctc
+from lyrics_worker import text
 from lyrics_worker.lrclib import solve
 
 HAR = """Har, har, minunat har,

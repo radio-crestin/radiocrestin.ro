@@ -1,8 +1,6 @@
-"""Audio files through ffmpeg: what the models and Chromaprint read."""
+"""Audio files through ffmpeg: what the model servers and Chromaprint read."""
 import subprocess
 from pathlib import Path
-
-import numpy as np
 
 SPEECH_RATE = 16000
 # What the vocal separation model works at, in stereo.
@@ -17,7 +15,8 @@ def _ffmpeg(args: list[str], timeout: int = 600) -> bytes:
     return result.stdout
 
 
-def to_wav(source: Path, target: Path, rate: int = SPEECH_RATE, channels: int = 1) -> Path:
+def convert(source: Path, target: Path, rate: int = SPEECH_RATE, channels: int = 1) -> Path:
+    """`source` resampled into `target`, in the format its suffix names (.wav, .flac)."""
     _ffmpeg(['-y', '-i', str(source), '-ac', str(channels), '-ar', str(rate), str(target)])
     return target
 
@@ -25,9 +24,3 @@ def to_wav(source: Path, target: Path, rate: int = SPEECH_RATE, channels: int = 
 def pcm16(source: Path, rate: int) -> bytes:
     """16-bit little-endian mono samples."""
     return _ffmpeg(['-i', str(source), '-ac', '1', '-ar', str(rate), '-f', 's16le', 'pipe:1'])
-
-
-def samples(source: Path, rate: int = SPEECH_RATE) -> np.ndarray:
-    """Mono float32 samples in [-1, 1]."""
-    return np.frombuffer(_ffmpeg(['-i', str(source), '-ac', '1', '-ar', str(rate), '-f', 'f32le', 'pipe:1']),
-                         dtype=np.float32)

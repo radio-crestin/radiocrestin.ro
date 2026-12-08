@@ -1,44 +1,28 @@
-"""The GPU models, each loaded once on first use and used by one song at a time:
+"""The models, over HTTP, where the GPU is (lyrics_models; README.md#models):
 
-- vocals: Mel/BS-RoFormer source separation (python-audio-separator), so the speech models hear
-  the singing without the band;
-- transcription: Qwen3-ASR (sung Romanian and English, songs with music);
-- line timing: MMS (facebook/mms-1b-all, a CTC model with a Romanian and an English adapter) and
-  forced alignment (ctc.py): when each lyric line is sung in the recording.
+- the model server (MODELS_URL) separates the vocals and times the lines;
+- an OpenAI-compatible transcription server (ASR_URL) writes down what is sung: vLLM on an NVIDIA
+  GPU, the model server itself (MLX) on an Apple Silicon Mac.
 
-On a CUDA GPU they run in bfloat16/float16; without one, on the CPU in float32 (slow, but they run).
+The worker sends lossless audio: FLAC at 44.1 kHz stereo for the separation, WAV at 16 kHz mono for
+the speech models. Chromaprint fingerprints the recording here (fingerprint.py).
 """
-import logging
-import shutil
-import threading
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import numpy as np
+import requests
 
-from . import audio, ctc, fingerprint
-from .config import LANGUAGE_NAMES
-from .text import CEDILLAS
+from . import audio, fingerprint
+from .backend import redacted
 
-logger = logging.getLogger(__name__)
-
-ASR_MODELS = {'cuda': 'Qwen/Qwen3-ASR-1.7B', 'cpu': 'Qwen/Qwen3-ASR-0.6B'}
-MMS_LANGUAGES = {'ro': 'ron', 'en': 'eng'}
-# The aligner reads this much audio at a time, with CONTEXT seconds on each side.
-WINDOW_SECONDS = 30
-CONTEXT_SECONDS = 1
-FRAME_SECONDS = 0.02
+# Separating a long song on a busy CPU takes minutes; a GPU takes seconds.
+TIMEOUT_SECONDS = 1800
 
 
-def pick_device(setting: str) -> str:
-    if setting != 'auto':
-        return setting
-    try:
-        import torch
-        return 'cuda' if torch.cuda.is_available() else 'cpu'
-    except ImportError:
-        return 'cpu'
+class ModelsUnavailable(Exception):
+    """No answer from a model server (stopped, restarting, loading): not the song's fault."""
 
 
 @dataclass(frozen=True)
@@ -60,158 +44,65 @@ class Alignment:
     score: float
 
 
-class _Lazy:
-    """Loads its model on first use; one caller at a time."""
-
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._model = None
-
-    def _load(self):
-        raise NotImplementedError
-
-    def _get(self):
-        if self._model is None:
-            self._model = self._load()
-        return self._model
-
-
-class VocalSeparator(_Lazy):
-    def __init__(self, model_filename: str, model_dir: str, output_dir: Path, device: str):
-        super().__init__()
-        self.model_filename, self.model_dir, self.output_dir, self.device = model_filename, model_dir, output_dir, device
-
-    def _load(self):
-        from audio_separator.separator import Separator
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        separator = Separator(model_file_dir=self.model_dir, output_dir=str(self.output_dir), output_format='WAV',
-                              output_single_stem='Vocals', use_autocast=self.device == 'cuda')
-        separator.load_model(model_filename=self.model_filename)
-        return separator
-
-    def vocals(self, source: Path, folder: Path) -> Path:
-        """The vocals of `source`, as a WAV file in `folder`."""
-        # The separator reads through libsndfile, which knows no m4a, webm or opus (YouTube's audio).
-        mix = audio.to_wav(source, folder / 'mix.wav', rate=audio.MUSIC_RATE, channels=2)
-        with self._lock:
-            outputs = self._get().separate(str(mix), {'Vocals': f'vocals-{folder.name}'})
-        path = Path(outputs[0])
-        path = path if path.is_absolute() else self.output_dir / path
-        return Path(shutil.move(str(path), str(folder / 'vocals.wav')))
-
-
-class Transcriber(_Lazy):
-    def __init__(self, model_name: str, device: str):
-        super().__init__()
-        self.model_name, self.device = model_name or ASR_MODELS[device], device
-
-    def _load(self):
-        import torch
-        from qwen_asr import Qwen3ASRModel
-        return Qwen3ASRModel.from_pretrained(
-            self.model_name, dtype=torch.bfloat16 if self.device == 'cuda' else torch.float32,
-            device_map='cuda:0' if self.device == 'cuda' else 'cpu',
-            max_inference_batch_size=8, max_new_tokens=2048)
-
-    def transcribe(self, wav: Path, context: str, language: str) -> Transcript:
-        """What is sung, in `language` (ro or en): left to find the language itself, the model took
-        sung Romanian for Chinese."""
-        with self._lock:
-            result = self._get().transcribe(audio=str(wav), context=context, language=LANGUAGE_NAMES[language])[0]
-        return Transcript(result.text.strip(), language)
-
-
-class LineAligner(_Lazy):
-    def __init__(self, model_name: str, device: str):
-        super().__init__()
-        self.model_name, self.device = model_name, device
-        self._language = None
-
-    def _load(self):
-        from transformers import AutoProcessor, Wav2Vec2ForCTC
-        processor = AutoProcessor.from_pretrained(self.model_name)
-        model = Wav2Vec2ForCTC.from_pretrained(self.model_name).to(self.device).eval()
-        if self.device == 'cuda':
-            model = model.half()
-        return processor, model
-
-    def _use(self, language: str):
-        processor, model = self._get()
-        code = MMS_LANGUAGES[language]
-        if self._language != code:
-            processor.tokenizer.set_target_lang(code)
-            model.load_adapter(code)
-            self._language = code
-        return processor, model
-
-    def _log_probs(self, model, samples: np.ndarray) -> np.ndarray:
-        import torch
-        rate, window, context = audio.SPEECH_RATE, WINDOW_SECONDS * audio.SPEECH_RATE, CONTEXT_SECONDS * audio.SPEECH_RATE
-        frame = round(FRAME_SECONDS * rate)
-        parts = []
-        for start in range(0, len(samples), window):
-            lo, hi = max(0, start - context), min(len(samples), start + window + context)
-            chunk = samples[lo:hi]
-            chunk = (chunk - chunk.mean()) / (chunk.std() + 1e-7)
-            inputs = torch.from_numpy(chunk).unsqueeze(0).to(self.device, dtype=next(model.parameters()).dtype)
-            with torch.inference_mode():
-                logits = model(inputs).logits[0].float()
-            log_probs = torch.log_softmax(logits, dim=-1).cpu().numpy()
-            first = (start - lo) // frame
-            parts.append(log_probs[first:first + (min(start + window, len(samples)) - start) // frame])
-        return np.concatenate(parts)
-
-    def align(self, lines: list[str], wav: Path, language: str) -> Optional[Alignment]:
-        """When each of `lines` is sung in `wav`; None when they cannot be aligned."""
-        samples = audio.samples(wav)
-        with self._lock:
-            processor, model = self._use(language)
-            log_probs = self._log_probs(model, samples)
-        vocabulary = processor.tokenizer.get_vocab()
-        delimiter = vocabulary.get(processor.tokenizer.word_delimiter_token or '|')
-        tokens, line_spans = [], []
-        for line in lines:
-            first = len(tokens)
-            for word in line.lower().translate(CEDILLAS).split():
-                letters = [vocabulary[c] for c in word if c in vocabulary]
-                if letters:
-                    if tokens and delimiter is not None:
-                        tokens.append(delimiter)
-                    tokens += letters
-            line_spans.append((first, len(tokens) - 1) if len(tokens) > first else None)
-        path = ctc.align(log_probs, tokens, processor.tokenizer.pad_token_id)
-        if path is None:
-            return None
-        timed = []
-        for line, span in zip(lines, line_spans):
-            if span is None:
-                continue
-            start = path.token_frames[span[0] + (1 if tokens[span[0]] == delimiter else 0)][0]
-            end = path.token_frames[span[1]][1]
-            timed.append(TimedLine(start * FRAME_SECONDS, (end + 1) * FRAME_SECONDS, line))
-        return Alignment(timed, round(path.score, 3))
-
-
-class AudioModels:
+class RemoteModels:
     """What the pipeline asks of the models (pipeline.Pipeline's `models`)."""
 
-    def __init__(self, settings, device: str):
-        self.separator = VocalSeparator(settings.separator_model, settings.model_dir,
-                                        Path(settings.work_dir) / 'separated', device)
-        self.transcriber = Transcriber(settings.asr_model, device)
-        self.aligner = LineAligner(settings.align_model, device)
+    def __init__(self, models_url: str, asr_url: str, asr_model: str):
+        self.models_url, self.asr_url, self.asr_model = models_url.rstrip('/'), asr_url.rstrip('/'), asr_model
 
     def vocals(self, source: Path, folder: Path) -> Path:
-        return self.separator.vocals(source, folder)
+        mix = audio.convert(source, folder / 'mix.flac', rate=audio.MUSIC_RATE, channels=2)
+        vocals = folder / 'vocals.flac'
+        vocals.write_bytes(self._post(f'{self.models_url}/vocals', mix).content)
+        return vocals
 
     def transcribe(self, wav: Path, context: str, language: str) -> Transcript:
-        if wav.suffix.lower() != '.wav':
-            wav = audio.to_wav(wav, wav.with_name('speech.wav'))
-        return self.transcriber.transcribe(wav, context, language)
+        fields = {'model': self.asr_model, 'language': language, 'prompt': context, 'response_format': 'json',
+                  'temperature': '0'}
+        answer = self._post(f'{self.asr_url}/audio/transcriptions', self._speech(wav), fields).json()
+        return Transcript(answer['text'].strip(), language)
 
     def align(self, lines: list[str], wav: Path, language: str) -> Optional[Alignment]:
-        return self.aligner.align(lines, wav, language)
+        fields = {'lines': json.dumps(lines, ensure_ascii=False), 'language': language}
+        answer = self._post(f'{self.models_url}/align', self._speech(wav), fields).json()
+        if answer['lines'] is None:
+            return None
+        return Alignment([TimedLine(span['start'], span['end'], line)
+                          for line, span in zip(lines, answer['lines']) if span], answer['score'])
 
     @staticmethod
     def fingerprint(path: Path) -> dict:
         return fingerprint.of_file(path)
+
+    @staticmethod
+    def _speech(source: Path) -> Path:
+        """16 kHz mono, as the speech models hear: made once per recording."""
+        speech = source.with_name(f'{source.stem}-16k.wav')
+        return speech if speech.exists() else audio.convert(source, speech)
+
+    @staticmethod
+    def _post(url: str, path: Path, fields: Optional[dict] = None) -> requests.Response:
+        try:
+            with path.open('rb') as file:
+                response = requests.post(url, files={'file': (path.name, file)}, data=fields or {},
+                                         timeout=TIMEOUT_SECONDS)
+        except requests.ConnectionError as error:
+            raise ModelsUnavailable(redacted(f'{url}: {error}')) from None
+        if response.status_code in (502, 503, 504):
+            raise ModelsUnavailable(f'{url}: HTTP {response.status_code}')
+        if not response.ok:
+            raise RuntimeError(f'{url}: HTTP {response.status_code}: {response.text[:500]}')
+        return response
+
+
+def check(models_url: str, asr_url: str) -> list[str]:
+    """What each server says it holds; raises ModelsUnavailable when one does not answer."""
+    answers = []
+    for url in (f'{models_url.rstrip("/")}/health', f'{asr_url.rstrip("/")}/models'):
+        try:
+            response = requests.get(url, timeout=10)
+            response.raise_for_status()
+        except requests.RequestException as error:
+            raise ModelsUnavailable(redacted(f'{url}: {error}')) from None
+        answers.append(f'{url}: {response.text[:300]}')
+    return answers

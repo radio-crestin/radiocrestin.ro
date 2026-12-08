@@ -1,0 +1,7 @@
+# The model server on an NVIDIA GPU (Dockerfile.models), whose PyTorch and CUDA come with vLLM.
+-r requirements-models.txt
+# [cpu]: onnxruntime, which audio-separator imports; the RoFormer model runs on PyTorch (CUDA), so the
+# 300 MB onnxruntime-gpu of [gpu] is not needed.
+audio-separator[cpu]>=0.49
+# audio-separator imports audioread without declaring it; librosa 1.0 stopped bringing it.
+audioread>=3.0

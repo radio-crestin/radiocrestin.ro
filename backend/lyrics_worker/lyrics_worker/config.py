@@ -10,9 +10,9 @@ BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
 # Only these come from backend/.env, which also holds the backend's own secrets (database, storage),
 # and only these reach the container (docker-compose.yaml): the worker runs YouTube's code (yt-dlp).
 WORKER_SETTINGS = frozenset('''
-    BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR MODEL_DIR DEVICE
+    BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR MODELS_URL ASR_URL
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY GPU_JOBS CPU_JOBS
-    LYRICS_LANGUAGES ASR_MODEL ALIGN_MODEL SEPARATOR_MODEL SEPARATE_VOCALS
+    LYRICS_LANGUAGES ASR_MODEL SEPARATE_VOCALS
     LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD MIN_ALIGNMENT_SCORE
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
@@ -62,15 +62,16 @@ class Settings:
     search_concurrency: int = 4
     download_concurrency: int = 2
     llm_concurrency: int = 4
+    # Model calls at once (the model servers queue the rest).
     gpu_jobs: int = 1
     cpu_jobs: int = 2
     idle_seconds: float = 60.0
-    # cuda, cpu or auto (cuda when there is one).
-    device: str = 'auto'
+    # The model server (vocals, line timing) and the OpenAI-compatible transcription API (vLLM, or
+    # the model server on a Mac): docker-compose.yaml's nvidia services by default.
+    models_url: str = 'http://models:8790'
+    asr_url: str = 'http://asr:8000/v1'
+    asr_model: str = 'Qwen/Qwen3-ASR-1.7B'
     languages: tuple[str, ...] = ('ro',)
-    asr_model: str = ''
-    align_model: str = 'facebook/mms-1b-all'
-    separator_model: str = 'model_bs_roformer_ep_317_sdr_12.9755.ckpt'
     separate_vocals: bool = True
     llm_provider: str = 'anthropic'
     llm_model: str = ''
@@ -94,7 +95,6 @@ class Settings:
     blocked_pause_seconds: float = 15 * 60
     blocked_pause_max_seconds: float = 4 * 3600
     work_dir: str = '/tmp/lyrics-worker'
-    model_dir: str = '/models'
 
     @property
     def language_names(self) -> set[str]:
@@ -117,9 +117,6 @@ class Settings:
         provider = os.environ.get('LLM_PROVIDER', 'anthropic').strip().lower()
         if provider not in DEFAULT_LLM_MODELS:
             raise ValueError('LLM_PROVIDER must be anthropic or gemini')
-        device = os.environ.get('DEVICE', 'auto').strip().lower()
-        if device not in ('auto', 'cuda', 'cpu'):
-            raise ValueError('DEVICE must be auto, cuda or cpu')
         return cls(
             backend_url=backend_url,
             worker_key=worker_key,
@@ -131,11 +128,10 @@ class Settings:
             gpu_jobs=_int('GPU_JOBS', 1),
             cpu_jobs=_int('CPU_JOBS', 2),
             idle_seconds=_float('IDLE_SECONDS', 60.0),
-            device=device,
+            models_url=os.environ.get('MODELS_URL') or cls.models_url,
+            asr_url=os.environ.get('ASR_URL') or cls.asr_url,
+            asr_model=os.environ.get('ASR_MODEL') or cls.asr_model,
             languages=languages,
-            asr_model=os.environ.get('ASR_MODEL', ''),
-            align_model=os.environ.get('ALIGN_MODEL', 'facebook/mms-1b-all'),
-            separator_model=os.environ.get('SEPARATOR_MODEL', 'model_bs_roformer_ep_317_sdr_12.9755.ckpt'),
             separate_vocals=_bool('SEPARATE_VOCALS', True),
             llm_provider=provider,
             llm_model=os.environ.get('LLM_MODEL', ''),
@@ -153,5 +149,4 @@ class Settings:
             blocked_pause_seconds=_float('BLOCKED_PAUSE_SECONDS', 15 * 60),
             blocked_pause_max_seconds=_float('BLOCKED_PAUSE_MAX_SECONDS', 4 * 3600),
             work_dir=os.environ.get('WORK_DIR', '/tmp/lyrics-worker'),
-            model_dir=os.environ.get('MODEL_DIR', '/models'),
         )

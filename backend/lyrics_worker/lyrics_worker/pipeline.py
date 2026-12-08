@@ -31,6 +31,7 @@ from .backend import redacted
 from .config import LANGUAGE_NAMES, Settings
 from .llm import NOT_A_SONG_CONFIDENCE
 from .lrclib import plain_from_synced
+from .models import ModelsUnavailable
 from .youtube import YouTubeBlocked
 
 logger = logging.getLogger(__name__)
@@ -72,15 +73,16 @@ class Recording:
 class Pipeline:
     def __init__(self, settings: Settings, backend, youtube, questions, lrclib, models):
         """`models`: vocals(path, folder), transcribe(wav, context, language), align(lines, wav, language),
-        fingerprint(path) - models.py and fingerprint.py, or fakes in tests."""
+        fingerprint(path) - models.RemoteModels, or fakes in tests."""
         self.settings, self.backend, self.youtube, self.questions = settings, backend, youtube, questions
         self.lrclib, self.models = lrclib, models
         self._stages = {name: threading.BoundedSemaphore(size) for name, size in (
             ('search', settings.search_concurrency), ('download', settings.download_concurrency),
             ('llm', settings.llm_concurrency), ('gpu', settings.gpu_jobs), ('cpu', settings.cpu_jobs))}
-        # Called when YouTube refuses us, and asked before each song whether the worker is paused
-        # for it (main.py).
+        # Called when YouTube refuses us or a model server does not answer, and asked before each
+        # song whether the worker is paused for YouTube (main.py).
         self.on_blocked = lambda: None
+        self.on_models_down = lambda: None
         self.paused = lambda: False
 
     @contextmanager
@@ -105,6 +107,9 @@ class Pipeline:
             # Not the song's fault: back to the queue without using one of its attempts.
             result = {'status': 'retry', 'error': redacted(f'YouTube refused us: {error}')[:4000]}
             self.on_blocked()
+        except ModelsUnavailable as error:
+            result = {'status': 'retry', 'error': redacted(f'A model server did not answer: {error}')[:4000]}
+            self.on_models_down()
         except Exception as error:  # noqa: BLE001 - every failure is reported, the backend retries
             details = redacted(f'{error}\n{traceback.format_exc(limit=5)}')
             logger.error('Song %s failed: %s', task['song_id'], details)

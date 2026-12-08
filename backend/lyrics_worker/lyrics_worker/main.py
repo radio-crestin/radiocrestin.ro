@@ -1,12 +1,13 @@
 """Runs the worker.
 
     python -m lyrics_worker          claim songs and process up to SONGS_IN_FLIGHT at once
-    python -m lyrics_worker check    one YouTube search and one download from this machine
+    python -m lyrics_worker check    the model servers, one YouTube search and one download
 
 When YouTube refuses the worker, every song in the works goes back to the queue untouched and no
 song is claimed for BLOCKED_PAUSE_SECONDS, doubling at each refusal up to BLOCKED_PAUSE_MAX_SECONDS;
-a song processed normally resets the pause. SIGTERM stops claiming and lets the songs in the works
-finish (or their leases end in 30 minutes).
+a song processed normally resets the pause. When a model server does not answer, the song goes back
+to the queue untouched too, and no song is claimed for MODELS_PAUSE_SECONDS. SIGTERM stops claiming
+and lets the songs in the works finish (or their leases end in 30 minutes).
 """
 import argparse
 import logging
@@ -22,6 +23,8 @@ from .backend import Backend, BackendError
 from .config import Settings, load_env_file
 from .llm import Questions, language_model
 from .lrclib import Lrclib
+from .models import ModelsUnavailable, RemoteModels
+from .models import check as check_models
 from .pipeline import Pipeline
 from .youtube import YouTube, YouTubeBlocked
 
@@ -29,6 +32,8 @@ logger = logging.getLogger('lyrics_worker')
 
 # A query any working connection finds on YouTube Music.
 CHECK_SONG = ('Cât de mare ești', 'Corul Elim')
+# A model server that does not answer is starting or restarting: claim again after this long.
+MODELS_PAUSE_SECONDS = 60.0
 
 
 class Runner:
@@ -38,8 +43,10 @@ class Runner:
         self._lock = threading.Lock()
         self._in_flight = 0
         self._paused_until = 0.0
+        self._models_back_at = 0.0
         self._pause = settings.blocked_pause_seconds
         pipeline.on_blocked = self.blocked
+        pipeline.on_models_down = self.models_down
         pipeline.paused = self.paused
 
     def paused(self) -> bool:
@@ -52,6 +59,12 @@ class Runner:
             self._paused_until = time.monotonic() + self._pause
             logger.warning('YouTube refused us: no YouTube for %.0f minutes', self._pause / 60)
             self._pause = min(self._pause * 2, self.settings.blocked_pause_max_seconds)
+
+    def models_down(self) -> None:
+        with self._lock:
+            if time.monotonic() >= self._models_back_at:
+                logger.warning('A model server does not answer: no new songs for %.0f s', MODELS_PAUSE_SECONDS)
+            self._models_back_at = time.monotonic() + MODELS_PAUSE_SECONDS
 
     def _process(self, task: dict) -> None:
         try:
@@ -70,8 +83,9 @@ class Runner:
                     self.settings.songs_in_flight, self.settings.backend_url)
         with ThreadPoolExecutor(self.settings.songs_in_flight, thread_name_prefix='song') as pool:
             while not self.stopping.is_set():
-                if self.paused():
-                    self.stopping.wait(min(30.0, self._paused_until - time.monotonic()))
+                back_at = max(self._paused_until, self._models_back_at)
+                if time.monotonic() < back_at:
+                    self.stopping.wait(min(30.0, back_at - time.monotonic()))
                     continue
                 with self._lock:
                     free = self.settings.songs_in_flight - self._in_flight
@@ -95,19 +109,25 @@ class Runner:
 
 
 def build(settings: Settings) -> tuple[Backend, Pipeline]:
-    from .models import AudioModels, pick_device
-    device = pick_device(settings.device)
-    logger.info('Models on %s', device)
+    logger.info('Models at %s, transcription at %s', settings.models_url, settings.asr_url)
     backend = Backend(settings.backend_url, settings.worker_key, settings.worker_name)
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url,
                       settings.youtube_pause_seconds)
     questions = Questions(language_model(settings.llm_provider, settings.llm_model_name))
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
-    return backend, Pipeline(settings, backend, youtube, questions, lrclib, AudioModels(settings, device))
+    models = RemoteModels(settings.models_url, settings.asr_url, settings.asr_model)
+    return backend, Pipeline(settings, backend, youtube, questions, lrclib, models)
 
 
 def check(settings: Settings) -> int:
-    """0 when YouTube answers this machine, 2 when it refuses it, 1 on another error."""
+    """0 when the model servers and YouTube answer this machine, 2 when YouTube refuses it, 1 on
+    another error."""
+    try:
+        for answer in check_models(settings.models_url, settings.asr_url):
+            print(f'Models: {answer}')
+    except ModelsUnavailable as error:
+        print(f'A model server does not answer: {error}', file=sys.stderr)
+        return 1
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url)
     title, artist = CHECK_SONG
     try:
