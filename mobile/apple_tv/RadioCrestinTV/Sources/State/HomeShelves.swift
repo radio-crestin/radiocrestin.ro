@@ -89,9 +89,6 @@ enum HomeShelves {
     /// they stay in the other rows, so none is lost.
     static let exclusiveGroupSlugs: Set<String> = ["popular"]
 
-    /// How many of a station's categories the hero names.
-    static let categoriesNamed = 2
-
     /// The rows, top to bottom: the favorites, "Pentru tine", the
     /// categories (`firstGroupSlugs` first), then the stations without a
     /// category.
@@ -184,19 +181,6 @@ enum HomeShelves {
                 )
             }
         }
-    }
-
-    /// The titles of the first category rows that hold the station, for
-    /// the hero's line under the song ("General · Muzica").
-    static func categoryNames(
-        of stationId: Int,
-        in shelves: [StationShelf]
-    ) -> [String] {
-        let holding = shelves.filter { shelf in
-            guard case .group = shelf.id else { return false }
-            return shelf.stations.contains { $0.id == stationId }
-        }
-        return holding.prefix(categoriesNamed).map(\.title)
     }
 
     /// The categories as rows, as the phone's filter sheet offers them

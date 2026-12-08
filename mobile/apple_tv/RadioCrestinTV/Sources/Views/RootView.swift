@@ -626,8 +626,13 @@ private struct HomeAmbient: View {
         .task(id: VerseWait(since: activity.lastActivity,
                             stoppedAt: player.stoppedPlayingAt,
                             isPlaying: player.wantsToPlay)) {
-            showsVerse = false
-            guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
+            // A press wakes the whole idle screen: the verse stays while it
+            // goes, so the station's page comes straight from the verse, not
+            // through the playing screen (the user: "from Bible verse, don't
+            // go through screen saver … go directly to station page"). Only
+            // a station that starts playing takes the verse's place.
+            if player.wantsToPlay { showsVerse = false }
+            guard ambient.verseDelay > 0, !player.wantsToPlay, !showsVerse else { return }
             let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
             let left = restingSince
                 .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow

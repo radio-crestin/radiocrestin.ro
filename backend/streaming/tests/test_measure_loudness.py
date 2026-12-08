@@ -52,5 +52,16 @@ class MeasureLoudnessTests(unittest.TestCase):
         self.assertEqual(ml.suggested_gain(0, 0, -16), -ml.MAX_GAIN_DB)
 
 
+    def test_a_station_without_our_hls_is_measured_on_its_first_direct_stream(self):
+        hls = {"hls_stream_url": "https://hls/x.m3u8", "station_streams": [
+            {"type": "direct_stream", "order": 0, "stream_url": "https://direct/x"}]}
+        self.assertEqual(ml.measured_stream(hls), ("https://hls/x.m3u8", "hls"))
+        direct = {"hls_stream_url": None, "station_streams": [
+            {"type": "HLS", "order": 0, "stream_url": "https://other/x.m3u8"},
+            {"type": "direct_stream", "order": 2, "stream_url": "https://direct/second"},
+            {"type": "direct_stream", "order": 1, "stream_url": "https://direct/first"}]}
+        self.assertEqual(ml.measured_stream(direct), ("https://direct/first", "direct"))
+        self.assertIsNone(ml.measured_stream({"hls_stream_url": None, "station_streams": []}))
+
 if __name__ == "__main__":
     unittest.main()

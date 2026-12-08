@@ -92,7 +92,6 @@ struct HomeChrome: View {
                     .padding(.top, HomeLayout.heroControlsTop)
             }
             corner(hero: hero?.station)
-            allStations(isFocusable: takesFocus)
         }
         .fullScreenCover(isPresented: $isSharing) {
             if let station = hero?.station {
@@ -104,6 +103,8 @@ struct HomeChrome: View {
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
+        // The brand in its place, as on the list.
+        .brandInCorner()
         .accessibilityHidden(!isActive)
         .onChange(of: focused) { _, control in
             focusMoved(to: control)
@@ -173,6 +174,7 @@ struct HomeChrome: View {
         // posturile" (`focusMoved`); Right from there, these.
         let reachable = takesFocus
         return HStack(alignment: .top, spacing: CircleControl.gap) {
+            allStations(isFocusable: reachable)
             if let station {
                 let isPlaylist = station.kind == .playlist
                 cornerButton(.list, isPlaylist ? "list.bullet" : "music.note.list",
@@ -206,30 +208,22 @@ struct HomeChrome: View {
         .focusSection()
     }
 
-    /// The brand in its place, as on the list, and "Toate posturile" right
-    /// of it, which goes back to the list as the remote's Back does (the
-    /// user: "display our logo all the time and the toate posturile is on
-    /// the right of it, and without the back button"). Up from the page's
-    /// topmost control lands on it.
+    /// "Toate posturile", first of the corner's buttons, its name alone
+    /// (the user: "toate posturile shouldn't have any icon and move it to
+    /// the right group of icons"): back to the list, as the remote's Back.
+    /// Up from the page's topmost control lands on it (`focusMoved`).
     private func allStations(isFocusable: Bool) -> some View {
-        HStack(spacing: 28) {
-            // Its room: the brand itself is drawn by `brandInCorner`.
-            BrandMark().hidden()
-            Button(action: onBack) {
-                Label("Toate posturile", systemImage: "square.grid.2x2")
-                    .font(.system(size: 24, weight: .semibold))
-                    .padding(.horizontal, 4)
-            }
-            .circleButtonStyle()
-            .buttonBorderShape(.capsule)
-            .disabled(!isFocusable)
-            .focused($focused, equals: .back)
-            .onMoveCommand(perform: downToPlay)
+        Button(action: onBack) {
+            Text("Toate posturile")
+                .font(.system(size: 22, weight: .semibold))
+                .padding(.horizontal, 6)
         }
-        .padding(.leading, HomeLayout.margin)
-        .padding(.top, HomeLayout.topBarTop + 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .brandInCorner()
+        .circleButtonStyle()
+        .buttonBorderShape(.capsule)
+        .frame(height: HomeLayout.cornerButtonSide)
+        .disabled(!isFocusable)
+        .focused($focused, equals: .back)
+        .onMoveCommand(perform: downToPlay)
     }
 
     /// Down from the sleep timer, a menu, which tvOS moves out of by
