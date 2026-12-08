@@ -1,23 +1,55 @@
-"""The TV apps' background pictures: the public list, its cache and the seed."""
+"""The TV apps' background pictures: the public list (every picture, or the season's 50 at a time), its caches,
+the seed and the admin."""
+import json
+from collections import Counter
+from datetime import datetime, timezone as dt_timezone
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.db import connection
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
+from ..management.commands.seed_background_images import DATA
 from ..models import BackgroundImage
-from ..services.background_images import sized_url
+from ..services import background_images
+from ..services.background_images import batch_shares, hour_seed, season_of, sized_url
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+NO_TOOLBAR = {"SHOW_TOOLBAR_CALLBACK": lambda request: False}
+API = '/api/v1/background-images/'
+SEED_ENTRIES = json.loads(DATA.read_text())
 
 
-@override_settings(CACHES=LOCMEM_CACHE,
-                   DEBUG_TOOLBAR_CONFIG={"SHOW_TOOLBAR_CALLBACK": lambda request: False})
+def utc(*args):
+    return datetime(*args, tzinfo=dt_timezone.utc)
+
+
+def add_pictures(count, season='any', time_of_day='day'):
+    BackgroundImage.objects.bulk_create([
+        BackgroundImage(image_url=f'https://images.unsplash.com/photo-{season}-{time_of_day}-{n}',
+                        season=season, time_of_day=time_of_day)
+        for n in range(count)
+    ])
+
+
+def ids(answer):
+    return {image['id'] for image in answer['images']}
+
+
+@override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
 class BackgroundImagesApiTests(TestCase):
+    """Without parameters: the list the apps already in the stores read."""
+
     def setUp(self):
         # The site-wide page cache keys on the URL: one test's answer must not reach the next.
         cache.clear()
 
     def get(self):
-        response = self.client.get('/api/v1/background-images/')
+        response = self.client.get(API)
         self.assertEqual(response.status_code, 200)
         return response
 
@@ -36,26 +68,23 @@ class BackgroundImagesApiTests(TestCase):
         self.assertEqual(images[0]['source_url'], 'https://unsplash.com/photos/a')
         self.assertEqual(images[0]['time_of_day'], 'any')
 
+    def test_every_season_comes_in_one_list_as_before(self):
+        add_pictures(60, season='winter')
+        add_pictures(3, season='summer', time_of_day='night')
+        add_pictures(2)
+
+        body = self.get().json()
+
+        self.assertEqual(list(body), ['images'])
+        self.assertEqual(len(body['images']), 65)
+        self.assertEqual(Counter(image['season'] for image in body['images']),
+                         {'winter': 60, 'summer': 3, 'any': 2})
+
     def test_is_cached_for_a_day_by_everyone(self):
         response = self.get()
         self.assertIn('public', response['Cache-Control'])
         self.assertIn('max-age=86400', response['Cache-Control'])
         self.assertEqual(response['Access-Control-Allow-Origin'], '*')
-
-    def test_seed_loads_seventy_pictures_and_keeps_a_disabled_one_disabled(self):
-        call_command('seed_background_images', stdout=open('/dev/null', 'w'))
-        self.assertEqual(BackgroundImage.objects.count(), 70)
-        self.assertTrue(BackgroundImage.objects.filter(time_of_day='night').exists())
-        self.assertTrue(BackgroundImage.objects.filter(time_of_day='day').exists())
-        first = BackgroundImage.objects.order_by('id').first()
-        first.enabled = False
-        first.save()
-
-        call_command('seed_background_images', stdout=open('/dev/null', 'w'))
-
-        self.assertEqual(BackgroundImage.objects.count(), 70)
-        first.refresh_from_db()
-        self.assertFalse(first.enabled)
 
     def test_unsplash_pictures_are_sized_others_left_alone(self):
         self.assertEqual(
@@ -63,3 +92,221 @@ class BackgroundImagesApiTests(TestCase):
             'https://images.unsplash.com/photo-1?w=240&q=80&fm=jpg&fit=crop',
         )
         self.assertEqual(sized_url('https://cdn.example.com/a.jpg', 240), 'https://cdn.example.com/a.jpg')
+
+
+class SeasonTests(SimpleTestCase):
+    def test_the_season_follows_the_date_in_romania(self):
+        cases = [
+            (utc(2026, 11, 30, 21, 59), 'autumn'),  # 23:59 in Bucharest
+            (utc(2026, 11, 30, 22, 0), 'winter'),  # midnight, 1 December
+            (utc(2027, 1, 15, 12), 'winter'),
+            (utc(2027, 2, 28, 21, 59), 'winter'),
+            (utc(2027, 2, 28, 22, 0), 'spring'),
+            (utc(2027, 5, 31, 20, 59), 'spring'),  # 23:59, summer time
+            (utc(2027, 5, 31, 21, 0), 'summer'),
+            (utc(2027, 8, 31, 21, 0), 'autumn'),
+            (utc(2027, 10, 15, 12), 'autumn'),
+        ]
+        for moment, season in cases:
+            with self.subTest(moment=moment):
+                self.assertEqual(season_of(moment), season)
+
+    def test_the_order_changes_with_the_hour_in_romania(self):
+        self.assertEqual(hour_seed(utc(2026, 12, 8, 10, 59)), '2026120812')
+        self.assertEqual(hour_seed(utc(2026, 12, 8, 11, 0)), '2026120813')
+
+    def test_a_batch_takes_night_pictures_in_proportion_and_at_least_15(self):
+        self.assertEqual(batch_shares(60, 50), (27, 23))
+        self.assertEqual(batch_shares(18, 70), (15, 35))  # 10 in proportion
+        self.assertEqual(batch_shares(10, 20), (10, 20))  # a small pool comes whole
+        # Two batches' worth: never more than half of a kind, so no picture comes in two batches in a row.
+        self.assertEqual(batch_shares(20, 180), (10, 40))
+
+
+@override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
+class SeasonBatchTests(TestCase):
+    """With ?season= and ?batch=: the season's pictures, 50 at a time, a new order every hour."""
+
+    def setUp(self):
+        cache.clear()
+
+    def batch(self, number, seed='7', season='winter', **params):
+        response = self.client.get(API, {'season': season, 'batch': number, 'seed': seed, **params})
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def walk(self, seed='7'):
+        first = self.batch(0, seed)
+        return [first] + [self.batch(number, seed) for number in range(1, first['batches'])]
+
+    def add_winter_pool(self):
+        """110 pictures for winter (60 night, 50 day), and summer ones it must never show."""
+        add_pictures(60, season='winter', time_of_day='night')
+        add_pictures(30, season='winter')
+        add_pictures(20, time_of_day='any')
+        add_pictures(25, season='summer')
+        add_pictures(25, season='summer', time_of_day='night')
+
+    def test_a_batch_brings_50_pictures_of_the_season_by_day_and_by_night(self):
+        self.add_winter_pool()
+
+        for answer in self.walk()[:-1]:
+            self.assertEqual(len(answer['images']), 50)
+            self.assertEqual({image['season'] for image in answer['images']}, {'winter', 'any'})
+            nights = sum(image['time_of_day'] == 'night' for image in answer['images'])
+            self.assertGreaterEqual(nights, 15)
+            self.assertEqual(answer['total'], 110)
+            self.assertEqual(answer['season'], 'winter')
+
+    def test_consecutive_batches_never_share_a_picture_and_walk_the_whole_pool(self):
+        self.add_winter_pool()
+
+        walk = self.walk()
+
+        self.assertEqual([answer['batch'] for answer in walk], [0, 1, 2])
+        self.assertEqual([answer['next_batch'] for answer in walk], [1, 2, 0])
+        for before, after in zip(walk, walk[1:]):
+            self.assertFalse(ids(before) & ids(after))
+        winter = set(BackgroundImage.objects.filter(season__in=['winter', 'any']).values_list('id', flat=True))
+        self.assertEqual(set().union(*map(ids, walk)), winter)
+
+    def test_after_the_last_batch_the_walk_starts_over(self):
+        self.add_winter_pool()
+
+        again = self.batch(3)
+
+        self.assertEqual(again['batch'], 0)
+        self.assertEqual(again['images'], self.batch(0)['images'])
+
+    def test_the_seed_keeps_one_order_and_another_seed_gives_another(self):
+        self.add_winter_pool()
+
+        self.assertEqual(self.batch(1, seed='7')['images'], self.batch(1, seed='7', other='x')['images'])
+        self.assertNotEqual(self.batch(1, seed='7')['images'], self.batch(1, seed='8')['images'])
+
+    def test_without_a_seed_the_hour_orders_them_and_is_sent_back(self):
+        add_pictures(3, season='winter')
+        with patch.object(background_images.timezone, 'now', return_value=utc(2026, 12, 8, 10, 15)):
+            answer = self.client.get(API, {'season': 'current', 'batch': '0'}).json()
+
+        self.assertEqual(answer['seed'], '2026120812')
+        self.assertEqual(answer['season'], 'winter')
+
+    def test_current_is_the_season_of_today(self):
+        add_pictures(2, season='winter')
+        add_pictures(3, season='summer')
+        add_pictures(1)
+        with patch.object(background_images.timezone, 'now', return_value=utc(2027, 7, 1, 12)):
+            answer = self.batch(0, season='current')
+
+        self.assertEqual(answer['season'], 'summer')
+        self.assertEqual(Counter(image['season'] for image in answer['images']), {'summer': 3, 'any': 1})
+
+    def test_a_small_pool_comes_whole_in_one_batch(self):
+        add_pictures(8, season='winter', time_of_day='night')
+        add_pictures(4, season='winter')
+
+        answer = self.batch(0)
+
+        self.assertEqual(len(answer['images']), 12)
+        self.assertEqual((answer['batches'], answer['next_batch']), (1, 0))
+
+    def test_unknown_values_fall_back_to_today_the_first_batch_and_the_hour(self):
+        add_pictures(2, season='autumn')
+        with patch.object(background_images.timezone, 'now', return_value=utc(2026, 10, 1, 9)):
+            answer = self.batch('x', seed='not-a-seed', season='monsoon')
+
+        self.assertEqual((answer['season'], answer['batch'], answer['seed']), ('autumn', 0, '2026100112'))
+
+    def test_is_cached_an_hour_by_everyone(self):
+        response = self.client.get(API, {'season': 'winter', 'batch': 0})
+
+        self.assertIn('public', response['Cache-Control'])
+        self.assertIn('max-age=3600', response['Cache-Control'])
+        self.assertEqual(response['Access-Control-Allow-Origin'], '*')
+
+    def test_the_pool_is_kept_an_hour_on_the_server(self):
+        add_pictures(5, season='winter')
+        self.assertEqual(self.batch(0)['total'], 5)
+        add_pictures(1, season='winter', time_of_day='night')
+
+        with CaptureQueriesContext(connection) as queries:
+            total = self.batch(0, seed='8')['total']
+
+        self.assertEqual(total, 5)
+        self.assertFalse([q for q in queries.captured_queries if 'background_images' in q['sql']])
+        cache.clear()
+        self.assertEqual(self.batch(0, seed='9')['total'], 6)
+
+
+@override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
+class SeedTests(TestCase):
+    def seed(self):
+        call_command('seed_background_images', stdout=open('/dev/null', 'w'))
+
+    def test_the_seed_brings_40_pictures_for_each_season_by_day_and_by_night(self):
+        counts = Counter((entry['season'], entry['time_of_day']) for entry in SEED_ENTRIES)
+        for season in ('winter', 'spring', 'summer', 'autumn'):
+            for time_of_day in ('day', 'night'):
+                self.assertGreaterEqual(counts[season, time_of_day], 40, (season, time_of_day))
+
+    def test_the_seed_has_only_free_unsplash_pictures_with_their_credit(self):
+        urls = [entry['image_url'] for entry in SEED_ENTRIES]
+        self.assertEqual(len(urls), len(set(urls)))
+        for entry in SEED_ENTRIES:
+            with self.subTest(entry['image_url']):
+                self.assertRegex(entry['image_url'], r'^https://images\.unsplash\.com/photo-[0-9a-f]+-[0-9a-f]+$')
+                self.assertTrue(entry['source_url'].startswith('https://unsplash.com/photos/'))
+                self.assertTrue(entry['photographer'] and entry['description'] and entry['categories'])
+
+    def test_seed_loads_every_picture_and_keeps_a_disabled_one_disabled(self):
+        self.seed()
+        self.assertEqual(BackgroundImage.objects.count(), len(SEED_ENTRIES))
+        self.assertTrue(BackgroundImage.objects.filter(time_of_day='night', season='winter').exists())
+        first = BackgroundImage.objects.order_by('id').first()
+        first.enabled = False
+        first.save()
+
+        self.seed()
+
+        self.assertEqual(BackgroundImage.objects.count(), len(SEED_ENTRIES))
+        first.refresh_from_db()
+        self.assertFalse(first.enabled)
+
+    def test_the_seed_keeps_an_editors_season_and_gives_one_to_a_picture_from_before_seasons(self):
+        self.seed()
+        winter = list(BackgroundImage.objects.filter(season='winter').order_by('id')[:2])
+        BackgroundImage.objects.filter(id=winter[0].id).update(season='summer', time_of_day='day')
+        BackgroundImage.objects.filter(id=winter[1].id).update(season='any')
+
+        self.seed()
+
+        winter[0].refresh_from_db()
+        winter[1].refresh_from_db()
+        self.assertEqual((winter[0].season, winter[0].time_of_day), ('summer', 'day'))
+        self.assertEqual(winter[1].season, 'winter')
+
+
+@override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
+class SeasonAdminTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
+
+    def test_editors_filter_the_pictures_by_season_and_change_it(self):
+        snow = BackgroundImage.objects.create(image_url='https://images.unsplash.com/photo-s',
+                                              description='Snowy-pines-xyz', season='winter')
+        BackgroundImage.objects.create(image_url='https://images.unsplash.com/photo-f',
+                                       description='Sunflower-plain-xyz', season='summer')
+
+        winter = self.client.get(reverse('admin:radio_crestin_backgroundimage_changelist'),
+                                 {'season__exact': 'winter'})
+        response = self.client.post(reverse('admin:radio_crestin_backgroundimage_change', args=[snow.id]), {
+            'image_url': snow.image_url, 'time_of_day': 'day', 'season': 'spring', 'enabled': 'on',
+            'description': 'Snowy-pines-xyz', 'photographer': '', 'source_url': '',
+        })
+
+        self.assertContains(winter, 'Snowy-pines-xyz')
+        self.assertNotContains(winter, 'Sunflower-plain-xyz')
+        self.assertEqual(response.status_code, 302)
+        snow.refresh_from_db()
+        self.assertEqual(snow.season, 'spring')
