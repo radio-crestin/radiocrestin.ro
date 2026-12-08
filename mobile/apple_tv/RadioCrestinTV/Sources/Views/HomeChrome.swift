@@ -48,6 +48,8 @@ struct HomeChrome: View {
     @FocusState private var focused: Control?
     /// The last of the controls here to hold the focus.
     @State private var lastControl: Control?
+    /// Until when a tune-in keeps play in focus while the page settles.
+    @State private var seatsPlayUntil: Date?
 
     var body: some View {
         let hero = appState.homeHero(in: shelves)
@@ -115,17 +117,38 @@ struct HomeChrome: View {
         .onChange(of: playFocus) { _, _ in
             if hero != nil { focusPlayAfterTuneIn() }
         }
+        // The new station's buttons replace the old ones (a playlist adds
+        // its progress bar above them): play takes the focus again.
+        .onChange(of: hero.map { "\($0.station.id)/\(hasScrubber($0.station))" }) { _, _ in
+            seatPlayIfSettling()
+        }
     }
 
     /// The station page opened, from a card or the list's "Se aude acum":
-    /// play takes the focus.
+    /// play takes the focus, and keeps it while the page fades in and the
+    /// station's own buttons come (the user: "when starting a station and
+    /// going to the station page, focus on the play/pause button
+    /// directly").
     private func focusPlayAfterTuneIn() {
         guard !isLocked else { return }
+        seatsPlayUntil = .now.addingTimeInterval(Self.settling)
         Task { @MainActor in
             // Focusable first: the page has just come up.
             try? await Task.sleep(for: .milliseconds(60))
             focused = .play
+            // Once more after the fade, should the focus have slipped.
+            try? await Task.sleep(for: .milliseconds(400))
+            seatPlayIfSettling()
         }
+    }
+
+    /// How long after a tune-in the page may still change under the focus.
+    private static let settling: TimeInterval = 1.5
+
+    private func seatPlayIfSettling() {
+        guard let until = seatsPlayUntil, Date.now < until, !isLocked,
+              focused != .play else { return }
+        focused = .play
     }
 
     /// The screensaver ended over one of the controls here: it takes the
