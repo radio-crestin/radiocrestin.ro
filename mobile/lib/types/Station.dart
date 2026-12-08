@@ -114,6 +114,30 @@ class Station {
           ? songTitle
           : '$songTitle - $songArtist';
 
+  /// Whether the station names the song it plays.
+  bool get namesSong => songTitle.trim().isNotEmpty;
+
+  /// The song's title where the phone shows what the station plays, or
+  /// the station's own name when it names no song.
+  ///
+  /// One rule for every place that shows a station playing (the full and
+  /// mini player, its row, the lock screen, the car, the Home Screen
+  /// widgets, a Chromecast): the song's line is never blank nor a
+  /// placeholder, so a station without song metadata keeps the layout it
+  /// has with a song, and nothing moves when a song starts or ends.
+  String get songTitleOrStationName => _songOrStationName(songTitle);
+
+  /// [songLine] ("Title - Artist"), or the station's name without a song;
+  /// see [songTitleOrStationName].
+  String get songLineOrStationName => _songOrStationName(songLine);
+
+  /// [displaySubtitle] ("Title • Artist"), or the station's name without a
+  /// song; see [songTitleOrStationName].
+  String get displaySubtitleOrStationName =>
+      _songOrStationName(displaySubtitle);
+
+  String _songOrStationName(String song) => namesSong ? song : displayTitle;
+
   /// Playback kind of the station, defaulting to [StationMediaType.radio] when
   /// the backend omits `station_type` (old caches / fallback asset).
   StationMediaType get stationType =>

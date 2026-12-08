@@ -61,6 +61,7 @@ class BackgroundVideosApiTests(TestCase):
         self.assertIn('Șemineu', self.get().content.decode())
 
     def test_is_cached_for_an_hour_by_everyone(self):
+        BackgroundVideo.objects.create(slug='a', title='Șemineu', video_url='https://cdn.example.com/a.mp4')
         response = self.get()
         self.assertIn('public', response['Cache-Control'])
         self.assertIn('max-age=3600', response['Cache-Control'])
@@ -69,6 +70,12 @@ class BackgroundVideosApiTests(TestCase):
 
     def test_is_empty_before_any_video(self):
         self.assertEqual(self.get().json(), {'videos': []})
+
+    def test_an_empty_list_is_cached_a_minute_only(self):
+        # Asked for between a deploy's migration and its seed, an hour's empty copy hid the fireplace.
+        cache_control = self.get()['Cache-Control']
+        self.assertIn('max-age=60', cache_control)
+        self.assertNotIn('stale-while-revalidate', cache_control)
 
 
 class SeedBackgroundVideosTests(TestCase):

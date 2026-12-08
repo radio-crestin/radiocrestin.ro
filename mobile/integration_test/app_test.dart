@@ -15,6 +15,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
 
 import 'package:get_it/get_it.dart';
+import 'package:radio_crestin/components/FullAudioPlayer.dart';
+import 'package:radio_crestin/components/MiniAudioPlayer.dart';
 import 'package:radio_crestin/components/StationsList.dart';
 import 'package:radio_crestin/pages/HomeCategoriesPage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
@@ -29,9 +31,12 @@ import 'package:radio_crestin/widgets/cast_button.dart';
 import 'package:radio_crestin/widgets/announcement_banner.dart';
 import 'package:radio_crestin/widgets/announcement_card.dart';
 import 'package:radio_crestin/widgets/announcement_icons.dart';
+import 'package:radio_crestin/widgets/animated_play_button.dart';
 import 'package:radio_crestin/widgets/announcement_theme_colors.dart';
 import 'package:radio_crestin/widgets/inline_markdown.dart';
 import 'package:radio_crestin/widgets/lyrics_sheet.dart';
+import 'package:radio_crestin/widgets/playlist_player_section.dart';
+import 'package:radio_crestin/widgets/shrink_to_fit_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -42,6 +47,7 @@ import 'harness/announcement_hide_rule_cases.dart';
 import 'harness/fake_cast_service.dart';
 import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
+import 'harness/quick_presses.dart';
 import 'harness/recording_launcher.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
@@ -198,6 +204,42 @@ void main() {
       await app.expectPlaying(Stations.alpha,
           since: await app.tapTooltip('Stația anterioară'));
     });
+
+    test(
+        'five quick presses of next show each station at once; each one '
+        'cancels the load before it, and the last station plays', (app) async {
+      // A mobile network's round trip on the streams.
+      server.conditions.set(
+        const Link(latency: Duration(milliseconds: 300)),
+        origins: [Origin.hls, Origin.mp3],
+      );
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+
+      // Taps 100 ms apart, as a quick finger: without drawing a frame in
+      // between, which a busy device could make last longer than that.
+      final next = find.byTooltip('Stația următoare').hitTestable();
+      final presses = QuickPresses();
+      for (var press = 0; press < 5; press++) {
+        final after = app.audio.stationDataService
+            .getNextStation(app.currentStation.slug)!;
+        final at = DateTime.now();
+        await app.tester.tap(next);
+        presses.add(Stations.bySlug(after.slug), at);
+        expect(app.currentStation, presses.last,
+            reason: 'press ${press + 1} shows its station at once');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      // The last station plays: its playlist and a segment or two, each a
+      // 300 ms round trip.
+      final timing = await app.timeStart('five quick nexts', presses.last,
+          since: presses.lastAt, within: const Duration(seconds: 5));
+      debugPrint(timing.summary);
+      await app.expectAudioAdvances(const Duration(seconds: 3));
+      presses.expectPassedOverCancelled(server, songHistory: true);
+    });
   });
 
   group('Cast', () {
@@ -337,6 +379,202 @@ void main() {
           reason: 'the full player shows the song');
       await app.pumpFor(const Duration(seconds: 2));
       expect(find.byType(LyricsChip), findsNothing, reason: app.describe());
+    });
+  });
+
+  // Every station shows in the same layout, so nothing moves: a station
+  // without a song names itself in the song's place, and a radio, a TV
+  // channel, a playlist's clip and a YouTube clip have their buttons in
+  // the same places.
+  group('Full player layout', () {
+    Finder inFullPlayer(Finder finder) =>
+        find.descendant(of: find.byType(FullAudioPlayer), matching: finder);
+    Finder inMiniPlayer(Finder finder) =>
+        find.descendant(of: find.byType(MiniAudioPlayer), matching: finder);
+
+    /// The full player's [T] keyed `<prefix>…`, once its crossfade is over;
+    /// null while the old one and the new one both show.
+    Element? keyed<T extends Widget>(String prefix) {
+      final found = inFullPlayer(find.byWidgetPredicate((widget) =>
+          widget is T &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(prefix)));
+      final elements = found.evaluate();
+      return elements.length == 1 ? elements.single : null;
+    }
+
+    Rect rectOf(Element element) {
+      final box = element.renderObject! as RenderBox;
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+
+    /// The full player's song line (a playlist's item), once settled.
+    String? songLine() =>
+        (keyed<ShrinkToFitText>('song-')?.widget as ShrinkToFitText?)?.text;
+
+    /// Where the full player's song, the line under it, the transport and
+    /// the actions are; [lastAction] is the label of the fourth action.
+    Map<String, Rect> fullPlayerLayout(RadioApp app,
+        {String lastAction = 'istoric'}) {
+      Rect at(Finder finder) => app.tester.getRect(finder);
+      return {
+        'song': rectOf(keyed<ShrinkToFitText>('song-')!),
+        'line under the song': rectOf(keyed<Align>('artist-')!),
+        'play': at(inFullPlayer(find.byType(AnimatedPlayButton))),
+        'previous': at(inFullPlayer(find.byIcon(Icons.fast_rewind_rounded))),
+        'next': at(inFullPlayer(find.byIcon(Icons.fast_forward_rounded))),
+        'first action': at(inFullPlayer(find.text('favorit'))),
+        'last action': at(inFullPlayer(find.text(lastAction))),
+      };
+    }
+
+    void expectSameLayout(
+      Map<String, Rect> actual,
+      Map<String, Rect> expected, {
+      required String reason,
+    }) {
+      for (final MapEntry(:key, value: want) in expected.entries) {
+        final got = actual[key]!;
+        // The center, not the left edge: a label of another length centers
+        // on the same point.
+        for (final (edge, a, b) in [
+          ('top', got.top, want.top),
+          ('bottom', got.bottom, want.bottom),
+          ('center', got.center.dx, want.center.dx),
+        ]) {
+          expect(a, closeTo(b, 0.5),
+              reason: '$reason: the $key\'s $edge is at $a, not $b');
+        }
+      }
+    }
+
+    test(
+        "a station without a song names itself in the song's place, and "
+        'nothing moves when a song starts', (app) async {
+      const station = Stations.gamma;
+      final songWithArtist = '${station.songTitle} • ${station.songArtist}';
+      server.catalog.dropSong(station);
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.namesSong == false,
+          reason: 'the API to leave out its song',
+          timeout: const Duration(seconds: 30));
+
+      final row = await app.showStation(station);
+      expect(find.descendant(of: row, matching: find.text(station.title)),
+          findsNWidgets(2),
+          reason: "its row names it, then again in the song's place");
+      await app.waitFor(
+          () => inMiniPlayer(find.text(station.title)).evaluate().length == 2,
+          reason: "the mini player names it in the song's line too");
+      List<Rect> miniLines(String song) => [
+            app.tester.getRect(inMiniPlayer(find.text(station.title)).first),
+            app.tester.getRect(inMiniPlayer(find.text(song)).last),
+          ];
+      final miniWithoutSong = miniLines(station.title);
+      final lockScreen = app.audio.mediaItem.value!;
+      expect((lockScreen.title, lockScreen.artist, lockScreen.displaySubtitle),
+          (station.title, station.title, station.title),
+          reason: "the lock screen names it in the song's place");
+
+      await app.openFullPlayer();
+      await app.waitFor(() => songLine() == station.title,
+          reason: "the full player names it in the song's place, "
+              'not "${songLine()}"');
+      final withoutSong = fullPlayerLayout(app);
+      expect(withoutSong['line under the song']!.height, greaterThan(10),
+          reason: "the artist's line keeps its room, empty");
+
+      // The station names its song again; the app polls every minute, so
+      // the listener pulls the list to see it now.
+      await app.closeFullPlayer();
+      server.catalog.restoreSong(station);
+      await app.pullToRefresh();
+      await app.waitFor(
+          () => inMiniPlayer(find.text(songWithArtist)).evaluate().isNotEmpty,
+          reason: 'the mini player to show the song');
+      final miniWithSong = miniLines(songWithArtist);
+      for (final (index, line) in ['name', 'song'].indexed) {
+        expect(miniWithSong[index].top,
+            closeTo(miniWithoutSong[index].top, 0.5),
+            reason: "the mini player's $line line stays in place");
+      }
+
+      await app.openFullPlayer();
+      await app.waitFor(() => songLine() == station.songTitle,
+          reason: 'the full player to show the song');
+      await app.pumpFor(const Duration(milliseconds: 500));
+      expectSameLayout(fullPlayerLayout(app), withoutSong,
+          reason: 'nothing moves in the full player when the song starts');
+    });
+
+    test(
+        'a radio, a TV channel, a playlist clip and a YouTube clip have '
+        'their buttons in the same places', (app) async {
+      final playlist = GetIt.instance<PlaylistController>();
+      final layouts = <FakeStation, Map<String, Rect>>{};
+      for (final station in [
+        Stations.alpha,
+        Stations.tvOne,
+        Stations.audioPlaylist,
+        Stations.subtitlesVideo,
+        Stations.youtubePlaylist,
+      ]) {
+        await app.tapStation(station);
+        await app.waitFor(
+            () =>
+                app.audio.currentStation.valueOrNull?.slug == station.slug &&
+                (!station.isPlaylist ||
+                    playlist.currentItem.valueOrNull != null),
+            reason: '${station.title} to start');
+        await app.showFullPlayer();
+        await app.waitFor(
+            () => songLine() != null && keyed<Align>('artist-') != null,
+            reason: '${station.title} in the full player');
+        await app.pumpFor(const Duration(seconds: 2));
+        layouts[station] = fullPlayerLayout(app,
+            lastAction: station.isPlaylist ? 'listă' : 'istoric');
+        if (station == Stations.audioPlaylist) {
+          expect(inFullPlayer(find.byType(Slider)).hitTestable(),
+              findsOneWidget,
+              reason: "an audio clip's seek bar shows under its title");
+        }
+        await app.closeFullPlayer();
+      }
+      final radio = layouts[Stations.alpha]!;
+      for (final MapEntry(key: station, value: layout) in layouts.entries) {
+        expectSameLayout(layout, radio,
+            reason: '${station.title} has the buttons where a radio has them');
+      }
+    });
+
+    test('a playlist lists its items from "listă", and a tap plays one',
+        (app) async {
+      const station = Stations.audioPlaylist;
+      final playlist = GetIt.instance<PlaylistController>();
+      await app.tapStation(station);
+      await app.waitFor(
+          () => playlist.currentItem.valueOrNull?.id == station.audioItemId,
+          reason: 'the first clip to start');
+      await app.showPlaylistItems();
+      final sheet = find.byType(PlaylistItemsSheet);
+      Finder inSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text)).hitTestable();
+      expect(inSheet('Listă de redare'), findsOneWidget,
+          reason: 'the sheet of the items');
+      expect(inSheet('${station.title} sermon'), findsOneWidget,
+          reason: 'the clip playing, in view');
+
+      await app.tester.tap(inSheet('${station.title} second sermon'));
+      await app.waitFor(
+          () =>
+              playlist.currentItem.valueOrNull?.id ==
+                  station.secondAudioItemId &&
+              sheet.evaluate().isEmpty,
+          reason: 'a tap to play the second clip and close the sheet');
+      await app.waitFor(
+          () => songLine() == '${station.title} second sermon',
+          reason: "the second clip in the song's place");
     });
   });
 
@@ -2505,9 +2743,13 @@ void main() {
       expect(playlist.currentItem.value?.id, playing,
           reason: 'the clip that played still plays');
       await app.expectAudioAdvances(const Duration(seconds: 5));
-      await app.openFullPlayer();
-      expect(find.text(title), findsWidgets,
-          reason: 'the full player lists the new item');
+      await app.showPlaylistItems();
+      expect(
+          find.descendant(
+              of: find.byType(PlaylistItemsSheet),
+              matching: find.text(title)),
+          findsOneWidget,
+          reason: 'the playlist\'s items list the new one');
     });
   });
 
@@ -2564,6 +2806,7 @@ void main() {
       expectFast(await app.expectVideoStarts('item=1',
           tap: () => app.tapStation(station)));
 
+      await app.showPlaylistItems();
       expectFast(await app.expectVideoStarts('item=2',
           tap: () => app.tapKey('pl-row-${station.secondVideoItemId}')));
     });
@@ -2574,6 +2817,7 @@ void main() {
       const station = Stations.videoPlaylist;
       await app.expectVideoStarts('item=1', tap: () => app.tapStation(station));
       for (final (n, url) in StationCatalog.extraVideoUrls.indexed) {
+        await app.showPlaylistItems();
         await app.expectVideoStarts(url,
             tap: () => app.tapKey('pl-row-${station.id * 100 + n}'),
             within: const Duration(seconds: 40));

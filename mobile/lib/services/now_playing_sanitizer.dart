@@ -27,8 +27,8 @@ abstract final class NowPlayingSanitizer {
   static const staleAfter = Duration(days: 14);
 
   /// A song title that only says the station is on air (normalized). Radio
-  /// Micul Samaritean sends "LIVE" as its song all the time; the app labels
-  /// a station without a song "Live" itself, with nothing to search for.
+  /// Micul Samaritean sends "LIVE" as its song all the time; the app shows
+  /// a station without a song by its name, with nothing to search for.
   static const _onAirPlaceholder = 'live';
 
   static final _separators = RegExp(r'[^\p{L}\p{N}]+', unicode: true);

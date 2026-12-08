@@ -237,6 +237,19 @@ class StationCatalog {
     return songVersion == 1 ? url : '$url?v=$songVersion';
   }
 
+  /// The stations whose song the API leaves out, by slug.
+  final Set<String> _songless = {};
+
+  /// Leaves [station]'s song out of what the API answers from now on, as
+  /// for a station that sends no song metadata.
+  void dropSong(FakeStation station) => _songless.add(station.slug);
+
+  /// Puts [station]'s song back in what the API answers.
+  void restoreSong(FakeStation station) => _songless.remove(station.slug);
+
+  /// Back to a song on every station.
+  void resetSongs() => _songless.clear();
+
   String hlsUrl(FakeStation station) =>
       '$baseUrl/hls/${station.slug}/index.m3u8';
 
@@ -640,8 +653,8 @@ $_bipbop/v2/prog_index.m3u8
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       };
 
-  /// The song on air; [typed] as the stations list, which the app parses
-  /// as GraphQL, carries it.
+  /// The song on air, none for a station [dropSong] left without; [typed]
+  /// as the stations list, which the app parses as GraphQL, carries it.
   Map<String, Object?> _nowPlaying(FakeStation station, {bool typed = true}) {
     Map<String, Object?> type(String name) =>
         typed ? {'__typename': name} : const {};
@@ -649,7 +662,7 @@ $_bipbop/v2/prog_index.m3u8
       ...type('StationNowPlayingType'),
       'id': station.id * 10,
       'timestamp': DateTime.now().toUtc().toIso8601String(),
-      'song': !station.hasSong
+      'song': !station.hasSong || _songless.contains(station.slug)
           ? null
           : {
               ...type('SongType'),

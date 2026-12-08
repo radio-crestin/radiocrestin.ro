@@ -341,8 +341,10 @@ class CarPlayService {
 
   /// Pure core for a station row's detail/subtitle text in the car lists.
   ///
-  /// Radio/TV stations show their now-playing song line ([displaySubtitle],
-  /// empty when idle). A "playlist" station has no now-playing song, so its
+  /// Radio/TV stations show their now-playing song line ([displaySubtitle];
+  /// the station's name without a song, see
+  /// [Station.displaySubtitleOrStationName]). A "playlist" station has no
+  /// now-playing song, so its
   /// [displaySubtitle] is always empty — fall back to a localized "Playlist"
   /// label so the row isn't blank and the station kind reads clearly in the car.
   ///
@@ -362,7 +364,7 @@ class CarPlayService {
   }
 
   String? _stationListSubtitle(Station station) => computeStationListSubtitle(
-        displaySubtitle: station.displaySubtitle,
+        displaySubtitle: station.displaySubtitleOrStationName,
         isPlaylist: station.isPlaylist,
         isRomanian: true,
       );
@@ -372,8 +374,9 @@ class CarPlayService {
   /// In playlist mode the "song" line is the current playlist ITEM title (with
   /// the station/playlist name as the secondary line), because a playlist
   /// station's own now-playing song is always empty. Radio/TV keep their
-  /// now-playing song. [imageUrlSource] is a raw URL the caller resolves to a
-  /// cached file:// path when available.
+  /// now-playing song and its artist ([stationSongTitle] is the station's
+  /// name without a song). [imageUrlSource] is a raw URL the caller resolves
+  /// to a cached file:// path when available.
   static ({String songTitle, String songArtist, String? imageUrlSource})
       computePlayerFields({
     required bool inPlaylistMode,
@@ -412,8 +415,11 @@ class CarPlayService {
       playlistItemTitle: mi?.displayTitle ?? mi?.title,
       playlistItemImageUrl: mi?.artUri?.toString(),
       stationTitle: station.title,
-      stationSongTitle: station.songTitle,
-      stationSongArtist: station.artist,
+      // The station's name, not "Se încarcă…", without a song.
+      stationSongTitle: station.songTitleOrStationName,
+      // The artist alone: `artist` is the song and its artist, which
+      // repeated the song's title on the line under it.
+      stationSongArtist: station.songArtist,
       stationThumbnailUrl: station.thumbnailUrl,
     );
     return (

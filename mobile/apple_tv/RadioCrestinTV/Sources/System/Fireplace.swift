@@ -93,12 +93,6 @@ final class Fireplace: ObservableObject {
                     self?.update()
                 }
             },
-            avPlayer.observe(\.volume, options: [.initial, .new]) { [weak self] player, _ in
-                let volume = player.volume
-                Task { @MainActor in
-                    self?.mixer.update { $0.radioVolume = volume }
-                }
-            },
         ]
     }
 

@@ -29,12 +29,15 @@ import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
+import 'package:radio_crestin/widgets/playlist_player_section.dart';
 import 'package:radio_crestin/widgets/video_overlay_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sliding_up_panel2/sliding_up_panel2.dart';
 
 import 'fake_cast_service.dart';
 import 'fake_radio_server.dart';
 import 'network_conditions.dart';
+import 'start_timing.dart';
 import 'station_catalog.dart';
 import 'ui_stalls.dart';
 
@@ -439,13 +442,48 @@ class RadioApp {
     await tester.pump();
   }
 
-  /// Opens the full player from the mini player.
+  /// Opens the full player from the mini player, with a tap on the
+  /// station's name (shown twice without a song: its line names it too).
   Future<void> openFullPlayer() async {
-    await tester.tap(find.descendant(
-      of: _miniPlayer,
-      matching: find.text(audio.currentStation.value!.title),
-    ));
+    await tester.tap(find
+        .descendant(
+          of: _miniPlayer,
+          matching: find.text(audio.currentStation.value!.title),
+        )
+        .first);
     await pumpFor(const Duration(seconds: 1));
+  }
+
+  PanelController get _fullPlayerPanel => tester
+      .widget<FullAudioPlayer>(find.byType(FullAudioPlayer))
+      .slidingUpPanelController;
+
+  /// Waits for the full player to be open: a video opens it on its own,
+  /// a radio from the mini player.
+  Future<void> showFullPlayer() async {
+    await pumpFor(const Duration(seconds: 1));
+    if (!_fullPlayerPanel.isPanelOpen) await openFullPlayer();
+    await waitFor(() => _fullPlayerPanel.isPanelOpen,
+        reason: 'the full player to open');
+  }
+
+  /// Closes the full player, back to the station list, as a swipe down
+  /// does.
+  Future<void> closeFullPlayer() async {
+    // Its future ends with the slide, which moves only as frames are
+    // pumped: awaited alone, it never ends.
+    unawaited(_fullPlayerPanel.close());
+    await waitFor(() => _fullPlayerPanel.isPanelClosed,
+        reason: 'the full player to close');
+  }
+
+  /// Opens a playlist's items from "listă" in the full player, where a
+  /// listener picks another one.
+  Future<void> showPlaylistItems() async {
+    await showFullPlayer();
+    await tapText('listă');
+    await waitFor(() => find.byType(PlaylistItemsSheet).evaluate().isNotEmpty,
+        reason: "the playlist's items to open");
   }
 
   /// Taps the button with [tooltip].
@@ -731,15 +769,6 @@ class RadioApp {
 
   VideoPlaybackService get video => audio.videoService;
 
-  /// Collapses the full player to the mini player, as a listener swipes
-  /// it down, uncovering the station list.
-  Future<void> closeFullPlayer() async {
-    final panel = find.byType(FullAudioPlayer).hitTestable();
-    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    await tester.fling(panel.first, Offset(0, height * 0.6), 2000);
-    await pumpFor(const Duration(seconds: 1));
-  }
-
   /// Expects the video whose URL has [urlPart] to start within [within] of
   /// the tap [tap] makes (it answers when): its first frame, then its
   /// picture and sound moving, in the player on the screen. Answers how
@@ -877,6 +906,59 @@ class RadioApp {
     await pumpFor(const Duration(seconds: 6));
     expect(otherBytes(), settledBytes,
         reason: 'the ${other.name} stream stopped sending');
+  }
+
+  /// Times the press at [since] until [station] plays from its stream,
+  /// within [within]: when the player had it, loaded it and played it, and
+  /// the requests in between. Looks every 10 ms.
+  Future<StartTiming> timeStart(
+    String label,
+    FakeStation station, {
+    required DateTime since,
+    Duration within = const Duration(seconds: 20),
+  }) async {
+    final timing = StartTiming(label, pressedAt: since);
+    final end = since.add(within);
+    while (timing.playing == null) {
+      final now = DateTime.now();
+      if (now.isAfter(end)) {
+        fail('$label: ${station.title} did not play within '
+            '${within.inSeconds}s; ${timing.summary}; ${describe()}');
+      }
+      if (timing.shown == null &&
+          audio.currentStation.value?.slug == station.slug) {
+        timing.shown = timing.since(now);
+      }
+      if (_isPlaying(station) &&
+          server.mediaBytesSent(station, since: since) > 0) {
+        timing.playing = timing.since(now);
+      }
+      await (_onScreen
+          ? tester.pump(const Duration(milliseconds: 10))
+          : Future<void>.delayed(const Duration(milliseconds: 10)));
+    }
+    final events = audio.recentStreamEvents.value
+        .where((e) => !e.timestamp.isBefore(since));
+    DateTime? last(StreamEventKind kind) =>
+        events.where((e) => e.kind == kind).firstOrNull?.timestamp;
+    final attemptAt = last(StreamEventKind.attempt);
+    final loadedAt = last(StreamEventKind.loaded);
+    if (attemptAt != null) timing.loadStarted = timing.since(attemptAt);
+    if (loadedAt != null) timing.loaded = timing.since(loadedAt);
+    final playingAt = since.add(timing.playing!);
+    final untilPlaying = [
+      for (final r in server.requests)
+        if (!r.at.isBefore(since) && !r.at.isAfter(playingAt)) r,
+    ];
+    timing.requests = [
+      for (final r in untilPlaying)
+        if (r.isMedia && r.station == station.slug) r,
+    ];
+    timing.otherRequests = [
+      for (final r in untilPlaying)
+        if (!r.isMedia && r.origin != Origin.internetProbe) r,
+    ];
+    return timing;
   }
 
   bool _isPlaying(FakeStation station) {
