@@ -35,9 +35,11 @@ abstract final class TvRestingLayout {
   static const topInset = 30.0;
 
   /// Under what plays, in the lower left corner, and the photographer's
-  /// name in the lower right: the side's inset times the golden ratio. At
-  /// the top's 30 dp the block sat on the screen's edge.
-  static final bottomInset = (sideInset * 1.618).roundToDouble();
+  /// name in the lower right (and a channel change's flash): as far from
+  /// the bottom as from the sides (the user: "move on the screensaver the
+  /// credit and the metadata station a bit lower"; the golden ratio's
+  /// 65 dp sat high).
+  static const bottomInset = sideInset;
 }
 
 /// The resting screen, as Apple TV's `AmbientView`: a large landscape
