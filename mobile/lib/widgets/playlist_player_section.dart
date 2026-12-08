@@ -263,8 +263,8 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
   }
 }
 
-/// 16:9 media area that crossfades between the audio artwork, the media_kit
-/// video output and the inline YouTube player as the current item changes.
+/// 16:9 media area that crossfades between the audio artwork, the video and
+/// the inline YouTube player as the kind of the current item changes.
 class _MediaSurface extends StatelessWidget {
   const _MediaSurface({
     required this.audioHandler,
@@ -313,7 +313,9 @@ class _MediaSurface extends StatelessWidget {
         ),
       );
     } else if (isVideoContent) {
-      kind = 'video-${item?.id}';
+      // One picture for every video item: the next one shows in place, in
+      // the same player, without a second picture fading in over it.
+      kind = 'video';
       // The picture only; the title, scrubber and transport sit under it,
       // and its fullscreen view overlays them. VOD (items are not live).
       child = VideoPlayerStage(
