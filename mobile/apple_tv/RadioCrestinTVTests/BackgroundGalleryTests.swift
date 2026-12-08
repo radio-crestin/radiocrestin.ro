@@ -16,8 +16,8 @@ final class BackgroundGalleryTests: XCTestCase {
                     picture(4, "night"), picture(5, "any")]
         let suite = UserDefaults(suiteName: UUID().uuidString)!
         let gallery = BackgroundGallery(
-            defaults: suite, fetch: { list }, isDark: { darkness.value },
-            songCategories: { [] }
+            defaults: suite, fetch: { _ in .whole(list) }, preload: { _ in },
+            isDark: { darkness.value }, songCategories: { [] }
         )
         await gallery.refresh()
         return (gallery, darkness)
@@ -179,7 +179,7 @@ final class BackgroundGalleryWeightingTests: XCTestCase {
         var rng = SeededGenerator(seed: 7)
         let gallery = BackgroundGallery(
             defaults: UserDefaults(suiteName: UUID().uuidString)!,
-            fetch: { list }, isDark: { false },
+            fetch: { _ in .whole(list) }, preload: { _ in }, isDark: { false },
             songCategories: { heard.value },
             roll: { Int.random(in: 0..<$0, using: &rng) }
         )

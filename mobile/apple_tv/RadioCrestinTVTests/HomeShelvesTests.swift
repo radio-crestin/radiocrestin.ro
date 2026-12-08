@@ -855,27 +855,24 @@ final class StationCatalogTests: XCTestCase {
 }
 
 /// A playlist item's scrubber has its own room between the hero's lines
-/// and its buttons: it once stood over the playlist's line.
+/// and its buttons: it once stood over the playlist's line. Every station
+/// keeps that room, so nothing moves from one station to the next.
 final class HeroScrubberLayoutTests: XCTestCase {
 
     func test_the_scrubber_stands_under_the_playlist_line() {
-        let lineBottom = HomeLayout.heroSubtitleTop(hasScrubber: true) + HomeHero.songHeight
+        let lineBottom = HomeLayout.heroSubtitleTop + HomeHero.songHeight
         XCTAssertGreaterThan(HomeLayout.scrubberTop, lineBottom + 12)
     }
 
     func test_the_buttons_stand_under_the_scrubber() {
         XCTAssertGreaterThan(
-            HomeLayout.heroControlsTop(hasScrubber: true),
+            HomeLayout.heroControlsTop,
             HomeLayout.scrubberTop + HomeLayout.scrubberHeight
         )
     }
 
     func test_the_group_stays_within_the_artwork() {
-        let bottom = HomeLayout.heroControlsTop(hasScrubber: true) + HomeLayout.heroPlaySide
+        let bottom = HomeLayout.heroControlsTop + HomeLayout.heroPlaySide
         XCTAssertLessThanOrEqual(bottom, HomeLayout.heroContentTop + HomeLayout.heroArtworkSide)
-    }
-
-    func test_without_a_scrubber_the_hero_is_as_before() {
-        XCTAssertEqual(HomeLayout.heroControlsTop(hasScrubber: false), HomeLayout.heroControlsTop)
     }
 }

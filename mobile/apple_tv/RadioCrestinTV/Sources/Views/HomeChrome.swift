@@ -68,9 +68,7 @@ struct HomeChrome: View {
                 ) { showsList = true }
                 .focused($focused, equals: .playlist)
                 .padding(.leading, HomeLayout.heroTextLeading)
-                .padding(.top, HomeLayout.heroSubtitleTop(
-                    hasScrubber: hasScrubber(hero.station)
-                ))
+                .padding(.top, HomeLayout.heroSubtitleTop)
             }
             if let hero, hasScrubber(hero.station) {
                 VodScrubber(
@@ -94,9 +92,7 @@ struct HomeChrome: View {
                     // section is their line only: over the whole room above
                     // them it kept Up from reaching the scrubber.
                     .focusSection()
-                    .padding(.top, HomeLayout.heroControlsTop(
-                        hasScrubber: hasScrubber(hero.station)
-                    ))
+                    .padding(.top, HomeLayout.heroControlsTop)
             }
             corner(hero: hero?.station)
         }

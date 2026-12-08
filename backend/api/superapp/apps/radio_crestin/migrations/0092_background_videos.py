@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('radio_crestin', '0090_song_lyrics_not_needed'),
+        ('radio_crestin', '0091_background_image_season'),
     ]
 
     operations = [

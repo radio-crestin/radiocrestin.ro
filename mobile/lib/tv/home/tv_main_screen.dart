@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get_it/get_it.dart';
+import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 
 import '../../appAudioHandler.dart';
 import '../../queries/getStations.graphql.dart';
 import '../../services/home_display.dart';
 import '../../services/playlist_controller.dart';
 import '../../services/station_data_service.dart';
+import '../../services/video_subtitles.dart';
 import '../../types/Station.dart';
 import '../../widgets/snapshot_page_transitions.dart';
 import '../ambient/tv_activity.dart';
@@ -20,6 +22,7 @@ import '../ambient/tv_fireplace_views.dart';
 import '../ambient/tv_idle_layer.dart';
 import '../ambient/tv_resting_screens.dart';
 import '../player/tv_lyrics_page.dart';
+import '../player/tv_next_station_button.dart';
 import '../player/tv_player_list_sheet.dart';
 import '../player/tv_player_model.dart';
 import '../player/tv_player_pane.dart';
@@ -92,11 +95,10 @@ class TvMainScreenState extends State<TvMainScreen>
   final _rowsFocus = TvHomeFocus();
   final _list = ScrollController();
 
-  /// What plays, over the rows, and the fireplace, the sleep timer and
-  /// Settings, top right.
+  /// What plays, over the rows, and the fireplace and Settings, top right
+  /// (the sleep timer is on the station page only).
   final _nowPlayingItem = FocusNode(debugLabel: 'list-now-playing');
   final _fireplaceButton = FocusNode(debugLabel: 'list-fireplace');
-  final _sleepButton = FocusNode(debugLabel: 'list-sleep');
   final _settingsButton = FocusNode(debugLabel: 'list-settings');
 
   /// How far the station page shows over the list, 0 to 1 (Apple TV's
@@ -161,12 +163,7 @@ class TvMainScreenState extends State<TvMainScreen>
         if (node.hasFocus) _playerFocus.lastControl = i;
       });
     }
-    for (final node in [
-      _nowPlayingItem,
-      _fireplaceButton,
-      _sleepButton,
-      _settingsButton,
-    ]) {
+    for (final node in [_nowPlayingItem, _fireplaceButton, _settingsButton]) {
       node.addListener(() {
         if (!node.hasFocus) return;
         setState(() => _pastFirstRow = false);
@@ -184,7 +181,7 @@ class TvMainScreenState extends State<TvMainScreen>
   void _onFireplace() {
     if (!TvFireplaceSettings.instance.isAvailable) {
       final corner = _playerFocus.corner[TvPlayerFocus.fireplace];
-      if (_fireplaceButton.hasFocus) _sleepButton.requestFocus();
+      if (_fireplaceButton.hasFocus) _settingsButton.requestFocus();
       if (corner.hasFocus) {
         _playerFocus.corner[TvPlayerFocus.sleep].requestFocus();
       }
@@ -243,7 +240,9 @@ class TvMainScreenState extends State<TvMainScreen>
     final shown = _shownControls;
     final onPlaylistParts =
         _playerFocus.scrubber.hasFocus || _playerFocus.playlistLine.hasFocus;
-    if (onPlaylistParts && !_player.isPlaylist) {
+    final lostSubtitles = controls[TvPlayerFocus.subtitles].hasFocus &&
+        !shown.contains(TvPlayerFocus.subtitles);
+    if ((onPlaylistParts && !_player.isPlaylist) || lostSubtitles) {
       controls[TvPlayerFocus.play].requestFocus();
       return;
     }
@@ -277,7 +276,6 @@ class TvMainScreenState extends State<TvMainScreen>
     _list.dispose();
     _nowPlayingItem.dispose();
     _fireplaceButton.dispose();
-    _sleepButton.dispose();
     _settingsButton.dispose();
     _pageShown.dispose();
     _restNow.dispose();
@@ -419,7 +417,11 @@ class TvMainScreenState extends State<TvMainScreen>
 
   void _seatPlayIfSettling() {
     final until = _seatsPlayUntil;
-    if (until == null || DateTime.now().isAfter(until)) return;
+    final settling = until != null && DateTime.now().isBefore(until);
+    // Also when what held the focus went with the old station's page (a
+    // YouTube card left for a station with buttons): the user wants "the
+    // same flow while going through the channels".
+    if (!settling && !_focusWentAway) return;
     final play = _playerFocus.controls[TvPlayerFocus.play];
     // No play button (a YouTube clip's card stands in for it), or a
     // sheet over the page: the focus stays where it is.
@@ -427,6 +429,27 @@ class TvMainScreenState extends State<TvMainScreen>
     if (play.context == null || play.hasFocus) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
     _focusPlayButton();
+  }
+
+  /// The control in focus left the screen: the focus fell back to a scope.
+  static bool get _focusWentAway {
+    final focus = FocusManager.instance.primaryFocus;
+    return focus == null ||
+        focus is FocusScopeNode ||
+        !(focus.context?.mounted ?? false);
+  }
+
+  /// The station after what plays, as the channel key goes.
+  Station? get _nextStation {
+    final String? slug = _player.station?.slug;
+    return slug == null ? null : _data.getNextStation(slug);
+  }
+
+  /// "Postul următor" over a YouTube card: that station, on this page,
+  /// play in focus once its buttons come.
+  void _tuneInNext(Station next) {
+    _seatsPlayUntil = DateTime.now().add(_settling);
+    _audio.playStation(next);
   }
 
   /// Back on the page: the list, the focus back on the card it had (or on
@@ -708,12 +731,12 @@ class TvMainScreenState extends State<TvMainScreen>
     return KeyEventResult.handled;
   }
 
-  /// The corner's buttons: Left and Right between them, Down to what
-  /// plays, else the first row.
+  /// The corner's buttons (the fireplace, once Settings' "Șemineu" is on,
+  /// and Settings): Left and Right between them, Down to what plays, else
+  /// the first row.
   KeyEventResult _cornerArrow(FocusNode node, TraversalDirection to) {
     final buttons = [
       if (TvFireplaceSettings.instance.isAvailable) _fireplaceButton,
-      _sleepButton,
       _settingsButton,
     ];
     final at = buttons.indexOf(node);
@@ -752,6 +775,7 @@ class TvMainScreenState extends State<TvMainScreen>
       TvPlayerFocus.next,
       if (canRate) ...[TvPlayerFocus.like, TvPlayerFocus.dislike],
       if (canRate && _player.hasLyrics) TvPlayerFocus.lyrics,
+      if (_player.hasSubtitles) TvPlayerFocus.subtitles,
     ];
   }
 
@@ -810,11 +834,23 @@ class TvMainScreenState extends State<TvMainScreen>
           default:
             break;
         }
+      case TvSpot.back:
+        switch (to) {
+          case TraversalDirection.right:
+            corner[first].requestFocus();
+          case TraversalDirection.down when hasStation:
+            _playerFocus.controls[TvPlayerFocus.play].requestFocus();
+          default:
+            break;
+        }
       case TvSpot.corner:
         final at = cornerShown.indexOf(index);
         switch (to) {
           case TraversalDirection.left when at > 0:
             corner[cornerShown[at - 1]].requestFocus();
+          // Left from the first: "Toate posturile", top left.
+          case TraversalDirection.left:
+            _playerFocus.back.requestFocus();
           case TraversalDirection.right
               when at >= 0 && at < cornerShown.length - 1:
             corner[cornerShown[at + 1]].requestFocus();
@@ -829,6 +865,28 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   // MARK: - The corner's menus
+
+  /// The video's subtitles: off, or one of its languages, the one shown
+  /// checked (Apple TV's `SubtitlesButton`).
+  void _openSubtitlesMenu() {
+    final video = _audio.videoService;
+    final shown = _player.selectedSubtitle;
+    showTvMenu(context, title: 'Subtitrări', items: [
+      TvMenuItem(
+        label: 'Dezactivate',
+        icon: Icons.closed_caption_off_outlined,
+        isChecked: !VideoSubtitles.isShown(shown),
+        onSelect: () => video.setSubtitles(SubtitleTrack.no()),
+      ),
+      for (final track in _player.subtitleTracks)
+        TvMenuItem(
+          label: VideoSubtitles.name(track),
+          icon: Icons.closed_caption_rounded,
+          isChecked: shown.id == track.id,
+          onSelect: () => video.setSubtitles(track),
+        ),
+    ]);
+  }
 
   /// The sleep timer's button lists its delays, the one set checked.
   void _openSleepMenu() {
@@ -1000,14 +1058,10 @@ class TvMainScreenState extends State<TvMainScreen>
         _TopFade(isShown: _pastFirstRow),
         _ListHeader(
           isShown: !_pastFirstRow,
-          sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
-          sleepName: _sleepTitle(TvNightModes.instance),
           fireplace: TvFireplaceSettings.instance.isAvailable
               ? _fireplaceButton
               : null,
-          sleep: _sleepButton,
           settings: _settingsButton,
-          onSleep: _openSleepMenu,
           onSettings: widget.onOpenSettings,
           onArrow: _cornerArrow,
         ),
@@ -1023,9 +1077,8 @@ class TvMainScreenState extends State<TvMainScreen>
       child: Align(
         alignment: Alignment.topLeft,
         child: Padding(
-          // The picture in line with the cards, the platter around it.
-          padding: const EdgeInsets.only(
-              left: TvLook.margin - TvNowPlayingItem.inset),
+          // Its edge on the cards' left edge.
+          padding: const EdgeInsets.only(left: TvLook.margin),
           child: TvNowPlayingItem(
             model: _player,
             focusNode: _nowPlayingItem,
@@ -1055,11 +1108,13 @@ class TvMainScreenState extends State<TvMainScreen>
               onArrow: _playerArrow,
               onList: () => showTvPlayerList(context, _player),
               onLyrics: () => showTvLyrics(context, _player),
+              onSubtitles: _openSubtitlesMenu,
               onShare: () {
                 final station = _player.station;
                 if (station != null) showTvShareSheet(context, station);
               },
               onRestNow: () => _restNow.value++,
+              onBack: _closePage,
               onSleep: _openSleepMenu,
               onSettings: widget.onOpenSettings,
             ),
@@ -1069,17 +1124,31 @@ class TvMainScreenState extends State<TvMainScreen>
               padding: EdgeInsets.fromLTRB(TvPlayerPane.leading,
                   TvPlayerPane.contentTop, TvLook.margin, 0),
               child: Align(
-                alignment: Alignment.topLeft,
+                alignment: Alignment.topCenter,
                 child: FadeTransition(
                   opacity: _pageShown,
-                  child: TvYoutubeUpNextCard(
-                    // A fresh card per item, so focus starts on its skip
-                    // button.
-                    key: ValueKey(youtube.id),
-                    item: youtube,
-                    countdown: widget.youtubeCountdown,
-                    onSkip: () => GetIt.instance<PlaylistController>()
-                        .notifyYoutubeItemEnded(itemId: youtube.id),
+                  child: SizedBox(
+                    width: TvYoutubeUpNextCard.maxWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 14,
+                      children: [
+                        if (_nextStation case final next?)
+                          TvNextStationButton(
+                            station: next,
+                            onPressed: () => _tuneInNext(next),
+                          ),
+                        TvYoutubeUpNextCard(
+                          // A fresh card per item, so focus starts on its
+                          // skip button.
+                          key: ValueKey(youtube.id),
+                          item: youtube,
+                          countdown: widget.youtubeCountdown,
+                          onSkip: () => GetIt.instance<PlaylistController>()
+                              .notifyYoutubeItemEnded(itemId: youtube.id),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1121,34 +1190,27 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 }
 
-/// The fireplace (once Settings' "Șemineu" is on), the sleep timer and
-/// Settings, in the top right corner on the brand's line, as Apple TV's
-/// `HomeListHeader`. Up from what plays (or the first row, with nothing
-/// playing) reaches Settings; once a row under the first holds the focus
-/// they fade out with the brand, out of the focus's reach. Small areas,
-/// faded on their own.
+/// The fireplace (once Settings' "Șemineu" is on) and Settings, in the top
+/// right corner on the brand's line, as Apple TV's `HomeListHeader` (the
+/// user: "on homepage, don't display the sleep button.. only in the
+/// station"). Up from what plays (or the first row, with nothing playing)
+/// reaches Settings; once a row under the first holds the focus they fade
+/// out with the brand, out of the focus's reach. Small areas, faded on
+/// their own.
 class _ListHeader extends StatelessWidget {
   const _ListHeader({
     required this.isShown,
-    required this.sleepTimerRuns,
-    required this.sleepName,
     required this.fireplace,
-    required this.sleep,
     required this.settings,
-    required this.onSleep,
     required this.onSettings,
     required this.onArrow,
   });
 
   final bool isShown;
-  final bool sleepTimerRuns;
-  final String sleepName;
 
   /// The fireplace's button, null while Settings' "Șemineu" is off.
   final FocusNode? fireplace;
-  final FocusNode sleep;
   final FocusNode settings;
-  final VoidCallback onSleep;
   final VoidCallback onSettings;
   final KeyEventResult Function(FocusNode node, TraversalDirection to) onArrow;
 
@@ -1184,17 +1246,6 @@ class _ListHeader extends StatelessWidget {
                       focusNode: fireplace,
                       onArrow: (to) => onArrow(fireplace, to),
                     ),
-                  // Pink while it runs.
-                  TvCornerButton(
-                    focusNode: sleep,
-                    icon: sleepTimerRuns
-                        ? Icons.bedtime_rounded
-                        : Icons.bedtime_outlined,
-                    name: sleepName,
-                    tint: sleepTimerRuns ? TvColors.primary : null,
-                    onPressed: onSleep,
-                    onArrow: (to) => onArrow(sleep, to),
-                  ),
                   TvCornerButton(
                     focusNode: settings,
                     icon: Icons.settings_outlined,
@@ -1298,7 +1349,7 @@ class _Backdrop extends StatelessWidget {
               }
               // The picture's dim (0x9E); the fire is dark already.
               return TvFireplaceBackdrop(
-                pictureUrl: picture?.sized(1920),
+                pictureUrl: picture?.sized(TvBackgroundGallery.screenPixels),
                 fireDim: restsOverFire ? 0 : 0.45,
               );
             },

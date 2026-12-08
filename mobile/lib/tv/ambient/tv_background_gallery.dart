@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../appAudioHandler.dart';
+import '../../constants.dart';
 
 /// One of Radio Creștin's landscape pictures.
 @immutable
@@ -73,13 +75,48 @@ class TvPicture {
   int get hashCode => id.hashCode;
 }
 
+/// Up to 50 pictures of the season, and where the walk goes on.
+@immutable
+class TvPictureBatch {
+  const TvPictureBatch({
+    required this.images,
+    required this.nextBatch,
+    this.seed,
+  });
+
+  factory TvPictureBatch.fromJson(Map<String, dynamic> json) => TvPictureBatch(
+        images: [
+          for (final item in (json['images'] as List? ?? const []))
+            TvPicture.fromJson(item as Map<String, dynamic>),
+        ],
+        nextBatch: (json['next_batch'] as int?) ?? 0,
+        seed: json['seed'] as String?,
+      );
+
+  final List<TvPicture> images;
+
+  /// The batch to ask for once these have shown; 0 starts a new walk.
+  final int nextBatch;
+
+  /// The order of the walk, sent back with its next batches.
+  final String? seed;
+}
+
+/// Which batch to ask for: no `seed` starts a walk in the order of the hour.
+typedef TvBatchRequest = ({int number, String? seed});
+
 /// The landscape pictures behind the player and the resting screens, from
-/// the backend (`/api/v1/background-images/`), as Apple TV's
-/// `BackgroundGallery`: by day mountains, fields, forests and sea, after
-/// dusk (or in the night hours) stars, the moon and the aurora; shuffled,
-/// one at a time, another every [TvAmbientSettings.pictureInterval].
-/// While the song heard has categories (moods), the pictures sharing one
-/// come up more often ([weightedPick]).
+/// the backend (`/api/v1/background-images/?season=current`), as Apple TV's
+/// `BackgroundGallery`: the pictures of the season, 50 at a time; by day
+/// mountains, fields, forests and sea, after dusk (or in the night hours)
+/// stars, the moon and the aurora; shuffled, one at a time, another every
+/// [TvAmbientSettings.pictureInterval]. While the song heard has categories
+/// (moods), the pictures sharing one come up more often ([weightedPick]).
+///
+/// Once every picture of the hour in a batch has shown, the next batch
+/// takes over; it is asked for as soon as a batch arrives, and its first
+/// picture loaded, so the change shows no gap. The backend walks the
+/// season's whole pool before a picture comes back.
 class TvBackgroundGallery extends ChangeNotifier {
   TvBackgroundGallery._() {
     final saved = _prefs.getString(_cacheKey);
@@ -94,11 +131,16 @@ class TvBackgroundGallery extends ChangeNotifier {
 
   static final instance = TvBackgroundGallery._();
 
+  /// Wide enough for a 1080p screen; the screens and the preloading ask
+  /// for the same size, so a preloaded picture is the one shown.
+  static const screenPixels = 1920;
+
   static const _cacheKey = 'tv.backgroundPictures';
-  static const _api = 'https://api.radiocrestin.ro/api/v1/background-images/';
 
   static SharedPreferences get _prefs => GetIt.instance<SharedPreferences>();
 
+  /// Every picture of the batch; [_order] holds those of the time of day,
+  /// in the order they show.
   List<TvPicture> _all = const [];
   List<TvPicture> _order = const [];
   int _index = 0;
@@ -107,6 +149,22 @@ class TvBackgroundGallery extends ChangeNotifier {
   Timer? _rotation;
   final _random = math.Random();
 
+  /// The pictures of this batch that have shown.
+  final _shown = <int>{};
+
+  /// Whether a batch came from the API since launch.
+  bool _hasBatch = false;
+
+  /// The batch after this one: its request, and the batch once it is here,
+  /// with the picture of it that shows first, loaded ahead.
+  TvBatchRequest _following = (number: 0, seed: null);
+  TvPictureBatch? _upcoming;
+  TvPicture? _upcomingFirst;
+  bool _loadingUpcoming = false;
+
+  /// Counts the batches taken: an answer for an earlier one is dropped.
+  int _taken = 0;
+
   /// The moods of the song the listener hears: the current station's song,
   /// which follows the buffered audio, not the live one ahead of it.
   Set<String> Function() songCategories = _heardSongCategories;
@@ -114,32 +172,50 @@ class TvBackgroundGallery extends ChangeNotifier {
   /// The picture on screen now, null before any arrived.
   TvPicture? current;
 
-  /// Loads the pictures, at most once a day from the backend's cache.
+  /// Loads the first batch of the season, once; the saved one stays when
+  /// the API does not answer, and the next call tries again.
   Future<void> refresh() async {
-    final day = DateTime.now().millisecondsSinceEpoch ~/ 1000 ~/ 86400 * 86400;
+    if (_hasBatch) return;
+    final batch = await _fetch((number: 0, seed: null));
+    if (batch == null || batch.images.isEmpty || _hasBatch) return;
+    _hasBatch = true;
+    _take(batch);
+  }
+
+  /// A batch of the season's pictures; null when the API does not answer.
+  static Future<TvPictureBatch?> _fetch(TvBatchRequest request) async {
     try {
       final response = await http
-          .get(Uri.parse('$_api?timestamp=$day'))
+          .get(batchUri(request))
           .timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) return;
-      final fresh = _decode(response.body);
-      if (fresh.isEmpty) return;
-      unawaited(_prefs.setString(_cacheKey, response.body));
-      // Pictures equal by id: compare what they carry, categories included.
-      if (jsonEncode(fresh) == jsonEncode(_all)) return;
-      _adopt(fresh);
+      if (response.statusCode != 200) return null;
+      return TvPictureBatch.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>);
     } catch (e) {
-      debugPrint('TvBackgroundGallery: refresh failed: $e');
+      debugPrint('TvBackgroundGallery: batch ${request.number} failed: $e');
+      return null;
     }
   }
 
-  static List<TvPicture> _decode(String body) {
-    final json = jsonDecode(body) as Map<String, dynamic>;
-    return [
-      for (final item in (json['images'] as List? ?? const []))
-        TvPicture.fromJson(item as Map<String, dynamic>),
-    ];
+  /// The address of a batch. A new walk carries the hour, which every
+  /// cache keeps the answer for: a stale copy lives no longer.
+  static Uri batchUri(TvBatchRequest request, {DateTime? at}) {
+    final seed = request.seed;
+    final seconds = (at ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    return Uri.parse('${CONSTANTS.API_BASE_URL}/background-images/')
+        .replace(queryParameters: {
+      'season': 'current',
+      'batch': '${request.number}',
+      if (seed != null)
+        'seed': seed
+      else
+        'timestamp': '${seconds ~/ 3600 * 3600}',
+    });
   }
+
+  static List<TvPicture> _decode(String body) =>
+      TvPictureBatch.fromJson(jsonDecode(body) as Map<String, dynamic>)
+          .images;
 
   /// Shows another picture every [interval].
   void rotate(Duration interval) {
@@ -156,23 +232,38 @@ class TvBackgroundGallery extends ChangeNotifier {
 
   bool get _showsNightNow => _forcesNight || TvSolarClock.isDarkNow();
 
+  /// The next picture; after the last, the list in a new order, or the next
+  /// batch once every picture of the hour has shown.
   void advance() {
     if (_showsNightNow != _showsNight) {
       _adopt(_all);
       return;
     }
     if (_order.isEmpty) return;
+    final upcoming = _upcoming;
+    if (_batchHasShown && upcoming != null) {
+      _take(upcoming, first: _upcomingFirst);
+      return;
+    }
+    if (_batchHasShown) _loadUpcoming();
     final picked = weightedPick(_order, songCategories(),
         after: current, random: _random);
     if (picked != null) {
-      current = picked;
-      notifyListeners();
+      _show(picked);
       return;
     }
     _stepOrder();
     // A draw may have shown the order's next picture already.
     if (_order[_index] == current && _order.length > 1) _stepOrder();
-    current = _order[_index];
+    _show(_order[_index]);
+  }
+
+  /// Every picture of the hour in this batch has been on screen.
+  bool get _batchHasShown => _order.every((p) => _shown.contains(p.id));
+
+  void _show(TvPicture picture) {
+    current = picture;
+    _shown.add(picture.id);
     notifyListeners();
   }
 
@@ -181,6 +272,53 @@ class TvBackgroundGallery extends ChangeNotifier {
     if (_index >= _order.length) {
       _order = _reshuffled(_order, after: current);
       _index = 0;
+    }
+  }
+
+  /// Shows [batch] from now on (from [first] when it has a picture of the
+  /// hour), keeps it for the next launch and asks for the next.
+  void _take(TvPictureBatch batch, {TvPicture? first}) {
+    _taken++;
+    _following = (
+      number: batch.nextBatch,
+      seed: batch.nextBatch == 0 ? null : batch.seed,
+    );
+    _upcoming = null;
+    _upcomingFirst = null;
+    _loadingUpcoming = false;
+    _shown.clear();
+    unawaited(
+        _prefs.setString(_cacheKey, jsonEncode({'images': batch.images})));
+    _adopt(batch.images, first: first);
+    _loadUpcoming();
+  }
+
+  /// Asks for the batch after this one, unless it is here or on its way;
+  /// its first picture of the hour starts loading at once.
+  void _loadUpcoming() {
+    if (!_hasBatch || _upcoming != null || _loadingUpcoming) return;
+    _loadingUpcoming = true;
+    final taken = _taken;
+    unawaited(_fetch(_following).then((batch) {
+      if (taken != _taken) return;
+      _loadingUpcoming = false;
+      if (batch == null || batch.images.isEmpty) return;
+      final night = _showsNightNow;
+      final first = ([...batch.images]..shuffle(_random)).firstWhere(
+          (p) => p.showsAtNight(night),
+          orElse: () => batch.images.first);
+      _upcoming = batch;
+      _upcomingFirst = first;
+      unawaited(_preload(first));
+    }));
+  }
+
+  /// Loads the picture into the image disk cache before it is on screen.
+  static Future<void> _preload(TvPicture picture) async {
+    try {
+      await getNetworkImageData(picture.sized(screenPixels));
+    } catch (e) {
+      debugPrint('TvBackgroundGallery: preload failed: $e');
     }
   }
 
@@ -223,20 +361,31 @@ class TvBackgroundGallery extends ChangeNotifier {
     return station?.songCategories.toSet() ?? const {};
   }
 
-  /// Any picture but [other], whatever the hour (the verse's "Aleatorie").
+  /// Any picture of the batch but [other], whatever the hour (the verse's
+  /// "Aleatorie").
   TvPicture? anyPicture({TvPicture? other}) {
     final others = _all.where((p) => p != other).toList();
     final from = others.isEmpty ? _all : others;
     return from.isEmpty ? null : from[math.Random().nextInt(from.length)];
   }
 
-  void _adopt(List<TvPicture> list, {bool notify = true}) {
+  void _adopt(List<TvPicture> list, {bool notify = true, TvPicture? first}) {
     _all = list;
     _showsNight = _showsNightNow;
     final ofTheHour = list.where((p) => p.showsAtNight(_showsNight)).toList();
-    _order = [...(ofTheHour.isEmpty ? list : ofTheHour)]..shuffle();
+    // A list without a picture for the hour shows what it has, and not the
+    // picture on screen first.
+    final order =
+        _reshuffled(ofTheHour.isEmpty ? list : ofTheHour, after: current);
+    final at = first == null || first == current ? -1 : order.indexOf(first);
+    if (at > 0) {
+      order[at] = order[0];
+      order[0] = first!;
+    }
+    _order = order;
     _index = 0;
     current = _order.isEmpty ? null : _order.first;
+    if (current case final shown?) _shown.add(shown.id);
     if (notify) notifyListeners();
   }
 

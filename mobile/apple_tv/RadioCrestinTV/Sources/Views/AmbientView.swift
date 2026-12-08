@@ -81,9 +81,7 @@ struct BackgroundPicture: View {
 
     @Environment(\.displayScale) private var displayScale
 
-    /// Wide enough for a 1080p screen; a 4K picture would push the station
-    /// logos out of the shared image cache (64 MB).
-    private static let pixels: CGFloat = 1920
+    private static let pixels = BackgroundGallery.screenPixels
 
     var body: some View {
         if let picture = gallery.current,
