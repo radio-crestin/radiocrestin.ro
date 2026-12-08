@@ -13,6 +13,7 @@ import '../utils.dart';
 import 'animated_play_button.dart';
 import 'bottom_toast.dart';
 import 'player_video_surface.dart';
+import 'seek_slider.dart';
 import 'video_overlay_controls.dart';
 import 'youtube_iframe_player.dart';
 
@@ -263,8 +264,8 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
   }
 }
 
-/// 16:9 media area that crossfades between the audio artwork, the media_kit
-/// video output and the inline YouTube player as the current item changes.
+/// 16:9 media area that crossfades between the audio artwork, the video and
+/// the inline YouTube player as the kind of the current item changes.
 class _MediaSurface extends StatelessWidget {
   const _MediaSurface({
     required this.audioHandler,
@@ -313,7 +314,9 @@ class _MediaSurface extends StatelessWidget {
         ),
       );
     } else if (isVideoContent) {
-      kind = 'video-${item?.id}';
+      // One picture for every video item: the next one shows in place, in
+      // the same player, without a second picture fading in over it.
+      kind = 'video';
       // The picture only; the title, scrubber and transport sit under it,
       // and its fullscreen view overlays them. VOD (items are not live).
       child = VideoPlayerStage(
@@ -473,22 +476,18 @@ class _VodProgressBarState extends State<_VodProgressBar> {
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
           ),
-          child: Slider(
+          child: SeekSlider(
             value: sliderValue.clamp(0.0, maxValue),
             max: maxValue,
-            onChanged: hasDuration && widget.seekable
-                ? (v) => setState(() => _dragValue = v)
-                : null,
-            onChangeEnd: hasDuration && widget.seekable
-                ? (v) {
-                    widget.controller
-                        .seek(Duration(milliseconds: v.round()));
-                    setState(() {
-                      _position = Duration(milliseconds: v.round());
-                      _dragValue = null;
-                    });
-                  }
-                : null,
+            canSeek: hasDuration && widget.seekable,
+            onChanged: (v) => setState(() => _dragValue = v),
+            onChangeEnd: (v) {
+              widget.controller.seek(Duration(milliseconds: v.round()));
+              setState(() {
+                _position = Duration(milliseconds: v.round());
+                _dragValue = null;
+              });
+            },
           ),
         ),
         Padding(

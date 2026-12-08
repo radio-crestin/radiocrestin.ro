@@ -21,11 +21,16 @@ struct AmbientView: View {
     let station: Station?
     @ObservedObject var player: AudioPlayer
     @ObservedObject var gallery: BackgroundGallery
+    /// The song's lyrics above it, or a notice that it has some
+    /// (`AmbientLyrics`); none where the screen shows no lyrics.
+    var lyrics: AmbientLyricsSource? = nil
 
     var body: some View {
         ZStack {
             Theme.background
             BackgroundPicture(gallery: gallery, fallback: station)
+            // The fire, while the fireplace burns, over the picture.
+            FireplaceBackdrop()
             legibilityShade
             VStack(alignment: .leading) {
                 HStack(alignment: .top) {
@@ -33,12 +38,14 @@ struct AmbientView: View {
                     AmbientClock()
                 }
                 Spacer()
+                lyricsBlock
                 HStack(alignment: .bottom) {
                     if let station {
-                        AmbientNowPlaying(station: station, player: player)
+                        AmbientNowPlaying(station: station, player: player,
+                                          showsLyricsNotice: showsLyricsNotice)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
-                    PictureCredit(picture: gallery.current)
+                    BackdropCredit(picture: gallery.current)
                 }
             }
             .padding(.horizontal, AmbientLayout.sideInset)
@@ -128,12 +135,15 @@ struct AmbientClock: View {
     }
 }
 
-/// What plays: its picture, the song (or the playlist's item), the artist
-/// and the station. A station without a song names itself once, larger,
-/// beside its picture.
+/// What plays: its picture, the station's line, the song (or the
+/// playlist's item) and the artist. A station without a song shows the
+/// same lines, its name as the song and no artist, so nothing moves when
+/// a song comes or goes.
 struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
+    /// "Melodia are versuri" over the song (`AmbientLyricsNotice`).
+    var showsLyricsNotice = false
 
     private static let side: CGFloat = 220
 
@@ -144,16 +154,10 @@ struct AmbientNowPlaying: View {
             NowPlayingArtwork(station: station, player: player, side: Self.side,
                               cornerRadius: 18)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
-            Group {
-                if namesOnlyTheStation {
-                    stationAlone
-                } else {
-                    songAndStation
-                }
-            }
-            .shadow(color: .black.opacity(0.4), radius: 10)
-            .id(title + artist)
-            .transition(.opacity)
+            songAndStation
+                .shadow(color: .black.opacity(0.4), radius: 10)
+                .id(title + artist)
+                .transition(.opacity)
         }
         .frame(maxWidth: 1100, alignment: .leading)
         .animation(.easeInOut(duration: 0.4), value: title + artist)
@@ -162,6 +166,12 @@ struct AmbientNowPlaying: View {
 
     private var songAndStation: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Over the lines, beside the picture's upper half: the lines
+            // stand where they were.
+            if showsLyricsNotice {
+                AmbientLyricsNotice()
+                    .padding(.bottom, 6)
+            }
             // The paused badge after the name: before it, it moved the name.
             // As on the player: its name, who listens, its rating.
             HStack(spacing: Theme.Spacing.sm) {
@@ -171,27 +181,13 @@ struct AmbientNowPlaying: View {
             // One line: the block keeps its height from song to song.
             MarqueeText(text: title, font: .system(size: 44, weight: .heavy))
                 .foregroundStyle(.white)
-            if !artist.isEmpty {
-                Text(artist)
-                    .font(.system(size: 28))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1)
-            }
-        }
-    }
-
-    /// The station's name alone, in the middle of its picture's height:
-    /// on the lower edge, a single line looked dropped.
-    private var stationAlone: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Text(station.title)
-                .font(.system(size: 56, weight: .heavy))
-                .foregroundStyle(.white)
+            // Laid out even without an artist (blank), so the block keeps
+            // its height and the lines above it their place.
+            Text(artist.isEmpty ? " " : artist)
+                .font(.system(size: 28))
+                .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            playbackSign(height: 30)
         }
-        .frame(height: Self.side)
     }
 
     /// "În pauză" while paused; nothing moves while it plays. Laid out all
@@ -203,11 +199,6 @@ struct AmbientNowPlaying: View {
             .opacity(player.wantsToPlay ? 0 : 1)
             .accessibilityHidden(player.wantsToPlay)
             .accessibilityLabel("În pauză")
-    }
-
-    /// No song, or a "song" that is the station's own name.
-    private var namesOnlyTheStation: Bool {
-        artist.isEmpty && title.caseInsensitiveCompare(station.title) == .orderedSame
     }
 
     private var title: String { NowPlayingLines.title(station, player: player) }

@@ -1,0 +1,62 @@
+[
+  {
+    "slug": "fireplace-hearth",
+    "title": "Șemineu cu lemne",
+    "kind": "fireplace",
+    "order": 1,
+    "files": {
+      "video": "fireplace-hearth.mp4",
+      "poster": "fireplace-hearth.jpg",
+      "sound": "fire-crackle.m4a"
+    },
+    "sources": {
+      "video": "https://videos.pexels.com/video-files/11353677/11353677-hd_1920_1080_30fps.mp4",
+      "poster": "https://images.pexels.com/videos/11353677/blazing-fire-bonfire-burning-burning-flame-11353677.jpeg?auto=compress&cs=tinysrgb&w=1920",
+      "sound": "https://cdn.freesound.org/previews/496/496130_2367139-hq.mp3"
+    },
+    "author": "dabatepatvideos",
+    "source_url": "https://www.pexels.com/video/wood-burning-in-fireplace-11353677/",
+    "sound_source_url": "https://freesound.org/people/petebuchwald/sounds/496130/",
+    "license_note": "Video: Pexels License (https://www.pexels.com/license/): free to use in an app, no attribution required, may be modified; not to be resold unaltered or put on another stock site. Our copy: 28 s of the 30 s clip at 1920×1080, its last 2 s crossfaded into its first so it loops seamlessly, no sound. Sound: \"Fireplace for Six Minutes (Stereo)\" by petebuchwald on Freesound, Creative Commons 0 (public domain dedication). Our copy: 2 minutes of it, crossfaded into a loop, at -16 LUFS."
+  },
+  {
+    "slug": "fireplace-flames",
+    "title": "Flăcări liniștite",
+    "kind": "fireplace",
+    "order": 2,
+    "files": {
+      "video": "fireplace-flames.mp4",
+      "poster": "fireplace-flames.jpg",
+      "sound": "fire-crackle.m4a"
+    },
+    "sources": {
+      "video": "https://videos.pexels.com/video-files/2034100/2034100-hd_1920_1080_24fps.mp4",
+      "poster": "https://images.pexels.com/videos/2034100/free-video-2034100.jpg?auto=compress&cs=tinysrgb&w=1920",
+      "sound": "https://cdn.freesound.org/previews/496/496130_2367139-hq.mp3"
+    },
+    "author": "Rafael Visentainer",
+    "source_url": "https://www.pexels.com/video/a-burning-firewood-2034100/",
+    "sound_source_url": "https://freesound.org/people/petebuchwald/sounds/496130/",
+    "license_note": "Video: Pexels License (https://www.pexels.com/license/): free to use in an app, no attribution required, may be modified; not to be resold unaltered or put on another stock site. Our copy: 28 s of the 30 s clip at 1920×1080, its last 2 s crossfaded into its first so it loops seamlessly, no sound. Sound: \"Fireplace for Six Minutes (Stereo)\" by petebuchwald on Freesound, Creative Commons 0 (public domain dedication). Our copy: 2 minutes of it, crossfaded into a loop, at -16 LUFS."
+  },
+  {
+    "slug": "fireplace-embers",
+    "title": "Jar și flăcări mici",
+    "kind": "fireplace",
+    "order": 3,
+    "files": {
+      "video": "fireplace-embers.mp4",
+      "poster": "fireplace-embers.jpg",
+      "sound": "fire-crackle.m4a"
+    },
+    "sources": {
+      "video": "https://videos.pexels.com/video-files/26583810/11964987_1920_1080_24fps.mp4",
+      "poster": "https://images.pexels.com/videos/26583810/pexels-photo-26583810.jpeg?auto=compress&cs=tinysrgb&w=1920",
+      "sound": "https://cdn.freesound.org/previews/496/496130_2367139-hq.mp3"
+    },
+    "author": "IslandHopper X",
+    "source_url": "https://www.pexels.com/video/a-fire-is-burning-in-a-fireplace-with-a-black-background-26583810/",
+    "sound_source_url": "https://freesound.org/people/petebuchwald/sounds/496130/",
+    "license_note": "Video: Pexels License (https://www.pexels.com/license/): free to use in an app, no attribution required, may be modified; not to be resold unaltered or put on another stock site. Our copy: the first 40 s of the 66 s clip at 1920×1080, its last 2 s crossfaded into its first so it loops seamlessly, no sound. Sound: \"Fireplace for Six Minutes (Stereo)\" by petebuchwald on Freesound, Creative Commons 0 (public domain dedication). Our copy: 2 minutes of it, crossfaded into a loop, at -16 LUFS."
+  }
+]

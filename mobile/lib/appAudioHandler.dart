@@ -2998,18 +2998,20 @@ class AppAudioHandler extends BaseAudioHandler {
       );
     }
 
-    if (Platform.isAndroid) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (switchId != _stationSwitchId) return;
-    }
-
-    // TV station: play video via media_kit when eligible; otherwise fall
-    // through to the just_audio path, which plays the audio track of the
-    // HLS/MP4 stream with all existing behavior.
+    // TV station: play its video when eligible; otherwise fall through to
+    // the just_audio path, which plays the audio track of the HLS/MP4
+    // stream with all existing behavior.
     final videoUrl = _tvVideoUrl(station);
     if (videoUrl != null) {
       _isConnecting = false;
       return _enterVideoMode(videoUrl, live: true);
+    }
+
+    // just_audio's HLS on Android needs a beat after the stop above (an
+    // auto-start bug, 2025); the video player does not.
+    if (Platform.isAndroid) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      if (switchId != _stationSwitchId) return;
     }
 
     return play();
@@ -5142,16 +5144,16 @@ class AppAudioHandler extends BaseAudioHandler {
   /// [url] on the video player, which becomes the single audio+video source.
   /// [live] marks a TV stream (no VOD timeline); [startPosition] carries a VOD
   /// position across a background handoff. The iOS silence keep-alive covers
-  /// the swap so the app isn't suspended mid-handoff.
+  /// the swap, so the lock screen never shows the gap between the players.
   Future<void> _enterVideoMode(
     String url, {
     required bool live,
     Duration? startPosition,
   }) async {
     _trace('enterVideoMode($url, live=$live)');
-    if (Platform.isIOS) {
-      await _startSilenceKeepAlive();
-    }
+    // Not awaited: video mode starts only in the foreground, where iOS
+    // suspends nothing, and its first load would hold the picture back.
+    if (Platform.isIOS) unawaited(_startSilenceKeepAlive());
     _disconnectTimer?.cancel();
     _bufferingStallTimer?.cancel();
     _stopHlsPlaylistRefresh();

@@ -32,6 +32,8 @@ struct RootView: View {
     @StateObject private var gallery = BackgroundGallery()
     @StateObject private var verses = DailyVerseStore()
     @StateObject private var nightModes = NightModes()
+    /// Kept, not observed: only the views that show the fire observe it.
+    private let fireplace = Fireplace.shared
     /// Counts the asks for the resting screen at once: the corner's
     /// screensaver button, Back while a station plays, a press on the card
     /// of the video that plays.
@@ -127,6 +129,8 @@ struct RootView: View {
                 catalog: appState,
                 ambient: ambient,
                 nightModes: nightModes,
+                fireplace: fireplace.settings,
+                fireplaceFiles: fireplace.videos,
                 playback: playback,
                 onBack: { isSettingsPresented = false }
             )
@@ -140,12 +144,18 @@ struct RootView: View {
                 ActivityMonitor.shared.wake()
             }
             playback.start(appState: appState, songRatings: songRatings)
+            fireplace.follow(playback.player)
             topShelf.follow(appState)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
+            #if DEBUG
+            if let link = DebugLaunch.stationLink { open(link) }
+            #endif
             async let pictures: Void = gallery.refresh()
+            async let videos: Void = fireplace.refresh()
             await appState.loadStations()
             await pictures
+            await videos
         }
         .onChange(of: scenePhase) { _, phase in
             handleScenePhase(phase)
@@ -427,6 +437,7 @@ struct RootView: View {
             Task {
                 await appState.onAppResumed()
                 await gallery.refresh()
+                await fireplace.refresh()
             }
         default:
             break
@@ -456,6 +467,8 @@ private struct SettingsScreen: View {
     let catalog: AppState
     let ambient: AmbientSettings
     let nightModes: NightModes
+    let fireplace: FireplaceSettings
+    let fireplaceFiles: BackgroundVideoStore
     let playback: PlaybackCoordinator
     let onBack: () -> Void
 
@@ -469,6 +482,8 @@ private struct SettingsScreen: View {
                 catalog: catalog,
                 ambient: ambient,
                 nightModes: nightModes,
+                fireplace: fireplace,
+                fireplaceFiles: fireplaceFiles,
                 playback: playback,
                 onBack: onBack
             )
@@ -618,7 +633,9 @@ private struct HomeAmbient: View {
                     station: player.wantsToPlay || appState.isPlaybackPaused
                         ? appState.currentStation : nil,
                     player: player,
-                    gallery: gallery
+                    gallery: gallery,
+                    lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
+                                                showsWords: ambient.showsRestingLyrics)
                 )
                 .transition(.opacity)
             }
@@ -629,8 +646,13 @@ private struct HomeAmbient: View {
         .task(id: VerseWait(since: activity.lastActivity,
                             stoppedAt: player.stoppedPlayingAt,
                             isPlaying: player.wantsToPlay)) {
-            showsVerse = false
-            guard ambient.verseDelay > 0, !player.wantsToPlay else { return }
+            // A press wakes the whole idle screen: the verse stays while it
+            // goes, so the station's page comes straight from the verse, not
+            // through the playing screen (the user: "from Bible verse, don't
+            // go through screen saver … go directly to station page"). Only
+            // a station that starts playing takes the verse's place.
+            if player.wantsToPlay { showsVerse = false }
+            guard ambient.verseDelay > 0, !player.wantsToPlay, !showsVerse else { return }
             let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
             let left = restingSince
                 .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow

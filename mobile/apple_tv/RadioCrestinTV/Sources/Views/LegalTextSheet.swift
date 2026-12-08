@@ -87,8 +87,10 @@ struct LegalBlock: Identifiable, Equatable {
 
     /// The page's headings, paragraphs and list items, in order, as plain
     /// text; the page's own title (`h1`) is left out, the sheet shows it.
-    static func parse(html: String) -> [LegalBlock] {
-        let pattern = #"<(h2|h3|p|li)[^>]*>(.*?)</\1>"#
+    static func parse(html page: String) -> [LegalBlock] {
+        let html = text(of: page)
+        // The tag's name ends at a space or `>`: `<li` is not `<link`.
+        let pattern = #"<(h2|h3|p|li)(?:\s[^>]*)?>(.*?)</\1>"#
         guard let regex = try? NSRegularExpression(
             pattern: pattern, options: [.dotMatchesLineSeparators, .caseInsensitive]
         ) else { return [] }
@@ -105,6 +107,15 @@ struct LegalBlock: Identifiable, Equatable {
                 text: tag == "li" ? "• " + text : text
             )
         }
+    }
+
+    /// The page's own text: its `<main>` (the whole page if it has none),
+    /// without scripts or styles, so the head's code never shows.
+    private static func text(of page: String) -> String {
+        let main = page.range(of: #"(?is)<main\b[^>]*>.*</main>"#, options: .regularExpression)
+            .map { String(page[$0]) } ?? page
+        return main.replacingOccurrences(
+            of: #"(?is)<(script|style)\b.*?</\1>"#, with: "", options: .regularExpression)
     }
 
     private static func plainText(_ fragment: String) -> String {

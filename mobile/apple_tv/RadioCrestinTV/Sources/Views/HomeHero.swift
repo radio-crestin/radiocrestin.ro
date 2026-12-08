@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The top of the home screen's page: the station that plays (see
 /// `HomeHeroStation`), shown large, with what its card has no room for
-/// (the artist, the listeners, its categories) over a blur of its
-/// picture. It scrolls away with the page.
+/// (the artist, the listeners) over a blur of its picture. It scrolls
+/// away with the page.
 ///
 /// It only draws. Its buttons (play, previous / next, favorite, the
 /// full player) stand over it in `HomeChrome`, under its lines: where it
@@ -16,8 +16,6 @@ struct HomeHero: View {
     /// Nothing plays, and the station is the one played last.
     let wasHeardLast: Bool
     let isFavorite: Bool
-    /// The categories the station is filed under, the first ones.
-    let categories: [String]
     /// The playlist's item that plays, which the title names.
     var itemTitle: String? = nil
     /// A video plays behind the screen (`VideoBackdrop`): no blurred
@@ -89,7 +87,7 @@ struct HomeHero: View {
                 .foregroundStyle(Theme.textPrimary)
                 .frame(height: Self.titleHeight, alignment: .leading)
                 .padding(.top, Self.titleGap)
-            Text(HomeHeroText.subtitle(station, categories: categories))
+            Text(HomeHeroText.subtitle(station))
                 .font(.system(size: Self.songSize))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
@@ -206,18 +204,17 @@ enum HomeHeroText {
         station.kind == .radio && !station.songTitle.isEmpty ? station.songTitle : station.title
     }
 
-    /// Under the title: the artist; without a song, what the station is
-    /// (a playlist's items, or its categories).
     /// A playlist's item plays: it has a length to move through, on a
     /// scrubber between the hero's lines and its buttons.
     static func hasScrubber(_ station: Station, isCurrent: Bool, playsItem: Bool) -> Bool {
         station.kind == .playlist && isCurrent && playsItem
     }
 
-    static func subtitle(_ station: Station, categories: [String]) -> String {
-        if station.kind == .radio, !station.songTitle.isEmpty { return station.songArtist }
-        if station.kind != .radio { return station.cardSubtitle }
-        return categories.joined(separator: " · ")
+    /// Under the title: a radio's artist, blank without a song (the line
+    /// keeps its room, so nothing moves when a song comes or goes); what a
+    /// TV or playlist station is.
+    static func subtitle(_ station: Station) -> String {
+        station.kind == .radio ? station.songArtist : station.cardSubtitle
     }
 
     /// What the station plays: a radio's song with its artist ("Psalmul

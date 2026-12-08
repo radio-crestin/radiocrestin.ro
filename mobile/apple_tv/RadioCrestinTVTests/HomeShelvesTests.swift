@@ -387,7 +387,6 @@ final class HomeShelvesTests: XCTestCase {
         XCTAssertEqual(
             shelves.map { $0.stations.map(\.id) }, [[], [1], [2, 3], [4]]
         )
-        XCTAssertEqual(HomeShelves.categoryNames(of: 2, in: shelves), ["Popular"])
     }
 
     /// A "Popular" with none of the app's stations takes none away.
@@ -405,27 +404,6 @@ final class HomeShelvesTests: XCTestCase {
         XCTAssertEqual(
             shelves.first { $0.id == .group(2) }?.stations.map(\.id), [2, 3]
         )
-    }
-
-    // MARK: - The hero's categories
-
-    /// In the order of the rows: "Copii" stands over "Muzica".
-    func test_the_hero_names_a_stations_first_two_categories() {
-        let shelves = rows(
-            favorites: [1],
-            groups: [
-                group(1, "general", order: 1, holding: [1, 2]),
-                group(2, "muzica", order: 2, holding: [1, 3]),
-                group(11, "copii", order: 9, holding: [1, 4]),
-            ]
-        )
-
-        XCTAssertEqual(
-            HomeShelves.categoryNames(of: 1, in: shelves),
-            ["General", "Copii"]
-        )
-        XCTAssertEqual(HomeShelves.categoryNames(of: 4, in: shelves), ["Copii"])
-        XCTAssertEqual(HomeShelves.categoryNames(of: 99, in: shelves), [])
     }
 }
 

@@ -10,6 +10,7 @@ import '../../services/default_settings.dart';
 import '../../services/home_display.dart';
 import '../../services/station_data_service.dart';
 import '../ambient/tv_ambient_settings.dart';
+import '../ambient/tv_fireplace.dart';
 import '../widgets/tv_circle_button.dart';
 import 'tv_settings_rows.dart';
 import 'tv_settings_sections.dart';
@@ -21,8 +22,8 @@ import 'tv_station_picker.dart';
 /// rows (icon, name, value, chevron), the first one in focus.
 ///
 /// "Încărcare în avans" opens its choices at once; "Posturi afișate", "Mod
-/// de noapte", "Ecran de redare", "Versetul zilei" and "Legal" open their
-/// section in a modal ([showTvSettingsSection]), whose choices stack over it. Left from
+/// de noapte", "Ecran de redare", "Versetul zilei", "Șemineu" and "Legal"
+/// open their section in a modal ([showTvSettingsSection]), whose choices stack over it. Left from
 /// the rows reaches "Înapoi", Right from it comes back; "Înapoi" and Back
 /// close the page.
 class TvSettings extends StatefulWidget {
@@ -243,6 +244,8 @@ class _Groups extends StatelessWidget {
   static final _changes = Listenable.merge([
     TvAmbientSettings.instance,
     TvNightModes.instance,
+    TvFireplaceSettings.instance,
+    TvFireplace.instance,
     SeekModeManager.seekMode,
   ]);
 
@@ -283,6 +286,9 @@ class _Groups extends StatelessWidget {
           TvSettingsRow('Versetul zilei', Icons.menu_book_rounded,
               tvDelayLabel(ambient.verseDelay),
               onPressed: () => open(TvSettingsSection.verse)),
+          TvSettingsRow('Șemineu', Icons.local_fire_department_outlined,
+              tvFireplaceLabel(TvFireplaceSettings.instance),
+              onPressed: () => open(TvSettingsSection.fireplace)),
         ]),
         TvSettingsGroup('Ajutor', rows: [
           TvSettingsRow('Scrie-ne pe WhatsApp', Icons.chat_rounded, 'Cod QR',
@@ -364,8 +370,9 @@ class _Groups extends StatelessWidget {
     final ok = await showTvConfirm(
       context,
       title: 'Revii la valorile implicite?',
-      message: 'Setările ecranului de redare, ale versetului și de noapte. '
-          'Favoritele, posturile afișate, aranjarea și categoriile rămân.',
+      message: 'Setările ecranului de redare, ale versetului, de noapte și '
+          'șemineul. Favoritele, posturile afișate, aranjarea și categoriile '
+          'rămân.',
       confirm: 'Revino',
     );
     if (ok) await TvSettingsDefaults.reset();

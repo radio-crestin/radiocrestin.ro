@@ -104,7 +104,11 @@ dependencies:
   # (libmpv) plays HLS/MP4 video with perfect audio+video sync in the app's
   # "video mode". media_kit_libs_video (above) already ships the native libs.
   media_kit: ^1.2.6
-  media_kit_video: ^2.0.1
+  # Vendored fork of media_kit_video 2.0.1, patched so that it never blocks
+  # Android's main thread on libmpv, which froze the picture when switching
+  # videos. See packages/media_kit_video/PATCH.md.
+  media_kit_video:
+    path: packages/media_kit_video
   # YouTube playlist items are rendered by the UI layer via an inline iframe
   # player; the playback engine only orchestrates (skip in car/cast, pause in
   # background) and receives ended/error callbacks from the UI.

@@ -69,6 +69,10 @@ final class SongLyricsStore: ObservableObject {
         case failed
     }
 
+    /// The app's one store: the lyrics button and the resting screen
+    /// (`AmbientLyrics`) fetch a song's lyrics once between them.
+    static let shared = SongLyricsStore()
+
     @Published private(set) var entries: [Int: Entry] = [:]
 
     private let fetch: (Int) async throws -> SongLyrics

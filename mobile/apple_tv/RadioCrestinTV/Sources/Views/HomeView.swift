@@ -301,6 +301,9 @@ struct HomeView: View {
             ZStack {
                 HomeBackdrop()
                 PictureBackdrop(gallery: gallery)
+                // As dark as the picture's dim (0.62) leaves a bright
+                // landscape: the fire itself is dark.
+                FireplaceBackdrop(dim: 0.45)
                 VideoBackdrop(player: player)
                     .opacity(showsStationPage ? 1 : 0)
                 PlayerShade()
@@ -814,9 +817,6 @@ private struct PlayingStationHero: View {
                     isConnecting: connecting.isOn && saysConnecting,
                     wasHeardLast: hero.reason == .heardLast,
                     isFavorite: appState.isFavorite(station),
-                    categories: HomeShelves.categoryNames(
-                        of: station.id, in: shelves
-                    ),
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
                     showsVideo: isCurrent && player.isVideoContent,
                     subtitleIsButton: station.kind == .playlist
