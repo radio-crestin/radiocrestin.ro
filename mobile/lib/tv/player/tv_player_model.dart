@@ -15,6 +15,7 @@ import '../../services/video_subtitles.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../home/tv_home_text.dart';
+import '../tv_playback_steps.dart';
 import 'tv_recent_songs.dart';
 
 export 'tv_recent_songs.dart' show TvRecentSong;
@@ -23,31 +24,40 @@ export 'tv_recent_songs.dart' show TvRecentSong;
 /// and its song (the one the listener hears, as the rest of the app shows
 /// it), the playback, the favorite, the song's like, the playlist, and the
 /// station's recent songs.
+///
+/// A station picked on the TV shows from the press on, before the player
+/// has it ([TvPlaybackSteps.tuning]): its lines, its picture, and pause
+/// with the spinner; what the player still holds of the last station (its
+/// video, its playlist) waits until then.
 class TvPlayerModel extends ChangeNotifier {
   TvPlayerModel() {
-    station = _audio.currentStation.valueOrNull;
+    // A new screen starts from what the player has.
+    TvPlaybackSteps.tuned();
+    _current = _audio.currentStation.valueOrNull;
     favorites = _data.favoriteStationSlugs.value;
     _readPlayback(_audio.playbackState.value);
-    isVideoMode = _audio.isVideoMode.value;
-    youtubeItem = _playlist.youtubeRequest.valueOrNull;
-    playlistItems = _playlist.items.value;
-    playlistIndex = _playlist.currentIndex.value;
+    _isVideoMode = _audio.isVideoMode.value;
+    _youtubeItem = _playlist.youtubeRequest.valueOrNull;
+    _playlistItems = _playlist.items.value;
+    _playlistIndex = _playlist.currentIndex.value;
     subtitleTracks = _video.subtitleTracks;
     selectedSubtitle = _video.selectedSubtitle;
-    _readLike();
-    _loadRecentSongs();
-    _prefetchLyrics();
+    _stationChanged();
     _on(_audio.currentStation.stream, (Station? s) {
-      station = s;
-      _readLike();
-      _loadRecentSongs();
-      _prefetchLyrics();
+      _current = s;
+      // The station picked has come: [_onTuning] goes on from there.
+      if (s != null && TvPlaybackSteps.tuning.value?.id == s.id) {
+        TvPlaybackSteps.tuned();
+        return;
+      }
+      _stationChanged();
     });
+    TvPlaybackSteps.tuning.addListener(_onTuning);
     _on(_data.favoriteStationSlugs.stream, (List<String> f) => favorites = f);
-    _on(_audio.isVideoMode.stream, (bool v) => isVideoMode = v);
-    _on(_playlist.youtubeRequest.stream, (PlaylistItem? i) => youtubeItem = i);
-    _on(_playlist.items.stream, (List<PlaylistItem> i) => playlistItems = i);
-    _on(_playlist.currentIndex.stream, (int i) => playlistIndex = i);
+    _on(_audio.isVideoMode.stream, (bool v) => _isVideoMode = v);
+    _on(_playlist.youtubeRequest.stream, (PlaylistItem? i) => _youtubeItem = i);
+    _on(_playlist.items.stream, (List<PlaylistItem> i) => _playlistItems = i);
+    _on(_playlist.currentIndex.stream, (int i) => _playlistIndex = i);
     _on(_video.subtitleTracksStream,
         (List<SubtitleTrack> t) => subtitleTracks = t);
     _on(_video.selectedSubtitleStream,
@@ -66,14 +76,57 @@ class TvPlayerModel extends ChangeNotifier {
   VideoPlaybackService get _video => _audio.videoService;
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
-  Station? station;
+  /// The station the player has.
+  Station? _current;
+
+  /// A station was picked and the player is getting to it.
+  bool get isTuning => TvPlaybackSteps.picked != null;
+
+  /// The station shown: the one picked, else the one the player has.
+  Station? get station => TvPlaybackSteps.picked ?? _current;
+
   List<String> favorites = const [];
   bool isPlaying = false;
   bool isLoading = false;
-  bool isVideoMode = false;
-  PlaylistItem? youtubeItem;
-  List<PlaylistItem> playlistItems = const [];
-  int playlistIndex = -1;
+
+  bool _isVideoMode = false;
+  PlaylistItem? _youtubeItem;
+  List<PlaylistItem> _playlistItems = const [];
+  int _playlistIndex = -1;
+
+  /// The station shown plays as a video, its picture behind the page.
+  bool get isVideoMode => !isTuning && _isVideoMode;
+
+  /// A YouTube clip of the station shown, whose card stands in for the
+  /// page's lines.
+  PlaylistItem? get youtubeItem => isTuning ? null : _youtubeItem;
+
+  /// The items of the station shown, when it is a playlist.
+  List<PlaylistItem> get playlistItems => isTuning ? const [] : _playlistItems;
+  int get playlistIndex => isTuning ? -1 : _playlistIndex;
+
+  void _onTuning() {
+    _stationChanged();
+    notifyListeners();
+  }
+
+  /// Another station shows: its like, its recent songs, its lyrics.
+  void _stationChanged() {
+    _readLike();
+    _loadRecentSongs();
+    _prefetchLyrics();
+  }
+
+  /// The stations before and after the one shown, as previous and next go:
+  /// their pictures load ahead, so either shows at once.
+  List<Station> get neighbours {
+    final String? slug = station?.slug;
+    if (slug == null) return const [];
+    return {
+      _data.getNextStation(slug),
+      _data.getPreviousStation(slug),
+    }.whereType<Station>().where((s) => s.slug != slug).toList();
+  }
 
   /// The subtitles the video carries, and the one shown.
   List<SubtitleTrack> subtitleTracks = const [];
@@ -128,10 +181,11 @@ class TvPlayerModel extends ChangeNotifier {
   bool get isFavorite => station != null && favorites.contains(station!.slug);
 
   /// Pause shows while the audio plays or is on its way.
-  bool get showsPause => isPlaying || isLoading || _pressedPlay;
+  bool get showsPause => isTuning || isPlaying || isLoading || _pressedPlay;
 
   /// The spinner in the play button while the station connects.
-  bool get isConnecting => isLoading || (_pressedPlay && !isPlaying);
+  bool get isConnecting =>
+      isTuning || isLoading || (_pressedPlay && !isPlaying);
 
   bool get isPlaylist => station?.isPlaylist ?? false;
 
@@ -143,6 +197,8 @@ class TvPlayerModel extends ChangeNotifier {
   void togglePlayback() {
     if (showsPause) {
       _pressedPlay = false;
+      // A pause also ends a station change on its way.
+      TvPlaybackSteps.tuned();
       _audio.pause();
     } else {
       _pressedPlay = true;
@@ -199,6 +255,7 @@ class TvPlayerModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    TvPlaybackSteps.tuning.removeListener(_onTuning);
     _recent.dispose();
     for (final s in _subscriptions) {
       s.cancel();

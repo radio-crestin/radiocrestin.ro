@@ -6,6 +6,7 @@ import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/services/station_data_service.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
 import 'package:radio_crestin/services/video_subtitles.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
@@ -444,6 +445,74 @@ void main() {
       expect(focusedButton(app), anyOf('Pauză', 'Redă'),
           reason: 'Down from the corner comes back to play');
     });
+  });
+
+  group('Station page', () {
+    test(
+        'previous and next show the other station on the press\'s own '
+        'frame, quick presses walking on one by one; the lines and the '
+        'buttons keep their places, whatever the station', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pumpFor(const Duration(seconds: 1));
+      final pane = find.byType(TvPlayerPane);
+      Finder inPane(Finder finder) =>
+          find.descendant(of: pane, matching: finder);
+      Finder stationLine(String title) =>
+          inPane(find.text(title.toUpperCase()));
+      final title = inPane(find.byType(TvMarqueeText)).first;
+      final play = inPane(find.byWidgetPredicate((w) =>
+          w is TvCircleButton && (w.label == 'Pauză' || w.label == 'Redă')));
+      final lineAt = app.tester.getRect(stationLine(Stations.alpha.title));
+      final titleAt = app.tester.getRect(title);
+      final playAt = app.tester.getRect(play);
+
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Postul următor', reason: app.describe());
+      final data = GetIt.instance<StationDataService>();
+      String shown = Stations.alpha.slug;
+      String? shownTitle;
+      for (var n = 0; n < 3; n++) {
+        final next = data.getNextStation(shown)!;
+        shown = next.slug;
+        shownTitle = next.title;
+        await app.tester
+            .sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
+        await app.tester.pump();
+        expect(stationLine(next.title), findsOneWidget,
+            reason: 'press ${n + 1} shows ${next.title} on its own frame; '
+                '${app.describe()}');
+      }
+      await app.waitFor(
+          () =>
+              app.audio.currentStation.valueOrNull?.slug == shown &&
+              app.audio.playbackState.value.playing,
+          reason: 'the last station picked, $shownTitle, to play',
+          timeout: const Duration(seconds: 30));
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(stationLine(shownTitle!), findsOneWidget, reason: app.describe());
+      expect(
+          app.tester.getRect(stationLine(shownTitle)).topLeft, lineAt.topLeft,
+          reason: 'the station\'s line in its place');
+      expect(app.tester.getRect(title).topLeft, titleAt.topLeft,
+          reason: 'the song in its place');
+
+      // A playlist: its progress bar's room was kept for every station.
+      await app.pressCard(Stations.audioPlaylist);
+      await app.waitFor(
+          () => find.byType(TvPlaylistScrubber).evaluate().isNotEmpty,
+          reason: 'the playlist\'s page, with its progress bar');
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(
+          app.tester.getRect(stationLine(Stations.audioPlaylist.title)).topLeft,
+          lineAt.topLeft,
+          reason: 'a playlist\'s line where a radio\'s is');
+      expect(app.tester.getRect(title).topLeft, titleAt.topLeft,
+          reason: 'its item where a radio\'s song is');
+      expect(app.tester.getRect(play).topLeft, playAt.topLeft,
+          reason: 'its buttons where a radio\'s are');
+    });
+
   });
 
   group('Subtitles', () {

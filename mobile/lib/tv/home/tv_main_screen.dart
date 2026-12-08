@@ -331,9 +331,7 @@ class TvMainScreenState extends State<TvMainScreen>
       _endMove();
       return;
     }
-    final fromFavorites = shelf.kind == TvShelfKind.favorites;
-    void tuneIn() => _audio.playStation(station,
-        fromFavorites: fromFavorites, fromGroup: shelf.groupSlug);
+    void tuneIn() => _tuneIn(station, shelf);
     final isCurrent = _player.station?.id == station.id;
     // A playing video's card: straight to the video.
     if (isCurrent && _player.isVideoMode && _player.showsPause) {
@@ -354,6 +352,13 @@ class TvMainScreenState extends State<TvMainScreen>
     _openPage(station: station);
     _afterTuneIn = true;
   }
+
+  /// Plays [station] as picked in [shelf]: next and previous walk that row.
+  /// It shows at once, the player getting it after the frame.
+  void _tuneIn(Station station, TvShelf? shelf) =>
+      TvPlaybackSteps.tuneIn(station,
+          fromFavorites: shelf?.kind == TvShelfKind.favorites,
+          fromGroup: shelf?.groupSlug);
 
   // MARK: - The station page
 
@@ -426,7 +431,7 @@ class TvMainScreenState extends State<TvMainScreen>
   /// play in focus once its buttons come.
   void _tuneInNext(Station next) {
     _seatsPlayUntil = DateTime.now().add(_settling);
-    _audio.playStation(next);
+    TvPlaybackSteps.tuneIn(next);
   }
 
   /// Back on the page: the list, the focus back on the card it had (or on
