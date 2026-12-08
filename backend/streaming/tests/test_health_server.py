@@ -238,6 +238,12 @@ class DeadAirTests(HealthFixture):
         self.write_silent_since(time.time() - 600)
         self.assertEqual(hs.check_health(), (True, ""))
 
+    def test_a_minute_of_it_reports_the_station_down_until_it_sounds_again(self):
+        self.assertTrue(hs.reported_up(True, None))
+        self.assertTrue(hs.reported_up(True, hs.SILENT_DOWN_AFTER - 1))
+        self.assertFalse(hs.reported_up(True, hs.SILENT_DOWN_AFTER))
+        self.assertFalse(hs.reported_up(False, None))
+
     def test_its_seconds_do_not_make_every_report_new(self):
         reason = "ffmpeg producing segments; source silent ({}s)"
         self.assertEqual(hs.report_key(True, reason.format(31)),

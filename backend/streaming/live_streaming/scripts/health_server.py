@@ -27,8 +27,11 @@ content (is_up, reason) changed, or a heartbeat every HEARTBEAT_INTERVAL
 seconds when it did not. A stalled metadata monitor is added to that
 report's reason (and sent to PostHog) without failing /health: the audio is
 fine, and a restart would cut listeners off. So is dead air (the source
-silent for DEAD_AIR_AFTER or more): the pod is fine, and every stream of
-the station carries the same silence, so neither /health nor is_up changes.
+silent for DEAD_AIR_AFTER or more), and once it lasts SILENT_DOWN_AFTER the
+report says is_up=False, so the apps show the station as unavailable: every
+stream of the station carries the same silence, so no fallback would bring
+sound. /health never fails for it: the pod is fine, and a restart would not
+bring sound either.
 
 Django answers a report with the station's config_version; it is written to
 LATEST_CONFIG_VERSION so scraper_engine reloads its config when it changes.
@@ -79,6 +82,9 @@ MONITOR_STALE_REPORT_INTERVAL = 600
 # last seconds, while on 2026-12-08 RVE București sent 100 s of digital
 # zeros, which every listener heard on HLS and on the direct stream alike.
 DEAD_AIR_AFTER = int(os.environ.get("DEAD_AIR_AFTER", "30"))
+# Dead air this long makes the report say the station is down (owner,
+# 2026-12-08): the apps then show it as unavailable instead of silence.
+SILENT_DOWN_AFTER = int(os.environ.get("SILENT_DOWN_AFTER", "60"))
 # Minimum local segments before the pod reports ready.
 # Ensures players have enough buffer before traffic is switched over.
 MIN_READY_SEGMENTS = int(os.environ.get("MIN_READY_SEGMENTS", "3"))
@@ -310,6 +316,12 @@ def dead_air_since(now: float) -> float | None:
     return since
 
 
+def reported_up(ok: bool, silent_for: float | None) -> bool:
+    """The is_up the pod tells Django: down while FFmpeg fails, and down too
+    once the source has been silent for SILENT_DOWN_AFTER or more."""
+    return ok and (silent_for is None or silent_for < SILENT_DOWN_AFTER)
+
+
 def check_health():
     # 1. Fresh segments on disk
     ok, reason = _check_segments_fresh()
@@ -433,14 +445,15 @@ def _report_health_loop():
                 })
         # A stalled monitor no longer knows whether the source sounds.
         silent_since = dead_air_since(now) if stalled is None else None
+        silent_for = None if silent_since is None else now - silent_since
         if silent_since is not None:
-            reason += f"; source silent ({int(now - silent_since)}s)"
+            reason += f"; source silent ({int(silent_for)}s)"
             if silent_since != reported_dead_air:
                 reported_dead_air = silent_since
                 posthog_reporter.capture_event("source_silent", {
-                    "silent_s": int(now - silent_since),
+                    "silent_s": int(silent_for),
                 })
-        reporter.report(ok, latency_ms, reason, now)
+        reporter.report(reported_up(ok, silent_for), latency_ms, reason, now)
 
 
 if __name__ == "__main__":
