@@ -139,8 +139,8 @@ final class BackgroundVideoStore: ObservableObject {
 
     /// The fireplace the list offers, nil until a list with one loads.
     @Published private(set) var fireplace: Video?
-    /// The fireplace whose files play now: the one before, while a new one
-    /// the list offers downloads.
+    /// The fireplace that plays now, from its files or its stream: the one
+    /// before, while a new one the list offers downloads.
     @Published private(set) var shown: Video?
     /// The shown fire's video on this Apple TV.
     @Published private(set) var videoFile: URL?
@@ -230,7 +230,7 @@ final class BackgroundVideoStore: ObservableObject {
     func release() {
         isWanted = false
         retry?.cancel()
-        videoStream = nil
+        endStream()
         if files != .ready { files = .idle }
     }
 
@@ -238,11 +238,18 @@ final class BackgroundVideoStore: ObservableObject {
     /// for its files, as from an API without a stream.
     func streamFailed(_ stream: URL) {
         guard videoStream == stream else { return }
-        videoStream = nil
-        // Its crackle goes out with it, until the fire is here.
-        if videoFile == nil { soundFile = nil }
+        endStream()
         guard case let .streaming(progress) = files else { return }
         files = preparing == nil ? .failed : .downloading(progress)
+    }
+
+    /// Without a copy here, no fire plays once its stream ends: neither
+    /// its credit nor its crackle stays.
+    private func endStream() {
+        videoStream = nil
+        guard videoFile == nil else { return }
+        shown = nil
+        soundFile = nil
     }
 
     /// The list's first fireplace: the editor's order.
@@ -277,9 +284,10 @@ final class BackgroundVideoStore: ObservableObject {
         }
         let remotes = keptFiles(of: fireplace)
         if videoFile == nil {
-            // No fire here to show: its stream shows at once, else the
-            // progress until its files are here.
+            // No fire here to show: its stream shows at once (with its
+            // credit), else the progress until its files are here.
             videoStream = fireplace.stream
+            if videoStream != nil { shown = fireplace }
             files = videoStream == nil ? .downloading(0) : .streaming(0)
         }
         do {

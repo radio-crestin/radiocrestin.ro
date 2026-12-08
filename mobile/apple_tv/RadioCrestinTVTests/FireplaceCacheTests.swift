@@ -535,6 +535,7 @@ final class FireplaceStreamTests: XCTestCase {
         try await waitFor { store.soundFile != nil }
 
         XCTAssertEqual(store.videoStream?.absoluteString, Self.master, "the fire shows at once")
+        XCTAssertEqual(store.shown?.slug, "fireplace-embers", "with its videographer's credit")
         XCTAssertNil(store.videoFile)
         XCTAssertEqual(store.files, .streaming(0))
         XCTAssertEqual(server.requests.map(\.url), [Self.sound, Self.uhd],
@@ -594,6 +595,7 @@ final class FireplaceStreamTests: XCTestCase {
 
         XCTAssertNil(store.videoStream)
         XCTAssertNil(store.soundFile, "no crackle without its fire")
+        XCTAssertNil(store.shown, "nor its credit")
         XCTAssertEqual(store.files, .downloading(0), "the progress, as without a stream")
         server.release(Self.uhd)
         await preparing.value
