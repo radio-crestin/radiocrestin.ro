@@ -18,6 +18,7 @@ import 'package:radio_crestin/tv/ambient/tv_background_gallery.dart';
 import 'package:radio_crestin/tv/ambient/tv_gallery_picture.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_lyrics.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
+import 'package:radio_crestin/tv/ambient/tv_video_quality.dart';
 import 'package:radio_crestin/tv/home/tv_now_playing_item.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
@@ -2023,6 +2024,110 @@ void main() {
         server.conditions.restore();
         restoreDefaults();
         server.fireplaceVersion = 1;
+        await fireplace.refresh();
+      }
+    });
+
+    /// The streamed fire's requests since [since] that stream it: its
+    /// playlists and the byte ranges of its files.
+    List<ServedRequest> fireStream(DateTime since) => [
+          for (final request in server.requests)
+            if (!request.at.isBefore(since) &&
+                request.path.startsWith(FakeRadioServer.fireHlsFolder) &&
+                (request.path.endsWith('.m3u8') || request.range != null))
+              request,
+        ];
+
+    /// The streamed fire's files downloaded whole since [since].
+    List<String> fireFileDownloads(DateTime since) => [
+          for (final request in server.requests)
+            if (!request.at.isBefore(since) &&
+                request.path.startsWith(FakeRadioServer.fireHlsFolder) &&
+                !request.path.endsWith('.m3u8') &&
+                request.range == null)
+              request.path,
+        ];
+
+    test(
+        'with a stream, the fire shows at once while its file downloads, '
+        'its crackle first; the file takes the stream\'s place where a loop '
+        'ends, drawn under it first, and lit again it plays without the '
+        'network', (app) async {
+      try {
+        // The backend streams the fire now; it is out, so the old files go.
+        server.fireplaceStreams = true;
+        await fireplace.refresh();
+        final tv = await TvVideoCapabilities.current();
+        final kept = TvVideoQualityChoice.nameFor(tv);
+        debugPrint('Șemineu: $tv keeps $kept');
+        await playAlpha(app);
+        await reachCorner(app, 'Pornește șemineul');
+        // Held, under the cache's 20 s wait for an answer.
+        server.holdsFireVideoDownloads = true;
+        final since = DateTime.now();
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => fireplace.isShowing,
+            reason: 'the fire to show at once, from its stream');
+        expect(fireplace.files, TvFireplaceFiles.streaming);
+        expect(fireplace.videoFile, isNull, reason: 'no file here yet');
+        expect(fireStream(since).where((r) => r.range != null), isNotEmpty,
+            reason: 'the stream reads the file by byte range');
+        expect(focusedButton(app), 'Șemineu pornit',
+            reason: 'lit, no spinner, while the fire streams');
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle, downloaded first, to play');
+
+        // The file comes: it takes the stream's place where a loop ends.
+        server.holdsFireVideoDownloads = false;
+        var drawnUnder = false;
+        var gone = false;
+        await app.waitFor(
+          () {
+            drawnUnder |= fireplace.incomingVideoController != null;
+            gone |= !fireplace.isShowing;
+            return fireplace.files == TvFireplaceFiles.ready;
+          },
+          reason: 'the file kept to take the stream\'s place',
+          timeout: const Duration(seconds: 30),
+        );
+        expect(drawnUnder, isTrue,
+            reason: 'the file\'s picture waited under the stream');
+        expect(gone, isFalse, reason: 'the fire never left the screen');
+        expect(fireplace.videoFile, endsWith('-$kept.mp4'),
+            reason: 'the quality this TV keeps, from the app\'s cache');
+        expect(fireplace.videoStream, isNull);
+        expect(fireFileDownloads(since), [
+          FakeRadioServer.fireHlsCracklePath,
+          '${FakeRadioServer.fireHlsFolder}/$kept.mp4',
+        ], reason: 'the crackle first, then the video, each once');
+        final streamed = fireStream(since).length;
+        await app.pumpFor(const Duration(seconds: 3));
+        expect(fireStream(since), hasLength(streamed),
+            reason: 'the video no longer touches the network');
+        final videos = await cachedVideos();
+        expect(videos, hasLength(1), reason: 'only the quality kept: $videos');
+
+        // Out and lit again: from its file, nothing streamed or fetched.
+        final relit = DateTime.now();
+        await reachCorner(app, 'Șemineu pornit');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => !fireplace.isShowing,
+            reason: 'the fire to go out');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => fireplace.isShowing,
+            reason: 'the fire to show again');
+        expect(fireplace.files, TvFireplaceFiles.ready);
+        expect(fireplace.videoFile, endsWith('-$kept.mp4'));
+        expect(
+            server.requests.where((r) =>
+                !r.at.isBefore(relit) &&
+                r.path.startsWith(FakeRadioServer.fireHlsFolder)),
+            isEmpty,
+            reason: 'lit again from its files, without the network');
+      } finally {
+        server.holdsFireVideoDownloads = false;
+        restoreDefaults();
+        server.fireplaceStreams = false;
         await fireplace.refresh();
       }
     });

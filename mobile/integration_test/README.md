@@ -69,6 +69,11 @@ app back on its home screen, silent, on a healthy network.
   two batches of three, the walk's `seed` sent back with the second.
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
+- **`harness/fire_hls_media.g.dart`** holds the streamed fireplace: a 4 s fragmented MP4 and its HLS
+  playlist, which reads it by byte range. With `fireplaceStreams` on, the server lists the fire as the
+  backend does since it streams (`hls_url`, four `qualities`, each that file) and answers byte ranges;
+  `holdsFireVideoDownloads` holds the whole downloads, not the stream. Regenerate it with
+  `tool/generate_fire_hls_media.sh` (needs ffmpeg).
 
 ## Video
 
