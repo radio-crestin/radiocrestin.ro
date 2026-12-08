@@ -1,5 +1,5 @@
-"""OpenRouter's API (OPENROUTER_API_KEY): the small model's questions (LLM_PROVIDER=openrouter) and
-transcription (ASR_PROVIDER=openrouter), with the models named by LLM_MODEL and ASR_MODEL."""
+"""OpenRouter's API (OPENROUTER_API_KEY): transcription with word times (ASR_MODEL) and the small model's
+questions (LLM_PROVIDER=openrouter, LLM_MODEL)."""
 import os
 import time
 
@@ -19,13 +19,22 @@ class Unavailable(Exception):
 def post(path: str, body: dict, timeout: float) -> dict:
     """The JSON answer to a POST; Unavailable when OpenRouter keeps refusing for a while, RuntimeError
     for a request it rejects."""
+    return _request('post', path, timeout, body)
+
+
+def get(path: str, timeout: float) -> dict:
+    return _request('get', path, timeout)
+
+
+def _request(method: str, path: str, timeout: float, body: dict = None) -> dict:
     response = None
     for attempt in range(ATTEMPTS):
         if attempt:
             time.sleep(2 ** (attempt - 1))
         try:
-            response = requests.post(f'{URL}{path}', json=body, timeout=timeout,
-                                     headers={'Authorization': f"Bearer {os.environ['OPENROUTER_API_KEY']}"})
+            response = getattr(requests, method)(f'{URL}{path}', timeout=timeout,
+                                                 headers={'Authorization': f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
+                                                 **({'json': body} if body is not None else {}))
         except (requests.ConnectionError, requests.Timeout) as error:
             response, failure = None, f'{URL}{path}: {type(error).__name__}'
             continue

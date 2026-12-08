@@ -1,9 +1,0 @@
-# The model server's packages (lyrics_models) wherever it runs; the rest is per platform:
-# requirements-cuda.txt (an NVIDIA GPU, Dockerfile.models), requirements-mac.txt (Apple Silicon).
-# Floors, not the newest: vLLM pins FastAPI (0.35: below 0.137), and the image takes its pins.
-fastapi>=0.115
-uvicorn>=0.30
-python-multipart>=0.0.20
-transformers>=4.57
-soundfile>=0.13
-numpy>=2

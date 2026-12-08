@@ -1,4 +1,4 @@
-# The worker's packages: no models here (they are served over HTTP: lyrics_models, vLLM).
+# The worker's packages: no models (OpenRouter transcribes, over HTTP).
 ytmusicapi>=1.12
 yt-dlp[default]>=2026.12.6
 bgutil-ytdlp-pot-provider>=2.0

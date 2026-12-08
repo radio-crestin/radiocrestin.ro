@@ -10,11 +10,11 @@ BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
 # Only these come from backend/.env, which also holds the backend's own secrets (database, storage),
 # and only these reach the container (docker-compose.yaml): the worker runs YouTube's code (yt-dlp).
 WORKER_SETTINGS = frozenset('''
-    BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR MODELS_URL ASR_URL
-    SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY GPU_JOBS CPU_JOBS
-    LYRICS_LANGUAGES ASR_PROVIDER ASR_MODEL SEPARATE_VOCALS TIMING
+    BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR
+    SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY TRANSCRIPTION_CONCURRENCY CPU_JOBS
+    LYRICS_LANGUAGES ASR_MODEL
     LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
-    MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD MIN_ALIGNMENT_SCORE
+    MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
     YOUTUBE_COOKIES YOUTUBE_PROXY YOUTUBE_POT_PROVIDER_URL YOUTUBE_PAUSE_SECONDS
     BLOCKED_PAUSE_SECONDS BLOCKED_PAUSE_MAX_SECONDS
@@ -35,10 +35,9 @@ def load_env_file(path: Path = BACKEND_ENV) -> None:
 
 DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-flash',
                       'openrouter': 'google/gemini-3.8-flash'}
-# local: the OpenAI-compatible server at ASR_URL (vLLM, or the model server on a Mac).
-# openrouter: a model OpenRouter serves; MAI-Transcribe 2.5 hears the whole mix better than Qwen3-ASR
-# hears the separated vocals: ours made from it get 14% of words wrong against 25% (README: Transcription).
-DEFAULT_ASR_MODELS = {'local': 'Qwen/Qwen3-ASR-1.7B', 'openrouter': 'microsoft/mai-transcribe-2.5'}
+# The transcription model OpenRouter serves, with word times: the most accurate of those tried on
+# sung Romanian and English, and the fastest (README.md#transcription).
+DEFAULT_ASR_MODEL = 'microsoft/mai-transcribe-2.5'
 LANGUAGE_NAMES = {'ro': 'Romanian', 'en': 'English'}
 
 
@@ -67,32 +66,22 @@ class Settings:
     search_concurrency: int = 4
     download_concurrency: int = 2
     llm_concurrency: int = 4
-    # Model calls at once (the model servers queue the rest).
-    gpu_jobs: int = 1
+    # Songs being transcribed at once (OpenRouter).
+    transcription_concurrency: int = 4
     cpu_jobs: int = 2
     idle_seconds: float = 60.0
-    # The model server (vocals, line timing) and the OpenAI-compatible transcription API (vLLM, or
-    # the model server on a Mac): docker-compose.yaml's nvidia services by default.
-    models_url: str = 'http://models:8790'
-    asr_url: str = 'http://asr:8000/v1'
-    asr_provider: str = 'local'
     asr_model: str = ''
-    # align: lines aligned on the (separated) recording by the model server's GPU. words: by the words
-    # the transcription API heard, with their times (word_timing.py): no GPU, ASR_PROVIDER=openrouter.
-    timing: str = 'align'
     languages: tuple[str, ...] = ('ro',)
-    separate_vocals: bool = True
-    llm_provider: str = 'anthropic'
+    llm_provider: str = 'openrouter'
     llm_model: str = ''
     # The AI check must be at least this sure that a YouTube video is the song.
     min_match_confidence: float = 0.7
     # Lyrics this alike to what is sung (text.similarity) match the recording, and are timed on it;
     # under the second, they are not the song and are not shown; between, the transcript cannot tell.
-    lyrics_match_threshold: float = 0.15
-    lyrics_mismatch_threshold: float = 0.07
-    # Lines aligned on the recording with a mean log-probability per letter under this are not
-    # trusted for timing.
-    min_alignment_score: float = -4.0
+    # Against MAI-Transcribe's transcripts a song's own lyrics score 0.78-0.99, another song's at most
+    # 0.157 (text.similarity).
+    lyrics_match_threshold: float = 0.4
+    lyrics_mismatch_threshold: float = 0.2
     lrclib_publish: bool = True
     lrclib_app_id: str = ''
     lrclib_api_key: str = ''
@@ -115,7 +104,7 @@ class Settings:
 
     @property
     def asr_model_name(self) -> str:
-        return self.asr_model or DEFAULT_ASR_MODELS[self.asr_provider]
+        return self.asr_model or DEFAULT_ASR_MODEL
 
     @classmethod
     def from_env(cls, need_backend: bool = True) -> 'Settings':
@@ -127,19 +116,11 @@ class Settings:
         unknown = [code for code in languages if code not in LANGUAGE_NAMES]
         if unknown or not languages:
             raise ValueError(f'LYRICS_LANGUAGES: use {", ".join(LANGUAGE_NAMES)} (got {unknown or "none"})')
-        provider = os.environ.get('LLM_PROVIDER', 'anthropic').strip().lower()
+        provider = os.environ.get('LLM_PROVIDER', 'openrouter').strip().lower()
         if provider not in DEFAULT_LLM_MODELS:
             raise ValueError(f'LLM_PROVIDER must be one of {", ".join(DEFAULT_LLM_MODELS)}')
-        asr_provider = os.environ.get('ASR_PROVIDER', 'local').strip().lower()
-        if asr_provider not in DEFAULT_ASR_MODELS:
-            raise ValueError(f'ASR_PROVIDER must be one of {", ".join(DEFAULT_ASR_MODELS)}')
-        timing = os.environ.get('TIMING', 'align').strip().lower()
-        if timing not in ('align', 'words'):
-            raise ValueError('TIMING must be align or words')
-        if timing == 'words' and asr_provider != 'openrouter':
-            raise ValueError('TIMING=words needs ASR_PROVIDER=openrouter: the words heard come with their times')
-        if 'openrouter' in (provider, asr_provider) and not os.environ.get('OPENROUTER_API_KEY'):
-            raise ValueError('OPENROUTER_API_KEY is required with LLM_PROVIDER or ASR_PROVIDER openrouter')
+        if not os.environ.get('OPENROUTER_API_KEY'):
+            raise ValueError('OPENROUTER_API_KEY is required: OpenRouter transcribes the songs')
         return cls(
             backend_url=backend_url,
             worker_key=worker_key,
@@ -148,22 +129,16 @@ class Settings:
             search_concurrency=_int('SEARCH_CONCURRENCY', 4),
             download_concurrency=_int('DOWNLOAD_CONCURRENCY', 2),
             llm_concurrency=_int('LLM_CONCURRENCY', 4),
-            gpu_jobs=_int('GPU_JOBS', 1),
+            transcription_concurrency=_int('TRANSCRIPTION_CONCURRENCY', 4),
             cpu_jobs=_int('CPU_JOBS', 2),
             idle_seconds=_float('IDLE_SECONDS', 60.0),
-            models_url=os.environ.get('MODELS_URL') or cls.models_url,
-            asr_url=os.environ.get('ASR_URL') or cls.asr_url,
-            asr_provider=asr_provider,
-            timing=timing,
             asr_model=os.environ.get('ASR_MODEL') or cls.asr_model,
             languages=languages,
-            separate_vocals=_bool('SEPARATE_VOCALS', True),
             llm_provider=provider,
             llm_model=os.environ.get('LLM_MODEL', ''),
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
-            lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.15),
-            lyrics_mismatch_threshold=_float('LYRICS_MISMATCH_THRESHOLD', 0.07),
-            min_alignment_score=_float('MIN_ALIGNMENT_SCORE', -4.0),
+            lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.4),
+            lyrics_mismatch_threshold=_float('LYRICS_MISMATCH_THRESHOLD', 0.2),
             lrclib_publish=_bool('LRCLIB_PUBLISH', True),
             lrclib_app_id=os.environ.get('LRCLIB_APP_ID', ''),
             lrclib_api_key=os.environ.get('LRCLIB_API_KEY', ''),

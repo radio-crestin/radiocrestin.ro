@@ -1,9 +1,6 @@
-"""Comparing lyrics with what is sung, lines and LRC, and forced alignment on synthetic frames."""
+"""Comparing lyrics with what is sung, lines and LRC, and LRCLIB's proof of work."""
 import hashlib
 
-import numpy as np
-
-from lyrics_models import ctc
 from lyrics_worker import text
 from lyrics_worker.lrclib import solve
 
@@ -47,38 +44,6 @@ def test_the_proof_of_work_nonce_hashes_under_the_target():
     target = '0f' + 'ff' * 31
     nonce = solve('prefix', target)
     assert hashlib.sha256(f'prefix{nonce}'.encode()).digest() <= bytes.fromhex(target)
-
-
-def frames_saying(tokens_at: dict[int, int], frames: int, vocabulary: int = 5, blank: int = 0) -> np.ndarray:
-    """Log-probabilities where frame f says token tokens_at[f], every other frame the blank."""
-    probs = np.full((frames, vocabulary), 0.01)
-    for frame in range(frames):
-        probs[frame, tokens_at.get(frame, blank)] = 0.96
-    return np.log(probs / probs.sum(axis=1, keepdims=True))
-
-
-def test_each_token_is_found_where_it_is_said():
-    log_probs = frames_saying({10: 1, 11: 1, 40: 2, 70: 3, 71: 3}, 100)
-    path = ctc.align(log_probs, [1, 2, 3], blank=0)
-    assert path.token_frames == [(10, 11), (40, 40), (70, 71)]
-    assert path.score > -0.1
-
-
-def test_a_repeated_token_needs_a_blank_between_its_two_sayings():
-    log_probs = frames_saying({5: 1, 6: 1, 20: 1}, 30)
-    path = ctc.align(log_probs, [1, 1], blank=0)
-    assert path.token_frames[0][0] == 5 and path.token_frames[1] == (20, 20)
-
-
-def test_a_whole_songs_letters_align():
-    # Thousands of states, as a song's lyrics make (a real song failed past the 127th).
-    tokens = [1 + index % 3 for index in range(1000)]
-    path = ctc.align(frames_saying({4 * index: token for index, token in enumerate(tokens)}, 4000), tokens, blank=0)
-    assert [first for first, _ in path.token_frames] == [4 * index for index in range(1000)]
-
-
-def test_audio_shorter_than_the_lyrics_cannot_be_aligned():
-    assert ctc.align(frames_saying({}, 2), [1, 2, 3], blank=0) is None
 
 
 def test_an_upload_names_the_song_by_its_title_or_by_the_stations_metadata():

@@ -1,12 +1,13 @@
 """Runs the worker.
 
     python -m lyrics_worker          claim songs and process up to SONGS_IN_FLIGHT at once
-    python -m lyrics_worker check    the model servers, one YouTube search and one download
+    python -m lyrics_worker check    the OpenRouter key, one YouTube search and one download
 
 When YouTube refuses the worker, every song in the works goes back to the queue untouched and no
 song is claimed for BLOCKED_PAUSE_SECONDS, doubling at each refusal up to BLOCKED_PAUSE_MAX_SECONDS;
-a song processed normally resets the pause. When a model server does not answer, the song goes back
-to the queue untouched too, and no song is claimed for MODELS_PAUSE_SECONDS. SIGTERM stops claiming
+a song processed normally resets the pause. When the transcription is unavailable (OpenRouter out of
+credits, rate limited or down), the song goes back to the queue untouched too, and no song is claimed
+for TRANSCRIPTION_PAUSE_SECONDS. SIGTERM stops claiming
 and lets the songs in the works finish (or their leases end in 30 minutes).
 """
 import argparse
@@ -23,8 +24,8 @@ from .backend import Backend, BackendError
 from .config import Settings, load_env_file
 from .llm import Questions, language_model
 from .lrclib import Lrclib
-from .models import ModelsUnavailable, OpenRouterSpeech, RemoteModels
-from .models import check as check_models
+from .listener import Listener, TranscriptionUnavailable
+from .listener import check as check_transcription
 from .pipeline import Pipeline
 from .youtube import YouTube, YouTubeBlocked
 
@@ -32,8 +33,8 @@ logger = logging.getLogger('lyrics_worker')
 
 # A query any working connection finds on YouTube Music.
 CHECK_SONG = ('Cât de mare ești', 'Corul Elim')
-# A model server that does not answer is starting or restarting: claim again after this long.
-MODELS_PAUSE_SECONDS = 60.0
+# OpenRouter out of credits, rate limited or down: claim again after this long.
+TRANSCRIPTION_PAUSE_SECONDS = 60.0
 
 
 class Runner:
@@ -43,10 +44,10 @@ class Runner:
         self._lock = threading.Lock()
         self._in_flight = 0
         self._paused_until = 0.0
-        self._models_back_at = 0.0
+        self._transcription_back_at = 0.0
         self._pause = settings.blocked_pause_seconds
         pipeline.on_blocked = self.blocked
-        pipeline.on_models_down = self.models_down
+        pipeline.on_transcription_down = self.transcription_down
         pipeline.paused = self.paused
 
     def paused(self) -> bool:
@@ -60,11 +61,11 @@ class Runner:
             logger.warning('YouTube refused us: no YouTube for %.0f minutes', self._pause / 60)
             self._pause = min(self._pause * 2, self.settings.blocked_pause_max_seconds)
 
-    def models_down(self) -> None:
+    def transcription_down(self) -> None:
         with self._lock:
-            if time.monotonic() >= self._models_back_at:
-                logger.warning('A model server does not answer: no new songs for %.0f s', MODELS_PAUSE_SECONDS)
-            self._models_back_at = time.monotonic() + MODELS_PAUSE_SECONDS
+            if time.monotonic() >= self._transcription_back_at:
+                logger.warning('The transcription is unavailable: no new songs for %.0f s', TRANSCRIPTION_PAUSE_SECONDS)
+            self._transcription_back_at = time.monotonic() + TRANSCRIPTION_PAUSE_SECONDS
 
     def _process(self, task: dict) -> None:
         try:
@@ -83,7 +84,7 @@ class Runner:
                     self.settings.songs_in_flight, self.settings.backend_url)
         with ThreadPoolExecutor(self.settings.songs_in_flight, thread_name_prefix='song') as pool:
             while not self.stopping.is_set():
-                back_at = max(self._paused_until, self._models_back_at)
+                back_at = max(self._paused_until, self._transcription_back_at)
                 if time.monotonic() < back_at:
                     self.stopping.wait(min(30.0, back_at - time.monotonic()))
                     continue
@@ -109,29 +110,23 @@ class Runner:
 
 
 def build(settings: Settings) -> tuple[Backend, Pipeline]:
-    logger.info('Models at %s, transcription: %s %s, timing: %s, questions: %s %s', settings.models_url,
-                settings.asr_provider, settings.asr_model_name, settings.timing, settings.llm_provider,
-                settings.llm_model_name)
+    logger.info('Transcription: %s (OpenRouter), questions: %s %s', settings.asr_model_name,
+                settings.llm_provider, settings.llm_model_name)
     backend = Backend(settings.backend_url, settings.worker_key, settings.worker_name)
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url,
                       settings.youtube_pause_seconds)
     questions = Questions(language_model(settings.llm_provider, settings.llm_model_name))
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
-    speech = (OpenRouterSpeech(settings.asr_model_name, words=settings.timing == 'words')
-              if settings.asr_provider == 'openrouter' else None)
-    models = RemoteModels(settings.models_url, settings.asr_url, settings.asr_model_name, speech)
-    return backend, Pipeline(settings, backend, youtube, questions, lrclib, models)
+    return backend, Pipeline(settings, backend, youtube, questions, lrclib, Listener(settings.asr_model_name))
 
 
 def check(settings: Settings) -> int:
-    """0 when the model servers and YouTube answer this machine, 2 when YouTube refuses it, 1 on
-    another error."""
+    """0 when OpenRouter takes the key and YouTube answers this machine, 2 when YouTube refuses it, 1
+    on another error."""
     try:
-        for answer in check_models(settings.models_url if settings.timing == 'align' else None,
-                                   settings.asr_url if settings.asr_provider == 'local' else None):
-            print(f'Models: {answer}')
-    except ModelsUnavailable as error:
-        print(f'A model server does not answer: {error}', file=sys.stderr)
+        print(f'OpenRouter: {check_transcription()}')
+    except (TranscriptionUnavailable, RuntimeError) as error:
+        print(f'OpenRouter does not take the key: {error}', file=sys.stderr)
         return 1
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url)
     title, artist = CHECK_SONG

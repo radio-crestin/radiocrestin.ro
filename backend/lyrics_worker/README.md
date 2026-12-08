@@ -10,18 +10,21 @@ The steps for one song, and why, are in [`lyrics_worker/pipeline.py`](lyrics_wor
 | Step | With |
 |---|---|
 | Find the recording on YouTube Music and YouTube | `ytmusicapi`, `yt-dlp` |
-| Check that the upload is the song (or that it is not a song at all), and that it names the song | Claude Haiku 5.5 or Gemini Flash, then `text.names_song` |
+| Check that the upload is the song (or that it is not a song at all), and that it names the song | Gemini Flash on OpenRouter (or Claude Haiku, Gemini directly), then `text.names_song` |
 | Download its audio and cover, keep its channel | `yt-dlp` |
 | Lyrics from YouTube Music and LRCLIB (free); the video's description only when neither has the words sung | `ytmusicapi`, LRCLIB API, the small model |
-| Separate the vocals, transcribe them, compare each source with what is sung | BS-RoFormer, Qwen3-ASR ([Models](#models)) |
+| Transcribe the whole mix, each word with its time; compare each source with what is sung | MAI-Transcribe 2.5 on OpenRouter ([Transcription](#transcription)) |
 | Our own lyrics when every source is missing or wrong | the transcript, tidied by the small model |
-| Time the version the apps show (the next one only if that fails), on the recording | YouTube Music's times, or MMS + CTC forced alignment ([Models](#models)) |
+| Time the version the apps show (the next one only if that fails), on the recording | YouTube Music's times, or the words heard (`word_timing.py`) |
 | Fingerprint the recording, for live lyrics sync | Chromaprint (the pods' `chromaprint_stream.py`) |
 | Publish our lyrics to LRCLIB where it had none that match | LRCLIB publish API |
 
 The backend shows the best lyrics of a song: typed in the admin, then ours, then YouTube's, then LRCLIB's
 (`services/song_lyrics_versions.py`). Ours are the last resort: on 15 songs with YouTube Music's lyrics, ours
-differed from them by a median 25% of words (the raw transcript by 66%).
+differed from them by a median 14% of words.
+
+No GPU: OpenRouter transcribes, the small model answers, Chromaprint fingerprints on the CPU. The worker ran
+its own models on a GPU until December 2026: [gpu-models-removed.md](gpu-models-removed.md).
 
 ### Transcription
 
@@ -29,10 +32,10 @@ Measured on 15 songs whose YouTube Music lyrics (written by people) are the refe
 
 | Transcription | Words wrong (WER, median) | Lyrics' words heard | Words not in the lyrics | Time a song | Price a song |
 |---|---|---|---|---|---|
-| Qwen3-ASR 1.7B on the separated vocals (`local`) | 66% | 73% | 43% | about 2 min of Mac GPU with the separation | our GPU |
-| The same, tidied into lyrics by Gemini (ours) | 25% | 89% | 16% | + 8 s | + $0.0016 |
-| MAI-Transcribe 2.5 on the whole mix (`openrouter`) | 22% | 95% | 9% | 1 to 3 s | $0.0066 ($0.10 an hour of audio) |
-| The same, tidied into lyrics by Gemini (ours with `ASR_PROVIDER=openrouter`) | 14% | 97% | 3% | + 8 s | + $0.0016 |
+| Qwen3-ASR 1.7B on the separated vocals (our GPU, before) | 66% | 73% | 43% | about 2 min of Mac GPU with the separation | our GPU |
+| The same, tidied into lyrics by Gemini (ours, before) | 25% | 89% | 16% | + 8 s | + $0.0016 |
+| MAI-Transcribe 2.5 on the whole mix (now) | 22% | 95% | 9% | 1 to 3 s | $0.0066 ($0.10 an hour of audio) |
+| The same, tidied into lyrics by Gemini (ours, now) | 14% | 97% | 3% | + 8 s | + $0.0016 |
 
 Every transcription API OpenRouter serves that we tried, on the whole mix of the same 16 songs (December 2026):
 
@@ -51,17 +54,16 @@ Every transcription API OpenRouter serves that we tried, on the whole mix of the
 Gemini 3.8 Flash alone (it hears the song and writes the lyrics in one question) gets 13% wrong for $0.0055, but
 gives no word times, so it cannot time them.
 
-Does the GPU time lyrics better? The same YouTube Music lines timed both ways on the 6 songs with YouTube Music's
-own times (same recording): our GPU (separated vocals + MMS) timed 232 of 244 lines, a median 0.21 s off, 83%
-within 0.5 s, 91% within 1 s; MAI's word times (`TIMING=words`) timed all 244, a median 0.20 s off, 79% within
-0.5 s, 86% within 1 s. Across the 43 songs the worker timed, the two agree within 0.5 s on 80% of 1410 lines.
-Without the GPU the worker needs no model server: OpenRouter transcribes and times, the small model answers,
-Chromaprint fingerprints on the CPU; a song takes seconds instead of about 2 minutes, for about $0.008.
+Timing by the words heard against forced alignment on a GPU: the same YouTube Music lines timed both ways on
+the 6 songs with YouTube Music's own times (same recording): the GPU (separated vocals + MMS) timed 232 of 244
+lines, a median 0.21 s off, 83% within 0.5 s, 91% within 1 s; MAI's word times timed all 244, a median 0.20 s
+off, 79% within 0.5 s, 86% within 1 s. Across the 43 songs the worker timed, the two agree within 0.5 s on 80%
+of 1410 lines.
 
-What a song costs (measured on 79 songs, December 2026): about 2 minutes of GPU on a Mac (vocals,
-transcription, timing) and 3 to 4 questions to the small model. With Gemini 3.8 Flash at low thinking those cost
-$0.0019 a song, $1.87 per 1000 songs ($3.75 from January 2027, when its price doubles). Picking the upload is
-half of it; writing ours and arranging found lyrics for timing are $0.0016-0.0018 each.
+What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5) and 3 to 4 questions to the
+small model, $0.0019 with Gemini 3.8 Flash at low thinking (about 10% more through OpenRouter); about $8 per
+1000 songs, and seconds a song. Gemini's price doubles from January 2027. Picking the upload is half of the
+questions' cost; writing ours and arranging found lyrics for timing are $0.0016-0.0018 each.
 
 The streaming pods' audio is matched against the fingerprint to time
 synced lyrics on each station (`services/audio_sync.py`).
@@ -71,32 +73,18 @@ shows what the worker did with each, and sends songs back ("Process again", "Tra
 
 ## Running it
 
-The worker runs in Docker. Its models run where the GPU is ([Models](#models)): in Docker on an NVIDIA
-GPU; on an Apple Silicon Mac outside Docker, whose containers cannot reach the Mac's GPU.
-
-On a machine with an NVIDIA GPU, Docker and the NVIDIA Container Toolkit (the models' weights take about
-8 GB of video memory in 16-bit; 16 GB leaves room to work):
+The worker runs in Docker, on any machine: no GPU, no model server.
 
 ```bash
-cp backend/.env.example backend/.env    # its lyrics worker lines: BACKEND_URL, LYRICS_WORKER_API_KEY, the LLM key;
-                                        # remove MODELS_URL and ASR_URL (they point at a Mac)
+cp backend/.env.example backend/.env    # its lyrics worker lines: BACKEND_URL, LYRICS_WORKER_API_KEY, OPENROUTER_API_KEY
 cd backend/lyrics_worker
-docker compose --env-file ../.env --profile nvidia up -d --build
-docker compose --env-file ../.env run --rm lyrics-worker python -m lyrics_worker check   # models and YouTube answer?
+docker compose --env-file ../.env up -d --build
+docker compose --env-file ../.env run --rm lyrics-worker python -m lyrics_worker check   # OpenRouter and YouTube answer?
 docker compose logs -f lyrics-worker
 ```
 
-On an Apple Silicon Mac, with Docker Desktop and [uv](https://docs.astral.sh/uv/):
-
-```bash
-cp backend/.env.example backend/.env    # MODELS_URL and ASR_URL already point at this Mac
-cd backend/lyrics_worker
-./serve-models-mac.sh                   # the models on the GPU; keep it running (its own terminal)
-docker compose --env-file ../.env up -d --build
-```
-
-The backend needs `LYRICS_WORKER_API_KEY` set to the same value. The models (~9 GB) download on first start:
-into the `models` volume on NVIDIA, into `~/.cache` on a Mac; never into an image.
+The backend needs `LYRICS_WORKER_API_KEY` set to the same value. When OpenRouter is out of credits, rate
+limited or down, the song goes back to the queue untouched and the worker claims no song for a minute.
 
 The worker reads its own settings from `backend/.env`, the backend's settings file (ignored by git), and
 nothing else from it: the file also holds the backend's secrets. `docker-compose.yaml` passes only those
@@ -105,37 +93,10 @@ nothing else from it: the file also holds the backend's secrets. `docker-compose
 worktrees get a copy (`.worktreeinclude` at the repository root), and an older worktree links to it:
 `ln -sf <main checkout>/backend/.env backend/.env`.
 
-Tests (no models, no network), from this folder:
-`pip install requests numpy fastapi httpx2 python-multipart soundfile`, then `python -m pytest -q tests`.
+The image is 707 MB: no PyTorch, a static `ffmpeg`, and Chromaprint built on its own FFT, whose fingerprints
+are bit for bit the pods'.
 
-## Models
-
-| | NVIDIA GPU, in Docker (`Dockerfile.models`) | Apple Silicon Mac, outside Docker (`serve-models-mac.sh`) |
-|---|---|---|
-| Vocals: BS-RoFormer | `audio-separator`, PyTorch on CUDA | `mlx-audio-separator`, MLX |
-| Transcription: Qwen3-ASR-1.7B | vLLM (the `asr` service) | `mlx-qwen3-asr`, MLX |
-| Line timing: MMS-1B and CTC forced alignment | PyTorch on CUDA | PyTorch on Metal (MPS) |
-
-The worker asks for them over HTTP: the model server ([`lyrics_models/server.py`](lyrics_models/server.py)
-lists its API) separates the vocals and times the lines, and transcription goes through OpenAI's
-transcription API, which vLLM serves and the model server copies on a Mac. A model server that does not
-answer sends the song back to the queue, untouched, and the worker claims no song for a minute.
-
-One song ("Păstorul meu", 3.4 minutes) on an M5 Pro, the worker in Docker:
-
-| | Models on the Mac's GPU | Before, all in the worker on its CPU |
-|---|---|---|
-| Vocals, transcription and timing | 46 s | 289 s (Qwen3-ASR-0.6B) |
-| The whole song (with search, Gemini, download) | 86 s | 328 s |
-| Transcript against the real lyrics (`text.similarity`) | 0.61 | 0.37 |
-
-On a Mac, PyTorch on Metal separated that song in 282 s; its MLX port in 28 s. The NVIDIA images are
-built to vLLM's documentation and their packages resolve together, but have not run on a GPU yet.
-
-The images: the worker's is 707 MB (no PyTorch; a static `ffmpeg`; Chromaprint built on its own FFT, whose
-fingerprints are bit for bit the pods'). The models' (not built yet) installs vLLM, which brings PyTorch and CUDA, on a
-slim Python rather than starting from vLLM's own image (11.5 GB compressed, with build tools); both GPU
-services use it.
+Tests (no network), from this folder: `pip install requests`, then `python -m pytest -q tests`.
 
 ## Settings
 
@@ -144,28 +105,22 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | Variable | Default | |
 |---|---|---|
 | `BACKEND_URL`, `LYRICS_WORKER_API_KEY` | required | The backend and its key |
-| `MODELS_URL`, `ASR_URL` | http://models:8790, http://asr:8000/v1 | The model server, and the transcription API: `docker-compose.yaml`'s nvidia services. On a Mac, `http://host.docker.internal:8790` and the same with `/v1` |
-| `TIMING` | align | `align`: lines aligned on the separated vocals by the model server (GPU). `words`: placed by the words MAI-Transcribe heard, with their times (`word_timing.py`), with `ASR_PROVIDER=openrouter`: no GPU, no model server ([Transcription](#transcription)) |
-| `ASR_PROVIDER`, `ASR_MODEL` | local, Qwen/Qwen3-ASR-1.7B | `local`: the transcription server at `ASR_URL`, on the separated vocals (vLLM serves the model it was started with). `openrouter`: a model OpenRouter serves, microsoft/mai-transcribe-2.5 by default, on the whole mix ([Transcription](#transcription)); with `OPENROUTER_API_KEY` |
+| `OPENROUTER_API_KEY` | required | OpenRouter: the transcription, and the small model's questions by default |
+| `ASR_MODEL` | microsoft/mai-transcribe-2.5 | The transcription model OpenRouter serves; it must give word times ([Transcription](#transcription)) |
 | `WORKER_NAME` | host name | How the backend's admin names this worker |
 | `SONGS_IN_FLIGHT` | 6 | Songs in the works at once |
-| `SEARCH_CONCURRENCY`, `DOWNLOAD_CONCURRENCY`, `LLM_CONCURRENCY` | 4, 2, 4 | Songs in each network stage at once |
-| `GPU_JOBS`, `CPU_JOBS` | 1, 2 | Songs asking the models, and fingerprinting or LRCLIB's proof of work, at once. Each model serves one song at a time; with `GPU_JOBS=2` one song is separated while another is transcribed |
+| `SEARCH_CONCURRENCY`, `DOWNLOAD_CONCURRENCY`, `LLM_CONCURRENCY`, `TRANSCRIPTION_CONCURRENCY` | 4, 2, 4, 4 | Songs in each network stage at once |
+| `CPU_JOBS` | 2 | Songs fingerprinting or solving LRCLIB's proof of work at once |
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
-| `LLM_PROVIDER`, `LLM_MODEL` | anthropic, claude-haiku-5-5 | Or `gemini`, gemini-3.8-flash (a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `openrouter`, google/gemini-3.8-flash (about 10% dearer than Google's own, one key with transcription); with `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` |
+| `LLM_PROVIDER`, `LLM_MODEL` | openrouter, google/gemini-3.8-flash | Or `gemini`, gemini-3.8-flash (Google's own API, about 10% cheaper; a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `anthropic`, claude-haiku-5-5; with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
-| `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.15, 0.07 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed |
-| `MIN_ALIGNMENT_SCORE` | -4.0 | Line times aligned worse than this are not kept |
-| `SEPARATE_VOCALS` | 1 | 0 transcribes and times the song with its music |
+| `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.4, 0.2 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed. Against MAI-Transcribe's transcripts a song's own lyrics score 0.78-0.99, another song's at most 0.157 |
 | `LRCLIB_APP_ID`, `LRCLIB_API_KEY`, `LRCLIB_PUBLISH` | none, none, 1 | LRCLIB as our registered application; 0 publishes nothing |
 | `YOUTUBE_POT_PROVIDER_URL` | the plugin's | The PO Token server (`pot-provider` in `docker-compose.yaml`) |
 | `YOUTUBE_COOKIES`, `YOUTUBE_PROXY` | none | A signed-in account's cookies.txt, a proxy |
 | `YOUTUBE_PAUSE_SECONDS` | 5 | Least time between two downloads |
 | `BLOCKED_PAUSE_SECONDS`, `BLOCKED_PAUSE_MAX_SECONDS` | 900, 14400 | No YouTube for this long after it refuses us, doubling |
 | `IDLE_SECONDS`, `WORK_DIR` | 60, /tmp/lyrics-worker | |
-
-The model server's own options (the models it loads, where it keeps them): `python -m lyrics_models --help`.
-On NVIDIA, `ASR_GPU_MEMORY` (0.35) is vLLM's share of the GPU's memory; the model server takes the rest.
 
 ## When YouTube refuses the server
 

@@ -1,4 +1,4 @@
-"""Lyrics lines timed by the words a transcription API heard (TIMING=words)."""
+"""Lyrics lines timed by the words the transcription heard, with their times (word_timing.py)."""
 from lyrics_worker import word_timing
 from lyrics_worker.word_timing import LEAD_SECONDS
 

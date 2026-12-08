@@ -1,4 +1,4 @@
-"""One song through the pipeline, with fakes for YouTube, the small model, LRCLIB, the GPU models
+"""One song through the pipeline, with fakes for YouTube, the small model, LRCLIB, the transcription
 and the backend."""
 from pathlib import Path
 
@@ -7,7 +7,7 @@ import pytest
 from lyrics_worker.config import Settings
 from lyrics_worker.llm import Verdict
 from lyrics_worker.main import Runner
-from lyrics_worker.models import Alignment, ModelsUnavailable, TimedLine, Transcript
+from lyrics_worker.listener import Transcript, TranscriptionUnavailable
 from lyrics_worker.pipeline import Pipeline
 from lyrics_worker.youtube import Candidate, Download, MusicLyrics, YouTubeBlocked
 
@@ -93,30 +93,37 @@ class FakeLrclib:
         return True
 
 
-class FakeModels:
+def heard_words(sung):
+    """The words sung, each with its time: SUNG's four lines from 10, 13, 30 and 33 s, half a second
+    apart; any other from 10 s."""
+    words = sung.split()
+    groups = [(10.0, 4), (13.0, 5), (30.0, 6), (33.0, 6)] if sung == SUNG else [(10.0, len(words))]
+    timed, at = [], 0
+    for start, count in groups:
+        for n in range(count):
+            timed.append((start + 0.5 * n, start + 0.5 * n + 0.4, words[at]))
+            at += 1
+    return tuple(timed)
+
+
+class FakeListener:
     def __init__(self, sung=SUNG):
         self.sung = sung
-        self.languages = []
+        self.languages, self.heard = [], []
 
-    def vocals(self, source, folder):
-        return Path(folder) / 'vocals.wav'
-
-    def transcribe(self, wav, context, language):
+    def transcribe(self, audio, language):
         self.languages.append(language)
-        return Transcript(self.sung, language)
-
-    def align(self, lines, wav, language):
-        return Alignment([TimedLine(10.0 + 3 * i, 12.0 + 3 * i, line) for i, line in enumerate(lines[:2])] +
-                         [TimedLine(30.0 + 3 * i, 32.0 + 3 * i, line) for i, line in enumerate(lines[2:])], -0.5)
+        self.heard.append(audio.name)
+        return Transcript(self.sung, language, heard_words(self.sung))
 
     def fingerprint(self, path):
         return {'items': 'AAAA', 'item_seconds': 0.1238, 'delay_seconds': 2.6}
 
 
-def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, models=None, **overrides):
+def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, listener=None, **overrides):
     backend = FakeBackend()
     pipeline = Pipeline(settings(tmp_path, **overrides), backend, youtube or FakeYouTube(),
-                        questions or FakeQuestions(), lrclib or FakeLrclib(), models or FakeModels())
+                        questions or FakeQuestions(), lrclib or FakeLrclib(), listener or FakeListener())
     task = {'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False, 'youtube_video_id': '',
             'audio_url': '', 'duration_seconds': None, **(task or {})}
     pipeline.run(task)
@@ -136,9 +143,10 @@ def test_youtubes_lyrics_that_match_the_recording_are_timed_on_it_and_none_of_ou
     assert result['audio'] == 'recordings/audio/7-vid1.webm' and result['cover'] == 'recordings/cover/7-vid1.jpg'
     youtube = versions(result)['youtube']
     assert youtube['matches_audio'] is True and youtube['synced_to_recording'] is True
-    # A pause of 3 s or more between verses is shown as an empty line.
+    # Each line shows as its first word is heard (a little before), a pause of 3 s or more between
+    # verses as an empty line; the whole recording was heard.
     assert youtube['synced_lyrics'].splitlines()[:3] == [
-        '[00:10.00] Har, har, minunat har,', '[00:13.00] Ce m-a mântuit pe mine,', '[00:15.00]']
+        '[00:09.82] Har, har, minunat har,', '[00:12.82] Ce m-a mântuit pe mine,', '[00:15.40]']
     assert 'ai' not in versions(result) and 'tidy' not in questions.asked
     assert result['lrclib_published'] is False
 
@@ -150,7 +158,7 @@ def test_youtube_musics_own_times_are_kept(tmp_path):
 
 
 def test_only_the_version_the_apps_show_is_timed(tmp_path):
-    # YouTube Music's and LRCLIB's both match: the apps show YouTube's, so only it is arranged and aligned.
+    # YouTube Music's and LRCLIB's both match: the apps show YouTube's, so only it is arranged and timed.
     questions = FakeQuestions()
     lrclib = FakeLrclib({'id': 5, 'plainLyrics': LYRICS, 'syncedLyrics': ''})
     result, _, _ = run(tmp_path, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')),
@@ -194,19 +202,19 @@ def test_lrclib_publishing_can_be_turned_off(tmp_path):
 def test_a_song_in_a_language_not_enabled_is_heard_in_its_own_and_gets_no_lyrics_of_ours(tmp_path):
     english = ('Amazing grace, how sweet the sound\nThat saved a wretch like me\nI once was lost, but now am found\n'
                'Was blind, but now I see\nThe Lord has promised good to me\nHis word my hope secures')
-    models = FakeModels(sung=english)
-    result, _, _ = run(tmp_path, models=models, lrclib=FakeLrclib({'id': 5, 'plainLyrics': english, 'syncedLyrics': ''}))
-    assert models.languages == ['en']
+    listener = FakeListener(sung=english)
+    result, _, _ = run(tmp_path, listener=listener, lrclib=FakeLrclib({'id': 5, 'plainLyrics': english, 'syncedLyrics': ''}))
+    assert listener.languages == ['en']
     assert result['status'] == 'done' and 'ai' not in versions(result)
     assert versions(result)['lrclib']['matches_audio'] is True and versions(result)['lrclib']['language'] == 'en'
 
 
 def test_a_song_with_no_lyrics_found_is_heard_in_the_first_language_we_write(tmp_path):
-    models = FakeModels()
-    run(tmp_path, models=models)
-    assert models.languages == ['ro']
-    english_first = FakeModels()
-    run(tmp_path, models=english_first, languages=('en', 'ro'))
+    listener = FakeListener()
+    run(tmp_path, listener=listener)
+    assert listener.languages == ['ro'] and listener.heard == ['audio.webm']
+    english_first = FakeListener()
+    run(tmp_path, listener=english_first, languages=('en', 'ro'))
     assert english_first.languages == ['en']
 
 
@@ -219,7 +227,7 @@ def test_lyrics_the_transcript_cannot_judge_stay_and_are_not_replaced_by_ours(tm
 def test_a_transcript_that_heard_nothing_checks_nothing_and_writes_nothing(tmp_path):
     lrclib = FakeLrclib({'id': 5, 'plainLyrics': WRONG, 'syncedLyrics': ''})
     questions = FakeQuestions()
-    result, _, _ = run(tmp_path, models=FakeModels(sung='Har - Elim'), lrclib=lrclib, questions=questions)
+    result, _, _ = run(tmp_path, listener=FakeListener(sung='Har - Elim'), lrclib=lrclib, questions=questions)
     assert versions(result)['lrclib']['matches_audio'] is None
     assert 'ai' not in versions(result) and 'tidy' not in questions.asked
 
@@ -241,22 +249,22 @@ def test_youtube_refusing_us_puts_the_song_back_and_pauses_the_worker(tmp_path):
     blocked = []
     backend = FakeBackend()
     pipeline = Pipeline(settings(tmp_path), backend, FakeYouTube(refuse=True), FakeQuestions(), FakeLrclib(),
-                        FakeModels())
+                        FakeListener())
     pipeline.on_blocked = lambda: blocked.append(True)
     pipeline.run({'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False})
     assert backend.results[7]['status'] == 'retry' and blocked == [True]
 
 
-def test_a_model_server_that_does_not_answer_puts_the_song_back_and_pauses_claiming(tmp_path):
-    class Down(FakeModels):
-        def vocals(self, source, folder):
-            raise ModelsUnavailable('http://models:8790/vocals: connection refused')
+def test_an_unavailable_transcription_puts_the_song_back_and_pauses_claiming(tmp_path):
+    class Down(FakeListener):
+        def transcribe(self, audio, language):
+            raise TranscriptionUnavailable('https://openrouter.ai/api/v1/audio/transcriptions: HTTP 402')
     backend = FakeBackend()
     pipeline = Pipeline(settings(tmp_path), backend, FakeYouTube(), FakeQuestions(), FakeLrclib(), Down())
     runner = Runner(settings(tmp_path), FakeBackend(), pipeline)
     pipeline.run({'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False})
-    assert backend.results[7]['status'] == 'retry' and 'model server' in backend.results[7]['error']
-    assert runner._models_back_at > 0 and not runner.paused()      # not a YouTube pause
+    assert backend.results[7]['status'] == 'retry' and 'transcription' in backend.results[7]['error']
+    assert runner._transcription_back_at > 0 and not runner.paused()      # not a YouTube pause
 
 
 def test_a_song_to_transcribe_again_reuses_its_stored_recording(tmp_path):
@@ -268,17 +276,17 @@ def test_a_song_to_transcribe_again_reuses_its_stored_recording(tmp_path):
 
 
 def test_any_other_failure_is_reported_as_failed(tmp_path):
-    class Broken(FakeModels):
-        def transcribe(self, wav, context, language):
-            raise RuntimeError('CUDA out of memory')
-    result, _, _ = run(tmp_path, models=Broken())
-    assert result['status'] == 'failed' and 'CUDA out of memory' in result['error']
+    class Broken(FakeListener):
+        def transcribe(self, audio, language):
+            raise RuntimeError('HTTP 400: bad audio')
+    result, _, _ = run(tmp_path, listener=Broken())
+    assert result['status'] == 'failed' and 'bad audio' in result['error']
 
 
 def test_the_pause_after_a_refusal_doubles_and_resets_after_a_normal_song(tmp_path):
     runner = Runner(settings(tmp_path, blocked_pause_seconds=10, blocked_pause_max_seconds=25),
                     FakeBackend(), Pipeline(settings(tmp_path), FakeBackend(), FakeYouTube(), FakeQuestions(),
-                                            FakeLrclib(), FakeModels()))
+                                            FakeLrclib(), FakeListener()))
     runner.blocked()
     assert runner.paused() and runner._pause == 20
     runner.blocked()                # already paused: the same refusal seen by another song
@@ -288,12 +296,11 @@ def test_the_pause_after_a_refusal_doubles_and_resets_after_a_normal_song(tmp_pa
     assert runner._pause == 25
 
 
-@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('GPU_JOBS', '0'),
-                                             ('ASR_PROVIDER', 'whisper'), ('LLM_PROVIDER', 'openrouter'),
-                                             ('TIMING', 'words'), ('TIMING', 'fast')])
+@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'),
+                                             ('TRANSCRIPTION_CONCURRENCY', '0'), ('OPENROUTER_API_KEY', '')])
 def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value):
-    # LLM_PROVIDER=openrouter: refused without OPENROUTER_API_KEY.
-    monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
+    # OPENROUTER_API_KEY empty: nothing can transcribe the songs.
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'or')
     monkeypatch.setenv('BACKEND_URL', 'http://backend')
     monkeypatch.setenv('LYRICS_WORKER_API_KEY', 'k')
     monkeypatch.setenv(variable, value)
@@ -302,54 +309,15 @@ def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value)
 
 
 def test_openrouter_names_its_own_default_models(monkeypatch):
-    for name, value in (('BACKEND_URL', 'http://backend'), ('LYRICS_WORKER_API_KEY', 'k'), ('OPENROUTER_API_KEY', 'or'),
-                        ('LLM_PROVIDER', 'openrouter'), ('ASR_PROVIDER', 'openrouter')):
+    for name, value in (('BACKEND_URL', 'http://backend'), ('LYRICS_WORKER_API_KEY', 'k'), ('OPENROUTER_API_KEY', 'or')):
         monkeypatch.setenv(name, value)
-    monkeypatch.delenv('LLM_MODEL', raising=False)
+    for name in ('LLM_PROVIDER', 'LLM_MODEL'):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv('ASR_MODEL', raising=False)
     settings = Settings.from_env()
     assert (settings.llm_model_name, settings.asr_model_name) == ('google/gemini-3.8-flash', 'microsoft/mai-transcribe-2.5')
     monkeypatch.setenv('ASR_MODEL', 'microsoft/mai-transcribe-2')
     assert Settings.from_env().asr_model_name == 'microsoft/mai-transcribe-2'
-
-
-def test_a_transcription_api_hears_the_whole_mix_and_the_vocals_are_still_aligned(tmp_path):
-    class MixModels(FakeModels):
-        hears_the_mix = True
-
-        def transcribe(self, wav, context, language):
-            self.heard = wav.name
-            return super().transcribe(wav, context, language)
-
-        def align(self, lines, wav, language):
-            self.aligned_on = wav.name
-            return super().align(lines, wav, language)
-
-    models = MixModels()
-    run(tmp_path, models=models, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
-    assert models.heard == 'audio.webm' and models.aligned_on == 'vocals.wav'
-
-
-def test_timed_by_heard_words_nothing_is_separated_or_aligned_on_the_gpu(tmp_path):
-    class WordModels(FakeModels):
-        hears_the_mix = True
-
-        def vocals(self, source, folder):
-            raise AssertionError('no separation when lines are timed by heard words')
-
-        def align(self, lines, wav, language):
-            raise AssertionError('no alignment when lines are timed by heard words')
-
-        def transcribe(self, wav, context, language):
-            words = [(10.0 + 0.5 * n, 10.4 + 0.5 * n, word) for n, word in enumerate(SUNG.split()[:6])] + \
-                    [(30.0 + 0.5 * n, 30.4 + 0.5 * n, word) for n, word in enumerate(SUNG.split()[6:])]
-            return Transcript(self.sung, language, tuple(words))
-
-    result, _, _ = run(tmp_path, models=WordModels(), timing='words',
-                       youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
-    youtube = versions(result)['youtube']
-    assert youtube['synced_to_recording'] is True
-    assert youtube['synced_lyrics'].splitlines()[0] == '[00:09.82] Har, har, minunat har,'
 
 
 def test_an_upload_the_model_chose_that_does_not_name_the_song_is_no_match(tmp_path):

@@ -1,8 +1,6 @@
-# The lyrics worker and its models (README.md#running). From this folder, with backend/.env made
-# from backend/.env.example:
-#   an NVIDIA GPU: docker compose --env-file ../.env --profile nvidia up -d --build
-#   a Mac:         ./serve-models-mac.sh (the models, on its GPU, outside Docker), then
-#                  docker compose --env-file ../.env up -d --build
+# The lyrics worker (README.md#running it): no GPU, OpenRouter transcribes. From this folder, with
+# backend/.env made from backend/.env.example:
+#   docker compose --env-file ../.env up -d --build
 services:
   lyrics-worker:
     build:
@@ -12,12 +10,9 @@ services:
     restart: unless-stopped
     # Only the worker's settings (lyrics_worker/config.py WORKER_SETTINGS), valued from --env-file
     # ../.env. Not env_file: backend/.env also holds the backend's secrets, which the worker must not.
-    # MODELS_URL and ASR_URL unset: the nvidia services below.
     environment:
       - ANTHROPIC_API_KEY
       - ASR_MODEL
-      - ASR_PROVIDER
-      - ASR_URL
       - BACKEND_URL
       - BLOCKED_PAUSE_MAX_SECONDS
       - BLOCKED_PAUSE_SECONDS
@@ -25,7 +20,6 @@ services:
       - DOWNLOAD_CONCURRENCY
       - GEMINI_API_KEY
       - GOOGLE_API_KEY
-      - GPU_JOBS
       - IDLE_SECONDS
       - LLM_CONCURRENCY
       - LLM_MODEL
@@ -37,21 +31,18 @@ services:
       - LYRICS_MATCH_THRESHOLD
       - LYRICS_MISMATCH_THRESHOLD
       - LYRICS_WORKER_API_KEY
-      - MIN_ALIGNMENT_SCORE
       - MIN_MATCH_CONFIDENCE
       - OPENROUTER_API_KEY
-      - MODELS_URL
       - SEARCH_CONCURRENCY
-      - SEPARATE_VOCALS
       - SONGS_IN_FLIGHT
-      - TIMING
+      - TRANSCRIPTION_CONCURRENCY
       - WORKER_NAME
       - WORK_DIR
       - YOUTUBE_COOKIES
       - YOUTUBE_PAUSE_SECONDS
       - YOUTUBE_PROXY
       - YOUTUBE_POT_PROVIDER_URL=http://pot-provider:4416
-    # The Mac's model server, and a backend on the same machine (Docker Desktop has it built in).
+    # A backend on the same machine (Docker Desktop has it built in).
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -66,35 +57,3 @@ services:
     image: brainicism/bgutil-ytdlp-pot-provider
     restart: unless-stopped
     init: true
-  # The models on an NVIDIA GPU (--profile nvidia), both from Dockerfile.models, kept on the models
-  # volume (downloaded on first start). No ports: only the worker reaches them.
-  asr:
-    profiles: [nvidia]
-    build: &models-build
-      context: ..
-      dockerfile: lyrics_worker/Dockerfile.models
-    image: radio-crestin-lyrics-models
-    restart: unless-stopped
-    # vLLM serving Qwen3-ASR, on a share of the GPU's memory; the models service takes the rest.
-    entrypoint: [vllm, serve]
-    command: [Qwen/Qwen3-ASR-1.7B, --host, 0.0.0.0, --port, '8000', --max-model-len, '8192',
-              --gpu-memory-utilization, '${ASR_GPU_MEMORY:-0.35}']
-    volumes:
-      - models:/models
-    deploy: &gpu
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-  models:
-    profiles: [nvidia]
-    build: *models-build
-    image: radio-crestin-lyrics-models
-    restart: unless-stopped
-    volumes:
-      - models:/models
-    deploy: *gpu
-volumes:
-  models:

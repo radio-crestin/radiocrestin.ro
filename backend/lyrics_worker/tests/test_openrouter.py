@@ -7,7 +7,7 @@ import pytest
 
 from lyrics_worker import audio, openrouter
 from lyrics_worker.llm import CHOOSE_SCHEMA, LanguageModelError, OpenRouterModel
-from lyrics_worker.models import ModelsUnavailable, OpenRouterSpeech, RemoteModels
+from lyrics_worker.listener import Listener, TranscriptionUnavailable, check
 
 
 @pytest.fixture
@@ -22,6 +22,7 @@ def api(monkeypatch):
 
     monkeypatch.setenv('OPENROUTER_API_KEY', 'or-key')
     monkeypatch.setattr(openrouter.requests, 'post', post)
+    monkeypatch.setattr(openrouter.requests, 'get', post)
     monkeypatch.setattr(openrouter.time, 'sleep', lambda seconds: None)
     return SimpleNamespace(calls=calls, answers=answers)
 
@@ -50,7 +51,7 @@ def test_a_cut_answer_is_an_error_and_a_busy_openrouter_is_asked_again(api):
     assert OpenRouterModel('m').json('system', 'prompt', CHOOSE_SCHEMA) == {'choice': 0}
 
 
-def test_transcription_sends_the_whole_mix_as_a_small_mp3_in_the_songs_language(api, tmp_path, monkeypatch):
+def test_transcription_sends_the_whole_mix_as_a_small_mp3_and_asks_for_word_times(api, tmp_path, monkeypatch):
     made = []
 
     def speech_mp3(source, target):
@@ -61,39 +62,33 @@ def test_transcription_sends_the_whole_mix_as_a_small_mp3_in_the_songs_language(
     monkeypatch.setattr(audio, 'speech_mp3', speech_mp3)
     source = tmp_path / 'audio.webm'
     source.write_bytes(b'webm')
-    api.answers.append((200, {'text': ' Har, har, minunat har ', 'usage': {'seconds': 200, 'cost': 0.0056}}))
-    models = RemoteModels('http://models', 'http://asr/v1', 'microsoft/mai-transcribe-2.5',
-                          OpenRouterSpeech('microsoft/mai-transcribe-2.5'))
-    assert models.hears_the_mix
-    transcript = models.transcribe(source, 'Har - Elim', 'ro')
-    assert transcript.text == 'Har, har, minunat har' and transcript.language == 'ro'
+    api.answers.append((200, {'text': ' Har, har ', 'usage': {'seconds': 200, 'cost': 0.0056},
+                              'words': [{'word': 'Har,', 'start': 1.0, 'end': 1.4}, {'word': 'har', 'start': 1.5, 'end': None}]}))
+    transcript = Listener('microsoft/mai-transcribe-2.5').transcribe(source, 'ro')
+    assert transcript.text == 'Har, har' and transcript.language == 'ro'
+    assert transcript.words == ((1.0, 1.4, 'Har,'),)        # a word without its time is left out
     body = api.calls[0]['body']
     assert api.calls[0]['url'] == 'https://openrouter.ai/api/v1/audio/transcriptions'
     assert body['model'] == 'microsoft/mai-transcribe-2.5' and body['language'] == 'ro'
+    assert body['response_format'] == 'verbose_json' and body['timestamp_granularities'] == ['word']
     assert body['input_audio'] == {'data': base64.b64encode(b'mp3 bytes').decode(), 'format': 'mp3'}
     assert made == ['audio-speech.mp3']
-
-
-def test_with_word_times_each_word_comes_with_its_time(api, tmp_path, monkeypatch):
-    monkeypatch.setattr(audio, 'speech_mp3', lambda source, target: target.write_bytes(b'x') and target)
-    source = tmp_path / 'audio.webm'
-    source.write_bytes(b'webm')
-    api.answers.append((200, {'text': 'Har har', 'words': [{'word': 'Har', 'start': 1.0, 'end': 1.4},
-                                                           {'word': 'har', 'start': 1.5, 'end': None}]}))
-    transcript = OpenRouterSpeech('microsoft/mai-transcribe-2.5', words=True).transcribe(source, 'ro')
-    body = api.calls[0]['body']
-    assert body['response_format'] == 'verbose_json' and body['timestamp_granularities'] == ['word']
-    assert transcript.words == ((1.0, 1.4, 'Har'),)
 
 
 def test_openrouter_out_of_credits_puts_the_song_back_and_a_rejected_request_fails_it(api, tmp_path, monkeypatch):
     monkeypatch.setattr(audio, 'speech_mp3', lambda source, target: target.write_bytes(b'x') and target)
     source = tmp_path / 'audio.webm'
     source.write_bytes(b'webm')
-    speech = OpenRouterSpeech('microsoft/mai-transcribe-2.5')
+    listener = Listener('microsoft/mai-transcribe-2.5')
     api.answers.extend([(402, 'Insufficient credits')] * openrouter.ATTEMPTS)
-    with pytest.raises(ModelsUnavailable):
-        speech.transcribe(source, 'ro')
+    with pytest.raises(TranscriptionUnavailable):
+        listener.transcribe(source, 'ro')
     api.answers.append((400, json.dumps({'error': 'bad audio'})))
     with pytest.raises(RuntimeError):
-        speech.transcribe(source, 'ro')
+        listener.transcribe(source, 'ro')
+
+
+def test_the_check_reads_the_keys_credit_left(api):
+    api.answers.append((200, {'data': {'label': 'sk-or-v1-abc...123', 'limit_remaining': 12.5}}))
+    assert check() == 'key sk-or-v1-abc...123, $12.50 left'
+    assert api.calls[0]['url'] == 'https://openrouter.ai/api/v1/key' and api.calls[0]['body'] is None

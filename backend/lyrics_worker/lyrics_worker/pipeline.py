@@ -7,18 +7,20 @@
 3. Gather lyrics, free sources first: YouTube Music's and LRCLIB's. The video description's (a
    question to the small model) only when neither has lyrics, or, after listening, when neither has
    the words sung.
-4. Listen: the vocals are separated and transcribed. A source whose words are not what is sung
-   has a problem; when none is right (or an editor asked), the transcript, tidied by the small
-   model, becomes our lyrics. The backend shows ours, then YouTube's, then LRCLIB's.
+4. Listen: the whole mix is transcribed, each word with its time (listener.py: OpenRouter, no GPU). A
+   source whose words are not what is sung has a problem; when none is right (or an editor asked),
+   the transcript, tidied by the small model, becomes our lyrics. The backend shows ours, then
+   YouTube's, then LRCLIB's.
 5. Time the version the apps show (SHOWN_ORDER: the first that matches) on the recording: YouTube
-   Music's times when it has them (same recording), else forced alignment of the lines in the order
-   they are sung; the next one only if that fails. Measured on 51 songs, a found version's words are
-   the people's (ours differ from YouTube Music's by a median 25% of words), so ours stay the last resort.
+   Music's times when it has them (same recording), else the lines placed by the words heard
+   (word_timing.py); the next one only if that fails. Found lyrics are the people's (ours differ from
+   YouTube Music's by a median 14% of words), so ours stay the last resort.
 6. Fingerprint the recording (the stations' audio is matched against it), store the files, and
    publish our lyrics to LRCLIB when it had none that match.
 
 Each stage takes a semaphore of its own (config.py: SEARCH_CONCURRENCY, DOWNLOAD_CONCURRENCY,
-LLM_CONCURRENCY, GPU_JOBS, CPU_JOBS), so songs overlap: one downloads while another is transcribed.
+LLM_CONCURRENCY, TRANSCRIPTION_CONCURRENCY, CPU_JOBS), so songs overlap: one downloads while another is
+transcribed.
 """
 import logging
 import shutil
@@ -35,7 +37,7 @@ from .backend import redacted
 from .config import LANGUAGE_NAMES, Settings
 from .llm import NOT_A_SONG_CONFIDENCE
 from .lrclib import plain_from_synced
-from .models import ModelsUnavailable
+from .listener import TranscriptionUnavailable
 from .youtube import YouTubeBlocked
 
 logger = logging.getLogger(__name__)
@@ -77,18 +79,18 @@ class Recording:
 
 
 class Pipeline:
-    def __init__(self, settings: Settings, backend, youtube, questions, lrclib, models):
-        """`models`: vocals(path, folder), transcribe(wav, context, language), align(lines, wav, language),
-        fingerprint(path) - models.RemoteModels, or fakes in tests."""
+    def __init__(self, settings: Settings, backend, youtube, questions, lrclib, listener):
+        """`listener`: transcribe(audio, language), fingerprint(path) - listener.Listener, or a fake in tests."""
         self.settings, self.backend, self.youtube, self.questions = settings, backend, youtube, questions
-        self.lrclib, self.models = lrclib, models
+        self.lrclib, self.listener = lrclib, listener
         self._stages = {name: threading.BoundedSemaphore(size) for name, size in (
             ('search', settings.search_concurrency), ('download', settings.download_concurrency),
-            ('llm', settings.llm_concurrency), ('gpu', settings.gpu_jobs), ('cpu', settings.cpu_jobs))}
-        # Called when YouTube refuses us or a model server does not answer, and asked before each
+            ('llm', settings.llm_concurrency), ('transcription', settings.transcription_concurrency),
+            ('cpu', settings.cpu_jobs))}
+        # Called when YouTube refuses us or the transcription is unavailable, and asked before each
         # song whether the worker is paused for YouTube (main.py).
         self.on_blocked = lambda: None
-        self.on_models_down = lambda: None
+        self.on_transcription_down = lambda: None
         self.paused = lambda: False
 
     @contextmanager
@@ -113,9 +115,9 @@ class Pipeline:
             # Not the song's fault: back to the queue without using one of its attempts.
             result = {'status': 'retry', 'error': redacted(f'YouTube refused us: {error}')[:4000]}
             self.on_blocked()
-        except ModelsUnavailable as error:
-            result = {'status': 'retry', 'error': redacted(f'A model server did not answer: {error}')[:4000]}
-            self.on_models_down()
+        except TranscriptionUnavailable as error:
+            result = {'status': 'retry', 'error': redacted(f'The transcription was unavailable: {error}')[:4000]}
+            self.on_transcription_down()
         except Exception as error:  # noqa: BLE001 - every failure is reported, the backend retries
             details = redacted(f'{error}\n{traceback.format_exc(limit=5)}')
             logger.error('Song %s failed: %s', task['song_id'], details)
@@ -150,13 +152,8 @@ class Pipeline:
         context = f'{title} - {artist}'
         # The language the lyrics we found are in, else the first we write lyrics in.
         spoken = text.language_of('\n'.join(v.lyrics for v in versions)) or self.settings.languages[0]
-        with self._stage('gpu', timings):
-            # Timed by heard words, nothing is aligned on the vocals: no separation.
-            separate = self.settings.separate_vocals and self.settings.timing == 'align'
-            wav = self.models.vocals(recording.audio, folder) if separate else recording.audio
-            # A transcription API hears the whole mix better than the separated vocals (models.OpenRouterSpeech).
-            heard = recording.audio if getattr(self.models, 'hears_the_mix', False) else wav
-            transcript = self.models.transcribe(heard, context, spoken)
+        with self._stage('transcription', timings):
+            transcript = self.listener.transcribe(recording.audio, spoken)
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
         self._check(versions, sung)
@@ -174,12 +171,12 @@ class Pipeline:
                                         audio_similarity=text.similarity(ours, sung)))
         if language:
             for version in sorted((v for v in versions if v.matches_audio), key=lambda v: SHOWN_ORDER.index(v.source)):
-                self._time(version, title, artist, sung, wav, language, timings, transcript.words)
+                self._time(version, title, artist, sung, transcript.words, timings)
                 if version.synced_to_recording:
                     break
 
         with self._stage('cpu', timings):
-            result['fingerprint'] = self.models.fingerprint(recording.audio)
+            result['fingerprint'] = self.listener.fingerprint(recording.audio)
         if not recording.stored:
             result['audio'] = self.backend.upload(task['song_id'], 'audio', recording.video_id, recording.audio)
             if recording.cover:
@@ -278,10 +275,9 @@ class Pipeline:
             elif version.audio_similarity < self.settings.lyrics_mismatch_threshold:
                 version.matches_audio = False
 
-    def _time(self, version: Version, title: str, artist: str, sung: str, wav: Path, language: str,
-              timings: dict, words: tuple = ()) -> None:
-        """Synced lyrics on the recording: YouTube Music's own times, else lines aligned on it (TIMING=align)
-        or placed by the words heard (TIMING=words)."""
+    def _time(self, version: Version, title: str, artist: str, sung: str, words: tuple, timings: dict) -> None:
+        """Synced lyrics on the recording: YouTube Music's own times, else the lines placed by the words
+        heard (word_timing.py)."""
         if version.timed:
             version.synced_lyrics, version.synced_to_recording = text.lrc(version.timed), True
             return
@@ -291,14 +287,7 @@ class Pipeline:
                 arranged = self._quietly(self.questions.arrange_as_sung, title, artist, version.lyrics, sung)
             if arranged:
                 lines = text.sung_lines(arranged)
-        sung_lines = [line for line in lines if line]
-        if self.settings.timing == 'words':
-            alignment = word_timing.aligned(sung_lines, words)
-        else:
-            with self._stage('gpu', timings):
-                alignment = self.models.align(sung_lines, wav, language)
-            if alignment is not None and alignment.score < self.settings.min_alignment_score:
-                alignment = None
+        alignment = word_timing.aligned([line for line in lines if line], words)
         if alignment is None:
             return
         timed: list[tuple[float, str]] = []

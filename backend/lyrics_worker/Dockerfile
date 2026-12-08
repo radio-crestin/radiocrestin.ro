@@ -1,6 +1,5 @@
-# The lyrics worker (README.md): YouTube, the small model, LRCLIB and Chromaprint; no models, which it
-# calls over HTTP (Dockerfile.models on an NVIDIA GPU, serve-models-mac.sh on a Mac). Build from
-# backend/, which holds the pods' Chromaprint module too:
+# The lyrics worker (README.md): YouTube, the small model, LRCLIB, Chromaprint, and OpenRouter for the
+# transcription; no GPU. Build from backend/, which holds the pods' Chromaprint module too:
 #   docker build -f lyrics_worker/Dockerfile -t radio-crestin-lyrics-worker .
 
 # Chromaprint, the pods' version (1.5.1), with its own FFT (KissFFT): Debian's is built on FFmpeg's,

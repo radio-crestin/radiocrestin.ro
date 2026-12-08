@@ -1,17 +1,32 @@
-"""Lyrics lines timed by the words a transcription API heard, with their times (TIMING=words): no GPU.
+"""Lyrics lines timed by the words the transcription heard, with their times (listener.py).
 
 The lines' words are matched, in order, to the words heard (difflib, on text.normalize). A line starts at
 its first matched word and ends at its last; a line none of whose words was heard takes its place
 between its neighbours. Against YouTube Music's own line times (same recording, 6 songs, 244 lines,
 December 2026), MAI-Transcribe 2.5's words placed 91% of the lines, a median 0.25 s off, 0.18 s late:
-starts are moved that much earlier, as a line shows just before it is sung.
+starts are moved that much earlier, as a line shows just before it is sung. As good as forced alignment
+on the separated vocals on a GPU (0.20 s against 0.21 s off, README.md#transcription), which the worker
+did before.
 """
+from dataclasses import dataclass
 from difflib import SequenceMatcher
 from statistics import median
 from typing import Optional, Sequence
 
 from . import text
-from .models import Alignment, TimedLine
+
+
+@dataclass(frozen=True)
+class TimedLine:
+    start: float
+    end: float
+    text: str
+
+
+@dataclass(frozen=True)
+class Alignment:
+    lines: list[TimedLine]
+    score: float       # the share of lines a heard word placed
 
 # Seconds a line shows before its first word is heard (YouTube Music's own times lead by this much).
 LEAD_SECONDS = 0.18

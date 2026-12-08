@@ -34,10 +34,10 @@ def _grams(text: str) -> set[str]:
 
 def similarity(lyrics: str, sung: str) -> float:
     """How much `lyrics` are what is `sung` (a transcript), 0-1: the overlap (Dice) of their
-    distinct 5-letter pieces, spaces included. Measured on "Păstorul meu" with the roughest transcript
-    (Qwen3-ASR-0.6B on the whole mix): its lyrics 0.185; 14 other Romanian Christian songs a median
-    of 0.044 and at most 0.116 (another "Domnul e Păstorul meu"). Word pairs, used before, gave the
-    true lyrics 0.085."""
+    distinct 5-letter pieces, spaces included. Against MAI-Transcribe 2.5's transcripts (15 songs with
+    YouTube Music's lyrics, December 2026): a song's own lyrics 0.78-0.99, another song's at most 0.157
+    (two Christmas carols sharing their words). Qwen3-ASR's rougher transcripts, used before, gave the
+    own lyrics as little as 0.085."""
     ours, theirs = _grams(lyrics), _grams(sung)
     if not ours or not theirs:
         return 0.0
