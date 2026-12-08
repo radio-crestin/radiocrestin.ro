@@ -14,7 +14,7 @@ class TvCornerButton extends StatelessWidget {
     required this.onPressed,
     required this.onArrow,
     this.tint,
-    this.isLoading = false,
+    this.showsName = true,
   });
 
   final FocusNode focusNode;
@@ -24,8 +24,9 @@ class TvCornerButton extends StatelessWidget {
   final KeyEventResult Function(TraversalDirection to) onArrow;
   final Color? tint;
 
-  /// A spinner in place of the icon: the fireplace while it downloads.
-  final bool isLoading;
+  /// False while something hangs under it, as Settings' menu: no name
+  /// under it, even in focus.
+  final bool showsName;
 
   @override
   Widget build(BuildContext context) {
@@ -34,12 +35,12 @@ class TvCornerButton extends StatelessWidget {
       focusNode: focusNode,
       name: name,
       height: side,
+      showsName: showsName,
       child: TvCircleButton(
         icon: icon,
         label: name,
         size: side,
         tint: tint,
-        isLoading: isLoading,
         focusNode: focusNode,
         onArrow: onArrow,
         onPressed: onPressed,
@@ -53,8 +54,8 @@ class TvCornerButton extends StatelessWidget {
 /// nothing beside it moves. TalkBack reads the button's own label.
 ///
 /// It goes at once when the focus leaves: one name at a time under a
-/// row, never the one leaving fading out under the one coming (a long one,
-/// as the fireplace's download, reaches under its neighbours).
+/// row, never the one leaving fading out under the one coming (a long one
+/// reaches under its neighbours).
 class TvNameUnder extends StatelessWidget {
   const TvNameUnder({
     super.key,
@@ -62,6 +63,7 @@ class TvNameUnder extends StatelessWidget {
     required this.name,
     required this.height,
     required this.child,
+    this.showsName = true,
   });
 
   final FocusNode focusNode;
@@ -70,6 +72,9 @@ class TvNameUnder extends StatelessWidget {
   /// From the top of [child] to where its name hangs (a gap under it).
   final double height;
   final Widget child;
+
+  /// False: hidden, even in focus.
+  final bool showsName;
 
   /// Room on each side for a name wider than its button.
   static const _overhang = 60.0;
@@ -89,8 +94,8 @@ class TvNameUnder extends StatelessWidget {
               child: ListenableBuilder(
                 listenable: focusNode,
                 builder: (context, _) => AnimatedOpacity(
-                  opacity: focusNode.hasFocus ? 1 : 0,
-                  duration: focusNode.hasFocus
+                  opacity: focusNode.hasFocus && showsName ? 1 : 0,
+                  duration: focusNode.hasFocus && showsName
                       ? TvLook.focusChange
                       : Duration.zero,
                   child: Text(

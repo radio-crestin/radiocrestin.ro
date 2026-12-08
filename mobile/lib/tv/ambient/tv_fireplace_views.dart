@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../tv_theme.dart';
-import '../widgets/tv_corner_button.dart';
+import '../widgets/tv_corner_menu.dart';
+import '../widgets/tv_menu.dart';
 import 'tv_fireplace.dart';
 import 'tv_gallery_picture.dart';
 
@@ -113,12 +113,14 @@ class _TvFireplaceBackdropState extends State<TvFireplaceBackdrop>
   }
 }
 
-/// The fireplace's button in a top right corner, two states: the fire
-/// lit (a filled pink flame) or out. Shown once Settings' "Șemineu" is on.
-/// While the fire's files download it spins, its name saying how far; a
-/// download that failed says so, and a press tries again.
-class TvFireplaceButton extends StatelessWidget {
-  const TvFireplaceButton({
+/// The fireplace's row in the menu under Settings, as Apple TV's
+/// `FireplaceMenuRow`: its name says what a press does, "Pornește
+/// șemineul" or "Oprește șemineul" (the user: "make sure the label is like
+/// porneste semineul, opreste semineul"); while the fire's files download,
+/// how far along, with a spinner; once they failed, a press tries again.
+/// Shown while Settings' "Șemineu în meniu" is on, unless a video plays.
+class TvFireplaceMenuRow extends StatelessWidget {
+  const TvFireplaceMenuRow({
     super.key,
     required this.focusNode,
     required this.onArrow,
@@ -127,18 +129,22 @@ class TvFireplaceButton extends StatelessWidget {
   final FocusNode focusNode;
   final KeyEventResult Function(TraversalDirection to) onArrow;
 
-  /// What it says under it: what burns, or what a press does.
-  static String name({required bool isOn}) =>
-      isOn ? 'Șemineu pornit' : 'Pornește șemineul';
+  /// What a press does.
+  static String title({required bool isOn, required TvFireplaceFiles files}) {
+    if (!isOn) return 'Pornește șemineul';
+    return files == TvFireplaceFiles.failed
+        ? 'Reîncearcă șemineul'
+        : 'Oprește șemineul';
+  }
 
-  /// The name while lit depends on its files: downloading, failed.
-  static String nameFor(TvFireplace fireplace, {required bool isOn}) {
-    if (!isOn) return name(isOn: false);
+  /// How the fire's files are while it burns: downloading, failed.
+  static String? detail(TvFireplace fireplace, {required bool isOn}) {
+    if (!isOn) return null;
     return switch (fireplace.files) {
       TvFireplaceFiles.downloading =>
-        'Se descarcă șemineul · ${tvPercent(fireplace.downloadProgress)}',
-      TvFireplaceFiles.failed => 'Nu s-a descărcat · Reîncearcă',
-      _ => name(isOn: true),
+        'Se descarcă · ${tvPercent(fireplace.downloadProgress)}',
+      TvFireplaceFiles.failed => 'Nu s-a descărcat',
+      _ => null,
     };
   }
 
@@ -151,17 +157,15 @@ class TvFireplaceButton extends StatelessWidget {
       builder: (context, _) {
         final isOn = settings.isOn;
         final files = fireplace.files;
-        final burns = isOn && files != TvFireplaceFiles.failed;
-        return TvCornerButton(
+        return TvCornerMenuRow(
           focusNode: focusNode,
-          icon: burns
+          icon: isOn && files != TvFireplaceFiles.failed
               ? Icons.local_fire_department_rounded
               : Icons.local_fire_department_outlined,
-          name: nameFor(fireplace, isOn: isOn),
-          tint: isOn && files == TvFireplaceFiles.ready
-              ? TvColors.primary
-              : null,
+          title: title(isOn: isOn, files: files),
+          detail: detail(fireplace, isOn: isOn),
           isLoading: isOn && files == TvFireplaceFiles.downloading,
+          isOn: isOn && files == TvFireplaceFiles.ready,
           onPressed: () => isOn && files == TvFireplaceFiles.failed
               ? fireplace.retryNow()
               : settings.toggle(),
@@ -169,6 +173,59 @@ class TvFireplaceButton extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// "Sunet șemineu", under the fire's row while it is lit, as Apple TV's
+/// `FireplaceSoundMenuRow` (the user: "the firecracker sound can be
+/// configured by tapping on the quick setting of semineu"): a press lists
+/// its levels, the one set checked, the same value as Settings' "Sunet
+/// șemineu"; on the right, the level now.
+class TvFireplaceSoundMenuRow extends StatelessWidget {
+  const TvFireplaceSoundMenuRow({
+    super.key,
+    required this.focusNode,
+    required this.onArrow,
+  });
+
+  final FocusNode focusNode;
+  final KeyEventResult Function(TraversalDirection to) onArrow;
+
+  /// A crossed speaker while it is off, more waves as it gets louder.
+  static IconData icon(TvFireplaceSoundLevel level) => switch (level) {
+        TvFireplaceSoundLevel.off => Icons.volume_off_rounded,
+        TvFireplaceSoundLevel.quiet => Icons.volume_mute_rounded,
+        TvFireplaceSoundLevel.medium => Icons.volume_down_rounded,
+        TvFireplaceSoundLevel.loud => Icons.volume_up_rounded,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = TvFireplaceSettings.instance;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => TvCornerMenuRow(
+        focusNode: focusNode,
+        icon: icon(settings.soundLevel),
+        title: 'Sunet șemineu',
+        detail: settings.soundLevel.label,
+        onPressed: () => _chooseLevel(context),
+        onArrow: onArrow,
+      ),
+    );
+  }
+
+  static void _chooseLevel(BuildContext context) {
+    final settings = TvFireplaceSettings.instance;
+    showTvMenu(context, title: 'Sunet șemineu', items: [
+      for (final level in TvFireplaceSoundLevel.values)
+        TvMenuItem(
+          label: level.label,
+          icon: icon(level),
+          isChecked: settings.soundLevel == level,
+          onSelect: () => settings.setSoundLevel(level),
+        ),
+    ]);
   }
 }
 

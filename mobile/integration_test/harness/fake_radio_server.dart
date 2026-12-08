@@ -126,6 +126,10 @@ class FakeRadioServer {
   /// How long a song's picture takes to come (the logos come at once).
   Duration coverDelay = Duration.zero;
 
+  /// False: the list offers no fireplace, as between a deploy's migration
+  /// and its seed.
+  bool listsFireplace = true;
+
   /// `GET /background-videos/`, as the backend lists them: a fireplace
   /// with its sound, after a video of another kind.
   Map<String, Object?> backgroundVideosResponse() => {
@@ -141,7 +145,7 @@ class FakeRadioServer {
             'author': '',
             'source_url': '',
           },
-          {
+          if (listsFireplace) {
             'id': 1,
             'slug': 'fireplace-hearth',
             'title': 'Șemineu cu lemne',
@@ -189,6 +193,7 @@ class FakeRadioServer {
     announcementListDelay = Duration.zero;
     forms.clear();
     fireplaceVersion = 1;
+    listsFireplace = true;
     failingMediaPaths.clear();
     coverDelay = Duration.zero;
     catalog.songVersion = 1;
