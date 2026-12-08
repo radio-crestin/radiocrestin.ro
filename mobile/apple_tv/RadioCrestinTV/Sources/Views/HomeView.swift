@@ -370,6 +370,7 @@ struct HomeView: View {
                 nightModes: nightModes,
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
+                onBack: closeStationPage,
                 refocus: showsStationPage ? refocus : nil,
                 playFocus: chromePlayFocus,
                 focusScope: focusScope

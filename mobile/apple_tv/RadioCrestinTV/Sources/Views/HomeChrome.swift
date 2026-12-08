@@ -31,6 +31,8 @@ struct HomeChrome: View {
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
+    /// "Toate posturile": back to the list, as the remote's Back.
+    let onBack: () -> Void
     /// Changed when the screensaver ends: the control here that held the
     /// focus before takes it back (see `HomeView.refocus`).
     var refocus: UUID? = nil
@@ -105,8 +107,6 @@ struct HomeChrome: View {
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
-        // On the middle of the corner buttons' line.
-        .brandInCorner()
         .accessibilityHidden(!isActive)
         .onChange(of: focused) { _, control in
             focusMoved(to: control)
@@ -179,6 +179,8 @@ struct HomeChrome: View {
         // past the last button too (`toCorner`).
         let reachable = takesFocus
         return HStack(alignment: .top, spacing: CircleControl.gap) {
+            backToList(isFocusable: reachable)
+            Spacer(minLength: 0)
             if let station {
                 let isPlaylist = station.kind == .playlist
                 cornerButton(.list, isPlaylist ? "list.bullet" : "music.note.list",
@@ -205,11 +207,22 @@ struct HomeChrome: View {
             cornerButton(.settings, "gearshape", "Setări", isFocusable: reachable,
                          action: onOpenSettings)
         }
-        .padding(.trailing, HomeLayout.margin)
+        .padding(.horizontal, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         // Across the screen: Up from anywhere under it lands here.
         .focusSection()
+    }
+
+    /// The way back to the list, where the brand stands on the list (the
+    /// user: "on the station page add a back button or toate statiile"):
+    /// named for where it leads, as the remote's Back goes there too.
+    private func backToList(isFocusable: Bool) -> some View {
+        BackButton(title: "Toate posturile", action: onBack)
+            .frame(height: HomeLayout.cornerButtonSide)
+            .disabled(!isFocusable)
+            .focused($focused, equals: .back)
+            .onMoveCommand(perform: downToPlay)
     }
 
     /// Down from the sleep timer, a menu, which tvOS moves out of by
@@ -432,7 +445,7 @@ struct HomeChrome: View {
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
-    case favorite, share, rest, sleep, settings
+    case back, favorite, share, rest, sleep, settings
     case previous, play, next, like, dislike, lyrics, list
     /// A playlist item's progress, over the buttons.
     case scrubber
@@ -443,7 +456,7 @@ enum HomeControl: Hashable {
     case toCorner
 
     var isInCorner: Bool {
-        [.list, .favorite, .share, .rest, .sleep, .settings].contains(self)
+        [.back, .list, .favorite, .share, .rest, .sleep, .settings].contains(self)
     }
 
     /// The control that takes the focus back once the screensaver ends:

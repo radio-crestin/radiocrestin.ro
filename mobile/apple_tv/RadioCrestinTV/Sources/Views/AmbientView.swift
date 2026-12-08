@@ -4,10 +4,11 @@ import SwiftUI
 enum AmbientLayout {
     /// From the screen's sides: tvOS's safe area.
     static let sideInset: CGFloat = 80
-    /// Under what plays, in the lower left corner: the side's inset times
-    /// the golden ratio. At the safe area's 60 pt the block sat on the
-    /// screen's edge.
-    static let bottomInset: CGFloat = (sideInset * 1.618).rounded()
+    /// Under what plays and the picture's credit, in the lower corners: as
+    /// far from the bottom as from the sides, as the brand stands from the
+    /// top (the user: "move on the screensaver the credit and the metadata
+    /// station a bit lower"; the golden ratio's 129 pt sat high).
+    static let bottomInset: CGFloat = sideInset
 }
 
 /// The idle screen, shown when the remote rests: the background picture
