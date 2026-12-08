@@ -6,19 +6,32 @@ from pathlib import Path
 
 # The backend's settings file, which holds the worker's too (backend/.env.example).
 BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
+# All the worker reads from its environment: its settings, and its model's key (the SDKs read those).
+# Only these come from backend/.env, which also holds the backend's own secrets (database, storage),
+# and only these reach the container (docker-compose.yaml): the worker runs YouTube's code (yt-dlp).
+WORKER_SETTINGS = frozenset('''
+    BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR MODEL_DIR DEVICE
+    SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY GPU_JOBS CPU_JOBS
+    LYRICS_LANGUAGES ASR_MODEL ALIGN_MODEL SEPARATOR_MODEL SEPARATE_VOCALS
+    LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY
+    MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD MIN_ALIGNMENT_SCORE
+    LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
+    YOUTUBE_COOKIES YOUTUBE_PROXY YOUTUBE_POT_PROVIDER_URL YOUTUBE_PAUSE_SECONDS
+    BLOCKED_PAUSE_SECONDS BLOCKED_PAUSE_MAX_SECONDS
+'''.split())
 
 
 def load_env_file(path: Path = BACKEND_ENV) -> None:
-    """Settings from a .env file into the environment, under those already set; an empty one is
-    not set (`ANTHROPIC_API_KEY=` must not hide the SDK's other credentials). None without the file:
-    the Docker image gets them from docker-compose.yaml's env_file."""
+    """The worker's settings (WORKER_SETTINGS) from a .env file into the environment, under those
+    already set; an empty one is not set (`ANTHROPIC_API_KEY=` must not hide the SDK's other
+    credentials). Nothing without the file: in Docker, docker-compose.yaml passes them."""
     if not path.is_file():
         return
     for line in path.read_text().splitlines():
         name, _, value = line.strip().partition('=')
-        value = value.strip().strip('"').strip("'")
-        if name and value and not name.startswith('#'):
-            os.environ.setdefault(name.strip(), value)
+        name, value = name.strip(), value.strip().strip('"').strip("'")
+        if name in WORKER_SETTINGS and value:
+            os.environ.setdefault(name, value)
 
 DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-flash-latest'}
 LANGUAGE_NAMES = {'ro': 'Romanian', 'en': 'English'}
