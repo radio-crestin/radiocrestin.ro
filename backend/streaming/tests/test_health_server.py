@@ -213,6 +213,39 @@ class MetadataMonitorTests(HealthFixture):
         self.assertEqual(hs.check_health(), (True, ""))
 
 
+class DeadAirTests(HealthFixture):
+    def write_silent_since(self, since):
+        (self.root / "index.json").write_text(
+            json.dumps({"current": {}, "silent_since": since}))
+
+    def test_a_long_silence_is_dead_air(self):
+        self.write_silent_since(1_000.0)
+        self.assertEqual(
+            hs.dead_air_since(1_000.0 + hs.DEAD_AIR_AFTER), 1_000.0)
+
+    def test_a_pause_or_no_silence_is_not(self):
+        self.write_silent_since(1_000.0)
+        self.assertIsNone(hs.dead_air_since(1_000.0 + hs.DEAD_AIR_AFTER - 1))
+        self.write_silent_since(None)
+        self.assertIsNone(hs.dead_air_since(5_000.0))
+        (self.root / "index.json").unlink()
+        self.assertIsNone(hs.dead_air_since(5_000.0))
+
+    def test_dead_air_does_not_fail_health(self):
+        names = [f"st-1-{i}.ts" for i in range(4)]
+        self.segments(names, time.time() - 1)
+        self.playlists(names, names)
+        self.write_silent_since(time.time() - 600)
+        self.assertEqual(hs.check_health(), (True, ""))
+
+    def test_its_seconds_do_not_make_every_report_new(self):
+        reason = "ffmpeg producing segments; source silent ({}s)"
+        self.assertEqual(hs.report_key(True, reason.format(31)),
+                         hs.report_key(True, reason.format(95)))
+        self.assertNotEqual(hs.report_key(True, reason.format(31)),
+                            hs.report_key(True, "ffmpeg producing segments"))
+
+
 class HealthReporterTests(unittest.TestCase):
     """Django hears a report when it changes, else a heartbeat a minute."""
 
