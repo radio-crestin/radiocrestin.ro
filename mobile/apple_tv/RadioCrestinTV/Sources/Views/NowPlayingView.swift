@@ -956,6 +956,8 @@ struct NowPlayingView: View {
     /// The controls are back from the resting screen: the focus goes to
     /// the play button, or to the item that plays when the list held it.
     private func focusAfterRest() {
+        // Over a paused station a click plays it again (`restWoken`).
+        player.restWoken(byClick: ActivityMonitor.shared.wokeByClick)
         if focusWasInList, isPlaylist {
             listRefocus += 1
         } else {

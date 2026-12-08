@@ -546,6 +546,17 @@ final class AudioPlayer: ObservableObject {
         }
     }
 
+    /// The idle screen over the player was woken (`IdleOverlay`). A click
+    /// over a paused station plays it again, as the play button under the
+    /// screen would have: the screen comes over a paused station after its
+    /// minute and takes the press that wakes it, so the click meant for
+    /// "Reia" only woke it (the user: "after pausing a station, i press
+    /// again the start but it's not working"). A swipe only wakes it.
+    func restWoken(byClick: Bool) {
+        guard byClick, case .paused = state else { return }
+        togglePlayPause()
+    }
+
     func stop() {
         resumesAfterInterruption = false
         stopLiveSupervision()

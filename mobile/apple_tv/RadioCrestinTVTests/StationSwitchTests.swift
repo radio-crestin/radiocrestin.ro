@@ -103,6 +103,69 @@ final class StationSwitchTests: XCTestCase {
         XCTAssertEqual(player.forwardBufferDuration, 30)
     }
 
+    // MARK: - Waking the idle screen over a paused station
+
+    /// The idle screen comes over a paused station after a minute and takes
+    /// the press that wakes it: the click meant for the play button plays
+    /// the station again (the user: "after pausing a station, i press again
+    /// the start but it's not working").
+    func test_a_click_that_wakes_the_idle_screen_plays_a_paused_station() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+        player.togglePlayPause()
+        XCTAssertEqual(player.state, .paused("S1"))
+        XCTAssertNil(player.avPlayer.currentItem)
+
+        player.restWoken(byClick: true)
+
+        XCTAssertEqual(player.state, .connecting("S1"))
+        XCTAssertEqual(path(of: player.avPlayer.currentItem), "/one.mp3")
+    }
+
+    func test_a_swipe_that_wakes_the_idle_screen_leaves_the_station_paused() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+        player.togglePlayPause()
+
+        player.restWoken(byClick: false)
+
+        XCTAssertEqual(player.state, .paused("S1"))
+        XCTAssertNil(player.avPlayer.currentItem)
+    }
+
+    /// Over a station that plays, the click only wakes the screen: it does
+    /// not pause.
+    func test_a_click_that_wakes_the_idle_screen_leaves_a_playing_station_alone() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+
+        player.restWoken(byClick: true)
+
+        XCTAssertEqual(player.state, .connecting("S1"))
+        XCTAssertNotNil(player.avPlayer.currentItem)
+    }
+
+    /// The monitor tells a click from a swipe, and the next wake that is
+    /// no click forgets it.
+    func test_the_activity_monitor_remembers_whether_a_click_woke_the_screen() {
+        let monitor = ActivityMonitor.shared
+
+        monitor.wakingInputBegan(byClick: true)
+        XCTAssertTrue(monitor.wokeByClick)
+        monitor.wakingInputEnded()
+        monitor.wake()
+        XCTAssertFalse(monitor.wokeByClick)
+        monitor.wakingInputBegan(byClick: false)
+        XCTAssertFalse(monitor.wokeByClick)
+        monitor.wakingInputEnded()
+    }
+
     // MARK: - The hold proxy's check
 
     /// Once the proxy answered, the next station's item goes to AVPlayer
