@@ -35,6 +35,9 @@ struct NowPlayingRow: View {
             .frame(width: Self.width, height: Self.height)
             .background { backdrop }
             .animation(.easeInOut(duration: 0.4), value: title + artist)
+            // Another station is a cut, also when the list shows again
+            // under a closing station page; a new song fades.
+            .cutsOnStationChange(station.id)
         }
         .buttonStyle(.card)
         .accessibilityElement(children: .ignore)
