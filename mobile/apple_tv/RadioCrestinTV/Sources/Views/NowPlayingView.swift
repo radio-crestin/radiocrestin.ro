@@ -666,7 +666,7 @@ struct NowPlayingView: View {
             VodScrubber(
                 position: player.vodPosition,
                 duration: player.vodDuration,
-                onSeek: player.seek(by:),
+                onSeek: player.seek(to:),
                 onPress: player.togglePlayPause
             )
 
@@ -1094,9 +1094,14 @@ struct VodProgressBar: View {
     /// In focus as a scrubber (`VodScrubber`): a large white dot at the
     /// position, in a soft glow of light; the track keeps its size.
     var isFocused = false
+    /// The remote moves the head: its time rides under it, as in Apple's
+    /// player, instead of standing at the start of the bar.
+    var isScrubbing = false
 
     private static let dotSide: CGFloat = 36
     private static let glowSide: CGFloat = 84
+    /// Room the riding time keeps from the bar's ends and the length.
+    private static let ridingLabelHalf: CGFloat = 44
 
     private var fraction: Double {
         guard duration > 0 else { return 0 }
@@ -1122,10 +1127,13 @@ struct VodProgressBar: View {
             .frame(height: Self.dotSide)
             HStack {
                 Text(PlaybackTime.format(position))
+                    .opacity(isScrubbing ? 0 : 1)
                 Spacer()
                 // Until the clip says how long it is.
                 Text(duration > 0 ? PlaybackTime.format(duration) : "–:––")
+                    .opacity(isScrubbing && fraction > 0.8 ? 0 : 1)
             }
+            .overlay { if isScrubbing { ridingTime } }
             .font(.system(size: 18, weight: .medium))
             .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
             .monospacedDigit()
@@ -1136,6 +1144,18 @@ struct VodProgressBar: View {
     }
 
     private static let trackHeight: CGFloat = 8
+
+    /// The head's time, under the head, kept inside the bar.
+    private var ridingTime: some View {
+        GeometryReader { geo in
+            let half = Self.ridingLabelHalf
+            let x = min(max(half, geo.size.width * fraction), geo.size.width - half)
+            Text(PlaybackTime.format(position))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize()
+                .position(x: x, y: geo.size.height / 2)
+        }
+    }
 
     /// The dot in focus, in a soft light around it that says the bar holds
     /// the focus, as tvOS lights what it focuses.
@@ -1159,48 +1179,57 @@ struct VodProgressBar: View {
     }
 }
 
-/// "+30 s" or "−20 s": a jump through a clip.
+/// "+30 s" or "−20 s" (past a minute "+1:20"): a jump through a clip.
 enum SeekJump {
     static func text(_ seconds: Double) -> String {
         let whole = Int(seconds.magnitude.rounded())
-        return seconds < 0 ? "−\(whole) s" : "+\(whole) s"
+        let sign = seconds < 0 ? "−" : "+"
+        guard whole >= 60 else { return "\(sign)\(whole) s" }
+        return sign + PlaybackTime.format(Double(whole))
     }
 }
 
-/// The progress bar as a control, as in Apple's player: in focus, a swipe
-/// on the remote moves through the clip as far as the thumb goes, a click
-/// on the left or right edge jumps 10 s, and a press plays or pauses.
+/// The progress bar as a control, as in Apple's player: in focus, the
+/// thumb sliding on the remote's touch surface moves the head with it (or
+/// finely, circling) and lifting it seeks there; a click on the left or
+/// right edge jumps 10 s, held it runs on; a press plays or pauses, or,
+/// while the head moves, seeks there.
 struct VodScrubber: View {
     let position: Double
     let duration: Double
+    /// Where the clip goes once the remote lets go of the head.
     let onSeek: (Double) -> Void
     let onPress: () -> Void
     var onFocusChange: (Bool) -> Void = { _ in }
+    /// The remote starts (true) or stops moving the head.
+    var onScrubbingChange: (Bool) -> Void = { _ in }
+    /// The head moved while the remote holds it: a paused video shows the
+    /// frame there.
+    var onPreview: (Double) -> Void = { _ in }
 
-    static let step: Double = 10
+    static let step: Double = HoldScrub.jump
 
     @FocusState private var isFocused: Bool
-    /// Where a swipe in progress would seek to.
-    @State private var swipeTarget: Double?
-    @State private var swipeStart: Double = 0
+    @State private var scrub = ScrubState()
 
     var body: some View {
         VodProgressBar(
-            position: swipeTarget ?? position,
+            position: scrub.target ?? position,
             duration: duration,
-            isFocused: isFocused
+            isFocused: isFocused,
+            isScrubbing: scrub.isScrubbing
         )
         .focusable()
         .focused($isFocused)
         .background(
-            RemoteScrubbing(
-                isActive: isFocused && duration > 0,
-                onSwipe: swiped,
-                onClick: { seek(by: Double($0) * Self.step) }
-            )
+            RemoteScrubbing(isActive: isFocused && duration > 0, onInput: apply)
         )
-        .onTapGesture(perform: onPress)
-        .onChange(of: isFocused) { _, focused in onFocusChange(focused) }
+        .onTapGesture(perform: pressed)
+        .onChange(of: isFocused) { _, focused in
+            if !focused { seek(to: scrub.commit()) }
+            onFocusChange(focused)
+        }
+        .onChange(of: scrub.isScrubbing) { _, scrubbing in onScrubbingChange(scrubbing) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poziția în clip")
         .accessibilityValue(
@@ -1208,30 +1237,35 @@ struct VodScrubber: View {
         )
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: seek(by: Self.step)
-            case .decrement: seek(by: -Self.step)
+            case .increment: seek(to: position + Self.step)
+            case .decrement: seek(to: position - Self.step)
             @unknown default: break
             }
         }
     }
 
-    /// A swipe across the whole touch surface goes through the whole clip,
-    /// so the position follows the thumb.
-    private func swiped(_ share: CGFloat?) {
-        guard duration > 0 else { return }
-        guard let share else {
-            if let target = swipeTarget { seek(by: target - position) }
-            swipeTarget = nil
-            return
+    private func apply(_ input: RemoteScrubInput) {
+        if let seekTo = scrub.apply(input, position: position, duration: duration) {
+            seek(to: seekTo)
+        } else if let target = scrub.target {
+            onPreview(target)
         }
-        if swipeTarget == nil { swipeStart = position }
-        swipeTarget = min(max(0, swipeStart + Double(share) * duration), duration)
     }
 
-    private func seek(by seconds: Double) {
+    /// A click on the touch surface while the head moves seeks there, as
+    /// in Apple's player; otherwise it plays or pauses.
+    private func pressed() {
+        if scrub.isScrubbing {
+            seek(to: scrub.commit())
+        } else {
+            onPress()
+        }
+    }
+
+    private func seek(to seconds: Double?) {
         // Nothing to seek until the clip says how long it is.
-        guard duration > 0 else { return }
-        onSeek(seconds)
+        guard let seconds, duration > 0 else { return }
+        onSeek(min(max(0, seconds), duration))
     }
 }
 
@@ -1272,6 +1306,13 @@ private struct VideoNowPlaying: View {
     /// (-20 after two Lefts), shown with the progress for a moment.
     @State private var seekJump: Double?
     @State private var seekJumpTask: Task<Void, Never>?
+    /// The remote moving through the clip with the controls hidden, and
+    /// where the clip was when it started.
+    @State private var hiddenScrub = ScrubState()
+    @State private var hiddenScrubStart: Double = 0
+    /// The remote moves the head of the controls' progress bar: the
+    /// controls stay up until it lets go.
+    @State private var isScrubbing = false
     /// The parts of the controls that hold the focus: none while a
     /// long-press menu is open, which keeps the controls up.
     @State private var focusHolders: Set<String> = []
@@ -1304,19 +1345,27 @@ private struct VideoNowPlaying: View {
                     .transition(.opacity)
             } else {
                 // Invisible focusable catcher: the first remote interaction
-                // while controls are hidden brings them back, but Left and
-                // Right in a clip jump 10 s, as in Apple's player.
+                // while controls are hidden brings them back, but in a clip
+                // the remote moves through it, as in Apple's player: Left
+                // and Right jump 10 s (held, they run on), and the thumb
+                // sliding on the touch surface moves with it.
                 Color.clear
                     .contentShape(Rectangle())
                     .focusable(true)
                     .focused($focus, equals: .catcher)
+                    .background(
+                        RemoteScrubbing(
+                            isActive: focus == .catcher && isVOD,
+                            onInput: hiddenScrubInput
+                        )
+                    )
                     .onMoveCommand(perform: catcherMove)
-                    .onTapGesture { reveal() }
+                    .onTapGesture(perform: catcherPressed)
                 NowPlayingFlash(station: station, player: player)
-                if let seekJump {
+                if let shownJump {
                     SeekJumpBadge(
-                        jump: seekJump,
-                        position: player.vodPosition,
+                        jump: shownJump,
+                        position: hiddenScrub.target ?? player.vodPosition,
                         duration: player.vodDuration
                     )
                     .transition(.opacity)
@@ -1324,7 +1373,7 @@ private struct VideoNowPlaying: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: overlayVisible)
-        .animation(.easeInOut(duration: 0.25), value: seekJump == nil)
+        .animation(.easeInOut(duration: 0.25), value: shownJump == nil)
         .onPlayPauseCommand {
             player.togglePlayPause()
             reveal()
@@ -1336,6 +1385,8 @@ private struct VideoNowPlaying: View {
         }
         .onChange(of: overlayVisible) { _, visible in
             if visible {
+                // A scrub cut short by the controls coming back lands.
+                if let seekTo = hiddenScrub.commit() { player.seek(to: seekTo) }
                 seekJump = nil
                 seatPlayFocus()
                 scheduleHide()
@@ -1393,7 +1444,7 @@ private struct VideoNowPlaying: View {
                         position: player.vodPosition,
                         duration: player.vodDuration,
                         onSeek: { seconds in
-                            player.seek(by: seconds)
+                            player.seek(to: seconds)
                             scheduleHide()
                         },
                         onPress: {
@@ -1402,7 +1453,9 @@ private struct VideoNowPlaying: View {
                         },
                         onFocusChange: { focused in
                             holdsFocus("scrubber", focused)
-                        }
+                        },
+                        onScrubbingChange: scrubbingChanged,
+                        onPreview: previewFrame
                     )
                 }
                 if isPlaylist, player.playlistCount > 1 {
@@ -1575,23 +1628,74 @@ private struct VideoNowPlaying: View {
 
     // MARK: overlay timing
 
+    /// In a clip, Left and Right (clicks or swipes) belong to the remote's
+    /// scrubbing (`hiddenScrubInput`): as move commands, a swipe jumped
+    /// 10 s at a time.
     private func catcherMove(_ direction: MoveCommandDirection) {
         switch direction {
-        case .left where isVOD: jump(by: -VodScrubber.step)
-        case .right where isVOD: jump(by: VodScrubber.step)
+        case .left where isVOD, .right where isVOD: break
         default: reveal()
         }
     }
 
-    /// Seeks with the controls hidden; quick presses add up in the badge.
-    private func jump(by seconds: Double) {
-        player.seek(by: seconds)
-        seekJump = (seekJump ?? 0) + seconds
+    /// A click while the remote moves through the clip seeks there;
+    /// otherwise it brings the controls back.
+    private func catcherPressed() {
+        if hiddenScrub.isScrubbing {
+            jumped(to: hiddenScrub.commit())
+        } else {
+            reveal()
+        }
+    }
+
+    /// The jump shown over the picture: the ones made, and the one the
+    /// remote is making.
+    private var shownJump: Double? {
+        guard let target = hiddenScrub.target else { return seekJump }
+        return (seekJump ?? 0) + target - hiddenScrubStart
+    }
+
+    private func hiddenScrubInput(_ input: RemoteScrubInput) {
+        if !hiddenScrub.isScrubbing {
+            hiddenScrubStart = player.vodPosition
+            seekJumpTask?.cancel()
+        }
+        let seekTo = hiddenScrub.apply(
+            input, position: player.vodPosition, duration: player.vodDuration
+        )
+        if let seekTo {
+            jumped(to: seekTo)
+        } else if let target = hiddenScrub.target {
+            previewFrame(at: target)
+        }
+    }
+
+    /// Seeks with the controls hidden; quick jumps add up in the badge.
+    private func jumped(to seconds: Double?) {
+        guard let seconds else { return }
+        seekJump = (seekJump ?? 0) + seconds - hiddenScrubStart
+        player.seek(to: seconds)
         seekJumpTask?.cancel()
         seekJumpTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             guard !Task.isCancelled else { return }
             seekJump = nil
+        }
+    }
+
+    /// A paused video shows the frame under the head as it moves; playing,
+    /// it plays on until the head is let go (sound in bits otherwise).
+    private func previewFrame(at seconds: Double) {
+        guard !player.wantsToPlay else { return }
+        player.previewSeek(to: seconds)
+    }
+
+    private func scrubbingChanged(_ scrubbing: Bool) {
+        isScrubbing = scrubbing
+        if scrubbing {
+            hideTask?.cancel()
+        } else {
+            scheduleHide()
         }
     }
 
@@ -1636,8 +1740,9 @@ private struct VideoNowPlaying: View {
         hideTask = Task { @MainActor in
             try? await Task.sleep(for: VideoControls.hideAfter)
             guard !Task.isCancelled else { return }
-            // A long-press menu holds the focus: wait until it closes.
-            guard !focusHolders.isEmpty || focus != nil else {
+            // A long-press menu holds the focus, or the remote moves the
+            // progress bar's head: wait until it is done.
+            guard !isScrubbing, !focusHolders.isEmpty || focus != nil else {
                 scheduleHide()
                 return
             }

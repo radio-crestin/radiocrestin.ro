@@ -71,7 +71,7 @@ struct HomeChrome: View {
                 VodScrubber(
                     position: player.vodPosition,
                     duration: player.vodDuration,
-                    onSeek: player.seek(by:),
+                    onSeek: player.seek(to:),
                     onPress: player.togglePlayPause
                 )
                 .focused($focused, equals: .scrubber)
