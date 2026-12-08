@@ -214,8 +214,11 @@ class TvPlayerPane extends StatelessWidget {
             child: _Recede(
                 fade: fade, child: _Info(pane: this, station: station!)),
           ),
+          // Keyed: whatever comes in or goes over them, the buttons keep
+          // their element, and play its focus.
           if (hasScrubber)
             Positioned(
+              key: const ValueKey('scrubber'),
               top: scrubberTop,
               left: textLeading,
               width: linesWidth,
@@ -229,6 +232,7 @@ class TvPlayerPane extends StatelessWidget {
               ),
             ),
           AnimatedPositioned(
+            key: const ValueKey('buttons'),
             duration: _roomChange,
             curve: Curves.easeInOut,
             top: buttonsTop(hasScrubber: hasScrubber),

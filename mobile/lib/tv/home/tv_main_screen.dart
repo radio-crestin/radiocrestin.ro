@@ -203,6 +203,7 @@ class TvMainScreenState extends State<TvMainScreen>
   void _onPlayer() {
     if (_restsOncePlaying && _player.isPlaying) _restNowPlaying();
     _keepControlFocusShown();
+    _seatPlayIfPageChanged();
     if (mounted) setState(() {});
   }
 
@@ -357,11 +358,44 @@ class TvMainScreenState extends State<TvMainScreen>
     if (station == null && _player.station == null) return;
     if (!_onPage) _openedFromNowPlaying = _nowPlayingItem.hasFocus;
     setState(() => _onPage = true);
-    _pageShown.forward();
+    _seatsPlayUntil = DateTime.now().add(_settling);
+    // Once more after the fade, should the focus have slipped.
+    _pageShown.forward().then((_) => _seatPlayIfSettling());
     // Focusable first: the page comes out of ExcludeFocus with this frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _onPage) _focusPlayButton();
     });
+  }
+
+  /// Until when an opened page keeps play in focus while it settles: the
+  /// station just picked takes over the player, and a playlist's page
+  /// adds its progress bar and its line over the buttons (the user: "when
+  /// starting a station and going to the station page, focus on the
+  /// play/pause button directly"). A key ends it.
+  DateTime? _seatsPlayUntil;
+  static const _settling = Duration(milliseconds: 1500);
+
+  /// The station and the parts of its page, to see them change.
+  String _pageLayout = '';
+
+  void _seatPlayIfPageChanged() {
+    final layout = '${_player.station?.id}/${_player.isPlaylist}/'
+        '$_hasScrubber/${_player.youtubeItem?.id}';
+    if (layout == _pageLayout) return;
+    _pageLayout = layout;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _seatPlayIfSettling());
+  }
+
+  void _seatPlayIfSettling() {
+    final until = _seatsPlayUntil;
+    if (until == null || DateTime.now().isAfter(until)) return;
+    final play = _playerFocus.controls[TvPlayerFocus.play];
+    // No play button (a YouTube clip's card stands in for it), or a
+    // sheet over the page: the focus stays where it is.
+    if (!mounted || !_onPage || _rest != TvRest.none) return;
+    if (play.context == null || play.hasFocus) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _focusPlayButton();
   }
 
   /// Back on the page: the list, the focus back on the card it had (or on
@@ -420,6 +454,7 @@ class TvMainScreenState extends State<TvMainScreen>
     if (TvActivity.instance.lastKey == null) return;
     _afterTuneIn = false;
     _opening = false;
+    _seatsPlayUntil = null;
   }
 
   /// The resting screen woke: its station page, play in focus, whatever

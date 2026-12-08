@@ -297,6 +297,37 @@ void main() {
     });
 
     test(
+        'a playlist station\'s page opens with play in focus, and keeps it '
+        'while its progress bar and its line come', (app) async {
+      // A radio plays first: the playlist's page replaces its buttons.
+      var pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      pressedAt = await app.pressCard(Stations.audioPlaylist);
+      await app.waitFor(
+          () =>
+              app.focusedIn<TvPlayerPane>() != null &&
+              find.byType(TvPlaylistScrubber).evaluate().isNotEmpty,
+          reason: 'the playlist\'s page to open, with its progress bar');
+      // Past the page's fade and its settling.
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'play in focus on the playlist\'s page; '
+              'focus on ${app.focusedLabel}');
+      await expectPlays(app, Stations.audioPlaylist, since: pressedAt);
+      expect(focusedButton(app), 'Pauză', reason: app.describe());
+
+      // From "Se aude acum" too.
+      await app.tester.binding.handlePopRoute();
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => app.focusedLabel == nowPlayingLabel(Stations.audioPlaylist),
+          reason: 'Up to reach what plays', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(focusedButton(app), 'Pauză',
+          reason: '"Se aude acum" opens the playlist\'s page on play');
+    });
+
+    test(
         'Up from the buttons reaches the corner, and so does Right past the '
         'last button; Down from the corner comes back to play', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
