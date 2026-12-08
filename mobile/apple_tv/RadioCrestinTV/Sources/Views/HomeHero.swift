@@ -23,9 +23,6 @@ struct HomeHero: View {
     /// A video plays behind the screen (`VideoBackdrop`): no blurred
     /// artwork over it.
     var showsVideo = false
-    /// A playlist's item plays: its scrubber stands between the lines and
-    /// the buttons (`HomeChrome`), the lines higher to make room.
-    var hasScrubber = false
     /// The line under the title is a button over the hero (`HomeChrome`):
     /// a playlist's, which opens its items. Its room stays.
     var subtitleIsButton = false
@@ -64,19 +61,13 @@ struct HomeHero: View {
             )
             .shadow(color: .black.opacity(0.6), radius: 32, x: 0, y: 12)
 
-            ZStack(alignment: .topLeading) {
-                lines
-                    // A new station's lines fade in as the last one's
-                    // fade out, when the change is animated (see
-                    // `PlayingStationHero`).
-                    .id(station.id)
-                    .transition(.opacity)
-                    // A view on its way out of a `ZStack` goes to the
-                    // back unless it has a z-index of its own.
-                    .zIndex(1)
-            }
-            .padding(.top, HomeLayout.heroLinesInset(hasScrubber: hasScrubber))
-            .animation(Self.songChange, value: hasScrubber)
+            lines
+                // A new station's lines replace the last one's at once, in
+                // the same places: no fade of one over the other, which
+                // read as a slow, shifting change. Its own song still fades
+                // from one to the next.
+                .id(station.id)
+            .padding(.top, HomeLayout.heroLinesInset)
             Spacer(minLength: 0)
         }
         .padding(.leading, HomeLayout.heroLeading)
