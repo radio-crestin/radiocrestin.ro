@@ -21,9 +21,9 @@ class BackgroundImageAdmin(SuperAppModelAdmin):
     list_filter = ['enabled', 'time_of_day', 'season', 'categories']
     search_fields = ['description', 'photographer', 'image_url']
     autocomplete_fields = ['categories']
-    readonly_fields = ['large_preview', 'created_at', 'updated_at']
+    readonly_fields = ['large_preview', 'copy_url', 'created_at', 'updated_at']
     fields = [
-        'large_preview', 'image_url', 'description', 'time_of_day', 'season', 'categories', 'photographer',
+        'large_preview', 'image_url', 'copy_url', 'description', 'time_of_day', 'season', 'categories', 'photographer',
         'source_url', 'enabled', 'created_at', 'updated_at',
     ]
 

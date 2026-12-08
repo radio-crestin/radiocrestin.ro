@@ -33,6 +33,11 @@ class BackgroundImage(models.Model):
         _("Image URL"), max_length=500, unique=True,
         help_text=_("A large landscape picture. images.unsplash.com links get their size from the app."),
     )
+    copy_url = models.URLField(
+        _("Our copy"), max_length=500, blank=True, default='',
+        help_text=_("The picture in our public bucket (up to 3840 px wide), served by our CDN; made "
+                    "automatically. Empty: the apps get the image URL until it is copied."),
+    )
     description = models.CharField(_("Description"), max_length=200, blank=True, default='')
     photographer = models.CharField(_("Photographer"), max_length=200, blank=True, default='')
     source_url = models.URLField(

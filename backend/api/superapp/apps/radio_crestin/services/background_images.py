@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from ..models import BackgroundImage, Season
 from . import content_categories
+from .picture_copies import shown_url
 
 UNSPLASH_HOST = 'images.unsplash.com'
 BATCH_SIZE = 50
@@ -92,7 +93,7 @@ def hour_seed(now: datetime | None = None) -> str:
 def _picture(image: BackgroundImage) -> dict:
     return {
         'id': image.id,
-        'url': image.image_url,
+        'url': shown_url(image.image_url, image.copy_url),
         'description': image.description,
         'photographer': image.photographer,
         'source_url': image.source_url,

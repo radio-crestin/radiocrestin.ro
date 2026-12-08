@@ -20,7 +20,7 @@ class BackgroundVideoAdmin(SuperAppModelAdmin):
     readonly_fields = ['player', 'created_at', 'updated_at']
     fieldsets = [
         (None, {'fields': ['player', 'title', 'slug', 'kind', 'order', 'enabled']}),
-        (_("Files"), {'fields': ['video_url', 'poster_url', 'sound_url']}),
+        (_("Files"), {'fields': ['video_url', 'hls_url', 'qualities', 'poster_url', 'sound_url']}),
         (_("Credit"), {'fields': ['author', 'source_url', 'sound_source_url', 'license_note']}),
         (None, {'fields': ['created_at', 'updated_at']}),
     ]

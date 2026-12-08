@@ -22,14 +22,16 @@ BUCKET_URL = 'https://bucket.test/public/'
 
 class OurBucket:
     """TestCase mixin: our public bucket in memory at BUCKET_URL, for the
-    thumbnail copies (services/thumbnail_copies.py) and the CDN's paths."""
+    thumbnail and picture copies (services/thumbnail_copies.py, picture_copies.py)
+    and the CDN's paths."""
 
     def setUp(self):
         super().setUp()
         from ..utils.cdn_proxy import public_bucket_url
 
         self.bucket = InMemoryStorage(base_url=BUCKET_URL)
-        for target in ('services.thumbnail_copies.get_public_storage', 'utils.cdn_proxy.get_public_storage'):
+        for target in ('services.thumbnail_copies.get_public_storage', 'services.picture_copies.get_public_storage',
+                       'utils.cdn_proxy.get_public_storage'):
             patcher = patch(f'superapp.apps.radio_crestin.{target}', return_value=self.bucket)
             patcher.start()
             self.addCleanup(patcher.stop)

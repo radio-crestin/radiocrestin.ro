@@ -37,6 +37,10 @@ class DailyVerse(models.Model):
         _("Image URL"), max_length=500, blank=True, default='',
         help_text=_("Optional picture for this verse."),
     )
+    image_copy_url = models.URLField(
+        _("Our copy of the image"), max_length=500, blank=True, default='',
+        help_text=_("The picture in our public bucket, served by our CDN; made automatically."),
+    )
     enabled = models.BooleanField(_("Enabled"), default=True, db_index=True)
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)

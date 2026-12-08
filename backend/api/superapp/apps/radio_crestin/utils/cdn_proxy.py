@@ -45,6 +45,13 @@ def bucket_path(url: Optional[str]) -> Optional[str]:
     return None
 
 
+def cdn_file_url(url: Optional[str]) -> Optional[str]:
+    """A file of our public bucket (an HLS playlist, a video, a sound) as our CDN
+    serves it, unchanged and cached for a year; any other URL as it is."""
+    path = bucket_path(url)
+    return f"{CDN_BASE_URL}/{path}" if path else url
+
+
 def proxy_image_url(
     url: str | None,
     *,

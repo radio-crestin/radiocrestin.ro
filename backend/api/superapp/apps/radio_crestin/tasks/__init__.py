@@ -7,6 +7,7 @@ from .delete_stale_listening_sessions import delete_stale_listening_sessions
 from .delete_old_anonymous_users import delete_old_anonymous_users
 from .delete_old_now_playing_history import delete_old_now_playing_history
 from .copy_thumbnail import copy_thumbnail
+from .copy_picture import copy_background_image, copy_daily_verse_image
 from .send_announcement_push import send_announcement_push, send_scheduled_announcement_pushes
 from .delete_old_announcement_events import delete_old_announcement_events
 from .trigger_web_deploy import trigger_web_deploy
@@ -20,6 +21,8 @@ __all__ = [
     'delete_old_anonymous_users',
     'delete_old_now_playing_history',
     'copy_thumbnail',
+    'copy_background_image',
+    'copy_daily_verse_image',
     'send_announcement_push',
     'send_scheduled_announcement_pushes',
     'delete_old_announcement_events',
