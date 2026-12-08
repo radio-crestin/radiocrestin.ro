@@ -53,6 +53,13 @@ void main() {
 
   String? focusedButton(RadioApp app) => app.focusedIn<TvCircleButton>()?.label;
 
+  /// The list's "Se aude acum" item, of [station], holds the focus.
+  bool onNowPlaying(RadioApp app, FakeStation station) {
+    final label = app.focusedLabel ?? '';
+    return label.startsWith('Se aude acum: ') &&
+        label.endsWith(', pe ${station.title}');
+  }
+
   group('Lyrics', () {
     test('the lyrics button opens the heard song\'s lyrics, Back closes them',
         (app) async {
@@ -258,29 +265,76 @@ void main() {
     });
 
     test(
-        'Up from the first row reaches "Se aude acum", which opens the page '
-        'of what plays; Back comes back to it', (app) async {
+        'Up from the first row reaches "Se aude acum" over the rows, which '
+        'opens the page of what plays; Back comes back to it', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.tester.binding.handlePopRoute();
       await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
           reason: 'Back to go back to the list');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => onNowPlaying(app, Stations.alpha),
+          reason: 'Up from the rows to reach what plays, over them',
+          presses: 12);
+      final previous = app.focusedLabel;
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      expect(focusedButton(app), 'Se aude acum',
-          reason: 'Up from the first row reaches the list\'s buttons');
-      await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(focusedButton(app), 'Setări');
+      expect(focusedButton(app), 'Setări',
+          reason: 'Up from what plays reaches Settings; it was $previous');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(onNowPlaying(app, Stations.alpha), isTrue,
+          reason: 'Down from Settings comes back to what plays');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(focusedButton(app), 'Somn',
+          reason: 'Left from Settings reaches the sleep timer');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(onNowPlaying(app, Stations.alpha), isTrue,
+          reason: 'Down from "Somn" comes back to what plays');
 
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => focusedButton(app) == 'Pauză',
           reason: '"Se aude acum" to open the page, play in focus');
       await app.tester.binding.handlePopRoute();
-      await app.waitFor(() => focusedButton(app) == 'Se aude acum',
+      await app.waitFor(
+          () => onNowPlaying(app, Stations.alpha),
           reason: 'Back to come back to "Se aude acum"');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(app.focusedCardSlug, isNotNull,
-          reason: 'Down from the list\'s buttons reaches the first row');
+          reason: 'Down from "Se aude acum" reaches the first row');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(onNowPlaying(app, Stations.alpha), isTrue,
+          reason: 'Up from the first row comes back to it');
+    });
+
+    test(
+        'a playlist station\'s page opens with play in focus, and keeps it '
+        'while its progress bar and its line come', (app) async {
+      // A radio plays first: the playlist's page replaces its buttons.
+      var pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      pressedAt = await app.pressCard(Stations.audioPlaylist);
+      await app.waitFor(
+          () =>
+              app.focusedIn<TvPlayerPane>() != null &&
+              find.byType(TvPlaylistScrubber).evaluate().isNotEmpty,
+          reason: 'the playlist\'s page to open, with its progress bar');
+      // Past the page's fade and its settling.
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'play in focus on the playlist\'s page; '
+              'focus on ${app.focusedLabel}');
+      await expectPlays(app, Stations.audioPlaylist, since: pressedAt);
+      expect(focusedButton(app), 'Pauză', reason: app.describe());
+
+      // From "Se aude acum" too.
+      await app.tester.binding.handlePopRoute();
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => onNowPlaying(app, Stations.audioPlaylist),
+          reason: 'Up to reach what plays', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(focusedButton(app), 'Pauză',
+          reason: '"Se aude acum" opens the playlist\'s page on play');
     });
 
     test(
@@ -290,6 +344,17 @@ void main() {
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
       expect(focusedButton(app), 'Postul următor', reason: app.describe());
+      // Its name shows under it, and only its own.
+      double nameShown(String name) => app.tester
+          .widget<AnimatedOpacity>(find
+              .ancestor(
+                  of: find.text(name), matching: find.byType(AnimatedOpacity))
+              .first)
+          .opacity;
+      expect(nameShown('Postul următor'), 1,
+          reason: 'the selected button\'s name shows under it');
+      expect(nameShown('Postul anterior'), 0,
+          reason: 'the other buttons\' names stay hidden');
 
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
       expect(focusedButton(app), 'Melodii recente',
@@ -311,39 +376,66 @@ void main() {
   });
 
   group('Settings', () {
-    /// From the rows up to the corner's Settings, and its menu open.
-    Future<void> openSettingsMenu(RadioApp app) async {
+    /// From the station page's buttons up to its corner, then Right to
+    /// [name].
+    Future<void> reachCorner(RadioApp app, String name) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      await app.pressRemoteUntil(
-          LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
-          reason: 'the focus to reach Settings', presses: 12);
-      await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(() => app.focusedLabel == 'Somn',
-          reason: 'the menu to open on its first item');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app)?.startsWith(name) ?? false,
+          reason: 'the focus to reach $name', presses: 12);
     }
 
+    /// Settings opens the settings at once, with no menu first.
     Future<void> openSettingsPage(RadioApp app) async {
-      await openSettingsMenu(app);
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
-          () => app.focusedLabel == 'Toate setările',
-          reason: 'the menu to reach "Toate setările"', presses: 4);
+      await reachCorner(app, 'Setări');
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
           reason: 'Settings to open');
     }
 
-    test('the menu ends with "Înapoi", which closes it', (app) async {
-      await openSettingsMenu(app);
-      expect(find.text('Ecran întunecat'), findsNothing,
-          reason: 'the darker screen is no longer a mode of its own');
-      await app.pressRemoteUntil(
-          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Înapoi',
-          reason: 'the menu\'s last item to be "Înapoi"', presses: 5);
+    test(
+        '"Somn", beside Settings, lists the sleep delays; one set names when '
+        'it ends and checks it in the list; "Oprit" turns it off',
+        (app) async {
+      await reachCorner(app, 'Somn');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Setări',
+          reason: 'Settings comes after "Somn"');
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(focusedButton(app), 'Somn');
+
       await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(() => focusedButton(app) == 'Setări',
-          reason: '"Înapoi" to close the menu');
+      await app.waitFor(() => app.focusedLabel == 'Oprit',
+          reason: 'the delays to open at once, on "Oprit"');
+      expect(find.text('Toate setările'), findsNothing);
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == '15 min',
+          reason: 'the delays to offer 15 min', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => focusedButton(app)?.startsWith('Somn · până la ') ?? false,
+          reason: 'the delay to close the list, its button naming when '
+              'the timer ends');
+      expect(TvNightModes.instance.sleepMinutes, 15);
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Oprit',
+          reason: 'the delays to open again');
+      // The newest list: the first may still be fading out under it.
+      final setRow = find
+          .ancestor(of: find.text('15 min').last, matching: find.byType(Row))
+          .first;
+      expect(
+          find.descendant(
+              of: setRow, matching: find.byIcon(Icons.check_rounded)),
+          findsOneWidget,
+          reason: 'the delay set is checked');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Somn',
+          reason: '"Oprit" to turn the timer off');
+      expect(TvNightModes.instance.sleepTimerRuns, isFalse);
     });
 
     test(
@@ -411,12 +503,8 @@ void main() {
           LogicalKeyboardKey.arrowRight, () => focusedButton(app) == 'Setări',
           reason: 'the focus to reach Settings', presses: 12);
       await app.pressRemote(LogicalKeyboardKey.select);
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
-          () => app.focusedLabel == 'Toate setările',
-          reason: 'the menu to reach "Toate setările"', presses: 5);
-      await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
-          reason: 'Settings to open');
+          reason: 'Settings to open at once');
     }
 
     /// From Settings' rows: "Posturi afișate" set to [mode], then its
@@ -595,8 +683,9 @@ void main() {
       // Back to the list, Up to its header, then Down onto the first line.
       await app.tester.binding.handlePopRoute();
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
-          () => focusedButton(app) == 'Se aude acum',
-          reason: 'Back and Up to reach the list\'s header', presses: 4);
+          () => app.focusedLabel?.startsWith('Se aude acum') ?? false,
+          reason: 'Back and Up to reach what plays, over the rows',
+          presses: 4);
       await app.pressRemoteUntil(
           LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
           reason: 'the focus to reach the cards', presses: 3);

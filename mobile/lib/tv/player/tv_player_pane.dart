@@ -26,7 +26,7 @@ enum TvSpot { control, corner, scrubber, playlistLine }
 class TvPlayerFocus {
   final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
-  final corner = List.generate(5, (i) => FocusNode(debugLabel: 'corner-$i'),
+  final corner = List.generate(6, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
@@ -45,7 +45,8 @@ class TvPlayerFocus {
   static const favorite = 1;
   static const share = 2;
   static const rest = 3;
-  static const settings = 4;
+  static const sleep = 4;
+  static const settings = 5;
 
   void dispose() {
     for (final node in [...controls, ...corner, scrubber, playlistLine]) {
@@ -62,6 +63,7 @@ class TvPlayerActions {
     required this.onLyrics,
     required this.onShare,
     required this.onRestNow,
+    required this.onSleep,
     required this.onSettings,
   });
 
@@ -71,6 +73,7 @@ class TvPlayerActions {
   final VoidCallback onLyrics;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
+  final VoidCallback onSleep;
   final VoidCallback onSettings;
 }
 
@@ -90,6 +93,7 @@ class TvPlayerPane extends StatelessWidget {
     required this.focus,
     required this.actions,
     required this.sleepTimerRuns,
+    required this.sleepName,
     this.showsBody = true,
     this.shown = kAlwaysCompleteAnimation,
   });
@@ -106,8 +110,11 @@ class TvPlayerPane extends StatelessWidget {
   final TvPlayerFocus focus;
   final TvPlayerActions actions;
 
-  /// The sleep timer runs: the Settings button is pink.
+  /// The sleep timer runs: its button is pink.
   final bool sleepTimerRuns;
+
+  /// The sleep timer's name: "Somn", and when it ends while it runs.
+  final String sleepName;
 
   // Apple TV's `HomeLayout`, halved (1920×1080 points, 960×540 dp).
 
@@ -214,8 +221,11 @@ class TvPlayerPane extends StatelessWidget {
             child: _Recede(
                 fade: fade, child: _Info(pane: this, station: station!)),
           ),
+          // Keyed: whatever comes in or goes over them, the buttons keep
+          // their element, and play its focus.
           if (hasScrubber)
             Positioned(
+              key: const ValueKey('scrubber'),
               top: scrubberTop,
               left: textLeading,
               width: linesWidth,
@@ -229,6 +239,7 @@ class TvPlayerPane extends StatelessWidget {
               ),
             ),
           AnimatedPositioned(
+            key: const ValueKey('buttons'),
             duration: _roomChange,
             curve: Curves.easeInOut,
             top: buttonsTop(hasScrubber: hasScrubber),
@@ -270,12 +281,13 @@ class _Corner extends StatelessWidget {
     final model = pane.model;
     final actions = pane.actions;
     final isPlaylist = model.isPlaylist;
-    final nightOn = pane.sleepTimerRuns;
+    final sleepOn = pane.sleepTimerRuns;
     Widget slot(int i, IconData icon, String name, VoidCallback onPressed,
             {Color? tint}) =>
         TvCornerButton(
           // Keyed: the four slots that come with a station go in before
-          // Settings, which must keep its own button (and its focus look).
+          // the sleep timer and Settings, which must keep their own
+          // buttons (and their focus look).
           key: ValueKey(i),
           focusNode: pane.focus.corner[i],
           icon: icon,
@@ -311,14 +323,18 @@ class _Corner extends StatelessWidget {
           slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
               'Ecran de redare', actions.onRestNow),
         ],
-        // Pink while a night mode is on: its menu holds them.
+        // Its own button, pink while it runs (the user: "move somn button
+        // to be a native button and the settings will open directly all
+        // settings").
         slot(
-          TvPlayerFocus.settings,
-          nightOn ? Icons.settings_rounded : Icons.settings_outlined,
-          'Setări',
-          actions.onSettings,
-          tint: nightOn ? TvColors.primary : null,
+          TvPlayerFocus.sleep,
+          sleepOn ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+          pane.sleepName,
+          actions.onSleep,
+          tint: sleepOn ? TvColors.primary : null,
         ),
+        slot(TvPlayerFocus.settings, Icons.settings_outlined, 'Setări',
+            actions.onSettings),
       ],
     );
   }
@@ -614,6 +630,28 @@ class _Stars extends StatelessWidget {
   }
 }
 
+/// A media button with its name centred under it while it is selected
+/// (the user: "display also the label for the selected media control
+/// buttons"), on one line under the row whatever the button's size.
+class _Named extends StatelessWidget {
+  const _Named(this.button);
+
+  final TvCircleButton button;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvNameUnder(
+      focusNode: button.focusNode!,
+      name: button.label,
+      height: TvLook.pagePlaySide,
+      child: SizedBox(
+        height: TvLook.pagePlaySide,
+        child: Center(child: button),
+      ),
+    );
+  }
+}
+
 class _Buttons extends StatelessWidget {
   const _Buttons({required this.pane});
 
@@ -631,16 +669,16 @@ class _Buttons extends StatelessWidget {
       height: TvLook.pagePlaySide,
       child: Row(
         children: [
-          TvCircleButton(
+          _Named(TvCircleButton(
             icon: Icons.fast_rewind_rounded,
             label: model.isPlaylist ? 'Anterior' : 'Postul anterior',
             size: TvLook.pageButtonSide,
             focusNode: focus.controls[TvPlayerFocus.previous],
             onArrow: from(TvPlayerFocus.previous),
             onPressed: TvPlaybackSteps.previous,
-          ),
+          )),
           const SizedBox(width: TvLook.buttonGap),
-          TvCircleButton(
+          _Named(TvCircleButton(
             icon: model.showsPause
                 ? Icons.pause_rounded
                 : Icons.play_arrow_rounded,
@@ -651,19 +689,19 @@ class _Buttons extends StatelessWidget {
             focusNode: focus.controls[TvPlayerFocus.play],
             onArrow: from(TvPlayerFocus.play),
             onPressed: model.togglePlayback,
-          ),
+          )),
           const SizedBox(width: TvLook.buttonGap),
-          TvCircleButton(
+          _Named(TvCircleButton(
             icon: Icons.fast_forward_rounded,
             label: model.isPlaylist ? 'Următorul' : 'Postul următor',
             size: TvLook.pageButtonSide,
             focusNode: focus.controls[TvPlayerFocus.next],
             onArrow: from(TvPlayerFocus.next),
             onPressed: TvPlaybackSteps.next,
-          ),
+          )),
           if (canRate) ...[
             const SizedBox(width: TvLook.playerGroupGap),
-            TvCircleButton(
+            _Named(TvCircleButton(
               icon: model.like == 1
                   ? Icons.thumb_up_rounded
                   : Icons.thumb_up_outlined,
@@ -673,9 +711,9 @@ class _Buttons extends StatelessWidget {
               focusNode: focus.controls[TvPlayerFocus.like],
               onArrow: from(TvPlayerFocus.like),
               onPressed: model.toggleLike,
-            ),
+            )),
             const SizedBox(width: TvLook.buttonGap),
-            TvCircleButton(
+            _Named(TvCircleButton(
               icon: model.like == -1
                   ? Icons.thumb_down_rounded
                   : Icons.thumb_down_outlined,
@@ -685,7 +723,7 @@ class _Buttons extends StatelessWidget {
               focusNode: focus.controls[TvPlayerFocus.dislike],
               onArrow: from(TvPlayerFocus.dislike),
               onPressed: model.toggleDislike,
-            ),
+            )),
             const SizedBox(width: TvLook.buttonGap),
             _LyricsButton(
               shows: model.hasLyrics,
@@ -726,14 +764,14 @@ class _LyricsButton extends StatelessWidget {
           opacity: shows ? 1 : 0,
           duration: TvLook.contentChange,
           curve: Curves.easeInOut,
-          child: TvCircleButton(
+          child: _Named(TvCircleButton(
             icon: Icons.lyrics_outlined,
             label: 'Versuri',
             size: TvLook.pageSmallSide,
             focusNode: focusNode,
             onArrow: onArrow,
             onPressed: onPressed,
-          ),
+          )),
         ),
       ),
     );
