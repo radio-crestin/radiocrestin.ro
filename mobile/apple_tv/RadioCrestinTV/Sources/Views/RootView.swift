@@ -148,6 +148,9 @@ struct RootView: View {
             topShelf.follow(appState)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
+            #if DEBUG
+            if let link = DebugLaunch.stationLink { open(link) }
+            #endif
             async let pictures: Void = gallery.refresh()
             async let videos: Void = fireplace.refresh()
             await appState.loadStations()
@@ -627,7 +630,9 @@ private struct HomeAmbient: View {
                     station: player.wantsToPlay || appState.isPlaybackPaused
                         ? appState.currentStation : nil,
                     player: player,
-                    gallery: gallery
+                    gallery: gallery,
+                    lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
+                                                showsWords: ambient.showsRestingLyrics)
                 )
                 .transition(.opacity)
             }

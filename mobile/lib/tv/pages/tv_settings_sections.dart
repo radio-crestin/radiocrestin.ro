@@ -409,6 +409,9 @@ class _ScreensaverGroup extends StatelessWidget {
                     ambient.pictureInterval,
                     ambient.setPictureInterval,
                   )),
+          TvSettingsRow('Versuri pe ecranul de redare', Icons.lyrics_outlined,
+              ambient.showsRestingLyrics ? 'Pornit' : 'Oprit',
+              onPressed: () => _chooseRestingLyrics(context)),
         ]);
       },
     );
@@ -491,6 +494,17 @@ void _chooseNightHours(BuildContext context) => showTvChoiceSheet<bool>(
       selected: TvNightModes.instance.hasNightHours,
       choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
       onChoose: TvNightModes.instance.setHasNightHours,
+    );
+
+void _chooseRestingLyrics(BuildContext context) => showTvChoiceSheet<bool>(
+      context,
+      title: 'Versuri pe ecranul de redare',
+      explanation: 'Când melodia are versuri, ecranul de redare le arată pe '
+          'măsură ce se cântă. Oprit, ecranul arată doar că melodia are '
+          'versuri; le poți deschide de pe pagina postului.',
+      selected: TvAmbientSettings.instance.showsRestingLyrics,
+      choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
+      onChoose: TvAmbientSettings.instance.setShowsRestingLyrics,
     );
 
 void _chooseHour(BuildContext context, {required bool start}) {
