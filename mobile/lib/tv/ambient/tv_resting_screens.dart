@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
+import '../home/tv_home_text.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_marquee_text.dart';
@@ -512,11 +513,11 @@ class _NowPlaying extends StatelessWidget {
   Widget build(BuildContext context) {
     final station = playing.station;
     final item = playing.playlistItem;
-    final title = item?.title ??
-        (station.songTitle.isNotEmpty ? station.songTitle : station.title);
-    final artist = station.isPlaylist ? '' : station.songArtist;
-    final namesOnlyStation = artist.isEmpty &&
-        title.toLowerCase() == (station.title as String).toLowerCase();
+    // The station's line, the song's (the station's name without one) and
+    // the artist's, always: nothing moves when a song starts or ends.
+    final song = TvHomeText.song(station);
+    final title = item?.title ?? song.title;
+    final artist = station.isPlaylist ? '' : song.artist;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -539,18 +540,13 @@ class _NowPlaying extends StatelessWidget {
         Expanded(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 400),
-            child: namesOnlyStation
-                ? _StationAlone(
-                    key: ValueKey('s-${station.id}'),
-                    name: station.title as String,
-                    isPlaying: playing.isPlaying)
-                : _SongAndStation(
-                    key: ValueKey('$title/$artist'),
-                    station: station.title as String,
-                    listeners: (station.totalListeners as int?) ?? 0,
-                    title: title,
-                    artist: artist,
-                    isPlaying: playing.isPlaying),
+            child: _SongAndStation(
+                key: ValueKey('$title/$artist'),
+                station: station.title as String,
+                listeners: (station.totalListeners as int?) ?? 0,
+                title: title,
+                artist: artist,
+                isPlaying: playing.isPlaying),
           ),
         ),
       ],
@@ -580,39 +576,6 @@ class _Artwork extends StatelessWidget {
               key: ValueKey('station-${station.id}'),
               child: station.displayThumbnail(cacheWidth: 260),
             ),
-    );
-  }
-}
-
-class _StationAlone extends StatelessWidget {
-  const _StationAlone({super.key, required this.name, required this.isPlaying});
-
-  final String name;
-  final bool isPlaying;
-
-  @override
-  Widget build(BuildContext context) {
-    // As tall as the artwork: the name alone stands in its middle, as on
-    // Apple TV, not on its bottom edge as a song's lines do.
-    return SizedBox(
-      height: _NowPlaying.artworkSide,
-      child: Row(
-        children: [
-          Flexible(
-            child: Text(name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  shadows: _textShadow,
-                )),
-          ),
-          const SizedBox(width: 10),
-          TvPlayingBars(isPlaying: isPlaying, height: 15),
-        ],
-      ),
     );
   }
 }
@@ -673,8 +636,10 @@ class _SongAndStation extends StatelessWidget {
               fontWeight: FontWeight.w800,
               shadows: _textShadow,
             )),
-        if (artist.isNotEmpty)
-          Text(artist,
+        // Its room kept when there is none.
+        SizedBox(
+          height: 19,
+          child: Text(artist,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -682,6 +647,7 @@ class _SongAndStation extends StatelessWidget {
                 fontSize: 14,
                 shadows: _textShadow,
               )),
+        ),
       ],
     );
   }

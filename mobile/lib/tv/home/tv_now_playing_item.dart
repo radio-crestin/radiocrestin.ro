@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../player/tv_player_model.dart';
+import 'tv_home_text.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
@@ -12,8 +13,9 @@ import '../widgets/tv_playing_bars.dart';
 /// what's playing now above for you, aligned to left and that's easy to
 /// focus and tap on it", "make the current playing station on homepage
 /// look better and more native"): a card with the song's picture, "Se
-/// aude acum", the song, and its artist with the station. A press opens
-/// the station's page, play in focus.
+/// aude acum" and the station, the song, and its artist, each on its own
+/// line, which keeps its place when a song starts or ends ([TvHomeText.song]).
+/// A press opens the station's page, play in focus.
 ///
 /// Apple TV's `NowPlayingRow` (tvOS's own frosted card), its sizes halved.
 /// A dark see-through fill stands in for its frosted glass: a live blur
@@ -97,10 +99,9 @@ class TvNowPlayingItem extends StatelessWidget {
                     child: _Lines(
                       key: ValueKey(title + artist),
                       isPlaying: model.showsPause,
+                      station: station.title as String,
                       title: title,
-                      details: [artist, station.title as String]
-                          .where((s) => s.isNotEmpty)
-                          .join(' · '),
+                      artist: artist,
                     ),
                   ),
                 ),
@@ -120,17 +121,15 @@ class TvNowPlayingItem extends StatelessWidget {
 
 /// What the now-playing item says, as Apple TV's `NowPlayingLines`: the
 /// song (a playlist's item), else the station's name; and the song's
-/// artist.
+/// artist ([TvHomeText.song]).
 abstract final class TvNowPlayingLines {
   static String title(Station station, TvPlayerModel model) {
     final item = station.isPlaylist ? model.playlistItem : null;
-    if (item != null) return item.title;
-    final String song = station.songTitle;
-    return song.isEmpty ? station.title : song;
+    return item?.title ?? TvHomeText.song(station).title;
   }
 
   static String artist(Station station) =>
-      station.isPlaylist ? '' : station.songArtist;
+      station.isPlaylist ? '' : TvHomeText.song(station).artist;
 }
 
 /// The playing item's picture, else the song's, else the station's logo.
@@ -175,18 +174,22 @@ class _Artwork extends StatelessWidget {
   }
 }
 
-/// "Se aude acum" (or "În pauză"), the song, then "artist · station".
+/// "Se aude acum · station" (or "În pauză · station"), the song, then the
+/// artist: three lines of fixed heights, the artist's kept empty without
+/// one.
 class _Lines extends StatelessWidget {
   const _Lines({
     super.key,
     required this.isPlaying,
+    required this.station,
     required this.title,
-    required this.details,
+    required this.artist,
   });
 
   final bool isPlaying;
+  final String station;
   final String title;
-  final String details;
+  final String artist;
 
   static const _soft = Color(0xBFFFFFFF);
 
@@ -197,33 +200,46 @@ class _Lines extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
       children: [
-        Row(
-          spacing: 4,
-          children: [
-            TvPlayingBars(isPlaying: isPlaying, height: 7),
-            Text(
-              isPlaying ? 'Se aude acum' : 'În pauză',
-              style: const TextStyle(
-                color: _soft,
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
+        SizedBox(
+          height: 12,
+          child: Row(
+            spacing: 4,
+            children: [
+              TvPlayingBars(isPlaying: isPlaying, height: 7),
+              Flexible(
+                child: Text(
+                  '${isPlaying ? 'Se aude acum' : 'În pauză'} · $station',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _soft,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
-        TvMarqueeText(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+            ],
           ),
         ),
-        Text(
-          details,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _soft, fontSize: 11),
+        SizedBox(
+          height: 20,
+          child: TvMarqueeText(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 15,
+          child: Text(
+            artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _soft, fontSize: 11),
+          ),
         ),
       ],
     );

@@ -629,6 +629,71 @@ void main() {
       expect(app.tester.getRect(play).topLeft, playAt.topLeft,
           reason: 'its buttons where a radio\'s are');
     });
+
+    test(
+        'a station that names no song shows its name on the song\'s line, '
+        'the artist\'s line empty in its place, on its page, its card, '
+        '"Se aude acum" and the resting screen', (app) async {
+      var pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pumpFor(const Duration(seconds: 1));
+      final pane = find.byType(TvPlayerPane);
+      Finder inPane(Finder finder) =>
+          find.descendant(of: pane, matching: finder);
+      Finder marquee(String text) => inPane(
+          find.byWidgetPredicate((w) => w is TvMarqueeText && w.text == text));
+      final play = inPane(find.byWidgetPredicate((w) =>
+          w is TvCircleButton && (w.label == 'Pauză' || w.label == 'Redă')));
+      final songAt =
+          app.tester.getRect(marquee(Stations.alpha.songTitle)).topLeft;
+      final playAt = app.tester.getRect(play).topLeft;
+
+      pressedAt = await app.pressCard(Stations.noSong);
+      await expectPlays(app, Stations.noSong, since: pressedAt);
+      await app.pumpFor(const Duration(seconds: 1));
+      const name = 'E2E No Song';
+      expect(marquee(name), findsOneWidget,
+          reason: 'its name on the song\'s line; ${app.describe()}');
+      expect(inPane(find.text(name.toUpperCase())), findsOneWidget,
+          reason: 'and on the station\'s line, where it always is');
+      expect(app.tester.getRect(marquee(name)).topLeft, songAt,
+          reason: 'where a song stands');
+      expect(app.tester.getRect(play).topLeft, playAt,
+          reason: 'the buttons where they are under a song and its artist');
+
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => app.focusedCardSlug == Stations.noSong.slug,
+          reason: 'Back to its card');
+      expect(app.focusedLabel, '$name, $name',
+          reason: 'its card\'s song line names the station');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowUp, () => onNowPlaying(app, Stations.noSong),
+          reason: 'Up to reach what plays', presses: 12);
+      expect(app.focusedLabel, 'Se aude acum: $name, pe $name');
+
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: 'its page, play in focus');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Ascunde butoanele',
+          reason: 'the focus to reach "Ascunde butoanele"');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      final resting = find.byType(TvRestingScreen);
+      await app.waitFor(() => resting.evaluate().isNotEmpty,
+          reason: 'the playing screen');
+      expect(
+          find.descendant(
+              of: resting,
+              matching: find.byWidgetPredicate(
+                  (w) => w is TvMarqueeText && w.text == name)),
+          findsOneWidget,
+          reason: 'the playing screen\'s song line names the station');
+      expect(
+          find.descendant(of: resting, matching: find.text(name.toUpperCase())),
+          findsOneWidget,
+          reason: 'its station line too, where it always is');
+    });
   });
 
   group('Subtitles', () {

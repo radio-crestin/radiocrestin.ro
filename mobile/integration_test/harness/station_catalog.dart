@@ -9,6 +9,7 @@ class FakeStation {
     this.youtubePlaylistId,
     this.hasAudioItem = false,
     this.hasVideoItem = false,
+    this.hasSong = true,
     this.isTv = false,
     this.songHasLyrics = false,
     this.hasHistory = false,
@@ -32,6 +33,10 @@ class FakeStation {
   /// Set for a playlist station whose items are two audio clips of
   /// [StationCatalog.audioItemLength]: finite HLS streams it can seek in.
   final bool hasAudioItem;
+
+  /// False for a radio that names no song (no metadata): its now-playing
+  /// has none.
+  final bool hasSong;
 
   /// Set for a playlist station whose one item is a video with WebVTT
   /// subtitles ([StationCatalog.subtitledVideoMaster]): its picture, sound
@@ -132,6 +137,10 @@ abstract final class Stations {
     hasVideoItem: true,
   );
 
+  /// A radio that names no song, as a station without metadata.
+  static const noSong = FakeStation(
+      id: 9018, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
+
   /// Two TV channels one after the other, after the last filler: the
   /// channel keys go from one video to the next, and back to a radio.
   static const tvOne = FakeStation(
@@ -153,6 +162,7 @@ abstract final class Stations {
     youtubePlaylist,
     audioPlaylist,
     subtitlesVideo,
+    noSong,
   ];
 
   static FakeStation bySlug(String slug) =>
@@ -552,19 +562,21 @@ $_bipbop/v2/prog_index.m3u8
       ...type('StationNowPlayingType'),
       'id': station.id * 10,
       'timestamp': DateTime.now().toUtc().toIso8601String(),
-      'song': {
-        ...type('SongType'),
-        'id': station.songId,
-        'name': station.songTitle,
-        'thumbnail_url': imageUrl('cover-${station.slug}'),
-        'has_lyrics': station.songHasLyrics,
-        'artist': {
-          ...type('ArtistType'),
-          'id': station.id * 1000,
-          'name': station.songArtist,
-          'thumbnail_url': null,
-        },
-      },
+      'song': !station.hasSong
+          ? null
+          : {
+              ...type('SongType'),
+              'id': station.songId,
+              'name': station.songTitle,
+              'thumbnail_url': imageUrl('cover-${station.slug}'),
+              'has_lyrics': station.songHasLyrics,
+              'artist': {
+                ...type('ArtistType'),
+                'id': station.id * 1000,
+                'name': station.songArtist,
+                'thumbnail_url': null,
+              },
+            },
     };
   }
 }

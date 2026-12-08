@@ -435,14 +435,11 @@ class _Info extends StatelessWidget {
     final model = pane.model;
     final item = model.isPlaylist ? model.playlistItem : null;
     final isRadio = !station.isTv && !station.isPlaylist;
-    final hasSong = isRadio && station.songTitle.isNotEmpty;
-    // Apple TV's `HomeHeroText.title` and `subtitle`.
-    final title = item?.title ?? (hasSong ? station.songTitle : station.title);
-    final subtitle = hasSong
-        ? station.songArtist
-        : isRadio
-            ? ''
-            : TvHomeText.cardSubtitle(station);
+    // Apple TV's `HomeHeroText.title` and `subtitle`; a radio without a
+    // song names itself on the song's line ([TvHomeText.song]).
+    final song = TvHomeText.song(station);
+    final title = item?.title ?? (isRadio ? song.title : station.title);
+    final subtitle = isRadio ? song.artist : TvHomeText.cardSubtitle(station);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
