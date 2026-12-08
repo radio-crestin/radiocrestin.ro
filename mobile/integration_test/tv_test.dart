@@ -344,6 +344,17 @@ void main() {
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
       expect(focusedButton(app), 'Postul următor', reason: app.describe());
+      // Its name shows under it, and only its own.
+      double nameShown(String name) => app.tester
+          .widget<AnimatedOpacity>(find
+              .ancestor(
+                  of: find.text(name), matching: find.byType(AnimatedOpacity))
+              .first)
+          .opacity;
+      expect(nameShown('Postul următor'), 1,
+          reason: 'the selected button\'s name shows under it');
+      expect(nameShown('Postul anterior'), 0,
+          reason: 'the other buttons\' names stay hidden');
 
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
       expect(focusedButton(app), 'Melodii recente',

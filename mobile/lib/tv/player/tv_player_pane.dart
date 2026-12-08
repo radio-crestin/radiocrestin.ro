@@ -630,6 +630,28 @@ class _Stars extends StatelessWidget {
   }
 }
 
+/// A media button with its name centred under it while it is selected
+/// (the user: "display also the label for the selected media control
+/// buttons"), on one line under the row whatever the button's size.
+class _Named extends StatelessWidget {
+  const _Named(this.button);
+
+  final TvCircleButton button;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvNameUnder(
+      focusNode: button.focusNode!,
+      name: button.label,
+      height: TvLook.pagePlaySide,
+      child: SizedBox(
+        height: TvLook.pagePlaySide,
+        child: Center(child: button),
+      ),
+    );
+  }
+}
+
 class _Buttons extends StatelessWidget {
   const _Buttons({required this.pane});
 
@@ -647,16 +669,16 @@ class _Buttons extends StatelessWidget {
       height: TvLook.pagePlaySide,
       child: Row(
         children: [
-          TvCircleButton(
+          _Named(TvCircleButton(
             icon: Icons.fast_rewind_rounded,
             label: model.isPlaylist ? 'Anterior' : 'Postul anterior',
             size: TvLook.pageButtonSide,
             focusNode: focus.controls[TvPlayerFocus.previous],
             onArrow: from(TvPlayerFocus.previous),
             onPressed: TvPlaybackSteps.previous,
-          ),
+          )),
           const SizedBox(width: TvLook.buttonGap),
-          TvCircleButton(
+          _Named(TvCircleButton(
             icon: model.showsPause
                 ? Icons.pause_rounded
                 : Icons.play_arrow_rounded,
@@ -667,19 +689,19 @@ class _Buttons extends StatelessWidget {
             focusNode: focus.controls[TvPlayerFocus.play],
             onArrow: from(TvPlayerFocus.play),
             onPressed: model.togglePlayback,
-          ),
+          )),
           const SizedBox(width: TvLook.buttonGap),
-          TvCircleButton(
+          _Named(TvCircleButton(
             icon: Icons.fast_forward_rounded,
             label: model.isPlaylist ? 'Următorul' : 'Postul următor',
             size: TvLook.pageButtonSide,
             focusNode: focus.controls[TvPlayerFocus.next],
             onArrow: from(TvPlayerFocus.next),
             onPressed: TvPlaybackSteps.next,
-          ),
+          )),
           if (canRate) ...[
             const SizedBox(width: TvLook.playerGroupGap),
-            TvCircleButton(
+            _Named(TvCircleButton(
               icon: model.like == 1
                   ? Icons.thumb_up_rounded
                   : Icons.thumb_up_outlined,
@@ -689,9 +711,9 @@ class _Buttons extends StatelessWidget {
               focusNode: focus.controls[TvPlayerFocus.like],
               onArrow: from(TvPlayerFocus.like),
               onPressed: model.toggleLike,
-            ),
+            )),
             const SizedBox(width: TvLook.buttonGap),
-            TvCircleButton(
+            _Named(TvCircleButton(
               icon: model.like == -1
                   ? Icons.thumb_down_rounded
                   : Icons.thumb_down_outlined,
@@ -701,7 +723,7 @@ class _Buttons extends StatelessWidget {
               focusNode: focus.controls[TvPlayerFocus.dislike],
               onArrow: from(TvPlayerFocus.dislike),
               onPressed: model.toggleDislike,
-            ),
+            )),
             const SizedBox(width: TvLook.buttonGap),
             _LyricsButton(
               shows: model.hasLyrics,
@@ -742,14 +764,14 @@ class _LyricsButton extends StatelessWidget {
           opacity: shows ? 1 : 0,
           duration: TvLook.contentChange,
           curve: Curves.easeInOut,
-          child: TvCircleButton(
+          child: _Named(TvCircleButton(
             icon: Icons.lyrics_outlined,
             label: 'Versuri',
             size: TvLook.pageSmallSide,
             focusNode: focusNode,
             onArrow: onArrow,
             onPressed: onPressed,
-          ),
+          )),
         ),
       ),
     );
