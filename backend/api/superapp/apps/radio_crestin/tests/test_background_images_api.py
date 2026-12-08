@@ -1,8 +1,8 @@
 """The TV apps' background pictures: the public list (the season's pictures whole, or 50 at a time), its caches,
 the seed and the admin."""
+import itertools
 import json
 from collections import Counter
-from itertools import count
 from datetime import datetime, timezone as dt_timezone
 from unittest.mock import patch
 
@@ -17,13 +17,15 @@ from django.urls import reverse
 from ..management.commands.seed_background_images import DATA
 from ..models import BackgroundImage
 from ..services import background_images
-from ..services.background_images import batch_shares, hour_seed, season_of, sized_url
+from ..services.background_images import (
+    PICTURES_FLOOR, batch_shares, filled, hour_seed, season_of, shows_at, sized_url,
+)
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 NO_TOOLBAR = {"SHOW_TOOLBAR_CALLBACK": lambda request: False}
 API = '/api/v1/background-images/'
 SEED_ENTRIES = json.loads(DATA.read_text())
-PHOTO_NUMBERS = count(1)
+PHOTO_NUMBERS = itertools.count(1)
 
 
 def utc(*args):
@@ -40,6 +42,16 @@ def add_pictures(count, season='any', time_of_day='day', description=''):
 
 def ids(answer):
     return {image['id'] for image in answer['images']}
+
+
+def make(count, season, time_of_day, description='', categories=()):
+    """Pictures as the pool holds them, without the database."""
+    return [{'id': next(PHOTO_NUMBERS), 'season': season, 'time_of_day': time_of_day,
+             'description': description, 'categories': list(categories)} for _ in range(count)]
+
+
+def shown(pool, time_of_day):
+    return sum(shows_at(picture, time_of_day) for picture in pool)
 
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
@@ -156,6 +168,66 @@ class SeasonTests(SimpleTestCase):
         self.assertEqual(batch_shares(20, 180), (10, 40))
 
 
+class SeasonFillTests(SimpleTestCase):
+    """A season with too few pictures by day or by night borrows the best fitting ones of other seasons."""
+
+    def test_a_season_with_enough_by_day_and_by_night_keeps_to_its_own(self):
+        own = (make(40, 'winter', 'night', 'Snowy forest') + make(20, 'any', 'night')
+               + make(PICTURES_FLOOR, 'winter', 'day', 'Snowy hill'))
+        others = make(30, 'autumn', 'night', 'Moon over a lake') + make(30, 'autumn', 'day', 'Mountain lake')
+
+        self.assertEqual(filled(own + others, 'winter'), own)
+
+    def test_a_short_night_is_topped_up_though_the_season_has_enough_pictures_in_all(self):
+        own = make(20, 'winter', 'night', 'Snowy forest') + make(100, 'winter', 'day', 'Snowy hill')
+        others = make(80, 'autumn', 'night', 'Moon over a lake') + make(80, 'autumn', 'day', 'Mountain lake')
+
+        pool = filled(own + others, 'winter')
+
+        self.assertEqual(pool[:len(own)], own)
+        self.assertEqual((shown(pool, 'night'), shown(pool, 'day')), (PICTURES_FLOOR, 100))
+
+    def test_a_picture_for_any_hour_counts_by_day_and_by_night(self):
+        own = make(30, 'summer', 'any', 'Sunflower field')
+        others = make(50, 'spring', 'night', 'Moon over a lake') + make(50, 'spring', 'day', 'Mountain lake')
+
+        pool = filled(own + others, 'summer')
+
+        self.assertEqual((shown(pool, 'night'), shown(pool, 'day'), len(pool)), (60, 60, 90))
+
+    def test_never_a_scene_of_other_seasons_only(self):
+        off_season = {
+            'winter': [('summer', 'Pebble beach', ()), ('summer', 'Sunflower field', ()),
+                       ('spring', 'Cherry blossoms', ()), ('spring', 'Light through clouds', ['pasti']),
+                       ('autumn', 'Autumn leaves on a lake', ()), ('summer', 'Green meadow at dusk', ())],
+            'summer': [('winter', 'Snowy forest', ()), ('winter', 'Frozen lake', ()),
+                       ('winter', 'Lake at dusk', ['craciun']), ('spring', 'Tulip field', ()),
+                       ('autumn', 'Bare trees in fog', ()), ('autumn', 'Golden larches', ())],
+        }
+        for season, scenes in off_season.items():
+            with self.subTest(season=season):
+                own = make(10, season, 'night')
+                off = [make(1, other, 'night', description, categories)[0]
+                       for other, description, categories in scenes]
+                skies = make(5, 'spring' if season == 'summer' else 'autumn', 'night', 'Moon over a lake')
+
+                self.assertEqual(filled(own + off + skies, season), own + skies)
+
+    def test_the_best_fitting_stand_ins_come_first(self):
+        own = make(PICTURES_FLOOR - 4, 'winter', 'night', 'Snowy forest')
+        summer_sky = make(1, 'summer', 'night', 'Milky Way over a lake')
+        spring_sky = make(1, 'spring', 'night', 'Moon over the hills')
+        bare_trees = make(1, 'autumn', 'night', 'Bare trees in blue fog')
+        autumn_sky = make(1, 'autumn', 'night', 'Starry sky over a lake')
+        another_summer_sky = make(1, 'summer', 'night', 'Stars over the sea')
+
+        pool = filled(own + summer_sky + spring_sky + bare_trees + autumn_sky + another_summer_sky, 'winter')
+
+        # Bare trees show winter's look; then the neutral skies of the neighbouring seasons, in admin order;
+        # then the opposite season's.
+        self.assertEqual(pool[len(own):], bare_trees + spring_sky + autumn_sky + summer_sky)
+
+
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
 class SeasonBatchTests(TestCase):
     """With ?season= and ?batch=: the season's pictures, 50 at a time, a new order every hour."""
@@ -173,12 +245,12 @@ class SeasonBatchTests(TestCase):
         return [first] + [self.batch(number, seed) for number in range(1, first['batches'])]
 
     def add_winter_pool(self):
-        """110 pictures for winter (60 night, 50 day), and summer ones it must never show."""
+        """110 pictures for winter (60 night, 50 day), and summer ones it must never show, not even to fill it."""
         add_pictures(60, season='winter', time_of_day='night')
         add_pictures(30, season='winter')
         add_pictures(20, time_of_day='any')
-        add_pictures(25, season='summer')
-        add_pictures(25, season='summer', time_of_day='night')
+        add_pictures(25, season='summer', description='Sunflower field')
+        add_pictures(25, season='summer', time_of_day='night', description='Fireflies over a beach')
 
     def test_a_batch_brings_50_pictures_of_the_season_by_day_and_by_night(self):
         self.add_winter_pool()
@@ -226,7 +298,7 @@ class SeasonBatchTests(TestCase):
         self.assertEqual(answer['season'], 'winter')
 
     def test_current_is_the_season_of_today(self):
-        add_pictures(2, season='winter')
+        add_pictures(2, season='winter', description='Snowy forest')
         add_pictures(3, season='summer')
         add_pictures(1)
         with patch.object(background_images.timezone, 'now', return_value=utc(2027, 7, 1, 12)):
@@ -273,6 +345,47 @@ class SeasonBatchTests(TestCase):
 
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
+class FilledSeasonApiTests(TestCase):
+    """A winter short of night pictures, topped up in both forms of the list."""
+
+    def setUp(self):
+        cache.clear()
+        add_pictures(40, season='winter', time_of_day='night', description='Snowy forest at night')
+        add_pictures(10, time_of_day='night')
+        add_pictures(PICTURES_FLOOR, season='winter', description='Snowy hill')
+        add_pictures(30, season='autumn', time_of_day='night', description='Moon over a misty lake')
+        add_pictures(30, season='autumn', description='Autumn leaves')
+        add_pictures(30, season='summer', time_of_day='night', description='Fireflies over a beach')
+        borrowed = BackgroundImage.objects.filter(season='autumn', time_of_day='night').order_by('id')[:10]
+        self.pool = set(BackgroundImage.objects.filter(season__in=['winter', 'any']).values_list('id', flat=True))
+        self.pool |= {image.id for image in borrowed}
+
+    def test_the_apps_in_the_stores_get_the_season_topped_up_to_the_floor_by_night(self):
+        with patch.object(background_images.timezone, 'now', return_value=utc(2026, 12, 8, 10)):
+            images = self.client.get(API, {'timestamp': '1765152000'}).json()['images']
+
+        self.assertEqual(Counter((image['season'], image['time_of_day']) for image in images), {
+            ('winter', 'night'): 40, ('any', 'night'): 10, ('autumn', 'night'): 10, ('winter', 'day'): 60,
+        })
+        self.assertEqual({image['id'] for image in images}, self.pool)
+
+    def test_the_batches_walk_the_filled_pool_in_one_order_for_a_seed(self):
+        def walk(seed):
+            first = self.client.get(API, {'season': 'winter', 'batch': 0, 'seed': seed}).json()
+            return [first] + [self.client.get(API, {'season': 'winter', 'batch': number, 'seed': seed}).json()
+                              for number in range(1, first['batches'])]
+
+        batches = walk('7')
+
+        self.assertEqual(set().union(*map(ids, batches)), self.pool)
+        self.assertEqual([answer['total'] for answer in batches], [120] * 3)
+        for before, after in zip(batches, batches[1:]):
+            self.assertFalse(ids(before) & ids(after))
+        cache.clear()
+        self.assertEqual([answer['images'] for answer in walk('7')], [answer['images'] for answer in batches])
+
+
+@override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
 class SeedTests(TestCase):
     def seed(self):
         call_command('seed_background_images', stdout=open('/dev/null', 'w'))
@@ -282,6 +395,33 @@ class SeedTests(TestCase):
         for season in ('winter', 'spring', 'summer', 'autumn'):
             for time_of_day in ('day', 'night'):
                 self.assertGreaterEqual(counts[season, time_of_day], 40, (season, time_of_day))
+
+    def test_with_the_seed_every_season_has_its_floor_by_day_and_by_night_without_other_seasons(self):
+        for season in ('winter', 'spring', 'summer', 'autumn'):
+            pool = [entry for entry in SEED_ENTRIES if entry['season'] in (season, 'any')]
+            for time_of_day in ('day', 'night'):
+                self.assertGreaterEqual(shown(pool, time_of_day), PICTURES_FLOOR, (season, time_of_day))
+
+    def test_from_the_seed_a_short_winter_night_borrows_bare_trees_and_skies_never_snow_flowers_or_beaches(self):
+        cache.clear()
+        self.seed()
+        BackgroundImage.objects.filter(season='winter', time_of_day='night').exclude(
+            id__in=BackgroundImage.objects.filter(season='winter', time_of_day='night').order_by('id')[:13],
+        ).update(enabled=False)
+
+        pool = background_images.season_pool('winter')
+
+        borrowed = [image for image in pool if image['season'] not in ('winter', 'any')]
+        self.assertEqual(shown(pool, 'night'), PICTURES_FLOOR)
+        self.assertEqual(len(borrowed), PICTURES_FLOOR - 13 - 27)
+        self.assertTrue(all('bare' in image['description'].lower() for image in borrowed[:7]))
+        for image in borrowed:
+            with self.subTest(image['description']):
+                self.assertEqual(image['time_of_day'], 'night')
+                self.assertIn(image['season'], ('autumn', 'spring'))
+                self.assertNotRegex(image['description'].lower(),
+                                    r'snow|blossom|flower|meadow|grass|beach|sunflower|lavender|autumn|foliage')
+                self.assertFalse({'craciun', 'pasti'} & set(image['categories']))
 
     def test_the_seed_has_only_free_unsplash_pictures_with_their_credit(self):
         urls = [entry['image_url'] for entry in SEED_ENTRIES]

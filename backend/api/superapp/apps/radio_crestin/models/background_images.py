@@ -24,7 +24,8 @@ class BackgroundImage(models.Model):
     The apps load the enabled ones from /api/v1/background-images/, shuffle them and fade
     from one to the next: the night ones while it is dark outside, the day ones otherwise.
     While a song with categories plays, the pictures sharing one come up more often.
-    Every app gets the pictures of the season and the "any season" ones; newer apps 50 at a time
+    Every app gets the pictures of the season and the "any season" ones, and a season with too few by day or
+    by night borrows the best fitting ones of other seasons; newer apps 50 at a time
     (services/background_images.py).
     """
 
