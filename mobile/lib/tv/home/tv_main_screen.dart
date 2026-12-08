@@ -456,8 +456,8 @@ class TvMainScreenState extends State<TvMainScreen>
     if (ModalRoute.of(context)?.isCurrent != true) return;
     // A YouTube clip's card in place of the buttons: its "Sari peste",
     // once the buttons it replaced took their focus with them.
-    if (play.context == null) {
-      if (_focusWentAway && _youtubeSkip.context != null) {
+    if (!_onScreen(play)) {
+      if (_focusWentAway && _onScreen(_youtubeSkip)) {
         _youtubeSkip.requestFocus();
       }
       return;
@@ -465,6 +465,10 @@ class TvMainScreenState extends State<TvMainScreen>
     if (play.hasFocus) return;
     _focusPlayButton();
   }
+
+  /// [node]'s control is on screen: a node keeps the context of a control
+  /// gone.
+  static bool _onScreen(FocusNode node) => node.context?.mounted ?? false;
 
   /// The control in focus left the screen: the focus fell back to a scope.
   static bool get _focusWentAway {
@@ -485,7 +489,7 @@ class TvMainScreenState extends State<TvMainScreen>
   /// Up from there to "Toate posturile", and back down; no move across to
   /// the corner, which a move by the screen's geometry reached first.
   KeyEventResult _youtubeArrow(FocusNode from, TraversalDirection to) {
-    final hasNext = _nextStationButton.context != null;
+    final hasNext = _onScreen(_nextStationButton);
     switch (to) {
       case TraversalDirection.up when from == _youtubeSkip && hasNext:
         _nextStationButton.requestFocus();
@@ -503,11 +507,11 @@ class TvMainScreenState extends State<TvMainScreen>
   /// the buttons.
   void _focusUnderTopLine() {
     final play = _playerFocus.controls[TvPlayerFocus.play];
-    if (play.context != null) {
+    if (_onScreen(play)) {
       play.requestFocus();
-    } else if (_nextStationButton.context != null) {
+    } else if (_onScreen(_nextStationButton)) {
       _nextStationButton.requestFocus();
-    } else if (_youtubeSkip.context != null) {
+    } else if (_onScreen(_youtubeSkip)) {
       _youtubeSkip.requestFocus();
     }
   }
