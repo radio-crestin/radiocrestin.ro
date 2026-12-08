@@ -4,6 +4,7 @@ from .views import (
     PodHealthReportView, SessionRecordingView, DeviceRegistrationView, StationPlaylistUpdateView,
     AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView,
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
+    BackgroundVideoListView,
     DailyVerseView, SongLyricsView, PodAudioSignatureView,
     LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerResultView, LyricsWorkerUploadView,
 )
@@ -54,6 +55,8 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/forms/<slug:slug>/results/', FormResultsView.as_view(), name='api_v1_form_results'),
         # The TV apps' background pictures (player and screensaver), cached for a day
         path('api/v1/background-images/', BackgroundImageListView.as_view(), name='api_v1_background_images'),
+        # The TV apps' looping background videos (the fireplace) and their sounds, cached for an hour
+        path('api/v1/background-videos/', BackgroundVideoListView.as_view(), name='api_v1_background_videos'),
         # The TV apps' verse of the day, cached until midnight in Romania
         path('api/v1/daily-verse/', DailyVerseView.as_view(), name='api_v1_daily_verse'),
         # A song's lyrics, plain and timed line by line, for the apps' lyrics screen

@@ -1,4 +1,5 @@
 from .background_images import BackgroundImageAdmin
+from .background_videos import BackgroundVideoAdmin
 from .daily_verses import DailyVerseAdmin
 from .app_users import AppUsersAdmin
 from .announcement_categories import AnnouncementCategoryAdmin

@@ -100,7 +100,7 @@ enum SettingsDefaults {
         "tv.playerIdleDelay", "tv.screensaverDelay", "tv.backgroundPictureInterval",
         "tv.verseDelay", "tv.verseBackground",
         "tv.dimsScreen", "tv.hasNightHours", "tv.nightStart", "tv.nightEnd", "tv.nightDim",
-    ]
+    ] + FireplaceSettings.Keys.all
     private static let versionKey = "tv.settingsVersion"
 
     /// Before any state reads them: at launch.

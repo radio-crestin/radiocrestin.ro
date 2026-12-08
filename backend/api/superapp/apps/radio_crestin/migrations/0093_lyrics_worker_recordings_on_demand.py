@@ -25,7 +25,7 @@ def copy_lrclib_lyrics(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('radio_crestin', '0091_background_image_season'),
+        ('radio_crestin', '0092_background_videos'),
     ]
 
     operations = [

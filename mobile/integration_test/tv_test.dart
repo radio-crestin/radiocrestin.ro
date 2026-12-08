@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
 import 'package:radio_crestin/services/video_subtitles.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
+import 'package:radio_crestin/tv/ambient/tv_fireplace.dart';
+import 'package:radio_crestin/tv/ambient/tv_fireplace_views.dart';
 import 'package:radio_crestin/tv/ambient/tv_background_gallery.dart';
 import 'package:radio_crestin/tv/ambient/tv_gallery_picture.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
@@ -291,9 +295,15 @@ void main() {
           reason: 'Down from Settings comes back to what plays');
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
-      expect(focusedButton(app), 'Setări',
-          reason: 'the list\'s corner has Settings alone: the sleep timer '
-              'is on the station page only');
+      expect(focusedButton(app), 'Pornește șemineul',
+          reason: 'the list\'s corner has the fireplace\'s button, shown by '
+              'default, and Settings: the sleep timer is on the station '
+              'page only');
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(focusedButton(app), 'Pornește șemineul',
+          reason: 'nothing left of it');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Setări');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
 
       await app.pressRemote(LogicalKeyboardKey.select);
@@ -1292,6 +1302,291 @@ void main() {
           reason: 'the playing screen once it plays, as opened from the '
               "TV's home screen",
           timeout: const Duration(seconds: 5));
+    });
+  });
+
+  group('Șemineu', () {
+    // Late: read once the app runs, which registers what they need.
+    late final fireplace = TvFireplace.instance;
+    late final settings = TvFireplaceSettings.instance;
+
+    bool onPlayButton(RadioApp app) =>
+        const {'Pauză', 'Redă'}.contains(focusedButton(app));
+
+    /// From the station page's buttons up to its corner, then Right to
+    /// [name].
+    Future<void> reachCorner(RadioApp app, String name) async {
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => focusedButton(app) != null && !onPlayButton(app),
+          reason: 'the focus to reach the corner', presses: 3);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowLeft,
+          () => focusedButton(app) == 'Melodii recente',
+          reason: 'the corner\'s first button', presses: 8);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == name,
+          reason: 'the focus to reach $name', presses: 8);
+    }
+
+    /// Alpha plays, its page open, play in focus.
+    Future<void> playAlpha(RadioApp app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.waitFor(() => onPlayButton(app),
+          reason: 'the station page to open, play in focus');
+    }
+
+    /// Settings from the page's corner, on "Afișare"'s "Șemineu" row,
+    /// which says [summary].
+    Future<void> openSettingsOnFireplace(RadioApp app, String summary) async {
+      await reachCorner(app, 'Setări');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => find.byType(TvSettings).evaluate().isNotEmpty,
+          reason: 'Settings to open');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Șemineu, $summary',
+          reason: '"Afișare" to say the fireplace is "$summary"', presses: 10);
+    }
+
+    /// The fire's files the app asked the server for since [since].
+    List<String> fireDownloads(DateTime since) => [
+          for (final request in server.requests)
+            if (!request.at.isBefore(since) &&
+                (request.path.startsWith('/images/fireplace') &&
+                        request.path.endsWith('.mp4') ||
+                    request.path == FakeRadioServer.fireCracklePath))
+              request.path,
+        ];
+
+    /// The fire's videos in the app's cache folder.
+    Future<List<String>> cachedVideos() async {
+      final folder = Directory(
+          '${(await getApplicationCacheDirectory()).path}/background_videos');
+      if (!folder.existsSync()) return const [];
+      return [
+        for (final file in folder.listSync())
+          if (file.path.endsWith('.mp4')) file.uri.pathSegments.last,
+      ];
+    }
+
+    Future<void> expectCrackle(RadioApp app, {required bool plays,
+        required String reason}) =>
+        app.waitFor(
+          () =>
+              fireplace.soundIsPlaying == plays &&
+              (plays
+                  ? fireplace.soundVolume ==
+                      TvFireplaceSoundLevel.quiet.share
+                  : fireplace.soundVolume == 0),
+          reason: reason,
+          timeout: const Duration(seconds: 10),
+        );
+
+    /// A fresh install's: the button shown, the fire out.
+    void restoreDefaults() {
+      if (settings.isOn) settings.toggle();
+      if (!settings.isAvailable) settings.setAvailable(true);
+    }
+
+    test(
+        'a fresh install shows the flame button in both corners, the fire '
+        'out: nothing downloads until it is pressed', (app) async {
+      final since = DateTime.now();
+      expect(settings.isAvailable, isTrue, reason: 'shown by default');
+      expect(settings.isOn, isFalse, reason: 'the fire out until pressed');
+
+      await playAlpha(app);
+      await reachCorner(app, 'Pornește șemineul');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Somn',
+          reason: 'the fireplace stands before the sleep timer');
+
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
+          reason: 'Back to go back to the list');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => onNowPlaying(app, Stations.alpha),
+          reason: 'Up from the rows to reach what plays', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), 'Setări');
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(focusedButton(app), 'Pornește șemineul',
+          reason: 'on the list, the fireplace stands before Settings');
+
+      expect(fireplace.isShowing, isFalse);
+      expect(fireDownloads(since), isEmpty,
+          reason: 'nothing downloads while the fire is out');
+    });
+
+    test(
+        'pressed, the fire downloads into the app\'s cache first, then shows '
+        'and crackles under the radio only while it plays; lit again, it '
+        'comes from the cache', (app) async {
+      final since = DateTime.now();
+      try {
+        await playAlpha(app);
+        expect(fireplace.soundIsPlaying, isFalse,
+            reason: 'no fire before it is pressed');
+
+        await reachCorner(app, 'Pornește șemineul');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => focusedButton(app) == 'Șemineu pornit',
+            reason: 'the button to say the fire burns, once downloaded');
+        await app.waitFor(() => fireplace.isShowing,
+            reason: 'the fire to show from its downloaded file');
+        expect(fireDownloads(since), [
+          FakeRadioServer.fireplaceVideoPath,
+          FakeRadioServer.fireCracklePath,
+        ], reason: 'its video and its sound, each downloaded once');
+        final cache = (await getApplicationCacheDirectory()).path;
+        expect(fireplace.videoFile, startsWith(cache),
+            reason: 'played from the app\'s cache, never streamed');
+        expect(find.byType(TvFireplaceBackdrop), findsWidgets);
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to play quietly under the radio');
+
+        // The radio paused: the crackle fades out; played: it comes back.
+        await app.pressRemote(LogicalKeyboardKey.arrowDown);
+        expect(focusedButton(app), 'Pauză');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => !app.audio.playbackState.value.playing,
+            reason: 'the radio to pause');
+        await expectCrackle(app,
+            plays: false, reason: 'the crackle to stop with the radio');
+        expect(fireplace.isShowing, isTrue,
+            reason: 'the fire still burns, without a sound');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await expectPlays(app, Stations.alpha, since: DateTime.now());
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to come back with the radio');
+
+        // Put out from the corner: no fire, no crackle, the radio plays on.
+        await reachCorner(app, 'Șemineu pornit');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => focusedButton(app) == 'Pornește șemineul',
+            reason: 'the button to say it lights the fire');
+        await app.waitFor(() => !fireplace.isShowing,
+            reason: 'the fire to go out');
+        await expectCrackle(app,
+            plays: false, reason: 'the crackle to go out with the fire');
+        expect(app.audio.playbackState.value.playing, isTrue,
+            reason: 'the radio plays on');
+
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => focusedButton(app) == 'Șemineu pornit',
+            reason: 'a second press to light it again');
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to come back with the fire');
+        expect(fireDownloads(since), hasLength(2),
+            reason: 'lit again from the cache: nothing downloaded again');
+      } finally {
+        restoreDefaults();
+      }
+    });
+
+    test(
+        'Settings hide the flame button, the fire with it; its section shows '
+        'it again', (app) async {
+      try {
+        await playAlpha(app);
+        await openSettingsOnFireplace(app, 'Oprit');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => app.focusedLabel == 'Buton șemineu, Afișat',
+            reason: 'the section to open on its button, shown by default');
+        expect(find.text('Încet'), findsOneWidget,
+            reason: 'the crackle is quiet by default');
+
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.pressRemoteUntil(
+            LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Ascuns',
+            reason: 'the choices to offer "Ascuns"', presses: 3);
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => app.focusedLabel == 'Buton șemineu, Ascuns',
+            reason: 'the choice to close back onto the section');
+        expect(find.text('Sunet șemineu'), findsNothing,
+            reason: 'no sound without the fire');
+        expect(find.textContaining('nu mai apare'), findsOneWidget);
+
+        await app.pressRemoteUntil(
+            LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
+            reason: 'the section to end with "Gata"', presses: 4);
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => app.focusedLabel == 'Șemineu, Ascuns',
+            reason: '"Gata" to close the section, its row saying so');
+        await app.tester.binding.handlePopRoute();
+        await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+            reason: 'Back to close Settings');
+        expect(find.byType(TvFireplaceButton), findsNothing,
+            reason: 'no flame button in the corner');
+      } finally {
+        restoreDefaults();
+      }
+    });
+
+    test(
+        'a new fireplace in the list replaces the old files; one that fails '
+        'to download leaves the fire out, says so, and comes with a later '
+        'try', (app) async {
+      final retryDelays = fireplace.retryDelays;
+      try {
+        expect(
+            (await cachedVideos()).where((n) => n.endsWith('-fireplace.mp4')),
+            hasLength(1),
+            reason: 'the first fire, kept in the cache');
+
+        // The editor lists another fire, while the fire is out.
+        server.fireplaceVersion = 2;
+        final newVideo = server.fireplaceVideoPathNow;
+        server.failingMediaPaths.add(newVideo);
+        await fireplace.refresh();
+        expect(await cachedVideos(), isEmpty,
+            reason: 'the old fire\'s video goes from the cache');
+
+        fireplace.retryDelays = const [Duration(seconds: 3)];
+        await playAlpha(app);
+        await reachCorner(app, 'Pornește șemineul');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(
+            () =>
+                focusedButton(app) == 'Nu s-a descărcat · Reîncearcă',
+            reason: 'the button to say the download failed');
+        expect(fireplace.isShowing, isFalse, reason: 'no fire without files');
+        expect(fireplace.videoController, isNull,
+            reason: 'never streamed from the network');
+
+        // Settings say it too.
+        await openSettingsOnFireplace(app, 'Nu s-a descărcat');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => app.focusedLabel == 'Buton șemineu, Afișat',
+            reason: 'the section to open');
+        expect(find.textContaining('nu s-a putut descărca'), findsOneWidget,
+            reason: 'a short message says why the fire is out');
+        await app.tester.binding.handlePopRoute();
+        await app.waitFor(
+            () => app.focusedLabel?.startsWith('Șemineu, ') ?? false,
+            reason: 'Back to close the section');
+        await app.tester.binding.handlePopRoute();
+        await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+            reason: 'Back to close Settings');
+
+        // The server heals: a later try brings the fire, unasked.
+        server.failingMediaPaths.clear();
+        await app.waitFor(() => fireplace.isShowing,
+            reason: 'a later try to download the fire and show it',
+            timeout: const Duration(seconds: 30));
+        expect(fireplace.files, TvFireplaceFiles.ready);
+        expect(server.requests.where((r) => r.path == newVideo).length,
+            greaterThanOrEqualTo(2),
+            reason: 'tried, failed, tried again');
+        final videos = await cachedVideos();
+        expect(videos, hasLength(1));
+        expect(videos.single, endsWith('-fireplace-2.mp4'),
+            reason: 'only the new fire is kept');
+      } finally {
+        fireplace.retryDelays = retryDelays;
+        restoreDefaults();
+        server.fireplaceVersion = 1;
+        await fireplace.refresh();
+      }
     });
   });
 }
