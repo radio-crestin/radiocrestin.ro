@@ -45,11 +45,13 @@ function sign(url) {
   return crypto.createHmac("sha256", SECRET).update(url).digest("hex");
 }
 
-async function startImageProxy(options = {}) {
+const BUCKET = "http://images.test:8500/bucket/";
+
+async function startImageProxy(options = {}, { bucketBaseUrl = BUCKET } = {}) {
   const fetchSource = createSourceFetcher({
     allowlist: parseAllowlist(ALLOWLIST), proxy: new URL(egressProxyUrl), resolve: fakeResolve, ...options,
   });
-  const port = await listen(createServer({ signingSecret: SECRET, fetchSource }));
+  const port = await listen(createServer({ signingSecret: SECRET, fetchSource, bucketBaseUrl }));
   return `http://127.0.0.1:${port}`;
 }
 
@@ -309,4 +311,63 @@ test("parseAllowlist: empty refuses all, bad entries fail loudly", () => {
   assert.deepEqual(parseAllowlist("https://S3.Example.com:8443/bucket"), [
     { protocol: "https:", host: "s3.example.com", wildcard: false, port: 8443, pathPrefix: "/bucket/" },
   ]);
+});
+
+// ---------- our bucket, by path ----------
+
+async function imageMeta(res) {
+  return sharp(Buffer.from(await res.arrayBuffer())).metadata();
+}
+
+test("serves an object of our bucket by its path, unsigned", async () => {
+  const res = await fetch(`${proxyUrl}/good.jpg?w=100&f=webp`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("cache-control"), /immutable/);
+  const meta = await imageMeta(res);
+  assert.equal(meta.format, "webp");
+  assert.equal(meta.width, 100);
+});
+
+test("the last of a repeated parameter wins", async () => {
+  const res = await fetch(`${proxyUrl}/good.jpg?w=100&f=webp&f=jpeg&w=300`);
+  const meta = await imageMeta(res);
+  assert.equal(meta.format, "jpeg");
+  assert.equal(meta.width, 300);
+});
+
+test("passes a missing object's 404 through, cacheable", async () => {
+  const res = await fetch(`${proxyUrl}/missing.jpg?w=100`);
+  assert.equal(res.status, 404);
+  assert.match(res.headers.get("cache-control"), /s-maxage=\d+/);
+});
+
+test("dot segments, even escaped, resolve inside the bucket", async () => {
+  for (const path of ["/%2e%2e/good.jpg", "/a/%2E%2E/%2e%2e/good.jpg", "/x/../../good.jpg"]) {
+    assert.equal((await fetch(`${proxyUrl}${path}?w=50`)).status, 200, path);
+  }
+});
+
+for (const path of [
+  "/a%2F..%2Fgood.jpg", "/a%2f%2e%2e%2fgood.jpg", "/a//good.jpg", "/.env", "/a/.hidden",
+  "/a%5C..%5Cgood.jpg", "/a%00.jpg", "/a%0A.jpg", "/bad%zz.jpg", `/${"a".repeat(600)}`,
+]) {
+  test(`answers 404 without a fetch for a path outside the bucket's keys: ${path.slice(0, 40)}`, async () => {
+    tunnelled = [];
+    const res = await fetch(`${proxyUrl}${path}`);
+    assert.equal(res.status, 404, path);
+    assert.deepEqual(tunnelled, [], `${path} must not reach the network`);
+  });
+}
+
+test("answers 404 for every path when no bucket is set", async () => {
+  const noBucket = await startImageProxy({}, { bucketBaseUrl: "" });
+  tunnelled = [];
+  assert.equal((await fetch(`${noBucket}/good.jpg`)).status, 404);
+  assert.deepEqual(tunnelled, []);
+});
+
+test("refuses to start with a bucket URL that does not end with /", () => {
+  assert.throws(() => createServer({
+    signingSecret: SECRET, fetchSource: async () => Buffer.alloc(0), bucketBaseUrl: "http://images.test/bucket",
+  }));
 });
