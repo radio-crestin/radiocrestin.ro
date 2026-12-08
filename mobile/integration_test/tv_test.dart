@@ -53,6 +53,10 @@ void main() {
 
   String? focusedButton(RadioApp app) => app.focusedIn<TvCircleButton>()?.label;
 
+  /// What TalkBack reads for the list's "Se aude acum" item of [station].
+  String nowPlayingLabel(FakeStation station) =>
+      'Se aude acum: ${station.title}';
+
   group('Lyrics', () {
     test('the lyrics button opens the heard song\'s lyrics, Back closes them',
         (app) async {
@@ -258,29 +262,38 @@ void main() {
     });
 
     test(
-        'Up from the first row reaches "Se aude acum", which opens the page '
-        'of what plays; Back comes back to it', (app) async {
+        'Up from the first row reaches "Se aude acum" over the rows, which '
+        'opens the page of what plays; Back comes back to it', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.tester.binding.handlePopRoute();
       await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
           reason: 'Back to go back to the list');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => app.focusedLabel == nowPlayingLabel(Stations.alpha),
+          reason: 'Up from the rows to reach what plays, over them',
+          presses: 12);
+      final previous = app.focusedLabel;
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      expect(focusedButton(app), 'Se aude acum',
-          reason: 'Up from the first row reaches the list\'s buttons');
-      await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(focusedButton(app), 'Setări');
-      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(focusedButton(app), 'Setări',
+          reason: 'Up from what plays reaches Settings; it was $previous');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedLabel, nowPlayingLabel(Stations.alpha),
+          reason: 'Down from Settings comes back to what plays');
 
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => focusedButton(app) == 'Pauză',
           reason: '"Se aude acum" to open the page, play in focus');
       await app.tester.binding.handlePopRoute();
-      await app.waitFor(() => focusedButton(app) == 'Se aude acum',
+      await app.waitFor(
+          () => app.focusedLabel == nowPlayingLabel(Stations.alpha),
           reason: 'Back to come back to "Se aude acum"');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(app.focusedCardSlug, isNotNull,
-          reason: 'Down from the list\'s buttons reaches the first row');
+          reason: 'Down from "Se aude acum" reaches the first row');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(app.focusedLabel, nowPlayingLabel(Stations.alpha),
+          reason: 'Up from the first row comes back to it');
     });
 
     test(
@@ -595,8 +608,9 @@ void main() {
       // Back to the list, Up to its header, then Down onto the first line.
       await app.tester.binding.handlePopRoute();
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
-          () => focusedButton(app) == 'Se aude acum',
-          reason: 'Back and Up to reach the list\'s header', presses: 4);
+          () => app.focusedLabel?.startsWith('Se aude acum') ?? false,
+          reason: 'Back and Up to reach what plays, over the rows',
+          presses: 4);
       await app.pressRemoteUntil(
           LogicalKeyboardKey.arrowDown, () => app.focusedCardSlug != null,
           reason: 'the focus to reach the cards', presses: 3);
