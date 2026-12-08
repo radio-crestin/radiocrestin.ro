@@ -7,6 +7,7 @@ import 'package:radio_crestin/theme.dart';
 
 import '../services/video_playback_service.dart';
 import 'player_video_surface.dart';
+import 'seek_slider.dart';
 
 export 'player_video_surface.dart' show VideoFullscreenHandle;
 
@@ -877,11 +878,12 @@ class _VodBottomBar extends StatelessWidget {
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
           ),
-          child: Slider(
+          child: SeekSlider(
             value: sliderValue.clamp(0.0, maxValue),
             max: maxValue,
-            onChanged: hasDuration ? onChanged : null,
-            onChangeEnd: hasDuration ? onChangeEnd : null,
+            canSeek: hasDuration,
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
           ),
         ),
       ],

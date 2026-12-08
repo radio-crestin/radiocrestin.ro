@@ -13,6 +13,7 @@ import '../utils.dart';
 import 'animated_play_button.dart';
 import 'bottom_toast.dart';
 import 'player_video_surface.dart';
+import 'seek_slider.dart';
 import 'video_overlay_controls.dart';
 import 'youtube_iframe_player.dart';
 
@@ -475,22 +476,18 @@ class _VodProgressBarState extends State<_VodProgressBar> {
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
           ),
-          child: Slider(
+          child: SeekSlider(
             value: sliderValue.clamp(0.0, maxValue),
             max: maxValue,
-            onChanged: hasDuration && widget.seekable
-                ? (v) => setState(() => _dragValue = v)
-                : null,
-            onChangeEnd: hasDuration && widget.seekable
-                ? (v) {
-                    widget.controller
-                        .seek(Duration(milliseconds: v.round()));
-                    setState(() {
-                      _position = Duration(milliseconds: v.round());
-                      _dragValue = null;
-                    });
-                  }
-                : null,
+            canSeek: hasDuration && widget.seekable,
+            onChanged: (v) => setState(() => _dragValue = v),
+            onChangeEnd: (v) {
+              widget.controller.seek(Duration(milliseconds: v.round()));
+              setState(() {
+                _position = Duration(milliseconds: v.round());
+                _dragValue = null;
+              });
+            },
           ),
         ),
         Padding(
