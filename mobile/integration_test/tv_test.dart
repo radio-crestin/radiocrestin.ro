@@ -1306,8 +1306,9 @@ void main() {
   });
 
   group('Șemineu', () {
-    final fireplace = TvFireplace.instance;
-    final settings = TvFireplaceSettings.instance;
+    // Late: read once the app runs, which registers what they need.
+    late final fireplace = TvFireplace.instance;
+    late final settings = TvFireplaceSettings.instance;
 
     bool onPlayButton(RadioApp app) =>
         const {'Pauză', 'Redă'}.contains(focusedButton(app));
