@@ -223,8 +223,6 @@ def extend_superapp_settings(main_settings):
     
     if setup_scheduled_tasks:
         from celery.schedules import crontab
-        from django_celery_beat.tzcrontab import TzAwareCrontab
-        from zoneinfo import ZoneInfo
 
         # Initialize CELERY_BEAT_SCHEDULE if it doesn't exist
         if 'CELERY_BEAT_SCHEDULE' not in main_settings:
@@ -254,8 +252,11 @@ def extend_superapp_settings(main_settings):
             },
             'sync-daily-verses': {
                 'task': 'superapp.apps.radio_crestin.tasks.sync_daily_verses.sync_daily_verses',
-                # 7 am in Romania, whatever the season.
-                'schedule': TzAwareCrontab(hour=7, minute=0, tz=ZoneInfo('Europe/Bucharest')),
+                # 01:00 in Romania is 23:00 UTC in winter, 22:00 UTC in summer. The beat reads crontabs
+                # in UTC whatever their time zone (DJANGO_CELERY_BEAT_TZ_AWARE is off), so it calls the
+                # task at both and the task fetches only at 01:00 in Romania.
+                'schedule': crontab(hour='22,23', minute=0),
+                'kwargs': {'nightly': True},
             },
             'fill-in-song-lyrics': {
                 'task': 'superapp.apps.radio_crestin.tasks.fill_in_song_lyrics.fill_in_song_lyrics',
