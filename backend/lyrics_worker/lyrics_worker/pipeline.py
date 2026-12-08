@@ -1,8 +1,9 @@
 """One song, from the station's metadata to the result the backend stores.
 
 1. Find the recording: YouTube Music and YouTube candidates; the small model picks the one that is
-   the song (or says the metadata is not a song). A song sent back to be transcribed again reuses
-   its stored recording.
+   the song (or says the metadata is not a song). An upload another song already has makes this song
+   a duplicate of it: the backend merges the two, and nothing is downloaded or transcribed. A song
+   sent back to be transcribed again reuses its stored recording.
 2. Download its audio, cover and details (channel, description).
 3. Gather lyrics, free sources first: YouTube Music's and LRCLIB's. The video description's (a
    question to the small model) only when neither has lyrics, or, after listening, when neither has
@@ -140,6 +141,10 @@ class Pipeline:
             if isinstance(found, dict):
                 return {**found, 'lyrics': self._lrclib_only(title, artist, timings)}
             candidate, verdict = found
+            youtube = {'video_id': candidate.video_id, 'kind': candidate.kind, 'title': candidate.title,
+                       'confidence': verdict.confidence, 'reason': verdict.reason}
+            if other := self.backend.recorded(task['song_id'], candidate.video_id):
+                return {'status': 'duplicate', 'duplicate_of': other, 'youtube': youtube, 'lyrics': []}
             with self._stage('download', timings):
                 download = self.youtube.download(candidate.video_id, folder, candidate.cover_url)
             recording = Recording(candidate.video_id, download.audio, download.duration_seconds or

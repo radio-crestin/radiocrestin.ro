@@ -4,6 +4,8 @@ needs X-Lyrics-Worker-Key.
 POST /api/v1/lyrics-worker/claim/                {"worker", "limit"} -> {"songs": [task, ...]}
 POST /api/v1/lyrics-worker/songs/<id>/upload/    {"worker", "kind": "audio"|"cover", "video_id", "extension"}
                                                  -> {"name", "url", "method", "headers"}
+POST /api/v1/lyrics-worker/songs/<id>/recorded/  {"worker", "video_id"} -> {"song_id": the other song whose
+                                                 recording that upload is, or null}
 POST /api/v1/lyrics-worker/songs/<id>/result/    {"worker", "status", ...} -> {"ok": true}
 PUT|GET /api/v1/lyrics-worker/files/<token>/     local storage only: the signed upload/download URL
 
@@ -85,6 +87,17 @@ class LyricsWorkerUploadView(LyricsWorkerView):
                                            str(body.get('extension') or ''))
         storage_kind = 'private' if kind == 'audio' else 'public'
         return JsonResponse({'name': name, **worker_files.upload_target(request, storage_kind, name)})
+
+
+class LyricsWorkerRecordedView(LyricsWorkerView):
+    """Whether another song already has this upload as its recording: the worker's song is then a
+    duplicate, sent back as such without being downloaded or transcribed."""
+
+    def post(self, request, song_id):
+        body = _body(request)
+        if _held(song_id, _worker(body)) is None:
+            return JsonResponse({'error': 'not your song'}, status=409)
+        return JsonResponse({'song_id': song_recordings.recorded_by(str(body.get('video_id') or ''), song_id)})
 
 
 class LyricsWorkerResultView(LyricsWorkerView):

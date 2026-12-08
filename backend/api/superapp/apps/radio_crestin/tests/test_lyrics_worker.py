@@ -18,7 +18,8 @@ from ..models import (
     StationsNowPlaying, StationsNowPlayingHistory, YoutubeChannel,
 )
 from ..services import (
-    audio_sync, fingerprint_match, on_demand, song_lyrics_versions, song_recordings, station_metadata_delay, worker_files,
+    audio_sync, fingerprint_match, on_demand, song_lyrics_versions, song_recordings, song_variants, station_metadata_delay,
+    worker_files,
 )
 from .helpers import DUMMY_CACHE, make_station, report
 
@@ -364,6 +365,51 @@ class LyricsWorkerApiTests(TestCase):
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'no_match'}, self.song.id)
         self.assertEqual(SongRecording.objects.get(song=self.song).refusals, 0)
+
+    def test_a_song_whose_upload_another_song_has_is_merged_into_it_before_anything_is_downloaded(self):
+        other = Songs.objects.create(name='Har minunat', artist=Artists.objects.create(name='Corul Elim'))
+        SongRecording.objects.create(song=other, status=RecordingStatus.DONE, youtube_video_id='v1')
+        self.claim()
+        found = self.post('api_v1_lyrics_worker_recorded', {'worker': 'gpu-1', 'video_id': 'v1'}, self.song.id).json()
+        self.assertEqual(found, {'song_id': other.id})
+        self.assertEqual(self.post('api_v1_lyrics_worker_recorded', {'worker': 'gpu-1', 'video_id': 'v2'},
+                                   self.song.id).json(), {'song_id': None})
+        response = self.post('api_v1_lyrics_worker_result', {
+            'worker': 'gpu-1', 'status': 'duplicate', 'youtube': {'video_id': 'v1'}}, self.song.id)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(list(Songs.objects.all()), [other])
+        self.assertEqual(song_variants.find_or_create('Har', 'Elim'), other)
+
+    def test_only_the_worker_holding_a_song_asks_about_it(self):
+        response = self.post('api_v1_lyrics_worker_recorded', {'worker': 'gpu-1', 'video_id': 'v1'}, self.song.id)
+        self.assertEqual(response.status_code, 409)
+
+    def test_a_finished_song_takes_the_real_name_the_model_gave_it_when_it_only_cleans_up(self):
+        self.song.name = 'Har minunat (Official Video)'
+        self.song.save()
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {
+            'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1', 'title': 'Corul Elim - Har minunat'},
+            'details': {'kind': 'song', 'title': 'Har minunat', 'artist': 'Corul Elim'}}, self.song.id)
+        song = Songs.objects.select_related('artist').get(pk=self.song.pk)
+        self.assertEqual((song.name, song.artist.name), ('Har minunat', 'Corul Elim'))
+        self.assertEqual(song_variants.find_or_create('Har minunat (Official Video)', 'Elim'), song)
+
+    def test_a_name_the_station_and_the_upload_do_not_hold_is_not_taken(self):
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {
+            'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1', 'title': 'Elim - Har'},
+            'details': {'kind': 'song', 'title': 'Aș dori să știe toți', 'artist': 'Elim'}}, self.song.id)
+        self.assertEqual(Songs.objects.get(pk=self.song.pk).name, 'Har')
+
+    def test_two_songs_finished_with_the_same_upload_become_one(self):
+        other = Songs.objects.create(name='Har (Live)', artist=Artists.objects.get(name='Elim'))
+        SongRecording.objects.create(song=other, status=RecordingStatus.DONE, youtube_video_id='v1')
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done',
+                                                  'youtube': {'video_id': 'v1'}}, self.song.id)
+        self.assertEqual(Songs.objects.count(), 1)
+        self.assertEqual(SongRecording.objects.count(), 1)
 
     def test_not_a_song_is_marked_so(self):
         self.claim()

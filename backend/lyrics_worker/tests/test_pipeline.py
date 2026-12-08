@@ -21,8 +21,11 @@ def settings(tmp_path, **overrides):
 
 
 class FakeBackend:
-    def __init__(self):
-        self.results, self.uploads = {}, []
+    def __init__(self, recorded=None):
+        self.results, self.uploads, self.recorded_by = {}, [], recorded
+
+    def recorded(self, song_id, video_id):
+        return self.recorded_by
 
     def upload(self, song_id, kind, video_id, path):
         self.uploads.append(kind)
@@ -125,8 +128,8 @@ class FakeListener:
         return {'items': 'AAAA', 'item_seconds': 0.1238, 'delay_seconds': 2.6}
 
 
-def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, listener=None, **overrides):
-    backend = FakeBackend()
+def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, listener=None, backend=None, **overrides):
+    backend = backend or FakeBackend()
     pipeline = Pipeline(settings(tmp_path, **overrides), backend, youtube or FakeYouTube(),
                         questions or FakeQuestions(), lrclib or FakeLrclib(), listener or FakeListener())
     task = {'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False, 'youtube_video_id': '',
@@ -368,3 +371,10 @@ def test_a_song_not_found_is_not_described(tmp_path):
     questions = FakeQuestions(Verdict(None, 0.9, True, 'None matches'))
     result, _, _ = run(tmp_path, questions=questions)
     assert result['status'] == 'no_match' and 'describe' not in questions.asked
+
+
+def test_an_upload_another_song_already_has_makes_this_song_its_duplicate_and_spends_nothing_more(tmp_path):
+    youtube, listener = FakeYouTube(), FakeListener()
+    result, backend, _ = run(tmp_path, youtube=youtube, listener=listener, backend=FakeBackend(recorded=42))
+    assert (result['status'], result['duplicate_of'], result['youtube']['video_id']) == ('duplicate', 42, 'vid1')
+    assert youtube.downloads == 0 and listener.languages == [] and backend.uploads == []

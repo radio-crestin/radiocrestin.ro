@@ -21,5 +21,6 @@ from .daily_verse_api import DailyVerseView
 from .song_lyrics_api import SongLyricsView
 from .pod_audio_signature_api import PodAudioSignatureView
 from .lyrics_worker_api import (
-    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerResultView, LyricsWorkerUploadView,
+    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerRecordedView, LyricsWorkerResultView,
+    LyricsWorkerUploadView,
 )

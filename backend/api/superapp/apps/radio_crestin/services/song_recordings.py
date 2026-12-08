@@ -10,6 +10,13 @@
   `retry` puts the song back in the queue without using an attempt (YouTube refused the worker),
   up to MAX_REFUSALS times in a row; then it counts as a failure, so it waits and uses up attempts.
 - `reprocess`: an editor asks the worker to transcribe a song's lyrics itself.
+- Duplicates cost nothing more once found: a song whose YouTube upload another song's recording already
+  is (`recorded_by`) comes back as `duplicate` and is merged into it before anything is downloaded; two
+  songs a worker processed at once with the same upload are merged when the second finishes; and the
+  song takes the real title and artist the worker's model gave it (`details`), merged with a song
+  already called so (services/song_variants.py). Only a cleanup is taken: every word of the new title
+  must be in the station's title and artist or the upload's title, every word of the artist there or in
+  its channel's name.
 
 The worker's API (views/lyrics_worker_api.py) and its code (backend/lyrics_worker/) say how they
 are called.
@@ -27,10 +34,10 @@ from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
 from ..models import (
-    ContentCategory, LyricsSource, RecordingStatus, SongRecording, Songs, StationsNowPlayingHistory, YoutubeChannel,
-    YoutubeKind,
+    ContentCategory, LyricsSource, RecordingStatus, SongRecording, Songs, SongVariantSource, StationsNowPlayingHistory,
+    YoutubeChannel, YoutubeKind,
 )
-from . import on_demand, song_lyrics_versions
+from . import on_demand, song_lyrics_versions, song_variants
 
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
@@ -43,6 +50,8 @@ QUEUE_PLAYED_WITHIN = timedelta(days=7)
 QUEUE_BATCH = 5000
 WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
 RETRY = 'retry'
+DUPLICATE = 'duplicate'
+RENAMED_KINDS = ('song', 'instrumental')
 FINISHED = {RecordingStatus.DONE, RecordingStatus.NO_MATCH, RecordingStatus.NOT_A_SONG, RecordingStatus.FAILED}
 AUDIO_DIR = 'recordings/audio/'
 # What a YouTube channel's id, link and picture may be: the admin shows them.
@@ -199,6 +208,8 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     status = result.get('status')
     if status == RETRY:
         return _refused(recording, str(result.get('error') or ''))
+    if status == DUPLICATE:
+        return _duplicate(recording, str((result.get('youtube') or {}).get('video_id') or ''))
     if status not in FINISHED:
         raise ResultRefused(f'unknown status {status!r}')
     song = recording.song
@@ -241,7 +252,52 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
         recording.reprocess = False
     recording.save()
     on_demand.upsert(Songs.objects.filter(pk=song.pk))
+    if status == RecordingStatus.DONE:
+        return _deduplicated(recording, _details(result.get('details')), youtube)
     return recording
+
+
+def recorded_by(video_id: str, song_id: int) -> int | None:
+    """The other song whose finished recording is this YouTube upload."""
+    if not video_id:
+        return None
+    return (SongRecording.objects.filter(youtube_video_id=video_id, status=RecordingStatus.DONE)
+            .exclude(song_id=song_id).order_by('id').values_list('song_id', flat=True).first())
+
+
+def _duplicate(recording: SongRecording, video_id: str) -> SongRecording:
+    """The worker's song is another's (the same upload): merged into it, nothing downloaded."""
+    other = recorded_by(video_id, recording.song_id)
+    if other is None:
+        raise ResultRefused(f'no other song has {video_id!r}')
+    kept = song_variants.merge(recording.song, Songs.objects.get(pk=other))
+    return SongRecording.objects.get(song=kept)
+
+
+def _words(*texts) -> set[str]:
+    return set(song_variants._words(' '.join(text or '' for text in texts)))
+
+
+def _supported(details: dict, song: Songs, youtube: dict) -> bool:
+    """Whether the model's title and artist only clean up what the station and the upload say."""
+    station = (song.name, song.artist.name if song.artist else '')
+    channel = (youtube.get('channel') or {}).get('title', '') if isinstance(youtube.get('channel'), dict) else ''
+    return (bool(_words(details['title'])) and _words(details['title']) <= _words(*station, youtube.get('title'))
+            and _words(details['artist']) <= _words(*station, youtube.get('title'), channel))
+
+
+def _deduplicated(recording: SongRecording, details: dict, youtube: dict) -> SongRecording:
+    """A song another song's recording already is merges with it; then the song takes its real name."""
+    song = recording.song
+    if other := recorded_by(recording.youtube_video_id, song.pk):
+        kept, merged = song_variants.keeper(song, Songs.objects.get(pk=other))
+        song = song_variants.merge(merged, kept)
+    title, artist = str(details.get('title') or '').strip(), str(details.get('artist') or '').strip()
+    if (title and details.get('kind') in RENAMED_KINDS
+            and _supported({'title': title, 'artist': artist}, song, youtube)):
+        song = song_variants.rename(song, title, artist or None,
+                                    song_variants.Sent(source=SongVariantSource.WORKER))
+    return SongRecording.objects.get(song=song)
 
 
 def _details(value) -> dict:

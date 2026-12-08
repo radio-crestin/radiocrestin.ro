@@ -11,6 +11,7 @@ The steps for one song, and why, are in [`lyrics_worker/pipeline.py`](lyrics_wor
 |---|---|
 | Find the recording on YouTube Music and YouTube | `ytmusicapi`, `yt-dlp` |
 | Check that the upload is the song (or that it is not a song at all), and that it names the song | Gemini Flash on OpenRouter (or Claude Haiku, Gemini directly), then `text.names_song` |
+| An upload another song already has: this song is its duplicate, merged by the backend, and nothing more is spent | the backend (`recorded`, `services/song_variants.py`) |
 | Download its audio and cover, keep its channel | `yt-dlp` |
 | Lyrics from YouTube Music and LRCLIB (free); the video's description only when neither has the words sung | `ytmusicapi`, LRCLIB API, the small model |
 | Transcribe the whole mix, each word with its time; compare each source with what is sung | MAI-Transcribe 2.5 on OpenRouter ([Transcription](#transcription)) |

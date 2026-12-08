@@ -86,5 +86,9 @@ class Backend:
             raise BackendError(redacted(f'download of {path.name}: {error}')) from None
         return path
 
+    def recorded(self, song_id: int, video_id: str) -> int | None:
+        """The other song whose recording is this YouTube upload, if one is: this song is a duplicate."""
+        return self._post(f'/api/v1/lyrics-worker/songs/{song_id}/recorded/', {'video_id': video_id}).get('song_id')
+
     def result(self, song_id: int, body: dict) -> dict:
         return self._post(f'/api/v1/lyrics-worker/songs/{song_id}/result/', body)

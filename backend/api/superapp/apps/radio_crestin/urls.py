@@ -6,7 +6,8 @@ from .views import (
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
     BackgroundVideoListView,
     DailyVerseView, SongLyricsView, PodAudioSignatureView,
-    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerResultView, LyricsWorkerUploadView,
+    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerRecordedView, LyricsWorkerResultView,
+    LyricsWorkerUploadView,
 )
 
 # App-specific URL patterns
@@ -35,6 +36,8 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/lyrics-worker/claim/', LyricsWorkerClaimView.as_view(), name='api_v1_lyrics_worker_claim'),
         path('api/v1/lyrics-worker/songs/<int:song_id>/upload/', LyricsWorkerUploadView.as_view(),
              name='api_v1_lyrics_worker_upload'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/recorded/', LyricsWorkerRecordedView.as_view(),
+             name='api_v1_lyrics_worker_recorded'),
         path('api/v1/lyrics-worker/songs/<int:song_id>/result/', LyricsWorkerResultView.as_view(),
              name='api_v1_lyrics_worker_result'),
         path('api/v1/lyrics-worker/files/<str:token>/', LyricsWorkerFileView.as_view(),
