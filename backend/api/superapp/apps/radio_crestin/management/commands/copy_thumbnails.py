@@ -1,8 +1,9 @@
 """Copies every thumbnail still on another site into our bucket.
 
 New thumbnails are copied as stations report them (services/thumbnail_copies.py);
-this copies the ones named before, and brings station logos that are only in an
-older bucket into ours. Safe to run again: it skips what is copied.
+this copies the ones named before, copies again the iTunes covers copied smaller
+than they are now asked for, and brings station logos that are only in an older
+bucket into ours. Safe to run again: it skips what is copied.
 
     python manage.py copy_thumbnails --limit 20   # a sample first
     python manage.py copy_thumbnails --workers 4
@@ -14,7 +15,7 @@ from django.core.management.base import BaseCommand
 from django.db import connection
 
 from ...models import SongThumbnailChecks, Songs, StationPlaylistItems, Stations, StationsNowPlaying
-from ...services.thumbnail_copies import DOWNLOADED, is_remote
+from ...services.thumbnail_copies import DOWNLOADED, ITUNES_COVER_SIDE, is_remote
 from ...tasks.copy_thumbnail import _download, copy_thumbnail
 
 THUMBNAIL_HOLDERS = (Songs, StationsNowPlaying, StationPlaylistItems)
@@ -40,9 +41,16 @@ def urls_to_copy() -> list[str]:
     return sorted(named_remote_urls() - downloaded)
 
 
-def _copy_in_thread(url: str) -> None:
+def small_itunes_copies() -> list[str]:
+    """iTunes cover URLs copied smaller than ITUNES_COVER_SIDE (before it was asked for)."""
+    return sorted(SongThumbnailChecks.objects.filter(
+        url__contains='.mzstatic.com/', width__lt=ITUNES_COVER_SIDE, height__lt=ITUNES_COVER_SIDE,
+    ).values_list('url', flat=True))
+
+
+def _copy_in_thread(url: str, again: bool) -> None:
     try:
-        copy_thumbnail(url)
+        copy_thumbnail(url, again=again)
     finally:
         connection.close()  # the worker thread's own connection
 
@@ -59,12 +67,19 @@ class Command(BaseCommand):
         self._repoint_at_existing_copies(named_remote_urls())
         urls = urls_to_copy()[:limit or None]
         self.stdout.write(f"{len(urls)} remote thumbnail URL(s) to copy, {workers} at once")
+        self._copy(urls, workers)
+        self._report(urls)
+        larger = small_itunes_copies()[:limit or None]
+        self.stdout.write(f"{len(larger)} iTunes cover(s) to copy again at {ITUNES_COVER_SIDE} px")
+        self._copy(larger, workers, again=True)
+
+    def _copy(self, urls: list[str], workers: int, again: bool = False):
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            copying = pool.map(_copy_in_thread, urls) if workers > 1 else map(copy_thumbnail, urls)
+            copying = (pool.map(_copy_in_thread, urls, [again] * len(urls)) if workers > 1
+                       else (copy_thumbnail(url, again=again) for url in urls))
             for count, _ in enumerate(copying, start=1):
                 if count % 500 == 0:
                     self.stdout.write(f"  {count}/{len(urls)}")
-        self._report(urls)
 
     def _move_station_logos_into_our_bucket(self):
         """A station whose thumbnail_url names its upload in an older bucket:
@@ -75,7 +90,7 @@ class Command(BaseCommand):
                 continue
             storage = station.thumbnail.storage
             if not storage.exists(station.thumbnail.name):
-                content = _download(station.thumbnail_url) if station.thumbnail_url else None
+                content = _download(station.thumbnail_url).content if station.thumbnail_url else None
                 if content is None:
                     self.stderr.write(f"{station.slug}: {station.thumbnail.name} is in no bucket we can read")
                     continue
@@ -92,12 +107,13 @@ class Command(BaseCommand):
                 StationsNowPlaying.objects.filter(thumbnail_url=url).update(thumbnail_url=copy_url)
 
     def _report(self, urls: list[str]):
-        copied = placeholders = source_bytes = copy_bytes = 0
+        copied = placeholders = gone = source_bytes = copy_bytes = 0
         for chunk in _chunks(urls):
             checks = SongThumbnailChecks.objects.filter(url__in=chunk)
             for copy_url, is_placeholder, source, size in checks.values_list(
                     'copy_url', 'is_placeholder', 'source_bytes', 'copy_bytes'):
                 placeholders += is_placeholder
+                gone += source == 0 and not is_placeholder
                 if copy_url:
                     copied += 1
                     source_bytes += source or 0
@@ -105,5 +121,6 @@ class Command(BaseCommand):
         megabytes = 1024 * 1024
         self.stdout.write(self.style.SUCCESS(
             f"Copied {copied} ({source_bytes / megabytes:.1f} MB as sent, {copy_bytes / megabytes:.1f} MB stored), "
-            f"{placeholders} station logo(s) removed, {len(urls) - copied - placeholders} not copied "
-            f"(download failed or not a picture). Still to copy (downloads that failed): {len(urls_to_copy())}."))
+            f"{placeholders} station logo(s) removed, {gone} deleted at their source and removed, "
+            f"{len(urls) - copied - placeholders - gone} not copied (download failed or not a picture). "
+            f"Still to copy (downloads that failed): {len(urls_to_copy())}."))

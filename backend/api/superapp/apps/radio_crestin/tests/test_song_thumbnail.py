@@ -51,6 +51,11 @@ class CleanSongThumbnailUrlTests(SimpleTestCase):
             with self.subTest(url=url):
                 self.assertIsNone(clean_song_thumbnail_url(url))
 
+    def test_azuracast_station_default_art_is_rejected(self):
+        """Radio Elroi's art URL of a song without a cover redirects here."""
+        self.assertIsNone(clean_song_thumbnail_url(
+            'https://radio.radioelroi.com/static/uploads/radio_elroi/album_art.1779226154.png'))
+
     def test_covers_survive(self):
         for url in COVERS:
             with self.subTest(url=url):
@@ -105,7 +110,7 @@ class PlaceholderThumbnailTaskTests(TestCase):
 
     def _check(self, url, content):
         with patch.object(copy_task, '_download',
-                          return_value=content) as download:
+                          return_value=copy_task.Download(content=content)) as download:
             copy_task.copy_thumbnail(url)
         return download
 
