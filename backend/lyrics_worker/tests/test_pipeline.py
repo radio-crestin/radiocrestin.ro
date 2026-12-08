@@ -149,6 +149,30 @@ def test_youtube_musics_own_times_are_kept(tmp_path):
     assert versions(result)['youtube']['synced_lyrics'] == '[00:09.50] Har, har, minunat har,\n[00:12.00] Ce m-a mântuit pe mine,'
 
 
+def test_only_the_version_the_apps_show_is_timed(tmp_path):
+    # YouTube Music's and LRCLIB's both match: the apps show YouTube's, so only it is arranged and aligned.
+    questions = FakeQuestions()
+    lrclib = FakeLrclib({'id': 5, 'plainLyrics': LYRICS, 'syncedLyrics': ''})
+    result, _, _ = run(tmp_path, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')),
+                       lrclib=lrclib, questions=questions)
+    found = versions(result)
+    assert found['youtube']['synced_to_recording'] is True and found['lrclib']['matches_audio'] is True
+    assert found['lrclib']['synced_to_recording'] is False and questions.asked.count('arrange') == 1
+
+
+def test_the_description_is_asked_only_when_no_free_source_has_the_words_sung(tmp_path):
+    description = f'Versuri:\n{LYRICS}\n' + 'x' * 200
+    right = FakeQuestions()
+    run(tmp_path, youtube=FakeYouTube(description=description), questions=right,
+        lrclib=FakeLrclib({'id': 5, 'plainLyrics': LYRICS, 'syncedLyrics': ''}))
+    assert 'description' not in right.asked
+    wrong = FakeQuestions()
+    result, _, _ = run(tmp_path, youtube=FakeYouTube(description=description), questions=wrong,
+                       lrclib=FakeLrclib({'id': 5, 'plainLyrics': WRONG, 'syncedLyrics': ''}))
+    assert 'description' in wrong.asked and 'tidy' not in wrong.asked
+    assert versions(result)['youtube']['matches_audio'] is True and versions(result)['youtube']['synced_to_recording'] is True
+
+
 def test_when_every_source_is_wrong_ours_are_made_timed_and_published_to_lrclib(tmp_path):
     lrclib = FakeLrclib({'id': 99, 'plainLyrics': WRONG, 'syncedLyrics': '', 'instrumental': False})
     result, _, _ = run(tmp_path, lrclib=lrclib)

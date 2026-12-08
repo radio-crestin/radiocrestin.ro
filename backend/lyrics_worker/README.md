@@ -12,15 +12,23 @@ The steps for one song, and why, are in [`lyrics_worker/pipeline.py`](lyrics_wor
 | Find the recording on YouTube Music and YouTube | `ytmusicapi`, `yt-dlp` |
 | Check that the upload is the song (or that it is not a song at all), and that it names the song | Claude Haiku 5.5 or Gemini Flash, then `text.names_song` |
 | Download its audio and cover, keep its channel | `yt-dlp` |
-| Lyrics from YouTube Music, the video's description, and LRCLIB | `ytmusicapi`, LRCLIB API, the small model |
+| Lyrics from YouTube Music and LRCLIB (free); the video's description only when neither has the words sung | `ytmusicapi`, LRCLIB API, the small model |
 | Separate the vocals, transcribe them, compare each source with what is sung | BS-RoFormer, Qwen3-ASR ([Models](#models)) |
 | Our own lyrics when every source is missing or wrong | the transcript, tidied by the small model |
-| Time each version that matches, on the recording | YouTube Music's times, or MMS + CTC forced alignment ([Models](#models)) |
+| Time the version the apps show (the next one only if that fails), on the recording | YouTube Music's times, or MMS + CTC forced alignment ([Models](#models)) |
 | Fingerprint the recording, for live lyrics sync | Chromaprint (the pods' `chromaprint_stream.py`) |
 | Publish our lyrics to LRCLIB where it had none that match | LRCLIB publish API |
 
 The backend shows the best lyrics of a song: typed in the admin, then ours, then YouTube's, then LRCLIB's
-(`services/song_lyrics_versions.py`). The streaming pods' audio is matched against the fingerprint to time
+(`services/song_lyrics_versions.py`). Ours are the last resort: on 15 songs with YouTube Music's lyrics, ours
+differed from them by a median 25% of words (the raw transcript by 66%).
+
+What a song costs (measured on 79 songs, December 2026): about 2 minutes of GPU on a Mac (vocals,
+transcription, timing) and 3 to 4 questions to the small model. With Gemini 3.8 Flash at low thinking those cost
+$0.0019 a song, $1.87 per 1000 songs ($3.75 from January 2027, when its price doubles). Picking the upload is
+half of it; writing ours and arranging found lyrics for timing are $0.0016-0.0018 each.
+
+The streaming pods' audio is matched against the fingerprint to time
 synced lyrics on each station (`services/audio_sync.py`).
 
 The queue: every 10 minutes the songs played this week join it, most played first. Admin > Song recordings

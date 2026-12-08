@@ -4,12 +4,16 @@
    the song (or says the metadata is not a song). A song sent back to be transcribed again reuses
    its stored recording.
 2. Download its audio, cover and details (channel, description).
-3. Gather lyrics, always: YouTube's (YouTube Music's, else the video description's) and LRCLIB's.
+3. Gather lyrics, free sources first: YouTube Music's and LRCLIB's. The video description's (a
+   question to the small model) only when neither has lyrics, or, after listening, when neither has
+   the words sung.
 4. Listen: the vocals are separated and transcribed. A source whose words are not what is sung
    has a problem; when none is right (or an editor asked), the transcript, tidied by the small
    model, becomes our lyrics. The backend shows ours, then YouTube's, then LRCLIB's.
-5. Time each version that matches on the recording: YouTube Music's times when it has them (same
-   recording), else forced alignment of the lines in the order they are sung.
+5. Time the version the apps show (SHOWN_ORDER: the first that matches) on the recording: YouTube
+   Music's times when it has them (same recording), else forced alignment of the lines in the order
+   they are sung; the next one only if that fails. Measured on 51 songs, a found version's words are
+   the people's (ours differ from YouTube Music's by a median 25% of words), so ours stay the last resort.
 6. Fingerprint the recording (the stations' audio is matched against it), store the files, and
    publish our lyrics to LRCLIB when it had none that match.
 
@@ -40,6 +44,8 @@ logger = logging.getLogger(__name__)
 MIN_DESCRIPTION_CHARS = 150
 # A pause between lines this long is shown as an empty line.
 PAUSE_SECONDS = 3.0
+# The order the backend shows a song's versions in (services/song_lyrics_versions.py PRIORITY).
+SHOWN_ORDER = ('ai', 'youtube', 'lrclib')
 
 
 @dataclass
@@ -150,6 +156,11 @@ class Pipeline:
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
         self._check(versions, sung)
+        if sung and versions and all(v.source == 'lrclib' and not v.matches_audio for v in versions):
+            # LRCLIB had lyrics, but not the ones sung: the description may (one question).
+            if described := self._described(task, recording, timings):
+                self._check([described], sung)
+                versions.insert(0, described)
         # Ours only where every source is missing or clearly not the song (or an editor asked).
         if sung and language and (task['reprocess'] or all(v.matches_audio is False for v in versions)):
             with self._stage('llm', timings):
@@ -158,9 +169,10 @@ class Pipeline:
                 versions.append(Version('ai', text.plain(text.sung_lines(ours)), matches_audio=True,
                                         audio_similarity=text.similarity(ours, sung)))
         if language:
-            for version in versions:
-                if version.matches_audio:
-                    self._time(version, title, artist, sung, wav, language, timings)
+            for version in sorted((v for v in versions if v.matches_audio), key=lambda v: SHOWN_ORDER.index(v.source)):
+                self._time(version, title, artist, sung, wav, language, timings)
+                if version.synced_to_recording:
+                    break
 
         with self._stage('cpu', timings):
             result['fingerprint'] = self.models.fingerprint(recording.audio)
@@ -215,23 +227,29 @@ class Pipeline:
         return Version('lrclib', lyrics, synced_lyrics=synced, external_id=str(record.get('id') or ''))
 
     def _gathered(self, task: dict, recording: Recording, timings: dict) -> list[Version]:
-        """YouTube's and LRCLIB's lyrics of the recording."""
+        """The free sources' lyrics of the recording (YouTube Music's, LRCLIB's); the description's
+        when neither has any."""
         versions = []
         with self._stage('search', timings):
             music = self._quietly(self.youtube.music_lyrics, recording.video_id)
         if music:
             versions.append(Version('youtube', music.lyrics, timed=music.timed, external_id=recording.video_id))
-        elif len(recording.description) >= MIN_DESCRIPTION_CHARS:
-            with self._stage('llm', timings):
-                described = self._quietly(self.questions.lyrics_from_description,
-                                          task['title'], task['artist'], recording.description)
-            if described:
-                versions.append(Version('youtube', described, external_id=recording.video_id))
         with self._stage('search', timings):
             record = self._quietly(self.lrclib.get, task['title'], task['artist'], recording.duration_seconds)
         if lrclib := self._lrclib_version(record):
             versions.append(lrclib)
+        if not versions and (described := self._described(task, recording, timings)):
+            versions.append(described)
         return versions
+
+    def _described(self, task: dict, recording: Recording, timings: dict) -> Optional[Version]:
+        """The lyrics the video's description holds, copied out by the small model."""
+        if len(recording.description) < MIN_DESCRIPTION_CHARS:
+            return None
+        with self._stage('llm', timings):
+            described = self._quietly(self.questions.lyrics_from_description,
+                                      task['title'], task['artist'], recording.description)
+        return Version('youtube', described, external_id=recording.video_id) if described else None
 
     @staticmethod
     def _quietly(call, *args):
