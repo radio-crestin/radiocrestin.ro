@@ -186,6 +186,12 @@ def test_a_song_with_no_lyrics_found_is_heard_in_the_first_language_we_write(tmp
     assert english_first.languages == ['en']
 
 
+def test_lyrics_the_transcript_cannot_judge_stay_and_are_not_replaced_by_ours(tmp_path):
+    lrclib = FakeLrclib({'id': 5, 'plainLyrics': LYRICS, 'syncedLyrics': ''})
+    result, _, _ = run(tmp_path, lrclib=lrclib, lyrics_match_threshold=0.99, lyrics_mismatch_threshold=0.01)
+    assert versions(result)['lrclib']['matches_audio'] is None and 'ai' not in versions(result)
+
+
 def test_a_transcript_that_heard_nothing_checks_nothing_and_writes_nothing(tmp_path):
     lrclib = FakeLrclib({'id': 5, 'plainLyrics': WRONG, 'syncedLyrics': ''})
     questions = FakeQuestions()

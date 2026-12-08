@@ -145,7 +145,8 @@ class Pipeline:
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
         self._check(versions, sung)
-        if sung and language and (task['reprocess'] or not any(v.matches_audio for v in versions)):
+        # Ours only where every source is missing or clearly not the song (or an editor asked).
+        if sung and language and (task['reprocess'] or all(v.matches_audio is False for v in versions)):
             with self._stage('llm', timings):
                 ours = self.questions.tidy_transcript(title, artist, sung, LANGUAGE_NAMES[language])
             if ours:
@@ -239,12 +240,16 @@ class Pipeline:
             return None
 
     def _check(self, versions: list[Version], sung: str) -> None:
-        """Whether each version's words are what is sung; unknown without a transcript."""
+        """Whether each version's words are what is sung: yes, no, or unknown (None) when the
+        transcript cannot tell, or there is none."""
         if not sung:
             return
         for version in versions:
             version.audio_similarity = text.similarity(version.lyrics, sung)
-            version.matches_audio = version.audio_similarity >= self.settings.lyrics_match_threshold
+            if version.audio_similarity >= self.settings.lyrics_match_threshold:
+                version.matches_audio = True
+            elif version.audio_similarity < self.settings.lyrics_mismatch_threshold:
+                version.matches_audio = False
 
     def _time(self, version: Version, title: str, artist: str, sung: str, wav: Path, language: str,
               timings: dict) -> None:

@@ -63,7 +63,7 @@ Environment variables; `.env.example` has the usual ones.
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
 | `LLM_PROVIDER`, `LLM_MODEL` | anthropic, claude-haiku-5-5 | Or `gemini`, gemini-flash-latest; with `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
-| `LYRICS_MATCH_THRESHOLD` | 0.25 | How alike (word pairs) lyrics and the transcript must be to match |
+| `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.15, 0.07 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed |
 | `MIN_ALIGNMENT_SCORE` | -4.0 | Line times aligned worse than this are not kept |
 | `ASR_MODEL`, `ALIGN_MODEL`, `SEPARATOR_MODEL`, `SEPARATE_VOCALS` | see `config.py` | The models |
 | `LRCLIB_APP_ID`, `LRCLIB_API_KEY`, `LRCLIB_PUBLISH` | none, none, 1 | LRCLIB as our registered application; 0 publishes nothing |

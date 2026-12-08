@@ -20,22 +20,26 @@ def normalize(text: str) -> str:
     return ' '.join(re.findall(r'[a-z0-9]+', text))
 
 
-def _bigrams(text: str) -> set[tuple[str, str]]:
-    words = normalize(text).split()
-    return set(zip(words, words[1:]))
+# Letters a piece of sound is compared by: a sung song's transcript gets words wrong ("bostorul" for
+# "păstorul") but keeps most of their letters.
+GRAM = 5
+
+
+def _grams(text: str) -> set[str]:
+    letters = normalize(text)
+    return {letters[i:i + GRAM] for i in range(len(letters) - GRAM + 1)}
 
 
 def similarity(lyrics: str, sung: str) -> float:
-    """How much `lyrics` are what is `sung` (a transcript): the F1 of their distinct word pairs.
-    Pairs, not words: Christian songs share most of their words, rarely their phrases."""
-    ours, theirs = _bigrams(lyrics), _bigrams(sung)
+    """How much `lyrics` are what is `sung` (a transcript), 0-1: the overlap (Dice) of their
+    distinct 5-letter pieces, spaces included. Measured on "Păstorul meu" with the roughest transcript
+    (Qwen3-ASR-0.6B on the whole mix): its lyrics 0.185; 14 other Romanian Christian songs a median
+    of 0.044 and at most 0.116 (another "Domnul e Păstorul meu"). Word pairs, used before, gave the
+    true lyrics 0.085."""
+    ours, theirs = _grams(lyrics), _grams(sung)
     if not ours or not theirs:
         return 0.0
-    common = len(ours & theirs)
-    if not common:
-        return 0.0
-    precision, recall = common / len(ours), common / len(theirs)
-    return round(2 * precision * recall / (precision + recall), 3)
+    return round(2 * len(ours & theirs) / (len(ours) + len(theirs)), 3)
 
 
 def sung_lines(lyrics: str) -> list[str]:

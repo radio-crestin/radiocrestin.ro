@@ -46,8 +46,10 @@ class Settings:
     llm_model: str = ''
     # The AI check must be at least this sure that a YouTube video is the song.
     min_match_confidence: float = 0.7
-    # Lyrics whose word pairs agree this much with what is sung match the recording.
-    lyrics_match_threshold: float = 0.25
+    # Lyrics this alike to what is sung (text.similarity) match the recording, and are timed on it;
+    # under the second, they are not the song and are not shown; between, the transcript cannot tell.
+    lyrics_match_threshold: float = 0.15
+    lyrics_mismatch_threshold: float = 0.07
     # Lines aligned on the recording with a mean log-probability per letter under this are not
     # trusted for timing.
     min_alignment_score: float = -4.0
@@ -108,7 +110,8 @@ class Settings:
             llm_provider=provider,
             llm_model=os.environ.get('LLM_MODEL', ''),
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
-            lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.25),
+            lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.15),
+            lyrics_mismatch_threshold=_float('LYRICS_MISMATCH_THRESHOLD', 0.07),
             min_alignment_score=_float('MIN_ALIGNMENT_SCORE', -4.0),
             lrclib_publish=_bool('LRCLIB_PUBLISH', True),
             lrclib_app_id=os.environ.get('LRCLIB_APP_ID', ''),
