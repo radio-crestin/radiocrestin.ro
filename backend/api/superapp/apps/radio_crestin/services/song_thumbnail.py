@@ -8,8 +8,9 @@ the song, Aripi Spre Cer's logo was shown for Radio Armonia's songs on
 
 A logo sent under one fixed URL is rejected by its URL. One sent under a
 URL per song ("VA INST" covers) is recognised by its file: each URL is
-downloaded once (tasks/check_song_thumbnail.py) and compared with the files
-in assets/placeholder_thumbnails/.
+downloaded once (tasks/copy_thumbnail.py) and compared with the files
+in assets/placeholder_thumbnails/. Any other picture is copied into our
+bucket (services/thumbnail_copies.py), and songs store our copy's URL.
 """
 
 import functools
@@ -18,9 +19,9 @@ from typing import Optional
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.db import transaction
 
 from ..models import SongThumbnailChecks
+from ..utils.cdn_proxy import bucket_path
 
 PLACEHOLDER_IMAGES_DIR = settings.BASE_DIR / 'assets' / 'placeholder_thumbnails'
 _IMAGE_SUFFIXES = frozenset({'.gif', '.jpeg', '.jpg', '.png', '.webp'})
@@ -66,20 +67,14 @@ def is_placeholder_image(content: bytes) -> bool:
 
 
 def screen_song_thumbnail_url(url: Optional[str]) -> Optional[str]:
-    """`url` cleaned, or None when its URL or a past check of its file
-    shows it is a station logo."""
+    """`url` cleaned, and our copy of it once there is one; None when its URL
+    or a past check of its file shows it is a station logo."""
     url = clean_song_thumbnail_url(url)
-    if url and SongThumbnailChecks.objects.filter(
-            url=url, is_placeholder=True).exists():
+    if not url or bucket_path(url):
+        return url
+    check = SongThumbnailChecks.objects.filter(url=url).values('is_placeholder', 'copy_url').first()
+    if check is None:
+        return url
+    if check['is_placeholder']:
         return None
-    return url
-
-
-def check_song_thumbnail_later(url: Optional[str]) -> None:
-    """Checks the file of a thumbnail URL not checked yet, once the current
-    transaction commits, so the report that stored it is not delayed."""
-    # Imported here: the task imports is_placeholder_image from this module.
-    from ..tasks.check_song_thumbnail import check_song_thumbnail
-
-    if url and not SongThumbnailChecks.objects.filter(url=url).exists():
-        transaction.on_commit(lambda: check_song_thumbnail.delay(url))
+    return check['copy_url'] or url

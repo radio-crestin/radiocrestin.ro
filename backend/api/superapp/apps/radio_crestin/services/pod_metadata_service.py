@@ -9,9 +9,8 @@ from superapp.apps.radio_crestin.services.history_timeline import (
     place_report,
 )
 from superapp.apps.radio_crestin.services.song_text import clean_song_text
-from superapp.apps.radio_crestin.services.song_thumbnail import (
-    check_song_thumbnail_later, screen_song_thumbnail_url,
-)
+from superapp.apps.radio_crestin.services.song_thumbnail import screen_song_thumbnail_url
+from superapp.apps.radio_crestin.services.thumbnail_copies import copy_thumbnail_later
 from superapp.apps.radio_crestin.models import (
     Stations, StationsNowPlaying, StationsNowPlayingHistory,
     Songs, Artists,
@@ -84,7 +83,7 @@ class PodMetadataService:
             if song_thumbnail_url:
                 song_defaults['thumbnail_url'] = song_thumbnail_url
             song = _upsert_song(song_title, artist, song_defaults)
-            check_song_thumbnail_later(song.thumbnail_url)
+            copy_thumbnail_later(song.thumbnail_url)
 
         now = timezone.now()
         id3_ts = _parse_iso_timestamp(input.id3_timestamp)
