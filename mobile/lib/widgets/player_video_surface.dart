@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_airplay/flutter_airplay.dart';
@@ -114,22 +116,49 @@ class AudioOnlyChip extends StatelessWidget {
   }
 }
 
-/// The media_kit video output for the current source, with a buffering overlay
-/// and an optional LIVE pill for live TV.
+/// The controls over the picture, told whether they show in full screen
+/// and how to enter or leave it.
+typedef VideoOverlayBuilder = Widget Function(
+  BuildContext context,
+  bool isFullscreen,
+  VoidCallback toggleFullscreen,
+);
+
+/// Opens a [PlayerVideoSurface]'s full-screen view from a button outside
+/// it.
 ///
-/// The [VideoController] is created and owned by the engine's
-/// [VideoPlaybackService]; this widget only reads it and mounts the `Video`
-/// widget. [ensureInitialized] is idempotent, so calling it here is safe even
-/// if the engine created the controller already.
-class PlayerVideoSurface extends StatelessWidget {
+/// Two surfaces may briefly coexist (a page rebuilding around the video);
+/// the one built last attaches itself here.
+class VideoFullscreenHandle {
+  Future<void> Function()? _enter;
+
+  /// Opens the full-screen view of the attached surface, if any.
+  Future<void> enter() async => _enter?.call();
+
+  void _attach(Future<void> Function() enter) => _enter = enter;
+
+  /// Lets go of [enter] unless a newer surface has attached since.
+  void _detach(Future<void> Function() enter) {
+    if (_enter == enter) _enter = null;
+  }
+}
+
+/// The video of the current source, with a buffering overlay and an
+/// optional LIVE pill for live TV.
+///
+/// On the iPhone the picture is iOS's own (`NativeVideoView`, an
+/// AVPlayerLayer); elsewhere media_kit's `Video` draws the engine's
+/// [VideoController]. Either way the picture stays the same widget across
+/// videos: the next one shows in place.
+class PlayerVideoSurface extends StatefulWidget {
   const PlayerVideoSurface({
     super.key,
     required this.videoService,
-    this.videoKey,
+    this.fullscreen,
     this.showLivePill = false,
     this.fit = BoxFit.contain,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
-    this.controls,
+    this.overlay,
     this.airPlayArtworkUrl,
   });
 
@@ -138,77 +167,214 @@ class PlayerVideoSurface extends StatelessWidget {
   /// Shown dimmed behind "Se redă pe …" while the video plays on AirPlay.
   final String? airPlayArtworkUrl;
 
-  /// Reaches the `Video`'s state, to open its fullscreen view from outside.
-  final GlobalKey<VideoState>? videoKey;
+  /// Opens this surface's full-screen view from outside.
+  final VideoFullscreenHandle? fullscreen;
   final bool showLivePill;
   final BoxFit fit;
   final BorderRadius borderRadius;
 
-  /// Optional custom controls builder (e.g. [VideoOverlayControls]). When
-  /// provided, the surface hands buffering and the LIVE pill to the overlay and
-  /// wires the media_kit fullscreen chrome; the built-in spinner/pill are only
-  /// used for the bare (`controls == null`) surface.
-  final VideoControlsBuilder? controls;
+  /// The controls over the picture (e.g. [VideoOverlayControls]), inline
+  /// and in full screen. With them, buffering and the LIVE pill are
+  /// theirs; the bare surface (none) shows its own.
+  final VideoOverlayBuilder? overlay;
+
+  @override
+  State<PlayerVideoSurface> createState() => _PlayerVideoSurfaceState();
+}
+
+class _PlayerVideoSurfaceState extends State<PlayerVideoSurface> {
+  final _videoKey = GlobalKey<VideoState>();
+
+  /// This surface as built last: the iPhone's full-screen page follows it
+  /// (the next item's title and controls). Not disposed: the page may
+  /// still listen while it closes after this surface.
+  late final _current = ValueNotifier<PlayerVideoSurface>(widget);
+
+  /// The iPhone's full-screen page, while it shows.
+  Route<void>? _fullscreenRoute;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.fullscreen?._attach(_enterFullscreen);
+  }
+
+  @override
+  void didUpdateWidget(PlayerVideoSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _current.value = widget;
+    if (oldWidget.fullscreen != widget.fullscreen) {
+      oldWidget.fullscreen?._detach(_enterFullscreen);
+      widget.fullscreen?._attach(_enterFullscreen);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.fullscreen?._detach(_enterFullscreen);
+    // The video left the page (a radio plays now): its full screen too.
+    final route = _fullscreenRoute;
+    if (route != null && route.isActive) {
+      route.navigator?.removeRoute(route);
+      unawaited(exitVideoFullscreenChrome());
+    }
+    super.dispose();
+  }
+
+  Future<void> _enterFullscreen() async {
+    if (!widget.videoService.usesNativeView) {
+      return _videoKey.currentState?.enterFullscreen();
+    }
+    if (_fullscreenRoute != null) return;
+    await enterVideoFullscreenChrome();
+    if (!mounted) return;
+    final route = _fullscreenRoute = PageRouteBuilder<void>(
+      pageBuilder: (context, _, __) => ValueListenableBuilder(
+        valueListenable: _current,
+        builder: (context, surface, _) =>
+            _NativeFullscreenPage(surface: surface),
+      ),
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    );
+    await Navigator.of(context, rootNavigator: true).push(route);
+    _fullscreenRoute = null;
+    await exitVideoFullscreenChrome();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final hasOverlay = controls != null;
+    final overlay = widget.overlay;
     return ClipRRect(
-      borderRadius: borderRadius,
+      borderRadius: widget.borderRadius,
       child: ColoredBox(
         color: Colors.black,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            FutureBuilder<VideoController>(
-              future: videoService.ensureInitialized(),
-              builder: (context, snapshot) {
-                final controller = snapshot.data ?? videoService.controller;
-                if (controller == null) {
-                  return const _SurfaceSpinner();
-                }
-                final overlay = controls ?? NoVideoControls;
-                return Video(
-                  key: videoKey,
-                  controller: controller,
-                  // Under the controls, which keep working on AirPlay.
-                  controls: (state) => Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _AirPlayPlaceholder(
-                        videoService: videoService,
-                        artworkUrl: airPlayArtworkUrl,
+            if (widget.videoService.usesNativeView)
+              _NativePicture(
+                surface: widget,
+                controls: overlay == null
+                    ? null
+                    : Builder(
+                        builder: (context) =>
+                            overlay(context, false, _enterFullscreen),
                       ),
-                      overlay(state),
-                    ],
-                  ),
-                  fit: fit,
-                  fill: Colors.black,
-                  onEnterFullscreen: enterVideoFullscreenChrome,
-                  onExitFullscreen: exitVideoFullscreenChrome,
-                );
-              },
-            ),
-            // Bare surface only: buffering spinner + LIVE pill. With an overlay
-            // present these are owned by the overlay (avoids double-rendering).
-            if (!hasOverlay)
+              )
+            else
+              _MediaKitPicture(surface: widget, videoKey: _videoKey),
+            // Bare surface only: buffering spinner + LIVE pill. With an
+            // overlay these are its own (avoids double-rendering).
+            if (overlay == null)
               StreamBuilder<bool>(
-                stream: videoService.bufferingStream,
-                initialData: videoService.isBuffering,
-                builder: (context, snapshot) {
-                  if (snapshot.data != true) return const SizedBox.shrink();
-                  return const _SurfaceSpinner();
-                },
+                stream: widget.videoService.bufferingStream,
+                initialData: widget.videoService.isBuffering,
+                builder: (context, snapshot) => snapshot.data == true
+                    ? const _SurfaceSpinner()
+                    : const SizedBox.shrink(),
               ),
-            if (!hasOverlay && showLivePill)
-              const Positioned(
-                top: 8,
-                left: 8,
-                child: LivePill(),
-              ),
+            if (overlay == null && widget.showLivePill)
+              const Positioned(top: 8, left: 8, child: LivePill()),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The iPhone's picture: iOS draws it, under the AirPlay notice and the
+/// [controls].
+class _NativePicture extends StatelessWidget {
+  const _NativePicture({required this.surface, this.controls});
+
+  final PlayerVideoSurface surface;
+  final Widget? controls;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const NativeVideoView(),
+        _AirPlayPlaceholder(
+          videoService: surface.videoService,
+          artworkUrl: surface.airPlayArtworkUrl,
+        ),
+        if (controls != null) controls!,
+      ],
+    );
+  }
+}
+
+/// The iPhone's full-screen view: the same picture, sideways, with the
+/// controls in their full-screen form. Its chrome is set by whoever pushes
+/// it ([enterVideoFullscreenChrome]).
+class _NativeFullscreenPage extends StatelessWidget {
+  const _NativeFullscreenPage({required this.surface});
+
+  final PlayerVideoSurface surface;
+
+  @override
+  Widget build(BuildContext context) {
+    final overlay = surface.overlay;
+    return Material(
+      color: Colors.black,
+      child: _NativePicture(
+        surface: surface,
+        controls: overlay == null
+            ? null
+            : Builder(
+                builder: (context) =>
+                    overlay(context, true, () => Navigator.of(context).pop()),
+              ),
+      ),
+    );
+  }
+}
+
+/// media_kit's picture of the engine's [VideoController], with the
+/// controls media_kit also runs inside its own full-screen route.
+class _MediaKitPicture extends StatelessWidget {
+  const _MediaKitPicture({required this.surface, required this.videoKey});
+
+  final PlayerVideoSurface surface;
+  final GlobalKey<VideoState> videoKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = surface.videoService;
+    final overlay = surface.overlay;
+    return FutureBuilder<VideoController?>(
+      future: service.ensureInitialized(),
+      builder: (context, snapshot) {
+        final controller = snapshot.data ?? service.controller;
+        if (controller == null) return const _SurfaceSpinner();
+        return Video(
+          key: videoKey,
+          controller: controller,
+          // Under the controls, which keep working on AirPlay.
+          controls: (state) => Stack(
+            fit: StackFit.expand,
+            children: [
+              _AirPlayPlaceholder(
+                videoService: service,
+                artworkUrl: surface.airPlayArtworkUrl,
+              ),
+              if (overlay != null)
+                Builder(
+                  builder: (context) => isFullscreen(context)
+                      ? overlay(context, true, () => exitFullscreen(context))
+                      : overlay(context, false, state.enterFullscreen),
+                ),
+            ],
+          ),
+          fit: surface.fit,
+          fill: Colors.black,
+          onEnterFullscreen: enterVideoFullscreenChrome,
+          onExitFullscreen: exitVideoFullscreenChrome,
+        );
+      },
     );
   }
 }

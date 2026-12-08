@@ -23,6 +23,7 @@ import 'ambient/tv_activity.dart';
 import 'ambient/tv_ambient_settings.dart';
 import 'ambient/tv_background_gallery.dart';
 import 'ambient/tv_daily_verse.dart';
+import 'ambient/tv_fireplace.dart';
 import 'desktop_shell.dart';
 import 'tv_lifecycle.dart';
 import 'tv_media_keys.dart';
@@ -152,6 +153,7 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
         gallery.rotate(TvAmbientSettings.instance.pictureInterval));
     TvDailyVerse.instance.keepCurrent();
     TvNightModes.instance.onFallAsleep = _audioHandler.pause;
+    TvFireplace.instance.start();
   }
 
   /// A station opened from the TV's home screen: the main screen goes to

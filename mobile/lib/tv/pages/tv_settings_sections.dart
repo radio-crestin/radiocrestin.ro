@@ -6,6 +6,8 @@ import '../../services/home_display.dart';
 import '../../services/station_data_service.dart';
 import '../../services/station_filter.dart';
 import '../ambient/tv_ambient_settings.dart';
+import '../ambient/tv_fireplace.dart';
+import '../ambient/tv_fireplace_views.dart' show tvPercent;
 import '../widgets/tv_sheet.dart';
 import 'tv_settings_rows.dart';
 import 'tv_category_picker.dart';
@@ -13,12 +15,66 @@ import 'tv_settings_sheets.dart';
 import 'tv_station_picker.dart';
 
 /// Any change to the settings a section shows.
-final _settingsChanges =
-    Listenable.merge([TvAmbientSettings.instance, TvNightModes.instance]);
+final _settingsChanges = Listenable.merge([
+  TvAmbientSettings.instance,
+  TvNightModes.instance,
+  TvFireplaceSettings.instance,
+  TvFireplace.instance,
+]);
 
 /// A group of Settings in a modal of its own, opened from its row on the
 /// page, as Apple TV's Settings sections (`SettingsView.sectionSheet`).
-enum TvSettingsSection { stations, categories, night, screensaver, verse, legal }
+enum TvSettingsSection {
+  stations,
+  categories,
+  night,
+  screensaver,
+  verse,
+  fireplace,
+  legal,
+}
+
+/// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
+String tvFireplaceLabel(TvFireplaceSettings fireplace) {
+  if (tvFireplaceState(fireplace) case final state?) return state;
+  final level = fireplace.soundLevel;
+  return level == TvFireplaceSoundLevel.off
+      ? 'Pornit'
+      : 'Pornit · ${level.label}';
+}
+
+/// The fireplace's value when it is not simply burning: its button
+/// hidden, the fire out, its files on their way, or their download failed.
+String? tvFireplaceState(TvFireplaceSettings fireplace) {
+  if (!fireplace.isAvailable) return 'Ascuns';
+  if (!fireplace.isOn) return 'Oprit';
+  final fire = TvFireplace.instance;
+  return switch (fire.files) {
+    TvFireplaceFiles.downloading =>
+      'Se descarcă · ${tvPercent(fire.downloadProgress)}',
+    TvFireplaceFiles.failed => 'Nu s-a descărcat',
+    _ => null,
+  };
+}
+
+String _fireplaceFooter(TvFireplaceSettings fireplace) {
+  if (!fireplace.isAvailable) {
+    return 'Ascuns, butonul cu flacără nu mai apare în colțul de sus și '
+        'focul rămâne stins.';
+  }
+  final files =
+      fireplace.isOn ? TvFireplace.instance.files : TvFireplaceFiles.idle;
+  return switch (files) {
+    TvFireplaceFiles.downloading => 'Focul se descarcă o singură dată pe '
+        'televizor, apoi pornește de aici, fără internet.',
+    TvFireplaceFiles.failed => 'Focul nu s-a putut descărca. Încercăm din '
+        'nou peste câteva minute; butonul cu flacără din colțul de sus '
+        'încearcă imediat.',
+    _ => 'Butonul cu flacără din colțul de sus aprinde și stinge un foc de '
+        'șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub '
+        'radio, doar cât cântă radioul.',
+  };
+}
 
 /// "21:00 – 06:00", or "Oprit".
 String tvNightHoursLabel(TvNightModes night) => night.hasNightHours
@@ -71,9 +127,63 @@ class _SectionGroup extends StatelessWidget {
         TvSettingsSection.night => const _NightGroup(),
         TvSettingsSection.screensaver => const _ScreensaverGroup(),
         TvSettingsSection.verse => const _VerseGroup(),
+        TvSettingsSection.fireplace => const _FireplaceGroup(),
         TvSettingsSection.legal => const _LegalGroup(),
       };
 }
+
+/// "Șemineu", as Apple TV's: the fire on or off, and how loud it crackles.
+class _FireplaceGroup extends StatelessWidget {
+  const _FireplaceGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _settingsChanges,
+      builder: (context, _) {
+        final fireplace = TvFireplaceSettings.instance;
+        return TvSettingsGroup('Șemineu',
+            footer: _fireplaceFooter(fireplace),
+            rows: [
+              TvSettingsRow(
+                  'Buton șemineu',
+                  Icons.local_fire_department_outlined,
+                  fireplace.isAvailable ? 'Afișat' : 'Ascuns',
+                  autofocus: true, onPressed: () => _chooseFireplace(context)),
+              if (fireplace.isAvailable)
+                TvSettingsRow('Sunet șemineu', Icons.volume_down_rounded,
+                    fireplace.soundLevel.label,
+                    onPressed: () => _chooseFireplaceSound(context)),
+            ]);
+      },
+    );
+  }
+}
+
+void _chooseFireplace(BuildContext context) => showTvChoiceSheet<bool>(
+      context,
+      title: 'Buton șemineu',
+      explanation: 'Butonul cu flacără din colțul de sus al listei și al '
+          'paginii postului aprinde un foc de șemineu în spatele lor, în '
+          'locul imaginilor de fundal, și îl stinge.',
+      selected: TvFireplaceSettings.instance.isAvailable,
+      choices: const [TvChoice(true, 'Afișat'), TvChoice(false, 'Ascuns')],
+      onChoose: TvFireplaceSettings.instance.setAvailable,
+    );
+
+void _chooseFireplaceSound(BuildContext context) =>
+    showTvChoiceSheet<TvFireplaceSoundLevel>(
+      context,
+      title: 'Sunet șemineu',
+      explanation: 'Cât de tare trosnește focul sub radio. Se aude doar cât '
+          'cântă radioul.',
+      selected: TvFireplaceSettings.instance.soundLevel,
+      choices: [
+        for (final level in TvFireplaceSoundLevel.values)
+          TvChoice(level, level.label, level.explanation),
+      ],
+      onChoose: TvFireplaceSettings.instance.setSoundLevel,
+    );
 
 /// "Categorii", as Apple TV's: which categories the home screen shows,
 /// and with "Ascunde unele" the list to pick them from.
@@ -299,6 +409,9 @@ class _ScreensaverGroup extends StatelessWidget {
                     ambient.pictureInterval,
                     ambient.setPictureInterval,
                   )),
+          TvSettingsRow('Versuri pe ecranul de redare', Icons.lyrics_outlined,
+              ambient.showsRestingLyrics ? 'Pornit' : 'Oprit',
+              onPressed: () => _chooseRestingLyrics(context)),
         ]);
       },
     );
@@ -381,6 +494,17 @@ void _chooseNightHours(BuildContext context) => showTvChoiceSheet<bool>(
       selected: TvNightModes.instance.hasNightHours,
       choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
       onChoose: TvNightModes.instance.setHasNightHours,
+    );
+
+void _chooseRestingLyrics(BuildContext context) => showTvChoiceSheet<bool>(
+      context,
+      title: 'Versuri pe ecranul de redare',
+      explanation: 'Când melodia are versuri, ecranul de redare le arată pe '
+          'măsură ce se cântă. Oprit, ecranul arată doar că melodia are '
+          'versuri; le poți deschide de pe pagina postului.',
+      selected: TvAmbientSettings.instance.showsRestingLyrics,
+      choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
+      onChoose: TvAmbientSettings.instance.setShowsRestingLyrics,
     );
 
 void _chooseHour(BuildContext context, {required bool start}) {

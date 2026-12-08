@@ -9,6 +9,7 @@ import '../appAudioHandler.dart';
 import '../services/playlist_controller.dart';
 import '../types/playlist_item.dart';
 import '../utils.dart';
+import 'seek_slider.dart';
 
 // The playlist's parts of the full player, which lays a playlist station
 // out as a radio: the same media box, title lines, seek bar slot, transport
@@ -146,8 +147,6 @@ class _PlaylistSeekBarState extends State<PlaylistSeekBar> {
   }
 
   /// Hidden, the bar leaves the tree; the player's slot keeps its room.
-  /// Kept hidden in place, its slider's value indicator (an overlay) broke
-  /// the semantics tree when the clip changed (a failed assertion).
   @override
   Widget build(BuildContext context) =>
       _visible ? _SeekBar(controller: _controller) : const SizedBox.shrink();
@@ -232,13 +231,14 @@ class _SeekBarState extends State<_SeekBar> {
                 overlayShape:
                     const RoundSliderOverlayShape(overlayRadius: 14),
               ),
-              child: Slider(
+              // Never disabled, also before the clip's length is known:
+              // see [SeekSlider].
+              child: SeekSlider(
                 value: (_dragValue ?? positionMs).clamp(0.0, maxValue),
                 max: maxValue,
-                onChanged: hasDuration
-                    ? (v) => setState(() => _dragValue = v)
-                    : null,
-                onChangeEnd: hasDuration ? _seekTo : null,
+                canSeek: hasDuration,
+                onChanged: (v) => setState(() => _dragValue = v),
+                onChangeEnd: _seekTo,
               ),
             ),
           ),

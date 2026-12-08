@@ -38,6 +38,11 @@ app back on its home screen, silent, on a healthy network.
   already playing.
 - **`harness/live_hls.dart`** is a live stream like the origin's: an 11-minute window of 6 s segments
   with program dates. A test can `freeze()` it, as when the origin's encoder dies.
+- **`harness/live_video_hls.dart`** is a video HLS as a TV channel's CDN serves it: a master of two
+  variants (the high one listed first), each a live window of 1.92 s MPEG-TS segments with a test
+  picture and a quiet tone; a video item's is the same, finite. Every segment is one clip
+  (`harness/video_media.g.dart`, made by `tool/generate_video_media.sh`), its timestamps moved to its
+  place in the stream.
 - **`harness/radio_app.dart`** launches the app through `runRadioCrestin` with `AppLaunchOptions` (API
   and probes on the fake server, no PostHog, push or store prompts). It also drives the app through its
   screens (`tapStation`, `tapMiniPlayerButton`, `openFullPlayer`) and checks what a listener hears and
@@ -45,7 +50,8 @@ app back on its home screen, silent, on a healthy network.
   - `expectPlaying`: the station plays. Its position moves for 5 s, its stream was fetched, and the mini
     player shows it with a pause button.
   - `expectSilent`: nothing plays, and the mini player offers to play.
-- **`harness/station_catalog.dart`** lists the stations: three with HLS and an MP3 fallback, as most real
+- **`harness/station_catalog.dart`** lists the stations: two TV channels streaming live video, a
+  playlist station of two videos, three with HLS and an MP3 fallback, as most real
   stations have, one with only MP3, a playlist station whose only item is a real, public YouTube
   playlist (its test needs the internet, as the YouTube player can't be faked), and a playlist station
   whose item is a 5-minute audio clip, a finite HLS stream it can seek in; its playlist is fetched again
@@ -57,6 +63,19 @@ app back on its home screen, silent, on a healthy network.
   two batches of three, the walk's `seed` sent back with the second.
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
+
+## Video
+
+The `Video` group times what a listener waits for after a tap: the video's first frame and its
+picture and sound moving (`expectVideoStarts`, from the player's own events), and checks the app
+stays responsive meanwhile (`UiStallMeter`). It prints each start (`VIDEO START … opened … first
+frame … moving …`). To time real streams too, list them; the video playlist then has them after its
+two videos, and the last test plays each:
+
+```bash
+flutter test integration_test/app_test.dart -d <device id> --plain-name "Video" \
+  --dart-define=E2E_EXTRA_VIDEO_URLS=https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+```
 
 ## Launch tests
 

@@ -219,7 +219,9 @@ struct NowPlayingView: View {
                 showRequest: restNow,
                 onWake: focusAfterRest
             ) {
-                AmbientView(station: station, player: player, gallery: gallery)
+                AmbientView(station: station, player: player, gallery: gallery,
+                            lyrics: AmbientLyricsSource(heardClock: heardClock,
+                                                        showsWords: ambient.showsRestingLyrics))
                     .nightDimmed(by: nightModes)
             }
         }

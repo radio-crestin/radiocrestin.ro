@@ -83,9 +83,11 @@ struct NowPlayingSnapshot: Equatable {
             artist = nil
             album = station.title
         } else if song.isEmpty {
+            // As in the app: the station's name as the song, and the
+            // station's line under it.
             title = station.title
             artist = nil
-            album = nil
+            album = station.title
         } else {
             title = song
             artist = station.songArtist.isEmpty ? nil : station.songArtist
