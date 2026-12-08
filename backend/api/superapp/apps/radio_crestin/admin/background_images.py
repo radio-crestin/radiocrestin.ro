@@ -11,19 +11,20 @@ from ..services.background_images import sized_url
 
 @admin.register(BackgroundImage, site=superapp_admin_site)
 class BackgroundImageAdmin(SuperAppModelAdmin):
-    """The TV apps' background pictures: disable one to take it out of every TV within a day."""
+    """The TV apps' background pictures: disable one to take it out of every TV within a day (within two
+    hours on the apps that ask for the season's pictures, 50 at a time)."""
 
-    list_display = ['preview', 'description', 'time_of_day', 'category_names', 'photographer', 'enabled',
-                    'updated_at']
+    list_display = ['preview', 'description', 'time_of_day', 'season', 'category_names', 'photographer',
+                    'enabled', 'updated_at']
     list_display_links = ['preview', 'description']
-    list_editable = ['time_of_day', 'enabled']
-    list_filter = ['enabled', 'time_of_day', 'categories']
+    list_editable = ['time_of_day', 'season', 'enabled']
+    list_filter = ['enabled', 'time_of_day', 'season', 'categories']
     search_fields = ['description', 'photographer', 'image_url']
     autocomplete_fields = ['categories']
     readonly_fields = ['large_preview', 'created_at', 'updated_at']
     fields = [
-        'large_preview', 'image_url', 'description', 'time_of_day', 'categories', 'photographer', 'source_url',
-        'enabled', 'created_at', 'updated_at',
+        'large_preview', 'image_url', 'description', 'time_of_day', 'season', 'categories', 'photographer',
+        'source_url', 'enabled', 'created_at', 'updated_at',
     ]
 
     def get_queryset(self, request):
