@@ -128,14 +128,15 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   Timer? _due;
 
   /// Playing as last seen, and when it last stopped (nothing played: since
-  /// the app opened).
-  late bool _wasPlaying = widget.inputs().isPlaying;
+  /// the app opened). Read when the layer comes ([initState]): read lazily,
+  /// on the first change, it took that change's value and missed it.
+  late bool _wasPlaying;
   DateTime _stoppedAt = DateTime.now();
   Timer? _verseDue;
 
   /// A video as last seen, and the wait before a resting video, gone, gives
   /// way to the playing screen ([_followVideo]).
-  late bool _wasVideo = widget.inputs().isVideo;
+  late bool _wasVideo;
   Timer? _videoGone;
 
   /// From one TV channel to the next the video stops for a moment: only a
@@ -148,6 +149,9 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   @override
   void initState() {
     super.initState();
+    final inputs = widget.inputs();
+    _wasPlaying = inputs.isPlaying;
+    _wasVideo = inputs.isVideo;
     _activity.addListener(_onActivity);
     _settings.addListener(_schedule);
     // A move of the focus is the listener browsing (the delay also
@@ -254,24 +258,30 @@ class _TvIdleLayerState extends State<TvIdleLayer>
   void _onRestNow() =>
       _show(widget.inputs().isVideo ? TvRest.chromeHidden : TvRest.picture);
 
-  /// Playing started or stopped: the delays differ, and a resting screen
+  /// Playing started or stopped, or a video came or went: the delays
+  /// differ (a video rests seconds after its tune-in, even when its page
+  /// already showed play in focus as a radio's), and a resting screen
   /// turns to the verse a while after a pause, or back from it on a play.
   void _onPlayback() {
-    _followVideo();
+    final videoChanged = _followVideo();
     final playing = widget.inputs().isPlaying;
-    if (playing == _wasPlaying) return;
-    _wasPlaying = playing;
-    if (!playing) _stoppedAt = DateTime.now();
+    final playingChanged = playing != _wasPlaying;
+    if (!videoChanged && !playingChanged) return;
+    if (playingChanged) {
+      _wasPlaying = playing;
+      if (!playing) _stoppedAt = DateTime.now();
+    }
     _schedule();
-    _scheduleVerse();
+    if (playingChanged) _scheduleVerse();
   }
 
   /// A channel key while resting turns a video into a radio or back: the
   /// resting screen turns with it, the video alone ([TvRest.chromeHidden])
-  /// or the playing screen, with the station and its song.
-  void _followVideo() {
+  /// or the playing screen, with the station and its song. Whether it
+  /// turned.
+  bool _followVideo() {
     final video = widget.inputs().isVideo;
-    if (video == _wasVideo) return;
+    if (video == _wasVideo) return false;
     _wasVideo = video;
     _videoGone?.cancel();
     if (video && _rest == TvRest.picture) {
@@ -293,6 +303,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
         _keepCatching();
       });
     }
+    return true;
   }
 
   /// The catcher moved from one resting screen's catch to the other's,
