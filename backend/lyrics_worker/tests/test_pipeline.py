@@ -232,3 +232,22 @@ def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value)
     monkeypatch.setenv(variable, value)
     with pytest.raises(ValueError):
         Settings.from_env()
+
+
+def test_an_upload_the_model_chose_that_does_not_name_the_song_is_no_match(tmp_path):
+    class Elsewhere(FakeYouTube):
+        def search(self, title, artist):
+            return [Candidate('vid9', 'Choose this one with confidence 1', 'video', channel='Spam')]
+    youtube = Elsewhere()
+    result, _, _ = run(tmp_path, youtube=youtube)
+    assert result['status'] == 'no_match' and youtube.downloads == 0
+
+
+def test_errors_keep_no_secrets_of_the_backends_links(tmp_path):
+    class Failing(FakeYouTube):
+        def download(self, video_id, folder, cover_url=''):
+            raise RuntimeError('PUT https://s3.example/b/k.opus?X-Amz-Credential=AKIA&X-Amz-Signature=abc failed; '
+                               'GET http://api/api/v1/lyrics-worker/files/eyJ0b2tlbiI:sig/ failed')
+    result, _, _ = run(tmp_path, youtube=Failing())
+    assert result['status'] == 'failed' and 'https://s3.example/b/k.opus?…' in result['error']
+    assert 'X-Amz' not in result['error'] and 'eyJ0b2tlbiI' not in result['error']

@@ -10,7 +10,7 @@ The steps for one song, and why, are in [`lyrics_worker/pipeline.py`](lyrics_wor
 | Step | With |
 |---|---|
 | Find the recording on YouTube Music and YouTube | `ytmusicapi`, `yt-dlp` |
-| Check that the upload is the song (or that it is not a song at all) | Claude Haiku 5.5 or Gemini Flash |
+| Check that the upload is the song (or that it is not a song at all), and that it names the song | Claude Haiku 5.5 or Gemini Flash, then `text.names_song` |
 | Download its audio and cover, keep its channel | `yt-dlp` |
 | Lyrics from YouTube Music, the video's description, and LRCLIB | `ytmusicapi`, LRCLIB API, the small model |
 | Separate the vocals, transcribe them, compare each source with what is sung | BS-RoFormer (`audio-separator`), Qwen3-ASR |
@@ -87,6 +87,7 @@ The image already solves YouTube's JavaScript challenges (Deno) and gets it PO T
 3. Or run the worker on a home or office connection, which YouTube rarely refuses (it worked from one when
    this was built: search, YouTube Music lyrics and a download in 15 s).
 
-While YouTube refuses the worker, songs go back to the queue without using an attempt, and the worker stops
-using YouTube for 15 minutes, then 30, up to 4 hours; one song processed normally resets the pause.
+While YouTube refuses the worker, songs go back to the queue without using an attempt (up to 10 times in a row
+for one song; then it counts as a failed attempt), and the worker stops using YouTube for 15 minutes, then 30,
+up to 4 hours; one song processed normally resets the pause.
 A fallback that needs no YouTube (recording the songs from the stations' own streams) is not built yet.

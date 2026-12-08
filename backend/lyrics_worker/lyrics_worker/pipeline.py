@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import text
+from .backend import redacted
 from .config import LANGUAGE_NAMES, Settings
 from .llm import NOT_A_SONG_CONFIDENCE
 from .lrclib import plain_from_synced
@@ -102,11 +103,12 @@ class Pipeline:
             result = self.process(task, folder, timings)
         except YouTubeBlocked as error:
             # Not the song's fault: back to the queue without using one of its attempts.
-            result = {'status': 'retry', 'error': f'YouTube refused us: {error}'[:4000]}
+            result = {'status': 'retry', 'error': redacted(f'YouTube refused us: {error}')[:4000]}
             self.on_blocked()
         except Exception as error:  # noqa: BLE001 - every failure is reported, the backend retries
-            logger.exception('Song %s failed', task['song_id'])
-            result = {'status': 'failed', 'error': f'{error}\n{traceback.format_exc(limit=5)}'[:4000]}
+            details = redacted(f'{error}\n{traceback.format_exc(limit=5)}')
+            logger.error('Song %s failed: %s', task['song_id'], details)
+            result = {'status': 'failed', 'error': details[:4000]}
         finally:
             shutil.rmtree(folder, ignore_errors=True)
         self.backend.result(task['song_id'], result)
@@ -180,7 +182,11 @@ class Pipeline:
             return {'status': 'not_a_song', 'error': verdict.reason}
         if verdict.choice is None or verdict.confidence < self.settings.min_match_confidence:
             return {'status': 'no_match', 'error': f'No upload matched ({verdict.confidence:.2f}): {verdict.reason}'}
-        return candidates[verdict.choice], verdict
+        candidate = candidates[verdict.choice]
+        if not text.names_song(title, artist, candidate.title, f'{candidate.artists} {candidate.channel}'):
+            return {'status': 'no_match', 'error': f'The model chose an upload that does not name the song: '
+                                                  f'{candidate.title}'[:1000]}
+        return candidate, verdict
 
     def _lrclib_only(self, title: str, artist: str, timings: dict) -> list[dict]:
         with self._stage('search', timings):

@@ -71,3 +71,30 @@ def lrc(timed_lines: list[tuple[float, str]]) -> str:
 def same_song_title(a: str, b: str) -> float:
     """0-1: how alike two titles are, ignoring case, diacritics and punctuation."""
     return round(difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio(), 3)
+
+
+# Words in upload titles that name no song.
+UPLOAD_NOISE = {'official', 'oficial', 'video', 'videoclip', 'audio', 'lyric', 'lyrics', 'versuri', 'live', 'hd', '4k',
+                'music', 'muzica', 'clip', 'cover', 'feat', 'ft'}
+
+
+def _words(text: str) -> set[str]:
+    return {word for word in normalize(text).split() if len(word) > 1}
+
+
+def _found(word: str, words: set[str]) -> bool:
+    """`word` or a spelling of it (Isus, Iisus) is among `words`."""
+    return word in words or any(difflib.SequenceMatcher(None, word, other).ratio() >= 0.8 for other in words)
+
+
+def names_song(title: str, artist: str, upload_title: str, upload_names: str = '') -> bool:
+    """Whether an upload names the station's song: half the words of the song's title are in the
+    upload's title or names (artists, channel), or half the upload title's words are in the station's
+    metadata (which may hold extra words, or swap title and artist). It checks the small model's
+    choice with what text an upload cannot talk its way past."""
+    song, station = _words(title), _words(f'{title} {artist}')
+    named, upload = _words(upload_title) - UPLOAD_NOISE, _words(f'{upload_title} {upload_names}')
+    if not song or not named:
+        return False
+    return (2 * sum(_found(word, upload) for word in song) >= len(song)
+            or 2 * sum(_found(word, station) for word in named) >= len(named))

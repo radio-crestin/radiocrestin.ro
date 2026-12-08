@@ -1,5 +1,6 @@
 """The backend's lyrics worker API (backend/api/.../views/lyrics_worker_api.py)."""
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -9,6 +10,19 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = (10, 120)
 ATTEMPTS = 3
+# What makes a link the backend gives the worker a permission: a presigned URL's query, a local
+# file link's signed token.
+LINK_SECRETS = (
+    (re.compile(r'\?[\w.~%-]+=[^\s\'"<>)]*'), '?…'),
+    (re.compile(r'(/lyrics-worker/files/)[^/\s\'"<>)]+'), r'\1…'),
+)
+
+
+def redacted(message: str) -> str:
+    """`message` without the secrets of the links in it: errors are stored and logged."""
+    for pattern, replacement in LINK_SECRETS:
+        message = pattern.sub(replacement, message)
+    return message
 
 
 class BackendError(Exception):
@@ -28,7 +42,7 @@ class Backend:
                 response = self.session.request(method, url, timeout=TIMEOUT, **kwargs)
             except requests.RequestException as error:
                 if attempt == ATTEMPTS:
-                    raise BackendError(f'{method} {url}: {error}') from error
+                    raise BackendError(redacted(f'{method} {url}: {error}')) from None
                 time.sleep(2 ** attempt)
                 continue
             if response.status_code >= 500 and attempt < ATTEMPTS:
@@ -50,20 +64,26 @@ class Backend:
         """Stores a file of the song where the backend says; returns its name for the result."""
         target = self._post(f'/api/v1/lyrics-worker/songs/{song_id}/upload/', {
             'kind': kind, 'video_id': video_id, 'extension': path.suffix.lstrip('.')})
-        with open(path, 'rb') as data:
-            # A presigned URL carries its own permission: no backend key goes to the bucket.
-            response = requests.request(target['method'], target['url'], data=data,
-                                        headers=target.get('headers') or {}, timeout=TIMEOUT)
+        try:
+            with open(path, 'rb') as data:
+                # A presigned URL carries its own permission: no backend key goes to the bucket.
+                response = requests.request(target['method'], target['url'], data=data,
+                                            headers=target.get('headers') or {}, timeout=TIMEOUT)
+        except requests.RequestException as error:
+            raise BackendError(redacted(f'upload of {path.name}: {error}')) from None
         if response.status_code >= 400:
-            raise BackendError(f'upload of {path.name}: {response.status_code} {response.text[:300]}')
+            raise BackendError(redacted(f'upload of {path.name}: {response.status_code} {response.text[:300]}'))
         return target['name']
 
     def download(self, url: str, path: Path) -> Path:
-        with requests.get(url, stream=True, timeout=TIMEOUT) as response:
-            response.raise_for_status()
-            with open(path, 'wb') as out:
-                for chunk in response.iter_content(1 << 20):
-                    out.write(chunk)
+        try:
+            with requests.get(url, stream=True, timeout=TIMEOUT) as response:
+                response.raise_for_status()
+                with open(path, 'wb') as out:
+                    for chunk in response.iter_content(1 << 20):
+                        out.write(chunk)
+        except requests.RequestException as error:
+            raise BackendError(redacted(f'download of {path.name}: {error}')) from None
         return path
 
     def result(self, song_id: int, body: dict) -> dict:
