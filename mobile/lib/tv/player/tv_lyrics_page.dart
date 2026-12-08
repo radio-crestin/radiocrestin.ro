@@ -221,7 +221,7 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
 
   Widget _lyricsOf(Station station, SongLyrics lyrics,
       {required bool takesFocus}) {
-    final start = station.songStartedAt;
+    final start = LyricsTiming.songStart(lyrics, station);
     if (lyrics.synced.isNotEmpty && start != null) {
       return TvSyncedLyrics(
         lines: lyrics.synced,

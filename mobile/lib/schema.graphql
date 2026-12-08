@@ -214,6 +214,7 @@ type StationNowPlayingType {
   created_at: DateTime!
   updated_at: DateTime!
   timestamp: DateTime!
+  recording_started_at: DateTime
   station: DjangoModelType!
   raw_data: JSON!
   error: JSON

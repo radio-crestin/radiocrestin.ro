@@ -271,7 +271,7 @@ class _LyricsSheetState extends State<LyricsSheet> {
   }
 
   Widget _lyricsOf(Station station, SongLyrics lyrics) {
-    final start = station.songStartedAt;
+    final start = LyricsTiming.songStart(lyrics, station);
     if (lyrics.synced.isNotEmpty && start != null) {
       return SyncedLyricsView(
         lines: _oneNotePerPause(lyrics.synced),

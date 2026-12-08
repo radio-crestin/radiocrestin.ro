@@ -106,6 +106,14 @@ class Station {
     return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
   }
 
+  /// When the song's recording, as the lyrics worker found it, started on
+  /// the broadcast timeline: measured by matching the station's audio to
+  /// it, a little after the song starts; null until then.
+  DateTime? get recordingStartedAt {
+    final timestamp = rawStationData.now_playing?.recording_started_at;
+    return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
+  }
+
   /// The song as the station's row shows it, "Title - Artist", or empty
   /// without a title.
   String get songLine => songTitle.isEmpty

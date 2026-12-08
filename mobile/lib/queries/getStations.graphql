@@ -46,6 +46,7 @@ query GetStations {
     now_playing {
       id
       timestamp
+      recording_started_at
       song {
         id
         name

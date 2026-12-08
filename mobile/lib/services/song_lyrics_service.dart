@@ -13,12 +13,17 @@ import 'lyrics_fixture.dart';
 /// sung, which the backend parses from LRC. Apple TV's `SongLyrics`.
 @immutable
 class SongLyrics {
-  const SongLyrics({this.text, this.synced = const []});
+  const SongLyrics({
+    this.text,
+    this.synced = const [],
+    this.syncedToRecording = false,
+  });
 
   factory SongLyrics.fromJson(Map<String, dynamic> json) {
     final synced = json['synced'];
     return SongLyrics(
       text: json['lyrics'] as String?,
+      syncedToRecording: json['synced_to_recording'] == true,
       synced: [
         if (synced is List)
           for (final line in synced.whereType<Map<String, dynamic>>())
@@ -37,6 +42,11 @@ class SongLyrics {
 
   /// The lines with their times, in order; empty without synced lyrics.
   final List<LyricLine> synced;
+
+  /// Whether the lines' times count from the start of the recording the
+  /// lyrics worker found ([Station.recordingStartedAt] says when it started
+  /// on the station), not from an unknown version's start.
+  final bool syncedToRecording;
 
   bool get isEmpty => (text ?? '').trim().isEmpty && synced.isEmpty;
 
@@ -68,6 +78,19 @@ class LyricLine {
 
 /// Which line of synced lyrics is being sung.
 abstract final class LyricsTiming {
+  /// When [lyrics]' times count from on the broadcast timeline: the
+  /// recording's start where the lines were timed on it and the station's
+  /// audio was matched to it, else the song's start in the metadata, which
+  /// can be seconds off (a crossfade, a late title). Apple TV's
+  /// `LyricsTiming.songStart(of:on:)`.
+  static DateTime? songStart(SongLyrics lyrics, Station station) {
+    final recordingStart = station.recordingStartedAt;
+    if (lyrics.syncedToRecording && recordingStart != null) {
+      return recordingStart;
+    }
+    return station.songStartedAt;
+  }
+
   /// The line sung [elapsed] into the song: the last one started by then.
   /// Null before the first line, during the introduction.
   static int? currentLine(Duration elapsed, List<LyricLine> lines) {
