@@ -99,6 +99,11 @@ class TvMainScreenState extends State<TvMainScreen>
   final _nowPlayingItem = FocusNode(debugLabel: 'list-now-playing');
   final _settingsButton = FocusNode(debugLabel: 'list-settings');
 
+  /// A YouTube clip's "Sari peste", in place of the station's buttons,
+  /// and "Postul următor" over its card.
+  final _youtubeSkip = FocusNode(debugLabel: 'youtube-skip');
+  final _nextStationButton = FocusNode(debugLabel: 'next-station');
+
   /// How far the station page shows over the list, 0 to 1 (Apple TV's
   /// 0.35 s fade): the list fades as an image, the page part by part.
   late final _pageShown = AnimationController(
@@ -254,6 +259,8 @@ class TvMainScreenState extends State<TvMainScreen>
     _list.dispose();
     _nowPlayingItem.dispose();
     _settingsButton.dispose();
+    _youtubeSkip.dispose();
+    _nextStationButton.dispose();
     _pageShown.dispose();
     _restNow.dispose();
     super.dispose();
@@ -360,6 +367,45 @@ class TvMainScreenState extends State<TvMainScreen>
           fromFavorites: shelf?.kind == TvShelfKind.favorites,
           fromGroup: shelf?.groupSlug);
 
+  /// A press on what plays: its page, play in focus. Shown but not playing
+  /// (paused, or the one heard last before the app opened), it plays
+  /// first, in the row it was picked in, so next and previous walk that
+  /// row, as Apple TV's `pressNowPlaying` (the user: "when i get back and
+  /// i press on it, it's not starting that exact station").
+  void _pressNowPlaying() {
+    final station = _player.station;
+    if (station == null) return;
+    if (!_player.showsPause) {
+      // A paused playlist goes on with its item, where it stopped.
+      if (_player.isPlaylist && _audio.isPlaylistMode) {
+        _audio.play();
+      } else {
+        _tuneIn(station, _shelfOf(station));
+      }
+      _afterTuneIn = true;
+    }
+    _openPage(station: station);
+  }
+
+  /// The row [station] plays in: the one it was picked in (its favorites,
+  /// its category, or the whole list's), else, as Apple TV's
+  /// `linkedStation`, "Favorite" for a favorite, else the first category
+  /// row that lists it.
+  TvShelf? _shelfOf(Station station) {
+    final rows = [
+      for (final shelf in _shelves)
+        if (shelf.stations.any((s) => s.id == station.id)) shelf,
+    ];
+    final fromFavorites = _data.startedFromFavorites;
+    final fromGroup = _data.startedFromGroup;
+    bool pickedIn(TvShelf shelf) =>
+        (shelf.kind == TvShelfKind.favorites) == fromFavorites &&
+        shelf.groupSlug == fromGroup;
+    return rows.where(pickedIn).firstOrNull ??
+        rows.where((s) => s.kind != TvShelfKind.forYou).firstOrNull ??
+        rows.firstOrNull;
+  }
+
   // MARK: - The station page
 
   /// The page opens over the list, play in focus. The card that held the
@@ -405,11 +451,18 @@ class TvMainScreenState extends State<TvMainScreen>
     // same flow while going through the channels".
     if (!settling && !_focusWentAway) return;
     final play = _playerFocus.controls[TvPlayerFocus.play];
-    // No play button (a YouTube clip's card stands in for it), or a
-    // sheet over the page: the focus stays where it is.
+    // A sheet over the page: the focus stays where it is.
     if (!mounted || !_onPage || _rest != TvRest.none) return;
-    if (play.context == null || play.hasFocus) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
+    // A YouTube clip's card in place of the buttons: its "Sari peste",
+    // once the buttons it replaced took their focus with them.
+    if (play.context == null) {
+      if (_focusWentAway && _youtubeSkip.context != null) {
+        _youtubeSkip.requestFocus();
+      }
+      return;
+    }
+    if (play.hasFocus) return;
     _focusPlayButton();
   }
 
@@ -425,6 +478,38 @@ class TvMainScreenState extends State<TvMainScreen>
   Station? get _nextStation {
     final String? slug = _player.station?.slug;
     return slug == null ? null : _data.getNextStation(slug);
+  }
+
+  /// A YouTube page, its own routes (the user: "same flow while going
+  /// through the channels"): Up from "Sari peste" to "Postul următor",
+  /// Up from there to "Toate posturile", and back down; no move across to
+  /// the corner, which a move by the screen's geometry reached first.
+  KeyEventResult _youtubeArrow(FocusNode from, TraversalDirection to) {
+    final hasNext = _nextStationButton.context != null;
+    switch (to) {
+      case TraversalDirection.up when from == _youtubeSkip && hasNext:
+        _nextStationButton.requestFocus();
+      case TraversalDirection.up:
+        _playerFocus.back.requestFocus();
+      case TraversalDirection.down when from == _nextStationButton:
+        _youtubeSkip.requestFocus();
+      default:
+        break;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Down from the top line: play, or on a YouTube page what stands in for
+  /// the buttons.
+  void _focusUnderTopLine() {
+    final play = _playerFocus.controls[TvPlayerFocus.play];
+    if (play.context != null) {
+      play.requestFocus();
+    } else if (_nextStationButton.context != null) {
+      _nextStationButton.requestFocus();
+    } else if (_youtubeSkip.context != null) {
+      _youtubeSkip.requestFocus();
+    }
   }
 
   /// "Postul următor" over a YouTube card: that station, on this page,
@@ -761,19 +846,16 @@ class TvMainScreenState extends State<TvMainScreen>
             _playerFocus.controls[shown[at - 1]].requestFocus();
           case TraversalDirection.right when at < shown.length - 1:
             _playerFocus.controls[shown[at + 1]].requestFocus();
-          // Right past the last button: up to the corner's first button,
-          // "Melodii recente", as on Apple TV.
-          case TraversalDirection.right:
-            corner[first].requestFocus();
           // Up: a playlist item's progress bar, else the playlist's line,
-          // else the corner (the user: "when i press to top the user can
-          // focus on the top buttons too").
+          // else the top line, on "Toate posturile" (the user: "when going
+          // up, focus on toate posturile button"). Right past the last
+          // button goes nowhere, as on Apple TV.
           case TraversalDirection.up when _hasScrubber:
             _playerFocus.scrubber.requestFocus();
           case TraversalDirection.up when _player.isPlaylist:
             _playerFocus.playlistLine.requestFocus();
           case TraversalDirection.up:
-            corner[first].requestFocus();
+            _playerFocus.back.requestFocus();
           default:
             break;
         }
@@ -789,7 +871,7 @@ class TvMainScreenState extends State<TvMainScreen>
       case TvSpot.playlistLine:
         switch (to) {
           case TraversalDirection.up:
-            corner[first].requestFocus();
+            _playerFocus.back.requestFocus();
           case TraversalDirection.down when _hasScrubber:
             _playerFocus.scrubber.requestFocus();
           case TraversalDirection.down:
@@ -802,7 +884,7 @@ class TvMainScreenState extends State<TvMainScreen>
           case TraversalDirection.right:
             corner[first].requestFocus();
           case TraversalDirection.down when hasStation:
-            _playerFocus.controls[TvPlayerFocus.play].requestFocus();
+            _focusUnderTopLine();
           default:
             break;
         }
@@ -810,14 +892,14 @@ class TvMainScreenState extends State<TvMainScreen>
         switch (to) {
           case TraversalDirection.left when index > first:
             corner[index - 1].requestFocus();
-          // Left from the first: "Toate posturile", top left.
+          // Left from the first: "Toate posturile", before it.
           case TraversalDirection.left:
             _playerFocus.back.requestFocus();
           case TraversalDirection.right when index < TvPlayerFocus.settings:
             corner[index + 1].requestFocus();
           // Down: back to play, whichever button had the focus before.
           case TraversalDirection.down when hasStation:
-            _playerFocus.controls[TvPlayerFocus.play].requestFocus();
+            _focusUnderTopLine();
           default:
             break;
         }
@@ -968,6 +1050,8 @@ class TvMainScreenState extends State<TvMainScreen>
                           child: _stationPage(),
                         ),
                       ),
+                      // Over both: it stays put as the page comes and goes.
+                      _Brand(isShown: _onPage || !_pastFirstRow),
                     ],
                   ),
           ),
@@ -1020,7 +1104,11 @@ class TvMainScreenState extends State<TvMainScreen>
     );
   }
 
-  /// What plays, over the rows, in line with them.
+  /// What plays, over the rows, in line with them: the list's first item
+  /// (the user: "make sure that the current playing on homescreen is part
+  /// of the list and it's scrolled up when i go and focus on items"). It
+  /// scrolls up with the rows, fading out as it reaches the brand's line,
+  /// as Apple TV's `NowPlayingOverlay`.
   Widget _nowPlaying() {
     if (!_showsNowPlaying) return const SizedBox.shrink();
     return SizedBox(
@@ -1030,15 +1118,27 @@ class TvMainScreenState extends State<TvMainScreen>
         child: Padding(
           // Its edge on the cards' left edge.
           padding: const EdgeInsets.only(left: TvLook.margin),
-          child: TvNowPlayingItem(
-            model: _player,
-            focusNode: _nowPlayingItem,
-            onPressed: _openPage,
-            onArrow: _nowPlayingArrow,
+          child: ListenableBuilder(
+            listenable: _list,
+            builder: (context, child) =>
+                Opacity(opacity: _nowPlayingOpacity, child: child),
+            child: TvNowPlayingItem(
+              model: _player,
+              focusNode: _nowPlayingItem,
+              onPressed: _pressNowPlaying,
+              onArrow: _nowPlayingArrow,
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Clear at the list's top, gone once it has risen to the brand's line.
+  double get _nowPlayingOpacity {
+    final scrolled = _list.hasClients ? _list.offset : 0.0;
+    const rise = _listTop - TvLook.topBarTop;
+    return ((rise - scrolled) / rise).clamp(0.0, 1.0);
   }
 
   Widget _stationPage() {
@@ -1087,6 +1187,9 @@ class TvMainScreenState extends State<TvMainScreen>
                         if (_nextStation case final next?)
                           TvNextStationButton(
                             station: next,
+                            focusNode: _nextStationButton,
+                            onArrow: (to) =>
+                                _youtubeArrow(_nextStationButton, to),
                             onPressed: () => _tuneInNext(next),
                           ),
                         TvYoutubeUpNextCard(
@@ -1094,6 +1197,8 @@ class TvMainScreenState extends State<TvMainScreen>
                           // skip button.
                           key: ValueKey(youtube.id),
                           item: youtube,
+                          skipFocusNode: _youtubeSkip,
+                          onSkipArrow: (to) => _youtubeArrow(_youtubeSkip, to),
                           countdown: widget.youtubeCountdown,
                           onSkip: () => GetIt.instance<PlaylistController>()
                               .notifyYoutubeItemEnded(itemId: youtube.id),
@@ -1141,12 +1246,38 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 }
 
+/// The brand in the top left corner, on the list's top and on every
+/// station page (the user: "display our logo all the time"): one, over
+/// both, so it holds still as the page fades in over the list. It goes
+/// once a row under the first holds the focus. A small area, faded on its
+/// own.
+class _Brand extends StatelessWidget {
+  const _Brand({required this.isShown});
+
+  final bool isShown;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: isShown ? 1 : 0),
+          duration: _ListHeader._change,
+          builder: (context, a, _) => Stack(
+            children: [TvBrandInCorner(opacity: AlwaysStoppedAnimation(a))],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Settings, in the top right corner on the brand's line, as Apple TV's
 /// `HomeListHeader` (the user: "on homepage, don't display the sleep
 /// button.. only in the station"). Up from what plays (or the first row,
 /// with nothing playing) reaches it; once a row under the first holds the
-/// focus it fades out with the brand, out of the focus's reach. Small
-/// areas, faded on their own.
+/// focus it fades out, out of the focus's reach, with the brand
+/// ([_Brand]). A small area, faded on its own.
 class _ListHeader extends StatelessWidget {
   const _ListHeader({
     required this.isShown,
@@ -1166,15 +1297,6 @@ class _ListHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned.fill(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: isShown ? 1 : 0),
-            duration: _change,
-            builder: (context, a, _) => Stack(
-              children: [TvBrandInCorner(opacity: AlwaysStoppedAnimation(a))],
-            ),
-          ),
-        ),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,

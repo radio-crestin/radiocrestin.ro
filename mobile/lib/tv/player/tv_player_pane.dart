@@ -30,7 +30,7 @@ class TvPlayerFocus {
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
 
-  /// "Toate posturile", top left: back to the list.
+  /// "Toate posturile", first in the corner: back to the list.
   final back = FocusNode(debugLabel: 'back-to-list');
 
   /// The player button last in focus: Up from the rows comes back to it.
@@ -94,12 +94,14 @@ class TvPlayerActions {
   final VoidCallback onSettings;
 }
 
-/// The station page of the Android TV app, full screen, as Apple TV's: the
-/// brand top left; recent songs, favorite, share, screensaver and Settings
-/// top right, each named under it; in the middle the artwork, the station
-/// line (name, listeners, rating), one title line that slides when long,
-/// the artist, and one line of buttons (previous, play, next, then like,
-/// dislike and the song's lyrics).
+/// The station page of the Android TV app, full screen, as Apple TV's: top
+/// right "Toate posturile", then the recent songs, favorite, share,
+/// screensaver, the sleep timer and Settings, each named under it (the
+/// brand stays top left, drawn by the screen under both the list and the
+/// page); in the middle the artwork, the station line (name, listeners,
+/// rating), one title line that slides when long, the artist, and one line
+/// of buttons (previous, play, next, then like, dislike and the song's
+/// lyrics).
 ///
 /// Laid out from the top at fixed places, so nothing moves from one
 /// station or song to the next.
@@ -200,23 +202,6 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Where the brand stands on the list (the user: "on the station
-        // page add a back button or toate statiile"), on the corner
-        // buttons' line.
-        Positioned(
-          top: TvLook.topBarTop,
-          left: TvLook.margin,
-          child: _Recede(
-            fade: fade,
-            child: TvBackButton(
-              title: 'Toate posturile',
-              height: TvLook.cornerButtonSide,
-              focusNode: focus.back,
-              onPressed: actions.onBack,
-              onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
-            ),
-          ),
-        ),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
@@ -289,9 +274,10 @@ class _Recede extends StatelessWidget {
   }
 }
 
-/// The top right corner, left to right: the recent songs (a playlist's
-/// items), favorite, share, the screensaver and Settings, at the buttons'
-/// usual spacing; the selected one's name shows under it.
+/// The top right corner, left to right: "Toate posturile", the recent
+/// songs (a playlist's items), favorite, share, the screensaver, the sleep
+/// timer and Settings, at the buttons' usual spacing; the selected one's
+/// name shows under it.
 class _Corner extends StatelessWidget {
   const _Corner({required this.pane});
 
@@ -321,6 +307,18 @@ class _Corner extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TvLook.buttonGap,
       children: [
+        // Back to the list, as the remote's Back, its name alone (the
+        // user: "toate posturile shouldn't have any icon and move it to
+        // the right group of icons"). Up from the page lands on it.
+        TvCapsuleButton(
+          key: const ValueKey('all-stations'),
+          title: 'Toate posturile',
+          height: TvLook.cornerButtonSide,
+          fontSize: 12,
+          focusNode: pane.focus.back,
+          onPressed: actions.onBack,
+          onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
+        ),
         if (model.station != null) ...[
           slot(
             TvPlayerFocus.list,

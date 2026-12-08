@@ -13,12 +13,14 @@ import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
 import 'package:radio_crestin/tv/ambient/tv_background_gallery.dart';
 import 'package:radio_crestin/tv/ambient/tv_gallery_picture.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
+import 'package:radio_crestin/tv/home/tv_now_playing_item.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
+import 'package:radio_crestin/tv/widgets/tv_brand_mark.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_marquee_text.dart';
 import 'package:radio_crestin/tv/widgets/tv_sheet.dart';
@@ -125,9 +127,9 @@ void main() {
           () => focusedButton(app) == 'Nu îmi place',
           reason: 'the focus to reach the dislike button');
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
-      expect(focusedButton(app), 'Melodii recente',
-          reason: 'the empty lyrics place takes no focus: Right goes on to '
-              'the corner');
+      expect(focusedButton(app), 'Nu îmi place',
+          reason: 'the empty lyrics place takes no focus, and Right past '
+              'the last button goes nowhere');
     });
   });
 
@@ -279,8 +281,8 @@ void main() {
       await app.tester.binding.handlePopRoute();
       await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
           reason: 'Back to go back to the list');
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
-          () => onNowPlaying(app, Stations.alpha),
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowUp, () => onNowPlaying(app, Stations.alpha),
           reason: 'Up from the rows to reach what plays, over them',
           presses: 12);
       final previous = app.focusedLabel;
@@ -301,8 +303,7 @@ void main() {
       await app.waitFor(() => focusedButton(app) == 'Pauză',
           reason: '"Se aude acum" to open the page, play in focus');
       await app.tester.binding.handlePopRoute();
-      await app.waitFor(
-          () => onNowPlaying(app, Stations.alpha),
+      await app.waitFor(() => onNowPlaying(app, Stations.alpha),
           reason: 'Back to come back to "Se aude acum"');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(app.focusedCardSlug, isNotNull,
@@ -313,21 +314,44 @@ void main() {
     });
 
     test(
-        '"Toate posturile", left of the page\'s corner, goes back to the card '
-        'that opened the page, or to "Se aude acum"', (app) async {
+        '"Toate posturile", its name alone first among the top right '
+        'buttons, the brand top left: Up from the page lands on it, and it '
+        'goes back to the card that opened the page, or to "Se aude acum"',
+        (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      expect(focusedButton(app), 'Melodii recente', reason: app.describe());
+      expect(app.focusedLabel, 'Toate posturile',
+          reason: 'Up from play lands on it; ${app.describe()}');
+      final allStations = FocusManager.instance.primaryFocus!.rect;
+      expect(
+          find.descendant(
+              of: find.byWidgetPredicate(
+                  (w) => w is TvCapsuleButton && w.title == 'Toate posturile'),
+              matching: find.byType(Icon)),
+          findsNothing,
+          reason: 'its name alone, no icon');
+      final screen = app.tester.getSize(find.byType(TvPlayerPane));
+      expect(allStations.left, greaterThan(screen.width / 2),
+          reason: 'in the top right group');
+      final brand = app.tester.getRect(find.byType(TvBrandMark));
+      expect(brand.left, lessThan(screen.width / 4),
+          reason: 'the brand stays top left');
+      expect(brand.top, lessThan(allStations.bottom));
+
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Melodii recente',
+          reason: 'the corner\'s other buttons come after it');
+      expect(FocusManager.instance.primaryFocus!.rect.left,
+          greaterThan(allStations.right));
       await app.pressRemote(LogicalKeyboardKey.arrowLeft);
       expect(app.focusedLabel, 'Toate posturile',
-          reason: 'Left from the corner\'s first button reaches it');
+          reason: 'Left from the corner\'s first button comes back to it');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(focusedButton(app), 'Pauză', reason: 'Down from it reaches play');
 
       Future<void> pressBackToList() async {
         await app.pressRemote(LogicalKeyboardKey.arrowUp);
-        await app.pressRemote(LogicalKeyboardKey.arrowLeft);
         expect(app.focusedLabel, 'Toate posturile', reason: app.describe());
         await app.pressRemote(LogicalKeyboardKey.select);
       }
@@ -338,8 +362,8 @@ void main() {
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station keeps playing');
 
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
-          () => onNowPlaying(app, Stations.alpha),
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowUp, () => onNowPlaying(app, Stations.alpha),
           reason: 'Up to reach what plays', presses: 12);
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => focusedButton(app) == 'Pauză',
@@ -350,9 +374,9 @@ void main() {
     });
 
     test(
-        'a YouTube station\'s page offers "Postul următor" over its card; '
-        'it tunes that station in on the same page, play in focus',
-        (app) async {
+        'a YouTube station\'s page offers "Postul următor" over its card, '
+        'Up from "Sari peste", "Toate posturile" over it; it tunes that '
+        'station in on the same page, play in focus', (app) async {
       await app.pressCard(Stations.youtubePlaylist);
       final nextButton = find.byType(TvNextStationButton);
       await app.waitFor(
@@ -362,9 +386,17 @@ void main() {
           reason: 'the YouTube card to show, "Postul următor" over it',
           timeout: const Duration(seconds: 30));
       final next = app.tester.widget<TvNextStationButton>(nextButton).station;
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
-          () => app.focusedLabel == 'Postul următor: ${next.title}',
-          reason: 'Up from the card to reach "Postul următor"', presses: 3);
+      await app.waitFor(() => app.focusedLabel == 'Sari peste',
+          reason: 'the card\'s "Sari peste" to take the focus');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(app.focusedLabel, 'Postul următor: ${next.title}',
+          reason: 'Up from the card reaches "Postul următor"');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(app.focusedLabel, 'Toate posturile',
+          reason: 'Up from it reaches the top line');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(app.focusedLabel, 'Postul următor: ${next.title}',
+          reason: 'Down from the top line comes back to it');
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(
           () =>
@@ -410,8 +442,9 @@ void main() {
     });
 
     test(
-        'Up from the buttons reaches the corner, and so does Right past the '
-        'last button; Down from the corner comes back to play', (app) async {
+        'Up from the buttons lands on "Toate posturile", Right from there '
+        'walks the corner; Right past the last button goes nowhere; Down '
+        'from the corner comes back to play', (app) async {
       final pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
@@ -429,21 +462,105 @@ void main() {
           reason: 'the other buttons\' names stay hidden');
 
       await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      expect(focusedButton(app), 'Melodii recente',
-          reason: 'Up from the buttons reaches the corner');
+      expect(app.focusedLabel, 'Toate posturile',
+          reason: 'Up from the buttons lands on "Toate posturile"');
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(focusedButton(app), anyOf('Pauză', 'Redă'),
-          reason: 'Down from the corner comes back to play');
+          reason: 'Down from it comes back to play');
 
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
-          () => focusedButton(app) == 'Melodii recente',
-          reason: 'Right past the last button to reach the corner');
+      for (var n = 0; n < 8; n++) {
+        await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      }
+      expect(focusedButton(app), 'Nu îmi place',
+          reason: 'Right past the last button goes nowhere');
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Melodii recente', reason: app.describe());
       await app.pressRemote(LogicalKeyboardKey.arrowRight);
       expect(focusedButton(app), 'Adaugă la favorite', reason: app.describe());
 
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(focusedButton(app), anyOf('Pauză', 'Redă'),
           reason: 'Down from the corner comes back to play');
+    });
+  });
+
+  group('Se aude acum', () {
+    test(
+        'it is the list\'s first item: down the rows it scrolls up and away, '
+        'fading, and comes back at the top', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.tester.binding.handlePopRoute();
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowUp, () => onNowPlaying(app, Stations.alpha),
+          reason: 'Up to reach what plays', presses: 12);
+      final item = find.ancestor(
+          of: find.byType(TvNowPlayingItem, skipOffstage: false),
+          matching: find.byType(Opacity, skipOffstage: false));
+      double shown() => app.tester.widget<Opacity>(item.first).opacity;
+      Rect at() => app.tester.getRect(item.first);
+      final top = at().top;
+      expect(shown(), 1, reason: 'clear at the top');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pumpFor(const Duration(milliseconds: 600));
+      expect(at().top, closeTo(top, 1),
+          reason: 'the first row keeps it in sight');
+      expect(shown(), 1);
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.pumpFor(const Duration(milliseconds: 600));
+      expect(at().bottom, lessThan(top),
+          reason: 'it went up with the rows, as their first item');
+      expect(shown(), 0, reason: 'faded out past the brand\'s line');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      await app.pumpFor(const Duration(milliseconds: 600));
+      expect(at().top, closeTo(top, 1), reason: 'back at the top with it');
+      expect(shown(), 1);
+    });
+
+    test(
+        'a press on it starts its station again when it no longer plays, and '
+        'opens its page on pause; while it plays, a press only opens the '
+        'page', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: 'its page, play in focus');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () =>
+              !app.audio.playbackState.value.playing &&
+              focusedButton(app) == 'Redă',
+          reason: 'the station to pause');
+      await app.tester.binding.handlePopRoute();
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowUp, () => onNowPlaying(app, Stations.alpha),
+          reason: 'Up to reach what plays', presses: 12);
+
+      final again = DateTime.now();
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: 'its page to open on pause, the station starting');
+      await expectPlays(app, Stations.alpha, since: again);
+
+      // Playing: the page alone, the stream left as it is.
+      await app.tester.binding.handlePopRoute();
+      await app.waitFor(() => onNowPlaying(app, Stations.alpha),
+          reason: 'Back to come back to "Se aude acum"');
+      var stopped = false;
+      final watch = app.audio.playbackState.stream
+          .listen((state) => stopped |= !state.playing);
+      addTearDown(watch.cancel);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: 'its page to open, play in focus');
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(app.audio.currentStation.valueOrNull?.slug, Stations.alpha.slug);
+      expect(stopped, isFalse,
+          reason: 'what plays plays on, not tuned in again');
     });
   });
 
@@ -512,7 +629,6 @@ void main() {
       expect(app.tester.getRect(play).topLeft, playAt.topLeft,
           reason: 'its buttons where a radio\'s are');
     });
-
   });
 
   group('Subtitles', () {
@@ -1031,6 +1147,7 @@ void main() {
     /// From the station page, the corner's "Ascunde butoanele": the
     /// resting screen at once.
     Future<void> restNow(RadioApp app) async {
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
           () => focusedButton(app) == 'Ascunde butoanele',
           reason: 'the focus to reach "Ascunde butoanele"');

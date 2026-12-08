@@ -13,17 +13,23 @@ class TvNextStationButton extends StatelessWidget {
     super.key,
     required this.station,
     required this.onPressed,
+    this.focusNode,
+    this.onArrow,
   });
 
   final Station station;
   final VoidCallback onPressed;
+  final FocusNode? focusNode;
+  final KeyEventResult Function(TraversalDirection to)? onArrow;
 
   static const _logoSide = 22.0;
 
   @override
   Widget build(BuildContext context) {
     return TvFocusable(
+      focusNode: focusNode,
       onSelect: onPressed,
+      onArrow: onArrow,
       semanticLabel: 'Postul următor: ${station.title}',
       builder: (context, focused, _) {
         final ink = focused ? const Color(0xFF1C1C1E) : Colors.white;
