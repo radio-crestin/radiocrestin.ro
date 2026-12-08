@@ -64,6 +64,13 @@ def test_a_repeated_token_needs_a_blank_between_its_two_sayings():
     assert path.token_frames[0][0] == 5 and path.token_frames[1] == (20, 20)
 
 
+def test_a_whole_songs_letters_align():
+    # Thousands of states, as a song's lyrics make (a real song failed past the 127th).
+    tokens = [1 + index % 3 for index in range(1000)]
+    path = ctc.align(frames_saying({4 * index: token for index, token in enumerate(tokens)}, 4000), tokens, blank=0)
+    assert [first for first, _ in path.token_frames] == [4 * index for index in range(1000)]
+
+
 def test_audio_shorter_than_the_lyrics_cannot_be_aligned():
     assert ctc.align(frames_saying({}, 2), [1, 2, 3], blank=0) is None
 

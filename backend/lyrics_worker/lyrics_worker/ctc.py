@@ -40,7 +40,8 @@ def align(log_probs: np.ndarray, tokens: list[int], blank: int) -> Path | None:
     path = np.empty(frames, dtype=np.int64)
     for frame in range(frames - 1, -1, -1):
         path[frame] = state
-        state -= moves[frame, state]
+        # int(): NumPy 2 would make the state an int8 (the moves' type), which overflows past 127.
+        state -= int(moves[frame, state])
     on_tokens = path % 2 == 1
     token_frames = []
     for index in range(count):
