@@ -95,7 +95,7 @@ class StationsAdmin(SuperAppModelAdmin):
         'thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
         'now_playing_display', 'hls_url_display', 'player_link_display',
         'hls_data_links',
-        'config_version',
+        'config_version', 'id3_metadata_delay_offset_measured_at',
         'playlist_api_usage',
     ]
 
@@ -146,6 +146,8 @@ class StationsAdmin(SuperAppModelAdmin):
                 'metadata_timestamp_source',
                 'metadata_scrape_interval',
                 'id3_metadata_delay_offset',
+                'id3_metadata_delay_offset_auto',
+                'id3_metadata_delay_offset_measured_at',
                 'config_version',
             ),
         }),

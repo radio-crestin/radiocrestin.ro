@@ -33,6 +33,11 @@ class StationsNowPlayingHistory(models.Model):
         help_text=_("When the song started to be heard on the station, found by matching the stream's audio "
                     "to its recording; Song started at is when its title changed. Empty until measured."),
     )
+    icy_delay_seconds = models.FloatField(
+        _("ICY title delay"), null=True, blank=True,
+        help_text=_("Seconds from when the song started to be heard to when the station's ICY title for it "
+                    "was read (positive: the title came late); the station's delay offset is set from these."),
+    )
     recording_match_ber = models.FloatField(
         _("Recording match error"), null=True, blank=True,
         help_text=_("Share of fingerprint bits that differed at the match: lower is surer (unrelated audio ~0.5)."),

@@ -118,6 +118,11 @@ class SongWindowsTests(unittest.TestCase):
 
 
 class WindowBodyTests(unittest.TestCase):
+    def test_the_title_s_reading_time_goes_with_the_window(self):
+        body = sig.window_body([(100.0, 1), (100.5, 2)], 0.5, title_read_at=90.25)
+        self.assertEqual(body["title_read_at"], "1970-01-01T00:01:30.250+00:00")
+        self.assertNotIn("title_read_at", sig.window_body([(100.0, 1)], 0.5))
+
     def test_items_are_little_endian_and_start_is_the_first_items_time(self):
         body = sig.window_body([(1_800_000_000.25, 1), (1_800_000_000.75, 0xFFFFFFFF)], ITEM)
         self.assertEqual(struct.unpack("<2I", base64.b64decode(body["items"])), (1, 0xFFFFFFFF))

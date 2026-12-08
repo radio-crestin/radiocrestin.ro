@@ -9,7 +9,9 @@ stores when the recording's 0:00 played (`recording_started_at`) on the song's h
 while it plays, on the station's now playing. The apps time synced lyrics from it: a station's
 title is often seconds off its audio (10-16 s early on some, measured), and a station may cut the
 intro. The window reaches back before the title, so it also shows when the song started to be
-heard (`audio_started_at`): what the title's time should have been.
+heard (`audio_started_at`): what the title's time should have been. With when the pod read the
+song's ICY title (`title_read_at`), that is the station's ICY delay for the song
+(`icy_delay_seconds`), from which station_metadata_delay sets the station's delay offset.
 
 Later windows keep checking the place. One at least RATE_SPAN after the first measures the speed
 the station plays our copy at (`recording_rate`, seconds of the recording per second of the
@@ -31,7 +33,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from ..models import SongRecording, Stations, StationsNowPlaying, StationsNowPlayingHistory
-from . import fingerprint_match
+from . import fingerprint_match, station_metadata_delay
 from .history_timeline import stamp_history_row
 
 # Song plays whose start is this long before a window may still overlap it (a long song). The
@@ -59,6 +61,7 @@ class Play:
     recording_measured_at: Optional[datetime] = None
     recording_rate: Optional[float] = None
     audio_started_at: Optional[datetime] = None
+    icy_delay_seconds: Optional[float] = None
 
     @property
     def measured(self) -> bool:
@@ -94,7 +97,8 @@ def _plays(station_id: int, start: datetime, end: datetime) -> list[Play]:
             .filter(station_id=station_id, timestamp__lte=end, timestamp__gte=start - PLAY_LOOKBACK)
             .annotate(started=Coalesce('song_started_at', 'timestamp'))
             .order_by('-timestamp').values_list('song_id', 'started', 'recording_started_at',
-                                                'recording_measured_at', 'recording_rate', 'audio_started_at')[:50])
+                                                'recording_measured_at', 'recording_rate', 'audio_started_at',
+                                                'icy_delay_seconds')[:50])
     plays, seen = [], set()
     for song_id, started, *recording in rows:
         if started in seen:
@@ -150,8 +154,18 @@ def _measurement(play: Play, place: Place) -> Optional[Measurement]:
     return Measurement(corrected, place.ber, first_at, round(rate, 5), audio_started_at=heard)
 
 
+def _icy_delay(play: Play, measurement: Measurement, title_read_at: Optional[datetime]) -> Optional[float]:
+    """Seconds from the song's start in the audio to when the pod read its ICY title (positive: the
+    title came late), once the song's start is known; the play's, when it has one already."""
+    if play.icy_delay_seconds is not None or title_read_at is None or measurement.audio_started_at is None:
+        return play.icy_delay_seconds
+    if abs(title_read_at - play.started_at) > MAX_SHIFT:
+        return None             # the pod's title is another song than this play
+    return round((title_read_at - measurement.audio_started_at).total_seconds(), 2)
+
+
 @transaction.atomic
-def _store(station_id: int, play: Play, measurement: Measurement) -> None:
+def _store(station_id: int, play: Play, measurement: Measurement, icy_delay: Optional[float] = None) -> None:
     """Writes the measurement on the play's history rows and, while it plays, on the station's now
     playing plus one more history row: like a listener-count change, it makes the station part of
     the apps' next `changes_from_timestamp` diff, which only sees new rows."""
@@ -160,7 +174,7 @@ def _store(station_id: int, play: Play, measurement: Measurement) -> None:
     rows = StationsNowPlayingHistory.objects.filter(station_id=station_id, song_id=play.song_id)
     fields = {'recording_started_at': measurement.zero, 'recording_match_ber': measurement.ber,
               'recording_measured_at': measurement.measured_at, 'recording_rate': measurement.rate,
-              'audio_started_at': measurement.audio_started_at}
+              'audio_started_at': measurement.audio_started_at, 'icy_delay_seconds': icy_delay}
     (rows.filter(song_started_at=play.started_at) | rows.filter(song_started_at__isnull=True, timestamp=play.started_at)
      ).update(**fields)
     now_playing = StationsNowPlaying.objects.filter(
@@ -178,9 +192,11 @@ def _store(station_id: int, play: Play, measurement: Measurement) -> None:
     )
 
 
-def upsert(station_id: int, start: datetime, live: tuple[int, ...], item_seconds: float) -> dict:
+def upsert(station_id: int, start: datetime, live: tuple[int, ...], item_seconds: float,
+           title_read_at: Optional[datetime] = None) -> dict:
     """Measures the plays the window overlaps; `{"want": bool, "matched": [song ids]}`, want being
-    whether the station's current play still needs windows."""
+    whether the station's current play still needs windows. `title_read_at`: when the pod read the
+    current song's ICY title."""
     end = start + timedelta(seconds=len(live) * item_seconds)
     plays = _plays(station_id, start, end)
     recordings = {r.song_id: r for r in SongRecording.objects.filter(
@@ -202,6 +218,9 @@ def upsert(station_id: int, start: datetime, live: tuple[int, ...], item_seconds
             continue
         if measurement.rate is not None:
             want = want and index != 0
-        _store(station_id, play, measurement)
+        icy_delay = _icy_delay(play, measurement, title_read_at if index == 0 else None)
+        _store(station_id, play, measurement, icy_delay)
         matched.append(play.song_id)
+        if icy_delay is not None and play.icy_delay_seconds is None:
+            station_metadata_delay.upsert(station_id)
     return {'want': want, 'matched': matched}

@@ -22,7 +22,8 @@ class PodAudioSignatureView(View):
 
     POST /api/v1/pod-audio-signature/   (X-Streaming-Api-Key)
     Body: {station_slug, start: ISO time item 0 played (segment PDT), item_seconds, items: base64 of
-           little-endian uint32 Chromaprint items}
+           little-endian uint32 Chromaprint items, title_read_at: optional ISO time the pod read the
+           current song's ICY title, before the station's delay offset}
     Answer: {want: bool, matched: [song ids]}: whether to keep sending windows for the current song.
     """
 
@@ -35,11 +36,13 @@ class PodAudioSignatureView(View):
             item_seconds = float(body['item_seconds'])
             items = audio_sync.items_of(base64.b64decode(body['items'], validate=True))
             slug = str(body['station_slug'])
+            title_read_at = body.get('title_read_at')
+            title_read_at = datetime.fromisoformat(title_read_at.replace('Z', '+00:00')) if title_read_at else None
         except (KeyError, TypeError, ValueError, AttributeError, binascii.Error, UnicodeDecodeError):
             return JsonResponse({'error': 'Expected station_slug, start, item_seconds and items'}, status=400)
-        if start.tzinfo is None or not items or len(items) > MAX_ITEMS or not 0.05 < item_seconds < 0.5:
+        if start.tzinfo is None or (title_read_at and title_read_at.tzinfo is None) or not items or len(items) > MAX_ITEMS or not 0.05 < item_seconds < 0.5:
             return JsonResponse({'error': 'Bad window'}, status=400)
         station_id = Stations.objects.filter(slug=slug).values_list('id', flat=True).first()
         if station_id is None:
             return JsonResponse({'error': 'Station not found'}, status=404)
-        return JsonResponse(audio_sync.upsert(station_id, start, items, item_seconds))
+        return JsonResponse(audio_sync.upsert(station_id, start, items, item_seconds, title_read_at))

@@ -78,6 +78,8 @@ class SongStartTests(MonitorFixture):
         current = self.index()["current"]
         self.assertEqual(current["raw"], "Artist - Song")
         self.assertEqual(current["started_at"], 990.0)
+        # When the title was read, before the offset: Django measures the station's delay from it.
+        self.assertEqual(current["detected_at"], 1_000.0)
 
     def test_negative_offset_dates_later(self):
         mm.STATION_CONFIG_PATH.write_text(json.dumps(

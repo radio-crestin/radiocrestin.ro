@@ -12,7 +12,8 @@ most. It starts before the title because stations' titles come up to 16 s before
 Windows go on until Django answers `want: false` (it found 0:00 of the recording and a later window
 measured the rate it plays at, or the song has no recording yet) or MAX_WINDOWS_PER_SONG were sent.
 Django stores when the recording's 0:00 played, its rate and when the song started to be heard
-(services/audio_sync.py); the apps time lyrics from them.
+(services/audio_sync.py); the apps time lyrics from them. Each window also says when the title was
+read (`title_read_at`, before the station's delay offset): Django sets the offset from it.
 
 AUDIO_SIGNATURE=0 turns it off (entrypoint.sh does not start it).
 """
@@ -127,13 +128,14 @@ class SongWindows:
     def __init__(self):
         self.song = None
         self.started_at = 0.0
+        self.title_read_at = None
         self.wanted = False
         self.sent = 0
         self.sent_until = 0.0
 
-    def now_playing(self, song, started_at: float) -> None:
+    def now_playing(self, song, started_at: float, title_read_at: float | None = None) -> None:
         if song != self.song:
-            self.song, self.started_at = song, started_at
+            self.song, self.started_at, self.title_read_at = song, started_at, title_read_at
             self.wanted, self.sent, self.sent_until = True, 0, 0.0
 
     def due(self, items, item_seconds: float) -> list[tuple[float, int]] | None:
@@ -156,14 +158,18 @@ class SongWindows:
             self.wanted = False
 
 
-def window_body(window, item_seconds: float) -> dict:
+def window_body(window, item_seconds: float, title_read_at: float | None = None) -> dict:
     start = datetime.fromtimestamp(window[0][0], tz=timezone.utc)
     items = struct.pack(f'<{len(window)}I', *(item for _, item in window))
-    return {
+    body = {
         "start": start.isoformat(timespec="milliseconds"),
         "item_seconds": item_seconds,
         "items": base64.b64encode(items).decode(),
     }
+    if title_read_at:
+        body["title_read_at"] = datetime.fromtimestamp(title_read_at, tz=timezone.utc).isoformat(
+            timespec="milliseconds")
+    return body
 
 
 def decode(path: Path) -> bytes:
@@ -205,7 +211,8 @@ def run() -> None:
     while True:
         current = (_read_json(METADATA_PATH) or {}).get("current") or {}
         if current.get("started_at"):
-            windows.now_playing((current.get("raw"), current.get("started_at")), float(current["started_at"]))
+            windows.now_playing((current.get("raw"), current.get("started_at")), float(current["started_at"]),
+                                current.get("detected_at"))
         try:
             mtime = HISTORY_PATH.stat().st_mtime
         except OSError:
@@ -219,7 +226,8 @@ def run() -> None:
                     stream.add_segment(pcm, float(entry["wall"]), entry.get("disc"))
         window = windows.due(stream.items, stream.item_seconds)
         if window:
-            answer = django_api_client.report_audio_signature(window_body(window, stream.item_seconds))
+            answer = django_api_client.report_audio_signature(
+                window_body(window, stream.item_seconds, windows.title_read_at))
             windows.answered(window, answer)
         time.sleep(POLL_SECONDS)
 

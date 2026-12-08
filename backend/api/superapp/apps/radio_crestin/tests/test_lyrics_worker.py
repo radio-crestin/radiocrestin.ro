@@ -14,10 +14,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import (
-    Artists, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs, StationsNowPlaying,
-    StationsNowPlayingHistory, YoutubeChannel,
+    Artists, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs, Stations,
+    StationsNowPlaying, StationsNowPlayingHistory, YoutubeChannel,
 )
-from ..services import audio_sync, fingerprint_match, on_demand, song_lyrics_versions, song_recordings, worker_files
+from ..services import (
+    audio_sync, fingerprint_match, on_demand, song_lyrics_versions, song_recordings, station_metadata_delay, worker_files,
+)
 from .helpers import DUMMY_CACHE, make_station, report
 
 WORKER_KEY = 'test-worker-key'
@@ -354,15 +356,17 @@ class AudioSyncTests(TestCase):
         # The station cut 8 s of intro: 0:00 of the recording would have played 8 s before the title.
         self.zero = self.started - timedelta(seconds=8)
 
-    def window(self, first_item, count=161, items=None, rate=1.0, at_item=None):
+    def window(self, first_item, count=161, items=None, rate=1.0, at_item=None, title_read_at=None):
         """The station's audio from item `first_item` of the recording, played `rate` times as fast;
         sent at the time item `at_item` (by default `first_item`) would play."""
         items = items or noisy(self.reference[first_item:first_item + count], 0.1, self.rng)
         start = self.zero + timedelta(seconds=(DELAY + (first_item if at_item is None else at_item) * ITEM) / rate)
-        return self.client.post(reverse('api_v1_pod_audio_signature'), {
-            'station_slug': 'rve', 'start': start.isoformat(), 'item_seconds': ITEM,
-            'items': base64.b64encode(packed(items)).decode(),
-        }, content_type='application/json', HTTP_X_STREAMING_API_KEY=POD_KEY)
+        body = {'station_slug': 'rve', 'start': start.isoformat(), 'item_seconds': ITEM,
+                'items': base64.b64encode(packed(items)).decode()}
+        if title_read_at:
+            body['title_read_at'] = title_read_at.isoformat()
+        return self.client.post(reverse('api_v1_pod_audio_signature'), body, content_type='application/json',
+                                HTTP_X_STREAMING_API_KEY=POD_KEY)
 
     def test_the_recording_start_is_measured_and_shown_to_the_apps(self):
         response = self.window(400)
@@ -409,6 +413,16 @@ class AudioSyncTests(TestCase):
         self.assertLess(abs((row.recording_started_at - self.zero).total_seconds()), ITEM)
         self.assertLess(abs((row.audio_started_at - (self.zero + timedelta(seconds=0.5))).total_seconds()), ITEM)
 
+    def test_the_icy_title_s_delay_is_measured_against_the_song_s_start(self):
+        # The pod read the title 7 s after the song started to be heard (sound 0.5 s into it).
+        SongRecording.objects.update(fingerprint_sound_start_seconds=0.5)
+        items = [self.rng.getrandbits(32) for _ in range(150)] + noisy(self.reference[:250], 0.1, self.rng)
+        read_at = self.zero + timedelta(seconds=7.5)
+        self.window(-150, count=len(items), items=items, title_read_at=read_at)
+        rows = StationsNowPlayingHistory.objects.filter(station__slug='rve', icy_delay_seconds__isnull=False)
+        self.assertTrue(rows.exists())
+        self.assertAlmostEqual(rows.first().icy_delay_seconds, 7.0, delta=ITEM)
+
     def test_a_station_playing_another_edit_moves_0_00_to_follow_it(self):
         self.window(400)
         # 20 s later the station's copy is 10 s further on than ours would be: it left out a bar.
@@ -435,6 +449,36 @@ class AudioSyncTests(TestCase):
         report('rve', 'Alt cântec', started=timezone.now(), listeners=4)
         now_playing = StationsNowPlaying.objects.get(station__slug='rve')
         self.assertEqual((now_playing.recording_started_at, now_playing.recording_rate), (None, None))
+
+    def test_a_station_s_delay_offset_is_the_median_of_its_last_three_songs(self):
+        station = Stations.objects.get(slug='rve')
+        version = station.config_version
+        now = timezone.now()
+        for minutes, delay in ((30, -11.8), (20, -10.4), (10, -10.6)):
+            StationsNowPlayingHistory.objects.create(
+                station=station, song=self.song, timestamp=now - timedelta(minutes=minutes),
+                song_started_at=now - timedelta(minutes=minutes), icy_delay_seconds=delay)
+        self.assertEqual(station_metadata_delay.upsert(station.id), -10.6)
+        station.refresh_from_db()
+        self.assertEqual(station.id3_metadata_delay_offset, -10.6)
+        self.assertEqual(station.config_version, version + 1)      # the pods reload it
+        self.assertIsNotNone(station.id3_metadata_delay_offset_measured_at)
+        # Unchanged by less than half a second: no reload.
+        self.assertIsNone(station_metadata_delay.upsert(station.id))
+
+    def test_songs_that_disagree_or_a_station_set_by_hand_keep_the_offset(self):
+        self.assertIsNone(station_metadata_delay.measured_delay([-10.0, -2.0, 6.0]))
+        self.assertIsNone(station_metadata_delay.measured_delay([-10.0, -9.0]))
+        self.assertEqual(station_metadata_delay.measured_delay([-10.0, 6.0, -9.0]), -9.0)
+        self.assertEqual(station_metadata_delay.measured_delay([40.0, 41.0, 39.0]), 30.0)
+        station = Stations.objects.get(slug='rve')
+        Stations.objects.filter(id=station.id).update(id3_metadata_delay_offset_auto=False)
+        for minutes in (30, 20, 10):
+            StationsNowPlayingHistory.objects.create(
+                station=station, song=self.song, timestamp=timezone.now() - timedelta(minutes=minutes),
+                song_started_at=timezone.now() - timedelta(minutes=minutes), icy_delay_seconds=-10.0)
+        self.assertIsNone(station_metadata_delay.upsert(station.id))
+        self.assertEqual(Stations.objects.get(id=station.id).id3_metadata_delay_offset, 0.0)
 
     def test_only_pods_may_send(self):
         response = self.client.post(reverse('api_v1_pod_audio_signature'), {}, content_type='application/json')
