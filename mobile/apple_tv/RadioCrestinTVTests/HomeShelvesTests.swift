@@ -604,10 +604,19 @@ final class HomeControlRestoreTests: XCTestCase {
         XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
     }
 
-    /// The strips that only pass the focus on are never where it rests.
-    func test_the_passing_strips_give_play() {
-        XCTAssertEqual(restored(.toCorner), .play)
+    func test_nothing_held_gives_play() {
         XCTAssertEqual(restored(nil), .play)
+    }
+
+    /// "when going up, focus on toate posturile button": Up from the page
+    /// lands on it, whichever corner button tvOS found; moves along the top
+    /// line stay where they go.
+    func test_up_from_the_page_lands_on_all_stations() {
+        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .play, to: .list))
+        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .scrubber, to: .settings))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .play, to: .back))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .back, to: .list))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: nil, to: .favorite))
     }
 
     func test_without_buttons_settings_takes_it() {
