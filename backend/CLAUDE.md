@@ -94,7 +94,14 @@ api/superapp/apps/
 ### Folders
 - `api/`: the Django project (`superapp/apps/*`); its Docker build context
 - `streaming/`: stream controller, live-streaming image, station listing; with unit tests in `streaming/tests`
+- `image_proxy/`: cdn.radiocrestin.ro, which resizes images (Node + sharp); `npm test` inside it
 - `station-thumbnails/`: original station artwork
+
+### Images
+Every image the apps show is a file of our public bucket, served by the CDN by its path
+(`utils/cdn_proxy.py`, `image_proxy/README.md`). A thumbnail from another site (a song cover, a playlist
+item's picture) is copied into the bucket, compressed, within seconds of being named
+(`services/thumbnail_copies.py`); never hand clients a remote image URL.
 
 ### File Organization (paths inside `api/`)
 - **Admins**: `superapp/apps/<app_name>/admin/<model_name_slug>.py`

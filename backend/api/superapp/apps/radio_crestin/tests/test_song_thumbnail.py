@@ -13,13 +13,13 @@ from ..models import Songs, SongThumbnailChecks, StationsNowPlaying
 from ..services.song_thumbnail import (
     PLACEHOLDER_IMAGES_DIR, clean_song_thumbnail_url, is_placeholder_image,
 )
-from ..tasks.check_song_thumbnail import _is_public_http_url
+from ..tasks.copy_thumbnail import _is_public_http_url
 from .helpers import make_station, report
 
 # The module, not the task: the tasks package exports the task under the
 # module's name.
-check_task = import_module(
-    'superapp.apps.radio_crestin.tasks.check_song_thumbnail')
+copy_task = import_module(
+    'superapp.apps.radio_crestin.tasks.copy_thumbnail')
 
 INSTRUMENTAL_LOGO = (
     PLACEHOLDER_IMAGES_DIR / 'aripisprecer_instrumental.jpg').read_bytes()
@@ -89,8 +89,9 @@ class PublicUrlTests(SimpleTestCase):
         self.assertTrue(_is_public_http_url('https://8.8.8.8/a.png'))
 
 
-class CheckSongThumbnailTaskTests(TestCase):
-    """The file behind a URL decides, whatever the URL looks like."""
+class PlaceholderThumbnailTaskTests(TestCase):
+    """The file behind a URL decides, whatever the URL looks like. (Copies
+    of real pictures: test_thumbnail_copies.py.)"""
 
     @classmethod
     def setUpTestData(cls):
@@ -103,9 +104,9 @@ class CheckSongThumbnailTaskTests(TestCase):
             timestamp=timezone.now(), thumbnail_url=VA_INST, raw_data={})
 
     def _check(self, url, content):
-        with patch.object(check_task, '_download',
+        with patch.object(copy_task, '_download',
                           return_value=content) as download:
-            check_task.check_song_thumbnail(url)
+            copy_task.copy_thumbnail(url)
         return download
 
     def test_placeholder_file_is_cleared_from_every_song(self):
@@ -118,7 +119,7 @@ class CheckSongThumbnailTaskTests(TestCase):
         self.cover_song.refresh_from_db()
         self.assertEqual(self.cover_song.thumbnail_url, COVER)
 
-    def test_cover_is_kept(self):
+    def test_file_that_is_no_picture_is_left_as_it_is(self):
         self._check(COVER, b'a cover')
         self.cover_song.refresh_from_db()
         self.assertEqual(self.cover_song.thumbnail_url, COVER)
@@ -135,7 +136,7 @@ class CheckSongThumbnailTaskTests(TestCase):
 
 class ReportedThumbnailCheckTests(TestCase):
     """Both report paths skip URLs found to be logos and have new ones
-    checked once the report is committed."""
+    checked and copied once the report is committed."""
 
     @classmethod
     def setUpTestData(cls):
@@ -170,7 +171,7 @@ class ReportedThumbnailCheckTests(TestCase):
         self.assertIsNone(Songs.objects.get(id=result['song_id']).thumbnail_url)
 
     def test_new_thumbnail_is_checked_after_the_report_commits(self):
-        with patch.object(check_task.check_song_thumbnail, 'delay') as delay:
+        with patch.object(copy_task.copy_thumbnail, 'delay') as delay:
             with self.captureOnCommitCallbacks(execute=True):
                 report('pod-station', 'Cover Song', thumbnail_url=COVER)
                 delay.assert_not_called()
@@ -182,7 +183,7 @@ class ReportedThumbnailCheckTests(TestCase):
     def test_checked_thumbnail_is_not_checked_again(self):
         SongThumbnailChecks.objects.create(
             url=COVER, sha256='1' * 64, is_placeholder=False)
-        with patch.object(check_task.check_song_thumbnail, 'delay') as delay:
+        with patch.object(copy_task.copy_thumbnail, 'delay') as delay:
             with self.captureOnCommitCallbacks(execute=True):
                 report('pod-station', 'Cover Song', thumbnail_url=COVER)
         delay.assert_not_called()
