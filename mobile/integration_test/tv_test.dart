@@ -12,10 +12,12 @@ import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
+import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_marquee_text.dart';
 import 'package:radio_crestin/tv/widgets/tv_sheet.dart';
+import 'package:radio_crestin/tv/widgets/tv_video_surface.dart';
 import 'package:radio_crestin/tv/widgets/tv_youtube_search_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -340,6 +342,35 @@ void main() {
       await pressBackToList();
       await app.waitFor(() => onNowPlaying(app, Stations.alpha),
           reason: '"Toate posturile" to go back to "Se aude acum"');
+    });
+
+    test(
+        'a YouTube station\'s page offers "Postul următor" over its card; '
+        'it tunes that station in on the same page, play in focus',
+        (app) async {
+      await app.pressCard(Stations.youtubePlaylist);
+      final nextButton = find.byType(TvNextStationButton);
+      await app.waitFor(
+          () =>
+              find.byType(TvYoutubeUpNextCard).evaluate().isNotEmpty &&
+              nextButton.evaluate().isNotEmpty,
+          reason: 'the YouTube card to show, "Postul următor" over it',
+          timeout: const Duration(seconds: 30));
+      final next = app.tester.widget<TvNextStationButton>(nextButton).station;
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => app.focusedLabel == 'Postul următor: ${next.title}',
+          reason: 'Up from the card to reach "Postul următor"', presses: 3);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () =>
+              app.audio.currentStation.valueOrNull?.slug == next.slug &&
+              find.byType(TvYoutubeUpNextCard).evaluate().isEmpty &&
+              focusedButton(app) != null,
+          reason: '${next.title} to take over the page, its buttons in focus',
+          timeout: const Duration(seconds: 30));
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(focusedButton(app), anyOf('Pauză', 'Redă'),
+          reason: 'play in focus on the next station\'s page');
     });
 
     test(

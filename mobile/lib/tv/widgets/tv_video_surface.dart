@@ -144,6 +144,9 @@ class TvYoutubeUpNextCard extends StatelessWidget {
   /// The countdown's full length ([TvYoutubeAutoAdvance.delay]).
   final Duration delay;
 
+  /// The widest it gets.
+  static const maxWidth = 520.0;
+
   Future<void> _openOnYoutube() async {
     final url = item.url;
     if (url.isEmpty) return;
@@ -158,7 +161,7 @@ class TvYoutubeUpNextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: const BoxConstraints(maxWidth: maxWidth),
         child: Container(
           padding: const EdgeInsets.all(TvSpacing.lg),
           decoration: BoxDecoration(

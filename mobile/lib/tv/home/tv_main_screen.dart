@@ -19,6 +19,7 @@ import '../ambient/tv_gallery_picture.dart';
 import '../ambient/tv_idle_layer.dart';
 import '../ambient/tv_resting_screens.dart';
 import '../player/tv_lyrics_page.dart';
+import '../player/tv_next_station_button.dart';
 import '../player/tv_player_list_sheet.dart';
 import '../player/tv_player_model.dart';
 import '../player/tv_player_pane.dart';
@@ -389,7 +390,11 @@ class TvMainScreenState extends State<TvMainScreen>
 
   void _seatPlayIfSettling() {
     final until = _seatsPlayUntil;
-    if (until == null || DateTime.now().isAfter(until)) return;
+    final settling = until != null && DateTime.now().isBefore(until);
+    // Also when what held the focus went with the old station's page (a
+    // YouTube card left for a station with buttons): the user wants "the
+    // same flow while going through the channels".
+    if (!settling && !_focusWentAway) return;
     final play = _playerFocus.controls[TvPlayerFocus.play];
     // No play button (a YouTube clip's card stands in for it), or a
     // sheet over the page: the focus stays where it is.
@@ -397,6 +402,27 @@ class TvMainScreenState extends State<TvMainScreen>
     if (play.context == null || play.hasFocus) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
     _focusPlayButton();
+  }
+
+  /// The control in focus left the screen: the focus fell back to a scope.
+  static bool get _focusWentAway {
+    final focus = FocusManager.instance.primaryFocus;
+    return focus == null ||
+        focus is FocusScopeNode ||
+        !(focus.context?.mounted ?? false);
+  }
+
+  /// The station after what plays, as the channel key goes.
+  Station? get _nextStation {
+    final String? slug = _player.station?.slug;
+    return slug == null ? null : _data.getNextStation(slug);
+  }
+
+  /// "Postul următor" over a YouTube card: that station, on this page,
+  /// play in focus once its buttons come.
+  void _tuneInNext(Station next) {
+    _seatsPlayUntil = DateTime.now().add(_settling);
+    _audio.playStation(next);
   }
 
   /// Back on the page: the list, the focus back on the card it had (or on
@@ -1016,17 +1042,31 @@ class TvMainScreenState extends State<TvMainScreen>
               padding: EdgeInsets.fromLTRB(TvPlayerPane.leading,
                   TvPlayerPane.contentTop, TvLook.margin, 0),
               child: Align(
-                alignment: Alignment.topLeft,
+                alignment: Alignment.topCenter,
                 child: FadeTransition(
                   opacity: _pageShown,
-                  child: TvYoutubeUpNextCard(
-                    // A fresh card per item, so focus starts on its skip
-                    // button.
-                    key: ValueKey(youtube.id),
-                    item: youtube,
-                    countdown: widget.youtubeCountdown,
-                    onSkip: () => GetIt.instance<PlaylistController>()
-                        .notifyYoutubeItemEnded(itemId: youtube.id),
+                  child: SizedBox(
+                    width: TvYoutubeUpNextCard.maxWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 14,
+                      children: [
+                        if (_nextStation case final next?)
+                          TvNextStationButton(
+                            station: next,
+                            onPressed: () => _tuneInNext(next),
+                          ),
+                        TvYoutubeUpNextCard(
+                          // A fresh card per item, so focus starts on its
+                          // skip button.
+                          key: ValueKey(youtube.id),
+                          item: youtube,
+                          countdown: widget.youtubeCountdown,
+                          onSkip: () => GetIt.instance<PlaylistController>()
+                              .notifyYoutubeItemEnded(itemId: youtube.id),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
