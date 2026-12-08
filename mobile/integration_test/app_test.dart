@@ -35,6 +35,7 @@ import 'package:radio_crestin/widgets/animated_play_button.dart';
 import 'package:radio_crestin/widgets/announcement_theme_colors.dart';
 import 'package:radio_crestin/widgets/inline_markdown.dart';
 import 'package:radio_crestin/widgets/lyrics_sheet.dart';
+import 'package:radio_crestin/widgets/playlist_player_section.dart';
 import 'package:radio_crestin/widgets/shrink_to_fit_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -345,7 +346,9 @@ void main() {
   });
 
   // Every station shows in the same layout, so nothing moves: a station
-  // without a song names itself in the song's place.
+  // without a song names itself in the song's place, and a radio, a TV
+  // channel, a playlist's clip and a YouTube clip have their buttons in
+  // the same places.
   group('Full player layout', () {
     Finder inFullPlayer(Finder finder) =>
         find.descendant(of: find.byType(FullAudioPlayer), matching: finder);
@@ -466,6 +469,76 @@ void main() {
       await app.pumpFor(const Duration(milliseconds: 500));
       expectSameLayout(fullPlayerLayout(app), withoutSong,
           reason: 'nothing moves in the full player when the song starts');
+    });
+
+    test(
+        'a radio, a TV channel, a playlist clip and a YouTube clip have '
+        'their buttons in the same places', (app) async {
+      final playlist = GetIt.instance<PlaylistController>();
+      final layouts = <FakeStation, Map<String, Rect>>{};
+      for (final station in [
+        Stations.alpha,
+        Stations.tvOne,
+        Stations.audioPlaylist,
+        Stations.subtitlesVideo,
+        Stations.youtubePlaylist,
+      ]) {
+        await app.tapStation(station);
+        await app.waitFor(
+            () =>
+                app.audio.currentStation.valueOrNull?.slug == station.slug &&
+                (!station.isPlaylist ||
+                    playlist.currentItem.valueOrNull != null),
+            reason: '${station.title} to start');
+        await app.showFullPlayer();
+        await app.waitFor(
+            () => songLine() != null && keyed<Align>('artist-') != null,
+            reason: '${station.title} in the full player');
+        await app.pumpFor(const Duration(seconds: 2));
+        layouts[station] = fullPlayerLayout(app,
+            lastAction: station.isPlaylist ? 'listă' : 'istoric');
+        if (station == Stations.audioPlaylist) {
+          expect(inFullPlayer(find.byType(Slider)).hitTestable(),
+              findsOneWidget,
+              reason: "an audio clip's seek bar shows under its title");
+        }
+        await app.closeFullPlayer();
+      }
+      final radio = layouts[Stations.alpha]!;
+      for (final MapEntry(key: station, value: layout) in layouts.entries) {
+        expectSameLayout(layout, radio,
+            reason: '${station.title} has the buttons where a radio has them');
+      }
+    });
+
+    test('a playlist lists its items from "listă", and a tap plays one',
+        (app) async {
+      const station = Stations.audioPlaylist;
+      final playlist = GetIt.instance<PlaylistController>();
+      await app.tapStation(station);
+      await app.waitFor(
+          () => playlist.currentItem.valueOrNull?.id == station.audioItemId,
+          reason: 'the first clip to start');
+      await app.showFullPlayer();
+      await app.tapText('listă');
+      final sheet = find.byType(PlaylistItemsSheet);
+      Finder inSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text)).hitTestable();
+      expect(inSheet('Listă de redare'), findsOneWidget,
+          reason: 'the sheet of the items');
+      expect(inSheet('${station.title} sermon'), findsOneWidget,
+          reason: 'the clip playing, in view');
+
+      await app.tester.tap(inSheet('${station.title} second sermon'));
+      await app.waitFor(
+          () =>
+              playlist.currentItem.valueOrNull?.id ==
+                  station.secondAudioItemId &&
+              sheet.evaluate().isEmpty,
+          reason: 'a tap to play the second clip and close the sheet');
+      await app.waitFor(
+          () => songLine() == '${station.title} second sermon',
+          reason: "the second clip in the song's place");
     });
   });
 
@@ -2634,9 +2707,14 @@ void main() {
       expect(playlist.currentItem.value?.id, playing,
           reason: 'the clip that played still plays');
       await app.expectAudioAdvances(const Duration(seconds: 5));
-      await app.openFullPlayer();
-      expect(find.text(title), findsWidgets,
-          reason: 'the full player lists the new item');
+      await app.showFullPlayer();
+      await app.tapText('listă');
+      expect(
+          find.descendant(
+              of: find.byType(PlaylistItemsSheet),
+              matching: find.text(title)),
+          findsOneWidget,
+          reason: 'the playlist\'s items list the new one');
     });
   });
 

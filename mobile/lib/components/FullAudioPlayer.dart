@@ -15,7 +15,9 @@ import 'package:radio_crestin/services/song_like_service.dart';
 import 'package:radio_crestin/widgets/review_modal.dart';
 import 'package:radio_crestin/widgets/song_history_modal.dart';
 import '../services/analytics_service.dart';
+import '../services/playlist_controller.dart';
 import '../services/song_lyrics_service.dart';
+import '../utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:get_it/get_it.dart';
@@ -24,6 +26,7 @@ import '../appAudioHandler.dart';
 import '../types/Station.dart';
 import '../widgets/station_announcements.dart';
 import '../widgets/animated_play_button.dart';
+import '../widgets/bottom_toast.dart';
 import '../widgets/cast_button.dart';
 import '../widgets/copied_toast.dart';
 import '../widgets/lyrics_sheet.dart';
@@ -36,6 +39,7 @@ import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/song_actions_button.dart';
 import '../widgets/song_search_tip.dart';
 import '../widgets/video_overlay_controls.dart';
+import '../widgets/youtube_iframe_player.dart';
 
 /// Responsive sizing for the full-screen player, derived from the screen size.
 @immutable
@@ -79,10 +83,22 @@ const double _minArtworkSize = 140.0;
 /// Largest artwork, reached on tablets in portrait.
 const double _maxArtworkSize = 480.0;
 
+/// Gap under the portrait action row, above the panel's bottom inset. On
+/// an iPhone with a home indicator the labels end on the 34pt safe-area
+/// line (12 inset + 12 gap + the actions' 10 of padding), so the row sits
+/// as low as it can without reaching into the indicator's area.
+const double _bottomActionsGap = 12.0;
+
+/// Height of the slot under the song where a playlist's audio clip shows
+/// its seek bar. Every station keeps it, empty without a bar, so the
+/// transport under it is in the same place for a radio, a TV channel, a
+/// video and a YouTube clip.
+const double _seekBarSlotHeight = 32.0;
+
 /// Height of the portrait player besides the artwork and the text: drag
-/// handle, header, transport, action icons, bottom inset and the gaps
-/// between them.
-const double _fixedChromeHeight = 300.0;
+/// handle, header, the seek bar's slot, transport, action icons, bottom
+/// inset and the gaps between them.
+const double _fixedChromeHeight = 288.0 + _seekBarSlotHeight;
 
 /// Height of the portrait player text, which grows with the system text
 /// size: the song title slot, the artist line and the action labels.
@@ -159,9 +175,9 @@ typedef LandscapeTransportSizes = ({
 });
 
 /// Height of the landscape right-hand column besides its text and the play
-/// button: the station row (56), the action icons with their padding (44)
-/// and the least gaps between its three groups (2 × 14).
-const double _landscapeChromeHeight = 128.0;
+/// button: the station row (56), the seek bar's slot, the action icons with
+/// their padding (44) and the least gaps between its three groups (2 × 14).
+const double _landscapeChromeHeight = 128.0 + _seekBarSlotHeight;
 
 /// Height of the landscape right-hand column text, which grows with the
 /// system text size: the song title slot, the artist line and the action
@@ -238,6 +254,25 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   Station? currentStation;
   bool _isVideoMode = false;
   bool _audioOnlyFallback = false;
+
+  /// What a playlist station plays: the item in the song's place.
+  PlaylistNowPlaying _playlist = PlaylistNowPlaying.none;
+
+  /// "Element indisponibil", when the playlist skips an item it can't play.
+  OverlayEntry? _skipToast;
+
+  /// Keeps the YouTube player, and the clip in it, when the phone turns and
+  /// the player moves between the portrait and the landscape layouts.
+  final _youtubeKey = GlobalKey();
+
+  bool get _isPlaylist => currentStation?.isPlaylist ?? false;
+
+  /// Whether a playlist's YouTube clip takes the artwork's place.
+  bool get _showsYoutube => _isPlaylist && _playlist.isYoutube;
+
+  /// Whether a 16:9 video, a TV channel's, a clip's or YouTube's, takes the
+  /// artwork's place.
+  bool get _showsVideoBox => _isVideoMode || _showsYoutube;
   bool _panelExpanded = false;
   final List _subscriptions = [];
   List<String> _favoriteSlugs = [];
@@ -259,8 +294,22 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   bool _songSearchTipDue = false;
 
   /// The line under the artwork: the song's title, or the station's name
-  /// when it names no song, as everywhere in the app.
-  String _primaryLine() => currentStation?.songTitleOrStationName ?? '';
+  /// when it names no song, as everywhere in the app; a playlist's item.
+  String _primaryLine() {
+    final station = currentStation;
+    if (station == null) return '';
+    if (!station.isPlaylist) return station.songTitleOrStationName;
+    final title = _playlist.item?.title ?? '';
+    return title.isNotEmpty ? title : station.displayTitle;
+  }
+
+  /// The line under it: the song's artist, or where a playlist's item is in
+  /// the list ("3 din 12").
+  String _secondaryLine() {
+    final station = currentStation;
+    if (station == null) return '';
+    return station.isPlaylist ? _playlist.position : station.songArtist;
+  }
 
   /// Whether the station named its song, so a YouTube search can find it.
   bool get _hasSong {
@@ -348,6 +397,10 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       }
     }));
 
+    if (GetIt.instance.isRegistered<PlaylistController>()) {
+      _watchPlaylist(GetIt.instance<PlaylistController>());
+    }
+
     // Whether the panel is expanded — gates the inline YouTube surface so it is
     // hidden (but still mounted + playing) while collapsed to the mini player.
     _panelExpanded = widget.slidingUpPanelController.isExpandedSubject.value;
@@ -392,22 +445,42 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     LyricsSheet.show(context, audioHandler: widget.audioHandler);
   }
 
+  /// Follows what a playlist plays, and says so when it skips an item it
+  /// can't play.
+  void _watchPlaylist(PlaylistController playlist) {
+    _subscriptions.add(PlaylistNowPlaying.watch(playlist).listen((value) {
+      if (mounted) setState(() => _playlist = value);
+    }));
+    _subscriptions.add(playlist.transientMessages.stream.listen((message) {
+      if (!mounted) return;
+      removeBottomToast(_skipToast);
+      _skipToast = showBottomToast(
+        context,
+        title: 'Element indisponibil',
+        message: message,
+        icon: Icons.skip_next_rounded,
+        duration: const Duration(seconds: 2),
+        onDismissed: () => _skipToast = null,
+      );
+    }));
+  }
+
   @override
   void dispose() {
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
+    removeBottomToast(_skipToast);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Playlist stations get a dedicated layout (per-item transport + track
-    // list) instead of the single-artwork radio layout.
-    if (currentStation?.isPlaylist ?? false) {
-      return _buildPlaylistPlayer(context);
-    }
-
+    // Every kind of station, radio, TV or playlist, has the one layout: its
+    // picture or video in the same box, then its song (a playlist's item),
+    // the seek bar's slot, the transport and the actions, each in the same
+    // place, so nothing moves between stations.
+    //
     // Responsive layout derived from the available screen size. Extracted to a
     // pure, unit-tested function so the sizing math — including the degenerate
     // Size.zero case that used to throw ArgumentError from num.clamp — stays
@@ -439,12 +512,13 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         children: [
           _buildDragHandle(context),
           const SizedBox(height: 6.0),
-          _buildHeader(context),
+          _buildHeader(context, showCast: !_isPlaylist),
           const Spacer(flex: 2),
           _buildMediaSlot(context,
               thumbSize: layout.thumbSize, width: screen.width),
           const Spacer(flex: 3),
           SizedBox(width: layout.infoWidth, child: _buildSongInfo(context)),
+          SizedBox(width: layout.infoWidth, child: _buildSeekBarSlot()),
           const Spacer(flex: 4),
           _buildTransportControls(
             context,
@@ -454,7 +528,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           ),
           const Spacer(flex: 4),
           _buildBottomActionRow(context),
-          const SizedBox(height: 24.0),
+          const SizedBox(height: _bottomActionsGap),
         ],
       ),
     );
@@ -517,7 +591,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     final (double slotW, double slotH) = _landscapeMediaSize(
       maxWidth: width,
       maxHeight: height,
-      isVideo: _isVideoMode,
+      isVideo: _showsVideoBox,
     );
     return Row(
       children: [
@@ -578,10 +652,14 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
                       textAlign: TextAlign.start,
                     ),
                   ),
-                  _buildCastButton(context),
+                  if (_isPlaylist)
+                    const SizedBox.square(dimension: PlayerCastButton.size)
+                  else
+                    _buildCastButton(context),
                 ],
               ),
               _buildSongInfo(context, textSizes: _landscapeSongTextSizes),
+              _buildSeekBarSlot(),
             ],
           ),
           _buildTransportControls(
@@ -752,7 +830,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       },
       child: ShrinkToFitText(
         _primaryLine(),
-        key: ValueKey('song-${currentStation?.songTitle}-${currentStation?.id}'),
+        key: ValueKey('song-${_primaryLine()}-${currentStation?.id}'),
         textAlign: TextAlign.start,
         minFontSize: _songTitleMinFontSize,
         twoLineMinFontSize: _songTitleTwoLineMinFontSize,
@@ -774,10 +852,10 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       // Full width, so the outgoing and incoming names share a start edge
       // while they crossfade.
       child: Align(
-        key: ValueKey('artist-${currentStation?.songArtist}-${currentStation?.id}'),
+        key: ValueKey('artist-${_secondaryLine()}-${currentStation?.id}'),
         alignment: AlignmentDirectional.centerStart,
         child: Text(
-          currentStation?.songArtist ?? "",
+          _secondaryLine(),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -825,20 +903,39 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           ),
         ),
         const SizedBox(width: 16),
-        _RatingButtons(
-          likeStatus: GetIt.instance<SongLikeService>().getLikeStatus(songId),
-          onLike: () {
-            AnalyticsService.instance.capture('button_clicked', {'button_name': 'like_song', 'station_id': currentStation?.id, 'station_slug': currentStation?.slug, 'song_id': currentStation?.songId});
-            _showReviewModal(context, initialStars: 5);
-          },
-          onDislike: () {
-            AnalyticsService.instance.capture('button_clicked', {'button_name': 'dislike_song', 'station_id': currentStation?.id, 'station_slug': currentStation?.slug, 'song_id': currentStation?.songId});
-            _showReviewModal(context, initialStars: 1);
-          },
+        // A playlist's items are not songs to rate; their room stays, so
+        // the title wraps as a song's does.
+        Visibility(
+          visible: !_isPlaylist,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: _RatingButtons(
+            likeStatus:
+                GetIt.instance<SongLikeService>().getLikeStatus(songId),
+            onLike: () {
+              AnalyticsService.instance.capture('button_clicked', {'button_name': 'like_song', 'station_id': currentStation?.id, 'station_slug': currentStation?.slug, 'song_id': currentStation?.songId});
+              _showReviewModal(context, initialStars: 5);
+            },
+            onDislike: () {
+              AnalyticsService.instance.capture('button_clicked', {'button_name': 'dislike_song', 'station_id': currentStation?.id, 'station_slug': currentStation?.slug, 'song_id': currentStation?.songId});
+              _showReviewModal(context, initialStars: 1);
+            },
+          ),
         ),
       ],
     );
   }
+
+  /// The slot under the song where a playlist's audio clip shows its seek
+  /// bar: the same height, empty, for every other station.
+  Widget _buildSeekBarSlot() => SizedBox(
+        height: _seekBarSlotHeight,
+        child: _isPlaylist &&
+                GetIt.instance.isRegistered<PlaylistController>()
+            ? PlaylistSeekBar(audioHandler: widget.audioHandler)
+            : null,
+      );
 
   /// Transport controls: prev | play/pause | next, as bare glyphs in the
   /// text color, the way Apple Music shows them. [alignStart] lines the
@@ -858,7 +955,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       children: <Widget>[
         SongSearchTipTapRegion(
           child: IconButton(
-            tooltip: 'Stația anterioară',
+            tooltip: _isPlaylist ? 'Elementul anterior' : 'Stația anterioară',
             iconSize: skipIconSize,
             color: glyphColor,
             onPressed: () {
@@ -880,7 +977,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         SizedBox(width: skipSpacing),
         SongSearchTipTapRegion(
           child: IconButton(
-            tooltip: 'Stația următoare',
+            tooltip: _isPlaylist ? 'Elementul următor' : 'Stația următoare',
             iconSize: skipIconSize,
             color: glyphColor,
             onPressed: () {
@@ -924,12 +1021,20 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           _showShareSheet(context);
         },
       ),
-      _buildActionButton(
-        context,
-        icon: Icons.history,
-        label: 'istoric',
-        onTap: () => _showSongHistory(context),
-      ),
+      // A radio's recent songs; a playlist's items, as Apple TV has them.
+      _isPlaylist
+          ? _buildActionButton(
+              context,
+              icon: Icons.queue_music_rounded,
+              label: 'listă',
+              onTap: () => _showPlaylistItems(context),
+            )
+          : _buildActionButton(
+              context,
+              icon: Icons.history,
+              label: 'istoric',
+              onTap: () => _showSongHistory(context),
+            ),
     ];
 
     // Keyed here: withClampedTextScaling drops the key it is given.
@@ -1036,38 +1141,21 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     );
   }
 
-  /// Crossfades between the square station thumbnail of [thumbSize] and,
-  /// in video mode, the 16:9 video, [videoWidth] wide.
+  /// The square artwork of [thumbSize] or, for a video (a TV channel's, a
+  /// playlist's clip or a YouTube clip), the 16:9 video, [videoWidth] wide.
   Widget _buildArtwork(
     BuildContext context,
     double thumbSize, {
     required double videoWidth,
   }) {
-    if (_isVideoMode) {
+    if (_showsVideoBox) {
       // The picture with its controls over it, as in the YouTube app; the
       // station, song and transport stay around it as for a radio.
-      final isLive = currentStation?.isTv ?? false;
-      return AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
-        child: SizedBox(
-          key: const ValueKey('player-video-surface'),
-          width: videoWidth,
-          height: videoWidth * 9 / 16,
-          child: VideoPlayerStage(
-            videoService: widget.audioHandler.videoService,
-            fullscreen: _videoFullscreen,
-            title: currentStation?.displayTitle ?? '',
-            isLive: isLive,
-            onPlay: widget.audioHandler.play,
-            onPause: widget.audioHandler.pause,
-            onSeek: isLive ? null : widget.audioHandler.seek,
-            borderRadius:
-                const BorderRadius.all(Radius.circular(AppRadius.artwork)),
-            artworkUrl: currentStation?.thumbnailUrl,
-          ),
-        ),
+      return SizedBox(
+        key: const ValueKey('player-video-surface'),
+        width: videoWidth,
+        height: videoWidth * 9 / 16,
+        child: _showsYoutube ? _buildYoutube() : _buildVideoStage(),
       );
     }
 
@@ -1097,6 +1185,77 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     );
   }
 
+  /// The media_kit video: a TV channel, live, or a playlist's clip, with its
+  /// seek bar and the previous and next clip over the picture.
+  Widget _buildVideoStage() {
+    final station = currentStation;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.artwork));
+    if (_isPlaylist && GetIt.instance.isRegistered<PlaylistController>()) {
+      final item = _playlist.item;
+      final seconds = item?.durationSeconds;
+      return VideoPlayerStage(
+        videoService: widget.audioHandler.videoService,
+        fullscreen: _videoFullscreen,
+        title: item?.title ?? station?.displayTitle ?? '',
+        showTransport: true,
+        onPlay: widget.audioHandler.play,
+        onPause: widget.audioHandler.pause,
+        onSkipNext: widget.audioHandler.skipToNext,
+        onSkipPrevious: widget.audioHandler.skipToPrevious,
+        onSeek: GetIt.instance<PlaylistController>().seek,
+        // The seek bar works before the player knows the clip's length.
+        fallbackDuration: seconds != null ? Duration(seconds: seconds) : null,
+        borderRadius: radius,
+        artworkUrl: item?.thumbnailUrl ?? station?.thumbnailUrl,
+      );
+    }
+    final isLive = station?.isTv ?? false;
+    return VideoPlayerStage(
+      videoService: widget.audioHandler.videoService,
+      fullscreen: _videoFullscreen,
+      title: station?.displayTitle ?? '',
+      isLive: isLive,
+      onPlay: widget.audioHandler.play,
+      onPause: widget.audioHandler.pause,
+      onSeek: isLive ? null : widget.audioHandler.seek,
+      borderRadius: radius,
+      artworkUrl: station?.thumbnailUrl,
+    );
+  }
+
+  /// A playlist's YouTube clip. It stays in the tree while the panel is
+  /// closed, so the clip plays on under the mini player: only its picture
+  /// hides (the webview follows this placeholder from the app's overlay).
+  Widget _buildYoutube() {
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.artwork)),
+      child: Offstage(
+        offstage: !_panelExpanded,
+        child: YoutubeIframePlayer(
+          key: _youtubeKey,
+          item: _playlist.item!,
+          controller: GetIt.instance<PlaylistController>(),
+        ),
+      ),
+    );
+  }
+
+  /// The artwork's picture: the song's or the station's, or a playlist
+  /// item's (the station's when it has none).
+  Widget _buildPicture(int pixels) {
+    final station = currentStation!;
+    if (!station.isPlaylist) {
+      return station.displayThumbnail(cacheWidth: pixels, sourceWidth: pixels);
+    }
+    final itemUrl = _playlist.item?.thumbnailUrl ?? '';
+    return Utils.displayImage(
+      itemUrl.isNotEmpty ? itemUrl : station.thumbnailUrl ?? '',
+      fallbackImageUrl: station.thumbnailUrl,
+      cache: true,
+      cacheWidth: pixels,
+    );
+  }
+
   /// The station's or the song's artwork, crossfading between songs.
   Widget _buildThumbnail(BuildContext context, double thumbSize) {
     // Decoded, and fetched from the image CDN, at the size it is drawn, so
@@ -1108,7 +1267,8 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         return FadeTransition(opacity: animation, child: child);
       },
       child: Container(
-        key: ValueKey('thumb-${currentStation?.id}-${currentStation?.songId}'),
+        key: ValueKey('thumb-${currentStation?.id}-'
+            '${_isPlaylist ? _playlist.item?.id : currentStation?.songId}'),
         width: thumbSize,
         height: thumbSize,
         decoration: BoxDecoration(
@@ -1129,13 +1289,9 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (currentStation != null)
-                currentStation!.displayThumbnail(
-                  cacheWidth: pixels,
-                  sourceWidth: pixels,
-                ),
-              // "Doar audio" chip when a TV channel's video couldn't render and
-              // playback fell back to audio-only.
+              if (currentStation != null) _buildPicture(pixels),
+              // "Doar audio" chip when a TV channel's or a clip's video
+              // couldn't render and playback fell back to audio-only.
               if (_audioOnlyFallback)
                 const Positioned(
                   top: 8,
@@ -1145,94 +1301,6 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  /// Full player layout for playlist stations: header + [PlaylistPlayerSection]
-  /// (media surface, scrubber, transport, track list) + a slim action row.
-  Widget _buildPlaylistPlayer(BuildContext context) {
-    final station = currentStation!;
-    final isFavorite = _favoriteSlugs.contains(station.slug);
-    return _PlayerPanel(
-      bottomInset: widget.bottomInset,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _buildDragHandle(context),
-          const SizedBox(height: 6.0),
-          _buildHeader(context, showCast: false),
-          const SizedBox(height: 4),
-          Expanded(
-            child: PlaylistPlayerSection(
-              audioHandler: widget.audioHandler,
-              station: station,
-              panelExpanded: _panelExpanded,
-            ),
-          ),
-          // Slim action row: favorite | share | sleep.
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: _maxActionLabelTextScale,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    AnalyticsService.instance.capture('button_clicked', {
-                      'button_name': 'favorite',
-                      'station_id': station.id,
-                      'station_slug': station.slug,
-                    });
-                    widget.audioHandler.toggleStationFavorite(station);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(10.0),
-                    child: Column(
-                      children: [
-                        Icon(
-                          isFavorite
-                              ? Icons.favorite_sharp
-                              : Icons.favorite_border_sharp,
-                          size: 23,
-                          color: isFavorite
-                              ? Theme.of(context).primaryColor
-                              : Theme.of(context).colorScheme.onSurface,
-                        ),
-                        const _ActionLabel('favorit'),
-                      ],
-                    ),
-                  ),
-                ),
-                _buildActionButton(
-                  context,
-                  icon: _shareIcon(context),
-                  label: 'trimite',
-                  onTap: () {
-                    AnalyticsService.instance.capture('button_clicked', {
-                      'button_name': 'share',
-                      'station_id': station.id,
-                      'station_slug': station.slug,
-                    });
-                    _showShareSheet(context);
-                  },
-                ),
-                SleepTimerButton(
-                  service: widget.audioHandler.sleepTimer,
-                  onTap: () {
-                    AnalyticsService.instance.capture('button_clicked', {
-                      'button_name': 'sleep_timer',
-                      'station_id': station.id,
-                      'station_slug': station.slug,
-                    });
-                    _showSleepTimerSheet(context);
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24.0),
-        ],
       ),
     );
   }
@@ -1307,6 +1375,16 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   }
 
   /// Opens the songs the current station played lately.
+  void _showPlaylistItems(BuildContext context) {
+    final station = currentStation;
+    if (station == null) return;
+    AnalyticsService.instance.capture('button_clicked', {'button_name': 'playlist_items', 'station_id': station.id, 'station_slug': station.slug});
+    PlaylistItemsSheet.show(
+      context,
+      stationThumbnailUrl: station.thumbnailUrl,
+    );
+  }
+
   void _showSongHistory(BuildContext context) {
     final station = currentStation;
     if (station == null) return;
