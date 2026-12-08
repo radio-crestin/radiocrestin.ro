@@ -37,6 +37,8 @@ class Songs(models.Model):
             )
         ]
         ordering = ('artist', 'name')
+        # A copied thumbnail replaces its URL on every song showing it (tasks/copy_thumbnail.py).
+        indexes = [models.Index(fields=['thumbnail_url'], name='songs_thumbnail_url_idx')]
 
     def __str__(self):
         artist_name = self.artist.name if self.artist else "Unknown Artist"

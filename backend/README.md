@@ -116,6 +116,7 @@ backend/
 │   ├── live_streaming/     The pod's image: FFmpeg + NGINX, with a dev player
 │   ├── station_listing.py  Lists the stations the controller should run
 │   └── tests/
+├── image_proxy/            cdn.radiocrestin.ro: resizes the images of our bucket, by path (its README)
 ├── station-thumbnails/     Original station artwork
 ├── docs/screenshots/       The images in this README
 ├── docker-compose.yaml     The local stack
