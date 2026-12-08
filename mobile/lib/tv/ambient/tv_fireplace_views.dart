@@ -137,7 +137,7 @@ class TvFireplaceButton extends StatelessWidget {
     return switch (fireplace.files) {
       TvFireplaceFiles.downloading =>
         'Se descarcă șemineul · ${tvPercent(fireplace.downloadProgress)}',
-      TvFireplaceFiles.failed => 'Șemineul nu s-a descărcat · Reîncearcă',
+      TvFireplaceFiles.failed => 'Nu s-a descărcat · Reîncearcă',
       _ => name(isOn: true),
     };
   }

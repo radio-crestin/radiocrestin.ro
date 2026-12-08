@@ -123,7 +123,7 @@ struct FireplaceCornerButton<Control: Hashable>: View {
         case let .downloading(fraction):
             return "Se descarcă șemineul · \(Int((fraction * 100).rounded()))%"
         case .failed:
-            return "Șemineul nu s-a descărcat · Reîncearcă"
+            return "Nu s-a descărcat · Reîncearcă"
         case .idle, .ready:
             return name(isOn: true)
         }

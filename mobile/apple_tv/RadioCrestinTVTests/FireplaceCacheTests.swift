@@ -374,7 +374,7 @@ final class FireplaceDownloadNamesTests: XCTestCase {
     func test_the_corner_button_says_how_far_the_download_is_or_that_it_failed() {
         typealias Button = FireplaceCornerButton<Int>
         XCTAssertEqual(Button.name(isOn: true, files: .downloading(0.42)), "Se descarcă șemineul · 42%")
-        XCTAssertEqual(Button.name(isOn: true, files: .failed), "Șemineul nu s-a descărcat · Reîncearcă")
+        XCTAssertEqual(Button.name(isOn: true, files: .failed), "Nu s-a descărcat · Reîncearcă")
         XCTAssertEqual(Button.name(isOn: true, files: .ready), "Șemineu pornit")
         XCTAssertEqual(Button.name(isOn: false, files: .failed), "Pornește șemineul")
     }

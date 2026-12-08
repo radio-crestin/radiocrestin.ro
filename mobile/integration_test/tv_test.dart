@@ -1547,7 +1547,7 @@ void main() {
         await app.pressRemote(LogicalKeyboardKey.select);
         await app.waitFor(
             () =>
-                focusedButton(app) == 'Șemineul nu s-a descărcat · Reîncearcă',
+                focusedButton(app) == 'Nu s-a descărcat · Reîncearcă',
             reason: 'the button to say the download failed');
         expect(fireplace.isShowing, isFalse, reason: 'no fire without files');
         expect(fireplace.videoController, isNull,
