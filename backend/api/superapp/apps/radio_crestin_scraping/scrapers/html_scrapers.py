@@ -192,7 +192,15 @@ class RadioFiladelfiaScraper(BaseScraper):
 
 
 class SonicPanelScraper(BaseScraper):
-    """Scraper for SonicPanel API"""
+    """Scraper for SonicPanel's get_info.php: its `title` ("Artist - Song")
+    and `listeners`.
+
+    Its `art` is not a song cover: one file per station account
+    (musiclibrary/nowplay_<account>.png?r=<random>), redrawn in place as a
+    song starts. On 2026-12-08 Radio Ekklesia's showed its station logo for
+    each of five songs. Stored on a song, which every station shares, it
+    would show whatever that file holds later.
+    """
 
     def get_scraper_type(self) -> str:
         return "sonicpanel"
@@ -217,7 +225,6 @@ class SonicPanelScraper(BaseScraper):
             name=song_name,
             artist=artist,
             raw_title=raw_title
-            # Note: thumbnail from 'art' field doesn't work reliably per original comment
         )
 
         listeners = response_data.get("listeners")

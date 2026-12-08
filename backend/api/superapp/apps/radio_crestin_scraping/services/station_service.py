@@ -30,21 +30,19 @@ class StationService:
 
     @staticmethod
     def get_stations_with_metadata_fetchers():
-        """Get stations Celery should periodically scrape.
+        """Stations Celery scrapes every 30 seconds: every enabled station
+        without Live Transcoding.
 
-        Excludes:
-          - transcoded stations (their streaming pods scrape themselves)
-          - stations whose timestamp source is anything other than 'scraper'
-            (e.g. 'id3_metadata' is event-driven, not interval-driven)
+        A transcoded station's streaming pod scrapes it. The timestamp source
+        ('id3_metadata' or 'scraper') only chooses how that pod notices a new
+        song, so it is not a filter here: a station without a pod has nothing
+        else watching it. Filtering on it froze Radio Ekklesia, RVE Sibiu and
+        Radio Flacăra Rusaliilor (no transcoding, 'id3_metadata') on their
+        last song from 2026-05-03 (found on 2026-12-08).
         """
-        from superapp.apps.radio_crestin.models.stations import MetadataTimestampSource
         return Stations.objects.select_related().prefetch_related(
             'station_metadata_fetches__station_metadata_fetch_category'
-        ).filter(
-            disabled=False,
-            transcode_enabled=False,
-            metadata_timestamp_source=MetadataTimestampSource.SCRAPER,
-        )
+        ).filter(disabled=False, transcode_enabled=False)
 
     @staticmethod
     def get_stations_with_rss_feeds():
