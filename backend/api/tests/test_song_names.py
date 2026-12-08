@@ -37,7 +37,7 @@ def tidy(title, artist):
     ('Adriana Stoica- Du te la El la cruce', None, ('Du te la El la cruce', 'Adriana Stoica')),
     ('Coca Saroni-Ești pregătit să zbori', None, ('Ești pregătit să zbori', 'Coca Saroni')),
     ('Manu Negrea | Ne-om vedea la rapire', '', ('Ne-om vedea la rapire', 'Manu Negrea')),
-    ('Onisim Grab | Sus strajere ! NOU 2024', None, ('Sus strajere ! NOU 2024', 'Onisim Grab')),
+    ('Onisim Grab | Sus strajere ! NOU 2024', None, ('Sus strajere! NOU 2024', 'Onisim Grab')),
     # Romanian hyphens are not separators.
     ('Cand Isus Cristos m-a mantuit', None, ('Cand Isus Cristos m-a mantuit', None)),
     ('Isus-Hristos e Domnul', None, ('Isus-Hristos e Domnul', None)),
@@ -70,6 +70,15 @@ def tidy(title, artist):
     # The artist repeated in the title.
     ('Puiu Chibici & Grupul Mesia - Israel', 'Puiu Chibici & Grupul Mesia', ('Israel', 'Puiu Chibici & Grupul Mesia')),
     ('Teo Family - Ma Iubesti (Official Video)', 'Teo Family', ('Ma Iubesti', 'Teo Family')),
+    # Spacing around punctuation, in the artist and the title.
+    ('E sărbătoare', 'Sunny Tranca ,Cristina Chirigut și RPC Kid', ('E sărbătoare', 'Sunny Tranca, Cristina Chirigut și RPC Kid')),
+    ('Impreuna', 'Razvan Reste,Dodo Danciu&Sarah Handaric', ('Impreuna', 'Razvan Reste, Dodo Danciu & Sarah Handaric')),
+    ('Ancora', '10,000 Fathers, Jon Jones', ('Ancora', '10,000 Fathers, Jon Jones')),
+    ('Doamne ,Tu esti bun ( live )', 'Elim', ('Doamne, Tu esti bun (live)', 'Elim')),
+    # "și" sent as "?i" by a server without ș.
+    ('Astazi vin ?i', 'Jeanina Iva?cu', ('Astazi vin și', 'Jeanina Iva?cu')),
+    ('?i totu?i', 'Grup', ('Și totu?i', 'Grup')),
+    ('Cine e ?', 'Grup', ('Cine e?', 'Grup')),
     # Right already.
     ('Slava pentru imparat', 'Alin si Emima Timofte', ('Slava pentru imparat', 'Alin si Emima Timofte')),
     ('Pruncul Împărat', 'Amalia Decean', ('Pruncul Împărat', 'Amalia Decean')),

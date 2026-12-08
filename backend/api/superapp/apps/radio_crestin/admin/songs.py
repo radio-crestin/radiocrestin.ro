@@ -8,8 +8,8 @@ from unfold.contrib.filters.admin import AutocompleteSelectFilter
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..models import LyricsSource, Songs
-from ..services import AutocompleteService, song_lyrics_versions, song_recordings
+from ..models import LyricsSource, Songs, SongVariantSource
+from ..services import AutocompleteService, song_lyrics_versions, song_recordings, song_variants
 from .on_demand_actions import OnDemandActionsMixin
 
 
@@ -28,7 +28,7 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
     autocomplete_fields = ['artist', 'categories']
     readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
                        'lyrics_source', 'lyrics_checked_at', 'lyrics_versions_table', 'on_demand_available',
-                       'recording_link']
+                       'recording_link', 'variants_table']
     fieldsets = (
         (None, {'fields': ['dirty_metadata', 'name', 'artist', 'categories', 'thumbnail', 'thumbnail_preview',
                            'thumbnail_url', 'created_at', 'updated_at']}),
@@ -38,6 +38,11 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
                              "are kept; without them the song shows the best source below."),
             'fields': ['lyrics', 'synced_lyrics', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at',
                        'lyrics_versions_table'],
+        }),
+        (_("How stations write it"), {
+            'description': _("Every spelling stations sent that is this song, with what was sent and the station "
+                             "that sent it first. A new spelling with the same words finds this song."),
+            'fields': ['variants_table'],
         }),
         (_("Recording and music on demand"), {
             'description': _("Available on demand when the song, its artist or its YouTube channel approves "
@@ -75,6 +80,28 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
 
     def songs_of(self, queryset):
         return queryset
+
+    def save_model(self, request, obj, form, change):
+        """A song renamed here keeps its old spelling: stations still sending it find the song."""
+        before = Songs.objects.filter(pk=obj.pk).select_related('artist').first() if change else None
+        super().save_model(request, obj, form, change)
+        edited = song_variants.Sent(source=SongVariantSource.EDITOR)
+        if before is not None:
+            song_variants.remember(obj, before.name, before.artist.name if before.artist else None, edited)
+        song_variants.remember(obj, obj.name, obj.artist.name if obj.artist else None, edited)
+
+    @admin.display(description=_("Spellings"))
+    def variants_table(self, obj):
+        variants = obj.variants.select_related('station').order_by('created_at')[:50]
+        if not variants:
+            return '-'
+        rows = ((variant.created_at.strftime('%Y-%m-%d %H:%M'), variant.station.title if variant.station else '-',
+                 variant.get_source_display(), variant.raw_title or '-', variant.raw_name or variant.name,
+                 variant.raw_artist or variant.artist_name or '-') for variant in variants)
+        return format_html(
+            '<table><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr>{}</table>',
+            _("First seen"), _("Station"), _("Found by"), _("Raw title"), _("Title as sent"), _("Artist as sent"),
+            format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', rows))
 
     @admin.display(description=_("Lyrics from each source (the song shows the best)"))
     def lyrics_versions_table(self, obj):

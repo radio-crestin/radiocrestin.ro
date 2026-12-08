@@ -13,7 +13,10 @@ songs table in December 2026 (242,064 rows, one in three broken), each with the 
   URSULESCU- nr.3, vol.8, 2022." | "AȘA E DRUMUL POCĂINȚEI") or by which of the two is a known artist
   ("Betel Worship Cluj" | "Tu esti bun"), or a known artist starting a title that has none
   ("Irina Radis Aleluia e cantarea mea");
-- the artist repeated in the title: "Puiu Chibici & Grupul Mesia - Israel".
+- the artist repeated in the title: "Puiu Chibici & Grupul Mesia - Israel";
+- spacing around punctuation: "Sunny Tranca ,Cristina Chirigut și RPC Kid", "Razvan Reste,Dodo Danciu&Sarah Handaric";
+- the word "și" its station's server sent as "?i" ("Jeanina Iva?cu - Astazi vin ?i"); other lost letters are
+  found in the names we have (song_variants.py).
 
 What no rule can tell (a swap between two unknown names, lost diacritics) is left to the lyrics
 worker, which renames the song after it has heard it (song_recordings.py).
@@ -52,8 +55,23 @@ def _plain(text: str) -> str:
                     .replace('&', ' si ').replace('+', ' si ').split())
 
 
+def spaced(text: str) -> str:
+    """No space before a comma and one after it (not inside "10,000"), spaces around "&", none inside
+    brackets."""
+    text = re.sub(r'\s+([,;!?])', r'\1', text)
+    text = re.sub(r'([,;])(?!\s|\d)|(?<=\D)([,;])(?=\d)', lambda m: f'{m.group(1) or m.group(2)} ', text)
+    text = re.sub(r'\s*&\s*', ' & ', text)
+    text = re.sub(r'([(\[])\s+', r'\1', re.sub(r'\s+([)\]])', r'\1', text))
+    return ' '.join(text.split()).strip(' ,;')
+
+
+# "?i": "și" with its "ș" lost by a station's server (Latin-1 has no ș or ț).
+LOST_SI = re.compile(r'(?<![\w?])\?([iI])(?![\w?])')
+
+
 def _tidy_text(text: Optional[str]) -> str:
-    text = ' '.join(str(text or '').replace('_', ' ').split())
+    text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', str(text or '').strip())
+    text = spaced(' '.join(text.replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
     text = TRACK_NUMBER.sub('', NOISE.sub(' ', text))
     return ' '.join(text.split()).strip(' -–|')

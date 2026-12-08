@@ -3,14 +3,15 @@ from dataclasses import replace
 from typing import List, Optional, Dict, Any
 
 from django.conf import settings
-from django.db import transaction, IntegrityError
+from django.db import transaction
 from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import (
     Stations, StationsNowPlaying, StationsNowPlayingHistory,
-    Songs, Artists, Posts
+    Songs, Posts
 )
-from superapp.apps.radio_crestin.services import audio_identification
+from superapp.apps.radio_crestin.models import SongVariantSource
+from superapp.apps.radio_crestin.services import audio_identification, song_variants
 from superapp.apps.radio_crestin.services.history_timeline import (
     place_report,
 )
@@ -77,7 +78,7 @@ class StationService:
             song = None
             current_song = StationService._clean_song(data.current_song, station_id)
             if current_song and (current_song.name or current_song.artist):
-                song = StationService._upsert_song(current_song, dirty_metadata)
+                song = StationService._upsert_song(current_song, dirty_metadata, station_id, data.current_song)
                 if song:
                     check_song_thumbnail_later(song.thumbnail_url)
 
@@ -212,52 +213,17 @@ class StationService:
             thumbnail_url=screen_song_thumbnail_url(song_data.thumbnail_url))
 
     @staticmethod
-    def _upsert_song(song_data: SongData, dirty_metadata: bool = True) -> Optional[Songs]:
-        """Upsert song and artist data with dirty metadata tracking"""
+    def _upsert_song(song_data: SongData, dirty_metadata: bool = True, station_id: Optional[int] = None,
+                     sent: Optional[SongData] = None) -> Optional[Songs]:
+        """The song a scrape names, found by any spelling of it or made (song_variants.py); `sent` is
+        the scrape as received, kept with a new spelling."""
+        sent = sent or song_data
         try:
-            # Get or create artist if we have artist name
-            artist = None
-            if song_data.artist:
-                try:
-                    # Check if artist already exists (don't override dirty_metadata=False)
-                    try:
-                        artist = Artists.objects.get(name=song_data.artist)
-                    except Artists.DoesNotExist:
-                        # Create new artist with dirty_metadata flag
-                        artist, _ = Artists.objects.get_or_create(
-                            name=song_data.artist,
-                            defaults={
-                                'name': song_data.artist,
-                                'dirty_metadata': dirty_metadata
-                            }
-                        )
-                except IntegrityError:
-                    # Handle race condition - artist was created by another process
-                    artist = Artists.objects.get(name=song_data.artist)
-
-            # Get or create song
-            song_defaults = {
-                'name': song_data.name or '',
-                'artist': artist,
-            }
-
-            if song_data.thumbnail_url:
-                song_defaults['thumbnail_url'] = song_data.thumbnail_url
-
-            # Check if song already exists (don't override dirty_metadata=False)
-            song_defaults['dirty_metadata'] = dirty_metadata
-            try:
-                song, created = Songs.objects.update_or_create(
-                    name=song_data.name or '',
-                    artist=artist,
-                    defaults=song_defaults
-                )
-            except IntegrityError:
-                # Handle race condition - song was created by another process
-                song = Songs.objects.get(name=song_data.name or '', artist=artist)
-
-            return song
-
+            return song_variants.find_or_create(
+                song_data.name, song_data.artist,
+                song_variants.Sent(raw_title=sent.raw_title or '', name=sent.name or '', artist=sent.artist or '',
+                                   station_id=station_id, source=SongVariantSource.SCRAPER),
+                thumbnail_url=song_data.thumbnail_url, dirty_metadata=dirty_metadata)
         except Exception as error:
             if settings.DEBUG:
                 raise
