@@ -94,7 +94,8 @@ struct LyricsView: View {
             case .loaded(let lyrics) where !lyrics.isEmpty:
                 if let lines = lyrics.synced, !lines.isEmpty,
                    let songStart = LyricsTiming.songStart(of: lyrics, on: station) {
-                    SyncedLyricsList(lines: lines, songStart: songStart, heardClock: heardClock)
+                    SyncedLyricsList(lines: lines, songStart: songStart,
+                                     rate: LyricsTiming.rate(of: lyrics, on: station), heardClock: heardClock)
                 } else {
                     PlainLyricsList(verses: lyrics.verses.isEmpty
                         ? SongLyrics.verses(of: (lyrics.synced ?? []).map(\.text).joined(separator: "\n"))
@@ -151,6 +152,8 @@ private struct LyricsMessage: View {
 private struct SyncedLyricsList: View {
     let lines: [LyricLine]
     let songStart: Date
+    /// Seconds of the lines' timeline each second (`LyricsTiming.rate`).
+    let rate: Double
     let heardClock: HeardClock
 
     /// The line being sung; nil in the introduction.
@@ -214,7 +217,7 @@ private struct SyncedLyricsList: View {
     }
 
     private func line(at date: Date) -> Int? {
-        let elapsed = LyricsTiming.elapsed(songStart: songStart, heardClock: heardClock, at: date) ?? 0
+        let elapsed = LyricsTiming.elapsed(songStart: songStart, heardClock: heardClock, at: date, rate: rate) ?? 0
         return LyricsTiming.currentLine(at: elapsed, in: lines)
     }
 

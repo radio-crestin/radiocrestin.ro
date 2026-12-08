@@ -174,7 +174,40 @@ final class SongLyricsTests: XCTestCase {
         XCTAssertEqual(merged?.recordingStartedAt, "2026-12-08T11:24:53.310+00:00")
     }
 
-    private func playing(songStart: Date, recordingStart: Date?) -> Station {
+    /// A re-upload of "Păstorul meu" ran 0.8% slower than the station:
+    /// lines timed on it run at the measured rate.
+    func test_lines_timed_on_a_copy_played_faster_follow_its_rate() throws {
+        let now = Date()
+        let recordingStart = now.addingTimeInterval(-100)
+        let station = playing(songStart: recordingStart, recordingStart: recordingStart, rate: 1.008)
+        let timed = SongLyrics(lyrics: "Har", synced: lines, syncedToRecording: true)
+
+        let rate = LyricsTiming.rate(of: timed, on: station)
+        XCTAssertEqual(rate, 1.008, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(LyricsTiming.elapsed(songStart: recordingStart, heardClock: .behindLive(0),
+                                                          at: now, rate: rate)), 100.8, accuracy: 0.01)
+        XCTAssertEqual(LyricsTiming.rate(of: SongLyrics(lyrics: "Har", synced: lines), on: station), 1)
+        XCTAssertEqual(playing(songStart: now, recordingStart: now, rate: 1.4).recordingRate, 1)
+    }
+
+    func test_a_plays_rate_comes_with_the_start_from_the_source_that_measured_it() throws {
+        let start = "2026-12-08T11:24:51.037560+00:00"
+        let song = Song(id: 29217, name: "Mai este har", thumbnailUrl: nil, artist: nil)
+        let merged = StationMetadataMerge.audibleSong(
+            shown: nil,
+            catalog: nil,
+            live: NowPlayingMetadata(timestamp: start, listeners: 3, song: song,
+                                     recording_started_at: "2026-12-08T11:24:53.101+00:00", recording_rate: 1.008),
+            offset: NowPlayingMetadata(timestamp: start, listeners: 3, song: song,
+                                       recording_started_at: "2026-12-08T11:24:53.310+00:00"),
+            heardAt: try XCTUnwrap(SongTimestamp.date(from: start)).addingTimeInterval(160)
+        )
+
+        XCTAssertEqual(merged?.recordingStartedAt, "2026-12-08T11:24:53.101+00:00")
+        XCTAssertEqual(merged?.recordingRate, 1.008)
+    }
+
+    private func playing(songStart: Date, recordingStart: Date?, rate: Double? = nil) -> Station {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return Station(
@@ -185,7 +218,8 @@ final class SongLyricsTests: XCTestCase {
                 id: 1,
                 timestamp: formatter.string(from: songStart),
                 song: Song(id: 5, name: "Har", thumbnailUrl: nil, artist: nil),
-                recordingStartedAt: recordingStart.map(formatter.string(from:))
+                recordingStartedAt: recordingStart.map(formatter.string(from:)),
+                recordingRate: rate
             ),
             reviewsStats: nil, stationType: nil, playlistItems: nil, hlsDvrStreamUrl: nil
         )

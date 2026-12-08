@@ -207,7 +207,8 @@ struct Station: Codable, Identifiable, Hashable {
                 id: nowPlaying?.id ?? 0,
                 timestamp: np.timestamp,
                 song: np.song,
-                recordingStartedAt: np.recording_started_at
+                recordingStartedAt: np.recording_started_at,
+                recordingRate: np.recording_rate
             )
             copy.totalListeners = liveListeners ?? np.listeners ?? totalListeners
         }
@@ -305,10 +306,14 @@ struct NowPlaying: Codable, Hashable {
     /// sound to the recording, a little after the song starts. Synced
     /// lyrics timed on that recording count from it (`LyricsTiming`).
     var recordingStartedAt: String?
+    /// Seconds of that recording the station plays each second (1.008 when
+    /// our copy runs 0.8% slow), measured a little later; nil means 1.
+    var recordingRate: Double?
 
     enum CodingKeys: String, CodingKey {
         case id, timestamp, song
         case recordingStartedAt = "recording_started_at"
+        case recordingRate = "recording_rate"
     }
 }
 

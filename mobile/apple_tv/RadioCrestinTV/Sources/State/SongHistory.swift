@@ -498,6 +498,14 @@ extension Station {
             .flatMap(SongTimestamp.date(from:))
             .flatMap { SongTimestamp.songStart($0, seenAt: Date()) }
     }
+
+    /// Seconds of the recording the station plays each second
+    /// (`now_playing.recording_rate`); 1 until measured, or when out of the
+    /// range a copy's speed can be off by.
+    var recordingRate: Double {
+        guard let rate = nowPlaying?.recordingRate, (0.95...1.05).contains(rate) else { return 1 }
+        return rate
+    }
 }
 
 /// Parses the API's ISO-8601 song timestamps, which carry microseconds

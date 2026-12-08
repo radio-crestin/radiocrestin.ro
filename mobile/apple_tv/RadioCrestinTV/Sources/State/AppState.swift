@@ -777,7 +777,8 @@ final class AppState: ObservableObject {
         for (id, metadata) in fetched {
             songs[id] = metadata.now_playing.map {
                 NowPlaying(id: 0, timestamp: $0.timestamp, song: $0.song,
-                           recordingStartedAt: $0.recording_started_at)
+                           recordingStartedAt: $0.recording_started_at,
+                           recordingRate: $0.recording_rate)
             }
         }
         listeningSongs = songs
@@ -1036,7 +1037,8 @@ final class AppState: ObservableObject {
                 timestamp: listening.timestamp,
                 listeners: nil,
                 song: listening.song,
-                recording_started_at: listening.recordingStartedAt
+                recording_started_at: listening.recordingStartedAt,
+                recording_rate: listening.recordingRate
             ),
             latestLive: latestLiveSongs[station.id],
             heardAt: Date().addingTimeInterval(-assumedHlsLag)
@@ -1046,7 +1048,8 @@ final class AppState: ObservableObject {
                 id: station.nowPlaying?.id ?? 0,
                 timestamp: $0.timestamp,
                 song: $0.song,
-                recordingStartedAt: $0.recordingStartedAt
+                recordingStartedAt: $0.recordingStartedAt,
+                recordingRate: $0.recordingRate
             )
         }
     }
@@ -1065,7 +1068,8 @@ final class AppState: ObservableObject {
             guard let song = metadata.now_playing else { continue }
             rememberLiveSong(
                 NowPlaying(id: 0, timestamp: song.timestamp, song: song.song,
-                           recordingStartedAt: song.recording_started_at),
+                           recordingStartedAt: song.recording_started_at,
+                           recordingRate: song.recording_rate),
                 for: id
             )
         }
@@ -1856,17 +1860,20 @@ enum StationMetadataMerge {
                 AudibleCandidate($0).start == nil
             }
         }
-        // The play's recording start is measured after it starts: a source
-        // fetched before that lacks it while another of the same play has it.
-        let recordingStart = candidates.first {
-            $0.recordingStartedAt != nil && $0.timestamp == winner.timestamp
-                && $0.song?.id == winner.song?.id
-        }?.recordingStartedAt
+        // The play's recording start, then its rate, are measured after it
+        // starts: a source fetched before lacks them while another of the
+        // same play has them. Start and rate come from the same source.
+        let samePlay = candidates.filter {
+            $0.timestamp == winner.timestamp && $0.song?.id == winner.song?.id
+        }
+        let measured = samePlay.first { $0.recordingRate != nil }
+            ?? samePlay.first { $0.recordingStartedAt != nil }
         return NowPlaying(
             id: (shown ?? catalog)?.id ?? 0,
             timestamp: winner.timestamp,
             song: winner.song,
-            recordingStartedAt: recordingStart
+            recordingStartedAt: measured?.recordingStartedAt,
+            recordingRate: measured?.recordingRate
         )
     }
 }
@@ -1898,6 +1905,7 @@ private struct AudibleCandidate {
     let timestamp: String?
     let song: Song?
     let recordingStartedAt: String?
+    let recordingRate: Double?
     /// Asked for at the audio's own moment, so heard by definition.
     let isAudioAligned: Bool
 
@@ -1905,6 +1913,7 @@ private struct AudibleCandidate {
         timestamp = payload.timestamp
         song = payload.song
         recordingStartedAt = payload.recording_started_at
+        recordingRate = payload.recording_rate
         self.isAudioAligned = isAudioAligned
     }
 
@@ -1912,6 +1921,7 @@ private struct AudibleCandidate {
         timestamp = nowPlaying.timestamp
         song = nowPlaying.song
         recordingStartedAt = nowPlaying.recordingStartedAt
+        recordingRate = nowPlaying.recordingRate
         isAudioAligned = false
     }
 
