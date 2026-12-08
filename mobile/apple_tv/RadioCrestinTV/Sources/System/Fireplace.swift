@@ -6,9 +6,10 @@ import UIKit
 /// the station page and the resting screen in place of the landscape
 /// pictures, and its crackle softly under the radio.
 ///
-/// It follows the radio (`follow`): the crackle plays only while the radio
-/// is heard (`FireplaceMixer`), and the fire gives way to a station that
-/// is a video. Out of the app both stop; the radio goes on alone.
+/// It follows the radio (`follow`): the fire gives way to a station that
+/// is a video. Its crackle plays while it burns, the radio playing or
+/// paused (`FireplaceMixer`). Out of the app both stop; the radio goes on
+/// alone.
 ///
 /// One for the app (`shared`), as the screens that show it are many and
 /// far apart; it lives outside the view tree, as the app's lifecycle
@@ -37,13 +38,10 @@ final class Fireplace: ObservableObject {
     private var buttonInSettings = false
     private var burnsInSettings = false
     private var radioIsVideo = false
-    private var radioPlays = false
-    private var radioAudioMoves = false
     private var isAppActive = true
 
     private var subscriptions: Set<AnyCancellable> = []
     private var radioSubscriptions: Set<AnyCancellable> = []
-    private var radioObservations: [NSKeyValueObservation] = []
 
     init(
         settings: FireplaceSettings? = nil,
@@ -69,31 +67,15 @@ final class Fireplace: ObservableObject {
         Task { await videos.prepareFiles() }
     }
 
-    /// Follows the radio: whether it is heard, its volume, a video.
+    /// Follows the radio: a video, which keeps its own picture.
     func follow(_ radio: AudioPlayer) {
         radioSubscriptions = []
-        radio.$state
-            .sink { [weak self] state in
-                if case .playing = state { self?.radioPlays = true } else { self?.radioPlays = false }
-                self?.update()
-            }
-            .store(in: &radioSubscriptions)
         radio.$isVideoContent
             .sink { [weak self] isVideo in
                 self?.radioIsVideo = isVideo
                 self?.update()
             }
             .store(in: &radioSubscriptions)
-        let avPlayer = radio.avPlayer
-        radioObservations = [
-            avPlayer.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
-                let moves = player.timeControlStatus == .playing
-                Task { @MainActor in
-                    self?.radioAudioMoves = moves
-                    self?.update()
-                }
-            },
-        ]
     }
 
     // MARK: - Watching
@@ -188,7 +170,6 @@ final class Fireplace: ObservableObject {
         }
         mixer.update {
             $0.fireBurns = burns
-            $0.radioIsHeard = radioPlays && radioAudioMoves
             $0.isAppActive = isAppActive
         }
     }

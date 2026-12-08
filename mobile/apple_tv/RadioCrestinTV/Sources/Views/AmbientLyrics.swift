@@ -32,7 +32,7 @@ extension AmbientView {
     /// A radio's song with lyrics; a video rests alone.
     private var songHasLyrics: Bool {
         guard let station, station.kind == .radio, !player.isVideoContent else { return false }
-        return LyricsButton.shows(for: station)
+        return LyricsToggle.shows(for: station)
     }
 }
 

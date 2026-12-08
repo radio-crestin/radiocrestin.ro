@@ -554,12 +554,11 @@ final class HomeControlRestoreTests: XCTestCase {
         _ last: HomeControl?,
         hasButtons: Bool = true,
         hasScrubber: Bool = false,
-        hasPlaylist: Bool = false,
-        hasLyrics: Bool = false
+        hasPlaylist: Bool = false
     ) -> HomeControl {
         HomeControl.restored(
             last, hasButtons: hasButtons,
-            hasScrubber: hasScrubber, hasPlaylist: hasPlaylist, hasLyrics: hasLyrics
+            hasScrubber: hasScrubber, hasPlaylist: hasPlaylist
         )
     }
 
@@ -572,19 +571,26 @@ final class HomeControlRestoreTests: XCTestCase {
             XCTAssertEqual(restored(control), control)
         }
         // A row of Settings' menu: Settings, the menu opening again.
-        for row: HomeControl in [.list, .share, .fireplace, .sleep, .allSettings] {
+        for row: HomeControl in [.list, .share, .subtitles, .lyrics, .fireplace, .fireplaceSound,
+                                 .sleep, .allSettings] {
             XCTAssertEqual(restored(row), .settings)
         }
         XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
-        XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)
         XCTAssertEqual(restored(.playlist, hasPlaylist: true), .playlist)
     }
 
-    /// The playlist's item ended, or the next song has no lyrics.
+    /// The playlist's item ended.
     func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
         XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
-        XCTAssertEqual(restored(.lyrics, hasLyrics: false), .play)
         XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
+    }
+
+    /// "move the subtitles in the quick settings": a row of the menu,
+    /// "Dezactivate" while none show.
+    func test_subtitles_are_a_menu_row_named_for_what_shows() {
+        XCTAssertTrue(HomeControl.subtitles.isInMenu)
+        XCTAssertEqual(SubtitlesMenuRow.detail(nil), "Dezactivate")
+        XCTAssertEqual(SubtitlesMenuRow.detail("Engleză"), "Engleză")
     }
 
     func test_nothing_held_gives_play() {
