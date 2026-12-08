@@ -15,7 +15,8 @@ from ..services.background_images import sized_url
 class DailyVerseAdmin(SuperAppModelAdmin):
     """The TV apps' verse of the day: give a verse a date to show it that day; disable one to skip it.
 
-    The dated verses are versete-biblice.ro's, fetched every night at 01:00; the newest come first.
+    The dated verses are the WhatsApp groups' (resursecrestine.ro), fetched every night at 01:00; the newest
+    come first.
     """
 
     list_display = ['reference', 'text_preview', 'translation', 'preview', 'date', 'enabled', 'updated_at']

@@ -155,7 +155,8 @@ proxy: add the station's stream, metadata and website hosts to `radio-streams.al
 (`terraform -chdir=environments/bringes_production apply -target='module.infrastructure.module.egress_proxy[0]'`).
 Until then its pod logs `input_relay: upstream unreachable`, the uptime check fails with
 `Tunnel connection failed: 403 Forbidden`, and the apps show the station as unavailable.
-The same goes for the services the API calls itself: `versete-biblice.ro` (the verse of the day) and
+The same goes for the services the API calls itself: `www.resursecrestine.ro` (the verse of the day, the
+WhatsApp groups' feed; until it is allowed, `sync-daily-verses` retries until 07:00 and the TVs keep a stand-in) and
 `lrclib.net` (song lyrics, `fill-in-song-lyrics` every 10 minutes; until it is allowed, each run stops at its
 first request and logs `LRCLIB unreachable`).
 

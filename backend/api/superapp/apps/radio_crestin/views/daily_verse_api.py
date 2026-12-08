@@ -10,7 +10,7 @@ STALE_IF_ERROR = 86400
 
 
 def cache_control(seconds_left: float) -> str:
-    """Cached by everyone until midnight in Romania, when the verse changes."""
+    """Cached by everyone until the answer's `valid_until`: midnight in Romania, or soon for a stand-in."""
     max_age = max(MIN_MAX_AGE, int(seconds_left))
     return f'public, max-age={max_age}, stale-if-error={STALE_IF_ERROR}'
 
@@ -23,8 +23,9 @@ class DailyVerseView(View):
 
     def get(self, request):
         now = timezone.now()
-        response = JsonResponse(daily_verse.payload(now), json_dumps_params={'ensure_ascii': False})
-        response['Cache-Control'] = cache_control(daily_verse.seconds_until_next_verse(now))
+        body, until = daily_verse.answer(now)
+        response = JsonResponse(body, json_dumps_params={'ensure_ascii': False})
+        response['Cache-Control'] = cache_control(daily_verse.seconds_between(now, until))
         response['Access-Control-Allow-Origin'] = '*'
         # The site-wide page cache keys on the URL and keeps a page up to a minute, with its
         # max-age as it was: just before midnight it would hand out yesterday's verse, and

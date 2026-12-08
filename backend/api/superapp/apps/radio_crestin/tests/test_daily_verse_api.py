@@ -70,18 +70,39 @@ class DailyVerseApiTests(TestCase):
         self.assertEqual(body['verse']['date'], '2026-12-07')
         self.assertEqual(body['valid_until'], '2026-12-08T00:00:00+02:00')
 
-    def test_a_day_the_site_had_nothing_for_shows_yesterdays_verse(self):
+    def test_a_day_the_feed_had_nothing_for_yet_shows_yesterdays_verse_for_15_minutes(self):
         self.make_pool(3)
         DailyVerse.objects.create(
-            reference='Matei 6:33', text='Căutaţi mai întâi Împărăţia lui Dumnezeu', translation='VDCC',
+            reference='1 Timotei 4:12', text='Nimeni să nu-ţi dispreţuiască tinereţea', translation='Cornilescu',
             date=date(2026, 12, 7),
         )
 
-        body = self.get(in_romania(2026, 12, 8, 9, 0)).json()
+        response = self.get(in_romania(2026, 12, 8, 0, 0, 5, 123456))
+        body = response.json()
 
-        self.assertEqual(body['verse']['reference'], 'Matei 6:33')
-        self.assertEqual(body['verse']['translation'], 'VDCC')
+        self.assertEqual(body['verse']['reference'], '1 Timotei 4:12')
+        self.assertEqual(body['verse']['translation'], 'Cornilescu')
         self.assertEqual(body['verse']['date'], '2026-12-08')
+        # Whole seconds: Apple TV's ISO8601DateFormatter reads no fractions.
+        self.assertEqual(body['valid_until'], '2026-12-08T00:15:05+02:00')
+        self.assertEqual(response['Cache-Control'], 'public, max-age=899, stale-if-error=86400')
+
+    def test_once_the_nights_fetch_stored_the_days_verse_it_is_kept_until_midnight(self):
+        DailyVerse.objects.create(reference='1 Timotei 4:12', text='...', date=date(2026, 12, 7))
+        stand_in = self.get(in_romania(2026, 12, 8, 0, 30))
+        DailyVerse.objects.create(reference='Filipeni 1:21', text='...', date=date(2026, 12, 8))
+        cache.clear()
+
+        body = self.get(in_romania(2026, 12, 8, 1, 0, 20)).json()
+
+        self.assertEqual(stand_in.json()['valid_until'], '2026-12-08T00:45:00+02:00')
+        self.assertEqual(stand_in['Cache-Control'], 'public, max-age=900, stale-if-error=86400')
+        self.assertEqual(body['verse']['reference'], 'Filipeni 1:21')
+        self.assertEqual(body['valid_until'], '2026-12-09T00:00:00+02:00')
+
+    def test_a_stand_in_never_outlives_its_day(self):
+        self.make_pool(1)
+        body = self.get(in_romania(2026, 12, 8, 23, 50)).json()
         self.assertEqual(body['valid_until'], '2026-12-09T00:00:00+02:00')
 
     def test_after_two_days_without_the_site_our_own_verses_take_over(self):
@@ -97,10 +118,10 @@ class DailyVerseApiTests(TestCase):
         DailyVerse.objects.create(reference='Ioan 3:16', text='...', date=date(2026, 12, 8))
         self.assertEqual(self.get(in_romania(2026, 12, 8, 0, 0, 1)).json()['verse']['reference'], 'Ioan 3:16')
 
-    def test_no_verses_gives_null(self):
+    def test_no_verses_gives_null_asked_again_in_15_minutes(self):
         body = self.get(in_romania(2026, 12, 6, 12, 0)).json()
         self.assertIsNone(body['verse'])
-        self.assertEqual(body['valid_until'], '2026-12-07T00:00:00+02:00')
+        self.assertEqual(body['valid_until'], '2026-12-06T12:15:00+02:00')
 
     def test_the_pool_pick_is_the_same_all_day_and_changes_with_the_day(self):
         pool = self.make_pool(3)
@@ -118,7 +139,7 @@ class DailyVerseApiTests(TestCase):
         morning = self.get(in_romania(2026, 12, 6, 0, 0, 1)).json()
         cache.clear()
         evening = self.get(in_romania(2026, 12, 6, 23, 59, 59)).json()
-        self.assertEqual(morning, evening)
+        self.assertEqual(morning['verse'], evening['verse'])
 
     def test_valid_until_is_the_next_midnight_in_romania_across_summer_time(self):
         # Summer time starts on 29 March 2026 at 03:00 and ends on 25 October 2026 at 04:00.
@@ -131,6 +152,7 @@ class DailyVerseApiTests(TestCase):
         self.assertEqual(seconds_until_next_verse(in_romania(2026, 10, 25, 0, 0)), 25 * 3600)
 
     def test_is_cached_by_everyone_until_midnight(self):
+        DailyVerse.objects.create(reference='Ioan 3:16', text='...', date=date(2026, 12, 6))
         response = self.get(in_romania(2026, 12, 6, 23, 0))
         self.assertEqual(response['Cache-Control'], 'public, max-age=3600, stale-if-error=86400')
         self.assertEqual(response['Access-Control-Allow-Origin'], '*')
