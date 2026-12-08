@@ -96,10 +96,6 @@ final class AudioPlayer: ObservableObject {
     private let player = AVPlayer()
     private var currentStation: Station?
 
-    /// The start of a station waiting for a run of quick presses to end
-    /// (`play(_:afterSettling:)`); any other command cancels it.
-    private var settlingStart: Task<Void, Never>?
-
     /// Observes the current item (live attempt or playlist entry). Replaced,
     /// and the old one cancelled, whenever the item changes.
     private var itemObserver: PlayerItemObserver?
@@ -515,31 +511,10 @@ final class AudioPlayer: ObservableObject {
         }
     }
 
-    /// Stops what plays and shows `station` connecting at once, and plays
-    /// it once `seconds` have passed with no other command: a run of quick
-    /// presses of previous / next loads only the station it stops on (see
-    /// `StationLoadSchedule`). A pause, a stop or another station meanwhile
-    /// cancels the wait.
-    func play(_ station: Station, afterSettling seconds: TimeInterval) {
-        StationStartTimeline.shared.began(station.slug)
-        defer { updatePlaylistSync() }
-        stopForStation(station)
-        // Nothing shows until it loads.
-        isVideoContent = false
-        playbackMode = station.kind == .playlist ? .playlist : .stream
-        state = .connecting(station.title)
-        settlingStart = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
-            self?.play(station)
-        }
-    }
-
     /// Makes `station` the current one with nothing playing: whatever
-    /// played before (another station, kind, a pending retry or start)
-    /// stops here, so nothing of it can act on the new station.
+    /// played before (another station, kind or a pending retry) stops
+    /// here, so nothing of it can act on the new station.
     private func stopForStation(_ station: Station) {
-        cancelSettlingStart()
         // Another station is heard at another distance behind live, and
         // was not paused.
         if station.id != currentStation?.id {
@@ -551,11 +526,6 @@ final class AudioPlayer: ObservableObject {
         stopLiveSupervision()
         detachCurrentItem()
         resetPlaylistState()
-    }
-
-    private func cancelSettlingStart() {
-        settlingStart?.cancel()
-        settlingStart = nil
     }
 
     /// Pauses what the listener wants to hear, or resumes what they paused.
@@ -577,7 +547,6 @@ final class AudioPlayer: ObservableObject {
     }
 
     func stop() {
-        cancelSettlingStart()
         resumesAfterInterruption = false
         stopLiveSupervision()
         detachCurrentItem()
@@ -645,7 +614,6 @@ final class AudioPlayer: ObservableObject {
 
     private func pausePlayback() {
         guard let station = currentStation else { return }
-        cancelSettlingStart()
         if playbackMode == .playlist {
             // Playlist items are on-demand files — a soft pause keeps
             // the buffered position so resume continues seamlessly.
@@ -1540,6 +1508,8 @@ final class AudioPlayer: ObservableObject {
         dateRangeBridge = nil
         songBoundaries = SongBoundaries()
         player.pause()
+        // Done with it: its pending loads stop now, not when it is freed.
+        player.currentItem?.asset.cancelLoading()
         player.replaceCurrentItem(with: nil)
         subtitles.attach(to: nil)
         currentStreamType = nil

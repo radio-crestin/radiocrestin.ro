@@ -42,9 +42,6 @@ final class PlaybackCoordinator: ObservableObject {
     private var pauseChange: AnyCancellable?
     private var connectingChange: AnyCancellable?
     private var playingChange: AnyCancellable?
-    /// When a picked station loads: at once, or once a run of quick
-    /// presses stops.
-    private var loadSchedule = StationLoadSchedule()
 
     /// Wires everything once; later calls do nothing.
     func start(appState: AppState, songRatings: SongRatings) {
@@ -201,23 +198,18 @@ final class PlaybackCoordinator: ObservableObject {
 
     // MARK: - Private
 
-    /// Starts `station`, the one just picked, once the frame that shows it
-    /// is drawn: the audio's first steps (AVPlayer's items, the hold
-    /// proxy) and what they published made that frame wait. In a run of
-    /// quick presses only the station the listener stops on loads (see
-    /// `StationLoadSchedule`).
+    /// Starts `station`, the one just picked, right after the frame that
+    /// shows it is committed, in the same turn of the run loop: the audio's
+    /// first steps (AVPlayer's items, the hold proxy) and what they
+    /// published made that frame wait. Each press of a quick run starts
+    /// its station and drops the one before, so the last one plays as soon
+    /// as its press lands.
     private func tuneIn(to station: Station) {
-        let load = loadSchedule.picked(at: ProcessInfo.processInfo.systemUptime)
         RunLoopFrame.afterCommit { [weak self] in
             // Another pick came within the frame: it starts instead.
             guard let self, appState?.currentStation?.id == station.id
             else { return }
-            switch load {
-            case .now:
-                player.play(station)
-            case .afterSettling(let seconds):
-                player.play(station, afterSettling: seconds)
-            }
+            player.play(station)
         }
     }
 

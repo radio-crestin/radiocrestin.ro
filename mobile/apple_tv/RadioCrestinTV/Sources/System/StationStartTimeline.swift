@@ -55,7 +55,7 @@ final class StationStartTimeline {
     var onMilestone: ((Start, Milestone) -> Void)?
 
     /// A press within this long before a station begins is the one that
-    /// asked for it: a run of presses waits for the last one to settle.
+    /// asked for it.
     private static let pressLifetime: TimeInterval = 2
 
     private let log = Logger(subsystem: "ro.radiocrestin.tv", category: "StationStart")
@@ -102,12 +102,9 @@ final class StationStartTimeline {
     }
 
     /// `station` (its slug) starts: timed from the press that asked for it,
-    /// or from now when nothing was pressed (a playlist that moved on). A
-    /// station that waited for a run of presses to settle and now loads
-    /// goes on with its press's start.
+    /// or from now when nothing was pressed (a playlist that moved on).
     func began(_ station: String) {
-        if let current, current.station == nil || current.station == station,
-           current.marks[.playing] == nil,
+        if let current, current.station == nil,
            Self.now - current.pressedAt < Self.pressLifetime {
             self.current?.station = station
             return
