@@ -110,7 +110,9 @@ def _seconds(text: str) -> Optional[float]:
 
 
 def _largest_cover(thumbnails) -> str:
-    """YouTube Music's square art at COVER_SIZE (its URLs carry the size: =w60-h60-...)."""
+    """YouTube Music's square art at COVER_SIZE (its URLs carry the size: =w60-h60-...). Songs only:
+    a music video's search thumbnail is a small frame (400x225), so its download keeps the video's
+    best thumbnail (up to 1280x720) instead."""
     if not thumbnails:
         return ''
     url = max(thumbnails, key=lambda t: t.get('width') or 0).get('url', '')
@@ -168,7 +170,8 @@ class YouTube:
                     artists=', '.join(a.get('name', '') for a in item.get('artists') or []),
                     album=(item.get('album') or {}).get('name') or '',
                     duration_seconds=item.get('duration_seconds') or _seconds(item.get('duration', '')),
-                    views=item.get('views') or '', cover_url=_largest_cover(item.get('thumbnails')),
+                    views=item.get('views') or '',
+                    cover_url=_largest_cover(item.get('thumbnails')) if kind == 'music_song' else '',
                 )
         for entry in self._video_search(query, limit):
             if entry.get('id') and entry['id'] not in found:
