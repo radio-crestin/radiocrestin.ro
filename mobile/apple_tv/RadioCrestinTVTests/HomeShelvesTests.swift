@@ -587,7 +587,7 @@ final class HomeControlRestoreTests: XCTestCase {
     func test_the_control_that_held_the_focus_takes_it_back() {
         let controls: [HomeControl] = [
             .previous, .play, .next, .like, .dislike,
-            .list, .favorite, .share, .rest, .settings,
+            .list, .favorite, .share, .rest, .sleep, .settings,
         ]
         for control in controls {
             XCTAssertEqual(restored(control), control)

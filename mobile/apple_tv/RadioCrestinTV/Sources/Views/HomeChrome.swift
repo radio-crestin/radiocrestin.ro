@@ -196,9 +196,14 @@ struct HomeChrome: View {
                 cornerButton(.rest, "sparkles.tv", "Ecran de redare",
                              isFocusable: reachable) { onCommand(.restNow) }
             }
-            CornerSlot(name: "Setări", isFocused: focused == .settings) {
-                settingsMenu(isFocusable: reachable)
+            CornerSlot(name: SleepTimerButton.name(nightModes), isFocused: focused == .sleep) {
+                SleepTimerButton(nightModes: nightModes)
+                    .disabled(!reachable)
+                    .focused($focused, equals: .sleep)
+                    .onMoveCommand(perform: downToPlay)
             }
+            cornerButton(.settings, "gearshape", "Setări", isFocusable: reachable,
+                         action: onOpenSettings)
         }
         .padding(.trailing, HomeLayout.margin)
         .padding(.top, HomeLayout.topBarTop)
@@ -207,14 +212,10 @@ struct HomeChrome: View {
         .focusSection()
     }
 
-    /// Settings, with the sleep timer at hand (`SettingsMenuButton`).
-    private func settingsMenu(isFocusable: Bool) -> some View {
-        SettingsMenuButton(nightModes: nightModes, onOpenSettings: onOpenSettings)
-            .disabled(!isFocusable)
-            .focused($focused, equals: .settings)
-            .onMoveCommand { direction in
-                if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
-            }
+    /// Down from the sleep timer, a menu, which tvOS moves out of by
+    /// itself only sideways: play.
+    private func downToPlay(_ direction: MoveCommandDirection) {
+        if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
     }
 
     private func cornerButton(
@@ -428,7 +429,7 @@ struct HomeChrome: View {
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
-    case favorite, share, rest, settings
+    case favorite, share, rest, sleep, settings
     case previous, play, next, like, dislike, lyrics, list
     /// A playlist item's progress, over the buttons.
     case scrubber
@@ -439,7 +440,7 @@ enum HomeControl: Hashable {
     case toCorner
 
     var isInCorner: Bool {
-        [.list, .favorite, .share, .rest, .settings].contains(self)
+        [.list, .favorite, .share, .rest, .sleep, .settings].contains(self)
     }
 
     /// The control that takes the focus back once the screensaver ends:
@@ -617,43 +618,31 @@ private struct HeroLineButton: View {
     }
 }
 
-/// Settings opens a menu first: the sleep timer at hand, all the settings
-/// last. Pink while the sleep timer runs. In the station page's corner and
-/// the list's.
-struct SettingsMenuButton: View {
+/// The sleep timer, a round button of its own beside Settings (the user:
+/// "move somn button to be a native button and the settings will open
+/// directly all settings"): a press lists the delays. Pink while it runs.
+/// In the station page's corner and the list's.
+struct SleepTimerButton: View {
     @ObservedObject var nightModes: NightModes
-    let onOpenSettings: () -> Void
 
     var body: some View {
-        let nightOn = nightModes.sleepsAt != nil
+        let isOn = nightModes.sleepsAt != nil
         Menu {
-            Menu {
-                ForEach(NightModes.sleepChoices, id: \.self) { delay in
-                    Button {
-                        nightModes.setSleep(after: delay)
-                    } label: {
-                        if nightModes.sleepDelay == delay {
-                            Label(DelayLabel.text(delay), systemImage: "checkmark")
-                        } else {
-                            Text(DelayLabel.text(delay))
-                        }
+            ForEach(NightModes.sleepChoices, id: \.self) { delay in
+                Button {
+                    nightModes.setSleep(after: delay)
+                } label: {
+                    if nightModes.sleepDelay == delay {
+                        Label(DelayLabel.text(delay), systemImage: "checkmark")
+                    } else {
+                        Text(DelayLabel.text(delay))
                     }
                 }
-            } label: {
-                Label(sleepTitle, systemImage: "moon.zzz")
-            }
-            Divider()
-            Button(action: onOpenSettings) {
-                Label("Toate setările", systemImage: "gearshape")
-            }
-            // Closes the menu, as Back does.
-            Button {} label: {
-                Label("Înapoi", systemImage: "chevron.left")
             }
         } label: {
-            Image(systemName: nightOn ? "gearshape.fill" : "gearshape")
+            Image(systemName: isOn ? "moon.zzz.fill" : "moon.zzz")
                 .font(.system(size: HomeLayout.cornerButtonSide * 0.375, weight: .bold))
-                .foregroundStyle(nightOn ? Theme.primary : Color.primary)
+                .foregroundStyle(isOn ? Theme.primary : Color.primary)
                 .frame(width: HomeLayout.cornerButtonSide * 0.65,
                        height: HomeLayout.cornerButtonSide * 0.65)
         }
@@ -661,10 +650,11 @@ struct SettingsMenuButton: View {
         .circleButtonStyle()
         .buttonBorderShape(.circle)
         .frame(width: HomeLayout.cornerButtonSide, height: HomeLayout.cornerButtonSide)
-        .accessibilityLabel("Setări")
+        .accessibilityLabel(Self.name(nightModes))
     }
 
-    private var sleepTitle: String {
+    /// "Somn", and the time it ends while it runs.
+    static func name(_ nightModes: NightModes) -> String {
         guard let sleepsAt = nightModes.sleepsAt else { return "Somn" }
         return "Somn · până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
     }

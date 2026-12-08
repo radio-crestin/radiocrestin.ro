@@ -142,9 +142,8 @@ struct AmbientNowPlaying: View {
         // The text stands on the picture's lower edge, as the whole block
         // stands in the screen's lower left corner.
         HStack(alignment: .bottom, spacing: Theme.Spacing.lg) {
-            artwork
-                .frame(width: Self.side, height: Self.side)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
+            NowPlayingArtwork(station: station, player: player, side: Self.side,
+                              cornerRadius: 18)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
             Group {
                 if namesOnlyTheStation {
@@ -212,32 +211,9 @@ struct AmbientNowPlaying: View {
         artist.isEmpty && title.caseInsensitiveCompare(station.title) == .orderedSame
     }
 
-    private var title: String {
-        if station.kind == .playlist, let item = player.currentPlaylistItem {
-            return item.title
-        }
-        return station.songTitle.isEmpty ? station.title : station.songTitle
-    }
+    private var title: String { NowPlayingLines.title(station, player: player) }
 
-    private var artist: String {
-        station.kind == .playlist ? "" : station.songArtist
-    }
-
-    @ViewBuilder
-    private var artwork: some View {
-        if station.kind == .playlist,
-           let thumb = player.currentPlaylistItem?.thumbnailUrl,
-           let url = URL(string: thumb) {
-            ArtworkImage(urls: [url])
-                .background(Theme.surfaceVariant)
-        } else {
-            StationArtwork(
-                station: station,
-                cornerRadius: 18,
-                targetSize: CGSize(width: Self.side, height: Self.side)
-            )
-        }
-    }
+    private var artist: String { NowPlayingLines.artist(station) }
 }
 
 /// The photographer's name, as the Unsplash License asks politely.
