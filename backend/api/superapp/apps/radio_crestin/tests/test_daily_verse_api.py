@@ -70,6 +70,33 @@ class DailyVerseApiTests(TestCase):
         self.assertEqual(body['verse']['date'], '2026-12-07')
         self.assertEqual(body['valid_until'], '2026-12-08T00:00:00+02:00')
 
+    def test_a_day_the_site_had_nothing_for_shows_yesterdays_verse(self):
+        self.make_pool(3)
+        DailyVerse.objects.create(
+            reference='Matei 6:33', text='Căutaţi mai întâi Împărăţia lui Dumnezeu', translation='VDCC',
+            date=date(2026, 12, 7),
+        )
+
+        body = self.get(in_romania(2026, 12, 8, 9, 0)).json()
+
+        self.assertEqual(body['verse']['reference'], 'Matei 6:33')
+        self.assertEqual(body['verse']['translation'], 'VDCC')
+        self.assertEqual(body['verse']['date'], '2026-12-08')
+        self.assertEqual(body['valid_until'], '2026-12-09T00:00:00+02:00')
+
+    def test_after_two_days_without_the_site_our_own_verses_take_over(self):
+        pool = self.make_pool(3)
+        DailyVerse.objects.create(reference='Matei 6:33', text='...', date=date(2026, 12, 6))
+
+        verse = self.get(in_romania(2026, 12, 8, 9, 0)).json()['verse']
+
+        self.assertIn(verse['reference'], {own.reference for own in pool})
+
+    def test_todays_verse_wins_over_yesterdays(self):
+        DailyVerse.objects.create(reference='Matei 6:33', text='...', date=date(2026, 12, 7))
+        DailyVerse.objects.create(reference='Ioan 3:16', text='...', date=date(2026, 12, 8))
+        self.assertEqual(self.get(in_romania(2026, 12, 8, 0, 0, 1)).json()['verse']['reference'], 'Ioan 3:16')
+
     def test_no_verses_gives_null(self):
         body = self.get(in_romania(2026, 12, 6, 12, 0)).json()
         self.assertIsNone(body['verse'])

@@ -1,7 +1,7 @@
 """The verse of the day ("Versetul zilei"), as /api/v1/daily-verse/ serves it.
 
 The day is the calendar day in Romania: the verse changes at midnight Europe/Bucharest,
-the same moment for every app.
+the same moment for every app. A day without its own verse shows yesterday's, then one of ours.
 """
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -27,12 +27,13 @@ def seconds_until_next_verse(now: datetime) -> float:
 
 
 def verse_for(day: date) -> DailyVerse | None:
-    """The enabled verse pinned to `day`, else one of the enabled verses without a date.
+    """The enabled verse pinned to `day`; if versete-biblice.ro had none for it (or was down), yesterday's;
+    else one of the enabled verses without a date.
 
     The pick depends only on the day and on which verses exist, so every app sees the same one.
     """
     enabled = DailyVerse.objects.filter(enabled=True)
-    pinned = enabled.filter(date=day).first()
+    pinned = enabled.filter(date__in=[day, day - timedelta(days=1)]).order_by('-date').first()
     if pinned:
         return pinned
     pool = enabled.filter(date__isnull=True).order_by('id')
