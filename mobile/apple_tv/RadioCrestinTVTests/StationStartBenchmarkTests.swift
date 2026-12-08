@@ -126,6 +126,184 @@ final class StationStartBenchmarkTests: XCTestCase {
         print("BENCH rapid: last press → \(last.line)")
     }
 
+    // MARK: - AVPlayer's knobs
+
+    /// One way to start an item on a bare AVPlayer.
+    private struct Knobs {
+        let name: String
+        var waits = true
+        var playImmediately = false
+        var forwardBuffer: TimeInterval = 0
+        /// The asset loads its `isPlayable` this long before the press.
+        var prewarm: Duration?
+        /// The forward buffer is raised to this once the playhead moves.
+        var raisesBufferTo: TimeInterval?
+    }
+
+    /// The direct streams (MP3/AAC), started with AVPlayer's stall wait on
+    /// (the engine's way) and off, then watched for 8 s for stalls.
+    func test_direct_stream_knobs() async throws {
+        let catalog = try await liveCatalog()
+        let urls = catalog.compactMap { station -> URL? in
+            guard station.slug.hasPrefix("aripi-spre-cer")
+                    || ["radio-calea-spre-cer", "rve-bacau", "cross-one"].contains(station.slug),
+                  let direct = station.orderedStreams.first(where: { !$0.isHls })
+            else { return nil }
+            return AudioPlayer.trackedURL(for: direct.streamUrl)
+        }
+        try await compare(urls, [
+            Knobs(name: "wait on (now)"),
+            Knobs(name: "wait off, play()", waits: false),
+            Knobs(name: "wait off, playImmediately", waits: false, playImmediately: true),
+            Knobs(name: "wait on, prewarmed 3 s", prewarm: .seconds(3)),
+        ])
+    }
+
+    /// Backend radio HLS through the hold proxy, 2-minute variant.
+    func test_hls_knobs() async throws {
+        let catalog = try await liveCatalog()
+        let proxy = HlsHoldProxy(allowedHosts: HlsStartVariant.hosts)
+        let isRunning = await proxy.ensureRunning()
+        XCTAssertTrue(isRunning)
+        let urls = catalog.filter(isBackendHls).prefix(Self.runs).compactMap { station in
+            station.orderedStreams.first.flatMap { AudioPlayer.trackedURL(for: $0.streamUrl) }
+                .flatMap { HlsStartVariant.url(for: $0, mode: .twoMinutes) }
+        }
+        try await compare(urls, [
+            Knobs(name: "wait on, buffer 150 s (now)", forwardBuffer: 150),
+            Knobs(name: "wait on, buffer 2 s", forwardBuffer: 2),
+            Knobs(name: "wait off, play()", waits: false, forwardBuffer: 150),
+            Knobs(name: "wait on, prewarmed 3 s", forwardBuffer: 150, prewarm: .seconds(3)),
+        ], through: proxy)
+    }
+
+    /// The HLS forward buffer at the start: the engine's 150 s, 2 s, and
+    /// 2 s raised to 150 s once the audio plays. The order of the three
+    /// turns from one station to the next, so that none always comes first
+    /// to a segment the CDN has not cached yet.
+    func test_hls_start_buffer() async throws {
+        let catalog = try await liveCatalog()
+        let proxy = HlsHoldProxy(allowedHosts: HlsStartVariant.hosts)
+        let isRunning = await proxy.ensureRunning()
+        XCTAssertTrue(isRunning)
+        let urls = catalog.filter(isBackendHls).dropFirst(6).prefix(9).compactMap { station in
+            station.orderedStreams.first.flatMap { AudioPlayer.trackedURL(for: $0.streamUrl) }
+                .flatMap { HlsStartVariant.url(for: $0, mode: .twoMinutes) }
+        }
+        try await compare(urls, [
+            Knobs(name: "buffer 150 s (now)", forwardBuffer: 150),
+            Knobs(name: "buffer 2 s", forwardBuffer: 2),
+            Knobs(name: "buffer 2 s, then 150 s", forwardBuffer: 2, raisesBufferTo: 150),
+        ], through: proxy, rotating: true)
+    }
+
+    /// Stations whose HLS and direct stream share an order: each stream,
+    /// in turns.
+    func test_tied_streams() async throws {
+        let catalog = try await liveCatalog()
+        let proxy = HlsHoldProxy(allowedHosts: HlsStartVariant.hosts)
+        _ = await proxy.ensureRunning()
+        for station in catalog where Set(station.stationStreams.map(\.order)).count < station.stationStreams.count {
+            var urls: [(String, URL, Bool)] = []
+            for stream in station.orderedStreams {
+                guard let tracked = AudioPlayer.trackedURL(for: stream.streamUrl) else { continue }
+                if stream.isHls, let variant = HlsStartVariant.url(for: tracked, mode: .twoMinutes) {
+                    urls.append(("\(station.slug) HLS", variant, true))
+                } else {
+                    urls.append(("\(station.slug) direct", tracked, false))
+                }
+            }
+            print("BENCH tie \(station.slug): API order \(station.orderedStreams.map(\.type))")
+            for round in 0..<3 {
+                for (name, url, isHls) in (round % 2 == 0 ? urls : urls.reversed()) {
+                    let load = isHls ? proxy.wrap(url, session: proxy.beginSession()) ?? url : url
+                    let (sample, _) = try await startBare(load, Knobs(name: name, forwardBuffer: isHls ? 150 : 0))
+                    print("BENCH   \(name): \(sample.line)")
+                }
+            }
+        }
+    }
+
+    private func compare(
+        _ urls: [URL], _ variants: [Knobs], through proxy: HlsHoldProxy? = nil,
+        rotating: Bool = false
+    ) async throws {
+        var results: [String: [Sample]] = [:]
+        var stalls: [String: Int] = [:]
+        for (index, url) in urls.enumerated() {
+            let turn = rotating ? index % variants.count : 0
+            for knobs in Array(variants[turn...] + variants[..<turn]) {
+                let loadURL = proxy.flatMap { $0.wrap(url, session: $0.beginSession()) } ?? url
+                let (sample, stalled) = try await startBare(loadURL, knobs)
+                print("BENCH   \(knobs.name) \(url.host ?? "")\(url.path): \(sample.line), stalls \(stalled)")
+                results[knobs.name, default: []].append(sample)
+                stalls[knobs.name, default: 0] += stalled
+            }
+        }
+        for knobs in variants {
+            report("\(knobs.name)", results[knobs.name] ?? [])
+            print("BENCH   \(knobs.name): stalls in the 8 s after the start, all runs: \(stalls[knobs.name] ?? 0)")
+        }
+    }
+
+    /// Starts `url` on a fresh, muted AVPlayer as `knobs` say; times it,
+    /// then counts the half-seconds in the next 8 s when the playhead did
+    /// not move.
+    private func startBare(_ url: URL, _ knobs: Knobs) async throws -> (Sample, Int) {
+        let player = AVPlayer()
+        player.isMuted = true
+        player.automaticallyWaitsToMinimizeStalling = knobs.waits
+        defer { player.replaceCurrentItem(with: nil) }
+        let asset = AVURLAsset(url: url)
+        if let prewarm = knobs.prewarm {
+            _ = try? await asset.load(.isPlayable)
+            try await Task.sleep(for: prewarm)
+        }
+        let pressedAt = Self.now
+        let item = AVPlayerItem(asset: asset)
+        item.preferredForwardBufferDuration = knobs.forwardBuffer
+        player.replaceCurrentItem(with: item)
+        if knobs.playImmediately {
+            player.playImmediately(atRate: 1)
+        } else {
+            player.play()
+        }
+        var sample = Sample()
+        var playheadAtPlaying: Double?
+        while Self.now - pressedAt < 15, sample.audible == nil {
+            let elapsed = Self.now - pressedAt
+            if sample.ready == nil, item.status == .readyToPlay { sample.ready = elapsed }
+            if item.status == .readyToPlay, player.timeControlStatus == .playing {
+                let playhead = player.currentTime().seconds
+                if let start = playheadAtPlaying {
+                    if playhead > start + 0.05 {
+                        sample.audible = elapsed - (playhead - start)
+                    }
+                } else {
+                    sample.playing = elapsed
+                    playheadAtPlaying = playhead
+                }
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard sample.audible != nil else { return (sample, 16) }
+        if let raised = knobs.raisesBufferTo {
+            item.preferredForwardBufferDuration = raised
+        }
+        var stalled = 0
+        var last = player.currentTime().seconds
+        for _ in 0..<16 {
+            try await Task.sleep(for: .milliseconds(500))
+            let now = player.currentTime().seconds
+            if now < last + 0.25 { stalled += 1 }
+            last = now
+        }
+        let ahead = item.loadedTimeRanges.map(\.timeRangeValue)
+            .map { $0.end.seconds - last }.max() ?? 0
+        print("BENCH     buffered ahead after 8 s: \(Int(ahead)) s")
+        return (sample, stalled)
+    }
+
     // MARK: - Measuring
 
     private static let runs = 6

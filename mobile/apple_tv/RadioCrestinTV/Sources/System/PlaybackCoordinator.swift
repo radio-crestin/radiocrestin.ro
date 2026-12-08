@@ -42,6 +42,9 @@ final class PlaybackCoordinator: ObservableObject {
     private var pauseChange: AnyCancellable?
     private var connectingChange: AnyCancellable?
     private var playingChange: AnyCancellable?
+    /// When a picked station loads: at once, or once a run of quick
+    /// presses stops.
+    private var loadSchedule = StationLoadSchedule()
 
     /// Wires everything once; later calls do nothing.
     func start(appState: AppState, songRatings: SongRatings) {
@@ -55,7 +58,7 @@ final class PlaybackCoordinator: ObservableObject {
         stationChange = appState.$currentStation
             .compactMap { $0 }
             .removeDuplicates { $0.id == $1.id }
-            .sink { [weak self] station in self?.player.play(station) }
+            .sink { [weak self] station in self?.tuneIn(to: station) }
         // New stream URLs for the same station reach the engine for its
         // next retry round, a new playlist refresh at once.
         stationUpdate = appState.$currentStation
@@ -197,6 +200,26 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     // MARK: - Private
+
+    /// Starts `station`, the one just picked, once the frame that shows it
+    /// is drawn: the audio's first steps (AVPlayer's items, the hold
+    /// proxy) and what they published made that frame wait. In a run of
+    /// quick presses only the station the listener stops on loads (see
+    /// `StationLoadSchedule`).
+    private func tuneIn(to station: Station) {
+        let load = loadSchedule.picked(at: ProcessInfo.processInfo.systemUptime)
+        RunLoopFrame.afterCommit { [weak self] in
+            // Another pick came within the frame: it starts instead.
+            guard let self, appState?.currentStation?.id == station.id
+            else { return }
+            switch load {
+            case .now:
+                player.play(station)
+            case .afterSettling(let seconds):
+                player.play(station, afterSettling: seconds)
+            }
+        }
+    }
 
     private func connectMetadataSync(appState: AppState, player: AudioPlayer) {
         // Wired before the first fetch so an HLS stream already playing

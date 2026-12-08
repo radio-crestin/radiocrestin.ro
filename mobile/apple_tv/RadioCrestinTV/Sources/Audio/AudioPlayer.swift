@@ -96,6 +96,10 @@ final class AudioPlayer: ObservableObject {
     private let player = AVPlayer()
     private var currentStation: Station?
 
+    /// The start of a station waiting for a run of quick presses to end
+    /// (`play(_:afterSettling:)`); any other command cancels it.
+    private var settlingStart: Task<Void, Never>?
+
     /// Observes the current item (live attempt or playlist entry). Replaced,
     /// and the old one cancelled, whenever the item changes.
     private var itemObserver: PlayerItemObserver?
@@ -237,6 +241,15 @@ final class AudioPlayer: ObservableObject {
     /// AVPlayer plays it out from its forward buffer instead of giving up
     /// on the stream (see `HlsHoldProxy`).
     private let holdProxy: HlsHoldProxy
+
+    /// The hold proxy answered its check (`HlsHoldProxy.ensureRunning`)
+    /// since the app last went to the background: later loads skip the
+    /// check, a loopback connection that kept each item 15 to 30 ms from
+    /// AVPlayer. Only a suspension takes the proxy's socket away unnoticed;
+    /// a listener that fails in the foreground gives up its port, and the
+    /// check runs again. Internal for tests.
+    private(set) var holdProxyIsListening = false
+    private var backgroundWatch: AnyCancellable?
 
     /// Holds are rare (an outage), so each event is logged.
     private nonisolated static let holdProxyLog = Logger(
@@ -428,6 +441,14 @@ final class AudioPlayer: ObservableObject {
             [weak self] event in
             self?.handleSystemEvent(event)
         }
+        #if canImport(UIKit)
+        // Posted on the main thread.
+        backgroundWatch = NotificationCenter.default
+            .publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.holdProxyIsListening = false }
+            }
+        #endif
     }
 
     /// The shared AVPlayer, exposed so `VideoSurfaceView` can attach an
@@ -438,21 +459,9 @@ final class AudioPlayer: ObservableObject {
 
     func play(_ station: Station) {
         StationStartTimeline.shared.began(station.slug)
-        // Another station is heard at another distance behind live, and
-        // was not paused.
-        if station.id != currentStation?.id {
-            hlsListening = nil
-            directStreamPausedAt = nil
-        }
-        currentStation = station
         // Every way out below: the sync follows the new station.
         defer { updatePlaylistSync() }
-        resumesAfterInterruption = false
-        // Whatever played before — another station, kind or a pending
-        // retry — stops here, so nothing of it can act on the new station.
-        stopLiveSupervision()
-        detachCurrentItem()
-        resetPlaylistState()
+        stopForStation(station)
 
         switch station.kind {
         case .radio, .tv:
@@ -490,6 +499,49 @@ final class AudioPlayer: ObservableObject {
         }
     }
 
+    /// Stops what plays and shows `station` connecting at once, and plays
+    /// it once `seconds` have passed with no other command: a run of quick
+    /// presses of previous / next loads only the station it stops on (see
+    /// `StationLoadSchedule`). A pause, a stop or another station meanwhile
+    /// cancels the wait.
+    func play(_ station: Station, afterSettling seconds: TimeInterval) {
+        StationStartTimeline.shared.began(station.slug)
+        defer { updatePlaylistSync() }
+        stopForStation(station)
+        // Nothing shows until it loads.
+        isVideoContent = false
+        playbackMode = station.kind == .playlist ? .playlist : .stream
+        state = .connecting(station.title)
+        settlingStart = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.play(station)
+        }
+    }
+
+    /// Makes `station` the current one with nothing playing: whatever
+    /// played before (another station, kind, a pending retry or start)
+    /// stops here, so nothing of it can act on the new station.
+    private func stopForStation(_ station: Station) {
+        cancelSettlingStart()
+        // Another station is heard at another distance behind live, and
+        // was not paused.
+        if station.id != currentStation?.id {
+            hlsListening = nil
+            directStreamPausedAt = nil
+        }
+        currentStation = station
+        resumesAfterInterruption = false
+        stopLiveSupervision()
+        detachCurrentItem()
+        resetPlaylistState()
+    }
+
+    private func cancelSettlingStart() {
+        settlingStart?.cancel()
+        settlingStart = nil
+    }
+
     /// Pauses what the listener wants to hear, or resumes what they paused.
     /// A connection in progress or a pending retry counts as wanted, so the
     /// listener can always cancel it; `.idle` has nothing to toggle.
@@ -509,6 +561,7 @@ final class AudioPlayer: ObservableObject {
     }
 
     func stop() {
+        cancelSettlingStart()
         resumesAfterInterruption = false
         stopLiveSupervision()
         detachCurrentItem()
@@ -576,6 +629,7 @@ final class AudioPlayer: ObservableObject {
 
     private func pausePlayback() {
         guard let station = currentStation else { return }
+        cancelSettlingStart()
         if playbackMode == .playlist {
             // Playlist items are on-demand files — a soft pause keeps
             // the buffered position so resume continues seamlessly.
@@ -1052,23 +1106,37 @@ final class AudioPlayer: ObservableObject {
             attachLiveItem(url: load.url, attempt: attempt)
             return
         }
+        // Checked once per stay in the foreground: the item goes to
+        // AVPlayer now rather than after the check.
+        if holdProxyIsListening, holdProxy.port != nil {
+            attachThroughHoldProxy(load, attempt: attempt, isRunning: true)
+            return
+        }
         let proxy = holdProxy
         Task { [weak self] in
-            // A loopback connection, well under a millisecond: tvOS may
-            // have reclaimed the listening socket of the app while it was
-            // suspended.
+            // A loopback connection: tvOS may have reclaimed the listening
+            // socket of the app while it was suspended.
             let isRunning = await proxy.ensureRunning()
             // A pause, another station or the next stream came meanwhile.
             guard let self, self.liveAttemptID == attempt,
                   self.playbackMode == .stream
             else { return }
-            // A new session per load: requests still held for the item it
-            // replaces are released.
-            let session = isRunning ? proxy.beginSession() : nil
-            let proxied = session.flatMap { proxy.wrap(load.url, session: $0) }
-            if proxied != nil { self.liveLoad?.proxySession = session }
-            self.attachLiveItem(url: proxied ?? load.url, attempt: attempt)
+            holdProxyIsListening = isRunning
+            attachThroughHoldProxy(load, attempt: attempt, isRunning: isRunning)
         }
+    }
+
+    /// Loads `load` through the hold proxy, or directly when the proxy
+    /// does not listen.
+    private func attachThroughHoldProxy(
+        _ load: LiveLoad, attempt: Int, isRunning: Bool
+    ) {
+        // A new session per load: requests still held for the item it
+        // replaces are released.
+        let session = isRunning ? holdProxy.beginSession() : nil
+        let proxied = session.flatMap { holdProxy.wrap(load.url, session: $0) }
+        if proxied != nil { liveLoad?.proxySession = session }
+        attachLiveItem(url: proxied ?? load.url, attempt: attempt)
     }
 
     /// Points `hlsListening` at the stream `load` brings. How far behind live
