@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     atomic = False
 
     dependencies = [
-        ('radio_crestin', '0092_background_videos'),
+        ('radio_crestin', '0093_daily_verse_source'),
     ]
 
     operations = [
