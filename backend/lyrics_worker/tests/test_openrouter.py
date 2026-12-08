@@ -74,6 +74,18 @@ def test_transcription_sends_the_whole_mix_as_a_small_mp3_in_the_songs_language(
     assert made == ['audio-speech.mp3']
 
 
+def test_with_word_times_each_word_comes_with_its_time(api, tmp_path, monkeypatch):
+    monkeypatch.setattr(audio, 'speech_mp3', lambda source, target: target.write_bytes(b'x') and target)
+    source = tmp_path / 'audio.webm'
+    source.write_bytes(b'webm')
+    api.answers.append((200, {'text': 'Har har', 'words': [{'word': 'Har', 'start': 1.0, 'end': 1.4},
+                                                           {'word': 'har', 'start': 1.5, 'end': None}]}))
+    transcript = OpenRouterSpeech('microsoft/mai-transcribe-2.5', words=True).transcribe(source, 'ro')
+    body = api.calls[0]['body']
+    assert body['response_format'] == 'verbose_json' and body['timestamp_granularities'] == ['word']
+    assert transcript.words == ((1.0, 1.4, 'Har'),)
+
+
 def test_openrouter_out_of_credits_puts_the_song_back_and_a_rejected_request_fails_it(api, tmp_path, monkeypatch):
     monkeypatch.setattr(audio, 'speech_mp3', lambda source, target: target.write_bytes(b'x') and target)
     source = tmp_path / 'audio.webm'

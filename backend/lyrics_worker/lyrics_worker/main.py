@@ -109,14 +109,16 @@ class Runner:
 
 
 def build(settings: Settings) -> tuple[Backend, Pipeline]:
-    logger.info('Models at %s, transcription: %s %s, questions: %s %s', settings.models_url, settings.asr_provider,
-                settings.asr_model_name, settings.llm_provider, settings.llm_model_name)
+    logger.info('Models at %s, transcription: %s %s, timing: %s, questions: %s %s', settings.models_url,
+                settings.asr_provider, settings.asr_model_name, settings.timing, settings.llm_provider,
+                settings.llm_model_name)
     backend = Backend(settings.backend_url, settings.worker_key, settings.worker_name)
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url,
                       settings.youtube_pause_seconds)
     questions = Questions(language_model(settings.llm_provider, settings.llm_model_name))
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
-    speech = OpenRouterSpeech(settings.asr_model_name) if settings.asr_provider == 'openrouter' else None
+    speech = (OpenRouterSpeech(settings.asr_model_name, words=settings.timing == 'words')
+              if settings.asr_provider == 'openrouter' else None)
     models = RemoteModels(settings.models_url, settings.asr_url, settings.asr_model_name, speech)
     return backend, Pipeline(settings, backend, youtube, questions, lrclib, models)
 
@@ -125,7 +127,8 @@ def check(settings: Settings) -> int:
     """0 when the model servers and YouTube answer this machine, 2 when YouTube refuses it, 1 on
     another error."""
     try:
-        for answer in check_models(settings.models_url, settings.asr_url if settings.asr_provider == "local" else None):
+        for answer in check_models(settings.models_url if settings.timing == 'align' else None,
+                                   settings.asr_url if settings.asr_provider == 'local' else None):
             print(f'Models: {answer}')
     except ModelsUnavailable as error:
         print(f'A model server does not answer: {error}', file=sys.stderr)

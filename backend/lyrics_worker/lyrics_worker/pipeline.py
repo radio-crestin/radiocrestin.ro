@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import text
+from . import text, word_timing
 from .backend import redacted
 from .config import LANGUAGE_NAMES, Settings
 from .llm import NOT_A_SONG_CONFIDENCE
@@ -151,7 +151,9 @@ class Pipeline:
         # The language the lyrics we found are in, else the first we write lyrics in.
         spoken = text.language_of('\n'.join(v.lyrics for v in versions)) or self.settings.languages[0]
         with self._stage('gpu', timings):
-            wav = self.models.vocals(recording.audio, folder) if self.settings.separate_vocals else recording.audio
+            # Timed by heard words, nothing is aligned on the vocals: no separation.
+            separate = self.settings.separate_vocals and self.settings.timing == 'align'
+            wav = self.models.vocals(recording.audio, folder) if separate else recording.audio
             # A transcription API hears the whole mix better than the separated vocals (models.OpenRouterSpeech).
             heard = recording.audio if getattr(self.models, 'hears_the_mix', False) else wav
             transcript = self.models.transcribe(heard, context, spoken)
@@ -172,7 +174,7 @@ class Pipeline:
                                         audio_similarity=text.similarity(ours, sung)))
         if language:
             for version in sorted((v for v in versions if v.matches_audio), key=lambda v: SHOWN_ORDER.index(v.source)):
-                self._time(version, title, artist, sung, wav, language, timings)
+                self._time(version, title, artist, sung, wav, language, timings, transcript.words)
                 if version.synced_to_recording:
                     break
 
@@ -277,8 +279,9 @@ class Pipeline:
                 version.matches_audio = False
 
     def _time(self, version: Version, title: str, artist: str, sung: str, wav: Path, language: str,
-              timings: dict) -> None:
-        """Synced lyrics on the recording: YouTube Music's own times, else aligned lines."""
+              timings: dict, words: tuple = ()) -> None:
+        """Synced lyrics on the recording: YouTube Music's own times, else lines aligned on it (TIMING=align)
+        or placed by the words heard (TIMING=words)."""
         if version.timed:
             version.synced_lyrics, version.synced_to_recording = text.lrc(version.timed), True
             return
@@ -288,9 +291,15 @@ class Pipeline:
                 arranged = self._quietly(self.questions.arrange_as_sung, title, artist, version.lyrics, sung)
             if arranged:
                 lines = text.sung_lines(arranged)
-        with self._stage('gpu', timings):
-            alignment = self.models.align([line for line in lines if line], wav, language)
-        if alignment is None or alignment.score < self.settings.min_alignment_score:
+        sung_lines = [line for line in lines if line]
+        if self.settings.timing == 'words':
+            alignment = word_timing.aligned(sung_lines, words)
+        else:
+            with self._stage('gpu', timings):
+                alignment = self.models.align(sung_lines, wav, language)
+            if alignment is not None and alignment.score < self.settings.min_alignment_score:
+                alignment = None
+        if alignment is None:
             return
         timed: list[tuple[float, str]] = []
         for index, line in enumerate(alignment.lines):

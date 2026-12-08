@@ -34,6 +34,11 @@ Measured on 15 songs whose YouTube Music lyrics (written by people) are the refe
 | MAI-Transcribe 2.5 on the whole mix (`openrouter`) | 22% | 95% | 9% | 1 to 3 s | $0.0066 ($0.10 an hour of audio) |
 | The same, tidied into lyrics by Gemini (ours with `ASR_PROVIDER=openrouter`) | 14% | 97% | 3% | + 8 s | + $0.0016 |
 
+Timing from MAI's word times (`TIMING=words`), against YouTube Music's own line times on the 6 songs that
+have them: 91% of the lines placed by a heard word, a median 0.25 s off (75% within 0.5 s, 91% within 1 s);
+the rest take their place between their neighbours. With it the worker needs no GPU: OpenRouter transcribes and
+times, the small model answers, Chromaprint fingerprints on the CPU.
+
 What a song costs (measured on 79 songs, December 2026): about 2 minutes of GPU on a Mac (vocals,
 transcription, timing) and 3 to 4 questions to the small model. With Gemini 3.8 Flash at low thinking those cost
 $0.0019 a song, $1.87 per 1000 songs ($3.75 from January 2027, when its price doubles). Picking the upload is
@@ -121,6 +126,7 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 |---|---|---|
 | `BACKEND_URL`, `LYRICS_WORKER_API_KEY` | required | The backend and its key |
 | `MODELS_URL`, `ASR_URL` | http://models:8790, http://asr:8000/v1 | The model server, and the transcription API: `docker-compose.yaml`'s nvidia services. On a Mac, `http://host.docker.internal:8790` and the same with `/v1` |
+| `TIMING` | align | `align`: lines aligned on the separated vocals by the model server (GPU). `words`: placed by the words MAI-Transcribe heard, with their times (`word_timing.py`), with `ASR_PROVIDER=openrouter`: no GPU, no model server ([Transcription](#transcription)) |
 | `ASR_PROVIDER`, `ASR_MODEL` | local, Qwen/Qwen3-ASR-1.7B | `local`: the transcription server at `ASR_URL`, on the separated vocals (vLLM serves the model it was started with). `openrouter`: a model OpenRouter serves, microsoft/mai-transcribe-2.5 by default, on the whole mix ([Transcription](#transcription)); with `OPENROUTER_API_KEY` |
 | `WORKER_NAME` | host name | How the backend's admin names this worker |
 | `SONGS_IN_FLIGHT` | 6 | Songs in the works at once |

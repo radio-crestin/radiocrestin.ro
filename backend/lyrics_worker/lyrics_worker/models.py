@@ -30,6 +30,8 @@ class ModelsUnavailable(Exception):
 class Transcript:
     text: str
     language: str      # ro or en: the language it was transcribed in
+    # (start, end, word) as heard, when the transcription gives word times (TIMING=words).
+    words: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -46,10 +48,11 @@ class Alignment:
 
 
 class OpenRouterSpeech:
-    """Transcription by a model OpenRouter serves (ASR_PROVIDER=openrouter): it hears the whole mix."""
+    """Transcription by a model OpenRouter serves (ASR_PROVIDER=openrouter): it hears the whole mix.
+    With `words`, each word comes with its time (word_timing.py times the lyrics by them)."""
 
-    def __init__(self, model: str):
-        self.model = model
+    def __init__(self, model: str, words: bool = False):
+        self.model, self.words = model, words
 
     def transcribe(self, source: Path, language: str) -> Transcript:
         from . import openrouter
@@ -58,10 +61,13 @@ class OpenRouterSpeech:
             answer = openrouter.post('/audio/transcriptions', {
                 'model': self.model, 'language': language,
                 'input_audio': {'data': base64.b64encode(speech.read_bytes()).decode(), 'format': 'mp3'},
+                **({'response_format': 'verbose_json', 'timestamp_granularities': ['word']} if self.words else {}),
             }, timeout=TIMEOUT_SECONDS)
         except openrouter.Unavailable as error:
             raise ModelsUnavailable(str(error)) from None
-        return Transcript((answer.get('text') or '').strip(), language)
+        words = tuple((float(w['start']), float(w['end']), str(w['word'])) for w in answer.get('words') or []
+                      if w.get('start') is not None and w.get('end') is not None and w.get('word'))
+        return Transcript((answer.get('text') or '').strip(), language, words)
 
 
 class RemoteModels:
@@ -123,11 +129,13 @@ class RemoteModels:
         return response
 
 
-def check(models_url: str, asr_url: Optional[str]) -> list[str]:
-    """What each server says it holds (no transcription server when OpenRouter transcribes: None);
-    raises ModelsUnavailable when one does not answer."""
+def check(models_url: Optional[str], asr_url: Optional[str]) -> list[str]:
+    """What each server says it holds (None: not used, as the transcription server when OpenRouter
+    transcribes, or the model server when lines are timed by heard words); raises ModelsUnavailable
+    when one does not answer."""
     answers = []
-    for url in [f'{models_url.rstrip("/")}/health'] + ([f'{asr_url.rstrip("/")}/models'] if asr_url else []):
+    urls = ([f'{models_url.rstrip("/")}/health'] if models_url else []) + ([f'{asr_url.rstrip("/")}/models'] if asr_url else [])
+    for url in urls:
         try:
             response = requests.get(url, timeout=10)
             response.raise_for_status()

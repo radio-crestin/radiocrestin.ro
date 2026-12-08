@@ -44,6 +44,7 @@ services:
       - SEARCH_CONCURRENCY
       - SEPARATE_VOCALS
       - SONGS_IN_FLIGHT
+      - TIMING
       - WORKER_NAME
       - WORK_DIR
       - YOUTUBE_COOKIES

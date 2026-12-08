@@ -289,7 +289,8 @@ def test_the_pause_after_a_refusal_doubles_and_resets_after_a_normal_song(tmp_pa
 
 
 @pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('GPU_JOBS', '0'),
-                                             ('ASR_PROVIDER', 'whisper'), ('LLM_PROVIDER', 'openrouter')])
+                                             ('ASR_PROVIDER', 'whisper'), ('LLM_PROVIDER', 'openrouter'),
+                                             ('TIMING', 'words'), ('TIMING', 'fast')])
 def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value):
     # LLM_PROVIDER=openrouter: refused without OPENROUTER_API_KEY.
     monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
@@ -327,6 +328,28 @@ def test_a_transcription_api_hears_the_whole_mix_and_the_vocals_are_still_aligne
     models = MixModels()
     run(tmp_path, models=models, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
     assert models.heard == 'audio.webm' and models.aligned_on == 'vocals.wav'
+
+
+def test_timed_by_heard_words_nothing_is_separated_or_aligned_on_the_gpu(tmp_path):
+    class WordModels(FakeModels):
+        hears_the_mix = True
+
+        def vocals(self, source, folder):
+            raise AssertionError('no separation when lines are timed by heard words')
+
+        def align(self, lines, wav, language):
+            raise AssertionError('no alignment when lines are timed by heard words')
+
+        def transcribe(self, wav, context, language):
+            words = [(10.0 + 0.5 * n, 10.4 + 0.5 * n, word) for n, word in enumerate(SUNG.split()[:6])] + \
+                    [(30.0 + 0.5 * n, 30.4 + 0.5 * n, word) for n, word in enumerate(SUNG.split()[6:])]
+            return Transcript(self.sung, language, tuple(words))
+
+    result, _, _ = run(tmp_path, models=WordModels(), timing='words',
+                       youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
+    youtube = versions(result)['youtube']
+    assert youtube['synced_to_recording'] is True
+    assert youtube['synced_lyrics'].splitlines()[0] == '[00:09.82] Har, har, minunat har,'
 
 
 def test_an_upload_the_model_chose_that_does_not_name_the_song_is_no_match(tmp_path):

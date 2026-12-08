@@ -12,7 +12,7 @@ BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
 WORKER_SETTINGS = frozenset('''
     BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR MODELS_URL ASR_URL
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY GPU_JOBS CPU_JOBS
-    LYRICS_LANGUAGES ASR_PROVIDER ASR_MODEL SEPARATE_VOCALS
+    LYRICS_LANGUAGES ASR_PROVIDER ASR_MODEL SEPARATE_VOCALS TIMING
     LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD MIN_ALIGNMENT_SCORE
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
@@ -77,6 +77,9 @@ class Settings:
     asr_url: str = 'http://asr:8000/v1'
     asr_provider: str = 'local'
     asr_model: str = ''
+    # align: lines aligned on the (separated) recording by the model server's GPU. words: by the words
+    # the transcription API heard, with their times (word_timing.py): no GPU, ASR_PROVIDER=openrouter.
+    timing: str = 'align'
     languages: tuple[str, ...] = ('ro',)
     separate_vocals: bool = True
     llm_provider: str = 'anthropic'
@@ -130,6 +133,11 @@ class Settings:
         asr_provider = os.environ.get('ASR_PROVIDER', 'local').strip().lower()
         if asr_provider not in DEFAULT_ASR_MODELS:
             raise ValueError(f'ASR_PROVIDER must be one of {", ".join(DEFAULT_ASR_MODELS)}')
+        timing = os.environ.get('TIMING', 'align').strip().lower()
+        if timing not in ('align', 'words'):
+            raise ValueError('TIMING must be align or words')
+        if timing == 'words' and asr_provider != 'openrouter':
+            raise ValueError('TIMING=words needs ASR_PROVIDER=openrouter: the words heard come with their times')
         if 'openrouter' in (provider, asr_provider) and not os.environ.get('OPENROUTER_API_KEY'):
             raise ValueError('OPENROUTER_API_KEY is required with LLM_PROVIDER or ASR_PROVIDER openrouter')
         return cls(
@@ -146,6 +154,7 @@ class Settings:
             models_url=os.environ.get('MODELS_URL') or cls.models_url,
             asr_url=os.environ.get('ASR_URL') or cls.asr_url,
             asr_provider=asr_provider,
+            timing=timing,
             asr_model=os.environ.get('ASR_MODEL') or cls.asr_model,
             languages=languages,
             separate_vocals=_bool('SEPARATE_VOCALS', True),
