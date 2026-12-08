@@ -7,6 +7,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
+import 'package:radio_crestin/tv/ambient/tv_background_gallery.dart';
+import 'package:radio_crestin/tv/ambient/tv_gallery_picture.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
@@ -1020,6 +1022,76 @@ void main() {
               'page, not the resting screen');
       final after = Stations.bySlug(app.audio.currentStation.value!.slug);
       await expectPlays(app, after, since: channelAt);
+    });
+  });
+
+  group('Background pictures', () {
+    List<ServedRequest> batchRequests() => [
+          for (final request in server.requests)
+            if (request.path == '/api/v1/background-images/') request,
+        ];
+    Set<int> batch(int number) =>
+        StationCatalog.pictureBatches[number].toSet();
+    int? batchOf(TvPicture? picture) =>
+        [0, 1].where((n) => batch(n).contains(picture?.id)).firstOrNull;
+    DateTime? loadedAt(TvPicture picture) => server.requests
+        .where((r) => r.path == '/images/picture-${picture.id}.png')
+        .firstOrNull
+        ?.at;
+
+    test(
+        'the season\'s pictures come a batch at a time; the next batch, '
+        'asked for ahead in the same order with its first picture loaded, '
+        'takes over once every picture has shown, behind the list too',
+        (app) async {
+      final gallery = TvBackgroundGallery.instance;
+      await gallery.refresh();
+      await app.waitFor(() => batchOf(gallery.current) != null,
+          reason: 'a picture of the season on screen');
+
+      /// Advances, letting the next batch arrive, until it takes over;
+      /// the pictures of the batch on screen that showed until then.
+      Future<Set<int>> walkBatch() async {
+        final from = batchOf(gallery.current)!;
+        final shown = {gallery.current!.id};
+        for (var n = 0; n < 12 && batchOf(gallery.current) == from; n++) {
+          await app.pumpFor(const Duration(milliseconds: 500));
+          gallery.advance();
+          if (batchOf(gallery.current) == from) shown.add(gallery.current!.id);
+        }
+        final picture = gallery.current!;
+        expect(batchOf(picture), 1 - from,
+            reason: 'the next batch took over, after $shown');
+        expect(loadedAt(picture)?.isBefore(DateTime.now()), isTrue,
+            reason: 'its first picture was loaded before it showed');
+        return shown;
+      }
+
+      // The batch on screen showed some pictures before this test.
+      await walkBatch();
+      final whole = batchOf(gallery.current)!;
+      expect(await walkBatch(), batch(whole),
+          reason: 'every picture of a batch shows before the next batch');
+      final picture = gallery.current!;
+      await app.waitFor(
+          () => find
+              .byWidgetPredicate(
+                  (w) => w is TvGalleryPicture && w.url == picture.url)
+              .evaluate()
+              .isNotEmpty,
+          reason: 'the new batch\'s picture behind the list');
+
+      final first = batchRequests().first.query;
+      expect((first['season'], first['batch'], first['seed']),
+          ('current', '0', null),
+          reason: 'a new walk asks for today\'s season in the hour\'s order');
+      final requests = batchRequests().map((r) => r.query).toList();
+      expect(requests.map((q) => (q['batch'], q['seed'])),
+          contains(('1', StationCatalog.pictureSeed)),
+          reason: 'the next batch is asked for in the same order');
+      final walksAgain = requests.skip(1).where((q) => q['batch'] == '0');
+      expect(walksAgain.map((q) => q['seed']), everyElement(isNull),
+          reason: 'after the last batch a new walk starts');
     });
   });
 
