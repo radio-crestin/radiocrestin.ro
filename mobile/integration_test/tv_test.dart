@@ -94,9 +94,10 @@ void main() {
 
   bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
 
-  /// From the station page, the corner's "Ascunde butoanele": the
-  /// resting screen at once.
+  /// From the station page's buttons, Up to the corner and its "Ascunde
+  /// butoanele": the resting screen at once.
   Future<void> restNow(RadioApp app) async {
+    await app.pressRemote(LogicalKeyboardKey.arrowUp);
     await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
         () => focusedButton(app) == 'Ascunde butoanele',
         reason: 'the focus to reach "Ascunde butoanele"');
@@ -1255,21 +1256,6 @@ void main() {
   });
 
   group('Resting', () {
-    bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
-
-    /// From the station page, the corner's "Ascunde butoanele": the
-    /// resting screen at once.
-    Future<void> restNow(RadioApp app) async {
-      await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
-          () => focusedButton(app) == 'Ascunde butoanele',
-          reason: 'the focus to reach "Ascunde butoanele"');
-      await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(rests,
-          reason: 'the playing screen at once',
-          timeout: const Duration(seconds: 3));
-    }
-
     test(
         'a tune-in from a card brings the focus to play and rests the '
         'screen after "Pornește după", a minute at most, not seconds; a '
