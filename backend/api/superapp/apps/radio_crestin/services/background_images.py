@@ -5,10 +5,10 @@ up from other seasons when it has too few by day or by night (`season_pool`). Tw
 
 - `payload()`: today's pool whole, for the apps already in the stores (they ask without `season` or `batch`).
 - `batch_payload()`: newer apps ask for a season's pool BATCH_SIZE at a time. Its night pictures and its other
-  ones (day or any hour) are shuffled
-  apart, in an order seeded by the hour, and every batch takes the next slice of each: a batch always brings
-  night pictures (the apps pick by whether it is dark outside), consecutive batches never share a picture once
-  the pool has 2 x BATCH_SIZE, and `next_batch` returns to 0 once the batches have walked the whole pool.
+  ones (day or any hour) are shuffled apart, in an order seeded by the hour, and every batch takes the next
+  slice of each: a batch always brings night pictures (the apps pick by whether it is dark outside),
+  consecutive batches never share a picture once the pool has 2 x BATCH_SIZE, and `next_batch` returns to 0
+  once the batches have walked the whole pool, the borrowed pictures included.
   The apps send the `seed` they got back with the next batches, so a walk that spans hours keeps one order.
 """
 import math
