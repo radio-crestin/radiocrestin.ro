@@ -23,10 +23,11 @@ import 'tv_video_quality.dart';
 /// last frame leads into, and the stream goes. Until then two decoders
 /// run, for those few seconds only.
 ///
-/// The hardware decoder draws straight into the picture's surface
-/// (`mediacodec_embed`), as the app's video stations do
-/// (`MpvVideoEngine`): HEVC Main 10, 4K included, plays without a copy
-/// through OpenGL.
+/// media_kit's own output draws it (OpenGL, the hardware decoder's frames
+/// copied), as before the stream: with the hardware decoder drawing
+/// straight into the surface (`mediacodec_embed`, as `MpvVideoEngine`
+/// does), the fire put out left media_kit stuck on the emulator, the
+/// crackle's pause and every later player waiting forever.
 class TvFireplaceVideo {
   TvFireplaceVideo({required this.onChange});
 
@@ -305,13 +306,6 @@ class TvFireplaceVideo {
 
   // MARK: - Players
 
-  static VideoControllerConfiguration get _output => Platform.isAndroid
-      ? const VideoControllerConfiguration(
-          vo: 'mediacodec_embed',
-          hwdec: 'mediacodec',
-        )
-      : const VideoControllerConfiguration();
-
   /// A muted player looping [source], paused on its first frame, and what
   /// draws it.
   static Future<(Player, VideoController)> _open(
@@ -321,7 +315,7 @@ class TvFireplaceVideo {
     final player = Player(
       configuration: const PlayerConfiguration(title: 'Radio Crestin'),
     );
-    final controller = VideoController(player, configuration: _output);
+    final controller = VideoController(player);
     await _set(player, {
       // In memory: media_kit would write the stream to flash.
       'cache-on-disk': 'no',
