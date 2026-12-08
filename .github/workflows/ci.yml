@@ -78,6 +78,7 @@ jobs:
           python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_segment_serving.py
       - name: Lyrics worker and model server unit tests (no models, no network)
         working-directory: backend/lyrics_worker
+        # httpx2: the HTTP client Starlette's test client asks for (github.com/pydantic/httpx2, by httpx's author)
         run: |
           pip install requests numpy fastapi httpx2 python-multipart soundfile
           python -m pytest -q tests
