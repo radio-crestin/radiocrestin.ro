@@ -1538,41 +1538,6 @@ void main() {
     });
   });
 
-  group('Continue watching', () {
-    // The entry's link, opened as the TV's home screen does: an Android
-    // VIEW intent the app receives as a new intent.
-    test('its link resumes the item where the listener stopped', (app) async {
-      const station = Stations.audioPlaylist;
-      final link = Uri.parse('radiocrestin://${station.slug}'
-          '?item=${station.audioItemId}&t=125');
-      final opened =
-          await launchUrl(link, mode: LaunchMode.externalApplication);
-      expect(opened, isTrue, reason: 'the link to open the app');
-      // Between 2:05 and 2:20: for a moment after the tune-in the position
-      // can still be the radio played before (sampled every 250 ms), far
-      // past it; a resume from anywhere else never gets there.
-      const resumed = Duration(seconds: 125);
-      const notFurther = Duration(seconds: 140);
-      await app.waitFor(
-        () {
-          final position = playlist().position.value;
-          return app.audio.currentStation.valueOrNull?.slug == station.slug &&
-              playlist().currentItem.valueOrNull?.id == station.audioItemId &&
-              app.audio.playbackState.value.playing &&
-              position >= resumed &&
-              position < notFurther;
-        },
-        reason: 'the item to play from 2:05, not further',
-        timeout: const Duration(seconds: 30),
-      );
-      await app.waitFor(
-          () => find.byType(TvRestingScreen).evaluate().isNotEmpty,
-          reason: 'the playing screen once it plays, as opened from the '
-              "TV's home screen",
-          timeout: const Duration(seconds: 5));
-    });
-  });
-
   group('Șemineu', () {
     // Late: read once the app runs, which registers what they need.
     late final fireplace = TvFireplace.instance;
@@ -1754,73 +1719,6 @@ void main() {
       }
     });
 
-    /// The names under the station page's buttons that show now, even
-    /// faintly.
-    List<String> namesShown() => [
-          for (final element in find
-              .descendant(
-                  of: find.byType(TvNameUnder), matching: find.byType(Text))
-              .evaluate())
-            if (shownPart(element) > 0) (element.widget as Text).data!,
-        ];
-
-    test(
-        'one name at a time under the corner, the flame button\'s saying how '
-        'far its download is; unfocused, its spinner says it', (app) async {
-      try {
-        await playAlpha(app);
-        // A fire not downloaded yet, over a slow link: its download lasts.
-        server.fireplaceVersion = 3;
-        await fireplace.refresh();
-        server.conditions.set(const Link(bytesPerSecond: 16000),
-            origins: [Origin.images]);
-
-        await reachCorner(app, 'Pornește șemineul');
-        await app.pressRemote(LogicalKeyboardKey.select);
-        await app.waitFor(
-            () =>
-                focusedButton(app)?.startsWith('Se descarcă șemineul · ') ??
-                false,
-            reason: 'the button\'s name to say how far the download is');
-        expect(namesShown(), [focusedButton(app)],
-            reason: 'only its name shows');
-
-        // Left and back, frame by frame: the name leaving goes before the
-        // one coming shows (the long download one reaches under "Ascunde
-        // butoanele").
-        for (final key in [
-          LogicalKeyboardKey.arrowLeft,
-          LogicalKeyboardKey.arrowRight,
-        ]) {
-          await app.tester.sendKeyEvent(key, platform: 'android');
-          for (var frame = 0; frame < 25; frame++) {
-            await app.tester.pump(const Duration(milliseconds: 16));
-            expect(namesShown().length, lessThanOrEqualTo(1),
-                reason: 'two names under the corner: ${namesShown()}');
-          }
-          expect(namesShown(), [focusedButton(app)],
-              reason: 'the focused button\'s name, alone');
-        }
-
-        await app.pressRemote(LogicalKeyboardKey.arrowLeft);
-        expect(focusedButton(app), 'Ascunde butoanele');
-        expect(fireplace.files, TvFireplaceFiles.downloading);
-        expect(
-            find.descendant(
-                of: find.descendant(
-                    of: find.byType(TvPlayerPane),
-                    matching: find.byType(TvFireplaceButton)),
-                matching: find.byType(CircularProgressIndicator)),
-            findsOneWidget,
-            reason: 'unfocused, its spinner says it downloads');
-      } finally {
-        server.conditions.restore();
-        restoreDefaults();
-        server.fireplaceVersion = 1;
-        await fireplace.refresh();
-      }
-    });
-
     test(
         'Settings hide the flame button, the fire with it; its section shows '
         'it again', (app) async {
@@ -1925,6 +1823,110 @@ void main() {
         server.fireplaceVersion = 1;
         await fireplace.refresh();
       }
+    });
+
+    /// The names under the station page's buttons that show now, even
+    /// faintly.
+    List<String> namesShown() => [
+          for (final element in find
+              .descendant(
+                  of: find.byType(TvNameUnder), matching: find.byType(Text))
+              .evaluate())
+            if (shownPart(element) > 0) (element.widget as Text).data!,
+        ];
+
+    test(
+        'one name at a time under the corner, the flame button\'s saying how '
+        'far its download is; unfocused, its spinner says it', (app) async {
+      try {
+        await playAlpha(app);
+        // A fire not downloaded yet, over a slow link: its download lasts.
+        server.fireplaceVersion = 3;
+        await fireplace.refresh();
+        server.conditions.set(const Link(bytesPerSecond: 16000),
+            origins: [Origin.images]);
+
+        await reachCorner(app, 'Pornește șemineul');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(
+            () =>
+                focusedButton(app)?.startsWith('Se descarcă șemineul · ') ??
+                false,
+            reason: 'the button\'s name to say how far the download is');
+        expect(namesShown(), [focusedButton(app)],
+            reason: 'only its name shows');
+
+        // Left and back, frame by frame: the name leaving goes before the
+        // one coming shows (the long download one reaches under "Ascunde
+        // butoanele").
+        for (final key in [
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowRight,
+        ]) {
+          await app.tester.sendKeyEvent(key, platform: 'android');
+          for (var frame = 0; frame < 25; frame++) {
+            await app.tester.pump(const Duration(milliseconds: 16));
+            expect(namesShown().length, lessThanOrEqualTo(1),
+                reason: 'two names under the corner: ${namesShown()}');
+          }
+          expect(namesShown(), [focusedButton(app)],
+              reason: 'the focused button\'s name, alone');
+        }
+
+        await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+        expect(focusedButton(app), 'Ascunde butoanele');
+        expect(fireplace.files, TvFireplaceFiles.downloading);
+        expect(
+            find.descendant(
+                of: find.descendant(
+                    of: find.byType(TvPlayerPane),
+                    matching: find.byType(TvFireplaceButton)),
+                matching: find.byType(CircularProgressIndicator)),
+            findsOneWidget,
+            reason: 'unfocused, its spinner says it downloads');
+      } finally {
+        server.conditions.restore();
+        restoreDefaults();
+        server.fireplaceVersion = 1;
+        await fireplace.refresh();
+      }
+    });
+  });
+
+  // Last: its link becomes the activity's intent, which every later
+  // test's launch would open again (app_links' initial link).
+  group('Continue watching', () {
+    // The entry's link, opened as the TV's home screen does: an Android
+    // VIEW intent the app receives as a new intent.
+    test('its link resumes the item where the listener stopped', (app) async {
+      const station = Stations.audioPlaylist;
+      final link = Uri.parse('radiocrestin://${station.slug}'
+          '?item=${station.audioItemId}&t=125');
+      final opened =
+          await launchUrl(link, mode: LaunchMode.externalApplication);
+      expect(opened, isTrue, reason: 'the link to open the app');
+      // Between 2:05 and 2:20: for a moment after the tune-in the position
+      // can still be the radio played before (sampled every 250 ms), far
+      // past it; a resume from anywhere else never gets there.
+      const resumed = Duration(seconds: 125);
+      const notFurther = Duration(seconds: 140);
+      await app.waitFor(
+        () {
+          final position = playlist().position.value;
+          return app.audio.currentStation.valueOrNull?.slug == station.slug &&
+              playlist().currentItem.valueOrNull?.id == station.audioItemId &&
+              app.audio.playbackState.value.playing &&
+              position >= resumed &&
+              position < notFurther;
+        },
+        reason: 'the item to play from 2:05, not further',
+        timeout: const Duration(seconds: 30),
+      );
+      await app.waitFor(
+          () => find.byType(TvRestingScreen).evaluate().isNotEmpty,
+          reason: 'the playing screen once it plays, as opened from the '
+              "TV's home screen",
+          timeout: const Duration(seconds: 5));
     });
   });
 }
