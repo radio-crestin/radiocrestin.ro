@@ -1,0 +1,3 @@
+# Gitignored files Claude Code copies from the main checkout into each worktree it creates (.gitignore syntax).
+# Open it to give every new worktree a local config. It copies: change the main checkout's file, and link an older worktree's to it.
+backend/lyrics_worker/.env

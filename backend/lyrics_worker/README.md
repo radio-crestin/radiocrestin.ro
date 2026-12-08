@@ -46,6 +46,10 @@ Natively (development, any OS): Python 3.12, `ffmpeg`, `deno` and libchromaprint
 `pip install torch -r requirements.txt` and `python -m lyrics_worker` with the settings below exported.
 Against a local backend: `BACKEND_URL=http://localhost:8080`, `LYRICS_WORKER_API_KEY=dev-lyrics-worker-key`.
 
+Local settings and keys live in the main checkout's `backend/lyrics_worker/.env` (ignored by git). New
+worktrees get a copy (`.worktreeinclude` at the repository root); an older worktree links to it:
+`ln -s <main checkout>/backend/lyrics_worker/.env backend/lyrics_worker/.env`.
+
 Tests (no models, no network): `python -m pytest -q tests` from this folder.
 
 ## Settings
