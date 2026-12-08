@@ -47,8 +47,16 @@ final class TopShelfFeed {
             )
         }
         .removeDuplicates()
+        // Saved once the lists settle, not in the press that tuned a
+        // station in: saving and asking the system to reload the shelf
+        // there delayed the frame that showed the station, and every
+        // press of a quick run saved a shelf the next one replaced.
+        .debounce(for: Self.settle, scheduler: RunLoop.main)
         .sink { [weak self] stations in self?.publish(stations) }
     }
+
+    /// How long the lists stay the same before the shelf is saved.
+    static let settle: RunLoop.SchedulerTimeType.Stride = .milliseconds(500)
 
     func publish(_ stations: TopShelfStations) {
         if store.save(stations) { shelfChanged() }

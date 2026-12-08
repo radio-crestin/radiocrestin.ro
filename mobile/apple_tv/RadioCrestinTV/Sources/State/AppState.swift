@@ -93,6 +93,8 @@ final class AppState: ObservableObject {
     /// The catalog's categories ("Copii", "Muzica"…), as the API sent
     /// them. The home screen shows one row for each (see `HomeShelves`).
     @Published private(set) var stationGroups: [StationGroup] = []
+    /// A full refresh is under way while there is no station to show yet:
+    /// the loading screen.
     @Published private(set) var isLoading = false
     /// Why the catalog failed to load, in words for the listener (see
     /// `loadErrorMessage(for:)`). Shown only while there is no catalog.
@@ -232,8 +234,8 @@ final class AppState: ObservableObject {
 
     /// Mutex over the sync pipeline. All paths funnel through
     /// `enqueueSync`, so a single in-flight call is enough — overlapping
-    /// triggers coalesce into [pendingReason].
-    private var isSyncing: Bool = false
+    /// triggers coalesce into [pendingReason]. Readable for tests.
+    private(set) var isSyncing: Bool = false
 
     /// Highest-priority reason queued while a sync is in flight. Drained on
     /// completion of the current sync. `nil` means nothing pending.
@@ -544,8 +546,11 @@ final class AppState: ObservableObject {
     /// The catalog is saved for the next launch (`StationCatalogCache`).
     private func doFullRefresh(reason: SyncReason, promoted: Bool) async {
         logSync("full refresh: \(reason)\(promoted ? " (promoted: 10-min window)" : "")")
-        isLoading = true
-        defer { isLoading = false }
+        // Only a screen with no station to show waits for it (`RootView`):
+        // set on every refresh, it drew every screen twice per tune-in.
+        let isFirstLoad = stations.isEmpty
+        if isFirstLoad { isLoading = true }
+        defer { if isFirstLoad { isLoading = false } }
         do {
             let liveTs = roundedTimestamp()
             async let catalogResult = repository.fetchCatalog(timestamp: liveTs)
@@ -1235,6 +1240,17 @@ final class AppState: ObservableObject {
         recordRecent(slug: station.slug)
         playCountTracker.stationPicked(station.slug)
 
+        // Once the frame that shows the station is drawn: started here,
+        // the fetches' first steps ran before it and drew the screen
+        // again, and the analytics events took their time too.
+        RunLoopFrame.afterCommit { [weak self] in
+            self?.fetchAfterTuningIn(to: station)
+            self?.reportListening(previous, station)
+        }
+    }
+
+    /// What a tune-in to `station` fetches.
+    private func fetchAfterTuningIn(to station: Station) {
         // Eagerly seed song history for this station so the
         // "Melodii recente" list in NowPlayingView is already
         // populated by the time the user lands on it. No-op while
@@ -1251,8 +1267,6 @@ final class AppState: ObservableObject {
         Task { [weak self] in
             await self?.enqueueSync(.stationPlayed)
         }
-
-        reportListening(previous, station)
     }
 
     /// Previous / next walk `order` from now on: the row Now Playing was

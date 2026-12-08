@@ -42,6 +42,9 @@ final class PlaybackCoordinator: ObservableObject {
     private var pauseChange: AnyCancellable?
     private var connectingChange: AnyCancellable?
     private var playingChange: AnyCancellable?
+    /// When a picked station loads: at once, or once a run of quick
+    /// presses stops.
+    private var loadSchedule = StationLoadSchedule()
 
     /// Wires everything once; later calls do nothing.
     func start(appState: AppState, songRatings: SongRatings) {
@@ -55,7 +58,7 @@ final class PlaybackCoordinator: ObservableObject {
         stationChange = appState.$currentStation
             .compactMap { $0 }
             .removeDuplicates { $0.id == $1.id }
-            .sink { [weak self] station in self?.player.play(station) }
+            .sink { [weak self] station in self?.tuneIn(to: station) }
         // New stream URLs for the same station reach the engine for its
         // next retry round, a new playlist refresh at once.
         stationUpdate = appState.$currentStation
@@ -125,6 +128,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// played last, as Apple Music resumes its last item, without opening
     /// Now Playing over the screen the listener is on.
     func togglePlayback() {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let appState else { return }
         guard let station = appState.currentStation else {
             if let last = appState.lastPlayedStation {
@@ -147,6 +153,7 @@ final class PlaybackCoordinator: ObservableObject {
     /// failure: a press on its card on the home screen. Nothing to do
     /// while it plays or connects.
     func resume() {
+        StationStartTimeline.shared.pressed()
         guard let station = appState?.currentStation, !player.wantsToPlay
         else { return }
         if case .idle = player.state {
@@ -160,6 +167,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// one was opened from. Returns false when there is none.
     @discardableResult
     func skip(by step: Int) -> Bool {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let appState, let current = appState.currentStation else {
             return false
         }
@@ -176,6 +186,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// Returns false when there is nothing that way.
     @discardableResult
     func step(by step: Int) -> Bool {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let station = appState?.currentStation else { return false }
         guard station.kind == .playlist else { return skip(by: step) }
         var moved = true
@@ -187,6 +200,26 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     // MARK: - Private
+
+    /// Starts `station`, the one just picked, once the frame that shows it
+    /// is drawn: the audio's first steps (AVPlayer's items, the hold
+    /// proxy) and what they published made that frame wait. In a run of
+    /// quick presses only the station the listener stops on loads (see
+    /// `StationLoadSchedule`).
+    private func tuneIn(to station: Station) {
+        let load = loadSchedule.picked(at: ProcessInfo.processInfo.systemUptime)
+        RunLoopFrame.afterCommit { [weak self] in
+            // Another pick came within the frame: it starts instead.
+            guard let self, appState?.currentStation?.id == station.id
+            else { return }
+            switch load {
+            case .now:
+                player.play(station)
+            case .afterSettling(let seconds):
+                player.play(station, afterSettling: seconds)
+            }
+        }
+    }
 
     private func connectMetadataSync(appState: AppState, player: AudioPlayer) {
         // Wired before the first fetch so an HLS stream already playing

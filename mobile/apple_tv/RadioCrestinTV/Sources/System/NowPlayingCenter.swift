@@ -188,7 +188,7 @@ final class NowPlayingCenter {
         )
         .map { NowPlayingSnapshot(station: $0, state: $1, item: $2, duration: $3) }
         .removeDuplicates()
-        .sink { [weak self] snapshot in self?.show(snapshot) }
+        .sink { [weak self] snapshot in self?.showAfterFrame(snapshot) }
         // A seek, from the screen or the system, moves the position away
         // from where the system counts it: it is told again.
         positionWatch = player.$vodPosition
@@ -209,6 +209,25 @@ final class NowPlayingCenter {
     }
 
     // MARK: - Now Playing info
+
+    /// The snapshot waiting for the frame being built, if any.
+    private var pendingSnapshot: NowPlayingSnapshot??
+
+    /// Shows `snapshot` once the frame being built is drawn: a change of
+    /// station publishes two or three snapshots in the press (the station,
+    /// then connecting), and each set the remote commands and the Now
+    /// Playing info before the frame that showed the new station. The last
+    /// one wins.
+    private func showAfterFrame(_ snapshot: NowPlayingSnapshot?) {
+        let isScheduled = pendingSnapshot != nil
+        pendingSnapshot = .some(snapshot)
+        guard !isScheduled else { return }
+        RunLoopFrame.afterCommit { [weak self] in
+            guard let self, let snapshot = pendingSnapshot else { return }
+            pendingSnapshot = nil
+            show(snapshot)
+        }
+    }
 
     private func show(_ snapshot: NowPlayingSnapshot?) {
         shown = snapshot
