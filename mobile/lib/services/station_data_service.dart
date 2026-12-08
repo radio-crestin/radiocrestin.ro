@@ -222,6 +222,33 @@ class StationDataService {
   /// is final on the server (see [_looksAhead]); empty otherwise.
   Map<int, Map<String, dynamic>> _listeningAhead = {};
 
+  /// The songs the live and listening lists named lately, by id: a song
+  /// heard from the playlist's tag gets its lyrics flag and moods from
+  /// here, as the live list named it minutes before it is heard.
+  final Map<int, Map<String, dynamic>> _songsSeen = {};
+
+  /// Songs [_songsSeen] keeps; the oldest go first.
+  static const _songsSeenLimit = 300;
+
+  /// Remembers the songs [nowPlayingRows] name ([_songsSeen]).
+  void _rememberSongs(Iterable<Object?> nowPlayingRows) {
+    for (final row in nowPlayingRows) {
+      final song = _songOf(row);
+      final id = song?['id'];
+      if (song == null || id is! int) continue;
+      _songsSeen
+        ..remove(id)
+        ..[id] = song;
+    }
+    while (_songsSeen.length > _songsSeenLimit) {
+      _songsSeen.remove(_songsSeen.keys.first);
+    }
+  }
+
+  /// The song [songId] as a list named it lately; null if none did.
+  Map<String, dynamic>? _songSeen(int? songId) =>
+      songId == null ? null : _songsSeen[songId];
+
   /// Lookahead cursor (Unix seconds, 10s-rounded); 0 while not fetched.
   int _listeningAheadCursor = 0;
 
@@ -867,6 +894,7 @@ class StationDataService {
     final listening = await listeningFuture;
     final aheadRows = await aheadFuture;
     var changed = false;
+    _rememberSongs([...?listening?.values, ...?aheadRows?.values]);
     if (listening != null) {
       _listeningNowPlaying = listening;
       _listeningCursor = ts;
@@ -1205,8 +1233,10 @@ class StationDataService {
     return [
       for (final station in merged)
         station.id == overlay.stationId
-            ? _rebuild(station,
-                (json) => _withNowPlaying(json, overlay.row.nowPlaying))
+            ? _rebuild(
+                station,
+                (json) => _withNowPlaying(json, overlay.row.nowPlaying,
+                    alsoKnown: _songSeen(overlay.row.songId)))
             : station,
     ];
   }
@@ -1874,6 +1904,7 @@ class StationDataService {
         _withUptime(json, metadata['uptime']);
         final nowPlaying = metadata['now_playing'];
         if (nowPlaying is! Map<String, dynamic>) return json;
+        _rememberSongs([nowPlaying]);
         json['total_listeners'] = nowPlaying['listeners'];
         return _withNowPlaying(json, nowPlaying);
       });
@@ -1906,19 +1937,52 @@ class StationDataService {
   /// [stationJson] with `now_playing` taken from an API-shaped [nowPlaying]
   /// (live list, history row or B14 hint). Shared by the live merge and the
   /// audible overlay.
+  ///
+  /// The song keeps the details the station's previous row, or [alsoKnown]
+  /// (the same song in another list, [_songSeen]), knew of it
+  /// ([_withKnownDetails]).
   static Map<String, dynamic> _withNowPlaying(
     Map<String, dynamic> stationJson,
-    Map<String, dynamic> nowPlaying,
-  ) {
+    Map<String, dynamic> nowPlaying, {
+    Map<String, dynamic>? alsoKnown,
+  }) {
     final previous = stationJson['now_playing'];
+    final song = _withKnownDetails(
+      _withKnownDetails(_songJson(nowPlaying['song']), _songOf(previous)),
+      alsoKnown,
+    );
     stationJson['now_playing'] = {
       '__typename': 'StationNowPlayingType',
       // The metadata API has no now_playing.id; keep the previous one.
       'id': previous is Map<String, dynamic> ? previous['id'] ?? 0 : 0,
       'timestamp': nowPlaying['timestamp'],
-      'song': _songJson(nowPlaying['song']),
+      'song': song,
     };
     return stationJson;
+  }
+
+  static Map<String, dynamic>? _songOf(Object? nowPlaying) =>
+      nowPlaying is Map<String, dynamic> &&
+              nowPlaying['song'] is Map<String, dynamic>
+          ? nowPlaying['song'] as Map<String, dynamic>
+          : null;
+
+  /// [song] with what [known], the same song from the live or listening
+  /// list, says that [song] doesn't: a song heard from the playlist's tag
+  /// (B14 hint) has no `has_lyrics` or `categories`, and would otherwise
+  /// hide its lyrics button.
+  static Map<String, dynamic>? _withKnownDetails(
+    Map<String, dynamic>? song,
+    Map<String, dynamic>? known,
+  ) {
+    if (song == null || known == null || known['id'] != song['id']) {
+      return song;
+    }
+    return {
+      ...song,
+      'has_lyrics': song['has_lyrics'] ?? known['has_lyrics'],
+      'categories': song['categories'] ?? known['categories'],
+    };
   }
 
   /// GraphQL `SongType` JSON, or null when [song] lacks an id or a name.

@@ -31,6 +31,7 @@ import 'package:radio_crestin/widgets/announcement_card.dart';
 import 'package:radio_crestin/widgets/announcement_icons.dart';
 import 'package:radio_crestin/widgets/announcement_theme_colors.dart';
 import 'package:radio_crestin/widgets/inline_markdown.dart';
+import 'package:radio_crestin/widgets/lyrics_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -258,6 +259,84 @@ void main() {
       await app.waitFor(() => !app.cast.isCasting.value,
           reason: 'the Chromecast to disconnect');
       await app.expectSilent();
+    });
+  });
+
+  group('Lyrics', () {
+    Finder lyricsChip() => find.byType(LyricsChip).hitTestable();
+
+    test(
+        'a song with lyrics opens them from the full player, the line '
+        'sung lit, and the close button closes them', (app) async {
+      final station = Stations.beta;
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.openFullPlayer();
+      await app.waitFor(() => lyricsChip().evaluate().isNotEmpty,
+          reason: 'the "Versuri" chip over the artwork');
+      final chipSize = app.tester.getSize(lyricsChip());
+      expect(chipSize.height, greaterThanOrEqualTo(kMinInteractiveDimension),
+          reason: 'the chip takes touches 48 pt tall');
+
+      await app.tester.tap(lyricsChip());
+      final lines = StationCatalog.lyricLines(station);
+      // The lines on screen, by their index; which ones depends on how far
+      // into the song the listener is.
+      List<int> shownLines() => [
+            for (final (i, line) in lines.indexed)
+              if (app.showsText(line)) i,
+          ];
+      bool showsSynced() =>
+          find.byType(SyncedLyricsView).evaluate().isNotEmpty &&
+          shownLines().length >= 2;
+      final until = DateTime.now().add(const Duration(seconds: 20));
+      while (!showsSynced() && DateTime.now().isBefore(until)) {
+        await app.pumpFor(const Duration(milliseconds: 200));
+      }
+      final spinner = find.descendant(
+          of: find.byType(LyricsSheet),
+          matching: find.byType(CircularProgressIndicator));
+      expect(showsSynced(), isTrue,
+          reason: 'the synced lyrics to show; plain: '
+              '${find.byType(PlainLyricsView).evaluate().isNotEmpty}, '
+              'loading: ${spinner.evaluate().isNotEmpty}, '
+              'failed: ${app.showsText('Nu am putut încărca versurile.')}, '
+              'none: ${app.showsText('Melodia aceasta nu are versuri.')}, '
+              'lines: ${shownLines()}; ${app.describe()}');
+      expect(
+        find.descendant(
+            of: find.byType(LyricsSheet),
+            matching: find.text(station.songTitle)),
+        findsOneWidget,
+        reason: 'the song on top of its lyrics',
+      );
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the station plays on under its lyrics');
+
+      // A drag reads further down; the song doesn't scroll the lines back
+      // while the listener reads.
+      final before = shownLines();
+      await app.tester.drag(
+          find.byType(SyncedLyricsView), const Offset(0, -300));
+      await app.pumpFor(const Duration(seconds: 1));
+      final after = shownLines();
+      expect(after.first, greaterThan(before.first),
+          reason: 'the drag scrolled further down: $before, then $after');
+
+      await app.tapTooltip('Închide');
+      await app.waitFor(() => find.byType(LyricsSheet).evaluate().isEmpty,
+          reason: 'the close button to close the lyrics');
+      expect(lyricsChip(), findsOneWidget,
+          reason: 'the full player again, its chip still there');
+    });
+
+    test('a song without lyrics has no "Versuri" chip', (app) async {
+      final station = Stations.alpha;
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.openFullPlayer();
+      expect(app.showsText(station.songTitle), isTrue,
+          reason: 'the full player shows the song');
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(find.byType(LyricsChip), findsNothing, reason: app.describe());
     });
   });
 
