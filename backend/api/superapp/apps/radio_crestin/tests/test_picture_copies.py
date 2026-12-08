@@ -78,7 +78,8 @@ class PayloadsTests(OurBucket, TestCase):
         DailyVerse.objects.create(reference='Psalmii 23:1', text='Domnul este Păstorul meu',
                                   image_url=UNSPLASH, image_copy_url=COPY)
 
-        verse = daily_verse.payload(datetime(2026, 12, 8, 12, tzinfo=timezone.utc))['verse']
+        body, _ = daily_verse.answer(datetime(2026, 12, 8, 12, tzinfo=timezone.utc))
+        verse = body['verse']
 
         self.assertEqual(verse['image_url'], SHOWN)
 
