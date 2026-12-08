@@ -16,14 +16,33 @@ songs table in December 2026 (242,064 rows, one in three broken), each with the 
 - the artist repeated in the title: "Puiu Chibici & Grupul Mesia - Israel";
 - spacing around punctuation: "Sunny Tranca ,Cristina Chirigut și RPC Kid", "Razvan Reste,Dodo Danciu&Sarah Handaric";
 - the word "și" its station's server sent as "?i" ("Jeanina Iva?cu - Astazi vin ?i"); other lost letters are
-  found in the names we have (song_variants.py).
+  found in the names we have (song_variants.py);
+- text a server encoded wrong (`repaired`), as the songs played in the week to December 9, 2026 showed it:
+  "PersonalitÄ?È?i", "Childrenâ€™s", "Taina inimii \x96 Naomi si George Vartej", "Canta\ufffdi",
+  "Lucian &amp;Adelina", "Veniţi" (cedilla), "Noapte Sfântã", "(www.iertare.ro)", "VENITI SA NE INCHINAM".
 
 What no rule can tell (a swap between two unknown names, lost diacritics) is left to the lyrics
 worker, which renames the song after it has heard it (song_recordings.py).
 """
+import html
 import re
 import unicodedata
 from typing import Callable, Optional
+
+# UTF-8 read as Windows-1252, sequence by sequence: a whole string is undone at once (repaired), but a
+# server that also lost bytes leaves pieces ("PersonalitÄ?È?i").
+MOJIBAKE = {
+    'Ä\x83': 'ă', 'Äƒ': 'ă', 'Ä\x82': 'Ă', 'Ä‚': 'Ă', 'Ã¢': 'â', 'Ã‚': 'Â', 'Ã®': 'î', 'ÃŽ': 'Î',
+    'È\x99': 'ș', 'È™': 'ș', 'È\x98': 'Ș', 'È˜': 'Ș', 'È\x9b': 'ț', 'È›': 'ț', 'È\x9a': 'Ț', 'Èš': 'Ț',
+    'ÅŸ': 'ș', 'Åž': 'Ș', 'Å£': 'ț', 'Å¢': 'Ț', 'Ã©': 'é', 'Ã¨': 'è', 'Ã¡': 'á', 'Ã¶': 'ö', 'Ã¼': 'ü',
+    'â€™': '’', 'â€˜': '‘', 'â€œ': '“', 'â€\x9d': '”', 'â€“': '–', 'â€”': '—', 'Ä?': 'ă', 'È?': '?', 'Ã?': '?',
+}
+MOJIBAKE_RE = re.compile('|'.join(re.escape(piece) for piece in sorted(MOJIBAKE, key=len, reverse=True)))
+# Windows-1252 punctuation read as Latin-1 control characters; other control characters are dropped.
+CONTROL = {'\x91': '‘', '\x92': '’', '\x93': '“', '\x94': '”', '\x96': '–', '\x97': '—'}
+CONTROL_RE = re.compile(r'[\x00-\x1f\x7f-\x9f]')
+CEDILLA = str.maketrans({'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț', 'ã': 'ă', 'Ã': 'Ă'})
+WEB_ADDRESS = re.compile(r'\(?\b(https?://|www\.)\S+?\)?(?=\s|$|\))\)?', re.IGNORECASE)
 
 CLOCK = re.compile(r'\d{1,2}[:.]\d{2}')
 DURATION = re.compile(r'\s*\(\d{1,2}:\d{2}\)\s*$')
@@ -55,6 +74,42 @@ def _plain(text: str) -> str:
                     .replace('&', ' si ').replace('+', ' si ').split())
 
 
+def _undo_double_utf8(text: str) -> str:
+    try:
+        return text.encode('latin-1').decode('utf-8')
+    except UnicodeError:
+        try:
+            return text.encode('cp1252').decode('utf-8')
+        except UnicodeError:
+            return text
+
+
+# Written with a capital in a sentence-case title.
+CAPITALIZED = frozenset({'domnul', 'domnului', 'doamne', 'dumnezeu', 'dumnezeule', 'dumnezeului', 'isus', 'isuse',
+                         'isusului', 'hristos', 'cristos', 'mesia', 'mantuitorul', 'mântuitorul', 'emanuel', 'betleem',
+                         'ierusalim', 'israel', 'romania', 'românia', 'craciun', 'crăciun', 'paste', 'paște', 'god',
+                         'jesus', 'lord', 'christ', 'christmas'})
+
+
+def _sentence_case(text: str) -> str:
+    """A title in capitals ("VENITI SA NE INCHINAM") as a sentence; short ones may be names ("BBSO")."""
+    letters = [c for c in text if c.isalpha()]
+    if len(text.split()) < 3 or not letters or any(c.islower() for c in letters):
+        return text
+    words = (text[0] + text[1:].lower()).split(' ')
+    return ' '.join(w[:1].upper() + w[1:] if w.casefold().strip('.,!?;:') in CAPITALIZED else w for w in words)
+
+
+def repaired(text: str) -> str:
+    """Text a station's server encoded wrong, put right (see the module's list)."""
+    text = _undo_double_utf8(html.unescape(text))
+    text = MOJIBAKE_RE.sub(lambda m: MOJIBAKE[m.group(0)], text)
+    text = CONTROL_RE.sub(lambda m: CONTROL.get(m.group(0), ''), text)
+    text = re.sub(r'\s\ufffd\s', ' – ', text)
+    text = re.sub(r'(?<=\w)\ufffd(?=s\b)', '’', text).replace('\ufffd', '?')
+    return WEB_ADDRESS.sub(' ', text.translate(CEDILLA))
+
+
 def spaced(text: str) -> str:
     """No space before a comma and one after it (not inside "10,000"), spaces around "&", none inside
     brackets."""
@@ -70,7 +125,7 @@ LOST_SI = re.compile(r'(?<![\w?])\?([iI])(?![\w?])')
 
 
 def _tidy_text(text: Optional[str]) -> str:
-    text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', str(text or '').strip())
+    text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', repaired(str(text or '')).strip())
     text = spaced(' '.join(text.replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
     text = TRACK_NUMBER.sub('', NOISE.sub(' ', text))
@@ -94,11 +149,12 @@ def _split(title: str) -> Optional[tuple[str, str]]:
     return (glued.group(1), glued.group(2)) if glued else None
 
 
-def _without_artist(title: str, artist: str) -> str:
-    """The title without the artist repeated before or after it ("Puiu Chibici & Grupul Mesia - Israel")."""
-    parts = [part.strip() for part in SEPARATOR.split(title)]
-    kept = [part for part in parts if _plain(part) != _plain(artist)]
-    return ' - '.join(kept) if kept and len(kept) < len(parts) else title
+def _without(text: str, other: str) -> str:
+    """`text` without `other` repeated in it after a separator: the artist in the title ("Puiu Chibici &
+    Grupul Mesia - Israel"), or the title in the artist ("FBCP Worship – Joy To the World")."""
+    parts = [part.strip() for part in SEPARATOR.split(text)]
+    kept = [part for part in parts if _plain(part) != _plain(other)]
+    return ' - '.join(kept) if kept and len(kept) < len(parts) else text
 
 
 def tidy(title: Optional[str], artist: Optional[str],
@@ -127,7 +183,9 @@ def tidy(title: Optional[str], artist: Optional[str],
     elif len(title.split()) <= MAX_ARTIST_WORDS and is_artist(title) and not is_artist(artist):
         title, artist = artist, title
     if artist:
-        title = _without_artist(title, artist)
+        title, artist = _without(title, artist), _without(artist, title)
+    title = _sentence_case(title)
+    title = title[:1].upper() + title[1:]
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.
         return (artist, None) if artist else (None, None)
