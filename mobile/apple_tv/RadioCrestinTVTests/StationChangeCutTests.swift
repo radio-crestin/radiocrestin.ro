@@ -69,6 +69,50 @@ final class StationChangeCutTests: XCTestCase {
         XCTAssertTrue(isBlue(later, at: heroArtworkCenter))
     }
 
+    /// Nothing of the new station is in memory, and its logo's server never
+    /// answers: the placeholder shows from the first frame, never the last
+    /// station's picture (the user: "when i change the station the station
+    /// thumbnail was not changed").
+    func test_a_station_with_no_picture_in_memory_shows_the_placeholder_at_once() async throws {
+        let (red, _) = try await preloadedLogos()
+        let server = try SilentServer()
+        let logo = try XCTUnwrap(URL(string: "http://127.0.0.1:\(server.port)/logo.png"))
+        let shown = Shown(station(1, logo: red, song: "Unu"))
+        let window = try show(HeroHost(shown: shown))
+        _ = await settled(window)
+        XCTAssertEqual(color(of: snapshot(window), at: heroArtworkCenter), .red)
+
+        StationChange.cut { shown.station = station(2, logo: logo, song: "Doi") }
+        let first = await frame(window)
+        let later = await settled(window)
+
+        XCTAssertEqual(color(of: first, at: heroArtworkCenter), .placeholder)
+        XCTAssertEqual(color(of: later, at: heroArtworkCenter), .placeholder)
+    }
+
+    /// The new station's logo, not in memory, loads after the change: the
+    /// placeholder shows at once, then the logo fades in over it.
+    func test_a_picture_that_loads_after_the_change_fades_in_over_the_placeholder() async throws {
+        let (red, _) = try await preloadedLogos()
+        let blue = try picture(.blue)
+        let shown = Shown(station(1, logo: red, song: "Unu"))
+        let window = try show(HeroHost(shown: shown))
+        _ = await settled(window)
+
+        StationChange.cut { shown.station = station(2, logo: blue, song: "Doi") }
+        var seen: [ArtworkColor] = []
+        for _ in 0..<20 {
+            seen.append(color(of: snapshot(window), at: heroArtworkCenter))
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let later = await settled(window)
+
+        XCTAssertFalse(seen.contains(.red), "the last station's picture stayed: \(seen)")
+        XCTAssertEqual(seen.first, .placeholder)
+        XCTAssertTrue(seen.contains(.between), "no fade: \(seen)")
+        XCTAssertEqual(color(of: later, at: heroArtworkCenter), .blue)
+    }
+
     // MARK: - The now-playing card
 
     func test_the_now_playing_card_shows_another_station_whole_in_the_first_frame() async throws {
@@ -195,24 +239,44 @@ final class StationChangeCutTests: XCTestCase {
     }
 
     private func isBlue(_ image: UIImage, at point: CGPoint) -> Bool {
-        guard let cgImage = image.cgImage else { return false }
+        color(of: image, at: point) == .blue
+    }
+
+    /// What the pixel at `point` shows: a test logo, the placeholder's
+    /// greys, or a blue picture fading in over them.
+    private func color(of image: UIImage, at point: CGPoint) -> ArtworkColor {
+        guard let cgImage = image.cgImage else { return .other }
         var pixel = [UInt8](repeating: 0, count: 4)
-        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
+        pixel.withUnsafeMutableBytes { bytes in
             guard let context = CGContext(
                 data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
                 bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
+            ) else { return }
             let scale = image.scale
             context.draw(cgImage, in: CGRect(
                 x: -point.x * scale,
                 y: -(image.size.height - point.y) * scale,
                 width: CGFloat(cgImage.width), height: CGFloat(cgImage.height)
             ))
-            return true
         }
-        return drawn && pixel[2] > 200 && pixel[0] < 60 && pixel[1] < 60
+        let (red, green, blue) = (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
+        if red > 200, green < 60, blue < 60 { return .red }
+        if blue > 200, red < 60, green < 60 { return .blue }
+        if abs(red - green) < 20, abs(green - blue) < 30, max(red, green, blue) < 180 {
+            return .placeholder
+        }
+        if blue - red > 30, blue - green > 30 { return .between }
+        return .other
     }
+}
+
+/// What a pixel of the artwork shows (`StationChangeCutTests.color`).
+private enum ArtworkColor: Equatable {
+    case red, blue, placeholder
+    /// Part placeholder, part blue: a picture fading in.
+    case between
+    case other
 }
 
 /// The station on show, changed by the tests.

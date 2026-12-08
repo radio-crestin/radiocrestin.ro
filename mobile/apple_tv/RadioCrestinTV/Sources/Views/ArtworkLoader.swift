@@ -251,9 +251,14 @@ private extension UIImage {
 /// pictures let the dark backdrop through, and the artwork dimmed for a
 /// moment.
 ///
-/// Another station's picture replaces the last one's as a cut
-/// (`StationChange`): from memory in the frame the station changes, and
-/// the song's picture, once loaded, as a cut too.
+/// Another station's picture replaces the last one's in the frame the
+/// station changes, as a cut (`StationChange`): its song's picture or its
+/// logo from memory, else nothing over the placeholder behind. The last
+/// station's picture never stays on the new one: it stayed until the new
+/// one had loaded, seconds for a song's picture on a slow network (the
+/// user: "when i change the station the station thumbnail was not
+/// changed"). What loads after the change fades in over the logo or the
+/// placeholder (`arrivalFade`).
 struct ArtworkImage: View {
     let urls: [URL]
     /// Pictures in memory that show while `urls` load: the station's logo
@@ -268,9 +273,12 @@ struct ArtworkImage: View {
     /// The pictures on screen, the newest on top: one, or two while the
     /// newest fades in.
     @State private var layers: [UIImage]
-    /// The station changed and its picture from `urls` has not shown yet:
-    /// it comes as a cut too.
-    @State private var cutsNextPicture = false
+    /// The station changed and its picture from `urls` has not loaded yet:
+    /// it fades in with `arrivalFade`.
+    @State private var stationChangeIsPending = false
+    /// The station changed and none of its pictures showed yet: the first
+    /// one is the start's `picture` milestone.
+    @State private var awaitsStationPicture = false
 
     init(
         urls: [URL],
@@ -292,6 +300,10 @@ struct ArtworkImage: View {
 
     /// The app's content-change fade.
     static let contentFade = Animation.easeInOut(duration: 0.25)
+
+    /// A station's picture that loads after the station changed, over its
+    /// logo or the placeholder: gentle, the change itself was a cut.
+    static let arrivalFade = Animation.easeInOut(duration: 0.3)
 
     var body: some View {
         Color.clear
@@ -316,29 +328,32 @@ struct ArtworkImage: View {
     }
 
     /// The new station's picture in memory, its song's or its logo,
-    /// replaces the last station's in this frame. Without one in memory
-    /// the last one stays until the new one loads, rather than a blank.
+    /// replaces the last station's in this frame; without one, the
+    /// placeholder behind shows until a picture loads.
     private func stationChanged() {
-        cutsNextPicture = true
-        guard let image = ArtworkLoader.shared.anyCachedImage(for: urls + standIns)
-        else { return }
-        cut(to: [image])
+        let image = ArtworkLoader.shared.anyCachedImage(for: urls + standIns)
+        withTransaction(StationChange.transaction) {
+            layers = image.map { [$0] } ?? []
+        }
+        stationChangeIsPending = true
+        awaitsStationPicture = image == nil
+        if image != nil { StationStartTimeline.shared.reached(.picture) }
     }
 
     private func show(_ image: UIImage?) {
-        let cuts = cutsNextPicture
-        cutsNextPicture = false
+        let animation = stationChangeIsPending ? Self.arrivalFade : fade
+        stationChangeIsPending = false
         guard let image else {
             // Nothing loads for these URLs: what is behind shows again.
-            if cuts { cut(to: []) } else { withAnimation(fade) { layers = [] } }
+            withAnimation(animation) { layers = [] }
             return
         }
         guard image !== layers.last else { return }
-        if cuts {
-            cut(to: [image])
-            return
+        if awaitsStationPicture {
+            awaitsStationPicture = false
+            StationStartTimeline.shared.reached(.picture)
         }
-        withAnimation(fade) {
+        withAnimation(animation) {
             // A picture back before the one over it finished fading in
             // (next, then previous at once) moves to the top: twice in
             // the list, its id would name two layers.
@@ -352,10 +367,5 @@ struct ArtworkImage: View {
                 layers.removeFirst(index)
             }
         }
-    }
-
-    private func cut(to pictures: [UIImage]) {
-        withTransaction(StationChange.transaction) { layers = pictures }
-        if !pictures.isEmpty { StationStartTimeline.shared.reached(.picture) }
     }
 }
