@@ -810,9 +810,6 @@ private struct PlayingStationHero: View {
                     isConnecting: connecting.isOn && saysConnecting,
                     wasHeardLast: hero.reason == .heardLast,
                     isFavorite: appState.isFavorite(station),
-                    categories: HomeShelves.categoryNames(
-                        of: station.id, in: shelves
-                    ),
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
                     showsVideo: isCurrent && player.isVideoContent,
                     subtitleIsButton: station.kind == .playlist

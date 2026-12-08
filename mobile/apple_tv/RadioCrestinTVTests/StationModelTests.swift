@@ -255,10 +255,11 @@ final class StationModelTests: XCTestCase {
         XCTAssertEqual(makeStation(nowPlaying: np).cardSubtitle, "Osana")
     }
 
-    func test_cardSubtitle_radio_empty_when_no_song() {
-        // Radio with no now_playing shows only its title — an empty second
-        // line is the intended (unchanged) behavior for radio.
-        XCTAssertEqual(makeStation(nowPlaying: nil).cardSubtitle, "")
+    func test_cardSubtitle_radio_without_a_song_names_the_station_again() {
+        // As the player: the station's name stands in for the song, so
+        // every card says the same two things.
+        let station = makeStation(nowPlaying: nil)
+        XCTAssertEqual(station.cardSubtitle, station.title)
     }
 
     func test_cardSubtitle_tv_is_live_label() {
