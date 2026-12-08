@@ -37,7 +37,7 @@ DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-fla
                       'openrouter': 'google/gemini-3.8-flash'}
 # local: the OpenAI-compatible server at ASR_URL (vLLM, or the model server on a Mac).
 # openrouter: a model OpenRouter serves; MAI-Transcribe 2.5 hears the whole mix better than Qwen3-ASR
-# hears the separated vocals (22% of words wrong against 66%, 15 songs, December 2026).
+# hears the separated vocals: ours made from it get 14% of words wrong against 25% (README: Transcription).
 DEFAULT_ASR_MODELS = {'local': 'Qwen/Qwen3-ASR-1.7B', 'openrouter': 'microsoft/mai-transcribe-2.5'}
 LANGUAGE_NAMES = {'ro': 'Romanian', 'en': 'English'}
 

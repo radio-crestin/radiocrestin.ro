@@ -31,7 +31,8 @@ Measured on 15 songs whose YouTube Music lyrics (written by people) are the refe
 |---|---|---|---|---|---|
 | Qwen3-ASR 1.7B on the separated vocals (`local`) | 66% | 73% | 43% | about 2 min of Mac GPU with the separation | our GPU |
 | The same, tidied into lyrics by Gemini (ours) | 25% | 89% | 16% | + 8 s | + $0.0016 |
-| MAI-Transcribe 2.5 on the whole mix (`openrouter`) | 22% | 95% | 9% | 1 to 3 s | about $0.006 ($0.10 an hour of audio) |
+| MAI-Transcribe 2.5 on the whole mix (`openrouter`) | 22% | 95% | 9% | 1 to 3 s | $0.0066 ($0.10 an hour of audio) |
+| The same, tidied into lyrics by Gemini (ours with `ASR_PROVIDER=openrouter`) | 14% | 97% | 3% | + 8 s | + $0.0016 |
 
 What a song costs (measured on 79 songs, December 2026): about 2 minutes of GPU on a Mac (vocals,
 transcription, timing) and 3 to 4 questions to the small model. With Gemini 3.8 Flash at low thinking those cost
