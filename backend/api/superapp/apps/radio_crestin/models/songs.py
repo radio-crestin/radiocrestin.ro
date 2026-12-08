@@ -3,11 +3,15 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from .artists import Artists
 from .content_categories import ContentCategory
+from .on_demand import on_demand_field
 from ...storage.config import get_public_storage
 
 
 class LyricsSource(models.TextChoices):
+    """Where lyrics come from, best first: a song shows the best it has (services/song_lyrics_versions.py)."""
     MANUAL = 'manual', _('Typed in the admin')
+    AI = 'ai', _('Transcribed by our lyrics worker')
+    YOUTUBE = 'youtube', _('YouTube')
     LRCLIB = 'lrclib', _('LRCLIB (lrclib.net)')
 
 
@@ -49,8 +53,15 @@ class Songs(models.Model):
         help_text=_("A jingle, promo, news, sermon, Bible reading or instrumental: it has no lyrics to show. "
                     "Kept off the list of songs without lyrics and never looked up on LRCLIB."),
     )
+    synced_lyrics_on_recording = models.BooleanField(
+        _("Synced lyrics timed on its recording"), default=False, editable=False,
+        help_text=_("Their times count from 0:00 of the song's recording, which the stations' audio is matched to."),
+    )
     # Kept with the song so the now-playing payloads can say so without loading the lyrics.
     has_lyrics = models.BooleanField(_("Has lyrics"), default=False, editable=False)
+    on_demand = on_demand_field()
+    # Kept by services/on_demand.py from this song's, its artist's and its YouTube channel's decisions.
+    on_demand_available = models.BooleanField(_("Available on demand"), default=False, editable=False)
     categories = models.ManyToManyField(
         ContentCategory, verbose_name=_("Categories"), related_name='songs', blank=True, db_table='song_categories',
         help_text=_("Its mood or theme. While it plays, the TV apps show pictures of the same categories more often."),
@@ -72,6 +83,9 @@ class Songs(models.Model):
                 name='unique_song_no_artist',
                 condition=models.Q(artist__isnull=True)
             )
+        ]
+        indexes = [
+            models.Index(fields=['id'], name='idx_songs_on_demand', condition=models.Q(on_demand_available=True)),
         ]
         ordering = ('artist', 'name')
 

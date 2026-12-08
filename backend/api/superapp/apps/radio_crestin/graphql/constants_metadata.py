@@ -12,6 +12,7 @@ query GetStationsMetadata($timestamp: Int, $changes_from_timestamp: Int, $statio
     now_playing {
       timestamp
       listeners
+      recording_started_at
       song {
         id
         name
@@ -41,6 +42,7 @@ query GetStationsMetadataHistory($station_slug: String!, $from_timestamp: Int, $
     history {
       timestamp
       listeners
+      recording_started_at
       song {
         id
         name

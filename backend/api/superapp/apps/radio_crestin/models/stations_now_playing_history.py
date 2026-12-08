@@ -13,6 +13,15 @@ class StationsNowPlayingHistory(models.Model):
         null=True,
         help_text=_("When the song of this row started playing. Listener-count changes repeat the start of the song they belong to. Empty on rows written before this field existed, where the timestamp is the song start."),
     )
+    recording_started_at = models.DateTimeField(
+        _("Recording started at"), null=True, blank=True,
+        help_text=_("When 0:00 of the song's recording played on the station, measured by matching the "
+                    "stream's audio to it (services/audio_sync.py). Empty until measured."),
+    )
+    recording_match_ber = models.FloatField(
+        _("Recording match error"), null=True, blank=True,
+        help_text=_("Share of fingerprint bits that differed at the match: lower is surer (unrelated audio ~0.5)."),
+    )
     station = models.ForeignKey(
         'Stations',
         verbose_name=_("Station"),

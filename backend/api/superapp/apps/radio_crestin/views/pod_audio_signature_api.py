@@ -1,0 +1,45 @@
+import base64
+import binascii
+import json
+from datetime import datetime
+
+from django.http import JsonResponse
+from django.utils.decorators import method_decorator
+from django.views import View
+from django.views.decorators.csrf import csrf_exempt
+
+from ..models import Stations
+from ..services import audio_sync
+from ..utils.streaming_pod_auth import is_streaming_pod
+
+# ~60 s of Chromaprint items; a window is ~20 s.
+MAX_ITEMS = 500
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class PodAudioSignatureView(View):
+    """A streaming pod's audio fingerprint of a few seconds it published (services/audio_sync.py).
+
+    POST /api/v1/pod-audio-signature/   (X-Streaming-Api-Key)
+    Body: {station_slug, start: ISO time item 0 played (segment PDT), item_seconds, items: base64 of
+           little-endian uint32 Chromaprint items}
+    Answer: {want: bool, matched: [song ids]}: whether to keep sending windows for the current song.
+    """
+
+    def post(self, request):
+        if not is_streaming_pod(request):
+            return JsonResponse({'error': 'Unauthorized'}, status=401)
+        try:
+            body = json.loads(request.body)
+            start = datetime.fromisoformat(body['start'].replace('Z', '+00:00'))
+            item_seconds = float(body['item_seconds'])
+            items = audio_sync.items_of(base64.b64decode(body['items'], validate=True))
+            slug = str(body['station_slug'])
+        except (KeyError, TypeError, ValueError, AttributeError, binascii.Error, UnicodeDecodeError):
+            return JsonResponse({'error': 'Expected station_slug, start, item_seconds and items'}, status=400)
+        if start.tzinfo is None or not items or len(items) > MAX_ITEMS or not 0.05 < item_seconds < 0.5:
+            return JsonResponse({'error': 'Bad window'}, status=400)
+        station_id = Stations.objects.filter(slug=slug).values_list('id', flat=True).first()
+        if station_id is None:
+            return JsonResponse({'error': 'Station not found'}, status=404)
+        return JsonResponse(audio_sync.upsert(station_id, start, items, item_seconds))

@@ -1,0 +1,328 @@
+"""The lyrics worker's backend: its queue and API, lyrics from each source, music on demand, and
+timing lyrics on a station from its audio (pod fingerprints matched against the recording)."""
+import base64
+import random
+import struct
+import tempfile
+from datetime import timedelta
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.files.storage import FileSystemStorage
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from ..models import (
+    Artists, LyricsSource, OnDemand, RecordingStatus, SongLyricsVersion, SongRecording, Songs, StationsNowPlaying,
+    StationsNowPlayingHistory, YoutubeChannel,
+)
+from ..services import audio_sync, fingerprint_match, on_demand, song_lyrics_versions, song_recordings, worker_files
+from .helpers import DUMMY_CACHE, make_station, report
+
+WORKER_KEY = 'test-worker-key'
+POD_KEY = 'test-pod-key'
+ITEM = 0.1238
+DELAY = 2.6
+NO_TOOLBAR = {"SHOW_TOOLBAR_CALLBACK": lambda request: False}
+
+
+def noisy(items, flip_share, rng):
+    """`items` with about `flip_share` of their bits flipped, as another codec does."""
+    out = []
+    for item in items:
+        mask = 0
+        for bit in range(32):
+            if rng.random() < flip_share:
+                mask |= 1 << bit
+        out.append(item ^ mask)
+    return out
+
+
+def packed(items):
+    return struct.pack(f'<{len(items)}I', *items)
+
+
+class FingerprintMatchTests(SimpleTestCase):
+    def setUp(self):
+        self.rng = random.Random(7)
+        self.reference = [self.rng.getrandbits(32) for _ in range(2000)]
+
+    def test_a_window_through_another_codec_is_found_at_its_item(self):
+        live = noisy(self.reference[700:861], 0.12, self.rng)
+        match = fingerprint_match.find(self.reference, live)
+        self.assertEqual(match.offset, 700)
+        self.assertLess(match.ber, 0.2)
+
+    def test_the_search_can_be_limited_around_an_expected_place(self):
+        live = noisy(self.reference[700:861], 0.05, self.rng)
+        self.assertEqual(fingerprint_match.find(self.reference, live, near=650, search=100).offset, 700)
+        self.assertIsNone(fingerprint_match.find(self.reference, live, near=100, search=100))
+
+    def test_other_audio_is_not_found(self):
+        live = [self.rng.getrandbits(32) for _ in range(161)]
+        self.assertIsNone(fingerprint_match.find(self.reference, live))
+
+    def test_a_chorus_heard_twice_in_the_recording_is_not_trusted(self):
+        chorus = self.reference[200:361]
+        reference = self.reference[:1000] + chorus + self.reference[1161:]
+        self.assertIsNone(fingerprint_match.find(reference, noisy(chorus, 0.05, self.rng)))
+
+    def test_too_few_items_are_no_evidence(self):
+        self.assertIsNone(fingerprint_match.find(self.reference, self.reference[10:40]))
+
+
+class OnDemandTests(TestCase):
+    def setUp(self):
+        self.artist = Artists.objects.create(name='Corul Elim')
+        self.channel = YoutubeChannel.objects.create(channel_id='UC1', title='Elim')
+        self.song = Songs.objects.create(name='Har', artist=self.artist)
+        SongRecording.objects.create(song=self.song, channel=self.channel)
+
+    def decide(self, song='', artist='', channel=''):
+        Songs.objects.filter(pk=self.song.pk).update(on_demand=song)
+        Artists.objects.filter(pk=self.artist.pk).update(on_demand=artist)
+        YoutubeChannel.objects.filter(pk=self.channel.pk).update(on_demand=channel)
+        on_demand.upsert(Songs.objects.filter(pk=self.song.pk))
+        return Songs.objects.get(pk=self.song.pk).on_demand_available
+
+    def test_available_when_one_approves_and_none_refuses(self):
+        approved, refused = OnDemand.APPROVED, OnDemand.REFUSED
+        self.assertFalse(self.decide())
+        self.assertTrue(self.decide(channel=approved))
+        self.assertTrue(self.decide(artist=approved))
+        self.assertTrue(self.decide(song=approved))
+        self.assertFalse(self.decide(song=approved, channel=refused))
+        self.assertFalse(self.decide(channel=approved, artist=refused))
+        self.assertFalse(self.decide(artist=approved, song=refused))
+
+    def test_only_songs_whose_availability_changes_are_written(self):
+        other = Songs.objects.create(name='Alt', artist=self.artist)
+        Artists.objects.filter(pk=self.artist.pk).update(on_demand=OnDemand.APPROVED)
+        songs = on_demand.songs_of_artists([self.artist])
+        self.assertEqual(on_demand.upsert(songs), 2)
+        self.assertEqual(on_demand.upsert(songs), 0)
+        self.assertTrue(Songs.objects.get(pk=other.pk).on_demand_available)
+
+    @override_settings(DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR, CACHES=DUMMY_CACHE)
+    def test_approving_a_channel_in_the_admin_makes_its_songs_available(self):
+        admin_user = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        admin_user.email_verified = timezone.now()
+        admin_user.save()
+        self.client.force_login(admin_user)
+        response = self.client.post(reverse('admin:radio_crestin_youtubechannel_changelist'), {
+            'action': 'approve_on_demand', '_selected_action': [self.channel.pk]})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Songs.objects.get(pk=self.song.pk).on_demand_available)
+        self.client.post(reverse('admin:radio_crestin_artists_changelist'), {
+            'action': 'refuse_on_demand', '_selected_action': [self.artist.pk]})
+        self.assertFalse(Songs.objects.get(pk=self.song.pk).on_demand_available)
+
+
+class LyricsVersionsTests(TestCase):
+    def setUp(self):
+        self.song = Songs.objects.create(name='Har', artist=Artists.objects.create(name='Elim'))
+
+    def shown(self):
+        song = Songs.objects.get(pk=self.song.pk)
+        return song.lyrics_source, song.lyrics, song.synced_lyrics_on_recording
+
+    def test_ours_then_youtube_then_lrclib(self):
+        song_lyrics_versions.upsert(self.song, LyricsSource.LRCLIB, lyrics='din lrclib')
+        self.assertEqual(self.shown(), ('lrclib', 'din lrclib', False))
+        song_lyrics_versions.upsert(self.song, LyricsSource.YOUTUBE, lyrics='din youtube', synced_to_recording=True)
+        self.assertEqual(self.shown(), ('youtube', 'din youtube', True))
+        song_lyrics_versions.upsert(self.song, LyricsSource.AI, lyrics='ale noastre')
+        self.assertEqual(self.shown()[:2], ('ai', 'ale noastre'))
+
+    def test_words_that_are_not_what_is_sung_are_never_shown(self):
+        song_lyrics_versions.upsert(self.song, LyricsSource.YOUTUBE, lyrics='alt cântec', matches_audio=False)
+        song_lyrics_versions.upsert(self.song, LyricsSource.LRCLIB, lyrics='din lrclib', matches_audio=True)
+        self.assertEqual(self.shown()[:2], ('lrclib', 'din lrclib'))
+        SongLyricsVersion.objects.filter(source=LyricsSource.LRCLIB).update(matches_audio=False)
+        song_lyrics_versions.choose(self.song)
+        self.assertEqual(self.shown()[:2], ('', ''))
+        self.assertFalse(Songs.objects.get(pk=self.song.pk).has_lyrics)
+
+    def test_lyrics_typed_by_editors_are_never_replaced(self):
+        Songs.objects.filter(pk=self.song.pk).update(lyrics='de la redacție', lyrics_source=LyricsSource.MANUAL,
+                                                     has_lyrics=True)
+        self.song.refresh_from_db()
+        song_lyrics_versions.upsert(self.song, LyricsSource.AI, lyrics='ale noastre')
+        self.assertEqual(self.shown()[:2], ('manual', 'de la redacție'))
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class SongRecordingQueueTests(TestCase):
+    def setUp(self):
+        self.station = make_station('rve')
+        artist = Artists.objects.create(name='Elim')
+        self.often = Songs.objects.create(name='Des', artist=artist)
+        self.once = Songs.objects.create(name='Rar', artist=artist)
+        self.jingle = Songs.objects.create(name='Jingle', artist=artist, lyrics_not_needed=True)
+        now = timezone.now()
+        for minutes, song in ((50, self.often), (40, self.once), (30, self.often), (20, self.jingle)):
+            StationsNowPlayingHistory.objects.create(station=self.station, song=song,
+                                                     timestamp=now - timedelta(minutes=minutes))
+
+    def test_songs_played_this_week_are_queued_most_played_first(self):
+        self.assertEqual(song_recordings.enqueue(), 2)
+        self.assertEqual(song_recordings.enqueue(), 0)
+        claimed = song_recordings.claim('gpu-1', 5)
+        self.assertEqual([r.song_id for r in claimed], [self.often.id, self.once.id])
+        self.assertTrue(all(r.status == RecordingStatus.PROCESSING and r.leased_by == 'gpu-1' for r in claimed))
+
+    def test_a_held_song_is_not_given_to_another_worker_until_its_lease_ends(self):
+        song_recordings.enqueue()
+        song_recordings.claim('gpu-1', 1)
+        self.assertEqual([r.song_id for r in song_recordings.claim('gpu-2', 5)], [self.once.id])
+        SongRecording.objects.filter(song=self.often).update(leased_until=timezone.now() - timedelta(seconds=1))
+        self.assertEqual([r.song_id for r in song_recordings.claim('gpu-2', 5)], [self.often.id])
+
+    def test_an_editors_request_to_transcribe_again_comes_first(self):
+        song_recordings.enqueue()
+        song_recordings.reprocess([self.once])
+        claimed = song_recordings.claim('gpu-1', 1)
+        self.assertEqual(claimed[0].song_id, self.once.id)
+        self.assertTrue(song_recordings.worker_task(claimed[0])['reprocess'])
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+@mock.patch.dict('os.environ', {'LYRICS_WORKER_API_KEY': WORKER_KEY})
+class LyricsWorkerApiTests(TestCase):
+    def setUp(self):
+        self.song = Songs.objects.create(name='Har', artist=Artists.objects.create(name='Elim'))
+        SongRecording.objects.create(song=self.song, priority=3)
+        self.headers = {'HTTP_X_LYRICS_WORKER_KEY': WORKER_KEY}
+
+    def post(self, name, body, *args):
+        return self.client.post(reverse(name, args=args), body, content_type='application/json', **self.headers)
+
+    def claim(self):
+        return self.post('api_v1_lyrics_worker_claim', {'worker': 'gpu-1', 'limit': 2}).json()['songs']
+
+    def test_without_the_key_nothing_answers(self):
+        response = self.client.post(reverse('api_v1_lyrics_worker_claim'), {}, content_type='application/json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_a_claimed_song_comes_with_what_the_worker_needs(self):
+        self.assertEqual(self.claim(), [{
+            'song_id': self.song.id, 'title': 'Har', 'artist': 'Elim', 'attempt': 1, 'reprocess': False,
+            'editors_lyrics': False, 'youtube_video_id': '', 'duration_seconds': None, 'audio_url': '',
+        }])
+
+    def test_files_go_where_the_backend_says_and_the_result_stores_everything(self):
+        self.claim()
+        with tempfile.TemporaryDirectory() as folder:
+            local = FileSystemStorage(location=folder)
+            with mock.patch.dict(worker_files.STORAGES, {'private': lambda: local, 'public': lambda: local}):
+                upload = self.post('api_v1_lyrics_worker_upload',
+                                   {'worker': 'gpu-1', 'kind': 'audio', 'video_id': 'abc_DEF-123', 'extension': 'opus'},
+                                   self.song.id).json()
+                self.assertEqual(upload['name'], f'recordings/audio/{self.song.id}-abc_DEF-123.opus')
+                put = self.client.generic('PUT', upload['url'].replace('http://testserver', ''), b'OggS audio')
+                self.assertEqual(put.status_code, 200)
+                self.assertEqual(local.open(upload['name']).read(), b'OggS audio')
+
+        items = [1, 2, 3, 0xFFFFFFFF]
+        result = self.post('api_v1_lyrics_worker_result', {
+            'worker': 'gpu-1', 'status': 'done',
+            'youtube': {'video_id': 'abc_DEF-123', 'kind': 'music_song', 'title': 'Har (Official)',
+                        'duration_seconds': 201.5, 'confidence': 0.96, 'reason': 'Same title and artist',
+                        'channel': {'id': 'UCelim', 'title': 'Corul Elim', 'handle': '@elim'}},
+            'audio': upload['name'],
+            'fingerprint': {'items': base64.b64encode(packed(items)).decode(), 'item_seconds': ITEM,
+                            'delay_seconds': DELAY},
+            'lyrics': [
+                {'source': 'lrclib', 'lyrics': 'Alt cântec', 'matches_audio': False, 'audio_similarity': 0.1},
+                {'source': 'ai', 'lyrics': 'Har, har', 'synced_lyrics': '[00:10.00] Har, har',
+                 'synced_to_recording': True, 'matches_audio': True, 'language': 'ro'},
+            ],
+            'lrclib_published': True,
+        }, self.song.id)
+        self.assertEqual(result.status_code, 200, result.content)
+
+        recording = SongRecording.objects.select_related('channel').get(song=self.song)
+        self.assertEqual((recording.status, recording.leased_by), (RecordingStatus.DONE, ''))
+        self.assertEqual((recording.channel.channel_id, recording.channel.handle), ('UCelim', '@elim'))
+        self.assertEqual(audio_sync.items_of(bytes(recording.fingerprint)), tuple(items))
+        self.assertIsNotNone(recording.lrclib_published_at)
+        song = Songs.objects.get(pk=self.song.pk)
+        self.assertEqual((song.lyrics_source, song.lyrics, song.synced_lyrics_on_recording), ('ai', 'Har, har', True))
+        lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[song.id])).json()
+        self.assertIs(lyrics['synced_to_recording'], True)
+
+    def test_a_result_for_a_song_the_worker_does_not_hold_is_refused(self):
+        response = self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done'}, self.song.id)
+        self.assertEqual(response.status_code, 409)
+
+    def test_files_named_for_another_song_are_refused(self):
+        self.claim()
+        response = self.post('api_v1_lyrics_worker_result', {
+            'worker': 'gpu-1', 'status': 'done', 'audio': 'recordings/audio/999999-x.opus'}, self.song.id)
+        self.assertEqual(response.status_code, 409)
+
+    def test_not_a_song_is_marked_so(self):
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'not_a_song'}, self.song.id)
+        self.assertTrue(Songs.objects.get(pk=self.song.pk).lyrics_not_needed)
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+@mock.patch.dict('os.environ', {'STREAMING_POD_API_KEY': POD_KEY})
+class AudioSyncTests(TestCase):
+    """A pod's window of a song is found in its recording: the recording's 0:00 is stored."""
+
+    def setUp(self):
+        self.rng = random.Random(11)
+        self.reference = [self.rng.getrandbits(32) for _ in range(1600)]
+        make_station('rve')
+        # Within the 45 s a pod may date a song back (services/history_timeline.py).
+        self.started = timezone.now().replace(microsecond=0) - timedelta(seconds=30)
+        report('rve', 'Har', started=self.started, listeners=4)
+        self.song = Songs.objects.get(name='Har')
+        SongRecording.objects.create(song=self.song, status=RecordingStatus.DONE, fingerprint=packed(self.reference),
+                                     fingerprint_item_seconds=ITEM, fingerprint_delay_seconds=DELAY)
+        # The station cut 8 s of intro: 0:00 of the recording would have played 8 s before the title.
+        self.zero = self.started - timedelta(seconds=8)
+
+    def window(self, first_item, count=161, items=None):
+        items = items or noisy(self.reference[first_item:first_item + count], 0.1, self.rng)
+        start = self.zero + timedelta(seconds=DELAY + first_item * ITEM)
+        return self.client.post(reverse('api_v1_pod_audio_signature'), {
+            'station_slug': 'rve', 'start': start.isoformat(), 'item_seconds': ITEM,
+            'items': base64.b64encode(packed(items)).decode(),
+        }, content_type='application/json', HTTP_X_STREAMING_API_KEY=POD_KEY)
+
+    def test_the_recording_start_is_measured_and_shown_to_the_apps(self):
+        response = self.window(400)
+        self.assertEqual(response.json(), {'want': False, 'matched': [self.song.id]})
+        now_playing = StationsNowPlaying.objects.get(station__slug='rve')
+        self.assertLess(abs((now_playing.recording_started_at - self.zero).total_seconds()), ITEM)
+        rows = StationsNowPlayingHistory.objects.filter(station__slug='rve').order_by('timestamp')
+        self.assertEqual(rows.count(), 2)
+        self.assertTrue(all(row.recording_started_at == now_playing.recording_started_at for row in rows))
+        self.assertEqual(rows.last().song_started_at, self.started)
+
+        metadata = self.client.get('/api/v1/stations-metadata', {'timestamp': int(timezone.now().timestamp())})
+        station = next(s for s in metadata.json()['data']['stations_metadata'] if s['slug'] == 'rve')
+        self.assertEqual(station['now_playing']['recording_started_at'], now_playing.recording_started_at.isoformat())
+        self.assertEqual(station['now_playing']['timestamp'], self.started.isoformat())
+
+    def test_audio_that_is_not_the_recording_asks_for_more(self):
+        response = self.window(400, items=[self.rng.getrandbits(32) for _ in range(161)])
+        self.assertEqual(response.json(), {'want': True, 'matched': []})
+        self.assertIsNone(StationsNowPlaying.objects.get(station__slug='rve').recording_started_at)
+
+    def test_a_song_without_a_recording_wants_nothing(self):
+        SongRecording.objects.all().delete()
+        self.assertEqual(self.window(400).json(), {'want': False, 'matched': []})
+
+    def test_the_next_song_starts_unmeasured(self):
+        self.window(400)
+        report('rve', 'Alt cântec', started=timezone.now(), listeners=4)
+        self.assertIsNone(StationsNowPlaying.objects.get(station__slug='rve').recording_started_at)
+
+    def test_only_pods_may_send(self):
+        response = self.client.post(reverse('api_v1_pod_audio_signature'), {}, content_type='application/json')
+        self.assertEqual(response.status_code, 401)

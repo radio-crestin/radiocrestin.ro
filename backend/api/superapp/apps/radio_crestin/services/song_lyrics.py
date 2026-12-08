@@ -41,7 +41,8 @@ def plain_text(lines: list[dict]) -> str:
 
 
 def payload(song) -> dict:
-    """What the apps get: plain lyrics to read, timed lines to follow, and where they came from.
+    """What the apps get: plain lyrics to read, timed lines to follow, where they came from, and
+    whether the timed lines count from the start of the song's recording.
 
     Plain lyrics come from the synced ones when only those were given, so an app that cannot
     follow the audio still has the words.
@@ -54,4 +55,7 @@ def payload(song) -> dict:
         'lyrics': lyrics or None,
         'synced': synced,
         'source': (song.lyrics_source or None) if has_any else None,
+        # The times count from 0:00 of the song's recording: time them from now_playing's
+        # `recording_started_at` when it is there, else from its `timestamp`.
+        'synced_to_recording': bool(synced) and song.synced_lyrics_on_recording,
     }

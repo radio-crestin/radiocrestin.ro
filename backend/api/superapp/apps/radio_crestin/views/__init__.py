@@ -18,3 +18,7 @@ from .contact_api import ContactMessageView
 from .background_images_api import BackgroundImageListView
 from .daily_verse_api import DailyVerseView
 from .song_lyrics_api import SongLyricsView
+from .pod_audio_signature_api import PodAudioSignatureView
+from .lyrics_worker_api import (
+    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerResultView, LyricsWorkerUploadView,
+)

@@ -106,16 +106,20 @@ class PodMetadataService:
         if not thumbnail_url and song and song.thumbnail_url:
             thumbnail_url = song.thumbnail_url
 
+        now_playing_fields = {
+            'timestamp': placed.song_started_at,
+            'song': song,
+            'listeners': input.listeners,
+            'thumbnail_url': thumbnail_url,
+            'raw_data': {'raw_title': input.raw_title or ''},
+            'error': None,
+        }
+        # Another play starts: the last one's measured recording start no longer applies
+        # (services/audio_sync.py measures this one).
+        if previous is None or previous['timestamp'] != placed.song_started_at or previous['song_id'] != new_song_id:
+            now_playing_fields['recording_started_at'] = None
         now_playing, _ = StationsNowPlaying.objects.update_or_create(
-            station_id=station.id,
-            defaults={
-                'timestamp': placed.song_started_at,
-                'song': song,
-                'listeners': input.listeners,
-                'thumbnail_url': thumbnail_url,
-                'raw_data': {'raw_title': input.raw_title or ''},
-                'error': None,
-            },
+            station_id=station.id, defaults=now_playing_fields,
         )
 
         if stamp is not None:

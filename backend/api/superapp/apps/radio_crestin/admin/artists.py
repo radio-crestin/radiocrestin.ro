@@ -5,16 +5,22 @@ from django.utils.html import format_html
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import Artists
-from ..services import AutocompleteService
+from ..services import AutocompleteService, on_demand
+from .on_demand_actions import OnDemandActionsMixin
 
 
 @admin.register(Artists, site=superapp_admin_site)
-class ArtistsAdmin(SuperAppModelAdmin):
-    list_display = ['name', 'thumbnail_preview', 'created_at', 'updated_at']
-    list_filter = ['dirty_metadata', 'created_at', 'updated_at']
+class ArtistsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
+    list_display = ['name', 'thumbnail_preview', 'on_demand', 'created_at', 'updated_at']
+    list_filter = ['dirty_metadata', 'on_demand', 'created_at', 'updated_at']
     search_fields = ['name']
     readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview']
-    fields = ['dirty_metadata', 'name', 'thumbnail', 'thumbnail_preview', 'thumbnail_url', 'created_at', 'updated_at']
+    fields = ['dirty_metadata', 'name', 'thumbnail', 'thumbnail_preview', 'thumbnail_url', 'on_demand',
+              'created_at', 'updated_at']
+    actions = OnDemandActionsMixin.on_demand_actions
+
+    def songs_of(self, queryset):
+        return on_demand.songs_of_artists(queryset)
 
     # Optimization for large datasets
     list_per_page = 25

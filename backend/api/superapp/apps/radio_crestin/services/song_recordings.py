@@ -1,0 +1,216 @@
+"""The lyrics worker's queue of songs, and what it sends back (`SongRecording`).
+
+- `enqueue`: every 10 minutes (tasks/queue_song_recordings.py), the songs played this week that
+  the worker has not seen join the queue, most played first.
+- `claim`: a worker takes a few songs and holds them for `LEASE`; one it does not finish in time
+  goes back to the queue. Several workers can claim at once (SKIP LOCKED).
+- `upsert`: a worker's result for one song: the YouTube match and its channel, the files it stored,
+  the recording's fingerprint, and the lyrics from each source; the song then shows the best lyrics.
+- `reprocess`: an editor asks the worker to transcribe a song's lyrics itself.
+
+The worker's API (views/lyrics_worker_api.py) and its code (backend/lyrics_worker/) say how they
+are called.
+"""
+import base64
+import binascii
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Count, F, Q
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from ..models import (
+    LyricsSource, RecordingStatus, SongRecording, Songs, StationsNowPlayingHistory, YoutubeChannel, YoutubeKind,
+)
+from . import on_demand, song_lyrics_versions
+
+LEASE = timedelta(minutes=30)
+MAX_ATTEMPTS = 3
+RETRY_FAILED_AFTER = timedelta(hours=6)
+# A song played this recently joins the queue.
+QUEUE_PLAYED_WITHIN = timedelta(days=7)
+QUEUE_BATCH = 5000
+WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+FINISHED = {RecordingStatus.DONE, RecordingStatus.NO_MATCH, RecordingStatus.NOT_A_SONG, RecordingStatus.FAILED}
+AUDIO_DIR = 'recordings/audio/'
+COVER_DIR = 'recordings/covers/'
+
+
+class ResultRefused(Exception):
+    """The result cannot be applied (not this worker's song any more, or malformed)."""
+
+
+def enqueue(limit: int = QUEUE_BATCH) -> int:
+    """Queues up to `limit` songs played this week that are not queued yet, most played first.
+    A play is a song start: listener-count rows repeat it."""
+    plays = (StationsNowPlayingHistory.objects
+             .filter(timestamp__gte=timezone.now() - QUEUE_PLAYED_WITHIN, song__isnull=False,
+                     song__recording__isnull=True, song__lyrics_not_needed=False, song__artist__isnull=False)
+             .values('song_id')
+             .annotate(plays=Count(Coalesce('song_started_at', 'timestamp'), distinct=True))
+             .order_by('-plays')[:limit])
+    queued = SongRecording.objects.bulk_create(
+        [SongRecording(song_id=row['song_id'], priority=row['plays']) for row in plays], ignore_conflicts=True)
+    return len(queued)
+
+
+def _due() -> list[Q]:
+    """What a worker may take, in the order it takes it."""
+    now = timezone.now()
+    free = ~Q(status=RecordingStatus.PROCESSING) | Q(leased_until__lt=now)
+    return [
+        Q(reprocess=True) & free,
+        Q(status=RecordingStatus.PENDING),
+        Q(status=RecordingStatus.PROCESSING, leased_until__lt=now, attempts__lt=MAX_ATTEMPTS),
+        Q(status=RecordingStatus.FAILED, attempts__lt=MAX_ATTEMPTS, updated_at__lt=now - RETRY_FAILED_AFTER),
+    ]
+
+
+def claim(worker: str, limit: int) -> list[SongRecording]:
+    """Up to `limit` songs for `worker`, held for LEASE."""
+    ids: list[int] = []
+    with transaction.atomic():
+        for condition in _due():
+            if len(ids) >= limit:
+                break
+            ids += (SongRecording.objects.filter(condition).exclude(id__in=ids)
+                    .select_for_update(skip_locked=True).order_by('-priority', '-id')
+                    .values_list('id', flat=True)[:limit - len(ids)])
+        SongRecording.objects.filter(id__in=ids).update(
+            status=RecordingStatus.PROCESSING, leased_by=worker, leased_until=timezone.now() + LEASE,
+            attempts=F('attempts') + 1)
+    return list(SongRecording.objects.filter(id__in=ids).select_related('song__artist').order_by('-priority', '-id'))
+
+
+def reprocess(songs) -> int:
+    """Asks the worker to transcribe these songs' lyrics itself; returns how many were asked."""
+    asked = 0
+    for song in songs:
+        _, created = SongRecording.objects.get_or_create(song=song, defaults={'reprocess': True, 'priority': 1 << 20})
+        if not created:
+            SongRecording.objects.filter(song=song).update(reprocess=True, attempts=0)
+        asked += 1
+    return asked
+
+
+def _channel(data: dict) -> YoutubeChannel | None:
+    channel_id = (data or {}).get('id', '').strip()
+    if not channel_id:
+        return None
+    fields = {field: str(data.get(field) or '')[:limit]
+              for field, limit in (('title', 1000), ('handle', 128), ('url', 512), ('thumbnail_url', 1024))}
+    channel, created = YoutubeChannel.objects.get_or_create(channel_id=channel_id, defaults=fields)
+    changed = {field: value for field, value in fields.items() if value and getattr(channel, field) != value}
+    if not created and changed:
+        YoutubeChannel.objects.filter(pk=channel.pk).update(**changed, updated_at=timezone.now())
+    return channel
+
+
+def _stored_name(name: str, directory: str, song: Songs) -> str:
+    """A file name the worker uploaded for this song (from `upload_name`), or ''."""
+    if not name:
+        return ''
+    if not name.startswith(f'{directory}{song.id}-') or '..' in name or len(name) > 255:
+        raise ResultRefused(f'{name!r} is not a file of song {song.id}')
+    return name
+
+
+def upload_name(song: Songs, kind: str, video_id: str, extension: str) -> str:
+    """Where the worker uploads a song's audio or cover."""
+    directory = {'audio': AUDIO_DIR, 'cover': COVER_DIR}[kind]
+    safe_video = ''.join(c for c in video_id if c.isalnum() or c in '-_')[:16] or 'file'
+    safe_extension = ''.join(c for c in extension.lower() if c.isalnum())[:5] or 'bin'
+    return f'{directory}{song.id}-{safe_video}.{safe_extension}'
+
+
+def _fingerprint(data: dict) -> tuple[bytes, float, float] | None:
+    if not data:
+        return None
+    try:
+        items = base64.b64decode(data['items'], validate=True)
+        item_seconds, delay_seconds = float(data['item_seconds']), float(data['delay_seconds'])
+    except (KeyError, TypeError, ValueError, binascii.Error) as error:
+        raise ResultRefused(f'bad fingerprint: {error}') from error
+    if len(items) % 4 or not 0.05 < item_seconds < 0.5:
+        raise ResultRefused('bad fingerprint')
+    return items, item_seconds, delay_seconds
+
+
+def _store_lyrics(song: Songs, versions: list[dict]) -> None:
+    for version in versions or []:
+        source = version.get('source')
+        if source not in WORKER_SOURCES:
+            raise ResultRefused(f'unknown lyrics source {source!r}')
+        song_lyrics_versions.upsert(
+            song, source,
+            lyrics=version.get('lyrics') or '', synced_lyrics=version.get('synced_lyrics') or '',
+            synced_to_recording=bool(version.get('synced_to_recording')),
+            matches_audio=version.get('matches_audio'),
+            audio_similarity=version.get('audio_similarity'),
+            language=str(version.get('language') or '')[:8],
+            external_id=str(version.get('external_id') or '')[:64],
+        )
+
+
+@transaction.atomic
+def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
+    """Applies `worker`'s result for the song; ResultRefused when it may not."""
+    recording = SongRecording.objects.select_for_update().select_related('song').filter(song_id=song_id).first()
+    if recording is None or recording.leased_by != worker or recording.status != RecordingStatus.PROCESSING:
+        raise ResultRefused(f'song {song_id} is not held by {worker!r}')
+    status = result.get('status')
+    if status not in FINISHED:
+        raise ResultRefused(f'unknown status {status!r}')
+    song = recording.song
+
+    youtube = result.get('youtube') or {}
+    if youtube.get('video_id'):
+        kind = youtube.get('kind', '')
+        recording.youtube_video_id = str(youtube['video_id'])[:16]
+        recording.youtube_kind = kind if kind in YoutubeKind.values else ''
+        recording.youtube_title = str(youtube.get('title') or '')[:1000]
+        recording.duration_seconds = youtube.get('duration_seconds')
+        recording.match_confidence = youtube.get('confidence')
+        recording.match_reason = str(youtube.get('reason') or '')[:2000]
+        recording.channel = _channel(youtube.get('channel'))
+    if audio := _stored_name(result.get('audio', ''), AUDIO_DIR, song):
+        recording.audio.name = audio
+    if cover := _stored_name(result.get('cover', ''), COVER_DIR, song):
+        recording.cover.name = cover
+    if fingerprint := _fingerprint(result.get('fingerprint')):
+        (recording.fingerprint, recording.fingerprint_item_seconds,
+         recording.fingerprint_delay_seconds) = fingerprint
+    if result.get('lrclib_published'):
+        recording.lrclib_published_at = timezone.now()
+
+    if status == RecordingStatus.NOT_A_SONG and not song.lyrics_not_needed:
+        song.lyrics_not_needed = True
+        song.save(update_fields=['lyrics_not_needed', 'updated_at'])
+    _store_lyrics(song, result.get('lyrics'))
+
+    recording.status = status
+    recording.error = str(result.get('error') or '')[:5000]
+    recording.processed_at = timezone.now()
+    recording.leased_by, recording.leased_until = '', None
+    if status != RecordingStatus.FAILED:
+        recording.reprocess = False
+    recording.save()
+    on_demand.upsert(Songs.objects.filter(pk=song.pk))
+    return recording
+
+
+def worker_task(recording: SongRecording, audio_url: str = '') -> dict:
+    """What a worker gets for a claimed song."""
+    song = recording.song
+    return {
+        'song_id': song.id,
+        'title': song.name,
+        'artist': song.artist.name if song.artist else '',
+        'attempt': recording.attempts,
+        'reprocess': recording.reprocess,
+        'editors_lyrics': song_lyrics_versions.editors_lyrics(song),
+        'youtube_video_id': recording.youtube_video_id,
+        'duration_seconds': recording.duration_seconds,
+        'audio_url': audio_url,
+    }

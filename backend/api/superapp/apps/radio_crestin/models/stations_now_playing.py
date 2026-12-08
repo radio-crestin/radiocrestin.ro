@@ -11,6 +11,11 @@ class StationsNowPlaying(models.Model):
     raw_data = models.JSONField(_("Raw Data"))
     error = models.JSONField(_("Error"), blank=True, null=True)
     listeners = models.IntegerField(_("Listeners"), blank=True, null=True)
+    recording_started_at = models.DateTimeField(
+        _("Recording started at"), null=True, blank=True,
+        help_text=_("When 0:00 of the song's recording played on the station, measured by matching the "
+                    "stream's audio to it (services/audio_sync.py). Empty until measured."),
+    )
     thumbnail_url = models.URLField(_("Thumbnail URL"), blank=True, null=True, help_text=_("Current song thumbnail for real-time HLS metadata embedding"))
 
     class Meta:

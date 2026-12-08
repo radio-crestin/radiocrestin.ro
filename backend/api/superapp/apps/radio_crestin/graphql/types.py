@@ -49,7 +49,8 @@ from ..models import (
 )
 
 
-@strawberry_django.type(model=Artists, fields="__all__")
+# `on_demand` is an editors' decision; the apps will get songs' availability when on demand ships.
+@strawberry_django.type(model=Artists, exclude=["on_demand"])
 class ArtistType:
     id: int = strawberry_django.field()
 
@@ -61,7 +62,8 @@ class ArtistType:
 
 # The lyrics have their own endpoint (/api/v1/songs/<id>/lyrics/); only `has_lyrics` rides along.
 @strawberry_django.type(
-    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_checked_at", "categories"],
+    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_checked_at", "categories",
+                          "synced_lyrics_on_recording", "on_demand", "on_demand_available"],
 )
 class SongType:
     id: int = strawberry_django.field()
@@ -469,6 +471,9 @@ class StationMetadataNowPlayingType:
     timestamp: str
     listeners: Optional[int]
     song: Optional["StationMetadataSongType"]
+    # When 0:00 of the song's recording played, measured from the station's audio; synced lyrics
+    # timed on the recording (their `synced_to_recording`) count from it. Null until measured.
+    recording_started_at: Optional[str] = None
 
 
 @strawberry.type
@@ -498,6 +503,7 @@ class StationMetadataHistoryEntryType:
     timestamp: str
     listeners: Optional[int]
     song: Optional[StationMetadataSongType]
+    recording_started_at: Optional[str] = None
 
 
 @strawberry.type

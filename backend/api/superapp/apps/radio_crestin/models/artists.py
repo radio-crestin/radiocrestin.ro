@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.storage.config import get_public_storage
+from .on_demand import on_demand_field
 
 
 class Artists(models.Model):
@@ -17,6 +18,7 @@ class Artists(models.Model):
     )
     thumbnail_url = models.URLField(_("Thumbnail URL"), blank=True, null=True)
     dirty_metadata = models.BooleanField(_("Dirty Metadata"), default=False, help_text=_("Created from automatic metadata scraping (eligible for cleanup)"))
+    on_demand = on_demand_field()
 
     class Meta:
         managed = True
