@@ -1,0 +1,72 @@
+{
+  "success": true,
+  "count": 4,
+  "dailyVerses": [
+    {
+      "date": "2026-12-08",
+      "reference": "Matthew 6:33",
+      "verses": [
+        {
+          "bookSlug": "matthew",
+          "bookName": "Matei",
+          "chapter": 6,
+          "verse": 33,
+          "text": "Căutaţi mai întâi Împărăţia lui Dumnezeu şi neprihănirea Lui, şi toate aceste lucruri vi se vor da pe deasupra."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "reference": "John 3:16-17",
+      "verses": [
+        {
+          "bookSlug": "john",
+          "bookName": "Ioan",
+          "chapter": 3,
+          "verse": 16,
+          "text": "Fiindcă atât de mult a iubit Dumnezeu lumea, că a dat pe singurul Lui Fiu, pentru ca oricine crede în El să nu piară, ci să aibă viaţa veşnică."
+        },
+        {
+          "bookSlug": "john",
+          "bookName": "Ioan",
+          "chapter": 3,
+          "verse": 17,
+          "text": "Dumnezeu, în adevăr, n-a trimis pe Fiul Său în lume ca să judece lumea, ci ca lumea să fie mântuită prin El."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "reference": "Romans 7:25 - 8:1",
+      "verses": [
+        {
+          "bookSlug": "romans",
+          "bookName": "Romani",
+          "chapter": 7,
+          "verse": 25,
+          "text": "Mulţumiri fie aduse lui Dumnezeu, prin Isus Hristos, Domnul nostru!… Astfel, dar, cu mintea, eu slujesc Legii lui Dumnezeu; dar cu firea pământească slujesc legii păcatului."
+        },
+        {
+          "bookSlug": "romans",
+          "bookName": "Romani",
+          "chapter": 8,
+          "verse": 1,
+          "text": "Acum, dar, nu este nicio osândire pentru cei ce sunt în Hristos Isus, care nu trăiesc după îndemnurile firii pământeşti, ci după îndemnurile Duhului."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "reference": "1 Samuel 3:10",
+      "verses": [
+        {
+          "bookSlug": "1-samuel",
+          "bookName": "1 Samuel",
+          "chapter": 3,
+          "verse": 10,
+          "text": "Domnul a venit, S-a înfăţişat şi l-a chemat ca şi în celelalte dăţi: „Samuele, Samuele!” Şi Samuel a răspuns: „Vorbeşte, căci robul Tău ascultă.”"
+        }
+      ]
+    }
+  ]
+}

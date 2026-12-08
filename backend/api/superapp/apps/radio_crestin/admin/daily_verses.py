@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db.models import F
 from django.template.defaultfilters import truncatechars
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -12,17 +13,21 @@ from ..services.background_images import sized_url
 
 @admin.register(DailyVerse, site=superapp_admin_site)
 class DailyVerseAdmin(SuperAppModelAdmin):
-    """The TV apps' verse of the day: give a verse a date to show it that day; disable one to skip it."""
+    """The TV apps' verse of the day: give a verse a date to show it that day; disable one to skip it.
 
-    list_display = ['reference', 'text_preview', 'preview', 'date', 'enabled', 'updated_at']
+    The dated verses are versete-biblice.ro's, fetched every night at 01:00; the newest come first.
+    """
+
+    list_display = ['reference', 'text_preview', 'translation', 'preview', 'date', 'enabled', 'updated_at']
     list_display_links = ['reference', 'text_preview']
     list_editable = ['date', 'enabled']
-    list_filter = ['enabled', ('date', admin.EmptyFieldListFilter)]
+    list_filter = ['enabled', ('date', admin.EmptyFieldListFilter), 'translation']
     search_fields = ['reference', 'text']
+    ordering = [F('date').desc(nulls_last=True), 'id']
     readonly_fields = ['large_preview', 'created_at', 'updated_at']
     fields = [
-        'reference', 'text', 'translation', 'date', 'image_url', 'large_preview', 'enabled',
-        'created_at', 'updated_at',
+        'reference', 'text', 'translation', 'date', 'book', 'chapter', 'verse_start', 'verse_end',
+        'source_url', 'image_url', 'large_preview', 'enabled', 'created_at', 'updated_at',
     ]
 
     @admin.display(description=_("Text"))
