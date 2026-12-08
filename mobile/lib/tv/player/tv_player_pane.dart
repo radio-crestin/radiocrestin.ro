@@ -1,4 +1,3 @@
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
@@ -7,6 +6,7 @@ import '../ambient/tv_fireplace_views.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_circle_button.dart';
 import '../widgets/tv_corner_button.dart';
 import '../widgets/tv_focusable.dart';
@@ -382,8 +382,9 @@ class _Corner extends StatelessWidget {
   }
 }
 
-/// The playing item's picture, else the station's; the next and previous
-/// stations' load ahead, unseen, so either shows at once (the user:
+/// The station's logo at once, then the playing item's picture or the
+/// song's once loaded ([TvArtwork]); the next and previous stations' load
+/// ahead, unseen, so either shows its song at once too (the user:
 /// "optimize to have low latency, make sure that you display it very
 /// fast").
 class _Artwork extends StatelessWidget {
@@ -405,15 +406,15 @@ class _Artwork extends StatelessWidget {
             top: 0,
             width: 1,
             height: 1,
-            child: Opacity(opacity: 0, child: _picture(station)),
+            child: Opacity(
+              opacity: 0,
+              child: TvArtwork(station: station, pixels: _pixels),
+            ),
           ),
         _frame(),
       ],
     );
   }
-
-  static Widget _picture(Station station) =>
-      station.displayThumbnail(cacheWidth: _pixels, sourceWidth: _pixels);
 
   Widget _frame() {
     final station = model.station!;
@@ -430,18 +431,12 @@ class _Artwork extends StatelessWidget {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: thumb != null && thumb.isNotEmpty
-            ? ExtendedImage.network(thumb,
-                key: ValueKey(thumb),
-                cache: true,
-                cacheWidth: _pixels,
-                fit: BoxFit.cover)
-            : KeyedSubtree(
-                key: ValueKey('station-${station.id}'),
-                child: _picture(station),
-              ),
+      // Another station shows its own logo on the press's frame.
+      child: TvArtwork(
+        key: ValueKey(station.id),
+        station: station,
+        itemPicture: thumb,
+        pixels: _pixels,
       ),
     );
   }

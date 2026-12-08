@@ -110,6 +110,9 @@ class FakeRadioServer {
   /// Media paths that fail with a server error (500), as a CDN in trouble.
   final Set<String> failingMediaPaths = {};
 
+  /// How long a song's picture takes to come (the logos come at once).
+  Duration coverDelay = Duration.zero;
+
   /// `GET /background-videos/`, as the backend lists them: a fireplace
   /// with its sound, after a video of another kind.
   Map<String, Object?> backgroundVideosResponse() => {
@@ -174,6 +177,8 @@ class FakeRadioServer {
     forms.clear();
     fireplaceVersion = 1;
     failingMediaPaths.clear();
+    coverDelay = Duration.zero;
+    catalog.songVersion = 1;
     catalog.resetPlaylists();
     for (final stream in _hls.values) {
       stream.unfreeze();
@@ -250,7 +255,7 @@ class FakeRadioServer {
     }
   }
 
-  Future<void> _route(Uri uri, _Connection connection) {
+  Future<void> _route(Uri uri, _Connection connection) async {
     switch (connection.served.origin) {
       case Origin.api:
         return _api(uri, connection);
@@ -272,6 +277,10 @@ class FakeRadioServer {
         if (uri.path == fireCracklePath) {
           return connection.send(
               base64Decode(fireCrackleM4aBase64), 'audio/mp4');
+        }
+        if (uri.path.startsWith('/images/cover-') &&
+            coverDelay > Duration.zero) {
+          await Future<void>.delayed(coverDelay);
         }
         return connection.send(
             base64Decode(thumbnailPngBase64), 'image/png');

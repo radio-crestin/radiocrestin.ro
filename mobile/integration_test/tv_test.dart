@@ -26,6 +26,8 @@ import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
 import 'package:radio_crestin/tv/widgets/tv_brand_mark.dart';
+import 'package:radio_crestin/tv/tv_logos.dart';
+import 'package:radio_crestin/tv/widgets/tv_artwork.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_corner_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_marquee_text.dart';
@@ -656,6 +658,74 @@ void main() {
           reason: 'its item where a radio\'s song is');
       expect(app.tester.getRect(play).topLeft, playAt.topLeft,
           reason: 'its buttons where a radio\'s are');
+    });
+
+    test(
+        'every station\'s logo is decoded once the list comes: next shows '
+        'the next station\'s logo on the press\'s own frame, and its '
+        'song\'s picture over it once loaded, never a grey square, nothing '
+        'moving', (app) async {
+      final data = GetIt.instance<StationDataService>();
+      await app.waitFor(
+          () => data.stations.value
+              .where((station) => TvArtwork.logo(station) != null)
+              .every(TvLogos.instance.isReady),
+          reason: 'every station\'s logo to be decoded ahead',
+          timeout: const Duration(seconds: 20));
+      final pressedAt = await app.pressCard(Stations.beta);
+      await expectPlays(app, Stations.beta, since: pressedAt);
+      // Gamma: a direct stream, which shows its live song (a time-shifted
+      // stream shows the song heard, minutes later).
+      final next = data.getNextStation(Stations.beta.slug)!;
+      expect(next.slug, Stations.gamma.slug);
+
+      // Every station plays another song, its picture slow to come.
+      server.coverDelay = const Duration(seconds: 5);
+      server.catalog.songVersion = 2;
+      String? coverOf(String slug) => data.stations.value
+          .firstWhere((station) => station.slug == slug)
+          .rawStationData
+          .now_playing
+          ?.song
+          ?.thumbnail_url;
+      unawaited(data.refreshStations());
+      await app.waitFor(() => coverOf(next.slug)?.endsWith('?v=2') ?? false,
+          reason: 'the songs\' new pictures to be listed');
+
+      // The page's artwork (its neighbours' load unseen, unkeyed), and the
+      // pictures it paints: the logo, then the song's over it.
+      Finder artwork(String slug) => find.descendant(
+          of: find.byType(TvPlayerPane),
+          matching: find.byWidgetPredicate((w) =>
+              w is TvArtwork && w.key != null && w.station.slug == slug));
+      int painted(String slug) => find
+          .descendant(of: artwork(slug), matching: find.byType(RawImage))
+          .evaluate()
+          .where((element) => (element.widget as RawImage).image != null)
+          .length;
+      final at = app.tester.getRect(artwork(Stations.beta.slug));
+
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      expect(focusedButton(app), 'Postul următor', reason: app.describe());
+      await app.tester
+          .sendKeyEvent(LogicalKeyboardKey.select, platform: 'android');
+      await app.tester.pump();
+      expect(painted(next.slug), 1,
+          reason: '${next.title}\'s logo on the press\'s own frame, alone: '
+              'its song\'s picture is on its way; ${app.describe()}');
+      expect(app.tester.getRect(artwork(next.slug)), at);
+
+      final giveUp = DateTime.now().add(const Duration(seconds: 15));
+      while (painted(next.slug) < 2) {
+        expect(painted(next.slug), 1,
+            reason: 'the logo stays until the song\'s picture comes');
+        if (DateTime.now().isAfter(giveUp)) {
+          fail('${next.title}\'s song picture never came; ${app.describe()}');
+        }
+        await app.tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(app.tester.getRect(artwork(next.slug)), at,
+          reason: 'the song\'s picture in the logo\'s place');
     });
 
     test(

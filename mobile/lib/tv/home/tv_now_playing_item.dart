@@ -1,10 +1,10 @@
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../player/tv_player_model.dart';
 import 'tv_home_text.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
 import '../widgets/tv_playing_bars.dart';
@@ -132,7 +132,8 @@ abstract final class TvNowPlayingLines {
       station.isPlaylist ? '' : TvHomeText.song(station).artist;
 }
 
-/// The playing item's picture, else the song's, else the station's logo.
+/// The station's logo at once, then the playing item's picture or the
+/// song's once loaded ([TvArtwork]).
 class _Artwork extends StatelessWidget {
   const _Artwork({required this.model, required this.station});
 
@@ -155,20 +156,9 @@ class _Artwork extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: AnimatedSwitcher(
-          duration: TvLook.contentChange,
-          child: thumb != null && thumb.isNotEmpty
-              ? ExtendedImage.network(thumb,
-                  key: ValueKey(thumb),
-                  cache: true,
-                  cacheWidth: 256,
-                  fit: BoxFit.cover)
-              : KeyedSubtree(
-                  key: ValueKey('station-${station.id}'),
-                  // The cards' size: the picture comes from memory.
-                  child: station.displayThumbnail(cacheWidth: 256),
-                ),
-        ),
+        // The cards' size: the song's picture comes from memory.
+        child: TvArtwork(
+            key: ValueKey(station.id), station: station, itemPicture: thumb),
       ),
     );
   }

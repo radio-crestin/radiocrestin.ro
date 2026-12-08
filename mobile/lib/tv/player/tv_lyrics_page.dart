@@ -9,6 +9,7 @@ import '../../widgets/snapshot_fade_transition.dart';
 import '../ambient/tv_activity.dart';
 import '../tv_media_keys.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_blurred_artwork.dart';
 import '../widgets/tv_sheet.dart';
 import 'tv_player_model.dart';
@@ -276,8 +277,8 @@ class _SongColumn extends StatelessWidget {
                   ],
                 ),
                 clipBehavior: Clip.antiAlias,
-                child:
-                    station.displayThumbnail(cacheWidth: 360, sourceWidth: 360),
+                child: TvArtwork(
+                    key: ValueKey(station.id), station: station, pixels: 360),
               ),
               const SizedBox(height: 16),
               Text(
