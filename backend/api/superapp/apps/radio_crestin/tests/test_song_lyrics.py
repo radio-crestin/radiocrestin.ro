@@ -193,7 +193,7 @@ class LrclibFillInTests(TestCase):
         StationsNowPlayingHistory.objects.create(station=self.station, timestamp=timezone.now(), song=song)
         return song
 
-    @mock.patch.object(lrclib.requests, 'get')
+    @mock.patch.object(lrclib.requests.Session, 'get')
     def test_found_lyrics_are_stored(self, get):
         song = self.played('Cât de mare ești')
         get.return_value = lrclib_answer(plainLyrics='Doamne', syncedLyrics='[00:01.00] Doamne')
@@ -211,7 +211,7 @@ class LrclibFillInTests(TestCase):
         self.assertTrue(song.has_lyrics)
         self.assertIsNotNone(song.lyrics_checked_at)
 
-    @mock.patch.object(lrclib.requests, 'get')
+    @mock.patch.object(lrclib.requests.Session, 'get')
     def test_an_unknown_song_is_checked_and_not_asked_again_soon(self, get):
         song = self.played('Necunoscut')
         get.return_value = lrclib_answer(status=404)
@@ -225,7 +225,7 @@ class LrclibFillInTests(TestCase):
         lrclib.fill_in(pause=0)
         get.assert_not_called()
 
-    @mock.patch.object(lrclib.requests, 'get')
+    @mock.patch.object(lrclib.requests.Session, 'get')
     def test_our_registered_application_names_itself(self, get):
         self.played('Har')
         get.return_value = lrclib_answer(status=404)
@@ -236,7 +236,7 @@ class LrclibFillInTests(TestCase):
         headers = get.call_args.kwargs['headers']
         self.assertEqual((headers['Lrclib-App-Id'], headers['Lrclib-Api-Key']), ('app-1', 'lrclib_sk_x'))
 
-    @mock.patch.object(lrclib.requests, 'get')
+    @mock.patch.object(lrclib.requests.Session, 'get')
     def test_a_refused_application_or_a_rate_limit_stops_the_run_and_leaves_songs_unchecked(self, get):
         first = self.played('Unu')
         self.played('Doi')
@@ -249,7 +249,7 @@ class LrclibFillInTests(TestCase):
             first.refresh_from_db()
             self.assertIsNone(first.lyrics_checked_at)
 
-    @mock.patch.object(lrclib.requests, 'get')
+    @mock.patch.object(lrclib.requests.Session, 'get')
     def test_an_instrumental_record_stores_no_lyrics_and_marks_it_not_a_song(self, get):
         song = self.played('Instrumental')
         get.return_value = lrclib_answer(instrumental=True, plainLyrics=None, syncedLyrics=None)
@@ -258,7 +258,7 @@ class LrclibFillInTests(TestCase):
         self.assertFalse(song.has_lyrics)
         self.assertTrue(song.lyrics_not_needed)
 
-    @mock.patch.object(lrclib.requests, 'get', side_effect=requests.ConnectionError('egress'))
+    @mock.patch.object(lrclib.requests.Session, 'get', side_effect=requests.ConnectionError('egress'))
     def test_out_of_reach_fails_quietly_and_leaves_songs_unchecked(self, get):
         first = self.played('Unu')
         self.played('Doi')
@@ -270,15 +270,68 @@ class LrclibFillInTests(TestCase):
         first.refresh_from_db()
         self.assertIsNone(first.lyrics_checked_at)
 
-    @mock.patch.object(lrclib.requests, 'get')
-    def test_songs_with_lyrics_not_songs_or_not_played_lately_are_not_asked_about(self, get):
+    @mock.patch.object(lrclib.requests.Session, 'get')
+    def test_songs_with_lyrics_not_songs_or_without_an_artist_are_not_asked_about(self, get):
         self.played('Cu versuri', lyrics='Har', lyrics_source=LyricsSource.MANUAL)
         self.played('Promo', lyrics_not_needed=True)
-        Songs.objects.create(name='Neascultat', artist=self.artist)
+        Songs.objects.create(name='Fără artist')
 
         lrclib.fill_in(pause=0)
 
         get.assert_not_called()
+
+    @mock.patch.object(lrclib.requests.Session, 'get')
+    def test_songs_played_lately_come_first_then_the_catalogue_newest_first(self, get):
+        old = Songs.objects.create(name='Veche', artist=self.artist)
+        new = Songs.objects.create(name='Nouă', artist=self.artist)
+        played = self.played('Ascultată')
+        checked_lately = Songs.objects.create(name='Căutată', artist=self.artist, lyrics_checked_at=timezone.now())
+        get.return_value = lrclib_answer(status=404)
+
+        self.assertEqual([song.id for song in lrclib.songs_to_check(10)], [played.id, new.id, old.id])
+        self.assertEqual([song.id for song in lrclib.songs_to_check(2)], [played.id, new.id])
+        self.assertNotIn(checked_lately.id, [song.id for song in lrclib.songs_to_check(10)])
+
+    @mock.patch.object(lrclib.requests.Session, 'get')
+    def test_the_backfill_goes_batch_after_batch_with_several_requests_at_once_until_none_are_left(self, get):
+        songs = [Songs.objects.create(name=f'Cântarea {index}', artist=self.artist) for index in range(7)]
+        get.side_effect = lambda *args, **kwargs: (
+            lrclib_answer(plainLyrics='Har') if kwargs['params']['track_name'].endswith('3')
+            else lrclib_answer(status=404))
+
+        totals = lrclib.fill_in_for(None, batch_size=3, pause=0, workers=3)
+
+        self.assertEqual(totals, {'checked': 7, 'found': 1, 'unreachable': False})
+        self.assertEqual(get.call_count, 7)
+        self.assertEqual(Songs.objects.filter(lyrics_checked_at__isnull=True).count(), 0)
+        self.assertEqual([song.name for song in Songs.objects.filter(has_lyrics=True)], ['Cântarea 3'])
+        self.assertTrue(all(Songs.objects.get(id=song.id).lyrics_checked_at for song in songs))
+
+    @mock.patch.object(lrclib.requests.Session, 'get')
+    def test_the_backfill_stops_when_its_time_is_up(self, get):
+        for index in range(4):
+            Songs.objects.create(name=f'Cântarea {index}', artist=self.artist)
+        get.return_value = lrclib_answer(status=404)
+
+        totals = lrclib.fill_in_for(0, batch_size=2, pause=0)
+
+        self.assertEqual(totals['checked'], 0)
+        get.assert_not_called()
+
+    @mock.patch.object(lrclib.requests.Session, 'get')
+    def test_a_run_does_not_start_while_the_last_one_goes_on(self, get):
+        from django.core.cache import cache
+        from ..tasks.fill_in_song_lyrics import LOCK_KEY, fill_in_song_lyrics
+        self.played('Har')
+        get.return_value = lrclib_answer(status=404)
+
+        cache.add(LOCK_KEY, 1, 60)
+        try:
+            self.assertIsNone(fill_in_song_lyrics())
+            get.assert_not_called()
+        finally:
+            cache.delete(LOCK_KEY)
+        self.assertEqual(fill_in_song_lyrics()['checked'], 1)
 
 
 @override_settings(DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR,
