@@ -1272,7 +1272,8 @@ class _Backdrop extends StatelessWidget {
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  TvGalleryPicture(url: picture?.sized(1920)),
+                  TvGalleryPicture(
+                      url: picture?.sized(TvBackgroundGallery.screenPixels)),
                   const ColoredBox(color: Color(0x9E000000)),
                 ],
               );

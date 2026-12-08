@@ -253,6 +253,8 @@ class FakeRadioServer {
           int.tryParse(uri.queryParameters['to_timestamp'] ?? ''),
         ),
       '/api/v1/devices/register/' => {'data': <String, Object>{}},
+      '/api/v1/background-images/' =>
+        catalog.backgroundImagesResponse(uri.queryParameters),
       _ => null,
     };
     if (body == null) return connection.status(HttpStatus.notFound);

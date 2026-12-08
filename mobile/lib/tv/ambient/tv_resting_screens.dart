@@ -65,7 +65,9 @@ class TvRestingScreen extends StatelessWidget {
       builder: (context, _) => Stack(
         fit: StackFit.expand,
         children: [
-          TvGalleryPicture(url: gallery.current?.sized(1920), opacity: appear),
+          TvGalleryPicture(
+              url: gallery.current?.sized(TvBackgroundGallery.screenPixels),
+              opacity: appear),
           _Shade(appear: appear),
           // Each group of words fades on its own: one fade around them
           // all would be a layer the size of the screen.
@@ -262,8 +264,9 @@ class TvVerseScreen extends StatelessWidget {
     final url = switch (TvAmbientSettings.instance.verseBackground) {
       TvVerseBackground.versePicture when verse?.imageUrl != null =>
         verse!.imageUrl,
-      TvVerseBackground.anyPicture => gallery.anyPicture()?.sized(1920),
-      _ => gallery.current?.sized(1920),
+      TvVerseBackground.anyPicture =>
+        gallery.anyPicture()?.sized(TvBackgroundGallery.screenPixels),
+      _ => gallery.current?.sized(TvBackgroundGallery.screenPixels),
     };
     return Stack(
       fit: StackFit.expand,

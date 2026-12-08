@@ -333,6 +333,49 @@ $_bipbop/v2/prog_index.m3u8
   static List<String> lyricLines(FakeStation station) =>
       [for (var n = 1; n <= 60; n++) '${station.title} line $n'];
 
+  /// The background pictures of the season, in two batches walked in that
+  /// order: ids 1 to 3, then 11 to 13. Any hour, so day and night show
+  /// the same ones.
+  static const pictureBatches = [
+    [1, 2, 3],
+    [11, 12, 13],
+  ];
+
+  /// The order the backend gives the walk, sent back with its next batch.
+  static const pictureSeed = '2026120812';
+
+  /// `GET /api/v1/background-images/`: with `season` or `batch`, the
+  /// batch asked for, as the backend answers it (one walk: 0, 1, then 0
+  /// again); without them, every picture.
+  Map<String, Object?> backgroundImagesResponse(Map<String, String> query) {
+    Map<String, Object?> picture(int id) => {
+          'id': id,
+          'url': imageUrl('picture-$id'),
+          'description': 'Picture $id',
+          'photographer': 'Photographer $id',
+          'source_url': '',
+          'time_of_day': 'any',
+          'season': 'any',
+          'categories': <String>[],
+        };
+    if (!query.containsKey('season') && !query.containsKey('batch')) {
+      return {
+        'images': [for (final ids in pictureBatches) ...ids.map(picture)],
+      };
+    }
+    final number = (int.tryParse(query['batch'] ?? '') ?? 0) %
+        pictureBatches.length;
+    return {
+      'images': pictureBatches[number].map(picture).toList(),
+      'season': 'winter',
+      'batch': number,
+      'next_batch': (number + 1) % pictureBatches.length,
+      'batches': pictureBatches.length,
+      'total': 6,
+      'seed': pictureSeed,
+    };
+  }
+
   /// `GET /api/v1/songs/<id>/lyrics/`, as the backend answers it; null for
   /// a song the catalog doesn't have.
   Map<String, Object?>? lyricsResponse(int songId) {

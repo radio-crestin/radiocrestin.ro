@@ -148,7 +148,8 @@ class CategoryAdminTests(TestCase):
         image = BackgroundImage.objects.create(image_url='https://images.unsplash.com/photo-x')
 
         response = self.client.post(reverse('admin:radio_crestin_backgroundimage_change', args=[image.id]), {
-            'image_url': image.image_url, 'time_of_day': 'any', 'categories': [category('rugaciune').id],
+            'image_url': image.image_url, 'time_of_day': 'any', 'season': 'any',
+            'categories': [category('rugaciune').id],
             'enabled': 'on', 'description': '', 'photographer': '', 'source_url': '',
         })
 
