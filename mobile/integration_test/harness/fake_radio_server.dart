@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'live_hls.dart';
+import 'live_video_hls.dart';
 import 'media.g.dart';
 import 'network_conditions.dart';
 import 'station_catalog.dart';
@@ -79,6 +80,10 @@ class FakeRadioServer {
   final List<Map<String, Object?>> announcementEvents = [];
   final Map<String, LiveHlsStream> _hls = {
     for (final station in Stations.all) station.slug: LiveHlsStream(),
+  };
+  final Map<String, LiveVideoHls> _video = {
+    for (final station in Stations.all)
+      if (station.isTv) station.slug: LiveVideoHls(),
   };
 
   String get baseUrl => catalog.baseUrl;
@@ -322,6 +327,9 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
     final stream = _hls[connection.served.station];
     final file = uri.pathSegments.last;
     if (stream == null) return connection.status(HttpStatus.notFound);
+    if (file.startsWith('video') || file.endsWith('.ts')) {
+      return _videoRequest(file, connection);
+    }
     if (file == LiveHlsStream.vodPlaylistFile) {
       return connection.send(utf8.encode(LiveHlsStream.vodPlaylist()),
           'application/vnd.apple.mpegurl');
@@ -344,6 +352,37 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
       return connection.status(HttpStatus.notFound);
     }
     return connection.send(stream.segment(sequence), 'audio/aac');
+  }
+
+  /// A TV channel's live video, or a video item's, from its master
+  /// playlist to its segments ([LiveVideoHls]).
+  Future<void> _videoRequest(String file, _Connection connection) {
+    const playlistType = 'application/vnd.apple.mpegurl';
+    final live = _video[connection.served.station];
+    if (file == LiveVideoHls.masterFile || file == LiveVideoHls.vodMasterFile) {
+      final vod = file == LiveVideoHls.vodMasterFile;
+      return connection.send(
+          utf8.encode(LiveVideoHls.master(vod: vod)), playlistType);
+    }
+    final variant = RegExp(r'^video-(vod-)?([a-z]+)\.m3u8$').firstMatch(file);
+    if (variant != null) {
+      final name = variant.group(2)!;
+      final vod = variant.group(1) != null;
+      if (!LiveVideoHls.variants.containsKey(name) || (!vod && live == null)) {
+        return connection.status(HttpStatus.notFound);
+      }
+      final playlist =
+          vod ? LiveVideoHls.vodPlaylist(name) : live!.livePlaylist(name);
+      return connection.send(utf8.encode(playlist), playlistType);
+    }
+    final sequence = LiveVideoHls.sequenceOf(file);
+    final vod = file.startsWith(LiveVideoHls.vodSegmentPrefix);
+    final exists = sequence != null &&
+        (vod
+            ? sequence < LiveVideoHls.vodSegments
+            : live != null && sequence <= live.liveSequence());
+    if (!exists) return connection.status(HttpStatus.notFound);
+    return connection.send(LiveVideoHls.segment(sequence), 'video/mp2t');
   }
 
   /// The playlists the origin publishes, by where they start the player:
