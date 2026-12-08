@@ -354,7 +354,7 @@ class _Corner extends StatelessWidget {
           slot(TvPlayerFocus.share, Icons.ios_share_rounded, 'Distribuie',
               actions.onShare),
           slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
-              'Ecran de redare', actions.onRestNow),
+              'Ascunde butoanele', actions.onRestNow),
         ],
         // Its own button, pink while it runs (the user: "move somn button
         // to be a native button and the settings will open directly all
