@@ -288,13 +288,45 @@ def test_the_pause_after_a_refusal_doubles_and_resets_after_a_normal_song(tmp_pa
     assert runner._pause == 25
 
 
-@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('GPU_JOBS', '0')])
+@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('GPU_JOBS', '0'),
+                                             ('ASR_PROVIDER', 'whisper'), ('LLM_PROVIDER', 'openrouter')])
 def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value):
+    # LLM_PROVIDER=openrouter: refused without OPENROUTER_API_KEY.
+    monkeypatch.delenv('OPENROUTER_API_KEY', raising=False)
     monkeypatch.setenv('BACKEND_URL', 'http://backend')
     monkeypatch.setenv('LYRICS_WORKER_API_KEY', 'k')
     monkeypatch.setenv(variable, value)
     with pytest.raises(ValueError):
         Settings.from_env()
+
+
+def test_openrouter_names_its_own_default_models(monkeypatch):
+    for name, value in (('BACKEND_URL', 'http://backend'), ('LYRICS_WORKER_API_KEY', 'k'), ('OPENROUTER_API_KEY', 'or'),
+                        ('LLM_PROVIDER', 'openrouter'), ('ASR_PROVIDER', 'openrouter')):
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv('LLM_MODEL', raising=False)
+    monkeypatch.delenv('ASR_MODEL', raising=False)
+    settings = Settings.from_env()
+    assert (settings.llm_model_name, settings.asr_model_name) == ('google/gemini-3.8-flash', 'microsoft/mai-transcribe-2.5')
+    monkeypatch.setenv('ASR_MODEL', 'microsoft/mai-transcribe-2')
+    assert Settings.from_env().asr_model_name == 'microsoft/mai-transcribe-2'
+
+
+def test_a_transcription_api_hears_the_whole_mix_and_the_vocals_are_still_aligned(tmp_path):
+    class MixModels(FakeModels):
+        hears_the_mix = True
+
+        def transcribe(self, wav, context, language):
+            self.heard = wav.name
+            return super().transcribe(wav, context, language)
+
+        def align(self, lines, wav, language):
+            self.aligned_on = wav.name
+            return super().align(lines, wav, language)
+
+    models = MixModels()
+    run(tmp_path, models=models, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
+    assert models.heard == 'audio.webm' and models.aligned_on == 'vocals.wav'
 
 
 def test_an_upload_the_model_chose_that_does_not_name_the_song_is_no_match(tmp_path):

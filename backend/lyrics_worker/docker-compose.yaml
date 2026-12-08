@@ -16,6 +16,7 @@ services:
     environment:
       - ANTHROPIC_API_KEY
       - ASR_MODEL
+      - ASR_PROVIDER
       - ASR_URL
       - BACKEND_URL
       - BLOCKED_PAUSE_MAX_SECONDS
@@ -38,6 +39,7 @@ services:
       - LYRICS_WORKER_API_KEY
       - MIN_ALIGNMENT_SCORE
       - MIN_MATCH_CONFIDENCE
+      - OPENROUTER_API_KEY
       - MODELS_URL
       - SEARCH_CONCURRENCY
       - SEPARATE_VOCALS

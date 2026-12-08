@@ -12,8 +12,8 @@ BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
 WORKER_SETTINGS = frozenset('''
     BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR MODELS_URL ASR_URL
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY GPU_JOBS CPU_JOBS
-    LYRICS_LANGUAGES ASR_MODEL SEPARATE_VOCALS
-    LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY
+    LYRICS_LANGUAGES ASR_PROVIDER ASR_MODEL SEPARATE_VOCALS
+    LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD MIN_ALIGNMENT_SCORE
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
     YOUTUBE_COOKIES YOUTUBE_PROXY YOUTUBE_POT_PROVIDER_URL YOUTUBE_PAUSE_SECONDS
@@ -33,7 +33,12 @@ def load_env_file(path: Path = BACKEND_ENV) -> None:
         if name in WORKER_SETTINGS and value:
             os.environ.setdefault(name, value)
 
-DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-flash'}
+DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-flash',
+                      'openrouter': 'google/gemini-3.8-flash'}
+# local: the OpenAI-compatible server at ASR_URL (vLLM, or the model server on a Mac).
+# openrouter: a model OpenRouter serves; MAI-Transcribe 2.5 hears the whole mix better than Qwen3-ASR
+# hears the separated vocals (22% of words wrong against 66%, 15 songs, December 2026).
+DEFAULT_ASR_MODELS = {'local': 'Qwen/Qwen3-ASR-1.7B', 'openrouter': 'microsoft/mai-transcribe-2.5'}
 LANGUAGE_NAMES = {'ro': 'Romanian', 'en': 'English'}
 
 
@@ -70,7 +75,8 @@ class Settings:
     # the model server on a Mac): docker-compose.yaml's nvidia services by default.
     models_url: str = 'http://models:8790'
     asr_url: str = 'http://asr:8000/v1'
-    asr_model: str = 'Qwen/Qwen3-ASR-1.7B'
+    asr_provider: str = 'local'
+    asr_model: str = ''
     languages: tuple[str, ...] = ('ro',)
     separate_vocals: bool = True
     llm_provider: str = 'anthropic'
@@ -104,6 +110,10 @@ class Settings:
     def llm_model_name(self) -> str:
         return self.llm_model or DEFAULT_LLM_MODELS[self.llm_provider]
 
+    @property
+    def asr_model_name(self) -> str:
+        return self.asr_model or DEFAULT_ASR_MODELS[self.asr_provider]
+
     @classmethod
     def from_env(cls, need_backend: bool = True) -> 'Settings':
         backend_url = os.environ.get('BACKEND_URL', '').rstrip('/')
@@ -116,7 +126,12 @@ class Settings:
             raise ValueError(f'LYRICS_LANGUAGES: use {", ".join(LANGUAGE_NAMES)} (got {unknown or "none"})')
         provider = os.environ.get('LLM_PROVIDER', 'anthropic').strip().lower()
         if provider not in DEFAULT_LLM_MODELS:
-            raise ValueError('LLM_PROVIDER must be anthropic or gemini')
+            raise ValueError(f'LLM_PROVIDER must be one of {", ".join(DEFAULT_LLM_MODELS)}')
+        asr_provider = os.environ.get('ASR_PROVIDER', 'local').strip().lower()
+        if asr_provider not in DEFAULT_ASR_MODELS:
+            raise ValueError(f'ASR_PROVIDER must be one of {", ".join(DEFAULT_ASR_MODELS)}')
+        if 'openrouter' in (provider, asr_provider) and not os.environ.get('OPENROUTER_API_KEY'):
+            raise ValueError('OPENROUTER_API_KEY is required with LLM_PROVIDER or ASR_PROVIDER openrouter')
         return cls(
             backend_url=backend_url,
             worker_key=worker_key,
@@ -130,6 +145,7 @@ class Settings:
             idle_seconds=_float('IDLE_SECONDS', 60.0),
             models_url=os.environ.get('MODELS_URL') or cls.models_url,
             asr_url=os.environ.get('ASR_URL') or cls.asr_url,
+            asr_provider=asr_provider,
             asr_model=os.environ.get('ASR_MODEL') or cls.asr_model,
             languages=languages,
             separate_vocals=_bool('SEPARATE_VOCALS', True),

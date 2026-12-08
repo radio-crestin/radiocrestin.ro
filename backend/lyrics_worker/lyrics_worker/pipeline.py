@@ -152,7 +152,9 @@ class Pipeline:
         spoken = text.language_of('\n'.join(v.lyrics for v in versions)) or self.settings.languages[0]
         with self._stage('gpu', timings):
             wav = self.models.vocals(recording.audio, folder) if self.settings.separate_vocals else recording.audio
-            transcript = self.models.transcribe(wav, context, spoken)
+            # A transcription API hears the whole mix better than the separated vocals (models.OpenRouterSpeech).
+            heard = recording.audio if getattr(self.models, 'hears_the_mix', False) else wav
+            transcript = self.models.transcribe(heard, context, spoken)
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
         self._check(versions, sung)

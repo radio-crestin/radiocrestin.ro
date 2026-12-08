@@ -1,8 +1,9 @@
 """The small language model's questions: which YouTube upload is the song, the lyrics in a video's
 description, lyrics in the order a recording sings them, and lyrics from a transcript.
 
-Claude Haiku (LLM_PROVIDER=anthropic, ANTHROPIC_API_KEY) or Gemini Flash (LLM_PROVIDER=gemini,
-GEMINI_API_KEY); each answer is JSON constrained by a schema.
+Claude Haiku (LLM_PROVIDER=anthropic, ANTHROPIC_API_KEY), Gemini Flash (LLM_PROVIDER=gemini,
+GEMINI_API_KEY) or any model OpenRouter serves (LLM_PROVIDER=openrouter, OPENROUTER_API_KEY; Gemini
+Flash by default); LLM_MODEL names another. Each answer is JSON constrained by a schema.
 """
 import json
 from dataclasses import dataclass
@@ -72,8 +73,32 @@ class GeminiModel:
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW))
 
 
+class OpenRouterModel:
+    """Chat completions with a JSON schema, low reasoning effort (as the others)."""
+
+    def __init__(self, model: str):
+        self.model = model
+
+    def json(self, system: str, prompt: str, schema: dict) -> dict:
+        from . import openrouter
+        try:
+            answer = openrouter.post('/chat/completions', {
+                'model': self.model, 'max_tokens': MAX_TOKENS, 'reasoning': {'effort': 'low'},
+                'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}],
+                'response_format': {'type': 'json_schema',
+                                    'json_schema': {'name': 'answer', 'strict': True, 'schema': schema}},
+            }, timeout=120)
+        except openrouter.Unavailable as error:
+            raise LanguageModelError(str(error)) from None
+        choice = (answer.get('choices') or [{}])[0]
+        text = (choice.get('message') or {}).get('content') or ''
+        if choice.get('finish_reason') == 'length' or not text:
+            raise LanguageModelError(f'{self.model} gave no answer ({choice.get("finish_reason")})')
+        return json.loads(text)
+
+
 def language_model(provider: str, model: str) -> LanguageModel:
-    return {'anthropic': AnthropicModel, 'gemini': GeminiModel}[provider](model)
+    return {'anthropic': AnthropicModel, 'gemini': GeminiModel, 'openrouter': OpenRouterModel}[provider](model)
 
 
 def _schema(**properties) -> dict:

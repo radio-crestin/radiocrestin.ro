@@ -23,6 +23,16 @@ The backend shows the best lyrics of a song: typed in the admin, then ours, then
 (`services/song_lyrics_versions.py`). Ours are the last resort: on 15 songs with YouTube Music's lyrics, ours
 differed from them by a median 25% of words (the raw transcript by 66%).
 
+### Transcription
+
+Measured on 15 songs whose YouTube Music lyrics (written by people) are the reference, December 2026:
+
+| Transcription | Words wrong (WER, median) | Lyrics' words heard | Words not in the lyrics | Time a song | Price a song |
+|---|---|---|---|---|---|
+| Qwen3-ASR 1.7B on the separated vocals (`local`) | 66% | 73% | 43% | about 2 min of Mac GPU with the separation | our GPU |
+| The same, tidied into lyrics by Gemini (ours) | 25% | 89% | 16% | + 8 s | + $0.0016 |
+| MAI-Transcribe 2.5 on the whole mix (`openrouter`) | 22% | 95% | 9% | 1 to 3 s | about $0.006 ($0.10 an hour of audio) |
+
 What a song costs (measured on 79 songs, December 2026): about 2 minutes of GPU on a Mac (vocals,
 transcription, timing) and 3 to 4 questions to the small model. With Gemini 3.8 Flash at low thinking those cost
 $0.0019 a song, $1.87 per 1000 songs ($3.75 from January 2027, when its price doubles). Picking the upload is
@@ -110,13 +120,13 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 |---|---|---|
 | `BACKEND_URL`, `LYRICS_WORKER_API_KEY` | required | The backend and its key |
 | `MODELS_URL`, `ASR_URL` | http://models:8790, http://asr:8000/v1 | The model server, and the transcription API: `docker-compose.yaml`'s nvidia services. On a Mac, `http://host.docker.internal:8790` and the same with `/v1` |
-| `ASR_MODEL` | Qwen/Qwen3-ASR-1.7B | The transcription model the requests name (vLLM serves the one it was started with) |
+| `ASR_PROVIDER`, `ASR_MODEL` | local, Qwen/Qwen3-ASR-1.7B | `local`: the transcription server at `ASR_URL`, on the separated vocals (vLLM serves the model it was started with). `openrouter`: a model OpenRouter serves, microsoft/mai-transcribe-2.5 by default, on the whole mix ([Transcription](#transcription)); with `OPENROUTER_API_KEY` |
 | `WORKER_NAME` | host name | How the backend's admin names this worker |
 | `SONGS_IN_FLIGHT` | 6 | Songs in the works at once |
 | `SEARCH_CONCURRENCY`, `DOWNLOAD_CONCURRENCY`, `LLM_CONCURRENCY` | 4, 2, 4 | Songs in each network stage at once |
 | `GPU_JOBS`, `CPU_JOBS` | 1, 2 | Songs asking the models, and fingerprinting or LRCLIB's proof of work, at once. Each model serves one song at a time; with `GPU_JOBS=2` one song is separated while another is transcribed |
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
-| `LLM_PROVIDER`, `LLM_MODEL` | anthropic, claude-haiku-5-5 | Or `gemini`, gemini-3.8-flash (a fixed model: the SDK calls API v1, which serves no `-latest` alias); with `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` |
+| `LLM_PROVIDER`, `LLM_MODEL` | anthropic, claude-haiku-5-5 | Or `gemini`, gemini-3.8-flash (a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `openrouter`, google/gemini-3.8-flash (about 10% dearer than Google's own, one key with transcription); with `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
 | `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.15, 0.07 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed |
 | `MIN_ALIGNMENT_SCORE` | -4.0 | Line times aligned worse than this are not kept |

@@ -7,6 +7,7 @@
 The worker sends lossless audio: FLAC at 44.1 kHz stereo for the separation, WAV at 16 kHz mono for
 the speech models. Chromaprint fingerprints the recording here (fingerprint.py).
 """
+import base64
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,11 +45,36 @@ class Alignment:
     score: float
 
 
-class RemoteModels:
-    """What the pipeline asks of the models (pipeline.Pipeline's `models`)."""
+class OpenRouterSpeech:
+    """Transcription by a model OpenRouter serves (ASR_PROVIDER=openrouter): it hears the whole mix."""
 
-    def __init__(self, models_url: str, asr_url: str, asr_model: str):
+    def __init__(self, model: str):
+        self.model = model
+
+    def transcribe(self, source: Path, language: str) -> Transcript:
+        from . import openrouter
+        speech = audio.speech_mp3(source, source.with_name(f'{source.stem}-speech.mp3'))
+        try:
+            answer = openrouter.post('/audio/transcriptions', {
+                'model': self.model, 'language': language,
+                'input_audio': {'data': base64.b64encode(speech.read_bytes()).decode(), 'format': 'mp3'},
+            }, timeout=TIMEOUT_SECONDS)
+        except openrouter.Unavailable as error:
+            raise ModelsUnavailable(str(error)) from None
+        return Transcript((answer.get('text') or '').strip(), language)
+
+
+class RemoteModels:
+    """What the pipeline asks of the models (pipeline.Pipeline's `models`). With `speech`, the
+    transcription comes from OpenRouter, from the whole mix (`hears_the_mix`)."""
+
+    def __init__(self, models_url: str, asr_url: str, asr_model: str, speech: Optional[OpenRouterSpeech] = None):
         self.models_url, self.asr_url, self.asr_model = models_url.rstrip('/'), asr_url.rstrip('/'), asr_model
+        self.speech = speech
+
+    @property
+    def hears_the_mix(self) -> bool:
+        return self.speech is not None
 
     def vocals(self, source: Path, folder: Path) -> Path:
         mix = audio.convert(source, folder / 'mix.flac', rate=audio.MUSIC_RATE, channels=2)
@@ -57,6 +83,8 @@ class RemoteModels:
         return vocals
 
     def transcribe(self, wav: Path, context: str, language: str) -> Transcript:
+        if self.speech:
+            return self.speech.transcribe(wav, language)
         fields = {'model': self.asr_model, 'language': language, 'prompt': context, 'response_format': 'json',
                   'temperature': '0'}
         answer = self._post(f'{self.asr_url}/audio/transcriptions', self._speech(wav), fields).json()
@@ -95,10 +123,11 @@ class RemoteModels:
         return response
 
 
-def check(models_url: str, asr_url: str) -> list[str]:
-    """What each server says it holds; raises ModelsUnavailable when one does not answer."""
+def check(models_url: str, asr_url: Optional[str]) -> list[str]:
+    """What each server says it holds (no transcription server when OpenRouter transcribes: None);
+    raises ModelsUnavailable when one does not answer."""
     answers = []
-    for url in (f'{models_url.rstrip("/")}/health', f'{asr_url.rstrip("/")}/models'):
+    for url in [f'{models_url.rstrip("/")}/health'] + ([f'{asr_url.rstrip("/")}/models'] if asr_url else []):
         try:
             response = requests.get(url, timeout=10)
             response.raise_for_status()

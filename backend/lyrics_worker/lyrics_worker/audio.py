@@ -21,6 +21,12 @@ def convert(source: Path, target: Path, rate: int = SPEECH_RATE, channels: int =
     return target
 
 
+def speech_mp3(source: Path, target: Path) -> Path:
+    """`source` as a small mono MP3 (16 kHz, 48 kbit/s): what a transcription API is sent."""
+    _ffmpeg(['-y', '-i', str(source), '-vn', '-ac', '1', '-ar', str(SPEECH_RATE), '-b:a', '48k', str(target)])
+    return target
+
+
 def pcm16(source: Path, rate: int) -> bytes:
     """16-bit little-endian mono samples."""
     return _ffmpeg(['-i', str(source), '-ac', '1', '-ar', str(rate), '-f', 's16le', 'pipe:1'])
