@@ -126,6 +126,11 @@ start_helper playlist_rewriter python3 /app/scripts/playlist_rewriter.py
 start_helper log_monitor python3 /app/scripts/log_monitor.py
 start_helper stream_monitor python3 /app/scripts/stream_monitor.py
 start_helper segment_cleanup sh /app/scripts/cleanup.sh
+# Fingerprints of the published audio, which Django matches to song recordings
+# to time the apps' synced lyrics (~0.3% of a core). AUDIO_SIGNATURE=0: off.
+if [ "${AUDIO_SIGNATURE:-1}" != 0 ]; then
+    start_helper audio_signature python3 /app/scripts/audio_signature.py
+fi
 
 FFMPEG_LOOP_PID=""
 cleanup() {

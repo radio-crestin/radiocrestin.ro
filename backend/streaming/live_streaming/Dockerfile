@@ -1,6 +1,7 @@
 FROM mirror.gcr.io/library/alpine:3.21
 
-RUN apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext
+RUN apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext \
+    chromaprint-libs
 
 # Install ffmpeg with libfdk_aac for high-quality AAC-LC encoding.
 # AAC-LC (mp4a.40.2) is the only profile guaranteed across every iOS / Android

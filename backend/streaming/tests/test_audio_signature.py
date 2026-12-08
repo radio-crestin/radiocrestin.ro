@@ -1,0 +1,134 @@
+"""audio_signature.py: fingerprint items get the PDT their audio played at, and windows go to Django
+after each song change until it wants no more. A fake fingerprinter stands in for libchromaprint
+(measured in the pod image: chromaprint_stream gives the same items fed in pieces or at once)."""
+import base64
+import os
+import struct
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "live_streaming", "scripts"))
+
+import audio_signature as sig  # noqa: E402
+from chromaprint_stream import SAMPLE_RATE  # noqa: E402
+
+ITEM = 0.5
+DELAY = 1.0
+
+
+class FakeFingerprinter:
+    """One item per ITEM seconds of audio after DELAY; item i is i."""
+
+    item_seconds = ITEM
+    delay_seconds = DELAY
+
+    def __init__(self):
+        self.samples = 0
+        self.items_taken = 0
+
+    def feed(self, pcm):
+        self.samples += len(pcm) // 2
+        ready = max(0, int((self.samples / SAMPLE_RATE - DELAY) / ITEM) + 1)
+        new = list(range(self.items_taken, ready))
+        self.items_taken = ready
+        return new
+
+
+def seconds_of_audio(seconds):
+    return b"\0\0" * int(seconds * SAMPLE_RATE)
+
+
+class SignatureStreamTests(unittest.TestCase):
+    def test_items_are_dated_by_their_segment_even_after_lost_audio(self):
+        stream = sig.SignatureStream(FakeFingerprinter)
+        stream.add_segment(seconds_of_audio(6), 1000.0, run=1)
+        # 4 s of audio were lost: the next segment's PDT jumps.
+        stream.add_segment(seconds_of_audio(6), 1010.0, run=1)
+        dated = dict((item, pdt) for pdt, item in stream.items)
+        self.assertAlmostEqual(dated[0], 1001.0)        # DELAY into the first segment
+        self.assertAlmostEqual(dated[9], 1005.5)
+        self.assertAlmostEqual(dated[10], 1010.0)       # 6 s of stream: the second segment's start
+        self.assertAlmostEqual(dated[21], 1015.5)
+
+    def test_a_discontinuity_starts_a_new_fingerprint(self):
+        stream = sig.SignatureStream(FakeFingerprinter)
+        stream.add_segment(seconds_of_audio(6), 1000.0, run=1)
+        stream.add_segment(seconds_of_audio(6), 2000.0, run=2)
+        self.assertEqual([item for pdt, item in stream.items if pdt >= 2000], list(range(0, 10)))
+        self.assertAlmostEqual(min(pdt for pdt, _ in stream.items if pdt >= 2000), 2001.0)
+
+    def test_old_items_are_dropped(self):
+        stream = sig.SignatureStream(FakeFingerprinter)
+        for index in range(30):
+            stream.add_segment(seconds_of_audio(6), 1000.0 + 6 * index, run=1)
+        self.assertGreater(stream.items[0][0], 1000.0 + 6 * 29 - sig.KEEP_SECONDS - 1)
+
+
+class SongWindowsTests(unittest.TestCase):
+    def items(self, start, seconds):
+        return [(start + i * ITEM, i) for i in range(int(seconds / ITEM))]
+
+    def test_a_window_waits_for_twenty_seconds_of_the_song(self):
+        windows = sig.SongWindows()
+        windows.now_playing(("A - B", 100.0), 100.0)
+        self.assertIsNone(windows.due(self.items(90, 25), ITEM))
+        window = windows.due(self.items(90, 35), ITEM)
+        self.assertEqual(len(window), round(sig.WINDOW_SECONDS / ITEM))
+        self.assertGreater(window[0][0], 100.0)
+
+    def test_windows_continue_until_django_wants_no_more_then_restart_with_the_next_song(self):
+        windows = sig.SongWindows()
+        windows.now_playing(("A - B", 100.0), 100.0)
+        first = windows.due(self.items(100, 25), ITEM)
+        windows.answered(first, {"want": True})
+        self.assertIsNone(windows.due(self.items(100, 25), ITEM))
+        second = windows.due(self.items(100, 50), ITEM)
+        self.assertGreater(second[0][0], first[-1][0])
+        windows.answered(second, {"want": False})
+        self.assertIsNone(windows.due(self.items(100, 80), ITEM))
+        windows.now_playing(("C - D", 200.0), 200.0)
+        self.assertIsNotNone(windows.due(self.items(190, 40), ITEM))
+
+    def test_an_unanswered_window_counts_against_the_song(self):
+        windows = sig.SongWindows()
+        windows.now_playing(("A - B", 0.0), 0.0)
+        for _ in range(sig.MAX_WINDOWS_PER_SONG):
+            window = windows.due(self.items(0, 400), ITEM)
+            windows.answered(window, None)
+            windows.sent_until = 0.0
+        self.assertIsNone(windows.due(self.items(0, 400), ITEM))
+
+    def test_a_window_never_spans_lost_audio(self):
+        items = self.items(100, 15) + [(130 + i * ITEM, 100 + i) for i in range(int(22 / ITEM))]
+        window = sig.SongWindows()
+        window.now_playing(("A - B", 100.0), 100.0)
+        self.assertGreaterEqual(window.due(items, ITEM)[0][0], 130)
+
+
+class WindowBodyTests(unittest.TestCase):
+    def test_items_are_little_endian_and_start_is_the_first_items_time(self):
+        body = sig.window_body([(1_800_000_000.25, 1), (1_800_000_000.75, 0xFFFFFFFF)], ITEM)
+        self.assertEqual(struct.unpack("<2I", base64.b64decode(body["items"])), (1, 0xFFFFFFFF))
+        self.assertEqual(body["start"], "2027-01-15T08:00:00.250+00:00")
+        self.assertEqual(body["item_seconds"], ITEM)
+
+
+class PublishedAfterTests(unittest.TestCase):
+    HISTORY = {"entries": [
+        {"name": "a.ts", "pub_seq": 1, "published": True, "wall": 1.0},
+        {"name": "b.ts", "pub_seq": 2, "published": True, "wall": 7.0},
+        {"name": "c.ts", "published": False, "wall": 13.0},
+        {"name": "d.ts", "pub_seq": 3, "published": True, "wall": 19.0},
+    ]}
+
+    def test_a_fresh_start_takes_only_the_newest_segment(self):
+        self.assertEqual([e["name"] for e in sig.published_after(self.HISTORY, None)], ["d.ts"])
+
+    def test_then_every_newly_published_one(self):
+        self.assertEqual([e["name"] for e in sig.published_after(self.HISTORY, 1)], ["b.ts", "d.ts"])
+        self.assertEqual(sig.published_after(None, 1), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
