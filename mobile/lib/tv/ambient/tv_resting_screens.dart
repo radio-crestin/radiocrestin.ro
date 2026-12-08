@@ -705,22 +705,26 @@ class _SongAndStation extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
+        // Too long, a line ends in "…" and now and then slides to its end;
+        // the artist's later, so the two don't move together.
         TvMarqueeText(title,
+            truncatesAtRest: true,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 22,
               fontWeight: FontWeight.w800,
               shadows: _textShadow,
             )),
-        if (artist.isNotEmpty)
-          Text(artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xD9FFFFFF),
-                fontSize: 14,
-                shadows: _textShadow,
-              )),
+        // Laid out even without an artist (blank), so the block keeps its
+        // height and the lines above it their place.
+        TvMarqueeText(artist.isEmpty ? ' ' : artist,
+            truncatesAtRest: true,
+            startDelay: const Duration(seconds: 6),
+            style: const TextStyle(
+              color: Color(0xD9FFFFFF),
+              fontSize: 14,
+              shadows: _textShadow,
+            )),
       ],
     );
   }
