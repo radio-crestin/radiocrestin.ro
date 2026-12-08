@@ -26,6 +26,9 @@ struct NowPlayingView: View {
 
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
+    /// The station the channel key's next tunes in, for the YouTube page's
+    /// "Postul următor".
+    var nextStation: Station? = nil
     let onPrev: () -> Void
     let onNext: () -> Void
 
@@ -241,7 +244,7 @@ struct NowPlayingView: View {
 
     /// Why nothing plays, beside a code that opens the station on the
     /// phone (`phoneURL`), where YouTube plays. The first clip holds the
-    /// focus. No station buttons: Back returns to the list, on the card
+    /// focus, under "Postul următor". Back returns to the list, on the card
     /// this page was opened from, and the remote's channel keys move to
     /// the station before or after.
     private func unavailableLayout(
@@ -306,6 +309,11 @@ struct NowPlayingView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(8)
                 .fixedSize(horizontal: false, vertical: true)
+            if let nextStation {
+                // Above the clips (the user: "add also a button above the
+                // playlist to continue to the next station").
+                NextStationButton(station: nextStation, action: onNext)
+            }
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
                     heading: "Clipuri",
@@ -1817,6 +1825,43 @@ private struct PlayerMenu: View {
                 systemImage: isFavorite ? "heart.slash" : "heart"
             )
         }
+    }
+}
+
+/// The station after this one, named with its logo: a press tunes it in
+/// as the channel key does, on its own page.
+private struct NextStationButton: View {
+    let station: Station
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                StationArtwork(
+                    station: station,
+                    cornerRadius: 8,
+                    targetSize: CGSize(width: 44, height: 44)
+                )
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Postul următor")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text(station.title)
+                        .font(.system(size: 24, weight: .semibold))
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 22, weight: .bold))
+                    .padding(.leading, 4)
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+        }
+        .circleButtonStyle()
+        .buttonBorderShape(.capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Postul următor: \(station.title)")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
