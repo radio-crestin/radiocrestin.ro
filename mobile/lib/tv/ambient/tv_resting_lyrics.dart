@@ -311,7 +311,7 @@ class _TvRestingLyricsState extends State<TvRestingLyrics> {
       _settings.showsRestingLyrics &&
       TvRestingLyrics.songHasLyrics(widget.playing);
 
-  /// Fetches the song's lyrics once; the lyrics button may have already.
+  /// Fetches the song's lyrics once; the station page may have already.
   void _load() {
     if (_isShown) unawaited(_store.load(widget.playing.station.songId));
   }

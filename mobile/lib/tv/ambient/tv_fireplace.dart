@@ -39,10 +39,10 @@ enum TvFireplaceSoundLevel {
 }
 
 /// The fireplace's settings, kept across launches, as Apple TV's
-/// `FireplaceSettings`: a two-state button in the top right corners lights
-/// the fire or puts it out, shown from the first launch with the fire out
-/// until it is pressed; Settings' "Buton șemineu" hides it, and the fire
-/// with it.
+/// `FireplaceSettings`: a row of the menu under Settings, in the top right
+/// corners, lights the fire or puts it out ("Pornește șemineul", "Oprește
+/// șemineul"), shown from the first launch with the fire out until it is
+/// pressed; Settings' "Șemineu în meniu" hides it, and the fire with it.
 class TvFireplaceSettings extends ChangeNotifier {
   TvFireplaceSettings._() {
     _load();
@@ -55,10 +55,10 @@ class TvFireplaceSettings extends ChangeNotifier {
   static const soundKey = 'tv.fireplaceSound';
   static const keys = [availableKey, onKey, soundKey];
 
-  /// Settings' "Buton șemineu": the corner button shows. On by default.
+  /// Settings' "Șemineu în meniu": the menu's row shows. On by default.
   late bool isAvailable;
 
-  /// The corner button: the fire burns. Out until it is pressed.
+  /// The menu's row: the fire burns. Out until it is pressed.
   late bool isOn;
 
   /// Settings' "Sunet șemineu".
@@ -76,15 +76,15 @@ class TvFireplaceSettings extends ChangeNotifier {
     );
   }
 
-  /// Settings' "Buton șemineu": shown or hidden. The fire stays as the
-  /// button left it.
+  /// Settings' "Șemineu în meniu": shown or hidden. The fire stays as the
+  /// row left it.
   void setAvailable(bool available) {
     isAvailable = available;
     unawaited(_prefs.setBool(availableKey, available));
     notifyListeners();
   }
 
-  /// The corner button.
+  /// The menu's row.
   void toggle() {
     isOn = !isOn;
     unawaited(_prefs.setBool(onKey, isOn));
@@ -225,7 +225,7 @@ enum TvFireplaceFiles {
   ready,
 
   /// The last download failed and no copy is here: the fire stays out
-  /// until a later try or a press of its button brings them.
+  /// until a later try or a press of its row brings them.
   failed,
 }
 
@@ -278,7 +278,7 @@ class TvFireplace extends ChangeNotifier {
   /// the list offers downloads.
   TvBackgroundVideo? shown;
 
-  /// Where the fire's files are, for the corner button and Settings.
+  /// Where the fire's files are, for the menu's row and Settings.
   TvFireplaceFiles files = TvFireplaceFiles.idle;
 
   /// How far the download is, 0 to 1, while [files] is downloading.
@@ -307,8 +307,9 @@ class TvFireplace extends ChangeNotifier {
 
   bool get _fireBurns => settings.burns && !_radioIsVideo;
 
-  /// Its button stands in the corners: shown in Settings, and the station
-  /// not a video, which keeps its own picture (the fire could not show).
+  /// Its row stands in the corners' menus: shown in Settings, and the
+  /// station not a video, which keeps its own picture (the fire could not
+  /// show).
   bool get showsButton => settings.isAvailable && !_radioIsVideo;
 
   /// The crackle plays now (for the e2e tests).
@@ -347,6 +348,12 @@ class TvFireplace extends ChangeNotifier {
   /// lit it: nobody else downloads them. A new fireplace downloads while
   /// the old one plays; with the fire out, the old files go.
   Future<void> refresh() async {
+    await _fetchList();
+    if (settings.burns) await _prepare();
+  }
+
+  /// The list of videos, kept for the next launch.
+  Future<void> _fetchList() async {
     final hour = DateTime.now().millisecondsSinceEpoch ~/ 1000 ~/ 3600 * 3600;
     try {
       final response = await http
@@ -364,10 +371,9 @@ class TvFireplace extends ChangeNotifier {
     } catch (e) {
       debugPrint('TvFireplace: refresh failed: $e');
     }
-    if (settings.burns) await _prepare();
   }
 
-  /// A download that failed, tried again at once (the corner button).
+  /// A download that failed, tried again at once (the menu's row).
   void retryNow() => unawaited(_prepare());
 
   static TvBackgroundVideo? _firstFireplace(String body) {
@@ -439,9 +445,16 @@ class TvFireplace extends ChangeNotifier {
   }
 
   Future<void> _bringFiles() async {
+    // Lit without a fireplace in the list: the list asked for again (an
+    // empty one may have been a moment's, as between a deploy's migration
+    // and its seed); still none, a failed download, tried again later,
+    // never a fire said to burn that does not show (Apple TV's
+    // `bringFiles`).
+    if (video == null) await _fetchList();
     final fire = video;
     if (fire == null) {
-      _setFiles(TvFireplaceFiles.idle);
+      if (videoController == null) _setFiles(TvFireplaceFiles.failed);
+      _scheduleRetry();
       return;
     }
     final cache = await _fileCache();
@@ -484,7 +497,7 @@ class TvFireplace extends ChangeNotifier {
     });
   }
 
-  /// The fire put out (or its button hidden): no more tries. The files
+  /// The fire put out (or its row hidden): no more tries. The files
   /// and the paused players stay for the next time it is lit.
   void _release() {
     _retry?.cancel();

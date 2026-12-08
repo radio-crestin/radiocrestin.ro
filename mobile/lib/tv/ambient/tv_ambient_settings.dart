@@ -39,6 +39,7 @@ SharedPreferences get _prefs => GetIt.instance<SharedPreferences>();
 /// (`apple_tv/.../State/AmbientSettings.swift`): keep the two in step.
 class TvAmbientSettings extends ChangeNotifier {
   TvAmbientSettings._() {
+    _turnLyricsOnOnce();
     _load();
   }
 
@@ -53,6 +54,7 @@ class TvAmbientSettings extends ChangeNotifier {
   static const _verseDelayKey = 'tv.verseDelay';
   static const _verseBackgroundKey = 'tv.verseBackground';
   static const _restingLyricsKey = 'tv.restingLyrics';
+  static const _restingLyricsInMenuKey = 'tv.restingLyrics.inMenu';
 
   /// After how long without a press the screen rests ("Pornește după"),
   /// on every screen: into the picture, or a video into itself alone.
@@ -68,6 +70,17 @@ class TvAmbientSettings extends ChangeNotifier {
   /// "Versuri pe ecranul de redare": the resting screen shows the heard
   /// song's lyrics as it is sung; off, only a notice that it has some.
   late bool showsRestingLyrics;
+
+  /// The words on the playing screen, on once for every TV as their
+  /// switch moved into the menu under Settings (the user: "move verse
+  /// display in the settings menu, and by default it should be enabled"),
+  /// whatever the button it was before had left; then the listener's
+  /// choice again. Apple TV's `restingLyricsInMenu`.
+  static void _turnLyricsOnOnce() {
+    if (_prefs.getBool(_restingLyricsInMenuKey) ?? false) return;
+    unawaited(_prefs.setBool(_restingLyricsInMenuKey, true));
+    unawaited(_prefs.remove(_restingLyricsKey));
+  }
 
   void _load() {
     Duration secs(String key, int fallback) =>

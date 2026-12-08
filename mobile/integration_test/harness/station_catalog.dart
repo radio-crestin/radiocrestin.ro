@@ -153,7 +153,7 @@ abstract final class Stations {
 
   /// A radio that names no song, as a station without metadata.
   static const noSong = FakeStation(
-      id: 9018, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
+      id: 9019, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
 
   /// Two TV channels one after the other, after the last filler: the
   /// channel keys go from one video to the next, and back to a radio.
@@ -222,6 +222,20 @@ class StationCatalog {
 
   /// Back to the playlists every station starts with.
   void resetPlaylists() => _addedItems.clear();
+
+  /// The songs' version: another one has every station play another song
+  /// (the next id), its picture at a new address (`?v=2`), not downloaded
+  /// yet. The app takes a song's picture with the song.
+  int songVersion = 1;
+
+  /// The id of the song [station] plays now.
+  int songIdNow(FakeStation station) => station.songId + songVersion - 1;
+
+  /// [station]'s song's picture now.
+  String coverUrl(FakeStation station) {
+    final url = imageUrl('cover-${station.slug}');
+    return songVersion == 1 ? url : '$url?v=$songVersion';
+  }
 
   /// The stations whose song the API leaves out, by slug.
   final Set<String> _songless = {};
@@ -652,9 +666,9 @@ $_bipbop/v2/prog_index.m3u8
           ? null
           : {
               ...type('SongType'),
-              'id': station.songId,
+              'id': songIdNow(station),
               'name': station.songTitle,
-              'thumbnail_url': imageUrl('cover-${station.slug}'),
+              'thumbnail_url': coverUrl(station),
               'has_lyrics': station.songHasLyrics,
               'artist': {
                 ...type('ArtistType'),

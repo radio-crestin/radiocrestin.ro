@@ -74,10 +74,15 @@ class TvIdleLayer extends StatefulWidget {
   });
 
   /// After a tune-in, or with the focus on the station page's buttons, a
-  /// station rests after a minute, not sooner (the user: "display the
-  /// screensaver in 60s and not that fast"); after "Pornește după" when
-  /// that is shorter.
-  static const onPlayerDelay = Duration(seconds: 60);
+  /// station rests after 5 s, as Apple TV's `RestDelay.onPlayer` (the
+  /// user: "by default after 5s display it if the user is not moving the
+  /// cursor and not interacting"); after "Pornește după" when that is
+  /// shorter. The corner, its menu and the list keep "Pornește după".
+  static const onPlayerRest = Duration(seconds: 5);
+
+  /// [onPlayerRest]; the e2e harness lengthens it, so a test can wait on
+  /// the page, and the tests of the rest put it back.
+  static Duration onPlayerDelay = onPlayerRest;
 
   /// A video's page rests into the video alone after 3 s, after a
   /// tune-in or a press on its buttons (the user: "for videos, decrease the
