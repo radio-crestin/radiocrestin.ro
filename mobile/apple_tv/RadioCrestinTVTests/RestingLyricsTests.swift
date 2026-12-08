@@ -45,6 +45,34 @@ final class RestingLyricsTests: XCTestCase {
         XCTAssertTrue(AmbientSettings(defaults: defaults).showsRestingLyrics)
     }
 
+    // MARK: - The lyrics button
+
+    /// The station page's lyrics button turns the words on the playing
+    /// screen off and on (the user: "the verses button should have two
+    /// states"): the same value as Settings' row, kept after a relaunch.
+    func test_the_lyrics_button_turns_the_words_off_and_on_as_settings_row() {
+        let defaults = freshDefaults()
+        let settings = AmbientSettings(defaults: defaults)
+
+        LyricsButton.press(settings)
+        XCTAssertFalse(settings.showsRestingLyrics)
+        XCTAssertFalse(AmbientSettings(defaults: defaults).showsRestingLyrics, "Settings' row")
+
+        LyricsButton.press(settings)
+        XCTAssertTrue(settings.showsRestingLyrics)
+        XCTAssertTrue(AmbientSettings(defaults: defaults).showsRestingLyrics)
+    }
+
+    func test_the_lyrics_button_is_named_for_what_a_press_does() {
+        XCTAssertEqual(LyricsButton.name(isOn: true), "Ascunde versurile")
+        XCTAssertEqual(LyricsButton.name(isOn: false), "Arată versurile")
+    }
+
+    func test_the_lyrics_button_is_filled_while_the_words_show() {
+        XCTAssertEqual(LyricsButton.icon(isOn: true), "quote.bubble.fill")
+        XCTAssertEqual(LyricsButton.icon(isOn: false), "quote.bubble")
+    }
+
     // MARK: - The sung line and the next one
 
     func test_the_introduction_shows_the_first_line_waiting() {

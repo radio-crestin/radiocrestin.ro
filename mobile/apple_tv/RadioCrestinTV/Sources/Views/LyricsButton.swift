@@ -1,33 +1,36 @@
 import SwiftUI
 
-/// The player's lyrics button: a round button that opens the heard song's
-/// lyrics full screen (`LyricsView`).
+/// The player's lyrics button: a toggle for the heard song's words on the
+/// playing screen, the same value as Settings' "Versuri pe ecranul de
+/// redare" (`AmbientSettings.showsRestingLyrics`); the user: "the verses
+/// button should have two states, so that it can be enabled or disabled".
+/// On, its bubble is filled pink and its name says it hides them; off, an
+/// outline that shows them.
 ///
 /// It keeps its place when the song has none, empty and out of the focus's
-/// reach, so nothing beside it moves from song to song. It follows the song
-/// shown, which on the audio's clock is the one heard, and fetches its
-/// lyrics as soon as it shows, so they open at once.
+/// reach, so nothing beside it moves from song to song. It fetches the
+/// song's lyrics as soon as it shows, so the playing screen has them at
+/// once.
 struct LyricsButton: View {
     let station: Station
-    /// Where the listener is on the station's timeline (`AppState.heardClock`).
-    let heardClock: HeardClock
-    /// Whether the lyrics show; the player keeps its idle screen away
-    /// meanwhile.
-    @Binding var isPresented: Bool
+    @ObservedObject var settings: AmbientSettings
     var size: CGFloat = CircleControl.side
     var onFocusChange: ((String, Bool) -> Void)? = nil
 
     @ObservedObject private var store = SongLyricsStore.shared
 
     var body: some View {
+        let isOn = settings.showsRestingLyrics
         CircleControl(
-            icon: "quote.bubble",
-            label: "Versuri",
+            icon: Self.icon(isOn: isOn),
+            tint: isOn ? Theme.primary : Theme.textPrimary,
+            isSelected: isOn,
+            label: Self.name(isOn: isOn),
             isFocusable: hasLyrics,
             size: size,
             onFocusChange: onFocusChange
         ) {
-            isPresented = true
+            Self.press(settings)
         }
         .opacity(hasLyrics ? 1 : 0)
         .animation(.easeInOut(duration: 0.25), value: hasLyrics)
@@ -36,21 +39,22 @@ struct LyricsButton: View {
             guard hasLyrics else { return }
             await store.load(songId: station.songId)
         }
-        // The remote's presses over the lyrics happen in their own window,
-        // out of the idle timer's sight: closing them counts as using the
-        // remote, or the player's idle screen would show at once.
-        .fullScreenCover(
-            isPresented: $isPresented,
-            onDismiss: { ActivityMonitor.shared.noteActivity() }
-        ) {
-            LyricsView(station: station, heardClock: heardClock, entry: entry,
-                       onClose: { isPresented = false })
-                .onExitCommand { isPresented = false }
-                // Tried again here when the fetch failed before.
-                .task(id: station.songId) { await store.load(songId: station.songId) }
-        }
-        // Another station has another song: its lyrics are not these.
-        .onChange(of: station.id) { _, _ in isPresented = false }
+    }
+
+    /// A press: the words on the playing screen, on or off, as Settings'
+    /// row (the same value).
+    static func press(_ settings: AmbientSettings) {
+        settings.showsRestingLyrics.toggle()
+    }
+
+    /// The name under it in focus: what a press does.
+    static func name(isOn: Bool) -> String {
+        isOn ? "Ascunde versurile" : "Arată versurile"
+    }
+
+    /// A filled bubble while the words show, an outline while they don't.
+    static func icon(isOn: Bool) -> String {
+        isOn ? "quote.bubble.fill" : "quote.bubble"
     }
 
     /// Whether the button shows: the heard song has lyrics. The player's
@@ -63,11 +67,4 @@ struct LyricsButton: View {
     }
 
     private var hasLyrics: Bool { Self.shows(for: station) }
-
-    /// What the lyrics screen shows: nil when the song has none, loading
-    /// until the fetch answers.
-    private var entry: SongLyricsStore.Entry? {
-        guard hasLyrics else { return nil }
-        return store.entries[station.songId] ?? .loading
-    }
 }

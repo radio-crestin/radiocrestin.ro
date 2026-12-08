@@ -22,7 +22,6 @@ import '../ambient/tv_fireplace.dart';
 import '../ambient/tv_fireplace_views.dart';
 import '../ambient/tv_idle_layer.dart';
 import '../ambient/tv_resting_screens.dart';
-import '../player/tv_lyrics_page.dart';
 import '../player/tv_next_station_button.dart';
 import '../player/tv_player_list_sheet.dart';
 import '../player/tv_player_model.dart';
@@ -1127,7 +1126,6 @@ class TvMainScreenState extends State<TvMainScreen>
             actions: TvPlayerActions(
               onArrow: _playerArrow,
               onList: () => showTvPlayerList(context, _player),
-              onLyrics: () => showTvLyrics(context, _player),
               onSubtitles: _openSubtitlesMenu,
               onShare: () {
                 final station = _player.station;

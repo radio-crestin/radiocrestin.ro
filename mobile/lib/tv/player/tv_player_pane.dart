@@ -2,6 +2,7 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
+import '../ambient/tv_ambient_settings.dart';
 import '../ambient/tv_fireplace.dart';
 import '../ambient/tv_fireplace_views.dart';
 import '../home/tv_home_text.dart';
@@ -84,7 +85,6 @@ class TvPlayerActions {
   const TvPlayerActions({
     required this.onArrow,
     required this.onList,
-    required this.onLyrics,
     required this.onSubtitles,
     required this.onShare,
     required this.onRestNow,
@@ -96,7 +96,6 @@ class TvPlayerActions {
   final KeyEventResult Function(TvSpot spot, int index, TraversalDirection to)
       onArrow;
   final VoidCallback onList;
-  final VoidCallback onLyrics;
 
   /// The video's subtitles, to choose.
   final VoidCallback onSubtitles;
@@ -785,7 +784,6 @@ class _Buttons extends StatelessWidget {
               shows: model.hasLyrics,
               focusNode: focus.controls[TvPlayerFocus.lyrics],
               onArrow: from(TvPlayerFocus.lyrics),
-              onPressed: actions.onLyrics,
             ),
           ],
           // A video with subtitles: their choice, pink while they show.
@@ -809,24 +807,30 @@ class _Buttons extends StatelessWidget {
   }
 }
 
-/// Opens the heard song's lyrics, as Apple TV's `LyricsButton`. It keeps
-/// its place when the song has none, empty and out of the focus's reach,
-/// so nothing beside it moves from song to song.
+/// Turns the heard song's words on the playing screen on and off, as
+/// Apple TV's `LyricsButton`: the same value as Settings' "Versuri pe
+/// ecranul de redare" ([TvAmbientSettings.showsRestingLyrics]). On, its
+/// icon is filled pink and its name says it hides them; off, an outline
+/// that shows them. It keeps its place when the song has none, empty and
+/// out of the focus's reach, so nothing beside it moves from song to song.
 class _LyricsButton extends StatelessWidget {
   const _LyricsButton({
     required this.shows,
     required this.focusNode,
     required this.onArrow,
-    required this.onPressed,
   });
 
   final bool shows;
   final FocusNode focusNode;
   final KeyEventResult Function(TraversalDirection) onArrow;
-  final VoidCallback onPressed;
+
+  /// The name under it in focus: what a press does.
+  static String name({required bool isOn}) =>
+      isOn ? 'Ascunde versurile' : 'Arată versurile';
 
   @override
   Widget build(BuildContext context) {
+    final settings = TvAmbientSettings.instance;
     return ExcludeFocus(
       excluding: !shows,
       child: ExcludeSemantics(
@@ -835,14 +839,21 @@ class _LyricsButton extends StatelessWidget {
           opacity: shows ? 1 : 0,
           duration: TvLook.contentChange,
           curve: Curves.easeInOut,
-          child: _Named(TvCircleButton(
-            icon: Icons.lyrics_outlined,
-            label: 'Versuri',
-            size: TvLook.pageSmallSide,
-            focusNode: focusNode,
-            onArrow: onArrow,
-            onPressed: onPressed,
-          )),
+          child: ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) {
+              final isOn = settings.showsRestingLyrics;
+              return _Named(TvCircleButton(
+                icon: isOn ? Icons.lyrics_rounded : Icons.lyrics_outlined,
+                label: name(isOn: isOn),
+                size: TvLook.pageSmallSide,
+                tint: isOn ? TvColors.primary : null,
+                focusNode: focusNode,
+                onArrow: onArrow,
+                onPressed: () => settings.setShowsRestingLyrics(!isOn),
+              ));
+            },
+          ),
         ),
       ),
     );

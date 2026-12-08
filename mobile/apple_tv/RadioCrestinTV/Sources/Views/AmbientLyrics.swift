@@ -24,7 +24,7 @@ extension AmbientView {
     }
 
     /// "Melodia are versuri" beside the song, when it has lyrics and the
-    /// words don't show: they open from the station's page.
+    /// words don't show: the lyrics button on the station's page shows them.
     var showsLyricsNotice: Bool {
         lyrics?.showsWords == false && songHasLyrics
     }
@@ -269,8 +269,8 @@ private struct LyricsShade: View {
 }
 
 /// "Melodia are versuri", beside the song on the resting screen while
-/// "Versuri pe ecranul de redare" is off: the lyrics open from the
-/// station's page.
+/// "Versuri pe ecranul de redare" is off: the lyrics button on the
+/// station's page, or Settings, shows the words.
 struct AmbientLyricsNotice: View {
     var body: some View {
         HStack(spacing: 10) {
