@@ -123,6 +123,8 @@ final class NowPlayingCenter {
     private weak var player: AudioPlayer?
     private var subscription: AnyCancellable?
     private var positionWatch: AnyCancellable?
+    /// The video's subtitles, offered beside it (`subtitlesChanged`).
+    private var subtitlesWatch: AnyCancellable?
     /// The likes and dislikes, for the system's feedback commands.
     private var songRatings: SongRatings?
 
@@ -189,6 +191,11 @@ final class NowPlayingCenter {
         // from where the system counts it: it is told again.
         positionWatch = player.$vodPosition
             .sink { [weak self] position in self?.positionMoved(to: position) }
+        // Published before they change: read once they have.
+        subtitlesWatch = player.subtitles.$options.map { _ in () }
+            .merge(with: player.subtitles.$selected.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.subtitlesChanged() }
     }
 
     /// The like and dislike marks follow the song's rating.
@@ -235,6 +242,11 @@ final class NowPlayingCenter {
         if let artwork {
             info[MPMediaItemPropertyArtwork] = artwork
         }
+        if snapshot.isVideo, let subtitles = player?.subtitles,
+           let group = subtitles.nowPlayingGroup {
+            info[MPNowPlayingInfoPropertyAvailableLanguageOptions] = [group]
+            info[MPNowPlayingInfoPropertyCurrentLanguageOptions] = subtitles.nowPlayingSelection
+        }
         if snapshot.isOnDemand, let player {
             let position = player.vodPosition
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
@@ -246,6 +258,17 @@ final class NowPlayingCenter {
             publishedPosition = nil
         }
         return info
+    }
+
+    /// The video's subtitles came or changed: the system offers them (the
+    /// iPhone's remote shows its subtitles button), and the one shown.
+    private func subtitlesChanged() {
+        let hasSubtitles = player?.subtitles.nowPlayingGroup != nil
+        let center = MPRemoteCommandCenter.shared()
+        center.enableLanguageOptionCommand.isEnabled = hasSubtitles
+        center.disableLanguageOptionCommand.isEnabled = hasSubtitles
+        guard let shown else { return }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info(for: shown)
     }
 
     /// Tells the system the position again when it is more than 1.5 s
@@ -337,6 +360,23 @@ final class NowPlayingCenter {
             }
         }
         center.changePlaybackPositionCommand.isEnabled = false
+        // The subtitles, from the iPhone's remote: on in a language, or off.
+        for (command, enabled) in [
+            (center.enableLanguageOptionCommand, true),
+            (center.disableLanguageOptionCommand, false),
+        ] {
+            command.addTarget { [weak self] event in
+                guard let event = event as? MPChangeLanguageOptionCommandEvent
+                else { return .commandFailed }
+                let option = event.languageOption
+                return MainActor.assumeIsolated {
+                    guard let subtitles = self?.player?.subtitles
+                    else { return .noActionableNowPlayingItem }
+                    return subtitles.apply(option, enabled: enabled) ? .success : .commandFailed
+                }
+            }
+            command.isEnabled = false
+        }
         let unsupported: [MPRemoteCommand] = [
             center.seekForwardCommand,
             center.seekBackwardCommand,

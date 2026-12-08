@@ -160,7 +160,8 @@ struct HomeChrome: View {
             hasButtons: station != nil,
             hasScrubber: station.map(hasScrubber) ?? false,
             hasPlaylist: station?.kind == .playlist,
-            hasLyrics: station.map(LyricsButton.shows(for:)) ?? false
+            hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
+            hasSubtitles: !player.subtitles.options.isEmpty
         )
     }
 
@@ -327,6 +328,17 @@ struct HomeChrome: View {
             .disabled(!takesFocus)
             .focused($focused, equals: .lyrics)
             .focusedName("Versuri", isFocused: focused == .lyrics, side: HomeLayout.heroSmallSide)
+            // A video's subtitles, when its stream has some (the user: "the
+            // subtitles doesn't work"): the station page had lost the
+            // button the full-screen player has.
+            SubtitlesButton(
+                subtitles: player.subtitles,
+                size: HomeLayout.heroSmallSide,
+                isFocusable: takesFocus
+            )
+            .focused($focused, equals: .subtitles)
+            .focusedName("Subtitrări", isFocused: focused == .subtitles,
+                         side: HomeLayout.heroSmallSide)
             // Right of the last button: a swipe or a click there goes up
             // to the corner (`focusMoved`).
             Color.clear
@@ -446,7 +458,7 @@ struct HomeChrome: View {
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
     case back, favorite, share, rest, sleep, settings
-    case previous, play, next, like, dislike, lyrics, list
+    case previous, play, next, like, dislike, lyrics, subtitles, list
     /// A playlist item's progress, over the buttons.
     case scrubber
     /// A playlist's line under the title: its items.
@@ -468,7 +480,8 @@ enum HomeControl: Hashable {
         hasButtons: Bool,
         hasScrubber: Bool,
         hasPlaylist: Bool = false,
-        hasLyrics: Bool
+        hasLyrics: Bool,
+        hasSubtitles: Bool = false
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
@@ -476,6 +489,7 @@ enum HomeControl: Hashable {
         case .scrubber? where !hasScrubber: return .play
         case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
+        case .subtitles? where !hasSubtitles: return .play
         case let last?: return last
         }
     }
