@@ -12,6 +12,7 @@ import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
 import 'package:radio_crestin/app_launch_options.dart';
+import 'package:radio_crestin/components/FullAudioPlayer.dart';
 import 'package:radio_crestin/components/MiniAudioPlayer.dart';
 import 'package:radio_crestin/main.dart';
 import 'package:radio_crestin/pages/HomePage.dart';
@@ -22,11 +23,13 @@ import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/services/station_filter.dart';
+import 'package:radio_crestin/services/video_playback_service.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
+import 'package:radio_crestin/widgets/video_overlay_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_cast_service.dart';
@@ -34,6 +37,7 @@ import 'fake_radio_server.dart';
 import 'network_conditions.dart';
 import 'start_timing.dart';
 import 'station_catalog.dart';
+import 'ui_stalls.dart';
 
 /// The app under test, launched once per run against [server] and driven
 /// like a listener would, through its screens.
@@ -699,10 +703,12 @@ class RadioApp {
   bool findsKey(String key) =>
       find.byKey(ValueKey(key)).hitTestable().evaluate().isNotEmpty;
 
-  /// Taps the widget keyed [key].
-  Future<void> tapKey(String key) async {
+  /// Taps the widget keyed [key]; answers when.
+  Future<DateTime> tapKey(String key) async {
+    final at = DateTime.now();
     await tester.tap(find.byKey(ValueKey(key)).hitTestable().first);
     await pumpFor(const Duration(seconds: 1));
+    return at;
   }
 
   /// Whether [text] is on the screen where a listener could tap it.
@@ -721,6 +727,85 @@ class RadioApp {
   }
 
   bool showsPosition(String position) => announcementPosition == position;
+
+  // ── Video ──────────────────────────────────────────────────────────────
+
+  VideoPlaybackService get video => audio.videoService;
+
+  /// Collapses the full player to the mini player, as a listener swipes
+  /// it down, uncovering the station list.
+  Future<void> closeFullPlayer() async {
+    final panel = find.byType(FullAudioPlayer).hitTestable();
+    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    await tester.fling(panel.first, Offset(0, height * 0.6), 2000);
+    await pumpFor(const Duration(seconds: 1));
+  }
+
+  /// Expects the video whose URL has [urlPart] to start within [within] of
+  /// the tap [tap] makes (it answers when): its first frame, then its
+  /// picture and sound moving, in the player on the screen. Answers how
+  /// long each took.
+  ///
+  /// Timed from the player's own events, which it listens to from before
+  /// the tap, not from the 200 ms ticks [waitFor] draws at.
+  Future<VideoStart> expectVideoStarts(
+    String urlPart, {
+    required Future<DateTime> Function() tap,
+    Duration within = const Duration(seconds: 20),
+  }) async {
+    DateTime? openedAt;
+    DateTime? frameAt;
+    DateTime? movingAt;
+    Duration? movingFrom;
+    void check() {
+      if (!(video.url?.contains(urlPart) ?? false)) return;
+      final now = DateTime.now();
+      openedAt ??= now;
+      if (frameAt == null && video.hasRenderedFrame) frameAt = now;
+      // Before its first frame, the position can still be the media
+      // before's, playing on until the new one loads.
+      if (frameAt == null || movingAt != null) return;
+      if (!video.isPlaying || video.isBuffering) return;
+      final position = video.position;
+      if (movingFrom == null || position < movingFrom!) {
+        movingFrom = position;
+      }
+      if (position - movingFrom! >= const Duration(milliseconds: 300)) {
+        movingAt = now;
+      }
+    }
+
+    final subscriptions = [
+      video.hasFrameStream.listen((_) => check()),
+      video.positionStream.listen((_) => check()),
+      video.playingStream.listen((_) => check()),
+    ];
+    final stalls = UiStallMeter.start();
+    final since = await tap();
+    try {
+      await waitFor(() {
+        check();
+        return frameAt != null && movingAt != null;
+      }, reason: 'the video $urlPart to show and move', timeout: within);
+    } finally {
+      stalls.stop();
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    }
+    expect(find.byType(VideoPlayerStage), findsWidgets,
+        reason: 'the full player shows the picture');
+    expect(audio.playbackState.value.playing, isTrue,
+        reason: 'the lock screen and notification show it playing');
+    final start = VideoStart(
+        opened: openedAt!.difference(since),
+        firstFrame: frameAt!.difference(since),
+        moving: movingAt!.difference(since),
+        longestUiStall: stalls.longest);
+    // ignore: avoid_print
+    print('VIDEO START $urlPart on ${Platform.operatingSystem}: $start');
+    return start;
+  }
 
   // ── What the listener hears and sees ───────────────────────────────────
 
@@ -956,6 +1041,34 @@ class RadioApp {
         'buffered=${audio.player.bufferedPosition} '
         'network=${network.status.value.name} recent requests: $recent';
   }
+}
+
+/// How long a video took to start after a tap.
+class VideoStart {
+  const VideoStart({
+    required this.opened,
+    required this.firstFrame,
+    required this.moving,
+    required this.longestUiStall,
+  });
+
+  /// Until the app handed the video to its player: the app's own part.
+  final Duration opened;
+
+  /// Until the player showed its first frame.
+  final Duration firstFrame;
+
+  /// Until its picture and sound moved on by 300 ms.
+  final Duration moving;
+
+  /// The longest the app went without taking a tap meanwhile.
+  final Duration longestUiStall;
+
+  @override
+  String toString() => 'opened ${opened.inMilliseconds} ms, '
+      'first frame ${firstFrame.inMilliseconds} ms, '
+      'moving ${moving.inMilliseconds} ms, '
+      'longest UI stall ${longestUiStall.inMilliseconds} ms';
 }
 
 /// A test that drives the app: it opens it, runs [body] and leaves it

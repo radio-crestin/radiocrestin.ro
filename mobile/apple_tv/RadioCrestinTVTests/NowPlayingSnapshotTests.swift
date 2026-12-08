@@ -78,13 +78,15 @@ final class NowPlayingSnapshotTests: XCTestCase {
         XCTAssertTrue(snapshot.isLiveStream)
     }
 
-    func test_without_a_song_the_station_is_the_title() throws {
+    /// As in the app: the station's name as the song, and the station
+    /// under it, where a song's station stands.
+    func test_without_a_song_the_station_is_the_title_and_the_album() throws {
         let snapshot = try XCTUnwrap(NowPlayingSnapshot(
             station: station(), state: .playing("Eldad")
         ))
         XCTAssertEqual(snapshot.title, "Eldad")
         XCTAssertNil(snapshot.artist)
-        XCTAssertNil(snapshot.album)
+        XCTAssertEqual(snapshot.album, "Eldad")
     }
 
     func test_a_playlist_is_not_a_live_stream() throws {

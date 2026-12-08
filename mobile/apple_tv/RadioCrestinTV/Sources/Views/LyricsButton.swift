@@ -17,7 +17,7 @@ struct LyricsButton: View {
     var size: CGFloat = CircleControl.side
     var onFocusChange: ((String, Bool) -> Void)? = nil
 
-    @StateObject private var store = SongLyricsStore()
+    @ObservedObject private var store = SongLyricsStore.shared
 
     var body: some View {
         CircleControl(

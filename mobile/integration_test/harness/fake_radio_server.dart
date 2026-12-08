@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'live_hls.dart';
+import 'live_video_hls.dart';
 import 'media.g.dart';
 import 'network_conditions.dart';
 import 'station_catalog.dart';
@@ -85,6 +86,10 @@ class FakeRadioServer {
   final Map<String, LiveHlsStream> _hls = {
     for (final station in Stations.all) station.slug: LiveHlsStream(),
   };
+  final Map<String, LiveVideoHls> _video = {
+    for (final station in Stations.all)
+      if (station.isTv) station.slug: LiveVideoHls(),
+  };
 
   String get baseUrl => catalog.baseUrl;
   String get host => InternetAddress.loopbackIPv4.address;
@@ -101,6 +106,51 @@ class FakeRadioServer {
   final Map<String, Uri> relayedHls = {};
 
   final HttpClient _relayClient = HttpClient();
+
+  /// The fireplace's loop and its crackle, served as images are.
+  static const fireplaceVideoPath = '/images/fireplace.mp4';
+  static const fireCracklePath = '/images/fire-crackle.m4a';
+
+  /// The fireplace's version the list offers: another one is a new video
+  /// at a new address, `/images/fireplace-2.mp4`.
+  int fireplaceVersion = 1;
+
+  /// The fireplace's video address in the list now.
+  String get fireplaceVideoPathNow => fireplaceVersion == 1
+      ? fireplaceVideoPath
+      : '/images/fireplace-$fireplaceVersion.mp4';
+
+  /// Media paths that fail with a server error (500), as a CDN in trouble.
+  final Set<String> failingMediaPaths = {};
+
+  /// `GET /background-videos/`, as the backend lists them: a fireplace
+  /// with its sound, after a video of another kind.
+  Map<String, Object?> backgroundVideosResponse() => {
+        'videos': [
+          {
+            'id': 2,
+            'slug': 'rain',
+            'title': 'Ploaie',
+            'kind': 'rain',
+            'video_url': '$baseUrl/images/rain.mp4',
+            'poster_url': '',
+            'sound_url': '',
+            'author': '',
+            'source_url': '',
+          },
+          {
+            'id': 1,
+            'slug': 'fireplace-hearth',
+            'title': 'Șemineu cu lemne',
+            'kind': 'fireplace',
+            'video_url': '$baseUrl$fireplaceVideoPathNow',
+            'poster_url': '$baseUrl/images/fireplace.png',
+            'sound_url': '$baseUrl$fireCracklePath',
+            'author': 'dabatepatvideos',
+            'source_url': 'https://www.pexels.com/video/11353677/',
+          },
+        ],
+      };
 
   /// Media bytes sent for [station] since [since], from [origin] only when
   /// given.
@@ -135,6 +185,8 @@ class FakeRadioServer {
     announcementSettings = defaultAnnouncementSettings;
     announcementListDelay = Duration.zero;
     forms.clear();
+    fireplaceVersion = 1;
+    failingMediaPaths.clear();
     catalog.resetPlaylists();
     for (final stream in _hls.values) {
       stream.unfreeze();
@@ -228,6 +280,17 @@ class FakeRadioServer {
         if (uri.path.endsWith('.svg')) {
           return connection.send(utf8.encode(iconSvg), 'image/svg+xml');
         }
+        if (failingMediaPaths.contains(uri.path)) {
+          return connection.status(HttpStatus.internalServerError);
+        }
+        if (uri.path.startsWith('/images/fireplace') &&
+            uri.path.endsWith('.mp4')) {
+          return connection.send(base64Decode(fireplaceMp4Base64), 'video/mp4');
+        }
+        if (uri.path == fireCracklePath) {
+          return connection.send(
+              base64Decode(fireCrackleM4aBase64), 'audio/mp4');
+        }
         return connection.send(
             base64Decode(thumbnailPngBase64), 'image/png');
       case Origin.internetProbe:
@@ -273,6 +336,7 @@ class FakeRadioServer {
       '/api/v1/devices/register/' => {'data': <String, Object>{}},
       '/api/v1/background-images/' =>
         catalog.backgroundImagesResponse(uri.queryParameters),
+      '/api/v1/background-videos/' => backgroundVideosResponse(),
       _ => null,
     };
     if (body == null) return connection.status(HttpStatus.notFound);
@@ -348,6 +412,9 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
     if (relayed != null) return _relay(relayed.resolve(file), connection);
     final stream = _hls[connection.served.station];
     if (stream == null) return connection.status(HttpStatus.notFound);
+    if (file.startsWith('video') || file.endsWith('.ts')) {
+      return _videoRequest(file, connection);
+    }
     if (file == LiveHlsStream.vodPlaylistFile) {
       return connection.send(utf8.encode(LiveHlsStream.vodPlaylist()),
           'application/vnd.apple.mpegurl');
@@ -389,6 +456,37 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
       await connection.write(chunk);
     }
     await connection._end();
+  }
+
+  /// A TV channel's live video, or a video item's, from its master
+  /// playlist to its segments ([LiveVideoHls]).
+  Future<void> _videoRequest(String file, _Connection connection) {
+    const playlistType = 'application/vnd.apple.mpegurl';
+    final live = _video[connection.served.station];
+    if (file == LiveVideoHls.masterFile || file == LiveVideoHls.vodMasterFile) {
+      final vod = file == LiveVideoHls.vodMasterFile;
+      return connection.send(
+          utf8.encode(LiveVideoHls.master(vod: vod)), playlistType);
+    }
+    final variant = RegExp(r'^video-(vod-)?([a-z]+)\.m3u8$').firstMatch(file);
+    if (variant != null) {
+      final name = variant.group(2)!;
+      final vod = variant.group(1) != null;
+      if (!LiveVideoHls.variants.containsKey(name) || (!vod && live == null)) {
+        return connection.status(HttpStatus.notFound);
+      }
+      final playlist =
+          vod ? LiveVideoHls.vodPlaylist(name) : live!.livePlaylist(name);
+      return connection.send(utf8.encode(playlist), playlistType);
+    }
+    final sequence = LiveVideoHls.sequenceOf(file);
+    final vod = file.startsWith(LiveVideoHls.vodSegmentPrefix);
+    final exists = sequence != null &&
+        (vod
+            ? sequence < LiveVideoHls.vodSegments
+            : live != null && sequence <= live.liveSequence());
+    if (!exists) return connection.status(HttpStatus.notFound);
+    return connection.send(LiveVideoHls.segment(sequence), 'video/mp2t');
   }
 
   /// The playlists the origin publishes, by where they start the player:

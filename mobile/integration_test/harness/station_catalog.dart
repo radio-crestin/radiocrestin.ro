@@ -1,3 +1,5 @@
+import 'live_video_hls.dart';
+
 /// A station the fake radio server publishes, and the streams it has.
 class FakeStation {
   const FakeStation({
@@ -8,6 +10,7 @@ class FakeStation {
     this.hasMp3 = true,
     this.youtubePlaylistId,
     this.hasAudioItem = false,
+    this.hasVideoItems = false,
     this.hasVideoItem = false,
     this.isTv = false,
     this.songHasLyrics = false,
@@ -33,14 +36,20 @@ class FakeStation {
   /// [StationCatalog.audioItemLength]: finite HLS streams it can seek in.
   final bool hasAudioItem;
 
+  /// Set for a playlist station whose items are two videos of
+  /// [StationCatalog.videoItemLength] (VOD HLS with a picture and sound),
+  /// then any [StationCatalog.extraVideoUrls].
+  final bool hasVideoItems;
+
   /// Set for a playlist station whose one item is a video with WebVTT
   /// subtitles ([StationCatalog.subtitledVideoMaster]): its picture, sound
   /// and subtitles come from Apple's bipbop sample on the internet.
   final bool hasVideoItem;
 
-  /// A TV channel: the app plays its HLS stream in video mode (media_kit),
-  /// the picture full screen. Its stream is the same audio as a radio's,
-  /// so the video has no picture, but it plays as a video does.
+  /// A TV channel: the app plays its HLS stream in video mode, the picture
+  /// in the full player (full screen on a TV). Its stream is a live video
+  /// HLS, two variants of a small test picture and a quiet tone
+  /// ([LiveVideoHls]).
   final bool isTv;
 
   /// Whether its song has lyrics ([StationCatalog.lyricsResponse]).
@@ -59,9 +68,10 @@ class FakeStation {
   final int? playlistRefreshSeconds;
 
   bool get isPlaylist =>
-      youtubePlaylistId != null || hasAudioItem || hasVideoItem;
-
-  int get videoItemId => id * 10 + 5;
+      youtubePlaylistId != null ||
+      hasAudioItem ||
+      hasVideoItems ||
+      hasVideoItem;
 
   int get songId => id * 100;
 
@@ -70,6 +80,11 @@ class FakeStation {
   int get audioItemId => id * 10 + 2;
   int get secondAudioItemId => id * 10 + 3;
   int get addedAudioItemId => id * 10 + 4;
+
+  /// The ids of its videos ([hasVideoItems]), first and second; the
+  /// first is also the subtitled one's ([hasVideoItem]).
+  int get videoItemId => id * 10 + 5;
+  int get secondVideoItemId => id * 10 + 6;
   String get songTitle => 'Song of $title';
   String get songArtist => 'Artist of $title';
 }
@@ -139,6 +154,16 @@ abstract final class Stations {
   static const tvTwo = FakeStation(
       id: 9016, slug: 'e2e-tv-two', title: 'E2E TV Two', isTv: true);
 
+  /// A playlist station of two videos, as a church's recorded services.
+  static const videoPlaylist = FakeStation(
+    id: 9018,
+    slug: 'e2e-video-playlist',
+    title: 'E2E Video Playlist',
+    hasHls: false,
+    hasMp3: false,
+    hasVideoItems: true,
+  );
+
   static final lastFiller = bySlug('e2e-filler-12');
 
   static final all = [
@@ -153,6 +178,7 @@ abstract final class Stations {
     youtubePlaylist,
     audioPlaylist,
     subtitlesVideo,
+    videoPlaylist,
   ];
 
   static FakeStation bySlug(String slug) =>
@@ -190,6 +216,31 @@ class StationCatalog {
 
   String hlsUrl(FakeStation station) =>
       '$baseUrl/hls/${station.slug}/index.m3u8';
+
+  /// A TV channel's live video ([LiveVideoHls.master]).
+  String videoUrl(FakeStation station) =>
+      '$baseUrl/hls/${station.slug}/${LiveVideoHls.masterFile}';
+
+  /// The stream a station lists as its HLS: a TV channel's is a video.
+  String _hlsStreamUrl(FakeStation station) =>
+      station.isTv ? videoUrl(station) : hlsUrl(station);
+
+  /// A playlist station's video [item] (1 or 2): a VOD video HLS.
+  String videoItemUrl(FakeStation station, int item) =>
+      '$baseUrl/hls/${station.slug}/${LiveVideoHls.vodMasterFile}?item=$item';
+
+  /// How long a video item lasts.
+  static final videoItemLength =
+      LiveVideoHls.segmentDuration * LiveVideoHls.vodSegments;
+
+  /// Video items on the internet the video playlist also lists, to measure
+  /// how fast real streams start: `--dart-define=E2E_EXTRA_VIDEO_URLS=` a
+  /// comma-separated list. None in a normal run, which stays offline.
+  static final extraVideoUrls = const String.fromEnvironment(
+          'E2E_EXTRA_VIDEO_URLS')
+      .split(',')
+      .where((url) => url.isNotEmpty)
+      .toList();
 
   /// The subtitled video's master playlist ([subtitledVideoMaster]).
   String get subtitledVideoUrl => '$baseUrl/video/subtitled/master.m3u8';
@@ -296,6 +347,16 @@ $_bipbop/v2/prog_index.m3u8
             'thumbnail_url': null,
             'duration_seconds': audioItemLength.inSeconds,
           },
+        if (station.hasVideoItems) ...[
+          for (final (n, id) in [
+            station.videoItemId,
+            station.secondVideoItemId,
+          ].indexed)
+            _videoItem(id, n, videoItemUrl(station, n + 1),
+                '${station.title} video ${n + 1}'),
+          for (final (n, url) in extraVideoUrls.indexed)
+            _videoItem(station.id * 100 + n, 2 + n, url, 'Extra video $n'),
+        ],
         if (station.hasAudioItem)
           {
             '__typename': 'StationPlaylistItemType',
@@ -308,6 +369,18 @@ $_bipbop/v2/prog_index.m3u8
             'duration_seconds': audioItemLength.inSeconds,
           },
       ];
+
+  Map<String, Object?> _videoItem(int id, int order, String url, String title) =>
+      {
+        '__typename': 'StationPlaylistItemType',
+        'id': id,
+        'order': order,
+        'type': 'video',
+        'url': url,
+        'title': title,
+        'thumbnail_url': null,
+        'duration_seconds': videoItemLength.inSeconds,
+      };
 
   /// `GET /api/v1/stations-metadata`.
   Map<String, Object?> metadataResponse() => {
@@ -495,9 +568,10 @@ $_bipbop/v2/prog_index.m3u8
         'title': station.title,
         'website': 'https://example.com/${station.slug}',
         'email': '${station.slug}@example.com',
-        'stream_url': station.hasMp3 ? mp3Url(station) : hlsUrl(station),
+        'stream_url':
+            station.hasMp3 ? mp3Url(station) : _hlsStreamUrl(station),
         'proxy_stream_url': null,
-        'hls_stream_url': station.hasHls ? hlsUrl(station) : null,
+        'hls_stream_url': station.hasHls ? _hlsStreamUrl(station) : null,
         'hls_dvr_stream_url': null,
         'audio_gain_db': station.audioGainDb,
         'thumbnail_url': imageUrl(station.slug),
@@ -515,7 +589,7 @@ $_bipbop/v2/prog_index.m3u8
                 : 'radio',
         'playlist_refresh_seconds': station.playlistRefreshSeconds,
         'station_streams': [
-          if (station.hasHls) _stream(0, 'HLS', hlsUrl(station)),
+          if (station.hasHls) _stream(0, 'HLS', _hlsStreamUrl(station)),
           if (station.hasMp3) _stream(1, 'direct_stream', mp3Url(station)),
         ],
         'playlist_items': _playlistItems(station),

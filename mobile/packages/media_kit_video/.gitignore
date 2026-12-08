@@ -1,0 +1,4 @@
+# Made by `pod install` (common/darwin/Makefile downloads libmpv's headers).
+common/darwin/.cache/
+ios/Headers/
+macos/Headers/
