@@ -96,12 +96,14 @@ class FakeLrclib:
 class FakeModels:
     def __init__(self, sung=SUNG):
         self.sung = sung
+        self.languages = []
 
     def vocals(self, source, folder):
         return Path(folder) / 'vocals.wav'
 
-    def transcribe(self, wav, context):
-        return Transcript(self.sung, 'ro')
+    def transcribe(self, wav, context, language):
+        self.languages.append(language)
+        return Transcript(self.sung, language)
 
     def align(self, lines, wav, language):
         return Alignment([TimedLine(10.0 + 3 * i, 12.0 + 3 * i, line) for i, line in enumerate(lines[:2])] +
@@ -165,12 +167,31 @@ def test_lrclib_publishing_can_be_turned_off(tmp_path):
     assert 'ai' in versions(result) and result['lrclib_published'] is False and not lrclib.published
 
 
-def test_a_song_in_a_language_not_enabled_gets_no_lyrics_of_ours(tmp_path):
-    class English(FakeModels):
-        def transcribe(self, wav, context):
-            return Transcript('amazing grace how sweet the sound', 'en')
-    result, _, _ = run(tmp_path, models=English())
+def test_a_song_in_a_language_not_enabled_is_heard_in_its_own_and_gets_no_lyrics_of_ours(tmp_path):
+    english = ('Amazing grace, how sweet the sound\nThat saved a wretch like me\nI once was lost, but now am found\n'
+               'Was blind, but now I see\nThe Lord has promised good to me\nHis word my hope secures')
+    models = FakeModels(sung=english)
+    result, _, _ = run(tmp_path, models=models, lrclib=FakeLrclib({'id': 5, 'plainLyrics': english, 'syncedLyrics': ''}))
+    assert models.languages == ['en']
     assert result['status'] == 'done' and 'ai' not in versions(result)
+    assert versions(result)['lrclib']['matches_audio'] is True and versions(result)['lrclib']['language'] == 'en'
+
+
+def test_a_song_with_no_lyrics_found_is_heard_in_the_first_language_we_write(tmp_path):
+    models = FakeModels()
+    run(tmp_path, models=models)
+    assert models.languages == ['ro']
+    english_first = FakeModels()
+    run(tmp_path, models=english_first, languages=('en', 'ro'))
+    assert english_first.languages == ['en']
+
+
+def test_a_transcript_that_heard_nothing_checks_nothing_and_writes_nothing(tmp_path):
+    lrclib = FakeLrclib({'id': 5, 'plainLyrics': WRONG, 'syncedLyrics': ''})
+    questions = FakeQuestions()
+    result, _, _ = run(tmp_path, models=FakeModels(sung='Har - Elim'), lrclib=lrclib, questions=questions)
+    assert versions(result)['lrclib']['matches_audio'] is None
+    assert 'ai' not in versions(result) and 'tidy' not in questions.asked
 
 
 def test_metadata_that_is_not_a_song_stops_before_downloading(tmp_path):
@@ -206,7 +227,7 @@ def test_a_song_to_transcribe_again_reuses_its_stored_recording(tmp_path):
 
 def test_any_other_failure_is_reported_as_failed(tmp_path):
     class Broken(FakeModels):
-        def transcribe(self, wav, context):
+        def transcribe(self, wav, context, language):
             raise RuntimeError('CUDA out of memory')
     result, _, _ = run(tmp_path, models=Broken())
     assert result['status'] == 'failed' and 'CUDA out of memory' in result['error']

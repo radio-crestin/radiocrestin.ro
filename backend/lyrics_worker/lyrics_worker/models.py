@@ -18,13 +18,13 @@ from typing import Optional
 import numpy as np
 
 from . import audio, ctc, fingerprint
+from .config import LANGUAGE_NAMES
 from .text import CEDILLAS
 
 logger = logging.getLogger(__name__)
 
 ASR_MODELS = {'cuda': 'Qwen/Qwen3-ASR-1.7B', 'cpu': 'Qwen/Qwen3-ASR-0.6B'}
 MMS_LANGUAGES = {'ro': 'ron', 'en': 'eng'}
-LANGUAGE_CODES = {'Romanian': 'ro', 'English': 'en'}
 # The aligner reads this much audio at a time, with CONTEXT seconds on each side.
 WINDOW_SECONDS = 30
 CONTEXT_SECONDS = 1
@@ -44,12 +44,7 @@ def pick_device(setting: str) -> str:
 @dataclass(frozen=True)
 class Transcript:
     text: str
-    language: str      # ro, en, or '' when another or none
-
-    @classmethod
-    def of(cls, text: str, language_names: str) -> 'Transcript':
-        first = (language_names or '').split(',')[0].strip()
-        return cls(text.strip(), LANGUAGE_CODES.get(first, ''))
+    language: str      # ro or en: the language it was transcribed in
 
 
 @dataclass(frozen=True)
@@ -118,10 +113,12 @@ class Transcriber(_Lazy):
             device_map='cuda:0' if self.device == 'cuda' else 'cpu',
             max_inference_batch_size=8, max_new_tokens=2048)
 
-    def transcribe(self, wav: Path, context: str) -> Transcript:
+    def transcribe(self, wav: Path, context: str, language: str) -> Transcript:
+        """What is sung, in `language` (ro or en): left to find the language itself, the model took
+        sung Romanian for Chinese."""
         with self._lock:
-            result = self._get().transcribe(audio=str(wav), context=context)[0]
-        return Transcript.of(result.text, result.language)
+            result = self._get().transcribe(audio=str(wav), context=context, language=LANGUAGE_NAMES[language])[0]
+        return Transcript(result.text.strip(), language)
 
 
 class LineAligner(_Lazy):
@@ -207,10 +204,10 @@ class AudioModels:
     def vocals(self, source: Path, folder: Path) -> Path:
         return self.separator.vocals(source, folder)
 
-    def transcribe(self, wav: Path, context: str) -> Transcript:
+    def transcribe(self, wav: Path, context: str, language: str) -> Transcript:
         if wav.suffix.lower() != '.wav':
             wav = audio.to_wav(wav, wav.with_name('speech.wav'))
-        return self.transcriber.transcribe(wav, context)
+        return self.transcriber.transcribe(wav, context, language)
 
     def align(self, lines: list[str], wav: Path, language: str) -> Optional[Alignment]:
         return self.aligner.align(lines, wav, language)

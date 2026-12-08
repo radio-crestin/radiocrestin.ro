@@ -71,7 +71,7 @@ class Recording:
 
 class Pipeline:
     def __init__(self, settings: Settings, backend, youtube, questions, lrclib, models):
-        """`models`: vocals(path, folder), transcribe(wav, context), align(lines, wav, language),
+        """`models`: vocals(path, folder), transcribe(wav, context, language), align(lines, wav, language),
         fingerprint(path) - models.py and fingerprint.py, or fakes in tests."""
         self.settings, self.backend, self.youtube, self.questions = settings, backend, youtube, questions
         self.lrclib, self.models = lrclib, models
@@ -136,21 +136,25 @@ class Pipeline:
             }
 
         versions = self._gathered(task, recording, timings)
+        context = f'{title} - {artist}'
+        # The language the lyrics we found are in, else the first we write lyrics in.
+        spoken = text.language_of('\n'.join(v.lyrics for v in versions)) or self.settings.languages[0]
         with self._stage('gpu', timings):
             wav = self.models.vocals(recording.audio, folder) if self.settings.separate_vocals else recording.audio
-            transcript = self.models.transcribe(wav, f'{title} - {artist}')
-        language = transcript.language if transcript.language in self.settings.languages else ''
-        self._check(versions, transcript.text)
-        if transcript.text and language and (task['reprocess'] or not any(v.matches_audio for v in versions)):
+            transcript = self.models.transcribe(wav, context, spoken)
+        sung = transcript.text if text.heard_singing(transcript.text, context) else ''
+        language = spoken if spoken in self.settings.languages else ''
+        self._check(versions, sung)
+        if sung and language and (task['reprocess'] or not any(v.matches_audio for v in versions)):
             with self._stage('llm', timings):
-                ours = self.questions.tidy_transcript(title, artist, transcript.text, LANGUAGE_NAMES[language])
+                ours = self.questions.tidy_transcript(title, artist, sung, LANGUAGE_NAMES[language])
             if ours:
                 versions.append(Version('ai', text.plain(text.sung_lines(ours)), matches_audio=True,
-                                        audio_similarity=text.similarity(ours, transcript.text)))
+                                        audio_similarity=text.similarity(ours, sung)))
         if language:
             for version in versions:
                 if version.matches_audio:
-                    self._time(version, title, artist, transcript.text, wav, language, timings)
+                    self._time(version, title, artist, sung, wav, language, timings)
 
         with self._stage('cpu', timings):
             result['fingerprint'] = self.models.fingerprint(recording.audio)
@@ -159,7 +163,7 @@ class Pipeline:
             if recording.cover:
                 result['cover'] = self.backend.upload(task['song_id'], 'cover', recording.video_id, recording.cover)
         result['lrclib_published'] = self._publish(task, recording, versions, timings)
-        result['lyrics'] = [version.body(language) for version in versions]
+        result['lyrics'] = [version.body(spoken) for version in versions]
         return result
 
     def _stored_recording(self, task: dict, folder: Path, timings: dict) -> Optional[Recording]:

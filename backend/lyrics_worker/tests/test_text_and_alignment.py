@@ -87,3 +87,17 @@ def test_an_upload_that_names_another_song_or_none_does_not():
     assert not text.names_song('Pastorul meu', 'Carmen Prodan', 'Carmen Prodan - Unde Esti Domnul Meu')
     assert not text.names_song('El Va Revenii', 'Fratii Din Barbulesti',
                                'Acel ce va birui - Fratii din Barbulesti (official)', 'Daniel Beniamin')
+
+
+def test_the_language_of_lyrics_comes_from_their_common_words():
+    assert text.language_of('Doamne, ești Păstorul meu,\nMinunat Păstor!\nTu mă duci la verzi pășuni\nȘi la al Tău izvor') == 'ro'
+    assert text.language_of('Amazing grace, how sweet the sound\nThat saved a wretch like me\nThe Lord has promised good to me') == 'en'
+    assert text.language_of('Aleluia, aleluia') == ''
+
+
+def test_a_transcript_of_only_the_title_or_another_script_heard_nothing():
+    context = 'Pastorul meu - Carmen Prodan'
+    assert not text.heard_singing('Pastorul meu - Carmen Prodan', context)
+    assert not text.heard_singing('多么遥远的步调，我们迷路了，步调。多么痛苦，我们迷失了，步调。', context)
+    assert text.heard_singing('Domnei ștpt bostorul meu, minunat bostor, Dumneuța veștii și lătăuieștor, sufletul '
+                              'minuior este, priminul Dumneuț, și lăpetul dinhine', context)

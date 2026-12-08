@@ -73,6 +73,34 @@ def same_song_title(a: str, b: str) -> float:
     return round(difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio(), 3)
 
 
+# Common words that tell a song's language from its lyrics (as `normalize` writes them).
+COMMON_WORDS = {
+    'ro': frozenset('si de la pe cu ca nu mai tu eu el este esti sunt ma mi te ne ce sa am al ta tau mea meu lui '
+                    'doamne domnul isus'.split()),
+    'en': frozenset('the and you of to is my me your be it for lord jesus god will all with that he his are we '
+                    'our'.split()),
+}
+# A transcript with fewer words of its own (beyond the title it was given) heard nothing sung.
+MIN_SUNG_WORDS = 12
+
+
+def language_of(lyrics: str) -> str:
+    """'ro' or 'en' when the lyrics' common words say so clearly, else ''."""
+    words = normalize(lyrics).split()
+    counts = {code: sum(word in common for word in words) for code, common in COMMON_WORDS.items()}
+    best = max(counts, key=counts.get)
+    rest = max(count for code, count in counts.items() if code != best)
+    return best if counts[best] >= 5 and counts[best] >= 2 * rest else ''
+
+
+def heard_singing(transcript: str, context: str) -> bool:
+    """Whether a transcript holds what is sung: a speech model that cannot hear a song answers with
+    the title it was given, a credit, or another script ("Păstorul meu" came back as the title, and
+    as Chinese, from Qwen3-ASR-0.6B left to find the language)."""
+    given = set(normalize(context).split())
+    return sum(word not in given for word in normalize(transcript).split()) >= MIN_SUNG_WORDS
+
+
 # Words in upload titles that name no song.
 UPLOAD_NOISE = {'official', 'oficial', 'video', 'videoclip', 'audio', 'lyric', 'lyrics', 'versuri', 'live', 'hd', '4k',
                 'music', 'muzica', 'clip', 'cover', 'feat', 'ft'}

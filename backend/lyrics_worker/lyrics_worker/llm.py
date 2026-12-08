@@ -97,7 +97,7 @@ Write the lyrics in the order this recording sings them: repeat a chorus or a li
 
 TIDY_SYSTEM = """You turn a speech-recognition transcript of a sung song into its lyrics.
 
-Keep the words that are sung, in order, with every repeat. Fix only clear recognition mistakes: a word that makes no sense where a sound-alike does, missing diacritics (in Romanian: ă, â, î, ș, ț). Remove what is not sung: subtitle credits, "thank you for watching", descriptions of the music. Never add or invent lines. One sung line per line, a blank line between verses and choruses, no labels such as "Refren"."""
+Keep the words that are sung, in order, with every repeat. Fix only clear recognition mistakes: a word that makes no sense where a sound-alike does, missing diacritics (in Romanian: ă, â, î, ș, ț). Remove what is not sung: subtitle credits, "thank you for watching", descriptions of the music. Never add or invent lines. When the transcript is not words sung in the given language (another language, or sounds without meaning), answer an empty string. One sung line per line, a blank line between verses and choruses, no labels such as "Refren"."""
 
 
 def _json(value) -> str:
