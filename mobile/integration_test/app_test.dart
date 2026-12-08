@@ -42,6 +42,7 @@ import 'harness/announcement_hide_rule_cases.dart';
 import 'harness/fake_cast_service.dart';
 import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
+import 'harness/quick_presses.dart';
 import 'harness/recording_launcher.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
@@ -197,6 +198,58 @@ void main() {
 
       await app.expectPlaying(Stations.alpha,
           since: await app.tapTooltip('Stația anterioară'));
+    });
+
+    test(
+        'five quick presses of next show each station at once, and only '
+        'the last one loads and plays', (app) async {
+      // A mobile network's round trip on the streams.
+      server.conditions.set(
+        const Link(latency: Duration(milliseconds: 300)),
+        origins: [Origin.hls, Origin.mp3],
+      );
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+
+      // Taps 100 ms apart, as a quick finger: without drawing a frame in
+      // between, which a busy device could make last longer than that.
+      final next = find.byTooltip('Stația următoare').hitTestable();
+      final presses = QuickPresses();
+      for (var press = 0; press < 5; press++) {
+        final after = app.audio.stationDataService
+            .getNextStation(app.currentStation.slug)!;
+        final at = DateTime.now();
+        await app.tester.tap(next);
+        presses.add(Stations.bySlug(after.slug), at);
+        expect(app.currentStation, presses.last,
+            reason: 'press ${press + 1} shows its station at once');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      // The last station plays: past the presses' settle time, its
+      // playlist and a segment or two, each a 300 ms round trip.
+      final timing = await app.timeStart('five quick nexts', presses.last,
+          since: presses.lastAt, within: const Duration(seconds: 5));
+      debugPrint(timing.summary);
+      await app.expectAudioAdvances(const Duration(seconds: 3));
+      // The stations passed over quickly loaded nothing, neither their
+      // stream nor the car's song history (the first press loads at once,
+      // as a press on its own does).
+      final passedOver = presses.passedOver;
+      expect(passedOver, isNotEmpty,
+          reason: 'the presses came ${presses.gaps} apart: this device is '
+              'too busy to press quickly');
+      for (final station in passedOver) {
+        final requests = server.requests.where((r) =>
+            !r.at.isBefore(presses.times.first) &&
+            ((r.isMedia && r.station == station.slug) ||
+                (r.path == '/api/v1/stations-metadata-history' &&
+                    r.query['station_slug'] == station.slug)));
+        expect(requests.map((r) => r.path), isEmpty,
+            reason: '${station.title} was passed over: nothing loads '
+                '(presses ${presses.gaps} apart)');
+      }
     });
   });
 

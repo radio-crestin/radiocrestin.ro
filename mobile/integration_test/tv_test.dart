@@ -26,6 +26,8 @@ import 'package:radio_crestin/tv/widgets/tv_youtube_search_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'harness/fake_radio_server.dart';
+import 'harness/network_conditions.dart';
+import 'harness/quick_presses.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
 
@@ -1257,6 +1259,58 @@ void main() {
       await app.waitFor(
           () => app.audio.currentStation.valueOrNull?.slug == order[4],
           reason: 'next to play the row\'s next card, ${order[4]}');
+    });
+  });
+
+  group('Switching stations', () {
+    test(
+        'five quick presses of next show each station at once, and only '
+        'the last one loads and plays', (app) async {
+      // A mobile network's round trip on the streams.
+      server.conditions.set(
+        const Link(latency: Duration(milliseconds: 300)),
+        origins: [Origin.hls, Origin.mp3],
+      );
+      final tunedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: tunedAt);
+
+      // The remote's next key 100 ms apart, without a frame drawn in
+      // between, which a busy TV could make last longer than that.
+      final presses = QuickPresses();
+      for (var press = 0; press < 5; press++) {
+        final slug = app.audio.currentStation.value!.slug;
+        final next = app.audio.stationDataService.getNextStation(slug)!;
+        final at = DateTime.now();
+        await app.tester.sendKeyEvent(LogicalKeyboardKey.mediaTrackNext,
+            platform: 'android');
+        presses.add(Stations.bySlug(next.slug), at);
+        expect(app.audio.currentStation.value?.slug, next.slug,
+            reason: 'press ${press + 1} shows its station at once');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      // The last station plays: past the presses' settle time, its
+      // playlist and a segment or two, each a 300 ms round trip.
+      final timing = await app.timeStart('five quick nexts (TV)',
+          presses.last,
+          since: presses.lastAt, within: const Duration(seconds: 5));
+      debugPrint(timing.summary);
+      await app.expectAudioAdvances(const Duration(seconds: 3));
+      // The stations passed over quickly loaded nothing (the first press
+      // loads at once, as a press on its own does).
+      final passedOver = presses.passedOver;
+      expect(passedOver, isNotEmpty,
+          reason: 'the presses came ${presses.gaps} apart: this TV is too '
+              'busy to press quickly');
+      for (final station in passedOver) {
+        final requests = server.requests.where((r) =>
+            r.isMedia &&
+            r.station == station.slug &&
+            !r.at.isBefore(presses.times.first));
+        expect(requests, isEmpty,
+            reason: '${station.title} was passed over: nothing loads '
+                '(presses ${presses.gaps} apart)');
+      }
     });
   });
 
