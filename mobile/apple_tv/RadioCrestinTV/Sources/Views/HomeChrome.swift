@@ -196,7 +196,7 @@ struct HomeChrome: View {
                 }
                 cornerButton(.share, "square.and.arrow.up", "Distribuie",
                              isFocusable: reachable) { isSharing = true }
-                cornerButton(.rest, "sparkles.tv", "Ecran de redare",
+                cornerButton(.rest, "sparkles.tv", "Ascunde butoanele",
                              isFocusable: reachable) { onCommand(.restNow) }
             }
             CornerSlot(name: SleepTimerButton.name(nightModes), isFocused: focused == .sleep) {
