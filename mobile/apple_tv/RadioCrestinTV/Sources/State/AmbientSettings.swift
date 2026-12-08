@@ -114,22 +114,26 @@ enum SettingsDefaults {
     /// Raise it when a default changes, so every TV takes the new ones.
     static let version = 3
     static let keys = [
-        "tv.seekMode", "tv.subtitleLanguage",
+        "tv.seekMode",
         "tv.playerIdleDelay", "tv.screensaverDelay", "tv.backgroundPictureInterval",
         "tv.verseDelay", "tv.verseBackground", "tv.restingLyrics",
         "tv.dimsScreen", "tv.hasNightHours", "tv.nightStart", "tv.nightEnd", "tv.nightDim",
     ] + FireplaceSettings.Keys.all
+    /// Choices without a default, which a new default leaves alone: only
+    /// "Valori implicite" clears them. Among the keys, every raise of the
+    /// version wiped the subtitles' language the listener had chosen.
+    static let choiceKeys = [SubtitleMemory.key]
     private static let versionKey = "tv.settingsVersion"
 
     /// Before any state reads them: at launch.
     static func resetIfOutdated(_ defaults: UserDefaults = .standard) {
         guard defaults.integer(forKey: versionKey) < version else { return }
-        reset(defaults)
+        keys.forEach(defaults.removeObject(forKey:))
         defaults.set(version, forKey: versionKey)
     }
 
     static func reset(_ defaults: UserDefaults = .standard) {
-        keys.forEach(defaults.removeObject(forKey:))
+        (keys + choiceKeys).forEach(defaults.removeObject(forKey:))
     }
 }
 

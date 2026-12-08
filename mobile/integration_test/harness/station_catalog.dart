@@ -45,9 +45,9 @@ class FakeStation {
   /// has none.
   final bool hasSong;
 
-  /// Set for a playlist station whose one item is a video with WebVTT
-  /// subtitles ([StationCatalog.subtitledVideoMaster]): its picture, sound
-  /// and subtitles come from Apple's bipbop sample on the internet.
+  /// Set for a playlist station of two videos with WebVTT subtitles, both
+  /// [StationCatalog.subtitledVideoMaster]: their picture, sound and
+  /// subtitles come from Apple's bipbop sample on the internet.
   final bool hasVideoItem;
 
   /// A TV channel: the app plays its HLS stream in video mode, the picture
@@ -85,8 +85,8 @@ class FakeStation {
   int get secondAudioItemId => id * 10 + 3;
   int get addedAudioItemId => id * 10 + 4;
 
-  /// The ids of its videos ([hasVideoItems]), first and second; the
-  /// first is also the subtitled one's ([hasVideoItem]).
+  /// The ids of its videos ([hasVideoItems], or the subtitled ones of
+  /// [hasVideoItem]), first and second.
   int get videoItemId => id * 10 + 5;
   int get secondVideoItemId => id * 10 + 6;
   String get songTitle => 'Song of $title';
@@ -139,9 +139,9 @@ abstract final class Stations {
     playlistRefreshSeconds: 5,
   );
 
-  /// A playlist station whose one item is a video with English WebVTT
-  /// subtitles, Apple's bipbop sample as the backend's "Test: Subtitrări
-  /// HLS (Dev)" plays it. Its test needs the internet.
+  /// A playlist station of two videos with English WebVTT subtitles,
+  /// Apple's bipbop sample as the backend's "Test: Subtitrări HLS (Dev)"
+  /// plays it. Its tests need the internet.
   static const subtitlesVideo = FakeStation(
     id: 9017,
     slug: 'e2e-subtitles-video',
@@ -362,16 +362,20 @@ $_bipbop/v2/prog_index.m3u8
             'duration_seconds': null,
           },
         if (station.hasVideoItem)
-          {
-            '__typename': 'StationPlaylistItemType',
-            'id': station.videoItemId,
-            'order': 0,
-            'type': 'video',
-            'url': subtitledVideoUrl,
-            'title': '${station.title} clip',
-            'thumbnail_url': null,
-            'duration_seconds': null,
-          },
+          for (final (n, id) in [
+            station.videoItemId,
+            station.secondVideoItemId,
+          ].indexed)
+            {
+              '__typename': 'StationPlaylistItemType',
+              'id': id,
+              'order': n,
+              'type': 'video',
+              'url': n == 0 ? subtitledVideoUrl : '$subtitledVideoUrl?item=2',
+              'title': '${station.title} clip${n == 0 ? '' : ' 2'}',
+              'thumbnail_url': null,
+              'duration_seconds': null,
+            },
         if (station.hasAudioItem)
           {
             '__typename': 'StationPlaylistItemType',

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 import 'package:media_kit_video/media_kit_video.dart' show Video;
 import 'package:path_provider/path_provider.dart';
 import 'package:radio_crestin/services/home_display.dart';
@@ -1078,6 +1079,76 @@ void main() {
               shownSubtitles(app).isEmpty,
           reason: '"Dezactivate" to hide the subtitles');
       expect(app.focusedLabel, 'Subtitrări, Dezactivate');
+    });
+
+    /// Plays the subtitled station's other video, as the remote's next
+    /// does, and waits for its subtitles to be listed.
+    Future<void> playOtherVideo(RadioApp app) async {
+      final before = playlist().currentItem.valueOrNull?.id;
+      // Not awaited: it resolves when playback stops.
+      app.audio.skipToNext().ignore();
+      await app.waitFor(
+          () =>
+              playlist().currentItem.valueOrNull?.id != before &&
+              video(app).subtitleTracks.isNotEmpty,
+          reason: 'the other video and its subtitles',
+          timeout: const Duration(seconds: 60));
+    }
+
+    test(
+        'the language chosen shows on every later video by itself, and '
+        '"Dezactivate" stays off (needs the internet: Apple\'s bipbop '
+        'sample)', (app) async {
+      await app.pressCard(Stations.subtitlesVideo);
+      await app.waitFor(
+          () => const {'Redă', 'Pauză'}.contains(focusedButton(app)),
+          reason: 'its page, play in focus');
+      // Left current, and stopped, by the test before: its card opens its
+      // page, and play starts it.
+      if (focusedButton(app) == 'Redă') {
+        await app.pressRemote(LogicalKeyboardKey.select);
+      }
+      await app.waitFor(
+          () =>
+              video(app).url != null &&
+              playlist().currentItem.valueOrNull != null &&
+              video(app).subtitleTracks.isNotEmpty,
+          reason: 'the video\'s subtitles to come',
+          timeout: const Duration(seconds: 60));
+      expect(VideoSubtitles.isShown(video(app).selectedSubtitle), isFalse,
+          reason: 'none until the listener chooses');
+      // As the "Subtitrări" menu chooses (the test above presses it), not
+      // waiting for the lines to be read.
+      final english = video(app).subtitleTracks.firstWhere(
+          (t) => VideoSubtitles.baseLanguage(t.language) == 'en');
+      video(app).setSubtitles(english).ignore();
+      await app.waitFor(() => shownSubtitles(app).isNotEmpty,
+          reason: 'English lines over the first video',
+          timeout: const Duration(seconds: 45));
+
+      await playOtherVideo(app);
+      expect(video(app).url, contains('item=2'));
+      await app.waitFor(
+          () =>
+              VideoSubtitles.isShown(video(app).selectedSubtitle) &&
+              shownSubtitles(app).isNotEmpty,
+          reason: 'English lines over the next video, unasked; '
+              '${video(app).selectedSubtitle}',
+          timeout: const Duration(seconds: 45));
+      expect(VideoSubtitles.baseLanguage(video(app).selectedSubtitle.language),
+          'en');
+
+      video(app).setSubtitles(SubtitleTrack.no()).ignore();
+      await app.waitFor(() => shownSubtitles(app).isEmpty,
+          reason: '"Dezactivate" to hide them');
+      await playOtherVideo(app);
+      expect(video(app).url, isNot(contains('item=2')),
+          reason: 'the first video again');
+      // Long enough for English lines to show, were they given.
+      await app.pumpFor(const Duration(seconds: 10));
+      expect(VideoSubtitles.isShown(video(app).selectedSubtitle), isFalse,
+          reason: 'off stays off on the next video');
+      expect(shownSubtitles(app), isEmpty);
     });
   });
 
