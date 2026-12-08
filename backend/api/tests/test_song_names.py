@@ -1,0 +1,84 @@
+"""The rules that put a station's song title and artist right (superapp/apps/radio_crestin/services/song_names.py),
+checked on rows the songs table held in December 2026. The module needs only the standard library, so it is
+loaded by its path: CI runs these without Django.
+
+    python3 -m pytest backend/api/tests/test_song_names.py
+"""
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+PATH = Path(__file__).resolve().parents[1] / 'superapp' / 'apps' / 'radio_crestin' / 'services' / 'song_names.py'
+spec = importlib.util.spec_from_file_location('song_names', PATH)
+song_names = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(song_names)
+
+KNOWN_ARTISTS = {'Ruben Birle', 'Betel Worship Cluj', 'Irina Radis', 'Alin Timofte', 'Speranta', 'Alin si Emima Timofte', '1907'}
+
+
+def tidy(title, artist):
+    return song_names.tidy(title, artist, is_artist=KNOWN_ARTISTS.__contains__)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    # A clock time as the artist, the song in the title.
+    ('GABI_ILUT - Dragoste_de_Tata (03:45)', '22:59', ('Dragoste de Tata', 'GABI ILUT')),
+    ('Otto Pascal - 11 - Hai sa ne unim (04:18)', '12:25', ('Hai sa ne unim', 'Otto Pascal')),
+    ('Unknown Artist - Vasul de alabastru Revive (03:47)', '08:14', ('Vasul de alabastru Revive', None)),
+    ('Sfant din vesnicie - Alin si Emima Timofte | Official Video (04:58)', '07:42',
+     ('Sfant din vesnicie', 'Alin si Emima Timofte')),
+    ('090926 - 1400 (00:41)', '14:41', (None, None)),
+    ('DOR DE IZVOR - 27.09.2026 (29:43)', '07:29', ('DOR DE IZVOR', None)),
+    ('2024 - Promo RadioSOS (00:29)', '21:27', ('Promo RadioSOS', None)),
+    ('Logic Pro X', '16:08', ('Logic Pro X', None)),
+    ('I Depend On You', 'Various Artists', ('I Depend On You', None)),
+    # The artist inside the title, after any dash or bar.
+    ('Adriana Stoica- Du te la El la cruce', None, ('Du te la El la cruce', 'Adriana Stoica')),
+    ('Coca Saroni-Ești pregătit să zbori', None, ('Ești pregătit să zbori', 'Coca Saroni')),
+    ('Manu Negrea | Ne-om vedea la rapire', '', ('Ne-om vedea la rapire', 'Manu Negrea')),
+    ('Onisim Grab | Sus strajere ! NOU 2024', None, ('Sus strajere ! NOU 2024', 'Onisim Grab')),
+    # Romanian hyphens are not separators.
+    ('Cand Isus Cristos m-a mantuit', None, ('Cand Isus Cristos m-a mantuit', None)),
+    ('Isus-Hristos e Domnul', None, ('Isus-Hristos e Domnul', None)),
+    ('Ne-om vedea la rapire', 'Manu Negrea', ('Ne-om vedea la rapire', 'Manu Negrea')),
+    # Track numbers, but not numbers that are the title or the artist.
+    ('17. As fi dorit sa vad eu steaua', 'Emima Stan', ('As fi dorit sa vad eu steaua', 'Emima Stan')),
+    ('03 In neagra noapte', 'Mariana Somesan', ('In neagra noapte', 'Mariana Somesan')),
+    ('@ Veniti sa ne-nchinam Lui', 'Messis', ('Veniti sa ne-nchinam Lui', 'Messis')),
+    ('10.000 motive', 'Alin Timofte', ('10.000 motive', 'Alin Timofte')),
+    ('12 Apostoli', 'Grup Alfa', ('12 Apostoli', 'Grup Alfa')),
+    ('Intr-o iesle', '1907', ('Intr-o iesle', '1907')),
+    ('Asculta, suflete (Acoustic Session)', '477', ('Asculta, suflete (Acoustic Session)', '477')),
+    ('O ce splendoare', '07', ('O ce splendoare', None)),
+    ('Sa te vedem asa cum esti', '12.00 003', ('Sa te vedem asa cum esti', None)),
+    # The album in the artist.
+    ('Intr - un sat ne\'nsemnat din Iudeea', 'Speranta pentru copii Vol.7',
+     ('Intr - un sat ne\'nsemnat din Iudeea', 'Speranta pentru copii')),
+    ('Stau in prezenta Ta', 'Doris & Eunice vol.01', ('Stau in prezenta Ta', 'Doris & Eunice')),
+    ('7.Dorin Cazacu- E o zi', 'CD4', ('E o zi', 'Dorin Cazacu')),
+    # Title and artist swapped: album marks in the title, or a known artist as the title.
+    ('Cornelia, Mirela și Tabita URSULESCU- nr.3, vol.8, 2022.', 'AȘA E DRUMUL POCĂINȚEI',
+     ('AȘA E DRUMUL POCĂINȚEI', 'Cornelia, Mirela și Tabita URSULESCU')),
+    ('Betel Worship Cluj', 'Tu esti bun', ('Tu esti bun', 'Betel Worship Cluj')),
+    ('Speranta', 'Alin Timofte', ('Speranta', 'Alin Timofte')),
+    # A known artist starting a title that has none.
+    ('Irina Radis Aleluia e cantarea mea', None, ('Aleluia e cantarea mea', 'Irina Radis')),
+    ('Ruben Birle 13.Ultimul cuvant', None, ('Ultimul cuvant', 'Ruben Birle')),
+    ('Adi Kovaci - & Dodo Danciu - Puterea Crucii Lui Live', None,
+     ('Puterea Crucii Lui Live', 'Adi Kovaci & Dodo Danciu')),
+    # The artist repeated in the title.
+    ('Puiu Chibici & Grupul Mesia - Israel', 'Puiu Chibici & Grupul Mesia', ('Israel', 'Puiu Chibici & Grupul Mesia')),
+    ('Teo Family - Ma Iubesti (Official Video)', 'Teo Family', ('Ma Iubesti', 'Teo Family')),
+    # Right already.
+    ('Slava pentru imparat', 'Alin si Emima Timofte', ('Slava pentru imparat', 'Alin si Emima Timofte')),
+    ('Pruncul Împărat', 'Amalia Decean', ('Pruncul Împărat', 'Amalia Decean')),
+])
+def test_a_stations_title_and_artist_are_put_right(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_without_known_artists_a_swap_is_left_for_the_lyrics_worker():
+    assert song_names.tidy('Betel Worship Cluj', 'Tu esti bun') == ('Betel Worship Cluj', 'Tu esti bun')
+    # "artist - title" is assumed, as most titles with a separator are.
+    assert song_names.tidy('Ce frumos - Grup Nou (03:10)', '07:42') == ('Grup Nou', 'Ce frumos')
