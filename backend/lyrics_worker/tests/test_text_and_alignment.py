@@ -85,3 +85,5 @@ def test_an_upload_that_names_another_song_or_none_does_not():
     # Seen on YouTube Music: the same artist's other song, one title word in common.
     assert not text.names_song('Pastorul meu', 'Carmen Prodan', 'Unde Esti Domnul Meu', 'Carmen Prodan')
     assert not text.names_song('Pastorul meu', 'Carmen Prodan', 'Carmen Prodan - Unde Esti Domnul Meu')
+    assert not text.names_song('El Va Revenii', 'Fratii Din Barbulesti',
+                               'Acel ce va birui - Fratii din Barbulesti (official)', 'Daniel Beniamin')
