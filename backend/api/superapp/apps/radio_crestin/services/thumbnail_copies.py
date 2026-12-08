@@ -10,6 +10,7 @@ which is then kept as it is. It is named by the original's SHA-256, so a
 picture sent under several URLs is stored once. The CDN serves it by its path
 in the bucket and resizes it (utils/cdn_proxy.py).
 """
+import functools
 import io
 from dataclasses import dataclass
 from typing import Optional
@@ -90,13 +91,20 @@ def _as_webp(image: Image.Image) -> Compressed:
     return Compressed(buffer.getvalue(), 'webp', *picture.size)
 
 
+@functools.cache
+def _bucket():
+    """Our public bucket, made once: each new storage builds its own S3 client
+    (~0.5 s of CPU). Its connections are per thread, so threads may share it."""
+    return get_public_storage()
+
+
 def store_copy(original: bytes, sha256: str) -> Optional[StoredCopy]:
     """Our compressed copy of `original` in the public bucket (uploaded unless
     it is there already), or None when it is not a picture we read."""
     compressed = compress(original)
     if compressed is None:
         return None
-    storage = get_public_storage()
+    storage = _bucket()
     name = f'{FOLDER}/{sha256}.{compressed.extension}'
     if not storage.exists(name):
         name = storage.save(name, ContentFile(compressed.content))

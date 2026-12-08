@@ -26,6 +26,7 @@ class OurBucket:
 
     def setUp(self):
         super().setUp()
+        from ..services.thumbnail_copies import _bucket
         from ..utils.cdn_proxy import public_bucket_url
 
         self.bucket = InMemoryStorage(base_url=BUCKET_URL)
@@ -36,8 +37,9 @@ class OurBucket:
         patcher = patch.object(Stations._meta.get_field('thumbnail'), 'storage', self.bucket)
         patcher.start()
         self.addCleanup(patcher.stop)
-        public_bucket_url.cache_clear()
-        self.addCleanup(public_bucket_url.cache_clear)
+        for cached in (public_bucket_url, _bucket):
+            cached.cache_clear()
+            self.addCleanup(cached.cache_clear)
 
 
 def make_station(slug, **extra):
