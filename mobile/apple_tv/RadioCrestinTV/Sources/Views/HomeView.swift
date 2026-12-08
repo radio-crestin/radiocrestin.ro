@@ -129,10 +129,10 @@ enum HomeLayout {
 
     /// What plays, over the first row (`NowPlayingRow`): its picture, and
     /// the room around it inside its focus platter.
-    static let nowPlayingSide: CGFloat = 132
-    static let nowPlayingInset: CGFloat = 18
+    static let nowPlayingSide: CGFloat = 120
+    static let nowPlayingInset: CGFloat = 16
     /// The room it takes over the rows, the gap under it included.
-    static let nowPlayingRoom: CGFloat = nowPlayingSide + 2 * nowPlayingInset + 28
+    static let nowPlayingRoom: CGFloat = nowPlayingSide + 2 * nowPlayingInset + 36
 
     /// From the top of the screen to the first row: under what plays,
     /// when something does.
@@ -416,7 +416,6 @@ struct HomeView: View {
             }
             HomeListHeader(
                 top: top,
-                nightModes: nightModes,
                 isActive: isActive,
                 focusRequest: headerFocus,
                 onOpenSettings: onOpenSettings,
@@ -670,7 +669,8 @@ private struct NowPlayingOverlay: View {
                 default: break
                 }
             }
-            .padding(.leading, HomeLayout.margin - HomeLayout.nowPlayingInset)
+            // Its edge on the rows' first cards.
+            .padding(.leading, HomeLayout.margin)
             .padding(.top, HomeLayout.listTop)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .opacity(top.isPastFirstRow ? 0 : 1)

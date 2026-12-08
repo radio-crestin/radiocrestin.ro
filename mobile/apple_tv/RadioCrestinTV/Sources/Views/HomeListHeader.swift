@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The list's buttons, in the top right corner on the brand's line: the
-/// sleep timer and Settings.
+/// The list's button, in the top right corner on the brand's line:
+/// Settings. The sleep timer is the station page's (the user: "on
+/// homepage, don't display the sleep button.. only in the station").
 ///
 /// Drawn over the page, not in it: the top of the page lies over the
 /// scroller's upper edge, where tvOS gives focus to nothing (see
@@ -10,7 +11,6 @@ import SwiftUI
 /// the focus it fades out with the page's top, out of the focus's reach.
 struct HomeListHeader: View {
     @ObservedObject var top: HomeTop
-    let nightModes: NightModes
     /// The list shows, and no favorite is being moved.
     let isActive: Bool
     /// Changed when its buttons should take the focus.
@@ -22,18 +22,12 @@ struct HomeListHeader: View {
     /// cards under the corner.
     let onDown: () -> Void
 
-    private enum Item: Hashable { case sleep, settings }
+    private enum Item: Hashable { case settings }
     @FocusState private var focused: Item?
 
     var body: some View {
         let takesFocus = isActive && !top.isPastFirstRow
         HStack(alignment: .top, spacing: CircleControl.gap) {
-            CornerSlot(name: SleepTimerButton.name(nightModes), isFocused: focused == .sleep) {
-                SleepTimerButton(nightModes: nightModes)
-                    .disabled(!takesFocus)
-                    .focused($focused, equals: .sleep)
-                    .onMoveCommand(perform: moved)
-            }
             CornerSlot(name: "Setări", isFocused: focused == .settings) {
                 CircleControl(
                     icon: "gearshape",
