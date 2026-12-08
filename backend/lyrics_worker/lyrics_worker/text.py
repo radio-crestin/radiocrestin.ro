@@ -8,6 +8,8 @@ LABEL = re.compile(
     r'^\s*[\[(]?\s*(refren|refrenul|cor|strofa|strofă|verse|chorus|bridge|pre-?chorus|intro|outro|final|'
     r'punte|bis|solo|instrumental)\b[^\]\)]*[\])]?\s*:?\s*(x\s*\d+)?\s*$', re.IGNORECASE)
 REPEAT = re.compile(r'\s*[\(\[]?\s*(x\s*\d+|\d+\s*x|bis)\s*[\)\]]?\s*$', re.IGNORECASE)
+# Romanian songbooks' repeat signs around the lines sung twice: "/: Sufletu-mi înviorezi," ... "Tu mă duci :/".
+REPEAT_SIGNS = re.compile(r'^\s*/+\s*:\s*|\s*:\s*[/\\]+\s*$')
 TIME_TAG = re.compile(r'\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]')
 # Romanian's comma-below letters; old fonts used cedillas.
 CEDILLAS = str.maketrans({'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț'})
@@ -50,7 +52,7 @@ def sung_lines(lyrics: str) -> list[str]:
         line = ' '.join(raw.translate(CEDILLAS).split())
         if LABEL.match(line):
             line = ''
-        line = REPEAT.sub('', line).strip()
+        line = REPEAT_SIGNS.sub('', REPEAT.sub('', line)).strip()
         if line or (out and out[-1]):
             out.append(line)
     while out and not out[-1]:

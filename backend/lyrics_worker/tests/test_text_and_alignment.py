@@ -33,6 +33,11 @@ def test_sung_lines_drop_labels_and_repeat_marks_and_keep_one_blank_between_vers
     assert text.sung_lines(lyrics) == ['', 'Har, har', '', 'Aleluia', '', 'Slavă Ție'][1:]
 
 
+def test_songbook_repeat_signs_are_not_sung():
+    lyrics = ' /: Sufletu-mi înviorezi,\n Prin minuni Tu mă conduci :/ \nȘi Îți cânt!:\\\nAleluia!: /'
+    assert text.sung_lines(lyrics) == ['Sufletu-mi înviorezi,', 'Prin minuni Tu mă conduci', 'Și Îți cânt!', 'Aleluia!']
+
+
 def test_lrc_times_and_pauses():
     assert text.lrc([(12.5, 'Har'), (75.237, ''), (3600.0, 'Amin')]) == '[00:12.50] Har\n[01:15.24]\n[60:00.00] Amin'
 
