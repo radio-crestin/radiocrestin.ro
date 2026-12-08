@@ -14,7 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../appAudioHandler.dart';
 import '../../constants.dart';
+import 'tv_fireplace_video.dart';
 import 'tv_media_file_cache.dart';
+import 'tv_video_quality.dart';
 
 SharedPreferences get _prefs => GetIt.instance<SharedPreferences>();
 
@@ -111,11 +113,14 @@ class TvBackgroundVideo {
     required this.slug,
     required this.kind,
     required this.videoUrl,
+    this.hlsUrl,
+    this.qualities = const [],
     this.soundUrl,
     this.author = '',
     this.sourceUrl,
   });
 
+  /// A list saved by an older version has no `hls_url` nor `qualities`.
   factory TvBackgroundVideo.fromJson(Map<String, dynamic> json) {
     String? url(String key) {
       final value = json[key] as String?;
@@ -126,6 +131,12 @@ class TvBackgroundVideo {
       slug: json['slug'] as String? ?? '',
       kind: json['kind'] as String? ?? '',
       videoUrl: json['video_url'] as String? ?? '',
+      hlsUrl: url('hls_url'),
+      qualities: [
+        if (json['qualities'] case final List list)
+          for (final item in list)
+            if (TvVideoQuality.fromJson(item) case final quality?) quality,
+      ],
       soundUrl: url('sound_url'),
       author: json['author'] as String? ?? '',
       sourceUrl: url('source_url'),
@@ -136,7 +147,16 @@ class TvBackgroundVideo {
 
   /// "fireplace", "rain", "snow", …
   final String kind;
+
+  /// A 1080p H.264 file, which every version of the app loops.
   final String videoUrl;
+
+  /// Its HLS master: the fire, streamed while its file downloads.
+  final String? hlsUrl;
+
+  /// Its files, best first; this TV keeps one
+  /// ([TvVideoQualityChoice.keptOf]).
+  final List<TvVideoQuality> qualities;
   final String? soundUrl;
   final String author;
   final String? sourceUrl;
@@ -150,8 +170,28 @@ class TvBackgroundVideo {
     return null;
   }
 
-  /// Its files: the video, then its sound if it has one.
-  List<String> get files => [videoUrl, if (soundUrl case final sound?) sound];
+  /// Every address it has: one that changes in the list is another fire.
+  List<String> get addresses => [
+        videoUrl,
+        if (hlsUrl case final hls?) hls,
+        for (final quality in qualities) quality.url,
+        if (soundUrl case final sound?) sound,
+      ];
+
+  /// The video file [tv] keeps: its quality for [tv], else `video_url`.
+  String keptVideoUrl(TvVideoCapabilities? tv) =>
+      TvVideoQualityChoice.keptOf(qualities, tv)?.url ?? videoUrl;
+
+  /// The files [tv] keeps: the video, then its sound if it has one.
+  List<String> keptFiles(TvVideoCapabilities? tv) => [
+        keptVideoUrl(tv),
+        if (soundUrl case final sound?) sound,
+      ];
+
+  /// Its video's files, best first: a copy of any plays while the one
+  /// kept downloads.
+  List<String> get videoFiles =>
+      {for (final quality in qualities) quality.url, videoUrl}.toList();
 
   /// The list's first fireplace: the editor's order.
   static TvBackgroundVideo? firstFireplace(List<TvBackgroundVideo> videos) =>
@@ -221,12 +261,19 @@ enum TvFireplaceFiles {
   /// they are here.
   downloading,
 
+  /// The fire shows from its stream while its file downloads
+  /// ([TvFireplace.downloadProgress]); it plays from this TV once here.
+  streaming,
+
   /// Here: the fire plays from this TV.
   ready,
 
   /// The last download failed and no copy is here: the fire stays out
   /// until a later try or a press of its button brings them.
-  failed,
+  failed;
+
+  /// The fire plays, from this TV or from its stream.
+  bool get firePlays => this == ready || this == streaming;
 }
 
 /// The fireplace, as Apple TV's `Fireplace`: a fire's video looping,
@@ -241,10 +288,16 @@ enum TvFireplaceFiles {
 /// media_kit players of their own, which take no audio focus: the radio is
 /// never ducked.
 ///
-/// The files are downloaded first, into the app's cache folder
-/// ([TvMediaFileCache]), when the listener lights the fire (or at launch if
-/// it burns), and loop from there: the fire shows only once both
-/// are here, never streamed. A download that fails leaves the fire out,
+/// The files are downloaded into the app's cache folder
+/// ([TvMediaFileCache]) when the listener lights the fire (or at launch if
+/// it burns), and loop from there, the video at the quality this TV keeps
+/// ([TvVideoQualityChoice]). Until the video is here, the fire shows from
+/// its HLS stream, its sound first downloaded; the file takes the
+/// stream's place where a loop ends ([TvFireplaceVideo]), and the video no
+/// longer touches the network. A copy of the video already here plays
+/// instead of the stream. A list without a stream (an older backend), or
+/// a stream that does not come, shows the fire only once both files are
+/// here. A download that fails with no fire showing leaves the fire out,
 /// says so ([files]) and is tried again later.
 class TvFireplace extends ChangeNotifier {
   TvFireplace._();
@@ -281,7 +334,8 @@ class TvFireplace extends ChangeNotifier {
   /// Where the fire's files are, for the corner button and Settings.
   TvFireplaceFiles files = TvFireplaceFiles.idle;
 
-  /// How far the download is, 0 to 1, while [files] is downloading.
+  /// How far the download is, 0 to 1, while [files] is downloading (both
+  /// files) or streaming (the video).
   double downloadProgress = 0;
 
   TvMediaFileCache? _cache;
@@ -289,12 +343,16 @@ class TvFireplace extends ChangeNotifier {
   Timer? _retry;
   int _failures = 0;
 
-  Player? _videoPlayer;
-  String? _videoFile;
+  late final _video = TvFireplaceVideo(onChange: _onVideo);
 
-  /// The fire's video, once its file is here and opened.
-  VideoController? videoController;
+  /// The fire's video, once its file or its stream is opened.
+  VideoController? get videoController => _video.controller;
+
+  /// The file's picture, under [videoController] until the stream's loop
+  /// ends.
+  VideoController? get incomingVideoController => _video.incoming;
   Player? _soundPlayer;
+  String? _soundFile;
 
   bool _radioIsVideo = false;
   TvFireplaceSoundInputs _inputs = const TvFireplaceSoundInputs();
@@ -321,7 +379,10 @@ class TvFireplace extends ChangeNotifier {
   TvFireplaceSoundInputs get soundInputs => _inputs;
 
   /// The video file playing now, in the cache folder (for the e2e tests).
-  String? get videoFile => _videoFile;
+  String? get videoFile => _video.file;
+
+  /// The stream playing now, while the file downloads (for the e2e tests).
+  String? get videoStream => _video.stream;
 
   /// Starts following the settings, the radio and the app; Android TV only.
   void start() {
@@ -356,7 +417,7 @@ class TvFireplace extends ChangeNotifier {
       if (response.statusCode == 200) {
         unawaited(_prefs.setString(_listKey, response.body));
         final first = _firstFireplace(response.body);
-        if (!listEquals(first?.files, video?.files)) {
+        if (!listEquals(first?.addresses, video?.addresses)) {
           video = first;
           if (!settings.burns) await _dropFiles();
         }
@@ -445,20 +506,30 @@ class TvFireplace extends ChangeNotifier {
       return;
     }
     final cache = await _fileCache();
-    final urls = fire.files;
+    final tv = await TvVideoCapabilities.current();
+    final kept = fire.keptVideoUrl(tv);
+    final urls = fire.keptFiles(tv);
     // The progress shows only while no fire is here to show.
     if (videoController == null) _setFiles(TvFireplaceFiles.downloading);
     try {
-      final local = <String>[];
-      for (final (index, url) in urls.indexed) {
-        local.add(await cache.file(url, onProgress: (fraction) {
-          if (files != TvFireplaceFiles.downloading) return;
-          downloadProgress = (index + fraction) / urls.length;
-          notifyListeners();
-        }));
+      await _showWhileDownloading(fire, cache, kept, tv);
+      // Streamed, the fire has its crackle first: it is small.
+      final streams = files == TvFireplaceFiles.streaming;
+      final order = streams ? urls.reversed.toList() : urls;
+      final local = <String, String>{};
+      for (final (index, url) in order.indexed) {
+        local[url] = await cache.file(
+          url,
+          onProgress: (fraction) =>
+              _onProgress(index, order.length, fraction, isVideo: url == kept),
+        );
+        if (url == fire.soundUrl && shown == fire) {
+          await _openSound(local[url]);
+        }
       }
-      if (video != fire || !settings.burns) return;
-      await _openPlayers(fire, local);
+      final streamsIt = shown == fire && videoStream != null;
+      if (video != fire || !(settings.burns || streamsIt)) return;
+      await _openPlayers(fire, local[kept]!, local[fire.soundUrl]);
       await cache.keepOnly(urls);
       _failures = 0;
     } catch (e) {
@@ -468,9 +539,56 @@ class TvFireplace extends ChangeNotifier {
     }
   }
 
+  /// Shows [fire] while its [kept] video downloads: from a copy of its
+  /// video already here (another quality), else from its stream; unless
+  /// [kept] is here, or a fire shows already (an older one, or this one's
+  /// stream).
+  Future<void> _showWhileDownloading(
+    TvBackgroundVideo fire,
+    TvMediaFileCache cache,
+    String kept,
+    TvVideoCapabilities? tv,
+  ) async {
+    if (videoController != null || cache.cachedFile(kept) != null) return;
+    MediaKit.ensureInitialized();
+    final copy = fire.videoFiles.map(cache.cachedFile).nonNulls.firstOrNull;
+    if (copy != null) return _openVideo(fire, copy);
+    final hls = fire.hlsUrl;
+    if (hls == null || !_fireBurns || !_inputs.isAppActive) return;
+    final quality = TvVideoQualityChoice.streamedOf(
+      fire.qualities,
+      TvVideoQualityChoice.keptOf(fire.qualities, tv),
+    );
+    if (!await _video.openStream(hls, quality: quality)) return;
+    shown = fire;
+    _setFiles(TvFireplaceFiles.streaming);
+    _update();
+  }
+
+  void _onProgress(
+    int index,
+    int count,
+    double fraction, {
+    required bool isVideo,
+  }) {
+    final progress = switch (files) {
+      TvFireplaceFiles.downloading => (index + fraction) / count,
+      TvFireplaceFiles.streaming when isVideo => fraction,
+      _ => null,
+    };
+    if (progress == null) return;
+    // Once a percent: the screens behind the fire rebuild each time.
+    final moved = (progress * 100).round() != (downloadProgress * 100).round();
+    downloadProgress = progress;
+    if (moved) notifyListeners();
+  }
+
   void _setFiles(TvFireplaceFiles state) {
     files = state;
-    if (state == TvFireplaceFiles.downloading) downloadProgress = 0;
+    if (state == TvFireplaceFiles.downloading ||
+        state == TvFireplaceFiles.streaming) {
+      downloadProgress = 0;
+    }
     notifyListeners();
   }
 
@@ -485,99 +603,99 @@ class TvFireplace extends ChangeNotifier {
   }
 
   /// The fire put out (or its button hidden): no more tries. The files
-  /// and the paused players stay for the next time it is lit.
+  /// and the paused players (a stream too) stay for the next time it is
+  /// lit.
   void _release() {
     _retry?.cancel();
     _failures = 0;
-    if (files != TvFireplaceFiles.ready) _setFiles(TvFireplaceFiles.idle);
+    if (files != TvFireplaceFiles.ready &&
+        files != TvFireplaceFiles.streaming) {
+      _setFiles(TvFireplaceFiles.idle);
+    }
   }
 
   /// A new fireplace while it is off: the old files go.
   Future<void> _dropFiles() async {
     await _closePlayers();
     final cache = await _fileCache();
-    await cache.keepOnly(video?.files ?? const []);
+    final tv = await TvVideoCapabilities.current();
+    await cache.keepOnly(video?.keptFiles(tv) ?? const []);
   }
 
   // MARK: - Players
 
-  /// Opens [fire]'s local files, unless they play already. A fire before
-  /// it closes only once the new one stands in its place, a moment later:
-  /// the backdrop must never hold a player already gone.
-  Future<void> _openPlayers(TvBackgroundVideo fire, List<String> local) async {
-    if (shown == fire && _videoFile == local.first && _videoPlayer != null) {
-      _setFiles(TvFireplaceFiles.ready);
-      return;
-    }
+  /// Opens [fire]'s local files, unless they play already. The video takes
+  /// the place of what shows where its loop ends ([TvFireplaceVideo]);
+  /// another fire's crackle comes with its picture. A fire before closes
+  /// only once the new one stands in its place: the backdrop must never
+  /// hold a player already gone.
+  Future<void> _openPlayers(
+    TvBackgroundVideo fire,
+    String file,
+    String? sound,
+  ) async {
     MediaKit.ensureInitialized();
-    final videoPlayer = await _loopPlayer(local.first);
-    final soundPlayer =
-        fire.soundUrl == null ? null : await _loopPlayer(local.last);
-    final before = [_videoPlayer, _soundPlayer];
+    if (shown == fire) await _openSound(sound);
+    await _openVideo(fire, file);
+    // Another change took its place, or it waits for the fire to be off
+    // screen.
+    if (_video.file != file) return;
+    await _openSound(sound);
+  }
+
+  /// Shows [fire]'s video [file], at once or where the loop ends.
+  Future<void> _openVideo(TvBackgroundVideo fire, String file) async {
+    await _video.showFile(file);
+    if (_video.file != file) return;
+    shown = fire;
+    _setFiles(TvFireplaceFiles.ready);
+    _update();
+  }
+
+  /// Opens the crackle's [file], unless it plays already; null: none.
+  Future<void> _openSound(String? file) async {
+    if (file == _soundFile && (file == null || _soundPlayer != null)) return;
+    MediaKit.ensureInitialized();
+    final player = file == null ? null : await tvLoopPlayer(file);
+    final before = _soundPlayer;
     _fade?.cancel();
     _soundPlays = false;
     _soundVolume = 0;
-    _videoPlayer = videoPlayer;
-    _videoFile = local.first;
-    videoController = VideoController(videoPlayer);
-    _soundPlayer = soundPlayer;
-    shown = fire;
-    files = TvFireplaceFiles.ready;
-    _inputs = _inputs.copyWith(hasSound: soundPlayer != null);
+    _soundPlayer = player;
+    _soundFile = file;
+    _inputs = _inputs.copyWith(hasSound: player != null);
     _update();
-    _disposeLater(before);
-  }
-
-  /// A muted player looping [file], paused.
-  static Future<Player> _loopPlayer(String file) async {
-    final player = Player(
-      configuration: const PlayerConfiguration(title: 'Radio Crestin'),
-    );
-    await player.setVolume(0);
-    await player.setPlaylistMode(PlaylistMode.single);
-    await player.open(Media(Uri.file(file).toString()), play: false);
-    return player;
+    tvDisposePlayersLater([before]);
   }
 
   /// The fire's files went from the cache (a new fireplace listed while
   /// the fire is out): its players go with them.
   Future<void> _closePlayers() async {
     _fade?.cancel();
-    final before = [_videoPlayer, _soundPlayer];
-    _videoPlayer = null;
+    final sound = _soundPlayer;
     _soundPlayer = null;
-    _videoFile = null;
-    videoController = null;
+    _soundFile = null;
     shown = null;
     _soundPlays = false;
     _soundVolume = 0;
     _inputs = _inputs.copyWith(hasSound: false);
-    notifyListeners();
-    _disposeLater(before);
+    if (files == TvFireplaceFiles.streaming) files = TvFireplaceFiles.idle;
+    _video.close();
+    tvDisposePlayersLater([sound]);
   }
 
-  /// After the backdrop's fade (0.8 s), which may still show [players].
-  static void _disposeLater(List<Player?> players) {
-    if (players.every((player) => player == null)) return;
-    for (final player in players) {
-      unawaited(player?.pause());
+  /// The fire's picture changed: a file in the stream's place means the
+  /// fire plays from this TV.
+  void _onVideo() {
+    if (files == TvFireplaceFiles.streaming && _video.file != null) {
+      files = TvFireplaceFiles.ready;
     }
-    Timer(const Duration(seconds: 2), () {
-      for (final player in players) {
-        unawaited(player?.dispose());
-      }
-    });
+    _update();
   }
 
   void _update() {
     final fireBurns = _fireBurns;
-    final player = _videoPlayer;
-    if (player != null) {
-      final shows = isShowing && _inputs.isAppActive;
-      if (shows != player.state.playing) {
-        unawaited(shows ? player.play() : player.pause());
-      }
-    }
+    _video.setOnScreen(isShowing && _inputs.isAppActive);
     _inputs = _inputs.copyWith(fireBurns: fireBurns);
     _applySound();
     notifyListeners();
@@ -652,7 +770,7 @@ class TvFireplace extends ChangeNotifier {
     _lifecycle?.dispose();
     _fade?.cancel();
     settings.removeListener(_onSettings);
-    unawaited(_videoPlayer?.dispose());
+    _video.dispose();
     unawaited(_soundPlayer?.dispose());
     super.dispose();
   }

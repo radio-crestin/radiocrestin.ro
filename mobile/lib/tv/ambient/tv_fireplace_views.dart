@@ -12,6 +12,10 @@ import 'tv_gallery_picture.dart';
 /// the fire's video under it: the picture fades out over the fire once its
 /// first frame is on screen, and back in when the fire is put out.
 ///
+/// While the fire's file waits to take its stream's place, the file's
+/// picture lies under the stream's, so the switch shows no black frame
+/// (`TvFireplaceVideo`).
+///
 /// The picture fades painted with an alpha and the dim is a painted
 /// colour, never an opacity layer over the video (see `CLAUDE.md`).
 class TvFireplaceBackdrop extends StatefulWidget {
@@ -45,6 +49,9 @@ class _TvFireplaceBackdropState extends State<TvFireplaceBackdrop>
   /// ends.
   VideoController? _shown;
 
+  /// The file's picture under [_shown], until the stream's loop ends.
+  VideoController? _incoming;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +68,9 @@ class _TvFireplaceBackdropState extends State<TvFireplaceBackdrop>
 
   void _onFireplace() {
     final controller = _fireplace.isShowing ? _fireplace.videoController : null;
+    final incoming =
+        controller == null ? null : _fireplace.incomingVideoController;
+    if (incoming != _incoming) setState(() => _incoming = incoming);
     if (controller != null) {
       if (_shown != controller) setState(() => _shown = controller);
       unawaited(_fadeInOnceShown(controller));
@@ -87,13 +97,17 @@ class _TvFireplaceBackdropState extends State<TvFireplaceBackdrop>
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (controller != null)
-          Video(
-            controller: controller,
-            controls: NoVideoControls,
-            fit: BoxFit.cover,
-            fill: Colors.black,
-          ),
+        // Keyed: the file's picture, once it takes the stream's place,
+        // keeps its surface.
+        for (final video in [_incoming, controller])
+          if (video != null)
+            Video(
+              key: ObjectKey(video),
+              controller: video,
+              controls: NoVideoControls,
+              fit: BoxFit.cover,
+              fill: Colors.black,
+            ),
         TvGalleryPicture(url: widget.pictureUrl, opacity: _pictureShown),
         AnimatedBuilder(
           animation: _fireIn,
@@ -158,9 +172,7 @@ class TvFireplaceButton extends StatelessWidget {
               ? Icons.local_fire_department_rounded
               : Icons.local_fire_department_outlined,
           name: nameFor(fireplace, isOn: isOn),
-          tint: isOn && files == TvFireplaceFiles.ready
-              ? TvColors.primary
-              : null,
+          tint: isOn && files.firePlays ? TvColors.primary : null,
           isLoading: isOn && files == TvFireplaceFiles.downloading,
           onPressed: () => isOn && files == TvFireplaceFiles.failed
               ? fireplace.retryNow()

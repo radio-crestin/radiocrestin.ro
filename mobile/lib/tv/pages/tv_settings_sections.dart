@@ -62,11 +62,14 @@ String _fireplaceFooter(TvFireplaceSettings fireplace) {
     return 'Ascuns, butonul cu flacără nu mai apare în colțul de sus și '
         'focul rămâne stins.';
   }
-  final files =
-      fireplace.isOn ? TvFireplace.instance.files : TvFireplaceFiles.idle;
+  final fire = TvFireplace.instance;
+  final files = fireplace.isOn ? fire.files : TvFireplaceFiles.idle;
   return switch (files) {
     TvFireplaceFiles.downloading => 'Focul se descarcă o singură dată pe '
         'televizor, apoi pornește de aici, fără internet.',
+    TvFireplaceFiles.streaming => 'Focul vine acum de pe internet și se '
+        'păstrează pe televizor (${tvPercent(fire.downloadProgress)}), '
+        'apoi pornește de aici, fără internet.',
     TvFireplaceFiles.failed => 'Focul nu s-a putut descărca. Încercăm din '
         'nou peste câteva minute; butonul cu flacără din colțul de sus '
         'încearcă imediat.',
