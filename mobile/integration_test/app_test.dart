@@ -2511,6 +2511,76 @@ void main() {
     });
   });
 
+  // A TV channel or a playlist's video shows its picture as fast as the
+  // Apple TV app does. The fake server's video HLS (harness/
+  // live_video_hls.dart) answers on the device's loopback, so a start
+  // here is the app's own time: its player, its pipeline, its awaits.
+  group('Video', () {
+    /// How long a tap may take to show a video's first frame, and to have
+    /// its picture and sound moving: about twice what a debug build takes
+    /// on a simulator or emulator (0.1–0.75 s to the first frame). Before
+    /// 1.6.2 the iPhone simulator showed no picture at all, and Android's
+    /// player hung on the second video it opened.
+    const firstFrameWithin = Duration(milliseconds: 1500);
+    const movingWithin = Duration(milliseconds: 2500);
+
+    /// The longest the app may go without taking a tap meanwhile.
+    const uiStallUnder = Duration(seconds: 1);
+
+    void expectFast(VideoStart start) {
+      expect(start.firstFrame, lessThan(firstFrameWithin),
+          reason: 'the first frame shows at once ($start)');
+      expect(start.moving, lessThan(movingWithin),
+          reason: 'the picture and sound move at once ($start)');
+      expect(start.longestUiStall, lessThan(uiStallUnder),
+          reason: 'the app stays responsive while it starts ($start)');
+    }
+
+    String channel(FakeStation station) => '/hls/${station.slug}/';
+
+    test('a TV channel shows its picture at once', (app) async {
+      expectFast(await app.expectVideoStarts(channel(Stations.tvOne),
+          tap: () => app.tapStation(Stations.tvOne)));
+    });
+
+    test('the next TV channel shows its picture at once', (app) async {
+      await app.expectVideoStarts(channel(Stations.tvOne),
+          tap: () => app.tapStation(Stations.tvOne));
+      await app.closeFullPlayer();
+
+      final start = await app.expectVideoStarts(channel(Stations.tvTwo),
+          tap: () => app.tapStation(Stations.tvTwo));
+      expectFast(start);
+      await app.pumpFor(const Duration(seconds: 2));
+      final settledAt = DateTime.now();
+      await app.pumpFor(const Duration(seconds: 4));
+      expect(server.mediaBytesSent(Stations.tvOne, since: settledAt), 0,
+          reason: 'the channel before stopped streaming');
+    });
+
+    test("a playlist's video starts at once, and so does the next one",
+        (app) async {
+      const station = Stations.videoPlaylist;
+      expectFast(await app.expectVideoStarts('item=1',
+          tap: () => app.tapStation(station)));
+
+      expectFast(await app.expectVideoStarts('item=2',
+          tap: () => app.tapKey('pl-row-${station.secondVideoItemId}')));
+    });
+
+    // Only with --dart-define=E2E_EXTRA_VIDEO_URLS=<urls>: how fast real
+    // streams on the internet start, one after the other.
+    test('videos on the internet start', (app) async {
+      const station = Stations.videoPlaylist;
+      await app.expectVideoStarts('item=1', tap: () => app.tapStation(station));
+      for (final (n, url) in StationCatalog.extraVideoUrls.indexed) {
+        await app.expectVideoStarts(url,
+            tap: () => app.tapKey('pl-row-${station.id * 100 + n}'),
+            within: const Duration(seconds: 40));
+      }
+    }, skip: StationCatalog.extraVideoUrls.isEmpty);
+  });
+
   // Last, for its BACK test: it leaves the app in the background, where
   // the tests above could not drive it. Android doesn't let an app bring
   // itself back.
