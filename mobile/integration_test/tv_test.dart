@@ -1739,10 +1739,14 @@ void main() {
           timeout: const Duration(seconds: 10),
         );
 
-    /// A fresh install's: the button shown, the fire out.
+    /// A fresh install's: the button shown, the fire out, its sound
+    /// "Încet".
     void restoreDefaults() {
       if (settings.isOn) settings.toggle();
       if (!settings.isAvailable) settings.setAvailable(true);
+      if (settings.soundLevel != TvFireplaceSoundLevel.quiet) {
+        settings.setSoundLevel(TvFireplaceSoundLevel.quiet);
+      }
     }
 
     test(
@@ -1777,8 +1781,9 @@ void main() {
 
     test(
         'pressed, the fire downloads into the app\'s cache first, then shows '
-        'and crackles under the radio only while it plays; lit again, it '
-        'comes from the cache', (app) async {
+        'and crackles, under the radio and while it pauses; silent at '
+        '"Oprit", put out and out of the app; lit again, it comes from the '
+        'cache', (app) async {
       final since = DateTime.now();
       try {
         await playAlpha(app);
@@ -1802,20 +1807,31 @@ void main() {
         await expectCrackle(app,
             plays: true, reason: 'the crackle to play quietly under the radio');
 
-        // The radio paused: the crackle fades out; played: it comes back.
+        // The radio paused: the crackle goes on, alone, past a fade.
         await app.pressRemote(LogicalKeyboardKey.arrowDown);
         expect(focusedButton(app), 'Pauză');
         await app.pressRemote(LogicalKeyboardKey.select);
         await app.waitFor(() => !app.audio.playbackState.value.playing,
             reason: 'the radio to pause');
-        await expectCrackle(app,
-            plays: false, reason: 'the crackle to stop with the radio');
-        expect(fireplace.isShowing, isTrue,
-            reason: 'the fire still burns, without a sound');
+        await app.pumpFor(const Duration(seconds: 2));
+        expect(fireplace.soundIsPlaying, isTrue,
+            reason: 'the crackle goes on while the radio pauses');
+        expect(fireplace.soundVolume, TvFireplaceSoundLevel.quiet.share,
+            reason: 'at its level, as under the radio');
         await app.pressRemote(LogicalKeyboardKey.select);
         await expectPlays(app, Stations.alpha, since: DateTime.now());
         await expectCrackle(app,
-            plays: true, reason: 'the crackle to come back with the radio');
+            plays: true, reason: 'the crackle to go on under the radio');
+
+        // "Sunet șemineu" at "Oprit": the fire burns without a sound.
+        settings.setSoundLevel(TvFireplaceSoundLevel.off);
+        await expectCrackle(app,
+            plays: false, reason: 'the crackle to stop at "Oprit"');
+        expect(fireplace.isShowing, isTrue,
+            reason: 'the fire still burns, without a sound');
+        settings.setSoundLevel(TvFireplaceSoundLevel.quiet);
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to come back at "Încet"');
 
         // Put out from the corner: no fire, no crackle, the radio plays on.
         await reachCorner(app, 'Șemineu pornit');
@@ -1836,6 +1852,12 @@ void main() {
             plays: true, reason: 'the crackle to come back with the fire');
         expect(fireDownloads(since), hasLength(2),
             reason: 'lit again from the cache: nothing downloaded again');
+
+        // Out of the app: silent; back in it, the crackle comes back.
+        await app.inBackground(() => expectCrackle(app,
+            plays: false, reason: 'the crackle to stop out of the app'));
+        await expectCrackle(app,
+            plays: true, reason: 'the crackle to come back with the app');
       } finally {
         restoreDefaults();
       }
