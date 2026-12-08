@@ -7,9 +7,9 @@ class DailyVerse(models.Model):
 
     A verse with a date shows on that day (Romanian time); on the other days every app gets the
     same verse, picked from the enabled verses without a date (`services/daily_verse.py`). Served
-    by /api/v1/daily-verse/. The dated ones are versete-biblice.ro's own verses of the day, fetched
-    every night at 01:00 (`services/daily_verse_sync.py`), so a reference is unique only among the
-    verses without a date: a day may repeat one of them.
+    by /api/v1/daily-verse/. The dated ones are the verses of the day Radio Crestin's WhatsApp groups
+    get (resursecrestine.ro's feed), fetched every night at 01:00 (`services/daily_verse_sync.py`), so a
+    reference is unique only among the verses without a date: a day may repeat one of them.
     """
 
     reference = models.CharField(_("Reference"), max_length=100, help_text=_('For example "Ioan 3:16".'))
@@ -23,7 +23,8 @@ class DailyVerse(models.Model):
     text = models.TextField(_("Text"))
     translation = models.CharField(
         _("Translation"), max_length=20, default='RCCV',
-        help_text=_("RCCV: Romanian Corrected Cornilescu Version. VDCC: the same, as versete-biblice.ro gives it."),
+        help_text=_("RCCV: Romanian Corrected Cornilescu Version (our own verses). "
+                    "Cornilescu: as resursecrestine.ro gives it (the dated verses)."),
     )
     date = models.DateField(
         _("Date"), null=True, blank=True, unique=True,
