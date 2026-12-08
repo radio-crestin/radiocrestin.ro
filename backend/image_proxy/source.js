@@ -1,6 +1,7 @@
 // Fetches source images safely (SSRF guard). A source must match the allow-list
 // (scheme + host + port + path prefix); its host must resolve only to public
-// addresses; every redirect is checked again; only images, size- and time-limited.
+// addresses; every redirect is checked again; images only, size- and time-limited
+// (createSourceFetcher), or our bucket's media, streamed (createMediaFetcher).
 //
 // Allow-list: SOURCE_ALLOWLIST, URL prefixes separated by commas or spaces, e.g.
 //   https://pictures.example.com/  https://*.cdn.example.com/  https://s3.example.com:8443/bucket/
@@ -167,14 +168,14 @@ function tlsOptions(url) {
   return net.isIP(hostname) ? { host: hostname } : { host: hostname, servername: hostname };
 }
 
-async function requestOnce(url, { proxy, resolve, signal }) {
+async function requestOnce(url, { proxy, resolve, signal, method = "GET", headers = {} }) {
   const addresses = await publicAddresses(bareHostname(url), resolve);
   const options = {
-    method: "GET",
+    method,
     host: bareHostname(url),
     port: portOf(url),
     path: `${url.pathname}${url.search}`,
-    headers: { Host: url.host, Accept: "image/*", "Accept-Encoding": "identity", "User-Agent": USER_AGENT },
+    headers: { Accept: "image/*", ...headers, Host: url.host, "Accept-Encoding": "identity", "User-Agent": USER_AGENT },
     signal,
   };
   let client = url.protocol === "https:" ? https : http;
@@ -226,42 +227,78 @@ function networkError(err) {
   return new SourceError(502, "Origin fetch failed", { detail: err.code || err.message });
 }
 
+// Opens `raw` once it passed the allow-list and the address checks, following redirects
+// that pass them too; resolves to the origin's answer (any status but a redirect).
+async function openChecked(raw, { allowlist, proxy, resolve, signal, maxRedirects, method, headers }) {
+  let url = checkSourceUrl(raw, allowlist);
+  for (let redirects = 0; ; redirects++) {
+    let res;
+    try {
+      res = await requestOnce(url, { proxy, resolve, signal, method, headers });
+    } catch (err) {
+      throw networkError(err);
+    }
+    const location = res.headers.location;
+    if (!REDIRECT_STATUSES.has(res.statusCode) || !location) return res;
+    res.resume();
+    if (redirects >= maxRedirects) throw new SourceError(502, "Too many redirects");
+    url = checkSourceUrl(new URL(location, url).href, allowlist);
+  }
+}
+
 function createSourceFetcher({
   allowlist = [], proxy = null, resolve = (host) => dns.promises.lookup(host, { all: true }),
   timeoutMs = 10_000, maxBytes = 20 * 1024 * 1024, maxRedirects = 3,
 } = {}) {
   return async function fetchSource(raw) {
     const signal = AbortSignal.timeout(timeoutMs);
-    let url = checkSourceUrl(raw, allowlist);
-    for (let redirects = 0; ; redirects++) {
-      let res;
-      try {
-        res = await requestOnce(url, { proxy, resolve, signal });
-      } catch (err) {
-        throw networkError(err);
-      }
-      const location = res.headers.location;
-      if (REDIRECT_STATUSES.has(res.statusCode) && location) {
-        res.resume();
-        if (redirects >= maxRedirects) throw new SourceError(502, "Too many redirects");
-        url = checkSourceUrl(new URL(location, url).href, allowlist);
-        continue;
-      }
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        res.resume();
-        throw originError(res.statusCode);
-      }
-      const type = String(res.headers["content-type"] || "").toLowerCase();
-      if (!type.startsWith("image/")) {
-        res.resume();
-        throw new SourceError(415, `Source is not an image (${type || "no content type"})`, { cacheable: true });
-      }
-      try {
-        return await readBody(res, maxBytes);
-      } catch (err) {
-        throw networkError(err);
-      }
+    const res = await openChecked(raw, { allowlist, proxy, resolve, signal, maxRedirects });
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      res.resume();
+      throw originError(res.statusCode);
     }
+    const type = String(res.headers["content-type"] || "").toLowerCase();
+    if (!type.startsWith("image/")) {
+      res.resume();
+      throw new SourceError(415, `Source is not an image (${type || "no content type"})`, { cacheable: true });
+    }
+    try {
+      return await readBody(res, maxBytes);
+    } catch (err) {
+      throw networkError(err);
+    }
+  };
+}
+
+// Statuses a media request passes on: the file, a part of it, "unchanged" and "no such part".
+const MEDIA_STATUSES = new Set([200, 206, 304, 416]);
+
+// Media of our own bucket (playlists, video, sound): opened with the same checks as an
+// image, but streamed, never read whole, so no size limit; the client's range and
+// conditional headers go along. The origin must answer within `timeoutMs`, and the body
+// may then stall for at most `idleMs` at a time.
+function createMediaFetcher({
+  allowlist = [], proxy = null, resolve = (host) => dns.promises.lookup(host, { all: true }),
+  timeoutMs = 15_000, idleMs = 30_000, maxRedirects = 3,
+} = {}) {
+  return async function openMedia(raw, { method = "GET", headers = {} } = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new DOMException("Origin timeout", "TimeoutError")), timeoutMs);
+    let res;
+    try {
+      res = await openChecked(raw, {
+        allowlist, proxy, resolve, signal: controller.signal, maxRedirects, method,
+        headers: { ...headers, Accept: "*/*" },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!MEDIA_STATUSES.has(res.statusCode)) {
+      res.resume();
+      throw originError(res.statusCode);
+    }
+    res.socket?.setTimeout(idleMs, () => res.destroy(new SourceError(504, "Origin timeout")));
+    return res;
   };
 }
 
@@ -273,6 +310,6 @@ function sourceOptionsFromEnv(env) {
 }
 
 module.exports = {
-  SourceError, createSourceFetcher, isAllowedSource, isBlockedAddress, parseAllowlist, pinnedLookup,
+  SourceError, createMediaFetcher, createSourceFetcher, isAllowedSource, isBlockedAddress, parseAllowlist, pinnedLookup,
   sourceOptionsFromEnv,
 };

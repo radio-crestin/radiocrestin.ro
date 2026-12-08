@@ -1,7 +1,8 @@
 const http = require("node:http");
 const crypto = require("node:crypto");
 const sharp = require("sharp");
-const { createSourceFetcher, isAllowedSource, sourceOptionsFromEnv } = require("./source");
+const { pipeline } = require("node:stream/promises");
+const { createMediaFetcher, createSourceFetcher, isAllowedSource, sourceOptionsFromEnv } = require("./source");
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 
@@ -9,10 +10,12 @@ const PORT = parseInt(process.env.PORT || "3000", 10);
 const FORMATS = new Set(["webp", "avif", "jpeg", "png"]);
 const DEFAULT_FORMAT = "webp";
 const DEFAULT_QUALITY = 80;
-const MAX_WIDTH = 2048;
-const MAX_HEIGHT = 2048;
+// 4K: the TVs' background pictures fill a 3840 x 2160 screen.
+const MAX_WIDTH = 3840;
+const MAX_HEIGHT = 3840;
 // A broken source image stays broken: let the CDN keep the error for a while.
 const BAD_SOURCE_MAX_AGE = 3600;
+const ONE_YEAR = 31536000;
 // Decode truncated or slightly damaged images the way browsers do
 // (missing data is filled in) instead of failing on the first libvips warning.
 // Pixel cap: a small file must not decode into gigabytes (decompression bomb).
@@ -23,6 +26,32 @@ const SHARP_INPUT = { failOn: "none", limitInputPixels: 25_000_000 };
 // once decoded, no empty, "." or ".." segment, backslash or control character.
 const OBJECT_KEY = /^[A-Za-z0-9_~%-][A-Za-z0-9._~%-]*(\/[A-Za-z0-9_~%-][A-Za-z0-9._~%-]*)*$/;
 const MAX_KEY_LENGTH = 512;
+
+// Path mode streams these files of our bucket as they are (HLS playlists, video, sound),
+// by their extension, with our own Content-Type; every other path is an image.
+const MEDIA_TYPES = {
+  ".m3u8": "application/vnd.apple.mpegurl",
+  ".mp4": "video/mp4",
+  ".m4s": "video/iso.segment",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".mp3": "audio/mpeg",
+  ".vtt": "text/vtt",
+};
+// The client headers a media request passes to the bucket: one byte range, and the
+// conditional ones (a TV's daily "still the same file?" check costs a 304).
+const FORWARDED = {
+  range: /^bytes=(\d+-\d*|-\d+)$/,
+  "if-none-match": /^[\x21-\x7e ]{1,256}$/,
+  "if-modified-since": /^[A-Za-z0-9 ,:-]{1,64}$/,
+};
+// The origin headers a media answer passes back, each checked.
+const RELAYED = {
+  "content-length": /^\d{1,15}$/,
+  "content-range": /^bytes (\d+-\d+|\*)\/(\d+|\*)$/,
+  etag: /^[\x21-\x7e ]{1,256}$/,
+  "last-modified": /^[A-Za-z0-9 ,:-]{1,64}$/,
+};
 
 // ---------- helpers ----------
 
@@ -158,17 +187,64 @@ async function processImage(buffer, { width, height, format, quality }, sourceFo
   return { buffer: outputBuffer, format: outputFormat };
 }
 
-// ---------- server ----------
+// ---------- media ----------
 
-const ONE_YEAR = 31536000;
+// The Content-Type of a path that names a media file, else null.
+function mediaTypeOf(pathname) {
+  const dot = pathname.lastIndexOf(".");
+  return dot > pathname.lastIndexOf("/") ? MEDIA_TYPES[pathname.slice(dot).toLowerCase()] || null : null;
+}
+
+function pickHeaders(source, rules) {
+  const picked = {};
+  for (const [name, rule] of Object.entries(rules)) {
+    const value = source[name];
+    if (typeof value === "string" && rule.test(value)) picked[name] = value;
+  }
+  return picked;
+}
+
+// Streams a media file of our bucket: the whole file, a byte range, or a 304. The
+// versioned paths never change, so every answer but an error is cached for a year.
+async function serveMedia(req, res, url, contentType, openMedia) {
+  let origin;
+  try {
+    origin = await openMedia(url, { method: req.method, headers: pickHeaders(req.headers, FORWARDED) });
+  } catch (err) {
+    if (err.refused) console.warn(`${err.message}: host=${err.host || "-"} ${err.detail} url=${url}`);
+    else if (err.detail) console.error(`${err.message}: ${err.detail} url=${url}`);
+    return sendError(res, err.status || 502, err.message, err.cacheable ? BAD_SOURCE_CACHE : "no-store");
+  }
+  const status = origin.statusCode;
+  res.writeHead(status, {
+    ...pickHeaders(origin.headers, RELAYED),
+    ...(status === 304 ? {} : { "Content-Type": contentType }),
+    "Accept-Ranges": "bytes",
+    "Cache-Control": status === 416 ? "no-store" : `public, max-age=${ONE_YEAR}, s-maxage=${ONE_YEAR}, immutable`,
+    "Access-Control-Allow-Origin": "*",
+  });
+  if (req.method === "HEAD" || status === 304) {
+    origin.resume();
+    return res.end();
+  }
+  try {
+    await pipeline(origin, res);
+  } catch (err) {
+    // The client left, or the origin broke off: the answer cannot change any more.
+    if (!res.destroyed && err.code !== "ERR_STREAM_PREMATURE_CLOSE") console.error(`Media stream: ${err.message} url=${url}`);
+  }
+}
+
+// ---------- server ----------
 
 const BAD_SOURCE_CACHE = `public, max-age=${BAD_SOURCE_MAX_AGE}, s-maxage=${BAD_SOURCE_MAX_AGE}`;
 
 // signingSecret: HMAC key shared with the backend (required: an empty key would
 // let anyone sign). fetchSource: the SSRF-guarded fetcher from ./source.
 // bucketBaseUrl: where path mode reads objects (ends with "/"; it must be on the
-// allow-list too); without it every path but "/" is 404.
-function createServer({ signingSecret, fetchSource, bucketBaseUrl = "" }) {
+// allow-list too); without it every path but "/" is 404. openMedia: the streaming
+// fetcher for the bucket's media files (./source createMediaFetcher).
+function createServer({ signingSecret, fetchSource, openMedia, bucketBaseUrl = "" }) {
   if (!signingSecret) throw new Error("CDN_SIGNING_SECRET is required");
   if (bucketBaseUrl && !bucketBaseUrl.endsWith("/")) throw new Error("BUCKET_BASE_URL must end with /");
 
@@ -179,16 +255,19 @@ function createServer({ signingSecret, fetchSource, bucketBaseUrl = "" }) {
       return res.end("ok");
     }
 
-    // Only GET
-    if (req.method !== "GET") {
+    const parsed = new URL(req.url, `http://localhost:${PORT}`);
+    const mediaType = parsed.pathname !== "/" && openMedia ? mediaTypeOf(parsed.pathname) : null;
+
+    // GET only; HEAD too for media (players ask a file's size first).
+    if (req.method !== "GET" && !(req.method === "HEAD" && mediaType)) {
       return sendError(res, 405, "Method not allowed");
     }
 
-    const parsed = new URL(req.url, `http://localhost:${PORT}`);
     const params = parseParams(parsed.searchParams);
 
     const requested = requestedSource(parsed.pathname, params, { signingSecret, bucketBaseUrl });
     if (!requested.url) return sendError(res, requested.status, requested.message);
+    if (mediaType) return serveMedia(req, res, requested.url, mediaType, openMedia);
 
     // Fetch origin (allow-list, public addresses only, limits: ./source.js)
     let source;
@@ -243,6 +322,7 @@ if (require.main === module) {
   const server = createServer({
     signingSecret: process.env.CDN_SIGNING_SECRET,
     fetchSource: createSourceFetcher(sourceOptions),
+    openMedia: createMediaFetcher(sourceOptions),
     bucketBaseUrl,
   });
   server.listen(PORT, "0.0.0.0", () => {

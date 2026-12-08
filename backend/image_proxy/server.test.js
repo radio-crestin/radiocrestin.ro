@@ -7,7 +7,7 @@ const sharp = require("sharp");
 
 const { createServer } = require("./server");
 const {
-  createSourceFetcher, isBlockedAddress, parseAllowlist, pinnedLookup,
+  createMediaFetcher, createSourceFetcher, isBlockedAddress, parseAllowlist, pinnedLookup,
 } = require("./source");
 
 const SECRET = "test-secret";
@@ -27,6 +27,7 @@ const closers = [];
 let originPort;
 let tunnelled = []; // CONNECT targets the fake egress proxy saw
 let egressProxyUrl;
+let originSaw = {}; // the last request's headers at the origin
 
 function listen(srv) {
   closers.push(() => {
@@ -48,10 +49,10 @@ function sign(url) {
 const BUCKET = "http://images.test:8500/bucket/";
 
 async function startImageProxy(options = {}, { bucketBaseUrl = BUCKET } = {}) {
-  const fetchSource = createSourceFetcher({
-    allowlist: parseAllowlist(ALLOWLIST), proxy: new URL(egressProxyUrl), resolve: fakeResolve, ...options,
-  });
-  const port = await listen(createServer({ signingSecret: SECRET, fetchSource, bucketBaseUrl }));
+  const shared = { allowlist: parseAllowlist(ALLOWLIST), proxy: new URL(egressProxyUrl), resolve: fakeResolve };
+  const fetchSource = createSourceFetcher({ ...shared, ...options });
+  const openMedia = createMediaFetcher(shared);
+  const port = await listen(createServer({ signingSecret: SECRET, fetchSource, openMedia, bucketBaseUrl }));
   return `http://127.0.0.1:${port}`;
 }
 
@@ -59,6 +60,33 @@ let proxyUrl;
 
 async function get(source, base = proxyUrl) {
   return fetch(`${base}/?url=${encodeURIComponent(source)}&sig=${sign(source)}&w=250&f=webp`);
+}
+
+// The bucket's answer to a media request: ranges, an ETag, HEAD, its own content type.
+function serveMediaLikeS3(req, res, body) {
+  const etag = '"v1"';
+  const headers = {
+    "Content-Type": "binary/octet-stream", ETag: etag, "Last-Modified": "Tue, 08 Dec 2026 14:02:42 GMT",
+    "Accept-Ranges": "bytes",
+  };
+  if (req.headers["if-none-match"] === etag) {
+    res.writeHead(304, { ETag: etag });
+    return res.end();
+  }
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+  if (range) {
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+    if (start >= body.length) {
+      res.writeHead(416, { "Content-Range": `bytes */${body.length}` });
+      return res.end();
+    }
+    const part = body.subarray(start, end + 1);
+    res.writeHead(206, { ...headers, "Content-Length": part.length, "Content-Range": `bytes ${start}-${end}/${body.length}` });
+    return res.end(req.method === "HEAD" ? undefined : part);
+  }
+  res.writeHead(200, { ...headers, "Content-Length": body.length });
+  return res.end(req.method === "HEAD" ? undefined : body);
 }
 
 before(async () => {
@@ -72,6 +100,8 @@ before(async () => {
   files["/html.jpg"] = Buffer.from("<html><body>Not here</body></html>");
   files["/image.svg"] = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
   files["/big.jpg"] = Buffer.alloc(200_000, 1);
+  files["/bucket/fire/master.m3u8"] = Buffer.from("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nclip.m3u8\n");
+  files["/bucket/fire/clip.mp4"] = Buffer.from(Array.from({ length: 300_000 }, (_, i) => i % 251));
 
   const origin = http.createServer((req, res) => {
     const redirects = {
@@ -99,6 +129,8 @@ before(async () => {
       res.write(Buffer.alloc(100_000));
       return res.end(Buffer.alloc(100_000));
     }
+    originSaw = req.headers;
+    if (/\.(m3u8|mp4)$/.test(req.url) && files[req.url]) return serveMediaLikeS3(req, res, files[req.url]);
     const body = files[req.url];
     if (!body) {
       res.writeHead(404);
@@ -370,4 +402,76 @@ test("refuses to start with a bucket URL that does not end with /", () => {
   assert.throws(() => createServer({
     signingSecret: SECRET, fetchSource: async () => Buffer.alloc(0), bucketBaseUrl: "http://images.test/bucket",
   }));
+});
+
+// ---------- media of our bucket, streamed ----------
+
+test("streams a playlist of our bucket with the HLS type, cached for a year", async () => {
+  const res = await fetch(`${proxyUrl}/fire/master.m3u8`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "application/vnd.apple.mpegurl");
+  assert.match(res.headers.get("cache-control"), /max-age=31536000, s-maxage=31536000, immutable/);
+  assert.equal(await res.text(), files["/bucket/fire/master.m3u8"].toString());
+});
+
+test("streams a whole video as it is, past the image size limit", async () => {
+  const small = await startImageProxy({ maxBytes: 1000 });
+  const res = await fetch(`${small}/fire/clip.mp4`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "video/mp4");
+  assert.equal(res.headers.get("content-length"), "300000");
+  assert.equal(res.headers.get("etag"), '"v1"');
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), files["/bucket/fire/clip.mp4"]);
+});
+
+test("serves a byte range: 206 with its Content-Range", async () => {
+  const res = await fetch(`${proxyUrl}/fire/clip.mp4`, { headers: { Range: "bytes=1000-1099" } });
+  assert.equal(res.status, 206);
+  assert.equal(res.headers.get("content-range"), "bytes 1000-1099/300000");
+  assert.equal(res.headers.get("accept-ranges"), "bytes");
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), files["/bucket/fire/clip.mp4"].subarray(1000, 1100));
+});
+
+test("answers a TV's daily conditional check with a 304", async () => {
+  const res = await fetch(`${proxyUrl}/fire/clip.mp4`, { headers: { "If-None-Match": '"v1"' } });
+  assert.equal(res.status, 304);
+  assert.equal(res.headers.get("etag"), '"v1"');
+});
+
+test("HEAD answers a media file's size without its body", async () => {
+  const res = await fetch(`${proxyUrl}/fire/clip.mp4`, { method: "HEAD" });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-length"), "300000");
+  assert.equal(originSaw["user-agent"], "radio-crestin-image-proxy");
+});
+
+test("a malformed Range header is not passed on: the whole file", async () => {
+  const res = await fetch(`${proxyUrl}/fire/clip.mp4`, { headers: { Range: "bytes=0-1,5-9" } });
+  assert.equal(res.status, 200);
+  assert.equal(originSaw.range, undefined);
+  await res.arrayBuffer();
+});
+
+test("a range past the end is a 416 nobody keeps", async () => {
+  const res = await fetch(`${proxyUrl}/fire/clip.mp4`, { headers: { Range: "bytes=900000-" } });
+  assert.equal(res.status, 416);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+});
+
+test("a missing media file is a 404 the CDN may keep a while", async () => {
+  const res = await fetch(`${proxyUrl}/fire/missing.mp4`);
+  assert.equal(res.status, 404);
+  assert.match(res.headers.get("cache-control"), /s-maxage=3600/);
+});
+
+test("HEAD on an image path is refused", async () => {
+  assert.equal((await fetch(`${proxyUrl}/good.jpg`, { method: "HEAD" })).status, 405);
+});
+
+test("a media path outside the bucket's keys is 404 without a fetch", async () => {
+  tunnelled = [];
+  for (const path of ["/.hidden.mp4", "/a%2F..%2Fclip.mp4", "/a//clip.m3u8"]) {
+    assert.equal((await fetch(`${proxyUrl}${path}`)).status, 404, path);
+  }
+  assert.deepEqual(tunnelled, []);
 });
