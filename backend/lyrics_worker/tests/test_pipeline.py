@@ -323,7 +323,7 @@ def test_openrouter_names_its_own_default_models(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv('ASR_MODEL', raising=False)
     settings = Settings.from_env()
-    assert (settings.llm_model_name, settings.asr_model_name) == ('google/gemini-3.8-flash', 'microsoft/mai-transcribe-2.5')
+    assert (settings.llm_model_name, settings.asr_model_name) == ('google/gemini-3.8-flash:floor', 'microsoft/mai-transcribe-2.5')
     monkeypatch.setenv('ASR_MODEL', 'microsoft/mai-transcribe-2')
     assert Settings.from_env().asr_model_name == 'microsoft/mai-transcribe-2'
 

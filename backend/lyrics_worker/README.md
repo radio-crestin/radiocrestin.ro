@@ -62,11 +62,36 @@ lines, a median 0.21 s off, 83% within 0.5 s, 91% within 1 s; MAI's word times t
 off, 79% within 0.5 s, 86% within 1 s. Across the 43 songs the worker timed, the two agree within 0.5 s on 80%
 of 1410 lines.
 
-What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5) and 3 to 4 questions to the
-small model, $0.0019 with Gemini 3.8 Flash at low thinking (about 10% more through OpenRouter); about $8 per
-1000 songs, and seconds a song. Gemini's price doubles from January 2027. Picking the upload is half of the
-questions' cost; writing ours and arranging found lyrics for timing are $0.0016-0.0018 each. Describing the
-song is $0.0029 more (87 songs: 2,735 tokens in, 30 s of audio among them, 197 out; 3.4 s): about $11 per 1000.
+What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5), the questions about
+$0.0022 and the description $0.0008 (Gemini 3.8 Flash on its flex tier): about $8.80 per 1000 songs found, $1
+per 1000 not found, and seconds a song. How the models were chosen: [The models](#the-models).
+
+### The models
+
+Measured in December 2026 on 52 songs stations played and 40 titles from prod: each question asked through the
+worker's own code, scored against what is known (the upload the lyrics proved, published
+lyrics, the census' rows that are not songs, titles prod has both with and without diacritics), and the
+description against Claude Sonnet 5.5 and GPT-6.2 Sol, which agree with each other.
+
+| Model (questions) | Romanian titles right | Picks wrong | Transcript tidied | Lyrics' spelling kept | $ per song | s per question |
+|---|---|---|---|---|---|---|
+| **google/gemini-3.8-flash:floor** | 92.5% | 0 of 52 | 0.951 | 95% | 0.0022 | 2-4 |
+| openai/gpt-6-luna:floor | 92.5% | 1 | 0.934 | 94% | 0.0006 | 5-8 |
+| google/gemini-3.1-flash-lite:floor | 92.5% | 1 (a promo, sure) | 0.936 | 79% | 0.0012 | 1-2 |
+| deepseek/deepseek-v4.1-flash-1017:floor | 62.5% | 0 | 0.936 | 99% | 0.0016 | 4-27 |
+| z-ai/glm-5.3-flash:floor | 65% | 0 | 0.935 | 94% | 0.0004 | 1-4 |
+| openai/gpt-6.2-sol (for reference) | 97.5% | - | - | - | about 0.02 | - |
+
+- Flex (`:floor`) halves Gemini's price and was no slower (2.0 s a pick either way).
+- The description needs a model that hears: without lyrics, the text models (Claude, GPT, DeepSeek) say nothing
+  of a song's mood or sound. Gemini 3.8 Flash keeps the main category Claude and GPT agree on in 22 of 23
+  songs; 3.5 Flash Lite calls nearly everything "christian pop, gospel".
+- Not usable: Gemini 2.5 Flash Lite (left titles unchanged), Mistral Large 4 (26 of 178 answers ran past the
+  limit, 10 times the price), Qwen 3.7 Flash (no provider keeps to a JSON schema), Qwen 3.8 Omni Flash
+  (answers in the wrong shape).
+- Transcription: 16 models on the 16 songs with YouTube Music's lyrics; MAI-Transcribe 2.5 misses the fewest
+  words (22%) and is the fastest (1.2 s); Gemini 3.5 Transcribe 26%, GPT-4o Mini Transcribe 28% (no word
+  times), Azure LLM Speech 35% at $0.021, Whisper Large V3 43%.
 
 The streaming pods' audio is matched against the fingerprint to time
 synced lyrics on each station (`services/audio_sync.py`).
@@ -115,7 +140,9 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | `SEARCH_CONCURRENCY`, `DOWNLOAD_CONCURRENCY`, `LLM_CONCURRENCY`, `TRANSCRIPTION_CONCURRENCY` | 4, 2, 4, 4 | Songs in each network stage at once |
 | `CPU_JOBS` | 2 | Songs fingerprinting or solving LRCLIB's proof of work at once |
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
-| `LLM_PROVIDER`, `LLM_MODEL` | openrouter, google/gemini-3.8-flash | Or `gemini`, gemini-3.8-flash (Google's own API, about 10% cheaper; a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `anthropic`, claude-haiku-5-5; with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` |
+| `LLM_PROVIDER`, `LLM_MODEL` | openrouter, google/gemini-3.8-flash:floor | The questions' model ([The models](#the-models)); `:floor` takes the cheapest provider, flex tiers included. Or `gemini`, gemini-3.8-flash (Google's own API, about 10% cheaper; a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `anthropic`, claude-haiku-5-5; with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` |
+| `DESCRIBE_MODEL` | `LLM_MODEL` | The model that hears 20 s of each song to describe it; one that takes audio (Gemini) |
+| `LLM_REASONING` | low | How much the models think before answering (OpenRouter's effort: none, minimal, low, medium, high) |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
 | `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.4, 0.2 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed. Against MAI-Transcribe's transcripts a song's own lyrics score 0.78-0.99, another song's at most 0.157 |
 | `LRCLIB_APP_ID`, `LRCLIB_API_KEY`, `LRCLIB_PUBLISH` | none, none, 1 | LRCLIB as our registered application; 0 publishes nothing |

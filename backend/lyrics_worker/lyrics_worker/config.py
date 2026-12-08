@@ -33,8 +33,9 @@ def load_env_file(path: Path = BACKEND_ENV) -> None:
         if name in WORKER_SETTINGS and value:
             os.environ.setdefault(name, value)
 
+# ":floor": the cheapest provider, flex tiers included: half Gemini's price, no slower (README.md#the-models).
 DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-flash',
-                      'openrouter': 'google/gemini-3.8-flash'}
+                      'openrouter': 'google/gemini-3.8-flash:floor'}
 # The transcription model OpenRouter serves, with word times: the most accurate of those tried on
 # sung Romanian and English, and the fastest (README.md#transcription).
 DEFAULT_ASR_MODEL = 'microsoft/mai-transcribe-2.5'
