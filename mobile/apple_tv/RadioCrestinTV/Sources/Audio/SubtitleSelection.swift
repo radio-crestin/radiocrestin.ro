@@ -142,8 +142,12 @@ final class SubtitleSelection: ObservableObject {
         case .show(let index):
             show(options[index])
         case .systemChoice:
-            // What AVFoundation chose, unless it is a closed caption
-            // track, which shows nothing here.
+            // What AVFoundation chose, once it has (`applySavedChoiceOnceReady`),
+            // unless it is a closed caption track, which shows nothing here.
+            guard item.status == .readyToPlay else {
+                selected = nil
+                return
+            }
             let shown = item.currentMediaSelection.selectedMediaOption(in: group)
             selected = options.first { $0.media == shown }
             if shown != nil, selected == nil { item.select(nil, in: group) }
