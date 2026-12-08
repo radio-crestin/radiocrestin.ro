@@ -6,6 +6,7 @@ import '../../services/home_display.dart';
 import '../../services/station_data_service.dart';
 import '../../services/station_filter.dart';
 import '../ambient/tv_ambient_settings.dart';
+import '../ambient/tv_fireplace.dart';
 import '../widgets/tv_sheet.dart';
 import 'tv_settings_rows.dart';
 import 'tv_category_picker.dart';
@@ -13,12 +14,32 @@ import 'tv_settings_sheets.dart';
 import 'tv_station_picker.dart';
 
 /// Any change to the settings a section shows.
-final _settingsChanges =
-    Listenable.merge([TvAmbientSettings.instance, TvNightModes.instance]);
+final _settingsChanges = Listenable.merge([
+  TvAmbientSettings.instance,
+  TvNightModes.instance,
+  TvFireplaceSettings.instance,
+]);
 
 /// A group of Settings in a modal of its own, opened from its row on the
 /// page, as Apple TV's Settings sections (`SettingsView.sectionSheet`).
-enum TvSettingsSection { stations, categories, night, screensaver, verse, legal }
+enum TvSettingsSection {
+  stations,
+  categories,
+  night,
+  screensaver,
+  verse,
+  fireplace,
+  legal,
+}
+
+/// "Pornit · Încet", or "Oprit".
+String tvFireplaceLabel(TvFireplaceSettings fireplace) {
+  if (!fireplace.isAvailable) return 'Oprit';
+  final level = fireplace.soundLevel;
+  return level == TvFireplaceSoundLevel.off
+      ? 'Pornit'
+      : 'Pornit · ${level.label}';
+}
 
 /// "21:00 – 06:00", or "Oprit".
 String tvNightHoursLabel(TvNightModes night) => night.hasNightHours
@@ -71,9 +92,68 @@ class _SectionGroup extends StatelessWidget {
         TvSettingsSection.night => const _NightGroup(),
         TvSettingsSection.screensaver => const _ScreensaverGroup(),
         TvSettingsSection.verse => const _VerseGroup(),
+        TvSettingsSection.fireplace => const _FireplaceGroup(),
         TvSettingsSection.legal => const _LegalGroup(),
       };
 }
+
+/// "Șemineu", as Apple TV's: the fire on or off, and how loud it crackles.
+class _FireplaceGroup extends StatelessWidget {
+  const _FireplaceGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _settingsChanges,
+      builder: (context, _) {
+        final fireplace = TvFireplaceSettings.instance;
+        return TvSettingsGroup('Șemineu',
+            footer: fireplace.isAvailable
+                ? 'Butonul cu flacără din colțul de sus aprinde și stinge '
+                    'focul. Sunetul focului se aude doar cât cântă radioul.'
+                : 'Un foc de șemineu în locul imaginilor de fundal, cu '
+                    'trosnetul lui încet sub radio. Pornește-l, apoi '
+                    'aprinde-l sau stinge-l din butonul cu flacără din '
+                    'colțul de sus.',
+            rows: [
+              TvSettingsRow('Șemineu', Icons.local_fire_department_outlined,
+                  fireplace.isAvailable ? 'Pornit' : 'Oprit',
+                  autofocus: true, onPressed: () => _chooseFireplace(context)),
+              if (fireplace.isAvailable)
+                TvSettingsRow('Sunet șemineu', Icons.volume_down_rounded,
+                    fireplace.soundLevel.label,
+                    onPressed: () => _chooseFireplaceSound(context)),
+            ]);
+      },
+    );
+  }
+}
+
+void _chooseFireplace(BuildContext context) => showTvChoiceSheet<bool>(
+      context,
+      title: 'Șemineu',
+      explanation: 'Un foc de șemineu în spatele listei, al paginii postului '
+          'și al ecranului de redare, în locul imaginilor de fundal. Când e '
+          'pornit, în colțul de sus apare un buton care aprinde și stinge '
+          'focul.',
+      selected: TvFireplaceSettings.instance.isAvailable,
+      choices: const [TvChoice(true, 'Pornit'), TvChoice(false, 'Oprit')],
+      onChoose: TvFireplaceSettings.instance.setAvailable,
+    );
+
+void _chooseFireplaceSound(BuildContext context) =>
+    showTvChoiceSheet<TvFireplaceSoundLevel>(
+      context,
+      title: 'Sunet șemineu',
+      explanation: 'Cât de tare trosnește focul sub radio. Se aude doar cât '
+          'cântă radioul.',
+      selected: TvFireplaceSettings.instance.soundLevel,
+      choices: [
+        for (final level in TvFireplaceSoundLevel.values)
+          TvChoice(level, level.label, level.explanation),
+      ],
+      onChoose: TvFireplaceSettings.instance.setSoundLevel,
+    );
 
 /// "Categorii", as Apple TV's: which categories the home screen shows,
 /// and with "Ascunde unele" the list to pick them from.

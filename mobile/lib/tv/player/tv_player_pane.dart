@@ -2,6 +2,8 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
+import '../ambient/tv_fireplace.dart';
+import '../ambient/tv_fireplace_views.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
@@ -26,7 +28,7 @@ enum TvSpot { control, corner, scrubber, playlistLine }
 class TvPlayerFocus {
   final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
-  final corner = List.generate(6, (i) => FocusNode(debugLabel: 'corner-$i'),
+  final corner = List.generate(7, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
@@ -45,8 +47,21 @@ class TvPlayerFocus {
   static const favorite = 1;
   static const share = 2;
   static const rest = 3;
-  static const sleep = 4;
-  static const settings = 5;
+
+  /// Shown once Settings' "Șemineu" is on.
+  static const fireplace = 4;
+  static const sleep = 5;
+  static const settings = 6;
+
+  /// The corner's buttons on screen now, left to right.
+  static List<int> cornerShown(
+          {required bool hasStation, required bool hasFireplace}) =>
+      [
+        if (hasStation) ...[list, favorite, share, rest],
+        if (hasFireplace) fireplace,
+        sleep,
+        settings,
+      ];
 
   void dispose() {
     for (final node in [...controls, ...corner, scrubber, playlistLine]) {
@@ -323,6 +338,14 @@ class _Corner extends StatelessWidget {
           slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
               'Ecran de redare', actions.onRestNow),
         ],
+        // Lights the fire or puts it out, pink while it burns.
+        if (TvFireplaceSettings.instance.isAvailable)
+          TvFireplaceButton(
+            key: const ValueKey(TvPlayerFocus.fireplace),
+            focusNode: pane.focus.corner[TvPlayerFocus.fireplace],
+            onArrow: (to) =>
+                actions.onArrow(TvSpot.corner, TvPlayerFocus.fireplace, to),
+          ),
         // Its own button, pink while it runs (the user: "move somn button
         // to be a native button and the settings will open directly all
         // settings").

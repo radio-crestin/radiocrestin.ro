@@ -12,6 +12,8 @@ import '../widgets/tv_playing_bars.dart';
 import 'tv_ambient_settings.dart';
 import 'tv_background_gallery.dart';
 import 'tv_daily_verse.dart';
+import 'tv_fireplace.dart';
+import 'tv_fireplace_views.dart';
 import 'tv_gallery_picture.dart';
 
 /// What a resting screen shows of the playback.
@@ -45,6 +47,10 @@ abstract final class TvRestingLayout {
 /// the date top right, the station and its song bottom left, the
 /// photographer bottom right. Everything comes in with [appear]: the
 /// picture painted with an alpha, the words faded (small).
+///
+/// While the fireplace burns it paints no picture: the fire behind the
+/// main screen shows through, its chrome slid away (`TvMainScreen`), as a
+/// video rests.
 class TvRestingScreen extends StatelessWidget {
   const TvRestingScreen({
     super.key,
@@ -58,12 +64,15 @@ class TvRestingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gallery = TvBackgroundGallery.instance;
+    final fireplace = TvFireplace.instance;
     return ListenableBuilder(
-      listenable: gallery,
+      listenable: Listenable.merge([gallery, fireplace]),
       builder: (context, _) => Stack(
         fit: StackFit.expand,
         children: [
-          TvGalleryPicture(url: gallery.current?.sized(1920), opacity: appear),
+          if (!fireplace.isShowing)
+            TvGalleryPicture(
+                url: gallery.current?.sized(1920), opacity: appear),
           _Shade(appear: appear),
           // Each group of words fades on its own: one fade around them
           // all would be a layer the size of the screen.
@@ -96,8 +105,9 @@ class TvRestingScreen extends StatelessWidget {
                     const SizedBox(width: 24),
                     FadeTransition(
                       opacity: appear,
-                      child:
-                          _Credit(photographer: gallery.current?.photographer),
+                      child: _Credit(
+                          text: tvFireplaceCredit() ??
+                              _photoCredit(gallery.current?.photographer)),
                     ),
                   ],
                 ),
@@ -682,16 +692,24 @@ class _SongAndStation extends StatelessWidget {
   }
 }
 
-class _Credit extends StatelessWidget {
-  const _Credit({required this.photographer});
+/// "Foto: … · Unsplash", as the Unsplash License asks politely.
+String? _photoCredit(String? photographer) =>
+    photographer == null || photographer.isEmpty
+        ? null
+        : 'Foto: $photographer · Unsplash';
 
-  final String? photographer;
+/// What shows behind, credited: the picture's photographer or the fire's
+/// videographer.
+class _Credit extends StatelessWidget {
+  const _Credit({required this.text});
+
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
-    final name = photographer;
-    if (name == null || name.isEmpty) return const SizedBox.shrink();
-    return Text('Foto: $name · Unsplash',
+    final text = this.text;
+    if (text == null) return const SizedBox.shrink();
+    return Text(text,
         style: const TextStyle(
           color: Color(0x99FFFFFF),
           fontSize: 8.5,

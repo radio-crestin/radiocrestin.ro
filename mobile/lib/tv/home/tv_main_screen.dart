@@ -15,7 +15,8 @@ import '../../widgets/snapshot_page_transitions.dart';
 import '../ambient/tv_activity.dart';
 import '../ambient/tv_ambient_settings.dart';
 import '../ambient/tv_background_gallery.dart';
-import '../ambient/tv_gallery_picture.dart';
+import '../ambient/tv_fireplace.dart';
+import '../ambient/tv_fireplace_views.dart';
 import '../ambient/tv_idle_layer.dart';
 import '../ambient/tv_resting_screens.dart';
 import '../player/tv_lyrics_page.dart';
@@ -91,9 +92,10 @@ class TvMainScreenState extends State<TvMainScreen>
   final _rowsFocus = TvHomeFocus();
   final _list = ScrollController();
 
-  /// What plays, over the rows, and the sleep timer and Settings, top
-  /// right.
+  /// What plays, over the rows, and the fireplace, the sleep timer and
+  /// Settings, top right.
   final _nowPlayingItem = FocusNode(debugLabel: 'list-now-playing');
+  final _fireplaceButton = FocusNode(debugLabel: 'list-fireplace');
   final _sleepButton = FocusNode(debugLabel: 'list-sleep');
   final _settingsButton = FocusNode(debugLabel: 'list-settings');
 
@@ -159,7 +161,12 @@ class TvMainScreenState extends State<TvMainScreen>
         if (node.hasFocus) _playerFocus.lastControl = i;
       });
     }
-    for (final node in [_nowPlayingItem, _sleepButton, _settingsButton]) {
+    for (final node in [
+      _nowPlayingItem,
+      _fireplaceButton,
+      _sleepButton,
+      _settingsButton,
+    ]) {
       node.addListener(() {
         if (!node.hasFocus) return;
         setState(() => _pastFirstRow = false);
@@ -167,9 +174,28 @@ class TvMainScreenState extends State<TvMainScreen>
       });
     }
     TvNightModes.instance.addListener(_onNightModes);
+    TvFireplace.instance.addListener(_onFireplace);
     TvBackgroundGallery.instance.forceNight(TvNightModes.instance.isNightTime);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openOnList());
   }
+
+  /// The fireplace's button comes and goes with Settings' "Șemineu"; the
+  /// fire, lit or put out, changes what the resting screen does.
+  void _onFireplace() {
+    if (!TvFireplaceSettings.instance.isAvailable) {
+      final corner = _playerFocus.corner[TvPlayerFocus.fireplace];
+      if (_fireplaceButton.hasFocus) _sleepButton.requestFocus();
+      if (corner.hasFocus) {
+        _playerFocus.corner[TvPlayerFocus.sleep].requestFocus();
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// The fire shows behind the resting screen: it rests as a video does,
+  /// the chrome sliding away over it.
+  bool get _restsOverFire =>
+      _rest == TvRest.picture && TvFireplace.instance.isShowing;
 
   void _listen<T>(Stream<T> stream, void Function(T) apply) {
     _subscriptions.add(stream.listen((value) {
@@ -240,6 +266,7 @@ class TvMainScreenState extends State<TvMainScreen>
       s.cancel();
     }
     TvNightModes.instance.removeListener(_onNightModes);
+    TvFireplace.instance.removeListener(_onFireplace);
     TvActivity.instance.removeListener(_onActivity);
     widget.linkPlayed.removeListener(_restOncePlaying);
     _linkRest?.cancel();
@@ -249,6 +276,7 @@ class TvMainScreenState extends State<TvMainScreen>
     _rowsFocus.dispose();
     _list.dispose();
     _nowPlayingItem.dispose();
+    _fireplaceButton.dispose();
     _sleepButton.dispose();
     _settingsButton.dispose();
     _pageShown.dispose();
@@ -683,11 +711,17 @@ class TvMainScreenState extends State<TvMainScreen>
   /// The corner's buttons: Left and Right between them, Down to what
   /// plays, else the first row.
   KeyEventResult _cornerArrow(FocusNode node, TraversalDirection to) {
+    final buttons = [
+      if (TvFireplaceSettings.instance.isAvailable) _fireplaceButton,
+      _sleepButton,
+      _settingsButton,
+    ];
+    final at = buttons.indexOf(node);
     switch (to) {
-      case TraversalDirection.left when node == _settingsButton:
-        _sleepButton.requestFocus();
-      case TraversalDirection.right when node == _sleepButton:
-        _settingsButton.requestFocus();
+      case TraversalDirection.left when at > 0:
+        buttons[at - 1].requestFocus();
+      case TraversalDirection.right when at >= 0 && at < buttons.length - 1:
+        buttons[at + 1].requestFocus();
       case TraversalDirection.down:
         _focusUnderCorner();
       default:
@@ -727,7 +761,10 @@ class TvMainScreenState extends State<TvMainScreen>
   KeyEventResult _playerArrow(TvSpot spot, int index, TraversalDirection to) {
     final corner = _playerFocus.corner;
     final hasStation = _player.station != null;
-    final first = hasStation ? TvPlayerFocus.list : TvPlayerFocus.sleep;
+    final cornerShown = TvPlayerFocus.cornerShown(
+        hasStation: hasStation,
+        hasFireplace: TvFireplaceSettings.instance.isAvailable);
+    final first = cornerShown.first;
     switch (spot) {
       case TvSpot.control:
         final shown = _shownControls;
@@ -774,11 +811,13 @@ class TvMainScreenState extends State<TvMainScreen>
             break;
         }
       case TvSpot.corner:
+        final at = cornerShown.indexOf(index);
         switch (to) {
-          case TraversalDirection.left when index > first:
-            corner[index - 1].requestFocus();
-          case TraversalDirection.right when index < TvPlayerFocus.settings:
-            corner[index + 1].requestFocus();
+          case TraversalDirection.left when at > 0:
+            corner[cornerShown[at - 1]].requestFocus();
+          case TraversalDirection.right
+              when at >= 0 && at < cornerShown.length - 1:
+            corner[cornerShown[at + 1]].requestFocus();
           // Down: back to play, whichever button had the focus before.
           case TraversalDirection.down when hasStation:
             _playerFocus.controls[TvPlayerFocus.play].requestFocus();
@@ -862,15 +901,18 @@ class TvMainScreenState extends State<TvMainScreen>
   @override
   Widget build(BuildContext context) {
     final chromeHidden = _rest == TvRest.chromeHidden;
+    final restsOverFire = _restsOverFire;
     return Stack(
       fit: StackFit.expand,
       children: [
         _Backdrop(
           model: _player,
           showsVideo: _onPage || chromeHidden,
-          onList: !_onPage,
+          // Resting over the fire, the list's shade goes with the list.
+          onList: !_onPage && !restsOverFire,
+          restsOverFire: restsOverFire,
         ),
-        _PlayerShade(isShown: _onPage && !chromeHidden),
+        _PlayerShade(isShown: _onPage && !chromeHidden && !restsOverFire),
         TvIdleLayer(
           inputs: _idleInputs,
           restNow: _restNow,
@@ -880,8 +922,12 @@ class TvMainScreenState extends State<TvMainScreen>
           onWoke: _woke,
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
-            // away (a move, not a fade over the video).
-            offset: chromeHidden ? const Offset(0, 1) : Offset.zero,
+            // away (a move, not a fade over the video). So does the
+            // playing screen over the fire, which the resting screen lets
+            // through.
+            offset: chromeHidden || restsOverFire
+                ? const Offset(0, 1)
+                : Offset.zero,
             duration: const Duration(milliseconds: 500),
             curve: Curves.easeInOutCubic,
             child: _ordered.isEmpty && _player.station == null
@@ -956,6 +1002,9 @@ class TvMainScreenState extends State<TvMainScreen>
           isShown: !_pastFirstRow,
           sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
           sleepName: _sleepTitle(TvNightModes.instance),
+          fireplace: TvFireplaceSettings.instance.isAvailable
+              ? _fireplaceButton
+              : null,
           sleep: _sleepButton,
           settings: _settingsButton,
           onSleep: _openSleepMenu,
@@ -1072,16 +1121,18 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 }
 
-/// The sleep timer and Settings, in the top right corner on the brand's
-/// line, as Apple TV's `HomeListHeader`. Up from what plays (or the first
-/// row, with nothing playing) reaches Settings; once a row under the first
-/// holds the focus they fade out with the brand, out of the focus's reach.
-/// Small areas, faded on their own.
+/// The fireplace (once Settings' "Șemineu" is on), the sleep timer and
+/// Settings, in the top right corner on the brand's line, as Apple TV's
+/// `HomeListHeader`. Up from what plays (or the first row, with nothing
+/// playing) reaches Settings; once a row under the first holds the focus
+/// they fade out with the brand, out of the focus's reach. Small areas,
+/// faded on their own.
 class _ListHeader extends StatelessWidget {
   const _ListHeader({
     required this.isShown,
     required this.sleepTimerRuns,
     required this.sleepName,
+    required this.fireplace,
     required this.sleep,
     required this.settings,
     required this.onSleep,
@@ -1092,6 +1143,9 @@ class _ListHeader extends StatelessWidget {
   final bool isShown;
   final bool sleepTimerRuns;
   final String sleepName;
+
+  /// The fireplace's button, null while Settings' "Șemineu" is off.
+  final FocusNode? fireplace;
   final FocusNode sleep;
   final FocusNode settings;
   final VoidCallback onSleep;
@@ -1125,6 +1179,11 @@ class _ListHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: TvLook.buttonGap,
                 children: [
+                  if (fireplace case final fireplace?)
+                    TvFireplaceButton(
+                      focusNode: fireplace,
+                      onArrow: (to) => onArrow(fireplace, to),
+                    ),
                   // Pink while it runs.
                   TvCornerButton(
                     focusNode: sleep,
@@ -1194,12 +1253,14 @@ class _TopFade extends StatelessWidget {
 
 /// Behind everything: the video (under its page, or resting alone), else
 /// the landscape picture darkened (the station's colours until a picture
-/// arrives), and a shade that deepens under the list.
+/// arrives) or, while the fireplace burns, the fire, and a shade that
+/// deepens under the list.
 class _Backdrop extends StatelessWidget {
   const _Backdrop({
     required this.model,
     required this.showsVideo,
     required this.onList,
+    required this.restsOverFire,
   });
 
   final TvPlayerModel model;
@@ -1208,6 +1269,10 @@ class _Backdrop extends StatelessWidget {
   /// picture, as Apple TV's.
   final bool showsVideo;
   final bool onList;
+
+  /// The playing screen rests over the fire: it darkens only the corners
+  /// with words, so the fire shows.
+  final bool restsOverFire;
 
   @override
   Widget build(BuildContext context) {
@@ -1223,18 +1288,18 @@ class _Backdrop extends StatelessWidget {
               videoService: GetIt.instance<AppAudioHandler>().videoService)
         else
           ListenableBuilder(
-            listenable: gallery,
+            listenable: Listenable.merge([gallery, TvFireplace.instance]),
             builder: (context, _) {
               final picture = gallery.current;
-              if (picture == null && station != null) {
+              if (picture == null &&
+                  station != null &&
+                  !TvFireplace.instance.isShowing) {
                 return TvBlurredArtwork(station: station, dim: 0.55);
               }
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  TvGalleryPicture(url: picture?.sized(1920)),
-                  const ColoredBox(color: Color(0x9E000000)),
-                ],
+              // The picture's dim (0x9E); the fire is dark already.
+              return TvFireplaceBackdrop(
+                pictureUrl: picture?.sized(1920),
+                fireDim: restsOverFire ? 0 : 0.45,
               );
             },
           ),
