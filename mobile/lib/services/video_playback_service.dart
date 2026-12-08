@@ -157,6 +157,12 @@ class VideoPlaybackService {
       _subtitleTracks.stream;
   List<SubtitleTrack> get subtitleTracks => _subtitleTracks.value;
 
+  /// The subtitle lines on screen now, each once: an HLS stream's WebVTT
+  /// repeats a cue that spans two segments, and libmpv shows both.
+  Stream<List<String>> get subtitleLinesStream => _subtitleLines.stream;
+  final BehaviorSubject<List<String>> _subtitleLines =
+      BehaviorSubject<List<String>>.seeded(const []);
+
   /// The subtitles shown ([SubtitleTrack.no] for none).
   Stream<SubtitleTrack> get selectedSubtitleStream => _selectedSubtitle.stream;
   SubtitleTrack get selectedSubtitle => _selectedSubtitle.value;
@@ -316,6 +322,11 @@ class VideoPlaybackService {
       _onVideoTracks(t.video);
       _onSubtitleTracks(t.subtitle);
     }));
+    _subs.add(player.stream.subtitle.listen((texts) => _subtitleLines.add({
+          for (final text in texts)
+            for (final line in text.split('\n'))
+              if (line.trim().isNotEmpty) line.trim(),
+        }.toList())));
     _subs.add(player.stream.track.listen((t) {
       _selectedVideoTrack.add(t.video);
       _onSelectedSubtitle(t.subtitle);
@@ -625,6 +636,7 @@ class VideoPlaybackService {
     await _selectedVideoTrack.close();
     await _subtitleTracks.close();
     await _selectedSubtitle.close();
+    await _subtitleLines.close();
     await _onAirPlay.close();
   }
 }

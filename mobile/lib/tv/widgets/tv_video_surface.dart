@@ -43,10 +43,13 @@ class TvVideoSurface extends StatelessWidget {
                 controls: NoVideoControls,
                 fit: fit,
                 fill: Colors.black,
-                subtitleViewConfiguration: _subtitles,
+                // Drawn here instead ([_Subtitles]), each line once.
+                subtitleViewConfiguration:
+                    const SubtitleViewConfiguration(visible: false),
               );
             },
           ),
+          _Subtitles(videoService: videoService),
           StreamBuilder<bool>(
             stream: videoService.bufferingStream,
             initialData: videoService.isBuffering,
@@ -126,18 +129,53 @@ class TvLivePill extends StatelessWidget {
 /// renders that [countdown]: its bar ends when the playlist actually moves
 /// on, however late the card was opened, and it waits while paused.
 /// The video's subtitles (the user: "the subtitles doesn't work"), read
-/// from across the room: white on a dark band, above the screen's lower
-/// edge. Sizes are of a 1080p picture; media_kit scales them to the screen.
-const _subtitles = SubtitleViewConfiguration(
-  style: TextStyle(
-    height: 1.35,
-    fontSize: 44,
-    color: Colors.white,
-    fontWeight: FontWeight.w600,
-    backgroundColor: Color(0x99000000),
-  ),
-  padding: EdgeInsets.fromLTRB(80, 0, 80, 80),
-);
+/// from across the room: white on a dark band, centred above the screen's
+/// lower edge.
+class _Subtitles extends StatelessWidget {
+  const _Subtitles({required this.videoService});
+
+  final VideoPlaybackService videoService;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: StreamBuilder<List<String>>(
+        stream: videoService.subtitleLinesStream,
+        initialData: const [],
+        builder: (context, snapshot) {
+          final lines = snapshot.data ?? const [];
+          if (lines.isEmpty) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(60, 0, 60, 36),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xB3000000),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  child: Text(
+                    lines.join('\n'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class TvYoutubeUpNextCard extends StatelessWidget {
   const TvYoutubeUpNextCard({

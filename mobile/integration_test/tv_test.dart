@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:media_kit_video/media_kit_video.dart' show SubtitleView;
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
@@ -450,7 +449,7 @@ void main() {
     String shownSubtitles(RadioApp app) => [
           for (final e in find
               .descendant(
-                  of: find.byType(SubtitleView), matching: find.byType(Text))
+                  of: find.byType(TvVideoSurface), matching: find.byType(Text))
               .evaluate())
             (e.widget as Text).data ?? '',
         ].join().trim();
@@ -482,6 +481,9 @@ void main() {
       await app.waitFor(() => shownSubtitles(app).isNotEmpty,
           reason: 'their lines to show over the video',
           timeout: const Duration(seconds: 45));
+      final lines = shownSubtitles(app).split('\n');
+      expect(lines.toSet().length, lines.length,
+          reason: 'each line once: $lines');
 
       // Back on the page (it may have rested into the video), then off.
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
