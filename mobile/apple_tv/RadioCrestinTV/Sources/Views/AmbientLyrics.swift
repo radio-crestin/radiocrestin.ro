@@ -24,7 +24,7 @@ extension AmbientView {
     }
 
     /// "Melodia are versuri" beside the song, when it has lyrics and the
-    /// words don't show: they open from the station's page.
+    /// words don't show: the lyrics button on the station's page shows them.
     var showsLyricsNotice: Bool {
         lyrics?.showsWords == false && songHasLyrics
     }
@@ -37,14 +37,19 @@ extension AmbientView {
 }
 
 /// The heard song's lyrics on the resting screen, above what plays, large
-/// enough to read from the sofa.
+/// enough to read across the room.
 ///
-/// Synced lyrics show as a window of five lines that moves down the song
-/// as the listener hears it (`LyricsWindow`): the line sung large and
-/// bright, the next ones fading, the one just sung dim. Lyrics without
-/// times show a verse at a time (`VersePaging`). They come in once loaded,
-/// from the store the lyrics button shares (one fetch a song), and fade
-/// out and in with the song.
+/// Synced lyrics show the line being sung, large and bright, and the next
+/// one faint under it (`LyricsWindow`); when its time comes, the sung line
+/// glides up and fades while the next one rises into its place, growing
+/// and brightening, in one slow ease (the user: "the animation to the
+/// next verse must be much more ease"). Each line is laid out once, at a
+/// size that keeps it on one line (`LyricLineFit`): being sung only
+/// scales it, so it never wraps differently. Lyrics without times show a
+/// line or two at a time, all as bright, turning every few seconds
+/// (`PlainLyricsPages`): nothing pretends to follow the singing. They come
+/// in once loaded, from the store the lyrics button shares (one fetch a
+/// song), and fade out and in with the song.
 struct AmbientLyrics: View {
     let station: Station
     let heardClock: HeardClock
@@ -53,12 +58,19 @@ struct AmbientLyrics: View {
 
     @ObservedObject private var store = SongLyricsStore.shared
 
-    /// Five lines, the sung one on two.
-    static let height: CGFloat = 400
-    /// Clear of the clock's column.
-    static let maxWidth: CGFloat = 1250
+    /// The sung line (on two lines at most) and the next one, faint.
+    static let height: CGFloat = 260
+    /// The lines' room: wide, clear of the right edge.
+    static let width: CGFloat = 1600
     /// Above what plays.
     static let gap: CGFloat = 56
+    /// From one line, or one page, to the next: slow and soft.
+    static let move: Animation = .easeInOut(duration: 0.8)
+    /// A line, or a page, coming: it rises in from just below.
+    static let comes: AnyTransition = .opacity.combined(with: .offset(y: 36))
+    /// One going: it glides up a line's height as it fades, clear of the
+    /// one rising into its place (by half the move, they no longer meet).
+    static let leaves: AnyTransition = .opacity.combined(with: .offset(y: -96))
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -69,7 +81,7 @@ struct AmbientLyrics: View {
         // Its place is kept, empty, for a song without lyrics: it lies
         // where the screen shows nothing else, and a block that came and
         // went would leave words fading out of a place gone.
-        .frame(maxWidth: Self.maxWidth, alignment: .topLeading)
+        .frame(maxWidth: Self.width, alignment: .topLeading)
         .frame(height: Self.height, alignment: .topLeading)
         .padding(.bottom, Self.gap)
         .animation(.easeInOut(duration: 0.9), value: contentKey)
@@ -84,35 +96,25 @@ struct AmbientLyrics: View {
         switch words {
         case .synced(let lines, let songStart):
             AmbientSyncedLyrics(lines: lines, songStart: songStart, heardClock: heardClock)
-        case .verses(let verses):
-            AmbientVerses(verses: verses, songStart: station.songStartDate, heardClock: heardClock)
+        case .pages(let pages):
+            AmbientLyricsPages(pages: pages, songStart: station.songStartDate,
+                               heardClock: heardClock)
         case nil:
             EmptyView()
         }
     }
 
-    private enum Words {
-        case synced([LyricLine], songStart: Date)
-        case verses([String])
-    }
-
     /// What shows once the song's lyrics are loaded: its timed lines when
-    /// the song's start is known, else its verses.
-    private var words: Words? {
+    /// the song's start is known, else its verses a page at a time.
+    private var words: RestingWords? {
         guard isShown, case .loaded(let lyrics)? = store.entries[station.songId] else { return nil }
-        if let lines = lyrics.synced, !lines.isEmpty, let songStart = station.songStartDate {
-            return .synced(lines, songStart: songStart)
-        }
-        let verses = lyrics.verses.isEmpty
-            ? SongLyrics.verses(of: (lyrics.synced ?? []).map(\.text).joined(separator: "\n"))
-            : lyrics.verses
-        return verses.isEmpty ? nil : .verses(verses)
+        return RestingWords.of(lyrics, songStart: station.songStartDate)
     }
 
     private var contentKey: String {
         let shown = switch words {
         case .synced: "synced"
-        case .verses: "verses"
+        case .pages: "pages"
         case nil: "none"
         }
         return "\(station.songId)-\(shown)"
@@ -121,7 +123,7 @@ struct AmbientLyrics: View {
 
 // MARK: - Synced
 
-/// The window of lines around the one sung, moving a line at a time.
+/// The sung line and the next one, moving on as the song is heard.
 private struct AmbientSyncedLyrics: View {
     let lines: [LyricLine]
     let songStart: Date
@@ -140,16 +142,14 @@ private struct AmbientSyncedLyrics: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             ForEach(Array(LyricsWindow.lines(around: current, count: lines.count)), id: \.self) { index in
                 AmbientLyricLine(
                     text: lines[index].text,
-                    distance: LyricsWindow.distance(of: index, from: current)
+                    isSung: LyricsWindow.distance(of: index, from: current) == 0
                 )
-                .transition(.asymmetric(
-                    insertion: .opacity.combined(with: .offset(y: 40)),
-                    removal: .opacity.combined(with: .offset(y: -40))
-                ))
+                .transition(.asymmetric(insertion: AmbientLyrics.comes,
+                                        removal: AmbientLyrics.leaves))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -164,9 +164,7 @@ private struct AmbientSyncedLyrics: View {
     private var clock: some View {
         TimelineView(.periodic(from: .now, by: 0.2)) { context in
             Color.clear.onChange(of: line(at: context.date)) { _, line in
-                withAnimation(.spring(response: 0.7, dampingFraction: 0.9)) {
-                    current = line
-                }
+                withAnimation(AmbientLyrics.move) { current = line }
             }
         }
     }
@@ -183,46 +181,34 @@ private struct AmbientSyncedLyrics: View {
     }
 }
 
-/// One line of the window: the sung one grows as it comes, the others
-/// shrink and dim with their distance from it. A pause shows as a note.
+/// One line, laid out at its fitted size whether sung or not; the next
+/// line is the same layout scaled down and faint, so it grows into the
+/// sung one without wrapping anew. A pause in the singing shows as a note.
 private struct AmbientLyricLine: View {
     let text: String
-    let distance: Int
+    let isSung: Bool
 
     var body: some View {
-        Text(text.isEmpty ? "♪" : text)
-            .modifier(AnimatableFontSize(size: distance == 0 ? 58 : 38))
+        let shown = text.isEmpty ? "♪" : text
+        Text(shown)
+            .font(Font(LyricLineFit.font(ofSize: LyricLineFit.fontSize(for: shown, room: AmbientLyrics.width))))
             .foregroundStyle(.white)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(width: AmbientLyrics.width, alignment: .leading)
             .shadow(color: .black.opacity(0.55), radius: 14)
-            .opacity(LyricsWindow.opacity(atDistance: distance))
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// A font size that moves from one size to the next, so the sung line
-/// grows rather than jumps.
-private struct AnimatableFontSize: ViewModifier, Animatable {
-    var size: CGFloat
-
-    var animatableData: CGFloat {
-        get { size }
-        set { size = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: .bold))
+            .scaleEffect(LyricLineFit.scale(isSung: isSung), anchor: .topLeading)
+            .opacity(LyricsWindow.opacity(atDistance: isSung ? 0 : 1))
     }
 }
 
 // MARK: - Plain
 
-/// Lyrics without times: a verse at a time, the next one fading in every
-/// few seconds.
-private struct AmbientVerses: View {
-    let verses: [String]
-    /// The verses follow the song's time when it is known.
+/// Lyrics without times: a page of a line or two, all as bright, the next
+/// page rising in as this one glides up every few seconds.
+private struct AmbientLyricsPages: View {
+    let pages: [[String]]
+    /// The pages follow the song's time when it is known.
     let songStart: Date?
     let heardClock: HeardClock
 
@@ -230,19 +216,19 @@ private struct AmbientVerses: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let index = VersePaging.verse(at: elapsed(at: context.date), count: verses.count)
-            ZStack(alignment: .leading) {
-                Text(verses[index])
-                    .font(.system(size: 42, weight: .bold))
-                    .lineSpacing(12)
-                    .foregroundStyle(.white)
-                    .minimumScaleFactor(0.6)
-                    .shadow(color: .black.opacity(0.55), radius: 14)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .id(index)
-                    .transition(.opacity)
+            let index = PlainLyricsPages.page(at: elapsed(at: context.date), count: pages.count)
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(Array(pages[index].enumerated()), id: \.offset) { _, line in
+                        AmbientLyricLine(text: line, isSung: true)
+                    }
+                }
+                .id(index)
+                .transition(.asymmetric(insertion: AmbientLyrics.comes,
+                                        removal: AmbientLyrics.leaves))
             }
-            .animation(.easeInOut(duration: 1.2), value: index)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .animation(AmbientLyrics.move, value: index)
         }
         .background(alignment: .leading) { LyricsShade() }
     }
@@ -272,8 +258,8 @@ private struct LyricsShade: View {
 }
 
 /// "Melodia are versuri", beside the song on the resting screen while
-/// "Versuri pe ecranul de redare" is off: the lyrics open from the
-/// station's page.
+/// "Versuri pe ecranul de redare" is off: the lyrics button on the
+/// station's page, or Settings, shows the words.
 struct AmbientLyricsNotice: View {
     var body: some View {
         HStack(spacing: 10) {

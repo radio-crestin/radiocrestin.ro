@@ -30,6 +30,9 @@ struct HomeChrome: View {
     @ObservedObject var songRatings: SongRatings
     /// The night modes, in the Settings button's menu.
     @ObservedObject var nightModes: NightModes
+    /// "Versuri pe ecranul de redare", which the lyrics button turns on
+    /// and off.
+    @ObservedObject var ambient: AmbientSettings
     /// The fireplace: its corner button shows unless Settings hide it or
     /// the station is a video (`Fireplace.showsButton`).
     @ObservedObject private var fireplace = Fireplace.shared.settings
@@ -50,7 +53,6 @@ struct HomeChrome: View {
     private typealias Control = HomeControl
 
     @State private var isSharing = false
-    @State private var showsLyrics = false
     @State private var showsList = false
 
     @FocusState private var focused: Control?
@@ -408,16 +410,17 @@ struct HomeChrome: View {
                     tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
                 songRatings.press(.disliked, for: station)
             }
-            // Its place stays when the song has none: nothing moves.
+            // The words on the playing screen, on or off. Its place stays
+            // when the song has none: nothing moves.
             LyricsButton(
                 station: station,
-                heardClock: appState.heardClock,
-                isPresented: $showsLyrics,
+                settings: ambient,
                 size: HomeLayout.heroSmallSide
             )
             .disabled(!takesFocus)
             .focused($focused, equals: .lyrics)
-            .focusedName("Versuri", isFocused: focused == .lyrics, side: HomeLayout.heroSmallSide)
+            .focusedName(LyricsButton.name(isOn: ambient.showsRestingLyrics),
+                         isFocused: focused == .lyrics, side: HomeLayout.heroSmallSide)
             // A video's subtitles, when its stream has some (the user: "the
             // subtitles doesn't work"): the station page had lost the
             // button the full-screen player has.
@@ -430,7 +433,6 @@ struct HomeChrome: View {
             .focusedName("Subtitrări", isFocused: focused == .subtitles,
                          side: HomeLayout.heroSmallSide)
         }
-        .onChange(of: showsLyrics) { _, shown in onCommand(.lyricsShown(shown)) }
         .sheet(isPresented: $showsList) { listSheet(for: station) }
         // The history of the station shown at launch, not tuned in yet:
         // only a tune-in fetched it.

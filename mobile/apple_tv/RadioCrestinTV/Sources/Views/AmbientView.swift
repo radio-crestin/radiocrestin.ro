@@ -41,11 +41,15 @@ struct AmbientView: View {
                 lyricsBlock
                 HStack(alignment: .bottom) {
                     if let station {
+                        // The song takes the row up to the credit, which
+                        // keeps its whole width.
                         AmbientNowPlaying(station: station, player: player,
                                           showsLyricsNotice: showsLyricsNotice)
+                            .layoutPriority(1)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
                     BackdropCredit(picture: gallery.current)
+                        .fixedSize()
                 }
             }
             .padding(.horizontal, AmbientLayout.sideInset)
@@ -159,7 +163,9 @@ struct AmbientNowPlaying: View {
                 .id(title + artist)
                 .transition(.opacity)
         }
-        .frame(maxWidth: 1100, alignment: .leading)
+        // As wide as its row lets it: a long song name reads further
+        // before it ends in "…" and slides.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.easeInOut(duration: 0.4), value: title + artist)
         .animation(.easeInOut(duration: 0.3), value: player.wantsToPlay)
     }
@@ -178,15 +184,17 @@ struct AmbientNowPlaying: View {
                 StationInfoLine(station: station, size: 21, showsRating: false)
                 playbackSign(height: 20)
             }
-            // One line: the block keeps its height from song to song.
-            MarqueeText(text: title, font: .system(size: 44, weight: .heavy))
+            // One line each: the block keeps its height from song to song.
+            // Too long, a line ends in "…" and now and then slides to its
+            // end; the artist's later, so the two don't move together.
+            MarqueeText(text: title, font: .system(size: 44, weight: .heavy),
+                        truncatesAtRest: true)
                 .foregroundStyle(.white)
             // Laid out even without an artist (blank), so the block keeps
             // its height and the lines above it their place.
-            Text(artist.isEmpty ? " " : artist)
-                .font(.system(size: 28))
+            MarqueeText(text: artist.isEmpty ? " " : artist, font: .system(size: 28),
+                        startDelay: .seconds(6), truncatesAtRest: true)
                 .foregroundStyle(.white.opacity(0.85))
-                .lineLimit(1)
         }
     }
 
