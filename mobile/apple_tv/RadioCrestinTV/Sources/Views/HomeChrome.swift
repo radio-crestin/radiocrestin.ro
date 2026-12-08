@@ -312,26 +312,17 @@ struct HomeChrome: View {
         }
     }
 
-    /// "Toate posturile", first of the corner's buttons, its name alone
-    /// (the user: "toate posturile shouldn't have any icon and move it to
-    /// the right group of icons"): back to the list, as the remote's Back.
-    /// Up from the page's topmost control lands on it (`focusMoved`).
+    /// "Toate posturile", first of the corner's buttons, a round icon as
+    /// the others, its name under it only while in focus (the user: "remove
+    /// toate posturile label, make it just an icon there"): back to the
+    /// list, as the remote's Back. Up from the page's topmost control lands
+    /// on it (`focusMoved`).
     private func allStations(isFocusable: Bool) -> some View {
-        Button(action: onBack) {
-            Text("Toate posturile")
-                .font(.system(size: 22, weight: .semibold))
-                .padding(.horizontal, 6)
-        }
-        .circleButtonStyle()
-        .buttonBorderShape(.capsule)
-        .frame(height: HomeLayout.cornerButtonSide)
-        .disabled(!isFocusable)
-        .focused($focused, equals: .back)
-        .onMoveCommand(perform: downToPlay)
+        cornerButton(.back, "square.grid.2x2", "Toate posturile",
+                     isFocusable: isFocusable, action: onBack)
     }
 
-    /// Down from the sleep timer, a menu, which tvOS moves out of by
-    /// itself only sideways: play.
+    /// Down from the menu's last row: play.
     private func downToPlay(_ direction: MoveCommandDirection) {
         if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
     }
