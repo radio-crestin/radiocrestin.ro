@@ -75,9 +75,13 @@ struct LyricsView: View {
     private var backdrop: some View {
         Theme.background
             .overlay {
-                ArtworkImage(urls: StationArtwork.urls(
-                    for: station, width: Self.artworkSide, scale: displayScale
-                ))
+                ArtworkImage(
+                    urls: StationArtwork.urls(
+                        for: station, width: Self.artworkSide, scale: displayScale
+                    ),
+                    standIns: StationArtwork.standIns(for: station, scale: displayScale),
+                    station: station.id
+                )
             }
             .blur(radius: 80, opaque: true)
             .overlay(Color.black.opacity(0.72))

@@ -93,9 +93,11 @@ struct BackgroundPicture: View {
            let url = BackgroundGallery.url(of: picture, pixels: Self.pixels) {
             ArtworkImage(urls: [url], fade: .easeInOut(duration: 1.6))
         } else if let fallback {
-            ArtworkImage(urls: StationArtwork.urls(
-                for: fallback, width: 460, scale: displayScale
-            ))
+            ArtworkImage(
+                urls: StationArtwork.urls(for: fallback, width: 460, scale: displayScale),
+                standIns: StationArtwork.standIns(for: fallback, scale: displayScale),
+                station: fallback.id
+            )
             .blur(radius: 60, opaque: true)
             .overlay(Color.black.opacity(0.5))
         } else {

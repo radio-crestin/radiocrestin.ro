@@ -209,7 +209,9 @@ final class PlaybackCoordinator: ObservableObject {
             // Another pick came within the frame: it starts instead.
             guard let self, appState?.currentStation?.id == station.id
             else { return }
-            player.play(station)
+            // What the start changes on screen (a video behind the page
+            // or none, the play button's state) is part of the cut.
+            StationChange.cut { self.player.play(station) }
         }
     }
 

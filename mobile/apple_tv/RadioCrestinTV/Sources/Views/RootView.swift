@@ -46,6 +46,7 @@ struct RootView: View {
     @State private var isLyricsShown = false
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayScale) private var displayScale
 
     @State private var isNowPlayingPresented = false
     /// The full-screen page closes onto the station page of what plays:
@@ -146,6 +147,7 @@ struct RootView: View {
             playback.start(appState: appState, songRatings: songRatings)
             fireplace.follow(playback.player)
             topShelf.follow(appState)
+            StationLogos.shared.follow(appState, scale: displayScale)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
             #if DEBUG

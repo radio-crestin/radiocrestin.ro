@@ -8,7 +8,7 @@ import os
 /// replaced it, in milliseconds from the press (subsystem
 /// `ro.radiocrestin.tv`, category `StationStart`):
 ///
-///     rve-timisoara: handled 2, update 4, frame 9, item 11, ready 402, playing 518
+///     rve-timisoara: handled 2, update 4, picture 7, frame 9, item 11, ready 402, playing 518
 ///
 /// Read it with `log stream --predicate 'category == "StationStart"'`
 /// (`xcrun simctl spawn booted log …` on the simulator). Each start is also
@@ -24,6 +24,10 @@ final class StationStartTimeline {
         /// The frame that shows the press's result starts its update: the
         /// work queued on the main thread meanwhile is done.
         case update
+        /// The new station's picture replaced the last one's: in that
+        /// update when it was in memory (its logo is, see `StationLogos`),
+        /// once loaded otherwise.
+        case picture
         /// That frame was committed: SwiftUI's update and Core Animation's
         /// commit are done, and it is on its way to the screen.
         case frame

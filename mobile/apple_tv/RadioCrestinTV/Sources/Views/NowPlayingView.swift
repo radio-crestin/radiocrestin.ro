@@ -538,7 +538,9 @@ struct NowPlayingView: View {
                         for: station,
                         width: Self.artworkSide,
                         scale: displayScale
-                    )
+                    ),
+                    standIns: StationArtwork.standIns(for: station, scale: displayScale),
+                    station: station.id
                 )
             }
             // Opaque because the picture is now cropped to the screen: a
@@ -596,8 +598,10 @@ struct NowPlayingView: View {
             // backdrop as usual: added to the backdrop, the grey text
             // would have turned lighter.
             .compositingGroup()
-            // The app's content-change fade.
+            // The app's content-change fade, for a new song: another
+            // station is a cut (`StationChange`).
             .animation(.easeInOut(duration: 0.25), value: shownSong)
+            .cutsOnStationChange(station.id)
 
             // Under the room, which only the longest songs fill.
             controls

@@ -34,6 +34,8 @@ struct HomeHero: View {
             // station's card shows, so it comes from memory.
             // One element: VoiceOver reads the station as a whole.
             .accessibilityElement(children: .combine)
+            // Another station shows whole in one frame; its song fades.
+            .cutsOnStationChange(station.id)
     }
 
     // MARK: - Details
@@ -41,9 +43,9 @@ struct HomeHero: View {
     /// The station's picture, then its lines.
     ///
     /// The picture is the same view from one station to the next. The new
-    /// station's, in memory when the station is one before or after (see
-    /// `PlayingStationHero.prefetchNeighbours`), replaces the last one's in
-    /// the frame its lines change; one still loading fades in over it
+    /// station's replaces the last one's in the frame its lines change, as
+    /// a cut: its logo, which every station's is kept in memory
+    /// (`StationLogos`), until its song's picture has loaded
     /// (`ArtworkImage`). It was replaced with the lines at first, one view
     /// fading out as the other faded in: halfway both were half clear, the
     /// tile turned grey for a moment, and the placeholder's radio sign
@@ -57,8 +59,7 @@ struct HomeHero: View {
                     width: HomeLayout.heroArtworkSide,
                     height: HomeLayout.heroArtworkSide
                 ),
-                requestWidth: HomeLayout.tilePictureWidth,
-                changesAtOnce: true
+                requestWidth: HomeLayout.tilePictureWidth
             )
             .shadow(color: .black.opacity(0.6), radius: 32, x: 0, y: 12)
 
