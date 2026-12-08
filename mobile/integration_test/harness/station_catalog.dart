@@ -8,6 +8,7 @@ class FakeStation {
     this.hasMp3 = true,
     this.youtubePlaylistId,
     this.hasAudioItem = false,
+    this.hasVideoItem = false,
     this.isTv = false,
     this.songHasLyrics = false,
     this.hasHistory = false,
@@ -32,6 +33,11 @@ class FakeStation {
   /// [StationCatalog.audioItemLength]: finite HLS streams it can seek in.
   final bool hasAudioItem;
 
+  /// Set for a playlist station whose one item is a video with WebVTT
+  /// subtitles ([StationCatalog.subtitledVideoMaster]): its picture, sound
+  /// and subtitles come from Apple's bipbop sample on the internet.
+  final bool hasVideoItem;
+
   /// A TV channel: the app plays its HLS stream in video mode (media_kit),
   /// the picture full screen. Its stream is the same audio as a radio's,
   /// so the video has no picture, but it plays as a video does.
@@ -52,7 +58,10 @@ class FakeStation {
   /// (`playlist_refresh_seconds`); null for the app's default.
   final int? playlistRefreshSeconds;
 
-  bool get isPlaylist => youtubePlaylistId != null || hasAudioItem;
+  bool get isPlaylist =>
+      youtubePlaylistId != null || hasAudioItem || hasVideoItem;
+
+  int get videoItemId => id * 10 + 5;
 
   int get songId => id * 100;
 
@@ -111,6 +120,18 @@ abstract final class Stations {
     playlistRefreshSeconds: 5,
   );
 
+  /// A playlist station whose one item is a video with English WebVTT
+  /// subtitles, Apple's bipbop sample as the backend's "Test: Subtitrări
+  /// HLS (Dev)" plays it. Its test needs the internet.
+  static const subtitlesVideo = FakeStation(
+    id: 9017,
+    slug: 'e2e-subtitles-video',
+    title: 'E2E Subtitles Video',
+    hasHls: false,
+    hasMp3: false,
+    hasVideoItem: true,
+  );
+
   /// Two TV channels one after the other, after the last filler: the
   /// channel keys go from one video to the next, and back to a radio.
   static const tvOne = FakeStation(
@@ -131,6 +152,7 @@ abstract final class Stations {
     tvTwo,
     youtubePlaylist,
     audioPlaylist,
+    subtitlesVideo,
   ];
 
   static FakeStation bySlug(String slug) =>
@@ -168,6 +190,24 @@ class StationCatalog {
 
   String hlsUrl(FakeStation station) =>
       '$baseUrl/hls/${station.slug}/index.m3u8';
+
+  /// The subtitled video's master playlist ([subtitledVideoMaster]).
+  String get subtitledVideoUrl => '$baseUrl/video/subtitled/master.m3u8';
+
+  static const _bipbop = 'https://devstreaming-cdn.apple.com/videos/'
+      'streaming/examples/img_bipbop_adv_example_fmp4';
+
+  /// Apple's bipbop sample narrowed to its smallest picture (480×270), its
+  /// stereo sound and its English WebVTT subtitles: the whole master's
+  /// 1080p, 60 fps variants don't decode in time on an emulator.
+  static const subtitledVideoMaster = '''#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud1",LANGUAGE="en",NAME="English",AUTOSELECT=YES,DEFAULT=YES,CHANNELS="2",URI="$_bipbop/a1/prog_index.m3u8"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="sub1",LANGUAGE="en",NAME="English",AUTOSELECT=YES,DEFAULT=NO,FORCED=NO,URI="$_bipbop/s1/en/prog_index.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=541052,CODECS="avc1.640015,mp4a.40.2",RESOLUTION=480x270,FRAME-RATE=30.000,AUDIO="aud1",SUBTITLES="sub1"
+$_bipbop/v2/prog_index.m3u8
+''';
 
   /// A playlist's audio clip: a finite HLS stream of the station's
   /// segments ([LiveHlsStream.vodPlaylist]).
@@ -231,6 +271,17 @@ class StationCatalog {
             'type': 'youtube_playlist',
             'url': 'https://www.youtube.com/playlist?list=$listId',
             'title': '${station.title} videos',
+            'thumbnail_url': null,
+            'duration_seconds': null,
+          },
+        if (station.hasVideoItem)
+          {
+            '__typename': 'StationPlaylistItemType',
+            'id': station.videoItemId,
+            'order': 0,
+            'type': 'video',
+            'url': subtitledVideoUrl,
+            'title': '${station.title} clip',
             'thumbnail_url': null,
             'duration_seconds': null,
           },

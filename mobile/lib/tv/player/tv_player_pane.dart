@@ -5,7 +5,6 @@ import '../../types/Station.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
-import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
 import '../widgets/tv_corner_button.dart';
 import '../widgets/tv_focusable.dart';
@@ -19,17 +18,20 @@ const heroTextShadow = [
 ];
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner, scrubber, playlistLine }
+enum TvSpot { control, corner, scrubber, playlistLine, back }
 
 /// The player's focus: its buttons, a playlist item's progress bar over
 /// them, the playlist's line over that, and its corner.
 class TvPlayerFocus {
-  final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
+  final controls = List.generate(7, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final corner = List.generate(6, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
+
+  /// "Toate posturile", top left: back to the list.
+  final back = FocusNode(debugLabel: 'back-to-list');
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -40,6 +42,7 @@ class TvPlayerFocus {
   static const like = 3;
   static const dislike = 4;
   static const lyrics = 5;
+  static const subtitles = 6;
 
   static const list = 0;
   static const favorite = 1;
@@ -49,7 +52,13 @@ class TvPlayerFocus {
   static const settings = 5;
 
   void dispose() {
-    for (final node in [...controls, ...corner, scrubber, playlistLine]) {
+    for (final node in [
+      ...controls,
+      ...corner,
+      scrubber,
+      playlistLine,
+      back,
+    ]) {
       node.dispose();
     }
   }
@@ -61,8 +70,10 @@ class TvPlayerActions {
     required this.onArrow,
     required this.onList,
     required this.onLyrics,
+    required this.onSubtitles,
     required this.onShare,
     required this.onRestNow,
+    required this.onBack,
     required this.onSleep,
     required this.onSettings,
   });
@@ -71,8 +82,14 @@ class TvPlayerActions {
       onArrow;
   final VoidCallback onList;
   final VoidCallback onLyrics;
+
+  /// The video's subtitles, to choose.
+  final VoidCallback onSubtitles;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
+
+  /// Back to the list, as the remote's Back.
+  final VoidCallback onBack;
   final VoidCallback onSleep;
   final VoidCallback onSettings;
 }
@@ -200,7 +217,23 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        TvBrandInCorner(opacity: fade),
+        // Where the brand stands on the list (the user: "on the station
+        // page add a back button or toate statiile"), on the corner
+        // buttons' line.
+        Positioned(
+          top: TvLook.topBarTop,
+          left: TvLook.margin,
+          child: _Recede(
+            fade: fade,
+            child: TvBackButton(
+              title: 'Toate posturile',
+              height: TvLook.cornerButtonSide,
+              focusNode: focus.back,
+              onPressed: actions.onBack,
+              onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
+            ),
+          ),
+        ),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
@@ -321,7 +354,7 @@ class _Corner extends StatelessWidget {
           slot(TvPlayerFocus.share, Icons.ios_share_rounded, 'Distribuie',
               actions.onShare),
           slot(TvPlayerFocus.rest, Icons.auto_awesome_rounded,
-              'Ecran de redare', actions.onRestNow),
+              'Ascunde butoanele', actions.onRestNow),
         ],
         // Its own button, pink while it runs (the user: "move somn button
         // to be a native button and the settings will open directly all
@@ -731,6 +764,21 @@ class _Buttons extends StatelessWidget {
               onArrow: from(TvPlayerFocus.lyrics),
               onPressed: actions.onLyrics,
             ),
+          ],
+          // A video with subtitles: their choice, pink while they show.
+          if (model.hasSubtitles) ...[
+            const SizedBox(width: TvLook.playerGroupGap),
+            _Named(TvCircleButton(
+              icon: model.showsSubtitles
+                  ? Icons.closed_caption_rounded
+                  : Icons.closed_caption_off_outlined,
+              label: 'Subtitrări',
+              size: TvLook.pageSmallSide,
+              tint: model.showsSubtitles ? TvColors.primary : null,
+              focusNode: focus.controls[TvPlayerFocus.subtitles],
+              onArrow: from(TvPlayerFocus.subtitles),
+              onPressed: actions.onSubtitles,
+            )),
           ],
         ],
       ),

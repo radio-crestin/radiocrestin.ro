@@ -125,6 +125,7 @@ class TvBackButton extends StatelessWidget {
   const TvBackButton({
     super.key,
     this.title = 'Înapoi',
+    this.height = 36,
     required this.onPressed,
     this.focusNode,
     this.autofocus = false,
@@ -132,6 +133,7 @@ class TvBackButton extends StatelessWidget {
   });
 
   final String title;
+  final double height;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -152,11 +154,11 @@ class TvBackButton extends StatelessWidget {
           duration: TvLook.focusChange,
           child: AnimatedContainer(
             duration: TvLook.focusChange,
-            height: 36,
+            height: height,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: focused ? Colors.white : TvLook.buttonFill,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(height / 2),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

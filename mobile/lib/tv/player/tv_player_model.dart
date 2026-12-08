@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
+import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 
 import '../../appAudioHandler.dart';
 import '../../services/playlist_controller.dart';
 import '../../services/song_like_service.dart';
 import '../../services/song_lyrics_service.dart';
 import '../../services/station_data_service.dart';
+import '../../services/video_playback_service.dart';
+import '../../services/video_subtitles.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../home/tv_home_text.dart';
@@ -29,6 +32,8 @@ class TvPlayerModel extends ChangeNotifier {
     youtubeItem = _playlist.youtubeRequest.valueOrNull;
     playlistItems = _playlist.items.value;
     playlistIndex = _playlist.currentIndex.value;
+    subtitleTracks = _video.subtitleTracks;
+    selectedSubtitle = _video.selectedSubtitle;
     _readLike();
     _loadRecentSongs();
     _prefetchLyrics();
@@ -43,6 +48,10 @@ class TvPlayerModel extends ChangeNotifier {
     _on(_playlist.youtubeRequest.stream, (PlaylistItem? i) => youtubeItem = i);
     _on(_playlist.items.stream, (List<PlaylistItem> i) => playlistItems = i);
     _on(_playlist.currentIndex.stream, (int i) => playlistIndex = i);
+    _on(_video.subtitleTracksStream,
+        (List<SubtitleTrack> t) => subtitleTracks = t);
+    _on(_video.selectedSubtitleStream,
+        (SubtitleTrack t) => selectedSubtitle = t);
     _subscriptions.add(_audio.playbackState.stream.listen((state) {
       final before = (isPlaying, isLoading);
       _readPlayback(state);
@@ -54,6 +63,7 @@ class TvPlayerModel extends ChangeNotifier {
   final _audio = GetIt.instance<AppAudioHandler>();
   final _data = GetIt.instance<StationDataService>();
   final _playlist = GetIt.instance<PlaylistController>();
+  VideoPlaybackService get _video => _audio.videoService;
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
   Station? station;
@@ -64,6 +74,17 @@ class TvPlayerModel extends ChangeNotifier {
   PlaylistItem? youtubeItem;
   List<PlaylistItem> playlistItems = const [];
   int playlistIndex = -1;
+
+  /// The subtitles the video carries, and the one shown.
+  List<SubtitleTrack> subtitleTracks = const [];
+  SubtitleTrack selectedSubtitle = SubtitleTrack.no();
+
+  /// A video plays with subtitles to choose from.
+  bool get hasSubtitles => isVideoMode && subtitleTracks.isNotEmpty;
+
+  /// Subtitles show over the video.
+  bool get showsSubtitles =>
+      hasSubtitles && VideoSubtitles.isShown(selectedSubtitle);
 
   /// The song's like: 1 liked, -1 disliked, 0 neither.
   int like = 0;
