@@ -455,6 +455,10 @@ void main() {
       final songWithArtist = '${station.songTitle} • ${station.songArtist}';
       server.catalog.dropSong(station);
       await app.expectPlaying(station, since: await app.tapStation(station));
+      // The tap asks for what changed since the app's last ask, and not at
+      // all when that ask is the one the test before made within the same
+      // 10 s (the station switches): the listener pulls the list.
+      await app.pullToRefresh();
       await app.waitFor(
           () => app.audio.currentStation.valueOrNull?.namesSong == false,
           reason: 'the API to leave out its song',
