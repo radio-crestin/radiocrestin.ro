@@ -88,13 +88,14 @@ def _found(word: str, words: set[str]) -> bool:
 
 
 def names_song(title: str, artist: str, upload_title: str, upload_names: str = '') -> bool:
-    """Whether an upload names the station's song: half the words of the song's title are in the
-    upload's title or names (artists, channel), or half the upload title's words are in the station's
-    metadata (which may hold extra words, or swap title and artist). It checks the small model's
-    choice with what text an upload cannot talk its way past."""
+    """Whether an upload names the station's song: most words of the song's title are in the
+    upload's title or names (artists, channel), or most of the upload title's words are in the
+    station's metadata (which may hold extra words, or swap title and artist). Most, not half: "Unde
+    ești Domnul meu" shares only "meu" with "Păstorul meu". It checks the small model's choice with
+    what text an upload cannot talk its way past."""
     song, station = _words(title), _words(f'{title} {artist}')
     named, upload = _words(upload_title) - UPLOAD_NOISE, _words(f'{upload_title} {upload_names}')
     if not song or not named:
         return False
-    return (2 * sum(_found(word, upload) for word in song) >= len(song)
-            or 2 * sum(_found(word, station) for word in named) >= len(named))
+    return (2 * sum(_found(word, upload) for word in song) > len(song)
+            or 2 * sum(_found(word, station) for word in named) > len(named))
