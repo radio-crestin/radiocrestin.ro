@@ -13,8 +13,9 @@ import 'tv_video_quality.dart';
 /// video, behind the screens ([TvFireplace]).
 ///
 /// It loops a file kept on this TV or, while that file downloads, the
-/// fire's HLS stream ([openStream]). The file then takes the stream's
-/// place where the loop starts again ([showFile]), so nothing jumps and
+/// fire's HLS stream ([openStream]). The file then takes the stream's (or
+/// an older file's) place where the loop starts again ([showFile]), so
+/// nothing jumps and
 /// no black frame shows: a few seconds before the stream's loop ends, a
 /// second player opens the file, paused on its first frame and drawn
 /// under the stream ([incoming]); the stream stops looping and holds its
@@ -173,6 +174,10 @@ class TvFireplaceVideo {
 
   Future<void> _switchAtLoopEnd(int token, Player current, String path) async {
     _stalledSince = null;
+    // A switch given up before this one may have stopped its loop.
+    if (!current.state.completed) {
+      await current.setPlaylistMode(PlaylistMode.single);
+    }
     await _waitWhile(
       token,
       () => !_endsSoon(current) && !_stalls(current),
@@ -184,6 +189,9 @@ class TvFireplaceVideo {
     _incoming = _Incoming(player, controller, path);
     onChange();
     final drawn = await _firstFrame(controller);
+    // The decoder tells the picture's size a moment before its frame is on
+    // the surface.
+    if (drawn) await Future<void>.delayed(const Duration(milliseconds: 500));
     if (token != _generation) return;
     if (!drawn && _onScreen) {
       debugPrint(
@@ -204,6 +212,7 @@ class TvFireplaceVideo {
   /// The loop ends in a few seconds, time enough for the file's first
   /// frame; or it is that short, or its length is unknown.
   static bool _endsSoon(Player player) {
+    if (player.state.completed) return true;
     final duration = player.state.duration;
     if (duration < _opensAhead * 2) return true;
     final left = duration - player.state.position;
