@@ -42,6 +42,7 @@ import 'harness/announcement_hide_rule_cases.dart';
 import 'harness/fake_cast_service.dart';
 import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
+import 'harness/quick_presses.dart';
 import 'harness/recording_launcher.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
@@ -197,6 +198,42 @@ void main() {
 
       await app.expectPlaying(Stations.alpha,
           since: await app.tapTooltip('Stația anterioară'));
+    });
+
+    test(
+        'five quick presses of next show each station at once; each one '
+        'cancels the load before it, and the last station plays', (app) async {
+      // A mobile network's round trip on the streams.
+      server.conditions.set(
+        const Link(latency: Duration(milliseconds: 300)),
+        origins: [Origin.hls, Origin.mp3],
+      );
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+
+      // Taps 100 ms apart, as a quick finger: without drawing a frame in
+      // between, which a busy device could make last longer than that.
+      final next = find.byTooltip('Stația următoare').hitTestable();
+      final presses = QuickPresses();
+      for (var press = 0; press < 5; press++) {
+        final after = app.audio.stationDataService
+            .getNextStation(app.currentStation.slug)!;
+        final at = DateTime.now();
+        await app.tester.tap(next);
+        presses.add(Stations.bySlug(after.slug), at);
+        expect(app.currentStation, presses.last,
+            reason: 'press ${press + 1} shows its station at once');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      // The last station plays: its playlist and a segment or two, each a
+      // 300 ms round trip.
+      final timing = await app.timeStart('five quick nexts', presses.last,
+          since: presses.lastAt, within: const Duration(seconds: 5));
+      debugPrint(timing.summary);
+      await app.expectAudioAdvances(const Duration(seconds: 3));
+      presses.expectPassedOverCancelled(server, songHistory: true);
     });
   });
 

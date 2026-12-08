@@ -2192,6 +2192,7 @@ class AppAudioHandler extends BaseAudioHandler {
     // Guard: skip reconnection while loading a new source (_isConnecting),
     // as the idle/completed event is from the previous source being stopped.
     player.processingStateStream.listen((state) {
+      _markStart('player ${state.name}');
       // Record any buffering exit before per-state handling — captures every
       // brief rebuffer ≥250ms regardless of how the buffering ended.
       if (_bufferingStartedAt != null && state != ProcessingState.buffering) {
@@ -2696,7 +2697,12 @@ class AppAudioHandler extends BaseAudioHandler {
     return super.customAction(name, extras);
   }
 
-  Future<void> selectStation(Station picked) async {
+  Future<void> selectStation(Station picked) async => _showStation(picked);
+
+  /// Makes [picked] the current station: the screens, the lock screen and
+  /// the car show it at once, before its audio loads. [withHistory] false
+  /// leaves the car's song history to the caller (see [playStation]).
+  void _showStation(Station picked, {bool withHistory = true}) {
     // Its song as of now, not as of the list's last publish: a song can
     // reach the listeners between two syncs.
     final station = stationDataService.shownNow(picked);
@@ -2716,7 +2722,7 @@ class AppAudioHandler extends BaseAudioHandler {
     // Fire-and-forget: don't block the tap path with disk I/O
     setLastPlayedStation(station);
     // Populate queue with song history for Android Auto queue page
-    _updateSongHistoryQueue();
+    if (withHistory) _updateSongHistoryQueue();
   }
 
   /// The `artist` and `album` lines under the station name on the system
@@ -2808,9 +2814,57 @@ class AppAudioHandler extends BaseAudioHandler {
   /// before the new station shows. A load on the same ExoPlayer first
   /// stops the old source without waiting, so it goes silent at once.
   /// iOS is unchanged: its silence keeper and hold proxy were built
-  /// around the stop. Retries still load on a fresh player.
+  /// around the stop, and a switch there was 70–110 ms slower with the
+  /// player kept (start_time_test.dart on the iPhone simulator, Dec 2026).
+  /// Retries still load on a fresh player.
   @visibleForTesting
   static bool switchKeepsNativePlayer = Platform.isAndroid;
+
+  /// How long the requests a station switch makes beside its stream wait
+  /// when it follows another switch quickly (see [playStation]).
+  ///
+  /// Next pressed again and again (in the app, on a remote or a headset)
+  /// comes ~150–250 ms apart, a held remote key every ~50 ms. Each press
+  /// loads its stream at once, cancelling the load before it, so the
+  /// station the listener stops on plays as soon as it can. What does not
+  /// make the audio (the live diff of the station list, the car's song
+  /// history) is asked for only for the station still current this long
+  /// after its press.
+  static const quickPressSettle = Duration(milliseconds: 300);
+
+  /// When the last station switch was asked for (see [quickPressSettle]).
+  DateTime? _lastSwitchAt;
+
+  /// The side requests of the last quick switch, waiting for the presses to
+  /// settle (see [quickPressSettle]).
+  Timer? _settledSwitchRequests;
+
+  /// Whether this switch comes within [quickPressSettle] of the one before;
+  /// and remembers it, for the next one.
+  bool _followsSwitchQuickly() {
+    final now = DateTime.now();
+    final last = _lastSwitchAt;
+    _lastSwitchAt = now;
+    return last != null && now.difference(last) < quickPressSettle;
+  }
+
+  /// Asks for what [station] needs beside its stream: at once after a
+  /// press on its own, after [quickPressSettle] when [quickPress], and then
+  /// only if no other station took its place.
+  void _requestSwitchSideData(Station station, {required bool quickPress}) {
+    void request() {
+      if (currentStation.valueOrNull?.id != station.id) return;
+      // Tell the sync engine the user just picked this station — drives a
+      // live diff so the playing-station UI sees the freshest now-playing
+      // and listener counts before audio starts.
+      unawaited(stationDataService.onStationPlayed());
+      if (quickPress) unawaited(_updateSongHistoryQueue());
+    }
+
+    _settledSwitchRequests?.cancel();
+    if (!quickPress) return request();
+    _settledSwitchRequests = Timer(quickPressSettle, request);
+  }
 
   /// Whether the switch to [station] loads its stream right away over the
   /// old one (see [switchKeepsNativePlayer]). A playlist, a TV station
@@ -2888,10 +2942,44 @@ class AppAudioHandler extends BaseAudioHandler {
     // second stop() returns at once, so a later tap could otherwise be
     // overtaken by this one, and a pause would be ignored.
     final switchId = ++_stationSwitchId;
+    final quickPress = _followsSwitchQuickly();
 
     // New station selection — forget any prior video→audio fallback so this
     // station gets a fresh video attempt and the chip starts hidden.
     resetVideoFallback();
+
+    // Enter "connecting" state BEFORE stopping (or pausing, see
+    // switchKeepsNativePlayer) the player so that _broadcastState emits
+    // processingState=loading (not ready).
+    // Without this, player.stop() → idle → mapped to ready (a paused player
+    // stays ready) → AnimatedPlayButton treats it as settled state and
+    // clears the optimistic play intent, causing the pause button to stop
+    // working during the transition.
+    _isConnecting = true;
+    _disconnectTimer?.cancel();
+    // Aligned playback ends only after the new station is selected: ending
+    // it before would publish the old station's live (not yet heard) song
+    // while it is still current, and the stations listener would push it
+    // to the lock screen, CarPlay and the Android Auto queue.
+    _stopHlsPlaylistRefresh(endAlignedPlayback: false);
+    // The old stream is forgotten first: the new station's song is not
+    // placed on its timeline, and a pause landing in the awaits below
+    // does not resume it (play() loads the new station instead).
+    _loadedStreamUrl = null;
+    _loadedStreamType = null;
+    // The station shows at once, before the old one has stopped (a round
+    // trip to the native player): the screens, the lock screen and the car
+    // follow every press, and a next pressed again counts from it.
+    _showStation(station, withHistory: !quickPress);
+    _markStart('station selected');
+    // The previous station is no longer current, so clearing its overlay
+    // only shows its live song in the list.
+    stationDataService.onAlignedPlaybackEnded();
+    _broadcastState(player.playbackEvent);
+    // The silence play() keeps until the new station plays (see there)
+    // starts before the previous station stops: in the gap without audio,
+    // iOS would flash the play button.
+    if (Platform.isIOS) unawaited(_startSilenceKeepAlive());
 
     // Tearing down the previous station: leave any active playlist and stop
     // video mode so the new station starts from a clean slate.
@@ -2904,35 +2992,11 @@ class AppAudioHandler extends BaseAudioHandler {
       if (switchId != _stationSwitchId) return;
     }
 
-    // Enter "connecting" state BEFORE stopping (or pausing, see
-    // switchKeepsNativePlayer) the player so that _broadcastState emits
-    // processingState=loading (not ready).
-    // Without this, player.stop() → idle → mapped to ready (a paused player
-    // stays ready) → AnimatedPlayButton treats it as settled state and
-    // clears the optimistic play intent, causing the pause button to stop
-    // working during the transition.
-    _isConnecting = true;
-    _broadcastState(player.playbackEvent);
-    // The silence play() keeps until the new station plays (see there)
-    // starts before the previous station stops: in the gap without audio,
-    // iOS would flash the play button.
-    if (Platform.isIOS) unawaited(_startSilenceKeepAlive());
-
     // Stop and clean up the previous station before starting the new one.
-    // Aligned playback ends only after the new station is selected: ending
-    // it here would publish the old station's live (not yet heard) song
-    // while it is still current, and the stations listener would push it
-    // to the lock screen, CarPlay and the Android Auto queue.
-    _disconnectTimer?.cancel();
-    _stopHlsPlaylistRefresh(endAlignedPlayback: false);
     if (player.playing || player.processingState != ProcessingState.idle) {
       if (_switchReplacesSource(station)) {
-        // Forgotten before the await: a pause landing in it would otherwise
-        // leave the old source to a fast resume, its timeline reset above.
         // A rebuffer the switch cuts short is logged as the stop's idle
         // logged it.
-        _loadedStreamUrl = null;
-        _loadedStreamType = null;
         _recordBufferingExit(ProcessingState.idle);
         await player.pause();
       } else {
@@ -2940,8 +3004,7 @@ class AppAudioHandler extends BaseAudioHandler {
       }
       if (switchId != _stationSwitchId) return;
     }
-    _loadedStreamUrl = null;
-    _loadedStreamType = null;
+    _markStart('old station stopped');
     _bufferingStartedAt = null;
     _stopLiveHlsWatchdog();
     _lastPlayerErrorCode = null;
@@ -2954,16 +3017,10 @@ class AppAudioHandler extends BaseAudioHandler {
     currentStreamInfo.add(null);
     AnalyticsService.instance.setCurrentStream(url: null, type: null, index: null, total: null);
 
-    await selectStation(station);
-    // The previous station is no longer current, so clearing its overlay
-    // only shows its live song in the list.
-    stationDataService.onAlignedPlaybackEnded();
-    if (switchId != _stationSwitchId) return;
-
-    // Tell the sync engine the user just picked this station — drives a
-    // live diff so the playing-station UI sees the freshest now-playing
-    // and listener counts before audio starts.
-    unawaited(stationDataService.onStationPlayed());
+    // The stream loads at once (below); pressed right after another
+    // station, the listener may still be going through the stations, and
+    // the rest waits for the presses to settle.
+    _requestSwitchSideData(station, quickPress: quickPress);
 
     // When casting, send directly to Chromecast — don't start local audio.
     if (isCasting) {
@@ -3007,13 +3064,10 @@ class AppAudioHandler extends BaseAudioHandler {
       return _enterVideoMode(videoUrl, live: true);
     }
 
-    // just_audio's HLS on Android needs a beat after the stop above (an
-    // auto-start bug, 2025); the video player does not.
-    if (Platform.isAndroid) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (switchId != _stationSwitchId) return;
-    }
-
+    // No wait on Android before the load: the 100 ms one (an HLS
+    // auto-start bug, 2025) dates from when this method neither stopped
+    // the old station nor cancelled its load; the auto-start at launch
+    // plays without it (launch_without_screen_test.dart).
     return play();
   }
 
@@ -3345,6 +3399,10 @@ class AppAudioHandler extends BaseAudioHandler {
     var passStartedAt = DateTime.now();
     var passStartedOffline = false;
     final canceller = Completer<void>();
+    // A newer press cancels this load with an error, maybe while nothing
+    // listens yet (the gain or the hold proxy still being set up): it
+    // would go unhandled, as a crash report.
+    canceller.future.ignore();
     _sourceLoadCanceller = canceller;
     _loadingStationId = item?.extras?['station_id'];
     final previousStreamInfo = currentStreamInfo.valueOrNull;
@@ -3424,6 +3482,7 @@ class AppAudioHandler extends BaseAudioHandler {
       }
 
       _log("play: attempt $retry - $streamUrl (type: $streamType)");
+      _markStart('attempt $retry ($streamType)');
       _recordStreamEvent(
         StreamEventKind.attempt,
         'Attempt ${attemptIndex + 1}/$totalStreams ${streamType ?? '?'}',
@@ -3458,6 +3517,7 @@ class AppAudioHandler extends BaseAudioHandler {
         }
         // Before the load, so no audio comes out at the wrong loudness.
         await _applyStreamGain(_streamGainFor(item, streamType, streamUrl));
+        _markStart('gain applied');
         final loaded = await _loadStreamSource(
           streamUrl,
           isHls: isHls,
@@ -3473,6 +3533,7 @@ class AppAudioHandler extends BaseAudioHandler {
         _failover.recordSuccess(streamUrl);
         final elapsedMs = DateTime.now().difference(attemptStart).inMilliseconds;
         _log("play: source loaded successfully (${loaded.url})");
+        _markStart('source loaded');
 
         final newInfo = StreamInfo(
           url: streamUrl,
@@ -3681,6 +3742,7 @@ class AppAudioHandler extends BaseAudioHandler {
     // _isReconnectingOnIntent) would tell the session it paused, and
     // audio_service would leave the foreground for good in the background.
     final playback = startedWithLoad ?? _playPlayer();
+    _markStart('play asked');
     _isConnecting = false;
     // The stream's audio takes over from the silence started with the load.
     _stopSilenceKeepAlive();
@@ -3808,6 +3870,7 @@ class AppAudioHandler extends BaseAudioHandler {
       bool startsPlaying = false,
     }) async {
       final playsWhileLoading = startsPlaying && _playsWhileLoading;
+      _markStart('setAudioSource${via == null ? '' : ' via hold proxy'}');
       // Race setAudioSource against the canceller so playStation() can
       // break this await immediately instead of waiting for the timeout.
       final loadFuture = player.setAudioSource(
@@ -3841,6 +3904,7 @@ class AppAudioHandler extends BaseAudioHandler {
             ]);
       // A newer load took over while the proxy got ready.
       if (opId != _playOperationId) throw StateError('load superseded');
+      if (proxy != null) _markStart('hold proxy ready');
       if (proxy == null || proxied == null) {
         await loadPlayer(trackedUrl, startsPlaying: startsPlaying);
         return (url: trackedUrl, proxyUrl: null);
@@ -5030,6 +5094,14 @@ class AppAudioHandler extends BaseAudioHandler {
     _fastStartDone = false;
   }
 
+  /// Logs [step] of a station start with the time since the press, while
+  /// the tap→first-audio stopwatch runs. Debug-only.
+  void _markStart(String step) {
+    final watch = _fastStartWatch;
+    if (!kDebugMode || _fastStartDone || watch == null) return;
+    debugPrint('[STARTMARK] +${watch.elapsedMilliseconds} $step');
+  }
+
   /// Reads the stopwatch on the first position advance while playing and logs
   /// the tap→first-audio latency, labelled by resolved stream type. Debug-only.
   void _maybeCompleteFastStartMeasure() {
@@ -6027,6 +6099,7 @@ class AppAudioHandler extends BaseAudioHandler {
     _cancelInFlightPlay();
     _disconnectTimer?.cancel();
     _bufferingStallTimer?.cancel();
+    _settledSwitchRequests?.cancel();
     _stopLiveHlsWatchdog();
     _stopHlsPlaylistRefresh();
     _hlsHttp.close();
