@@ -34,10 +34,29 @@ Measured on 15 songs whose YouTube Music lyrics (written by people) are the refe
 | MAI-Transcribe 2.5 on the whole mix (`openrouter`) | 22% | 95% | 9% | 1 to 3 s | $0.0066 ($0.10 an hour of audio) |
 | The same, tidied into lyrics by Gemini (ours with `ASR_PROVIDER=openrouter`) | 14% | 97% | 3% | + 8 s | + $0.0016 |
 
-Timing from MAI's word times (`TIMING=words`), against YouTube Music's own line times on the 6 songs that
-have them: 91% of the lines placed by a heard word, a median 0.25 s off (75% within 0.5 s, 91% within 1 s);
-the rest take their place between their neighbours. With it the worker needs no GPU: OpenRouter transcribes and
-times, the small model answers, Chromaprint fingerprints on the CPU.
+Every transcription API OpenRouter serves that we tried, on the whole mix of the same 16 songs (December 2026):
+
+| `ASR_MODEL` | Words wrong | Price a song | Seconds | Word times |
+|---|---|---|---|---|
+| microsoft/mai-transcribe-2.5 | 22% (14% once Gemini tidies it) | $0.0058 | 1.2 | yes |
+| microsoft/mai-transcribe-2 | 23% | $0.0058 | 1.2 | yes |
+| elevenlabs/scribe-v2 | 23% | $0.0128 | 5.8 | yes |
+| qwen/qwen3-asr-1.7b (10 songs; it refused the others' audio) | 37% | $0.0017 | 4.5 | yes |
+| x-ai/grok-stt-2.0 | 38% | $0.0058 | 2.6 | yes |
+| openai/whisper-large-v3-turbo, openai/whisper-large-v3 | 43%, 44% | $0.0007, $0.0017 | 4 | yes |
+| nvidia/nemotron-3.5-transcribe | 44% | $0.0036 | 3.1 | yes |
+| openai/gpt-transcribe, mistralai/voxtral-mini-transcribe-3-0 | 46%, 48% | $0.0157, $0.0122 | 5.7, 3.3 | no |
+| nvidia/parakeet-tdt-0.6b-v3 | 71% | $0.0036 | 2.5 | yes |
+
+Gemini 3.8 Flash alone (it hears the song and writes the lyrics in one question) gets 13% wrong for $0.0055, but
+gives no word times, so it cannot time them.
+
+Does the GPU time lyrics better? The same YouTube Music lines timed both ways on the 6 songs with YouTube Music's
+own times (same recording): our GPU (separated vocals + MMS) timed 232 of 244 lines, a median 0.21 s off, 83%
+within 0.5 s, 91% within 1 s; MAI's word times (`TIMING=words`) timed all 244, a median 0.20 s off, 79% within
+0.5 s, 86% within 1 s. Across the 43 songs the worker timed, the two agree within 0.5 s on 80% of 1410 lines.
+Without the GPU the worker needs no model server: OpenRouter transcribes and times, the small model answers,
+Chromaprint fingerprints on the CPU; a song takes seconds instead of about 2 minutes, for about $0.008.
 
 What a song costs (measured on 79 songs, December 2026): about 2 minutes of GPU on a Mac (vocals,
 transcription, timing) and 3 to 4 questions to the small model. With Gemini 3.8 Flash at low thinking those cost
