@@ -18,7 +18,7 @@ from ..management.commands.seed_background_images import DATA
 from ..models import BackgroundImage
 from ..services import background_images
 from ..services.background_images import (
-    PICTURES_FLOOR, batch_shares, filled, hour_seed, season_of, shows_at, sized_url,
+    PICTURES_FLOOR, batch_shares, filled, hour_seed, season_of, seconds_left_in_season, shows_at, sized_url,
 )
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
@@ -126,10 +126,20 @@ class BackgroundImagesApiTests(TestCase):
         self.assertEqual(seasons(winter, '?timestamp=3'), {'winter': 3})
 
     def test_is_cached_for_a_day_by_everyone(self):
-        response = self.get()
+        with patch.object(background_images.timezone, 'now', return_value=utc(2026, 12, 8, 10)):
+            response = self.get()
         self.assertIn('public', response['Cache-Control'])
         self.assertIn('max-age=86400', response['Cache-Control'])
         self.assertEqual(response['Access-Control-Allow-Origin'], '*')
+
+    def test_no_cache_keeps_the_list_past_the_seasons_last_day(self):
+        # 23:30 on 30 November in Bucharest: winter starts in half an hour, the day's address lasts till 02:00.
+        with patch.object(background_images.timezone, 'now', return_value=utc(2026, 11, 30, 21, 30)):
+            day_list = self.get('?timestamp=1764460800')
+            batch = self.get('?season=current&batch=0&timestamp=1764536400')
+
+        self.assertIn('max-age=1800,', day_list['Cache-Control'])
+        self.assertIn('max-age=1800,', batch['Cache-Control'])
 
     def test_unsplash_pictures_are_sized_others_left_alone(self):
         self.assertEqual(
@@ -155,6 +165,18 @@ class SeasonTests(SimpleTestCase):
         for moment, season in cases:
             with self.subTest(moment=moment):
                 self.assertEqual(season_of(moment), season)
+
+    def test_a_season_ends_at_midnight_in_romania_before_the_first_day_of_the_next(self):
+        cases = [
+            (utc(2026, 11, 30, 21, 30), 1800),  # 23:30 in Bucharest, winter at midnight
+            (utc(2027, 1, 31, 22), 28 * 86400),  # midnight on 1 February, then 28 days
+            (utc(2027, 2, 28, 21, 59, 59), 1),
+            (utc(2027, 5, 31, 20, 0), 3600),  # 23:00 summer time
+            (utc(2027, 8, 31, 20, 59, 30), 30),
+        ]
+        for moment, seconds in cases:
+            with self.subTest(moment=moment):
+                self.assertEqual(seconds_left_in_season(moment), seconds)
 
     def test_the_order_changes_with_the_hour_in_romania(self):
         self.assertEqual(hour_seed(utc(2026, 12, 8, 10, 59)), '2026120812')
@@ -324,7 +346,8 @@ class SeasonBatchTests(TestCase):
         self.assertEqual((answer['season'], answer['batch'], answer['seed']), ('autumn', 0, '2026100112'))
 
     def test_is_cached_an_hour_by_everyone(self):
-        response = self.client.get(API, {'season': 'winter', 'batch': 0})
+        with patch.object(background_images.timezone, 'now', return_value=utc(2026, 12, 8, 10)):
+            response = self.client.get(API, {'season': 'winter', 'batch': 0})
 
         self.assertIn('public', response['Cache-Control'])
         self.assertIn('max-age=3600', response['Cache-Control'])

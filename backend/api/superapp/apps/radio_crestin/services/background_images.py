@@ -73,6 +73,17 @@ def current_season(now: datetime | None = None) -> str:
     return season_of(now or timezone.now())
 
 
+def seconds_left_in_season(now: datetime | None = None) -> int:
+    """Until midnight in Romania on the first day of the next season (1 March, 1 June, 1 September,
+    1 December): a cache must not keep a season's list past it."""
+    now = now or timezone.now()
+    local = now.astimezone(ROMANIA)
+    next_first_month = local.month // 3 * 3 + 3  # 15 is March of the next year
+    year = local.year + next_first_month // 13
+    starts = datetime(year, (next_first_month - 1) % 12 + 1, 1, tzinfo=ROMANIA)
+    return math.ceil(starts.timestamp() - now.timestamp())
+
+
 def hour_seed(now: datetime | None = None) -> str:
     """The hour in Romania as YYYYMMDDHH: the order of the pictures changes with it."""
     return (now or timezone.now()).astimezone(ROMANIA).strftime('%Y%m%d%H')

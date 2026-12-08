@@ -6,10 +6,12 @@ from django.views import View
 from ..services import background_images
 
 # The same list for every TV, changed rarely: a day in every cache, and a stale copy
-# rather than an error while the API is down.
-CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800, stale-if-error=604800'
+# rather than an error while the API is down. Never past the season's last day (`max_age`).
+CACHE_CONTROL = 'public, max-age={max_age}, stale-while-revalidate=604800, stale-if-error=604800'
+CACHE_SECONDS = 86400
 # A batch of the season's pictures: its order changes every hour.
-BATCH_CACHE_CONTROL = 'public, max-age=3600, stale-if-error=86400'
+BATCH_CACHE_CONTROL = 'public, max-age={max_age}, stale-if-error=86400'
+BATCH_CACHE_SECONDS = 3600
 BATCH_PARAMS = {'season', 'batch'}
 SEED = re.compile(r'\d{1,12}')
 
@@ -30,14 +32,20 @@ class BackgroundImageListView(View):
                 batch=batch_asked(request.GET.get('batch')),
                 seed=seed_asked(request.GET.get('seed')),
             )
-            cache_control = BATCH_CACHE_CONTROL
+            cache_control, seconds = BATCH_CACHE_CONTROL, BATCH_CACHE_SECONDS
         else:
             body = background_images.payload()
-            cache_control = CACHE_CONTROL
+            cache_control, seconds = CACHE_CONTROL, CACHE_SECONDS
         response = JsonResponse(body, json_dumps_params={'ensure_ascii': False})
-        response['Cache-Control'] = cache_control
+        response['Cache-Control'] = cache_control.format(max_age=max_age(seconds))
         response['Access-Control-Allow-Origin'] = '*'
         return response
+
+
+def max_age(seconds: int) -> int:
+    """`seconds`, or fewer to end with the season: the address of a list (a day's or an hour's) does not
+    name the season, so a copy kept past its last day would show the season gone."""
+    return min(seconds, background_images.seconds_left_in_season())
 
 
 def season_asked(value: str | None) -> str:
