@@ -908,6 +908,7 @@ class TvMainScreenState extends State<TvMainScreen>
               station: station,
               isPlaying: _player.isPlaying,
               playlistItem: _player.playlistItem,
+              heardNow: _player.heardNow,
             ),
     );
   }

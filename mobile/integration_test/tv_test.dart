@@ -11,6 +11,7 @@ import 'package:radio_crestin/services/video_subtitles.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
 import 'package:radio_crestin/tv/ambient/tv_background_gallery.dart';
 import 'package:radio_crestin/tv/ambient/tv_gallery_picture.dart';
+import 'package:radio_crestin/tv/ambient/tv_resting_lyrics.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
@@ -1107,6 +1108,63 @@ void main() {
       await app.tester.binding.handlePopRoute();
       await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
           reason: 'a second Back to go to the list, on the station\'s card');
+    });
+
+    test(
+        'a song with lyrics rests with its lines above it; with "Versuri pe '
+        'ecranul de redare" off, a notice says the song has lyrics',
+        (app) async {
+      addTearDown(
+          () => TvAmbientSettings.instance.setShowsRestingLyrics(true));
+      final lines = StationCatalog.lyricLines(Stations.beta);
+      Finder onRestingScreen(Finder finder) =>
+          find.descendant(of: find.byType(TvRestingScreen), matching: finder);
+      // The lines in sight, by their text; which ones depends on how far
+      // into the song the listener is.
+      List<String> shownLines() => [
+            for (final line in app.tester.widgetList<TvRestingLyricLine>(
+                onRestingScreen(find.byType(TvRestingLyricLine))))
+              if (line.alpha > 0) line.text,
+          ];
+      final notice = onRestingScreen(find.text('Melodia are versuri'));
+
+      final pressedAt = await app.pressCard(Stations.beta);
+      await expectPlays(app, Stations.beta, since: pressedAt);
+      await restNow(app);
+      await app.waitFor(
+          () =>
+              shownLines().length >= 3 &&
+              shownLines().every(lines.contains),
+          reason: 'the song\'s lines to show on the resting screen, '
+              'a window of them: ${shownLines()}');
+      expect(shownLines().length, lessThanOrEqualTo(5),
+          reason: 'five lines at most: ${shownLines()}');
+      expect(notice, findsNothing, reason: 'the words show: no notice');
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the station plays on under its lyrics');
+
+      // Off: the words go, a notice over the song says it has some.
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
+      TvAmbientSettings.instance.setShowsRestingLyrics(false);
+      await app.pumpFor(const Duration(milliseconds: 700));
+      await restNow(app);
+      await app.waitFor(() => notice.evaluate().isNotEmpty,
+          reason: 'the notice to say the song has lyrics');
+      expect(shownLines(), isEmpty, reason: 'no words while off');
+
+      // A song without lyrics has neither.
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      await app.waitFor(() => !rests(), reason: 'a press to wake the screen');
+      TvAmbientSettings.instance.setShowsRestingLyrics(true);
+      await app.pumpFor(const Duration(milliseconds: 700));
+      final alphaAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: alphaAt);
+      await app.pumpFor(const Duration(milliseconds: 700));
+      await restNow(app);
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(shownLines(), isEmpty, reason: 'no lyrics, no words');
+      expect(notice, findsNothing, reason: 'no lyrics, no notice');
     });
 
     test(

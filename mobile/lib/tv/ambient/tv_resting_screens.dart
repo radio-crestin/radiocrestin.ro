@@ -13,6 +13,7 @@ import 'tv_ambient_settings.dart';
 import 'tv_background_gallery.dart';
 import 'tv_daily_verse.dart';
 import 'tv_gallery_picture.dart';
+import 'tv_resting_lyrics.dart';
 
 /// What a resting screen shows of the playback.
 class TvRestingNowPlaying {
@@ -20,11 +21,16 @@ class TvRestingNowPlaying {
     required this.station,
     required this.isPlaying,
     this.playlistItem,
+    this.heardNow,
   });
 
   final Station station;
   final bool isPlaying;
   final PlaylistItem? playlistItem;
+
+  /// The instant the listener hears now on the station's timeline, which
+  /// the lyrics follow ([TvRestingLyrics]); the live one when null.
+  final DateTime Function()? heardNow;
 }
 
 /// Where the resting screen's corners stand, as Apple TV's
@@ -85,6 +91,8 @@ class TvRestingScreen extends StatelessWidget {
                   child: FadeTransition(opacity: appear, child: const _Clock()),
                 ),
                 const Spacer(),
+                if (nowPlaying case final playing?)
+                  TvRestingLyrics(playing: playing, appear: appear),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -92,7 +100,10 @@ class TvRestingScreen extends StatelessWidget {
                       Expanded(
                         child: FadeTransition(
                           opacity: appear,
-                          child: _NowPlaying(playing: playing),
+                          child: _NowPlaying(
+                            playing: playing,
+                            lyricsNotice: _lyricsNotice(playing),
+                          ),
                         ),
                       )
                     else
@@ -114,6 +125,12 @@ class TvRestingScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// "Melodia are versuri" over the song when it has lyrics and
+  /// "Versuri pe ecranul de redare" is off.
+  static bool _lyricsNotice(TvRestingNowPlaying playing) =>
+      !TvAmbientSettings.instance.showsRestingLyrics &&
+      TvRestingLyrics.songHasLyrics(playing);
 }
 
 /// Over a video shown alone ([overVideo]: the screen resting on it), as
@@ -502,9 +519,12 @@ class _ClockState extends State<_Clock> {
 }
 
 class _NowPlaying extends StatelessWidget {
-  const _NowPlaying({required this.playing});
+  const _NowPlaying({required this.playing, this.lyricsNotice = false});
 
   final TvRestingNowPlaying playing;
+
+  /// "Melodia are versuri" over the song ([TvRestingLyricsNotice]).
+  final bool lyricsNotice;
 
   static const artworkSide = 110.0;
 
@@ -550,7 +570,8 @@ class _NowPlaying extends StatelessWidget {
                     listeners: (station.totalListeners as int?) ?? 0,
                     title: title,
                     artist: artist,
-                    isPlaying: playing.isPlaying),
+                    isPlaying: playing.isPlaying,
+                    lyricsNotice: lyricsNotice),
           ),
         ),
       ],
@@ -625,6 +646,7 @@ class _SongAndStation extends StatelessWidget {
     required this.title,
     required this.artist,
     required this.isPlaying,
+    this.lyricsNotice = false,
   });
 
   final String station;
@@ -634,6 +656,10 @@ class _SongAndStation extends StatelessWidget {
   final String title;
   final String artist;
   final bool isPlaying;
+
+  /// Over the lines, beside the picture's upper half: the lines stand
+  /// where they were.
+  final bool lyricsNotice;
 
   static const _stationStyle = TextStyle(
     color: Color(0xD9FFFFFF),
@@ -649,6 +675,10 @@ class _SongAndStation extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (lyricsNotice) ...[
+          const TvRestingLyricsNotice(),
+          const SizedBox(height: 7),
+        ],
         Row(
           children: [
             Text(station.toUpperCase(), style: _stationStyle),

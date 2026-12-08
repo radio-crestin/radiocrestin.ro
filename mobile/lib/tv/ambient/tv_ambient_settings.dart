@@ -50,6 +50,7 @@ class TvAmbientSettings extends ChangeNotifier {
   static const _pictureKey = 'tv.backgroundPictureInterval';
   static const _verseDelayKey = 'tv.verseDelay';
   static const _verseBackgroundKey = 'tv.verseBackground';
+  static const _restingLyricsKey = 'tv.restingLyrics';
 
   /// After how long without a press the screen rests ("Pornește după"),
   /// on every screen: into the picture, or a video into itself alone.
@@ -62,6 +63,10 @@ class TvAmbientSettings extends ChangeNotifier {
   late Duration verseDelay;
   late TvVerseBackground verseBackground;
 
+  /// "Versuri pe ecranul de redare": the resting screen shows the heard
+  /// song's lyrics as it is sung; off, only a notice that it has some.
+  late bool showsRestingLyrics;
+
   void _load() {
     Duration secs(String key, int fallback) =>
         Duration(seconds: _prefs.getInt(key) ?? fallback);
@@ -72,6 +77,7 @@ class TvAmbientSettings extends ChangeNotifier {
       (v) => v.name == _prefs.getString(_verseBackgroundKey),
       orElse: () => TvVerseBackground.dayAndNight,
     );
+    showsRestingLyrics = _prefs.getBool(_restingLyricsKey) ?? true;
   }
 
   void setScreensaverDelay(int seconds) =>
@@ -86,6 +92,12 @@ class TvAmbientSettings extends ChangeNotifier {
   void setVerseBackground(TvVerseBackground value) {
     verseBackground = value;
     unawaited(_prefs.setString(_verseBackgroundKey, value.name));
+    notifyListeners();
+  }
+
+  void setShowsRestingLyrics(bool on) {
+    showsRestingLyrics = on;
+    unawaited(_prefs.setBool(_restingLyricsKey, on));
     notifyListeners();
   }
 
@@ -253,6 +265,7 @@ abstract final class TvSettingsDefaults {
     'tv.backgroundPictureInterval',
     'tv.verseDelay',
     'tv.verseBackground',
+    'tv.restingLyrics',
     // No longer read ("Ecran întunecat", removed): a reset still clears
     // what it left.
     'tv.dimsScreen',
