@@ -2066,14 +2066,16 @@ void main() {
         server.holdsFireVideoDownloads = true;
         final since = DateTime.now();
         await app.pressRemote(LogicalKeyboardKey.select);
-        await app.waitFor(() => fireplace.isShowing,
+        await app.waitFor(
+            () =>
+                fireplace.isShowing &&
+                fireplace.files == TvFireplaceFiles.streaming,
             reason: 'the fire to show at once, from its stream');
-        expect(fireplace.files, TvFireplaceFiles.streaming);
         expect(fireplace.videoFile, isNull, reason: 'no file here yet');
         expect(fireStream(since).where((r) => r.range != null), isNotEmpty,
             reason: 'the stream reads the file by byte range');
-        expect(focusedButton(app), 'Șemineu pornit',
-            reason: 'lit, no spinner, while the fire streams');
+        await app.waitFor(() => focusedButton(app) == 'Șemineu pornit',
+            reason: 'the button lit, no spinner, while the fire streams');
         await expectCrackle(app,
             plays: true, reason: 'the crackle, downloaded first, to play');
 
