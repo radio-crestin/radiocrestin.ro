@@ -4,7 +4,7 @@ Station metadata names song covers on other sites (aripisprecer.ro, radio.co,
 iTunes, ...), and playlist items name YouTube or Unsplash pictures. Each URL is
 downloaded once (tasks/copy_thumbnail.py) and kept in our public bucket, so the
 apps never depend on the other site again. The copy keeps the picture's full
-size, up to the largest the CDN serves (2048 px), and is compressed: WebP at
+size, up to 2048 px (a cover is never shown larger), and is compressed: WebP at
 quality 90, unless that is not at least 10% smaller than the original file,
 which is then kept as it is. It is named by the original's SHA-256, so a
 picture sent under several URLs is stored once. The CDN serves it by its path
@@ -25,7 +25,7 @@ from ..models import SongThumbnailChecks
 from ..utils.cdn_proxy import bucket_path
 
 FOLDER = 'thumbnails'
-MAX_SIDE = 2048  # the CDN serves no larger side
+MAX_SIDE = 2048  # no app shows a cover larger: Now Playing on a 4K TV is 920 px
 MAX_PIXELS = 40_000_000  # checked before decoding: a small file must not decode into gigabytes
 WEBP_QUALITY = 90
 KEEP_ORIGINAL_UNLESS = 0.9  # WebP must be under 90% of the original's size to replace it
