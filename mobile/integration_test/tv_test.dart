@@ -1375,8 +1375,11 @@ void main() {
         for (final t in tiles)
           if ((t.top - top).abs() < 1) t.slug,
       };
-      // Settings was opened from the station page, which has no cards:
-      // Back to the list, Up to its header, then Down onto the first line.
+      // Settings was opened from the station page's menu, which has no
+      // cards: Back closes the menu, Back again goes to the list, Up to its
+      // header, then Down onto the first line.
+      await app.tester.binding.handlePopRoute();
+      await app.pumpFor(const Duration(milliseconds: 300));
       await app.tester.binding.handlePopRoute();
       await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
           () => app.focusedLabel?.startsWith('Se aude acum') ?? false,
