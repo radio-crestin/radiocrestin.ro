@@ -483,11 +483,10 @@ enum RestDelay {
     /// and nothing else is being looked at.
     static let onPlayer: TimeInterval = 60
 
-    /// A video's page rests into the video alone sooner, as its player
-    /// hides its controls (`VideoControls`): 3 s after a tune-in, 5 s
-    /// after a press on its buttons.
-    static let videoAfterTuneIn: TimeInterval = 3
-    static let videoOnPlayer: TimeInterval = 5
+    /// A video's page rests into the video alone after 3 s, after a
+    /// tune-in or a press on its buttons, as its player hides its controls
+    /// (`VideoControls`). A radio station keeps the minute.
+    static let video: TimeInterval = 3
 
     /// The listener's delay, shorter after a tune-in or on the player.
     /// None when the listener turned the screensaver off.
@@ -498,8 +497,7 @@ enum RestDelay {
         isVideo: Bool = false
     ) -> TimeInterval {
         guard delay > 0 else { return delay }
-        if isVideo, afterTuneIn { return min(delay, Self.videoAfterTuneIn) }
-        if isVideo, onPlayer { return min(delay, Self.videoOnPlayer) }
+        if isVideo, afterTuneIn || onPlayer { return min(delay, Self.video) }
         if onPlayer { return min(delay, Self.onPlayer) }
         return afterTuneIn ? min(delay, Self.afterTuneIn) : delay
     }

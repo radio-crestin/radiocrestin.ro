@@ -548,12 +548,12 @@ final class RestDelayTests: XCTestCase {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 60)
     }
 
-    /// "for videos, after 3s you will hide the controls, and if the user
-    /// is interacting manually then after 5s"
+    /// "for videos, decrease the time displaying the media controls to
+    /// 3s, for radio keep the default one"
     func test_a_video_rests_sooner() {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true, isVideo: true), 3)
         XCTAssertEqual(
-            RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true, isVideo: true), 5
+            RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true, isVideo: true), 3
         )
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, isVideo: true), 300)
     }

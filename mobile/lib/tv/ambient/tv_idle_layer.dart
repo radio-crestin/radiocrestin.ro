@@ -79,11 +79,11 @@ class TvIdleLayer extends StatefulWidget {
   /// that is shorter.
   static const onPlayerDelay = Duration(seconds: 60);
 
-  /// A video's page rests into the video alone sooner (the user: "after
-  /// 3s hide the controls, and if the user is interacting manually then
-  /// after 5s"): after a tune-in, and after a press on its buttons.
-  static const videoAfterTuneIn = Duration(seconds: 3);
-  static const videoOnPlayer = Duration(seconds: 5);
+  /// A video's page rests into the video alone after 3 s, after a
+  /// tune-in or a press on its buttons (the user: "for videos, decrease the
+  /// time displaying the media controls to 3s, for radio keep the default
+  /// one").
+  static const videoDelay = Duration(seconds: 3);
 
   final TvIdleInputs Function() inputs;
 
@@ -347,12 +347,11 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     Duration atMost(Duration soon) =>
         delay > Duration.zero && delay > soon ? soon : delay;
     if (inputs.isVideo) {
-      final soon = inputs.afterTuneIn
-          ? TvIdleLayer.videoAfterTuneIn
-          : inputs.onPlayer
-              ? TvIdleLayer.videoOnPlayer
-              : null;
-      return (TvRest.chromeHidden, soon == null ? delay : atMost(soon));
+      final soon = inputs.afterTuneIn || inputs.onPlayer;
+      return (
+        TvRest.chromeHidden,
+        soon ? atMost(TvIdleLayer.videoDelay) : delay,
+      );
     }
     // Nothing plays: never the playing screen, the verse after its time.
     if (!inputs.isPlaying) return (TvRest.verse, _settings.verseDelay);
