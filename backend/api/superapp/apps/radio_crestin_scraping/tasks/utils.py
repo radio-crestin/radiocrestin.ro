@@ -43,7 +43,13 @@ def run_scraper(scraper: Any, fetcher: Any) -> Optional[Dict[str, Any]]:
 def merge_metadata_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Merge multiple scraping results by priority.
-    
+
+    A song's name and artist come from the same source: the first, by
+    priority, that names a song. Mixing them could make "Radio Ekklesia"
+    (its stream's name) by the artist its SonicPanel source reported. The
+    streaming pods merge the same way (scraper_engine._run_scrapers).
+    Results of equal priority keep their order.
+
     Args:
         results: List of result dictionaries with priority and data
         
@@ -86,13 +92,11 @@ def merge_metadata_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
         elif not isinstance(song, dict):
             song = {}
         
-        # Fill empty fields only
+        # Fill empty fields only; the artist only with its own song's name
         if not merged_song['name'] and song.get('name'):
             merged_song['name'] = song['name']
-            
-        if not merged_song['artist'] and song.get('artist'):
-            merged_song['artist'] = song['artist']
-            
+            merged_song['artist'] = song.get('artist') or ''
+
         if not merged_song['thumbnail_url'] and song.get('thumbnail_url'):
             merged_song['thumbnail_url'] = song['thumbnail_url']
         

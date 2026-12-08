@@ -115,7 +115,9 @@ scrape_all_stations_metadata.delay()
 ### Periodic Tasks
 
 Tasks are automatically scheduled via Celery Beat:
-- Station metadata: Every 5 minutes
+- Station metadata: every 30 seconds, for every enabled station without Live Transcoding, whatever its
+  Metadata Timestamp Source (that setting is read only by a transcoded station's streaming pod, which
+  scrapes that station itself)
 - RSS feeds: Every 30 minutes  
 - Data cleanup: Daily at 2 AM
 
