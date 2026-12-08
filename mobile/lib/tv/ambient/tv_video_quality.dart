@@ -135,12 +135,21 @@ abstract final class TvVideoQualityChoice {
     (name: '1080p-avc', height: 1080, hevc: false),
   ];
 
-  /// The quality [tv] keeps: 4K HEVC only on a 4K screen whose hardware
-  /// decodes HEVC Main 10 at 4K; 1080p HEVC when it does at 1080p; else
-  /// 1080p H.264, which every TV plays, also when [tv] is unknown.
+  /// Whether a 4K TV keeps the 4K fire. Off until a real 4K Android TV
+  /// plays it smoothly: media_kit copies each decoded frame back to draw it
+  /// (about 600 MB/s at 4K 10-bit, two decoders at the switch), which may
+  /// stutter on a weak TV box. 1080p HEVC looks as sharp there (VMAF 96).
+  static const keeps4k = false;
+
+  /// The quality [tv] keeps: 4K HEVC only with [keeps4k], on a 4K screen
+  /// whose hardware decodes HEVC Main 10 at 4K; 1080p HEVC when it does at
+  /// 1080p; else 1080p H.264, which every TV plays, also when [tv] is
+  /// unknown.
   static String nameFor(TvVideoCapabilities? tv) {
     if (tv == null) return '1080p-avc';
-    if (tv.shows4k && tv.decodesHevcMain10(3840, 2160)) return '2160p-hevc';
+    if (keeps4k && tv.shows4k && tv.decodesHevcMain10(3840, 2160)) {
+      return '2160p-hevc';
+    }
     if (tv.decodesHevcMain10(1920, 1080)) return '1080p-hevc';
     return '1080p-avc';
   }
