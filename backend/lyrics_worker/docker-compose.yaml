@@ -1,0 +1,33 @@
+# The lyrics worker on a machine with an NVIDIA GPU (README.md): `docker compose up -d --build`
+# from this folder, with .env from .env.example. Without a GPU, remove `deploy`.
+services:
+  lyrics-worker:
+    build:
+      context: ..
+      dockerfile: lyrics_worker/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      YOUTUBE_POT_PROVIDER_URL: http://pot-provider:4416
+    depends_on:
+      - pot-provider
+    volumes:
+      - models:/models
+      # A signed-in YouTube account's cookies, when YouTube asks for them (YOUTUBE_COOKIES).
+      - ./secrets:/secrets:ro
+    stop_grace_period: 10m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  # Gets YouTube the PO Tokens it asks of players (bgutil-ytdlp-pot-provider), so it serves
+  # downloads from a server. Reachable only by the worker.
+  pot-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider
+    restart: unless-stopped
+    init: true
+volumes:
+  models:

@@ -272,6 +272,14 @@ class LyricsWorkerApiTests(TestCase):
             'worker': 'gpu-1', 'status': 'done', 'audio': 'recordings/audio/999999-x.opus'}, self.song.id)
         self.assertEqual(response.status_code, 409)
 
+    def test_a_song_youtube_refused_us_goes_back_to_the_queue_with_its_attempt(self):
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'retry', 'error': 'not a bot'},
+                  self.song.id)
+        recording = SongRecording.objects.get(song=self.song)
+        self.assertEqual((recording.status, recording.attempts, recording.leased_by), (RecordingStatus.PENDING, 0, ''))
+        self.assertEqual(self.claim()[0]['song_id'], self.song.id)
+
     def test_not_a_song_is_marked_so(self):
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'not_a_song'}, self.song.id)

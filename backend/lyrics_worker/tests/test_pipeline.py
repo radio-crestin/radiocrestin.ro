@@ -1,0 +1,234 @@
+"""One song through the pipeline, with fakes for YouTube, the small model, LRCLIB, the GPU models
+and the backend."""
+from pathlib import Path
+
+import pytest
+
+from lyrics_worker.config import Settings
+from lyrics_worker.llm import Verdict
+from lyrics_worker.main import Runner
+from lyrics_worker.models import Alignment, TimedLine, Transcript
+from lyrics_worker.pipeline import Pipeline
+from lyrics_worker.youtube import Candidate, Download, MusicLyrics, YouTubeBlocked
+
+LYRICS = 'Har, har, minunat har,\nCe m-a mântuit pe mine,\n\nAm fost pierdut, dar m-a găsit,\nOrb am fost, acum văd bine.'
+SUNG = 'har har minunat har ce ma mantuit pe mine am fost pierdut dar ma gasit orb am fost acum vad bine'
+WRONG = 'Doamne, Tu ești mare,\nCerul Te slăvește,\nPământul Te laudă.'
+
+
+def settings(tmp_path, **overrides):
+    return Settings(backend_url='http://backend', worker_key='k', worker_name='test', work_dir=str(tmp_path), **overrides)
+
+
+class FakeBackend:
+    def __init__(self):
+        self.results, self.uploads = {}, []
+
+    def upload(self, song_id, kind, video_id, path):
+        self.uploads.append(kind)
+        return f'recordings/{kind}/{song_id}-{video_id}{path.suffix}'
+
+    def download(self, url, path):
+        path.write_bytes(b'stored audio')
+        return path
+
+    def result(self, song_id, body):
+        self.results[song_id] = body
+
+
+class FakeYouTube:
+    def __init__(self, music=None, description='', refuse=False):
+        self.music, self.description, self.refuse = music, description, refuse
+        self.downloads = 0
+
+    def search(self, title, artist):
+        return [Candidate('vid1', 'Har (Official)', 'music_song', artists='Elim', duration_seconds=200,
+                          cover_url='https://lh3.googleusercontent.com/x=w1200-h1200')]
+
+    def download(self, video_id, folder, cover_url=''):
+        if self.refuse:
+            raise YouTubeBlocked("Sign in to confirm you're not a bot")
+        self.downloads += 1
+        audio, cover = folder / 'audio.webm', folder / 'cover.jpg'
+        audio.write_bytes(b'audio')
+        cover.write_bytes(b'cover')
+        return Download(audio, cover, 'Har (Official)', 201.0, self.description, 'Har',
+                        {'id': 'UCelim', 'title': 'Elim', 'handle': '@elim', 'url': 'https://www.youtube.com/@elim'})
+
+    def music_lyrics(self, video_id):
+        return self.music
+
+
+class FakeQuestions:
+    def __init__(self, verdict=Verdict(0, 0.95, True, 'Same song')):
+        self.verdict = verdict
+        self.asked = []
+
+    def choose_video(self, title, artist, candidates):
+        self.asked.append('choose')
+        return self.verdict
+
+    def lyrics_from_description(self, title, artist, description):
+        self.asked.append('description')
+        return LYRICS if 'Har' in description else ''
+
+    def arrange_as_sung(self, title, artist, lyrics, transcript):
+        self.asked.append('arrange')
+        return lyrics
+
+    def tidy_transcript(self, title, artist, transcript, language):
+        self.asked.append('tidy')
+        return LYRICS
+
+
+class FakeLrclib:
+    def __init__(self, record=None):
+        self.record, self.published = record, []
+
+    def get(self, title, artist, duration=None):
+        return self.record
+
+    def publish(self, *args):
+        self.published.append(args)
+        return True
+
+
+class FakeModels:
+    def __init__(self, sung=SUNG):
+        self.sung = sung
+
+    def vocals(self, source, folder):
+        return Path(folder) / 'vocals.wav'
+
+    def transcribe(self, wav, context):
+        return Transcript(self.sung, 'ro')
+
+    def align(self, lines, wav, language):
+        return Alignment([TimedLine(10.0 + 3 * i, 12.0 + 3 * i, line) for i, line in enumerate(lines[:2])] +
+                         [TimedLine(30.0 + 3 * i, 32.0 + 3 * i, line) for i, line in enumerate(lines[2:])], -0.5)
+
+    def fingerprint(self, path):
+        return {'items': 'AAAA', 'item_seconds': 0.1238, 'delay_seconds': 2.6}
+
+
+def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, models=None, **overrides):
+    backend = FakeBackend()
+    pipeline = Pipeline(settings(tmp_path, **overrides), backend, youtube or FakeYouTube(),
+                        questions or FakeQuestions(), lrclib or FakeLrclib(), models or FakeModels())
+    task = {'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False, 'youtube_video_id': '',
+            'audio_url': '', 'duration_seconds': None, **(task or {})}
+    pipeline.run(task)
+    return backend.results[7], backend, pipeline
+
+
+def versions(result):
+    return {version['source']: version for version in result['lyrics']}
+
+
+def test_youtubes_lyrics_that_match_the_recording_are_timed_on_it_and_none_of_ours_are_made(tmp_path):
+    questions = FakeQuestions()
+    result, backend, _ = run(tmp_path, youtube=FakeYouTube(description=f'Versuri:\n{LYRICS}\n' + 'x' * 200),
+                             questions=questions)
+    assert result['status'] == 'done'
+    assert result['youtube']['video_id'] == 'vid1' and result['youtube']['channel']['id'] == 'UCelim'
+    assert result['audio'] == 'recordings/audio/7-vid1.webm' and result['cover'] == 'recordings/cover/7-vid1.jpg'
+    youtube = versions(result)['youtube']
+    assert youtube['matches_audio'] is True and youtube['synced_to_recording'] is True
+    # A pause of 3 s or more between verses is shown as an empty line.
+    assert youtube['synced_lyrics'].splitlines()[:3] == [
+        '[00:10.00] Har, har, minunat har,', '[00:13.00] Ce m-a mântuit pe mine,', '[00:15.00]']
+    assert 'ai' not in versions(result) and 'tidy' not in questions.asked
+    assert result['lrclib_published'] is False
+
+
+def test_youtube_musics_own_times_are_kept(tmp_path):
+    music = MusicLyrics(LYRICS, [(9.5, 'Har, har, minunat har,'), (12.0, 'Ce m-a mântuit pe mine,')], 'LyricFind')
+    result, _, _ = run(tmp_path, youtube=FakeYouTube(music=music))
+    assert versions(result)['youtube']['synced_lyrics'] == '[00:09.50] Har, har, minunat har,\n[00:12.00] Ce m-a mântuit pe mine,'
+
+
+def test_when_every_source_is_wrong_ours_are_made_timed_and_published_to_lrclib(tmp_path):
+    lrclib = FakeLrclib({'id': 99, 'plainLyrics': WRONG, 'syncedLyrics': '', 'instrumental': False})
+    result, _, _ = run(tmp_path, lrclib=lrclib)
+    found = versions(result)
+    assert found['lrclib']['matches_audio'] is False and found['lrclib']['external_id'] == '99'
+    assert found['ai']['matches_audio'] is True and found['ai']['synced_to_recording'] is True
+    assert found['ai']['language'] == 'ro'
+    assert result['lrclib_published'] is True
+    title, artist, album, duration, plain, synced = lrclib.published[0]
+    assert (title, artist, album, duration, plain) == ('Har', 'Elim', 'Har', 201.0, found['ai']['lyrics'])
+
+
+def test_lrclib_publishing_can_be_turned_off(tmp_path):
+    lrclib = FakeLrclib()
+    result, _, _ = run(tmp_path, lrclib=lrclib, lrclib_publish=False)
+    assert 'ai' in versions(result) and result['lrclib_published'] is False and not lrclib.published
+
+
+def test_a_song_in_a_language_not_enabled_gets_no_lyrics_of_ours(tmp_path):
+    class English(FakeModels):
+        def transcribe(self, wav, context):
+            return Transcript('amazing grace how sweet the sound', 'en')
+    result, _, _ = run(tmp_path, models=English())
+    assert result['status'] == 'done' and 'ai' not in versions(result)
+
+
+def test_metadata_that_is_not_a_song_stops_before_downloading(tmp_path):
+    youtube = FakeYouTube()
+    result, _, _ = run(tmp_path, youtube=youtube, questions=FakeQuestions(Verdict(None, 0.95, False, 'A jingle')))
+    assert result['status'] == 'not_a_song' and youtube.downloads == 0
+
+
+def test_no_sure_match_sends_only_lrclibs_lyrics(tmp_path):
+    lrclib = FakeLrclib({'id': 5, 'plainLyrics': LYRICS, 'syncedLyrics': ''})
+    result, _, _ = run(tmp_path, questions=FakeQuestions(Verdict(0, 0.4, True, 'Maybe')), lrclib=lrclib)
+    assert result['status'] == 'no_match'
+    assert versions(result)['lrclib']['matches_audio'] is None
+
+
+def test_youtube_refusing_us_puts_the_song_back_and_pauses_the_worker(tmp_path):
+    blocked = []
+    backend = FakeBackend()
+    pipeline = Pipeline(settings(tmp_path), backend, FakeYouTube(refuse=True), FakeQuestions(), FakeLrclib(),
+                        FakeModels())
+    pipeline.on_blocked = lambda: blocked.append(True)
+    pipeline.run({'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False})
+    assert backend.results[7]['status'] == 'retry' and blocked == [True]
+
+
+def test_a_song_to_transcribe_again_reuses_its_stored_recording(tmp_path):
+    youtube = FakeYouTube(description=f'{LYRICS}' + 'x' * 200)
+    result, backend, _ = run(tmp_path, youtube=youtube, task={
+        'reprocess': True, 'youtube_video_id': 'vid1', 'audio_url': 'https://bucket/audio', 'duration_seconds': 201})
+    assert youtube.downloads == 0 and backend.uploads == []
+    assert 'youtube' not in result and 'ai' in versions(result) and 'fingerprint' in result
+
+
+def test_any_other_failure_is_reported_as_failed(tmp_path):
+    class Broken(FakeModels):
+        def transcribe(self, wav, context):
+            raise RuntimeError('CUDA out of memory')
+    result, _, _ = run(tmp_path, models=Broken())
+    assert result['status'] == 'failed' and 'CUDA out of memory' in result['error']
+
+
+def test_the_pause_after_a_refusal_doubles_and_resets_after_a_normal_song(tmp_path):
+    runner = Runner(settings(tmp_path, blocked_pause_seconds=10, blocked_pause_max_seconds=25),
+                    FakeBackend(), Pipeline(settings(tmp_path), FakeBackend(), FakeYouTube(), FakeQuestions(),
+                                            FakeLrclib(), FakeModels()))
+    runner.blocked()
+    assert runner.paused() and runner._pause == 20
+    runner.blocked()                # already paused: the same refusal seen by another song
+    assert runner._pause == 20
+    runner._paused_until = 0
+    runner.blocked()
+    assert runner._pause == 25
+
+
+@pytest.mark.parametrize('variable, value', [('LYRICS_LANGUAGES', 'fr'), ('LLM_PROVIDER', 'openai'), ('DEVICE', 'tpu')])
+def test_settings_refuse_what_the_worker_cannot_do(monkeypatch, variable, value):
+    monkeypatch.setenv('BACKEND_URL', 'http://backend')
+    monkeypatch.setenv('LYRICS_WORKER_API_KEY', 'k')
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(ValueError):
+        Settings.from_env()

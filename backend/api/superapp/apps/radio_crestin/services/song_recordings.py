@@ -6,6 +6,7 @@
   goes back to the queue. Several workers can claim at once (SKIP LOCKED).
 - `upsert`: a worker's result for one song: the YouTube match and its channel, the files it stored,
   the recording's fingerprint, and the lyrics from each source; the song then shows the best lyrics.
+  `retry` puts the song back in the queue without using an attempt (YouTube refused the worker).
 - `reprocess`: an editor asks the worker to transcribe a song's lyrics itself.
 
 The worker's API (views/lyrics_worker_api.py) and its code (backend/lyrics_worker/) say how they
@@ -19,7 +20,7 @@ from urllib.parse import urlsplit
 
 from django.db import transaction
 from django.db.models import Count, F, Q
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
 from ..models import (
@@ -34,6 +35,7 @@ RETRY_FAILED_AFTER = timedelta(hours=6)
 QUEUE_PLAYED_WITHIN = timedelta(days=7)
 QUEUE_BATCH = 5000
 WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+RETRY = 'retry'
 FINISHED = {RecordingStatus.DONE, RecordingStatus.NO_MATCH, RecordingStatus.NOT_A_SONG, RecordingStatus.FAILED}
 AUDIO_DIR = 'recordings/audio/'
 # What a YouTube channel's id, link and picture may be: the admin shows them.
@@ -184,6 +186,14 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     if recording is None or recording.leased_by != worker or recording.status != RecordingStatus.PROCESSING:
         raise ResultRefused(f'song {song_id} is not held by {worker!r}')
     status = result.get('status')
+    if status == RETRY:
+        # The worker could not reach the song's sources (YouTube refused it): back to the queue,
+        # with the attempt its claim used given back.
+        SongRecording.objects.filter(pk=recording.pk).update(
+            status=RecordingStatus.PENDING, attempts=Greatest(F('attempts') - 1, 0), leased_by='',
+            leased_until=None, error=str(result.get('error') or '')[:5000], updated_at=timezone.now())
+        recording.refresh_from_db()
+        return recording
     if status not in FINISHED:
         raise ResultRefused(f'unknown status {status!r}')
     song = recording.song
