@@ -194,8 +194,6 @@ struct HomeChrome: View {
                                  isFocusable: reachable) {
                         appState.toggleFavorite(station)
                     }
-                    cornerButton(.rest, "sparkles.tv", "Ascunde butoanele",
-                                 isFocusable: reachable) { onCommand(.restNow) }
                 }
                 settings(firstRow: rows.first, isFocusable: reachable)
             }
@@ -264,8 +262,9 @@ struct HomeChrome: View {
             menuRow(row, station: station)
                 .focused($focused, equals: row)
                 .onMoveCommand { menuMoved($0, from: row, rows: rows) }
-                // Back: up to Settings, the menu still open under it.
-                .onExitCommand { focused = .settings }
+                // Back: the menu closes, the focus on the corner's button
+                // before Settings.
+                .onExitCommand { focused = beforeSettings }
         }
     }
 
@@ -293,20 +292,21 @@ struct HomeChrome: View {
 
     /// Inside the menu, the remote moves along its rows, one at a time
     /// (left to the focus engine, Down from a row hanging over the page
-    /// went to the page's buttons under it): Up from the first row goes
-    /// back to Settings, Down from the last to the station's buttons, and
-    /// sideways leaves it for the corner's button before Settings.
+    /// went to the page's buttons under it): Up from the first row stays
+    /// (Settings would only give the focus back to it), Down from the last
+    /// goes to the station's buttons, and Left leaves it for the corner's
+    /// button before Settings.
     private func menuMoved(_ direction: MoveCommandDirection, from row: Control, rows: [Control]) {
         guard let index = rows.firstIndex(of: row) else { return }
         switch direction {
         case .up:
-            focused = index > 0 ? rows[index - 1] : .settings
+            focused = index > 0 ? rows[index - 1] : row
         case .down where index < rows.count - 1:
             focused = rows[index + 1]
         case .down:
             downToPlay(.down)
         case .left:
-            focused = appState.homeHero(in: shelves) != nil ? .rest : .back
+            focused = beforeSettings
         case .right:
             focused = row
         @unknown default:
@@ -409,6 +409,13 @@ struct HomeChrome: View {
                     "Nu îmi place", side: HomeLayout.heroSmallSide,
                     tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
                 songRatings.press(.disliked, for: station)
+            }
+            // The playing screen at once, after the song's buttons (the
+            // user: "move ascunde butoanele after the dislike button"); it
+            // also comes by itself after `RestDelay.onPlayer`.
+            control(.rest, "sparkles.tv", "Ascunde butoanele",
+                    side: HomeLayout.heroSmallSide) {
+                onCommand(.restNow)
             }
             // The words on the playing screen, on or off. Its place stays
             // when the song has none: nothing moves.
@@ -527,6 +534,11 @@ struct HomeChrome: View {
             // button tvOS found above (the user: "when going up, focus on
             // toate posturile button").
             focused = .back
+        case .settings:
+            lastControl = .settings
+            PlayerFocus.shared.set(false)
+            focus.controlsTookFocus()
+            openMenuOnFirstRow()
         case .some(let control):
             lastControl = control
             PlayerFocus.shared.set(!control.isInCorner)
@@ -534,6 +546,24 @@ struct HomeChrome: View {
         case nil:
             break
         }
+    }
+
+    /// The focus that reaches Settings goes on to the menu's first row
+    /// (the user: "when hovering over settings, go directly to the first
+    /// item"); the menu is laid out a moment after Settings takes the
+    /// focus, so the row takes it on the next turn of the run loop.
+    private func openMenuOnFirstRow() {
+        let station = appState.homeHero(in: shelves)?.station
+        guard let first = menuRows(for: station).first else { return }
+        Task { @MainActor in
+            if focused == .settings { focused = first }
+        }
+    }
+
+    /// The corner's button before Settings, where the focus goes leaving
+    /// the menu sideways or with Back.
+    private var beforeSettings: Control {
+        appState.homeHero(in: shelves) != nil ? .favorite : .back
     }
 }
 
@@ -548,7 +578,7 @@ enum HomeControl: Hashable {
     /// A playlist's line under the title: its items.
     case playlist
     var isInCorner: Bool {
-        [.back, .favorite, .rest, .settings].contains(self) || isInMenu
+        [.back, .favorite, .settings].contains(self) || isInMenu
     }
 
     /// A row of the menu that opens under Settings.

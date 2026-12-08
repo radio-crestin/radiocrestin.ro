@@ -25,12 +25,21 @@ struct AmbientView: View {
     /// (`AmbientLyrics`); none where the screen shows no lyrics.
     var lyrics: AmbientLyricsSource? = nil
 
+    @ObservedObject private var fire = Fireplace.shared
+
     var body: some View {
         ZStack {
             Theme.background
-            BackgroundPicture(gallery: gallery, fallback: station)
-            // The fire, while the fireplace burns, over the picture.
-            FireplaceBackdrop()
+            // While the fireplace burns, the fire alone: no picture under
+            // it to show through as the screen fades in (the user: "the
+            // animation is not going through the unsplash image but use
+            // directly the fireplace").
+            if !fire.isShowing {
+                BackgroundPicture(gallery: gallery, fallback: station)
+            }
+            // Part of this screen as it fades in, not faded in on its own
+            // over it.
+            FireplaceBackdrop(fadesIn: false)
             legibilityShade
             VStack(alignment: .leading) {
                 HStack(alignment: .top) {
@@ -450,16 +459,18 @@ struct IdleOverlay<Content: View>: View {
 /// How long the remote rests before the resting screen shows.
 enum RestDelay {
     /// After a station is tuned in from a card, and on the player's
-    /// buttons: a minute, not sooner (the user: "display the screensaver in
-    /// 60s and not that fast"); the listener's own delay when shorter.
-    static let afterTuneIn: TimeInterval = 60
+    /// buttons: 5 s without a press (the user: "by default after 5s display
+    /// it if the user is not moving the cursor and not interacting"; a
+    /// minute before); the listener's own delay when shorter. The corner,
+    /// its menu and the rows keep the listener's delay.
+    static let afterTuneIn: TimeInterval = 5
     /// While the focus rests on the player's buttons: the station plays
     /// and nothing else is being looked at.
-    static let onPlayer: TimeInterval = 60
+    static let onPlayer: TimeInterval = 5
 
     /// A video's page rests into the video alone after 3 s, after a
     /// tune-in or a press on its buttons, as its player hides its controls
-    /// (`VideoControls`). A radio station keeps the minute.
+    /// (`VideoControls`). A radio station after 5 s.
     static let video: TimeInterval = 3
 
     /// The listener's delay, shorter after a tune-in or on the player.

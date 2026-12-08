@@ -7,6 +7,10 @@ import SwiftUI
 struct FireplaceBackdrop: View {
     /// The black laid over the fire, for the text over it.
     var dim: Double = 0
+    /// Fades in as the fire is lit. Off where the fire comes with a screen
+    /// that fades in itself (the resting screen): faded on its own as
+    /// well, what lay under it showed through.
+    var fadesIn = true
 
     @ObservedObject private var fireplace = Fireplace.shared
 
@@ -15,7 +19,7 @@ struct FireplaceBackdrop: View {
             if fireplace.isShowing, let player = fireplace.videoPlayer {
                 LoopingVideoSurface(player: player)
                     .overlay(Color.black.opacity(dim))
-                    .transition(.opacity)
+                    .transition(fadesIn ? .opacity : .identity)
             }
         }
         .animation(.easeInOut(duration: 0.8), value: fireplace.isShowing)
