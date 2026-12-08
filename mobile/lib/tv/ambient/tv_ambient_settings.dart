@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tv_fireplace.dart';
+
 /// The picture behind the verse of the day.
 enum TvVerseBackground {
   dayAndNight('Zi și noapte',
@@ -260,6 +262,7 @@ abstract final class TvSettingsDefaults {
     'tv.nightStart',
     'tv.nightEnd',
     'tv.nightDim',
+    ...TvFireplaceSettings.keys,
   ];
 
   /// Puts the settings back once for a new [version]; call before the
@@ -275,6 +278,7 @@ abstract final class TvSettingsDefaults {
     await _clear();
     TvAmbientSettings.instance.reload();
     TvNightModes.instance.reload();
+    TvFireplaceSettings.instance.reload();
   }
 
   static Future<void> _clear() async {

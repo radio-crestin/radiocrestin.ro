@@ -4,7 +4,8 @@ import SwiftUI
 /// station before it, play or pause, the station after it, the song's
 /// like and dislike, its lyrics), a playlist's line and its item's
 /// scrubber, and the corner's buttons (the songs or the playlist, the
-/// favorite, sharing, the playing screen, Settings) on the brand's line.
+/// favorite, sharing, the playing screen, the fireplace, the sleep timer,
+/// Settings) on the brand's line.
 ///
 /// The corner is reached by Up from the topmost control, or Right past
 /// the last button. Down from it comes back to play.
@@ -28,6 +29,10 @@ struct HomeChrome: View {
     @ObservedObject var songRatings: SongRatings
     /// The night modes, in the Settings button's menu.
     @ObservedObject var nightModes: NightModes
+    /// The fireplace: its corner button shows unless Settings hide it or
+    /// the station is a video (`Fireplace.showsButton`).
+    @ObservedObject private var fireplace = Fireplace.shared.settings
+    @ObservedObject private var fire = Fireplace.shared
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
@@ -159,7 +164,8 @@ struct HomeChrome: View {
             hasScrubber: station.map(hasScrubber) ?? false,
             hasPlaylist: station?.kind == .playlist,
             hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
-            hasSubtitles: !player.subtitles.options.isEmpty
+            hasSubtitles: !player.subtitles.options.isEmpty,
+            hasFireplace: fire.showsButton
         )
     }
 
@@ -192,6 +198,13 @@ struct HomeChrome: View {
                 cornerButton(.rest, "sparkles.tv", "Ascunde butoanele",
                              isFocusable: reachable) { onCommand(.restNow) }
             }
+            FireplaceCornerButton(
+                settings: fireplace,
+                isFocusable: reachable,
+                focus: $focused,
+                control: .fireplace,
+                onMove: downToPlay
+            )
             CornerSlot(name: SleepTimerButton.name(nightModes), isFocused: focused == .sleep) {
                 SleepTimerButton(nightModes: nightModes)
                     .disabled(!reachable)
@@ -206,6 +219,7 @@ struct HomeChrome: View {
         .frame(maxWidth: .infinity, alignment: .topTrailing)
         // Across the screen: Up from anywhere under it lands here.
         .focusSection()
+        .animation(.easeInOut(duration: 0.25), value: fire.showsButton)
     }
 
     /// "Toate posturile", first of the corner's buttons, its name alone
@@ -442,14 +456,14 @@ struct HomeChrome: View {
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
-    case back, favorite, share, rest, sleep, settings
+    case back, favorite, share, rest, fireplace, sleep, settings
     case previous, play, next, like, dislike, lyrics, subtitles, list
     /// A playlist item's progress, over the buttons.
     case scrubber
     /// A playlist's line under the title: its items.
     case playlist
     var isInCorner: Bool {
-        [.back, .list, .favorite, .share, .rest, .sleep, .settings].contains(self)
+        [.back, .list, .favorite, .share, .rest, .fireplace, .sleep, .settings].contains(self)
     }
 
     /// Whether a move from `last` to `next` came up from the page to the
@@ -469,7 +483,8 @@ enum HomeControl: Hashable {
         hasScrubber: Bool,
         hasPlaylist: Bool = false,
         hasLyrics: Bool,
-        hasSubtitles: Bool = false
+        hasSubtitles: Bool = false,
+        hasFireplace: Bool = false
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
@@ -478,6 +493,7 @@ enum HomeControl: Hashable {
         case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
         case .subtitles? where !hasSubtitles: return .play
+        case .fireplace? where !hasFireplace: return .play
         case let last?: return last
         }
     }
