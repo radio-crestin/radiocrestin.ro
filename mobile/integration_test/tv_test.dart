@@ -1143,12 +1143,12 @@ void main() {
       await restNow(app);
       await app.waitFor(
           () =>
-              shownLines().length >= 3 &&
-              shownLines().every(lines.contains),
-          reason: 'the song\'s lines to show on the resting screen, '
-              'a window of them: ${shownLines()}');
-      expect(shownLines().length, lessThanOrEqualTo(5),
-          reason: 'five lines at most: ${shownLines()}');
+              shownLines().isNotEmpty && shownLines().every(lines.contains),
+          reason: 'the song\'s lines to show on the resting screen: '
+              '${shownLines()}');
+      expect(shownLines().length, lessThanOrEqualTo(2),
+          reason: 'the sung line and the next one, no more: '
+              '${shownLines()}');
       expect(notice, findsNothing, reason: 'the words show: no notice');
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station plays on under its lyrics');

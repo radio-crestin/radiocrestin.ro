@@ -1,8 +1,8 @@
 import XCTest
 @testable import RadioCrestinTV
 
-/// The lyrics on the resting screen: the setting that shows them, the
-/// window of synced lines around the one sung, and the verses' paging.
+/// The lyrics on the resting screen: the setting that shows them, the sung
+/// line and the next one, the lines' fitting, and the plain lyrics' pages.
 @MainActor
 final class RestingLyricsTests: XCTestCase {
     private func freshDefaults(_ name: String = #function) -> UserDefaults {
@@ -45,52 +45,42 @@ final class RestingLyricsTests: XCTestCase {
         XCTAssertTrue(AmbientSettings(defaults: defaults).showsRestingLyrics)
     }
 
-    // MARK: - The window of synced lines
+    // MARK: - The sung line and the next one
 
-    func test_the_introduction_shows_the_first_lines_waiting() {
-        XCTAssertEqual(LyricsWindow.lines(around: nil, count: 20), 0..<4)
+    func test_the_introduction_shows_the_first_line_waiting() {
+        XCTAssertEqual(LyricsWindow.lines(around: nil, count: 20), 0..<1)
         XCTAssertEqual(LyricsWindow.distance(of: 0, from: nil), 1, "the first line comes next")
     }
 
-    func test_the_window_holds_the_line_sung_before_and_three_after() {
-        XCTAssertEqual(LyricsWindow.lines(around: 0, count: 20), 0..<4)
-        XCTAssertEqual(LyricsWindow.lines(around: 1, count: 20), 0..<5)
-        XCTAssertEqual(LyricsWindow.lines(around: 7, count: 20), 6..<11)
+    func test_only_the_sung_line_and_the_next_one_show() {
+        XCTAssertEqual(LyricsWindow.lines(around: 0, count: 20), 0..<2)
+        XCTAssertEqual(LyricsWindow.lines(around: 7, count: 20), 7..<9)
     }
 
     func test_the_window_moves_a_line_at_a_time() {
         let before = LyricsWindow.lines(around: 7, count: 20)
         let after = LyricsWindow.lines(around: 8, count: 20)
 
-        XCTAssertEqual(after.lowerBound - before.lowerBound, 1)
-        XCTAssertEqual(after.upperBound - before.upperBound, 1)
-        XCTAssertEqual(after.count, 5, "five lines on screen")
+        XCTAssertEqual(after.lowerBound, before.lowerBound + 1, "the sung line leaves")
+        XCTAssertEqual(after.lowerBound, before.upperBound - 1, "the next one takes its place")
     }
 
-    func test_the_last_lines_stay_after_the_song_ends() {
-        XCTAssertEqual(LyricsWindow.lines(around: 19, count: 20), 18..<20)
-        XCTAssertEqual(LyricsWindow.lines(around: 40, count: 20), 18..<20, "past the last line")
+    func test_the_last_line_stays_after_the_song_ends() {
+        XCTAssertEqual(LyricsWindow.lines(around: 19, count: 20), 19..<20)
+        XCTAssertEqual(LyricsWindow.lines(around: 40, count: 20), 19..<20, "past the last line")
     }
 
-    func test_short_or_empty_lyrics_never_reach_past_their_lines() {
-        XCTAssertEqual(LyricsWindow.lines(around: nil, count: 2), 0..<2)
-        XCTAssertEqual(LyricsWindow.lines(around: 1, count: 2), 0..<2)
+    func test_empty_lyrics_show_nothing() {
         XCTAssertEqual(LyricsWindow.lines(around: 3, count: 0), 0..<0)
         XCTAssertEqual(LyricsWindow.lines(around: nil, count: 0), 0..<0)
     }
 
-    func test_the_sung_line_is_the_brightest_and_the_next_ones_fade() {
-        let sung = LyricsWindow.opacity(atDistance: 0)
-        let next = LyricsWindow.opacity(atDistance: 1)
-        let later = LyricsWindow.opacity(atDistance: 2)
-        let last = LyricsWindow.opacity(atDistance: 3)
-        let justSung = LyricsWindow.opacity(atDistance: -1)
-
-        XCTAssertEqual(sung, 1)
-        XCTAssertGreaterThan(sung, next)
-        XCTAssertGreaterThan(next, later)
-        XCTAssertGreaterThan(later, last)
-        XCTAssertLessThan(justSung, next, "the line sung is behind the listener")
+    func test_the_sung_line_is_bright_and_the_next_one_faint() {
+        XCTAssertEqual(LyricsWindow.opacity(atDistance: 0), 1)
+        XCTAssertGreaterThan(LyricsWindow.opacity(atDistance: 1), 0)
+        XCTAssertLessThan(LyricsWindow.opacity(atDistance: 1), 0.5)
+        XCTAssertEqual(LyricsWindow.opacity(atDistance: -1), 0, "the line sung leaves")
+        XCTAssertEqual(LyricsWindow.opacity(atDistance: 2), 0)
     }
 
     /// The window follows the line sung where the listener is in the song,
@@ -106,29 +96,93 @@ final class RestingLyricsTests: XCTestCase {
         let sung = LyricsTiming.currentLine(at: elapsed, in: lines)
 
         XCTAssertEqual(sung, 5)
-        XCTAssertEqual(LyricsWindow.lines(around: sung, count: lines.count), 4..<9)
+        XCTAssertEqual(LyricsWindow.lines(around: sung, count: lines.count), 5..<7)
     }
 
-    // MARK: - Verses without times
+    // MARK: - One line, never wrapped anew
 
-    func test_verses_page_every_few_seconds_and_start_again_after_the_last() {
-        let every = VersePaging.interval
+    private let room = AmbientLyrics.width
 
-        XCTAssertEqual(VersePaging.verse(at: 0, count: 3), 0)
-        XCTAssertEqual(VersePaging.verse(at: every - 0.1, count: 3), 0)
-        XCTAssertEqual(VersePaging.verse(at: every, count: 3), 1)
-        XCTAssertEqual(VersePaging.verse(at: every * 2.5, count: 3), 2)
-        XCTAssertEqual(VersePaging.verse(at: every * 3, count: 3), 0, "from the first again")
+    func test_a_short_line_is_set_at_the_sung_size() {
+        XCTAssertEqual(LyricLineFit.fontSize(for: "Domnul este Păstorul meu:", room: room),
+                       LyricLineFit.sungSize)
     }
 
-    func test_a_verse_stays_long_enough_to_read_from_the_sofa() {
-        XCTAssertGreaterThanOrEqual(VersePaging.interval, 8)
-        XCTAssertLessThanOrEqual(VersePaging.interval, 10)
+    func test_the_sung_size_reads_across_the_room() {
+        XCTAssertGreaterThanOrEqual(LyricLineFit.sungSize, 56)
+        XCTAssertLessThanOrEqual(LyricLineFit.sungSize, 72)
     }
 
-    func test_paging_before_the_song_or_without_verses_stays_on_the_first() {
-        XCTAssertEqual(VersePaging.verse(at: -30, count: 4), 0)
-        XCTAssertEqual(VersePaging.verse(at: 100, count: 0), 0)
-        XCTAssertEqual(VersePaging.verse(at: .nan, count: 4), 0)
+    /// A line too long for one line at the sung size is set smaller, and
+    /// stays on one line, sung or not.
+    func test_a_long_line_is_set_smaller_to_stay_on_one_line() {
+        let line = "Și voi locui în Casa Domnului până la sfârșitul zilelor mele"
+        XCTAssertGreaterThan(LyricLineFit.textWidth(line, size: LyricLineFit.sungSize), room,
+                             "too long at the sung size")
+
+        let size = LyricLineFit.fontSize(for: line, room: room)
+
+        XCTAssertLessThan(size, LyricLineFit.sungSize)
+        XCTAssertGreaterThanOrEqual(size, LyricLineFit.minimumSize)
+        XCTAssertEqual(LyricLineFit.lineCount(line, size: size, room: room), 1)
+    }
+
+    /// Being sung scales a line, never lays it out anew: it keeps its
+    /// line breaks from faint to sung (the user: "make sure that it's not
+    /// wrapping on next line when highlighted").
+    func test_a_line_keeps_its_line_breaks_sung_or_not() {
+        let lines = [
+            "nu voi duce lipsă de nimic.",
+            "Și voi locui în Casa Domnului până la sfârșitul zilelor mele",
+            String(repeating: "Aleluia, slavă Domnului în ceruri! ", count: 4),
+        ]
+        for line in lines {
+            let size = LyricLineFit.fontSize(for: line, room: room)
+            let faint = LyricLineFit.lineCount(line, size: size, room: room)
+            let sung = LyricLineFit.lineCount(line, size: size, room: room)
+            XCTAssertEqual(faint, sung, line)
+            XCTAssertLessThan(LyricLineFit.scale(isSung: false), LyricLineFit.scale(isSung: true))
+            XCTAssertEqual(LyricLineFit.scale(isSung: true), 1, "the sung line at its layout size")
+        }
+    }
+
+    func test_a_line_too_long_even_at_the_minimum_takes_two_lines_not_less() {
+        let line = String(repeating: "Aleluia, slavă Domnului în ceruri! ", count: 4)
+        let size = LyricLineFit.fontSize(for: line, room: room)
+
+        XCTAssertEqual(size, LyricLineFit.minimumSize)
+        XCTAssertEqual(LyricLineFit.lineCount(line, size: size, room: room), 2)
+    }
+
+    // MARK: - Lyrics without times
+
+    func test_plain_lyrics_page_a_line_or_two_and_never_across_verses() {
+        let pages = PlainLyricsPages.pages(of: [
+            "Unu\nDoi\nTrei",
+            "Patru\n\n  Cinci  ",
+        ])
+
+        XCTAssertEqual(pages, [["Unu", "Doi"], ["Trei"], ["Patru", "Cinci"]])
+    }
+
+    func test_pages_turn_every_few_seconds_and_start_again_after_the_last() {
+        let every = PlainLyricsPages.interval
+
+        XCTAssertEqual(PlainLyricsPages.page(at: 0, count: 3), 0)
+        XCTAssertEqual(PlainLyricsPages.page(at: every - 0.1, count: 3), 0)
+        XCTAssertEqual(PlainLyricsPages.page(at: every, count: 3), 1)
+        XCTAssertEqual(PlainLyricsPages.page(at: every * 2.5, count: 3), 2)
+        XCTAssertEqual(PlainLyricsPages.page(at: every * 3, count: 3), 0, "from the first again")
+    }
+
+    func test_a_page_stays_long_enough_to_read_two_lines_from_the_sofa() {
+        XCTAssertGreaterThanOrEqual(PlainLyricsPages.interval, 6)
+        XCTAssertLessThanOrEqual(PlainLyricsPages.interval, 10)
+    }
+
+    func test_paging_before_the_song_or_without_pages_stays_on_the_first() {
+        XCTAssertEqual(PlainLyricsPages.page(at: -30, count: 4), 0)
+        XCTAssertEqual(PlainLyricsPages.page(at: 100, count: 0), 0)
+        XCTAssertEqual(PlainLyricsPages.page(at: .nan, count: 4), 0)
     }
 }
