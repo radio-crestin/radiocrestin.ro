@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -14,6 +15,7 @@ import 'package:radio_crestin/services/song_like_service.dart';
 import 'package:radio_crestin/widgets/review_modal.dart';
 import 'package:radio_crestin/widgets/song_history_modal.dart';
 import '../services/analytics_service.dart';
+import '../services/song_lyrics_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:get_it/get_it.dart';
@@ -24,6 +26,7 @@ import '../widgets/station_announcements.dart';
 import '../widgets/animated_play_button.dart';
 import '../widgets/cast_button.dart';
 import '../widgets/copied_toast.dart';
+import '../widgets/lyrics_sheet.dart';
 import '../widgets/panel_drag_region.dart';
 import '../widgets/player_video_surface.dart';
 import '../widgets/playlist_player_section.dart';
@@ -328,6 +331,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           }
           currentStation = value;
         });
+        _prefetchLyrics();
         // Starting a station is one of the actions that make the tip due,
         // so it can come due as the player shows the new station.
         if (stationChanged && !_songSearchTipDue) _checkSongSearchTip();
@@ -362,11 +366,39 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         setState(() {
           _panelExpanded = value;
         });
+        _prefetchLyrics();
         // The actions made since the last check, such as starting the
         // station now playing, can have made the tip due.
         if (value && !_songSearchTipDue) _checkSongSearchTip();
       }
     }));
+  }
+
+  /// Whether the song heard has lyrics: the "Versuri" chip shows over its
+  /// artwork. A video takes the artwork's place, so not in video mode.
+  bool get _hasLyrics {
+    final s = currentStation;
+    return s != null && !_isVideoMode && SongLyricsStore.hasLyrics(s);
+  }
+
+  /// Fetches the song's lyrics as soon as its chip shows in the open
+  /// player, so they open at once.
+  void _prefetchLyrics() {
+    if (_panelExpanded && _hasLyrics) {
+      unawaited(SongLyricsStore.instance.load(currentStation!.songId));
+    }
+  }
+
+  void _openLyrics() {
+    final station = currentStation;
+    if (station == null) return;
+    AnalyticsService.instance.capture('button_clicked', {
+      'button_name': 'lyrics',
+      'station_id': station.id,
+      'station_slug': station.slug,
+      'song_id': station.songId,
+    });
+    LyricsSheet.show(context, audioHandler: widget.audioHandler);
   }
 
   @override
@@ -1048,6 +1080,34 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       );
     }
 
+    // The "Versuri" chip stays over the artwork while songs with lyrics
+    // follow one another, and fades on its own; the shadow overflows.
+    return SizedBox.square(
+      dimension: thumbSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _buildThumbnail(context, thumbSize),
+          PositionedDirectional(
+            end: 2,
+            bottom: 2,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: _hasLyrics
+                  ? LyricsChip(
+                      key: const ValueKey('lyrics-chip'),
+                      onPressed: _openLyrics,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The station's or the song's artwork, crossfading between songs.
+  Widget _buildThumbnail(BuildContext context, double thumbSize) {
     // Decoded, and fetched from the image CDN, at the size it is drawn, so
     // the artwork stays sharp on 3x screens.
     final pixels = (thumbSize * MediaQuery.devicePixelRatioOf(context)).ceil();

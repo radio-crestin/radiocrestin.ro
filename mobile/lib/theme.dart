@@ -303,6 +303,11 @@ class AppColors {
     Color(0xff2f111c),
   ];
 
+  // The lyrics sheet over the full player in the dark theme: the middle of
+  // the sheets' wine, flat, so the shades at the edges of its lines blend
+  // into it. The light theme's is white ([lightSurface]).
+  static const Color lyricsSheetDark = Color(0xff3b1523);
+
   // How many friends opened the user's invitation (share sheet, settings):
   // the brand pink lightened on dark surfaces and deepened on light ones so
   // the small text stays readable.
