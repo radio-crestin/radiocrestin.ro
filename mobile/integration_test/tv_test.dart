@@ -1429,14 +1429,19 @@ void main() {
       final pressedAt = await app.pressCard(Stations.beta);
       await expectPlays(app, Stations.beta, since: pressedAt);
       await restNow(app);
+      // Between two scrolls: the line sung between the one before and the
+      // one after (or the first two, waiting), all at one size.
       await app.waitFor(
           () =>
-              shownLines().isNotEmpty && shownLines().every(lines.contains),
-          reason: 'the song\'s lines to show on the resting screen: '
-              '${shownLines()}');
-      expect(shownLines().length, lessThanOrEqualTo(2),
-          reason: 'the sung line and the next one, no more: '
-              '${shownLines()}');
+              shownLines().length >= 2 &&
+              shownLines().length <= 3 &&
+              shownLines().every(lines.contains),
+          reason: 'the song\'s lines to show on the resting screen, three '
+              'at most: ${shownLines()}');
+      final shown = app.tester.widgetList<TvRestingLyricLine>(
+          onRestingScreen(find.byType(TvRestingLyricLine)));
+      expect({for (final line in shown) line.fontSize}, hasLength(1),
+          reason: 'one size for the sung line and the others');
       expect(notice, findsNothing, reason: 'the words show: no notice');
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station plays on under its lyrics');
