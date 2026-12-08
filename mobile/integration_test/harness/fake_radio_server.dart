@@ -28,6 +28,11 @@ class ServedRequest {
   /// Response body bytes sent so far; grows while a stream plays.
   int bytesSent = 0;
 
+  /// When the first body byte went out, and when the response ended (null
+  /// while a stream still plays); for the timing reports.
+  DateTime? firstByteAt;
+  DateTime? doneAt;
+
   /// The body the app posted, if any.
   String? body;
 
@@ -89,6 +94,14 @@ class FakeRadioServer {
   /// The live HLS stream of [station].
   LiveHlsStream hls(FakeStation station) => _hls[station.slug]!;
 
+  /// Stations whose HLS requests the server relays to a real origin
+  /// directory (`https://hls.radiocrestin.ro/hls/<slug>/`), by slug: the
+  /// app plays the real stream through the [conditions] of [Origin.hls],
+  /// and [requests] logs it. Needs the internet. Set for a timing report.
+  final Map<String, Uri> relayedHls = {};
+
+  final HttpClient _relayClient = HttpClient();
+
   /// Media bytes sent for [station] since [since], from [origin] only when
   /// given.
   int mediaBytesSent(
@@ -128,7 +141,10 @@ class FakeRadioServer {
     }
   }
 
-  Future<void> close() => _server.close(force: true);
+  Future<void> close() {
+    _relayClient.close(force: true);
+    return _server.close(force: true);
+  }
 
   Future<void> _handle(HttpRequest request) async {
     final path = request.uri.path;
@@ -147,7 +163,9 @@ class FakeRadioServer {
     final socket = await request.response.detachSocket(writeHeaders: false);
     final connection = _Connection(socket, served, conditions);
     try {
-      if (!await _arrive(connection)) return;
+      // A relayed stream has the real network's latency already.
+      final relayed = relayedHls.containsKey(served.station);
+      if (!relayed && !await _arrive(connection)) return;
       await _route(request.uri, connection);
     } catch (_) {
       // The link went down mid-body, or the app hung up: a switch, a
@@ -325,8 +343,10 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
   }
 
   Future<void> _hlsRequest(Uri uri, _Connection connection) {
-    final stream = _hls[connection.served.station];
     final file = uri.pathSegments.last;
+    final relayed = relayedHls[connection.served.station];
+    if (relayed != null) return _relay(relayed.resolve(file), connection);
+    final stream = _hls[connection.served.station];
     if (stream == null) return connection.status(HttpStatus.notFound);
     if (file == LiveHlsStream.vodPlaylistFile) {
       return connection.send(utf8.encode(LiveHlsStream.vodPlaylist()),
@@ -350,6 +370,25 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
       return connection.status(HttpStatus.notFound);
     }
     return connection.send(stream.segment(sequence), 'audio/aac');
+  }
+
+  /// Answers with what the real origin serves at [target], passed on as it
+  /// arrives. Without the app's query: its tracking parameters would count
+  /// a listener on the real origin.
+  Future<void> _relay(Uri target, _Connection connection) async {
+    final request = await _relayClient.getUrl(target);
+    final response = await request.close();
+    final length = response.contentLength;
+    connection.head(response.statusCode, {
+      'Content-Type': response.headers.contentType?.toString() ??
+          'application/octet-stream',
+      if (length >= 0) 'Content-Length': '$length',
+      'Cache-Control': 'no-store',
+    });
+    await for (final chunk in response) {
+      await connection.write(chunk);
+    }
+    await connection._end();
   }
 
   /// The playlists the origin publishes, by where they start the player:
@@ -453,6 +492,7 @@ class _Connection {
       final end = min(bytes.length, start + slice);
       _socket.add(bytes.sublist(start, end));
       await _socket.flush();
+      served.firstByteAt ??= DateTime.now();
       served.bytesSent += end - start;
       final cap = link.bytesPerSecond;
       if (cap != null) {
@@ -472,6 +512,7 @@ class _Connection {
     await _socket.flush();
     await _socket.close();
     _open = false;
+    served.doneAt = DateTime.now();
   }
 
   static const _reasons = {

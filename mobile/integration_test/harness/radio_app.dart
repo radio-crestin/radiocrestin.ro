@@ -32,6 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fake_cast_service.dart';
 import 'fake_radio_server.dart';
 import 'network_conditions.dart';
+import 'start_timing.dart';
 import 'station_catalog.dart';
 
 /// The app under test, launched once per run against [server] and driven
@@ -792,6 +793,59 @@ class RadioApp {
     await pumpFor(const Duration(seconds: 6));
     expect(otherBytes(), settledBytes,
         reason: 'the ${other.name} stream stopped sending');
+  }
+
+  /// Times the press at [since] until [station] plays from its stream,
+  /// within [within]: when the player had it, loaded it and played it, and
+  /// the requests in between. Looks every 10 ms.
+  Future<StartTiming> timeStart(
+    String label,
+    FakeStation station, {
+    required DateTime since,
+    Duration within = const Duration(seconds: 20),
+  }) async {
+    final timing = StartTiming(label, pressedAt: since);
+    final end = since.add(within);
+    while (timing.playing == null) {
+      final now = DateTime.now();
+      if (now.isAfter(end)) {
+        fail('$label: ${station.title} did not play within '
+            '${within.inSeconds}s; ${timing.summary}; ${describe()}');
+      }
+      if (timing.shown == null &&
+          audio.currentStation.value?.slug == station.slug) {
+        timing.shown = timing.since(now);
+      }
+      if (_isPlaying(station) &&
+          server.mediaBytesSent(station, since: since) > 0) {
+        timing.playing = timing.since(now);
+      }
+      await (_onScreen
+          ? tester.pump(const Duration(milliseconds: 10))
+          : Future<void>.delayed(const Duration(milliseconds: 10)));
+    }
+    final events = audio.recentStreamEvents.value
+        .where((e) => !e.timestamp.isBefore(since));
+    DateTime? last(StreamEventKind kind) =>
+        events.where((e) => e.kind == kind).firstOrNull?.timestamp;
+    final attemptAt = last(StreamEventKind.attempt);
+    final loadedAt = last(StreamEventKind.loaded);
+    if (attemptAt != null) timing.loadStarted = timing.since(attemptAt);
+    if (loadedAt != null) timing.loaded = timing.since(loadedAt);
+    final playingAt = since.add(timing.playing!);
+    final untilPlaying = [
+      for (final r in server.requests)
+        if (!r.at.isBefore(since) && !r.at.isAfter(playingAt)) r,
+    ];
+    timing.requests = [
+      for (final r in untilPlaying)
+        if (r.isMedia && r.station == station.slug) r,
+    ];
+    timing.otherRequests = [
+      for (final r in untilPlaying)
+        if (!r.isMedia && r.origin != Origin.internetProbe) r,
+    ];
+    return timing;
   }
 
   bool _isPlaying(FakeStation station) {

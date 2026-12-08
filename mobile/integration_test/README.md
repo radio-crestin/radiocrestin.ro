@@ -15,7 +15,13 @@ flutter test integration_test/launch_without_screen_test.dart -d <device id>   #
 flutter test integration_test/play_without_screen_test.dart -d <device id>     # Android: the car's play before a station is chosen
 flutter test integration_test/app_test.dart -d <device id> --plain-name "Announcements" --dart-define=E2E_WIDTH=375   # one group, on a 375 px wide screen
 flutter test integration_test/tv_test.dart -d <Android TV emulator id>   # Android TV, driven with the remote
+flutter test integration_test/start_time_test.dart -d <device id> | grep START   # how long a press takes to play: a report, needs the internet
 ```
+
+`start_time_test.dart` checks nothing: it prints each press's steps (`[START]`, ms after the press) and the
+requests its stream made, then the median per kind of press. Two of its stations play the real origin's HLS
+(`FakeRadioServer.relayedHls`), to compare with the Apple TV app on the same stream. Timings mean little on a
+loaded machine: run it with nothing else on the device, and compare runs made back to back.
 
 `E2E_WIDTH` lays the app out that many logical pixels wide, for a phone narrower than the simulator
 (the iPhone 17 is 402 px wide); the screen's right edge is then left empty.
