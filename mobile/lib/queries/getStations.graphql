@@ -47,6 +47,7 @@ query GetStations {
       id
       timestamp
       recording_started_at
+      recording_rate
       song {
         id
         name

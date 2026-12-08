@@ -91,6 +91,25 @@ abstract final class LyricsTiming {
     return station.songStartedAt;
   }
 
+  /// Seconds of [lyrics]' timeline each second of the station: the rate
+  /// the station plays the recording at, when the lines count from its
+  /// start ([songStart]), else 1.
+  static double rate(SongLyrics lyrics, Station station) =>
+      lyrics.syncedToRecording && station.recordingStartedAt != null
+          ? station.recordingRate
+          : 1;
+
+  /// How far into the lines the listener is at [heardNow].
+  static Duration elapsed(
+    DateTime heardNow,
+    DateTime songStart, [
+    double rate = 1,
+  ]) =>
+      Duration(
+        microseconds:
+            (heardNow.difference(songStart).inMicroseconds * rate).round(),
+      );
+
   /// The line sung [elapsed] into the song: the last one started by then.
   /// Null before the first line, during the introduction.
   static int? currentLine(Duration elapsed, List<LyricLine> lines) {

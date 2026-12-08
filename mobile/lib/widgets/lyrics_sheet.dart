@@ -276,6 +276,7 @@ class _LyricsSheetState extends State<LyricsSheet> {
       return SyncedLyricsView(
         lines: _oneNotePerPause(lyrics.synced),
         songStart: start,
+        rate: LyricsTiming.rate(lyrics, station),
         heardNow: _heardNow,
       );
     }
@@ -537,6 +538,7 @@ class SyncedLyricsView extends StatefulWidget {
     super.key,
     required this.lines,
     required this.songStart,
+    this.rate = 1,
     required this.heardNow,
   });
 
@@ -544,6 +546,9 @@ class SyncedLyricsView extends StatefulWidget {
 
   /// When the song started on the station's timeline.
   final DateTime songStart;
+
+  /// Seconds of the lines' timeline each second ([LyricsTiming.rate]).
+  final double rate;
 
   /// The instant the listener hears now on that timeline: it follows the
   /// buffer and the pauses ([StationDataService.playedCutoffFor]).
@@ -589,7 +594,8 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
   }
 
   int? _lineNow() {
-    final elapsed = widget.heardNow().difference(widget.songStart);
+    final elapsed =
+        LyricsTiming.elapsed(widget.heardNow(), widget.songStart, widget.rate);
     return LyricsTiming.currentLine(elapsed, widget.lines);
   }
 

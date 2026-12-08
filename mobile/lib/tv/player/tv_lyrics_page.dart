@@ -226,6 +226,7 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
       return TvSyncedLyrics(
         lines: lyrics.synced,
         songStart: start,
+        rate: LyricsTiming.rate(lyrics, station),
         heardNow: widget.model.heardNow,
         takesFocus: takesFocus,
       );
@@ -441,6 +442,7 @@ class TvSyncedLyrics extends StatefulWidget {
     super.key,
     required this.lines,
     required this.songStart,
+    this.rate = 1,
     required this.heardNow,
     this.takesFocus = true,
   });
@@ -452,6 +454,9 @@ class TvSyncedLyrics extends StatefulWidget {
 
   /// When the song started on the station's timeline.
   final DateTime songStart;
+
+  /// Seconds of the lines' timeline each second ([LyricsTiming.rate]).
+  final double rate;
 
   /// The instant the listener hears now on that timeline: it follows the
   /// buffer and the pauses ([TvPlayerModel.heardNow]).
@@ -501,7 +506,8 @@ class _TvSyncedLyricsState extends State<TvSyncedLyrics> {
   }
 
   int? _lineNow() {
-    final elapsed = widget.heardNow().difference(widget.songStart);
+    final elapsed =
+        LyricsTiming.elapsed(widget.heardNow(), widget.songStart, widget.rate);
     return LyricsTiming.currentLine(elapsed, widget.lines);
   }
 
