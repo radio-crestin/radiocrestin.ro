@@ -1215,6 +1215,22 @@ final class AppState: ObservableObject {
         // read as the picture getting lost. From the card's song on, the
         // station's song follows its audio (`tunedInPlay`). The station
         // already playing keeps its value, which every merge keeps fresh.
+        // The screen changes to the new station as a cut (`StationChange`).
+        StationChange.cut {
+            tuneIn(to: station, after: previous)
+        }
+
+        // Once the frame that shows the station is drawn: started here,
+        // the fetches' first steps ran before it and drew the screen
+        // again, and the analytics events took their time too.
+        RunLoopFrame.afterCommit { [weak self] in
+            self?.fetchAfterTuningIn(to: station)
+            self?.reportListening(previous, station)
+        }
+    }
+
+    /// The state that makes `station` the current one, after `previous`.
+    private func tuneIn(to station: Station, after previous: Station?) {
         if station.id != previous?.id {
             // The audio fetches' cursor is the station before's moment: a
             // diff from it leaves out this station, whose song has not
@@ -1239,14 +1255,6 @@ final class AppState: ObservableObject {
         recordShownSong()
         recordRecent(slug: station.slug)
         playCountTracker.stationPicked(station.slug)
-
-        // Once the frame that shows the station is drawn: started here,
-        // the fetches' first steps ran before it and drew the screen
-        // again, and the analytics events took their time too.
-        RunLoopFrame.afterCommit { [weak self] in
-            self?.fetchAfterTuningIn(to: station)
-            self?.reportListening(previous, station)
-        }
     }
 
     /// What a tune-in to `station` fetches.

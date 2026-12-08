@@ -64,16 +64,23 @@ final class ActivityMonitor: ObservableObject {
         lastActivity = date
     }
 
+    /// The input that last woke the screen was a click (the touch surface
+    /// or the select button pressed), not a swipe or another button: over a
+    /// paused station it plays it again (`AudioPlayer.restWoken`).
+    private(set) var wokeByClick = false
+
     /// The remote was used to end the idle mode: published at once.
     func wake(at date: Date = Date()) {
         swallowsNextInput = false
+        wokeByClick = false
         lastActivity = date
     }
 
     /// The waking press or swipe went down (`RemoteActivityRecognizer`).
-    func wakingInputBegan() {
+    func wakingInputBegan(byClick: Bool = false) {
         isWakingInputDown = true
         wake()
+        wokeByClick = byClick
     }
 
     func wakingInputEnded() {
@@ -110,7 +117,8 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
             [.playPause, .pageUp, .pageDown].contains($0.type)
         }
         let isBack = presses.contains { $0.type == .menu }
-        handleInput(swallowable: !actsOnPlayback, isBack: isBack)
+        let isClick = presses.contains { $0.type == .select }
+        handleInput(swallowable: !actsOnPlayback, isBack: isBack, isClick: isClick)
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -152,7 +160,7 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
         MainActor.assumeIsolated { ActivityMonitor.shared.wakingInputEnded() }
     }
 
-    private func handleInput(swallowable: Bool, isBack: Bool = false) {
+    private func handleInput(swallowable: Bool, isBack: Bool = false, isClick: Bool = false) {
         MainActor.assumeIsolated {
             let monitor = ActivityMonitor.shared
             if monitor.swallowsNextInput, isBack, monitor.backLeavesRest {
@@ -161,7 +169,7 @@ final class RemoteActivityRecognizer: UIGestureRecognizer {
             } else if monitor.swallowsNextInput || Date() < monitor.swallowsUntil {
                 // Taken: the press or swipe only wakes the screen.
                 if swallowable {
-                    monitor.wakingInputBegan()
+                    monitor.wakingInputBegan(byClick: isClick)
                     state = .began
                 } else {
                     // Play/Pause plays or pauses, the channel buttons step,

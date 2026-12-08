@@ -45,6 +45,7 @@ struct RootView: View {
     @State private var playFocus: UUID?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayScale) private var displayScale
 
     @State private var isNowPlayingPresented = false
     /// The full-screen page closes onto the station page of what plays:
@@ -145,6 +146,7 @@ struct RootView: View {
             playback.start(appState: appState, songRatings: songRatings)
             fireplace.follow(playback.player)
             topShelf.follow(appState)
+            StationLogos.shared.follow(appState, scale: displayScale)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
             #if DEBUG
@@ -359,8 +361,10 @@ struct RootView: View {
 
     /// The screensaver ends on the station page of what plays, from where
     /// Back goes to the list. The press that woke it does nothing else, so
-    /// what plays goes on.
+    /// what plays goes on; over a paused station a click plays it again
+    /// (`AudioPlayer.restWoken`).
     private func wakeFromScreensaver() {
+        playback.player.restWoken(byClick: ActivityMonitor.shared.wokeByClick)
         // On the station page, play in focus, whatever woke it (the user:
         // "when coming back from the screen saver or from the video, focus
         // on the play button all the time"); the list with nothing to show.

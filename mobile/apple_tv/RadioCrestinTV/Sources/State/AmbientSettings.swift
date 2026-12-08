@@ -48,6 +48,13 @@ final class AmbientSettings: ObservableObject {
             as? TimeInterval ?? 60
         verseBackground = defaults.string(forKey: Keys.verseBackground)
             .flatMap(VerseBackground.init(rawValue:)) ?? .dayAndNight
+        // On once for every TV as the switch moved into the Settings menu
+        // (the user: "by default it should be enabled"), whatever the
+        // button it was before had left.
+        if !defaults.bool(forKey: Keys.restingLyricsInMenu) {
+            defaults.set(true, forKey: Keys.restingLyricsInMenu)
+            defaults.removeObject(forKey: Keys.restingLyrics)
+        }
         showsRestingLyrics = defaults.object(forKey: Keys.restingLyrics) as? Bool ?? true
     }
 
@@ -66,6 +73,7 @@ final class AmbientSettings: ObservableObject {
         static let verseDelay = "tv.verseDelay"
         static let verseBackground = "tv.verseBackground"
         static let restingLyrics = "tv.restingLyrics"
+        static let restingLyricsInMenu = "tv.restingLyrics.inMenu"
     }
 }
 

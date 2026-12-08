@@ -16,9 +16,6 @@ struct FireplaceSoundInputs: Equatable {
     /// The fire shows: lit in the corner, the station not a video.
     var fireBurns = false
     var level: FireplaceSoundLevel = .quiet
-    /// The radio is heard now: it plays and its audio moves (not
-    /// connecting, paused or stalled while it buffers).
-    var radioIsHeard = false
     /// The app is in front: out of it, the radio goes on alone.
     var isAppActive = true
     /// The fire's sound is on this Apple TV (downloaded).
@@ -26,17 +23,18 @@ struct FireplaceSoundInputs: Equatable {
 
     /// The crackle's volume now; 0 keeps it silent and paused.
     var volume: Float {
-        guard fireBurns, isAppActive, radioIsHeard, hasSound else { return 0 }
+        guard fireBurns, isAppActive, hasSound else { return 0 }
         // Not scaled by the station's loudness gain: the gain brings a
         // loud stream down to the level the crackle is a share of.
         return level.share
     }
 }
 
-/// The fireplace's crackle under the radio: it plays only while the radio
-/// is heard, fading in and out with it in half a second (a pause, a stall
-/// while the stream buffers, a station that connects), and stops at once
-/// when the app leaves the screen. It never touches the radio: both play
+/// The fireplace's crackle: it plays while the fire burns and the app is
+/// in front, the radio playing or paused (the user: "when the station is
+/// paused, continue playing that sound effect while the app is in focus"),
+/// fading in and out in half a second as the fire is lit or its level
+/// changes, and stops at once when the app leaves the screen. It never touches the radio: both play
 /// in the app's one `.playback` session, which mixes its own players
 /// without ducking either.
 @MainActor

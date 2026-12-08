@@ -24,27 +24,30 @@ struct HomeListHeader: View {
     /// cards under the corner.
     let onDown: () -> Void
 
-    private enum Item: Hashable { case settings, fireplace, allSettings }
+    private enum Item: Hashable { case settings, fireplace, fireplaceSound, allSettings }
     @FocusState private var focused: Item?
     @ObservedObject private var fireplace = Fireplace.shared.settings
     @ObservedObject private var fire = Fireplace.shared
+    /// A press on Settings opened its menu (`HomeChrome.isMenuOpen`).
+    @State private var isMenuOpen = false
 
     var body: some View {
         let takesFocus = isActive && !top.isPastFirstRow
         let rows = menuRows
         VStack(alignment: .trailing, spacing: CornerMenuLayout.gap) {
-            CornerSlot(name: "Setări", isFocused: focused == .settings) {
+            CornerSlot(name: "Setări", isFocused: focused == .settings && !showsMenu) {
                 CircleControl(
                     icon: "gearshape",
                     label: "Setări",
                     isFocusable: takesFocus,
-                    size: HomeLayout.cornerButtonSide,
-                    action: onOpenSettings
-                )
+                    size: HomeLayout.cornerButtonSide
+                ) {
+                    pressSettings(rows)
+                }
                 .focused($focused, equals: .settings)
                 .onMoveCommand { direction in
-                    // Down: into the menu when it shows, else to the list.
-                    if direction == .down, let first = rows.first {
+                    // Down: into the open menu, else to the list.
+                    if direction == .down, showsMenu, let first = rows.first {
                         focused = first
                     } else {
                         moved(direction)
@@ -74,12 +77,22 @@ struct HomeListHeader: View {
         }
         .onChange(of: focused) { _, item in
             if item != nil { onFocus() }
-            // On to the menu's first row, as on the station page.
-            if item == .settings, let first = rows.first {
-                Task { @MainActor in
-                    if focused == .settings { focused = first }
-                }
-            }
+            // Out of Settings and its menu, the menu closes.
+            if item == nil { isMenuOpen = false }
+        }
+    }
+
+    /// A press on Settings opens its menu on its first row, or closes it;
+    /// with no menu (the fireplace hidden), all the settings at once.
+    private func pressSettings(_ rows: [Item]) {
+        guard let first = rows.first else { return onOpenSettings() }
+        guard !showsMenu else {
+            isMenuOpen = false
+            return
+        }
+        isMenuOpen = true
+        Task { @MainActor in
+            if isMenuOpen { focused = first }
         }
     }
 
@@ -91,11 +104,14 @@ struct HomeListHeader: View {
     /// here only the fireplace, when it can show, and all the settings.
     /// Without the fireplace there is nothing to open.
     private var menuRows: [Item] {
-        fire.showsButton ? [.fireplace, .allSettings] : []
+        guard fire.showsButton else { return [] }
+        // The fire's sound, while it burns.
+        return fireplace.isOn ? [.fireplace, .fireplaceSound, .allSettings]
+                              : [.fireplace, .allSettings]
     }
 
     private var showsMenu: Bool {
-        focused == .settings || focused == .fireplace || focused == .allSettings
+        isMenuOpen && focused != nil
     }
 
     @ViewBuilder
@@ -104,6 +120,8 @@ struct HomeListHeader: View {
             Group {
                 if row == .fireplace {
                     FireplaceMenuRow(settings: fireplace)
+                } else if row == .fireplaceSound {
+                    FireplaceSoundMenuRow(settings: fireplace)
                 } else {
                     CornerMenuRow(icon: "gearshape", title: "Toate setările",
                                   action: onOpenSettings)
@@ -111,19 +129,22 @@ struct HomeListHeader: View {
             }
             .focused($focused, equals: row)
             .onMoveCommand { menuMoved($0, from: row, rows: rows) }
-            // Back: the menu closes, the focus on the list.
-            .onExitCommand { onDown() }
+            // Back: the menu closes, the focus on Settings.
+            .onExitCommand {
+                isMenuOpen = false
+                focused = .settings
+            }
         }
     }
 
     /// Along the rows one at a time, as on the station page: Up from the
-    /// first stays, Down from the last goes to the list; sideways stays in
-    /// the menu.
+    /// first goes back to Settings, Down from the last goes to the list;
+    /// sideways stays in the menu.
     private func menuMoved(_ direction: MoveCommandDirection, from row: Item, rows: [Item]) {
         guard let index = rows.firstIndex(of: row) else { return }
         switch direction {
         case .up:
-            focused = index > 0 ? rows[index - 1] : row
+            focused = index > 0 ? rows[index - 1] : .settings
         case .down where index < rows.count - 1:
             focused = rows[index + 1]
         case .down:

@@ -413,7 +413,9 @@ struct HomeView: View {
             )
             HomeTopFade(top: top)
         }
-        .animation(.easeInOut(duration: 0.35), value: playing?.id)
+        // What plays comes and goes with a fade; one station after
+        // another is a cut (`StationChange`).
+        .animation(.easeInOut(duration: 0.35), value: playing != nil)
     }
 
     /// What plays, over the rows (`NowPlayingOverlay`).
@@ -826,9 +828,10 @@ private struct PlayingStationHero: View {
                 Color.clear
             }
         }
-        // Another station's lines replace the last one's at once, in the
-        // same places (see `HomeHero`); its picture fades in over the
-        // last one's, from memory (`prefetchNeighbours`).
+        // Another station's lines and picture replace the last one's as a
+        // cut, in the same places (see `HomeHero`): its logo from memory
+        // (`StationLogos`), and for the stations before and after, its
+        // song's picture too (`prefetchNeighbours`).
         .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
         .task(id: connecting) {
             saysConnecting = false

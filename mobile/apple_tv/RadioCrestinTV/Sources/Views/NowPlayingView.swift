@@ -64,6 +64,9 @@ struct NowPlayingView: View {
     /// `FocusState` set in `.task` deterministically wins.
     enum ControlFocus: Hashable {
         case play
+        /// "Postul următor": where the focus lands on a station reached
+        /// with it (`arrivedByNext`).
+        case next
         /// The favorite, in the top-right corner.
         case favorite
         case nightModes
@@ -73,6 +76,13 @@ struct NowPlayingView: View {
         case share
     }
     @FocusState private var controlFocus: ControlFocus?
+    /// "Postul următor" on the page of a station that can't play here.
+    @FocusState private var nextStationFocused: Bool
+    /// This station was reached with "Postul următor": its page opens with
+    /// the focus on its own "next" (the user: "when i press on the next
+    /// station, make sure that the next station page is focused also on
+    /// the next button").
+    @State private var arrivedByNext = false
 
     /// Drives the live playlist sync: poll only while this screen is
     /// visible AND the scene is active.
@@ -125,6 +135,7 @@ struct NowPlayingView: View {
         .onExitCommand {
             if isSharing { closeShareSheet() } else { onBack() }
         }
+        .onChange(of: station.id) { _, _ in focusNextAfterStep() }
         .fullScreenCover(item: $songOnYouTube) { song in
             YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
                 .presentationBackground(.clear)
@@ -256,33 +267,36 @@ struct NowPlayingView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             backgroundArtwork.ignoresSafeArea()
-            HStack(alignment: .center, spacing: 96) {
-                unavailableExplanation(
-                    icon: icon,
-                    message: message,
-                    youTubeItems: youTubeItems
-                )
-                if let phoneURL {
-                    phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
+            // The way back stands over the icon, on the column's edge, and
+            // the whole page sits lower, clear of it (the user: "the inapoi
+            // la posturi is not over the icon, move the entire things a bit
+            // lower so that everything is nicely arranged on the screen").
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                backButton
+                HStack(alignment: .center, spacing: 96) {
+                    unavailableExplanation(
+                        icon: icon,
+                        message: message,
+                        youTubeItems: youTubeItems
+                    )
+                    if let phoneURL {
+                        phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
+                    }
                 }
             }
             .padding(Theme.Spacing.xxl)
+            .padding(.top, Theme.Spacing.xl)
             .focusSection()
-            VStack {
-                HStack {
-                    backButton
-                    Spacer()
-                }
-                .focusSection()
-                Spacer()
-            }
-            .padding(Theme.Spacing.lg)
         }
-        // Again for each station the channel keys bring here: the clips
-        // of the one before went with it.
+        // Again for each station the channel keys bring here: "Postul
+        // următor" first (the user: "make sure that the first button is
+        // focused the next station button"), else the clips, else the way
+        // back.
         .task(id: station.id) {
-            if youTubeItems.isEmpty {
-                try? await Task.sleep(nanoseconds: 50_000_000)
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            if nextStation != nil {
+                nextStationFocused = true
+            } else if youTubeItems.isEmpty {
                 backButtonFocused = true
             } else {
                 clipsFocus += 1
@@ -312,7 +326,8 @@ struct NowPlayingView: View {
             if let nextStation {
                 // Above the clips (the user: "add also a button above the
                 // playlist to continue to the next station").
-                NextStationButton(station: nextStation, action: onNext)
+                NextStationButton(station: nextStation, action: goToNextStation)
+                    .focused($nextStationFocused)
             }
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
@@ -406,6 +421,28 @@ struct NowPlayingView: View {
     private var backButton: some View {
         BackButton(title: "Înapoi la posturi", action: onBack)
             .focused($backButtonFocused)
+    }
+
+    /// The station after, its page opening on its own "next".
+    private func goToNextStation() {
+        arrivedByNext = true
+        onNext()
+    }
+
+    /// The station reached with "Postul următor" shows: the focus goes to
+    /// its "next" once its layout is up, the next-station button of a page
+    /// that can't play, or the player's next.
+    private func focusNextAfterStep() {
+        guard arrivedByNext else { return }
+        arrivedByNext = false
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            if station.hasOnlyUnplayableItems, player.currentPlaylistItem == nil {
+                nextStationFocused = true
+            } else if !player.isVideoContent {
+                controlFocus = .next
+            }
+        }
     }
 
     /// Left from the first button reaches the back button, which stands
@@ -536,7 +573,9 @@ struct NowPlayingView: View {
                         for: station,
                         width: Self.artworkSide,
                         scale: displayScale
-                    )
+                    ),
+                    standIns: StationArtwork.standIns(for: station, scale: displayScale),
+                    station: station.id
                 )
             }
             // Opaque because the picture is now cropped to the screen: a
@@ -594,8 +633,10 @@ struct NowPlayingView: View {
             // backdrop as usual: added to the backdrop, the grey text
             // would have turned lighter.
             .compositingGroup()
-            // The app's content-change fade.
+            // The app's content-change fade, for a new song: another
+            // station is a cut (`StationChange`).
             .animation(.easeInOut(duration: 0.25), value: shownSong)
+            .cutsOnStationChange(station.id)
 
             // Under the room, which only the longest songs fill.
             controls
@@ -883,8 +924,9 @@ struct NowPlayingView: View {
                     icon: "forward.fill",
                     label: "Postul următor",
                     onFocusChange: controlFocusChanged,
-                    action: onNext
+                    action: goToNextStation
                 )
+                .focused($controlFocus, equals: .next)
                 .onMoveCommand(perform: controlMoved)
             }
             Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
@@ -914,20 +956,13 @@ struct NowPlayingView: View {
                 ) {
                     songRatings.press(.disliked, for: station)
                 }
-                .onMoveCommand(
-                    perform: LyricsButton.shows(for: station)
-                        ? controlMoved : lastControlMoved
-                )
-            }
-            controlSlot(width: Self.smallSide) {
-                LyricsButton(
-                    station: station,
-                    settings: ambient,
-                    size: Self.smallSide,
-                    onFocusChange: controlFocusChanged
-                )
                 .onMoveCommand(perform: lastControlMoved)
             }
+        }
+        // The words of the song heard, ready for the playing screen; their
+        // switch is in the station page's Settings menu.
+        .task(id: station.songId) {
+            await LyricsToggle.preload(for: station)
         }
     }
 
@@ -953,6 +988,8 @@ struct NowPlayingView: View {
     /// The controls are back from the resting screen: the focus goes to
     /// the play button, or to the item that plays when the list held it.
     private func focusAfterRest() {
+        // Over a paused station a click plays it again (`restWoken`).
+        player.restWoken(byClick: ActivityMonitor.shared.wokeByClick)
         if focusWasInList, isPlaylist {
             listRefocus += 1
         } else {
@@ -1857,6 +1894,9 @@ private struct NextStationButton: View {
             .padding(.horizontal, 10)
         }
         .circleButtonStyle()
+        // Lighter than the page's other glass, so the way on reads first
+        // (the user: "it's a bit lighter").
+        .tint(Color.white.opacity(0.3))
         .buttonBorderShape(.capsule)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Postul următor: \(station.title)")
