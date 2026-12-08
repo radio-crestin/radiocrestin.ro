@@ -25,6 +25,7 @@ import 'package:radio_crestin/tv/pages/tv_settings.dart';
 import 'package:radio_crestin/tv/player/tv_lyrics_page.dart';
 import 'package:radio_crestin/tv/player/tv_next_station_button.dart';
 import 'package:radio_crestin/tv/player/tv_playlist_scrubber.dart';
+import 'package:radio_crestin/tv/tv_playback_steps.dart';
 import 'package:radio_crestin/tv/widgets/tv_brand_mark.dart';
 import 'package:radio_crestin/tv/widgets/tv_circle_button.dart';
 import 'package:radio_crestin/tv/widgets/tv_corner_button.dart';
@@ -1609,17 +1610,22 @@ void main() {
       final tunedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: tunedAt);
 
+      // What the TV shows: the station picked, from the press's own frame
+      // until the player has it, then the player's.
+      String? shown() => (TvPlaybackSteps.picked ??
+              app.audio.currentStation.valueOrNull)
+          ?.slug;
+
       // The remote's next key 100 ms apart, without a frame drawn in
       // between, which a busy TV could make last longer than that.
       final presses = QuickPresses();
       for (var press = 0; press < 5; press++) {
-        final slug = app.audio.currentStation.value!.slug;
-        final next = app.audio.stationDataService.getNextStation(slug)!;
+        final next = app.audio.stationDataService.getNextStation(shown()!)!;
         final at = DateTime.now();
         await app.tester.sendKeyEvent(LogicalKeyboardKey.mediaTrackNext,
             platform: 'android');
         presses.add(Stations.bySlug(next.slug), at);
-        expect(app.audio.currentStation.value?.slug, next.slug,
+        expect(shown(), next.slug,
             reason: 'press ${press + 1} shows its station at once');
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
