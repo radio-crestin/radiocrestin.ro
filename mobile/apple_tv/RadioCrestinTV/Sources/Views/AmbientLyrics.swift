@@ -261,11 +261,11 @@ private struct AmbientVerses: View {
 private struct LyricsShade: View {
     var body: some View {
         EllipticalGradient(
-            colors: [.black.opacity(0.45), .black.opacity(0.2), .clear],
+            colors: [.black.opacity(0.55), .black.opacity(0.3), .clear],
             center: .center
         )
-        .frame(width: 1700, height: 860)
-        .offset(x: -420)
+        .frame(width: 1800, height: 900)
+        .offset(x: -380)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

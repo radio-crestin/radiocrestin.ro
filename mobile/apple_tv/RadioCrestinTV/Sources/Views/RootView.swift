@@ -143,6 +143,9 @@ struct RootView: View {
             topShelf.follow(appState)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
+            #if DEBUG
+            if let link = DebugLaunch.stationLink { open(link) }
+            #endif
             async let pictures: Void = gallery.refresh()
             await appState.loadStations()
             await pictures

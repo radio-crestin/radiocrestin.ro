@@ -33,7 +33,7 @@ enum LyricsWindow {
         case 1: 0.6
         case 2: 0.4
         case -1: 0.35
-        default: 0.22
+        default: 0.28
         }
     }
 }
