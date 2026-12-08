@@ -118,6 +118,7 @@ class PodMetadataService:
         # (services/audio_sync.py measures this one).
         if previous is None or previous['timestamp'] != placed.song_started_at or previous['song_id'] != new_song_id:
             now_playing_fields['recording_started_at'] = None
+            now_playing_fields['recording_rate'] = None
         now_playing, _ = StationsNowPlaying.objects.update_or_create(
             station_id=station.id, defaults=now_playing_fields,
         )

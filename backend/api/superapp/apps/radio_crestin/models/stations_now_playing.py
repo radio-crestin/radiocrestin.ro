@@ -16,6 +16,11 @@ class StationsNowPlaying(models.Model):
         help_text=_("When 0:00 of the song's recording played on the station, measured by matching the "
                     "stream's audio to it (services/audio_sync.py). Empty until measured."),
     )
+    recording_rate = models.FloatField(
+        _("Recording rate"), null=True, blank=True,
+        help_text=_("Seconds of the recording the station plays each second (1.008: 0.8% faster than our "
+                    "copy), measured from two windows of its audio. Empty until measured: then 1."),
+    )
     thumbnail_url = models.URLField(_("Thumbnail URL"), blank=True, null=True, help_text=_("Current song thumbnail for real-time HLS metadata embedding"))
 
     class Meta:

@@ -131,6 +131,21 @@ class Migration(migrations.Migration):
             field=models.DateTimeField(blank=True, help_text="When 0:00 of the song's recording played on the station, measured by matching the stream's audio to it (services/audio_sync.py). Empty until measured.", null=True, verbose_name='Recording started at'),
         ),
         migrations.AddField(
+            model_name='stationsnowplaying',
+            name='recording_rate',
+            field=models.FloatField(blank=True, help_text='Seconds of the recording the station plays each second (1.008: 0.8% faster than our copy), measured from two windows of its audio. Empty until measured: then 1.', null=True, verbose_name='Recording rate'),
+        ),
+        migrations.AddField(
+            model_name='stationsnowplayinghistory',
+            name='recording_measured_at',
+            field=models.DateTimeField(blank=True, help_text="Start of the first window of the station's audio found in the recording: a later one measures the rate from it.", null=True, verbose_name='Recording first matched at'),
+        ),
+        migrations.AddField(
+            model_name='stationsnowplayinghistory',
+            name='recording_rate',
+            field=models.FloatField(blank=True, help_text='Seconds of the recording the station plays each second (1.008: 0.8% faster than our copy), measured from two windows of its audio. Empty until measured: then 1.', null=True, verbose_name='Recording rate'),
+        ),
+        migrations.AddField(
             model_name='stationsnowplayinghistory',
             name='recording_match_ber',
             field=models.FloatField(blank=True, help_text='Share of fingerprint bits that differed at the match: lower is surer (unrelated audio ~0.5).', null=True, verbose_name='Recording match error'),

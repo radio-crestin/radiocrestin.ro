@@ -124,7 +124,7 @@ _SONG_FIELDS = (
     'song__artist__id', 'song__artist__name', 'song__artist__thumbnail_url',
 )
 _HISTORY_ROW_FIELDS = (
-    'id', 'station_id', 'timestamp', 'song_started_at', 'recording_started_at', 'listeners', 'song', *_SONG_FIELDS,
+    'id', 'station_id', 'timestamp', 'song_started_at', 'recording_started_at', 'recording_rate', 'listeners', 'song', *_SONG_FIELDS,
 )
 
 
@@ -146,7 +146,7 @@ def _attach_current_now_playing(stations, history_by_station):
     ids = [s.latest_station_now_playing_id for s in missing if s.latest_station_now_playing_id]
     now_playing = StationsNowPlaying.objects.filter(id__in=ids).select_related(
         'song', 'song__artist',
-    ).only('id', 'timestamp', 'recording_started_at', 'listeners', 'song', *_SONG_FIELDS).prefetch_related(
+    ).only('id', 'timestamp', 'recording_started_at', 'recording_rate', 'listeners', 'song', *_SONG_FIELDS).prefetch_related(
         content_categories.prefetch('song__categories'),
     ).in_bulk() if ids else {}
     for station in missing:
@@ -672,6 +672,7 @@ class Query:
                     listeners=_combined_listeners(np_override.listeners),
                     song=_build_song_type(np_override.song),
                     recording_started_at=_iso(np_override.recording_started_at),
+                    recording_rate=np_override.recording_rate,
                 )
             else:
                 np = getattr(station, 'latest_station_now_playing', None)
@@ -681,6 +682,7 @@ class Query:
                         listeners=_combined_listeners(np.listeners),
                         song=_build_song_type(np.song),
                         recording_started_at=_iso(np.recording_started_at),
+                        recording_rate=np.recording_rate,
                     )
 
             return StationMetadataType(
@@ -907,6 +909,7 @@ class Query:
                 listeners=r.listeners,
                 song=_build_song(r.song),
                 recording_started_at=_iso(r.recording_started_at),
+                recording_rate=r.recording_rate,
             )
             for r in deduplicated
         ]

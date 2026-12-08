@@ -56,6 +56,7 @@ def payload(song) -> dict:
         'synced': synced,
         'source': (song.lyrics_source or None) if has_any else None,
         # The times count from 0:00 of the song's recording: time them from now_playing's
-        # `recording_started_at` when it is there, else from its `timestamp`.
+        # `recording_started_at`, at its `recording_rate` (1 while null), when it is there, else
+        # from its `timestamp`.
         'synced_to_recording': bool(synced) and song.synced_lyrics_on_recording,
     }

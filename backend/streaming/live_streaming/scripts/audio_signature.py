@@ -7,9 +7,9 @@ station's segments: ~0.3% of a core (decoding ~0.26%, Chromaprint ~0.03%).
 
 After each song change (index.json, metadata_monitor.py), a window of the newest WINDOW_SECONDS of
 the song is sent to Django every WINDOW_SECONDS, until it answers `want: false` (it found where the
-window is in the song's recording, or the song has no recording yet) or MAX_WINDOWS_PER_SONG were
-sent. Django stores when the recording's 0:00 played (services/audio_sync.py); the apps time
-lyrics from it.
+window is in the song's recording and a later one measured the rate it plays at, or the song has no
+recording yet) or MAX_WINDOWS_PER_SONG were sent. Django stores when the recording's 0:00 played and
+its rate (services/audio_sync.py); the apps time lyrics from them.
 
 AUDIO_SIGNATURE=0 turns it off (entrypoint.sh does not start it).
 """
@@ -31,7 +31,8 @@ HISTORY_PATH = SEGMENTS_DIR / "dvr_history.json"
 METADATA_PATH = Path("/data/metadata/index.json")
 POLL_SECONDS = 2
 WINDOW_SECONDS = 20
-MAX_WINDOWS_PER_SONG = 8
+# Enough for the rate, measured 100 s after the first window found (services/audio_sync.py).
+MAX_WINDOWS_PER_SONG = 10
 # Items older than this are dropped: a window never reaches further back.
 KEEP_SECONDS = 90
 # Consecutive items further apart than this (beyond one item) sit across lost audio: a window

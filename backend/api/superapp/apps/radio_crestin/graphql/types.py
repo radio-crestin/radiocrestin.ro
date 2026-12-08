@@ -474,6 +474,9 @@ class StationMetadataNowPlayingType:
     # When 0:00 of the song's recording played, measured from the station's audio; synced lyrics
     # timed on the recording (their `synced_to_recording`) count from it. Null until measured.
     recording_started_at: Optional[str] = None
+    # Seconds of the recording the station plays each second: lyrics time = (now - recording_started_at)
+    # * recording_rate. Null until measured (then 1).
+    recording_rate: Optional[float] = None
 
 
 @strawberry.type
@@ -504,6 +507,7 @@ class StationMetadataHistoryEntryType:
     listeners: Optional[int]
     song: Optional[StationMetadataSongType]
     recording_started_at: Optional[str] = None
+    recording_rate: Optional[float] = None
 
 
 @strawberry.type

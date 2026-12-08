@@ -61,6 +61,7 @@ STATION_FIELDS_BLOCK = '''    __typename
       id
       timestamp
       recording_started_at
+      recording_rate
       song {
         __typename
         id

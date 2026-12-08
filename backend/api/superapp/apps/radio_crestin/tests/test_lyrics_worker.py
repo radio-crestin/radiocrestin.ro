@@ -320,9 +320,10 @@ class AudioSyncTests(TestCase):
         # The station cut 8 s of intro: 0:00 of the recording would have played 8 s before the title.
         self.zero = self.started - timedelta(seconds=8)
 
-    def window(self, first_item, count=161, items=None):
+    def window(self, first_item, count=161, items=None, rate=1.0):
+        """The station's audio from item `first_item` of the recording, played `rate` times as fast."""
         items = items or noisy(self.reference[first_item:first_item + count], 0.1, self.rng)
-        start = self.zero + timedelta(seconds=DELAY + first_item * ITEM)
+        start = self.zero + timedelta(seconds=(DELAY + first_item * ITEM) / rate)
         return self.client.post(reverse('api_v1_pod_audio_signature'), {
             'station_slug': 'rve', 'start': start.isoformat(), 'item_seconds': ITEM,
             'items': base64.b64encode(packed(items)).decode(),
@@ -330,7 +331,8 @@ class AudioSyncTests(TestCase):
 
     def test_the_recording_start_is_measured_and_shown_to_the_apps(self):
         response = self.window(400)
-        self.assertEqual(response.json(), {'want': False, 'matched': [self.song.id]})
+        # More windows, for the rate.
+        self.assertEqual(response.json(), {'want': True, 'matched': [self.song.id]})
         now_playing = StationsNowPlaying.objects.get(station__slug='rve')
         self.assertLess(abs((now_playing.recording_started_at - self.zero).total_seconds()), ITEM)
         rows = StationsNowPlayingHistory.objects.filter(station__slug='rve').order_by('timestamp')
@@ -342,6 +344,23 @@ class AudioSyncTests(TestCase):
         station = next(s for s in metadata.json()['data']['stations_metadata'] if s['slug'] == 'rve')
         self.assertEqual(station['now_playing']['recording_started_at'], now_playing.recording_started_at.isoformat())
         self.assertEqual(station['now_playing']['timestamp'], self.started.isoformat())
+
+    def test_a_copy_the_station_plays_faster_is_timed_at_its_rate(self):
+        # The station plays the recording 0.8% faster than our copy (a re-upload of "Păstorul meu").
+        rate = 1.008
+        self.window(400, rate=rate)
+        too_soon = self.window(600, rate=rate)
+        self.assertEqual(too_soon.json(), {'want': True, 'matched': []})
+        response = self.window(1300, rate=rate)
+        self.assertEqual(response.json(), {'want': False, 'matched': [self.song.id]})
+        now_playing = StationsNowPlaying.objects.get(station__slug='rve')
+        self.assertAlmostEqual(now_playing.recording_rate, rate, delta=0.002)
+        self.assertLess(abs((now_playing.recording_started_at - self.zero).total_seconds()), 0.3)
+        self.assertEqual(self.window(1400, rate=rate).json(), {'want': False, 'matched': []})
+
+        metadata = self.client.get('/api/v1/stations-metadata', {'timestamp': int(timezone.now().timestamp())})
+        station = next(s for s in metadata.json()['data']['stations_metadata'] if s['slug'] == 'rve')
+        self.assertEqual(station['now_playing']['recording_rate'], now_playing.recording_rate)
 
     def test_audio_that_is_not_the_recording_asks_for_more(self):
         response = self.window(400, items=[self.rng.getrandbits(32) for _ in range(161)])
@@ -355,7 +374,8 @@ class AudioSyncTests(TestCase):
     def test_the_next_song_starts_unmeasured(self):
         self.window(400)
         report('rve', 'Alt cântec', started=timezone.now(), listeners=4)
-        self.assertIsNone(StationsNowPlaying.objects.get(station__slug='rve').recording_started_at)
+        now_playing = StationsNowPlaying.objects.get(station__slug='rve')
+        self.assertEqual((now_playing.recording_started_at, now_playing.recording_rate), (None, None))
 
     def test_only_pods_may_send(self):
         response = self.client.post(reverse('api_v1_pod_audio_signature'), {}, content_type='application/json')
