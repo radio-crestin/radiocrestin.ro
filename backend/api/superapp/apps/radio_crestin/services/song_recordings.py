@@ -154,17 +154,19 @@ def upload_name(song: Songs, kind: str, video_id: str, extension: str) -> str:
     return f'{directory}{song.id}-{safe_video}.{safe_extension}'
 
 
-def _fingerprint(data: dict) -> tuple[bytes, float, float] | None:
+def _fingerprint(data: dict) -> tuple[bytes, float, float, float | None] | None:
     if not data:
         return None
     try:
         items = base64.b64decode(data['items'], validate=True)
         item_seconds, delay_seconds = float(data['item_seconds']), float(data['delay_seconds'])
+        sound_start = data.get('sound_start_seconds')
+        sound_start = None if sound_start is None else float(sound_start)
     except (KeyError, TypeError, ValueError, binascii.Error) as error:
         raise ResultRefused(f'bad fingerprint: {error}') from error
-    if len(items) % 4 or not 0.05 < item_seconds < 0.5:
+    if len(items) % 4 or not 0.05 < item_seconds < 0.5 or (sound_start is not None and not 0 <= sound_start < 600):
         raise ResultRefused('bad fingerprint')
-    return items, item_seconds, delay_seconds
+    return items, item_seconds, delay_seconds, sound_start
 
 
 def _store_lyrics(song: Songs, versions: list[dict]) -> None:
@@ -212,7 +214,7 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
         recording.cover.name = cover
     if fingerprint := _fingerprint(result.get('fingerprint')):
         (recording.fingerprint, recording.fingerprint_item_seconds,
-         recording.fingerprint_delay_seconds) = fingerprint
+         recording.fingerprint_delay_seconds, recording.fingerprint_sound_start_seconds) = fingerprint
     if result.get('lrclib_published'):
         recording.lrclib_published_at = timezone.now()
 

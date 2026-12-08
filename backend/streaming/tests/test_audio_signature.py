@@ -69,13 +69,24 @@ class SongWindowsTests(unittest.TestCase):
     def items(self, start, seconds):
         return [(start + i * ITEM, i) for i in range(int(seconds / ITEM))]
 
-    def test_a_window_waits_for_twenty_seconds_of_the_song(self):
+    def test_a_window_waits_for_twenty_seconds_of_the_song_and_reaches_back_before_its_title(self):
         windows = sig.SongWindows()
         windows.now_playing(("A - B", 100.0), 100.0)
-        self.assertIsNone(windows.due(self.items(90, 25), ITEM))
-        window = windows.due(self.items(90, 35), ITEM)
-        self.assertEqual(len(window), round(sig.WINDOW_SECONDS / ITEM))
-        self.assertGreater(window[0][0], 100.0)
+        self.assertIsNone(windows.due(self.items(60, 55), ITEM))
+        window = windows.due(self.items(60, 61), ITEM)
+        # Stations' titles come seconds before or after their song: Django finds where it starts.
+        self.assertAlmostEqual(window[0][0], 100.0 - sig.BEFORE_TITLE_SECONDS, delta=ITEM)
+        self.assertGreater(window[-1][0], 100.0 + sig.WINDOW_SECONDS - 1)
+
+    def test_a_window_is_the_newest_items_django_takes(self):
+        windows = sig.SongWindows()
+        windows.now_playing(("A - B", 100.0), 100.0)
+        windows.sent_until = 150.0
+        item = 0.124        # Chromaprint's spacing: 112 s are 903 items
+        items = [(60 + i * item, i) for i in range(int(112 / item))]
+        window = windows.due(items, item)
+        self.assertEqual(len(window), sig.MAX_WINDOW_ITEMS)
+        self.assertEqual(window[-1], items[-1])
 
     def test_windows_continue_until_django_wants_no_more_then_restart_with_the_next_song(self):
         windows = sig.SongWindows()
@@ -84,7 +95,7 @@ class SongWindowsTests(unittest.TestCase):
         windows.answered(first, {"want": True})
         self.assertIsNone(windows.due(self.items(100, 25), ITEM))
         second = windows.due(self.items(100, 50), ITEM)
-        self.assertGreater(second[0][0], first[-1][0])
+        self.assertGreater(second[-1][0], first[-1][0] + sig.WINDOW_SECONDS - 1)
         windows.answered(second, {"want": False})
         self.assertIsNone(windows.due(self.items(100, 80), ITEM))
         windows.now_playing(("C - D", 200.0), 200.0)

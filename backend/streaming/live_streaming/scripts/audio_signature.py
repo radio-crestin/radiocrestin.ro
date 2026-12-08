@@ -5,11 +5,14 @@ apps play it at) is decoded to 11 kHz mono and fed to one continuous Chromaprint
 (chromaprint_stream.py); each fingerprint item gets the PDT its audio played at. Measured on a
 station's segments: ~0.3% of a core (decoding ~0.26%, Chromaprint ~0.03%).
 
-After each song change (index.json, metadata_monitor.py), a window of the newest WINDOW_SECONDS of
-the song is sent to Django every WINDOW_SECONDS, until it answers `want: false` (it found where the
-window is in the song's recording and a later one measured the rate it plays at, or the song has no
-recording yet) or MAX_WINDOWS_PER_SONG were sent. Django stores when the recording's 0:00 played and
-its rate (services/audio_sync.py); the apps time lyrics from them.
+After each song change (index.json, metadata_monitor.py), every WINDOW_SECONDS a window is sent to
+Django: the audio from BEFORE_TITLE_SECONDS before the title to now, the newest MAX_WINDOW_ITEMS at
+most. It starts before the title because stations' titles come up to 16 s before or after the song
+(measured): Django finds where the song starts in it as well as where it is in the song's recording.
+Windows go on until Django answers `want: false` (it found 0:00 of the recording and a later window
+measured the rate it plays at, or the song has no recording yet) or MAX_WINDOWS_PER_SONG were sent.
+Django stores when the recording's 0:00 played, its rate and when the song started to be heard
+(services/audio_sync.py); the apps time lyrics from them.
 
 AUDIO_SIGNATURE=0 turns it off (entrypoint.sh does not start it).
 """
@@ -31,9 +34,12 @@ HISTORY_PATH = SEGMENTS_DIR / "dvr_history.json"
 METADATA_PATH = Path("/data/metadata/index.json")
 POLL_SECONDS = 2
 WINDOW_SECONDS = 20
+BEFORE_TITLE_SECONDS = 25
+# Django takes at most 500 items (62 s; views/pod_audio_signature_api.py).
+MAX_WINDOW_ITEMS = 500
 # Enough for the rate, measured 100 s after the first window found (services/audio_sync.py).
 MAX_WINDOWS_PER_SONG = 10
-# Items older than this are dropped: a window never reaches further back.
+# Items older than this are dropped: a window never reaches further back (MAX_WINDOW_ITEMS).
 KEEP_SECONDS = 90
 # Consecutive items further apart than this (beyond one item) sit across lost audio: a window
 # must not span them, as Django counts its items from the first one's time.
@@ -131,14 +137,17 @@ class SongWindows:
             self.wanted, self.sent, self.sent_until = True, 0, 0.0
 
     def due(self, items, item_seconds: float) -> list[tuple[float, int]] | None:
-        """The window to send now, or None."""
+        """The window to send now, or None: once WINDOW_SECONDS of new audio came since the title
+        (or the last window), the audio from BEFORE_TITLE_SECONDS before the title."""
         if not self.wanted or self.sent >= MAX_WINDOWS_PER_SONG:
             return None
+        tail = contiguous_tail(items, item_seconds)
         since = max(self.sent_until, self.started_at)
-        fresh = [entry for entry in contiguous_tail(items, item_seconds) if entry[0] > since]
+        fresh = [entry for entry in tail if entry[0] > since]
         if not fresh or fresh[-1][0] - fresh[0][0] < WINDOW_SECONDS - item_seconds:
             return None
-        return fresh[-round(WINDOW_SECONDS / item_seconds):]
+        window = [entry for entry in tail if entry[0] >= self.started_at - BEFORE_TITLE_SECONDS]
+        return window[-MAX_WINDOW_ITEMS:]
 
     def answered(self, window, answer: dict | None) -> None:
         self.sent += 1

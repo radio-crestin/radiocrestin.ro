@@ -70,6 +70,9 @@ class SongRecording(models.Model):
     fingerprint = models.BinaryField(_("Audio fingerprint"), null=True, blank=True, editable=False)
     fingerprint_item_seconds = models.FloatField(null=True, blank=True, editable=False)
     fingerprint_delay_seconds = models.FloatField(null=True, blank=True, editable=False)
+    # Where the recording's sound starts (its leading silence): the song's start on a station that
+    # plays it from its beginning.
+    fingerprint_sound_start_seconds = models.FloatField(null=True, blank=True, editable=False)
     lrclib_published_at = models.DateTimeField(
         _("Published to LRCLIB"), null=True, blank=True,
         help_text=_("When the worker sent the lyrics it transcribed to lrclib.net."),

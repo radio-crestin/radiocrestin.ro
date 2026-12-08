@@ -71,6 +71,39 @@ class FingerprintMatchTests(SimpleTestCase):
     def test_too_few_items_are_no_evidence(self):
         self.assertIsNone(fingerprint_match.find(self.reference, self.reference[10:40]))
 
+    def other(self, count):
+        return [self.rng.getrandbits(32) for _ in range(count)]
+
+    def test_a_window_from_before_the_song_shows_where_it_starts(self):
+        # The end of the song before, then this one from its beginning.
+        live = self.other(200) + noisy(self.reference[:300], 0.1, self.rng)
+        placement = fingerprint_match.placed(self.reference, live)
+        self.assertEqual(placement.offset, -200)
+        self.assertLessEqual(abs(placement.first - 200), fingerprint_match.SECOND_ITEMS)
+        self.assertTrue(placement.from_start)
+
+    def test_an_intro_the_station_cut_is_heard_from_inside_the_recording(self):
+        live = self.other(200) + noisy(self.reference[400:700], 0.1, self.rng)
+        placement = fingerprint_match.placed(self.reference, live)
+        self.assertEqual(placement.offset, 200)
+        self.assertLessEqual(abs(placement.first - 200), fingerprint_match.SECOND_ITEMS)
+        self.assertFalse(placement.from_start)
+
+    def test_a_part_heard_twice_is_placed_by_what_comes_before_it(self):
+        chorus = self.reference[300:461]
+        reference = self.reference[:1000] + chorus + self.reference[1161:]
+        # The newest 20 s are the chorus, found twice; the verse before it says which.
+        placement = fingerprint_match.placed(reference, noisy(reference[100:461], 0.1, self.rng))
+        self.assertEqual(placement.offset, 100)
+        self.assertIsNone(fingerprint_match.placed(reference, noisy(chorus, 0.05, self.rng)))
+
+    def test_another_version_of_the_song_is_not_placed(self):
+        # Only every other few seconds are our recording: another take, another mix.
+        live = []
+        for start in range(400, 800, 40):
+            live += noisy(self.reference[start:start + 20], 0.1, self.rng) + self.other(20)
+        self.assertIsNone(fingerprint_match.placed(self.reference, live))
+
 
 class OnDemandTests(TestCase):
     def setUp(self):
@@ -232,7 +265,7 @@ class LyricsWorkerApiTests(TestCase):
                         'channel': {'id': 'UCelim', 'title': 'Corul Elim', 'handle': '@elim'}},
             'audio': upload['name'],
             'fingerprint': {'items': base64.b64encode(packed(items)).decode(), 'item_seconds': ITEM,
-                            'delay_seconds': DELAY},
+                            'delay_seconds': DELAY, 'sound_start_seconds': 0.4},
             'lyrics': [
                 {'source': 'lrclib', 'lyrics': 'Alt cântec', 'matches_audio': False, 'audio_similarity': 0.1},
                 {'source': 'ai', 'lyrics': 'Har, har', 'synced_lyrics': '[00:10.00] Har, har',
@@ -246,6 +279,7 @@ class LyricsWorkerApiTests(TestCase):
         self.assertEqual((recording.status, recording.leased_by), (RecordingStatus.DONE, ''))
         self.assertEqual((recording.channel.channel_id, recording.channel.handle), ('UCelim', '@elim'))
         self.assertEqual(audio_sync.items_of(bytes(recording.fingerprint)), tuple(items))
+        self.assertEqual(recording.fingerprint_sound_start_seconds, 0.4)
         self.assertIsNotNone(recording.lrclib_published_at)
         song = Songs.objects.get(pk=self.song.pk)
         self.assertEqual((song.lyrics_source, song.lyrics, song.synced_lyrics_on_recording), ('ai', 'Har, har', True))
@@ -320,10 +354,11 @@ class AudioSyncTests(TestCase):
         # The station cut 8 s of intro: 0:00 of the recording would have played 8 s before the title.
         self.zero = self.started - timedelta(seconds=8)
 
-    def window(self, first_item, count=161, items=None, rate=1.0):
-        """The station's audio from item `first_item` of the recording, played `rate` times as fast."""
+    def window(self, first_item, count=161, items=None, rate=1.0, at_item=None):
+        """The station's audio from item `first_item` of the recording, played `rate` times as fast;
+        sent at the time item `at_item` (by default `first_item`) would play."""
         items = items or noisy(self.reference[first_item:first_item + count], 0.1, self.rng)
-        start = self.zero + timedelta(seconds=(DELAY + first_item * ITEM) / rate)
+        start = self.zero + timedelta(seconds=(DELAY + (first_item if at_item is None else at_item) * ITEM) / rate)
         return self.client.post(reverse('api_v1_pod_audio_signature'), {
             'station_slug': 'rve', 'start': start.isoformat(), 'item_seconds': ITEM,
             'items': base64.b64encode(packed(items)).decode(),
@@ -361,6 +396,30 @@ class AudioSyncTests(TestCase):
         metadata = self.client.get('/api/v1/stations-metadata', {'timestamp': int(timezone.now().timestamp())})
         station = next(s for s in metadata.json()['data']['stations_metadata'] if s['slug'] == 'rve')
         self.assertEqual(station['now_playing']['recording_rate'], now_playing.recording_rate)
+
+    def test_a_window_from_before_the_title_shows_when_the_song_started(self):
+        # The pods' windows reach back before the title: the song before, then this one from its
+        # beginning, whose sound starts 0.5 s in.
+        SongRecording.objects.update(fingerprint_sound_start_seconds=0.5)
+        before = [self.rng.getrandbits(32) for _ in range(150)]
+        items = before + noisy(self.reference[:250], 0.1, self.rng)
+        response = self.window(-150, count=len(items), items=items)
+        self.assertEqual(response.json(), {'want': True, 'matched': [self.song.id]})
+        row = StationsNowPlayingHistory.objects.filter(station__slug='rve').order_by('timestamp').last()
+        self.assertLess(abs((row.recording_started_at - self.zero).total_seconds()), ITEM)
+        self.assertLess(abs((row.audio_started_at - (self.zero + timedelta(seconds=0.5))).total_seconds()), ITEM)
+
+    def test_a_station_playing_another_edit_moves_0_00_to_follow_it(self):
+        self.window(400)
+        # 20 s later the station's copy is 10 s further on than ours would be: it left out a bar.
+        skipped = 80
+        response = self.window(560 + skipped, items=noisy(self.reference[560 + skipped:721 + skipped], 0.1, self.rng),
+                               at_item=560)
+        self.assertEqual(response.json(), {'want': True, 'matched': [self.song.id]})
+        now_playing = StationsNowPlaying.objects.get(station__slug='rve')
+        moved = self.zero - timedelta(seconds=skipped * ITEM)
+        self.assertLess(abs((now_playing.recording_started_at - moved).total_seconds()), ITEM)
+        self.assertIsNone(now_playing.recording_rate)
 
     def test_audio_that_is_not_the_recording_asks_for_more(self):
         response = self.window(400, items=[self.rng.getrandbits(32) for _ in range(161)])

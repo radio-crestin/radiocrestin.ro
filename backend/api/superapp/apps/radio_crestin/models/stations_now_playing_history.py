@@ -28,6 +28,11 @@ class StationsNowPlayingHistory(models.Model):
         help_text=_("Start of the first window of the station's audio found in the recording: a later one "
                     "measures the rate from it."),
     )
+    audio_started_at = models.DateTimeField(
+        _("Audio started at"), null=True, blank=True,
+        help_text=_("When the song started to be heard on the station, found by matching the stream's audio "
+                    "to its recording; Song started at is when its title changed. Empty until measured."),
+    )
     recording_match_ber = models.FloatField(
         _("Recording match error"), null=True, blank=True,
         help_text=_("Share of fingerprint bits that differed at the match: lower is surer (unrelated audio ~0.5)."),

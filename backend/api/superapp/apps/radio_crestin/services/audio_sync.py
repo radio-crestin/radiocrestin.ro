@@ -1,17 +1,22 @@
 """When a song's recording started on a station, measured from the station's own audio.
 
 A streaming pod fingerprints the HLS segments it publishes (`streaming/live_streaming/scripts/
-audio_signature.py`) and, after each song change, sends ~20 s windows dated by the segments'
-PROGRAM-DATE-TIME: the clock the apps play by. This finds the window inside the fingerprint of the
-song's recording (stored by the lyrics worker, `SongRecording`) and stores when the recording's 0:00
-played (`recording_started_at`) on the song's history rows and, while it plays, on the station's
-now playing. The apps time synced lyrics from it: the metadata's song start is often seconds off,
-and a station may cut the intro.
+audio_signature.py`) and, every 20 s after a song's title changes, sends a window of the station's
+audio from 25 s before the title (the newest 500 items at most), dated by the segments'
+PROGRAM-DATE-TIME: the clock the apps play by. This places the window in the fingerprint of the
+song's recording (stored by the lyrics worker, `SongRecording`; fingerprint_match.placed) and
+stores when the recording's 0:00 played (`recording_started_at`) on the song's history rows and,
+while it plays, on the station's now playing. The apps time synced lyrics from it: a station's
+title is often seconds off its audio (10-16 s early on some, measured), and a station may cut the
+intro. The window reaches back before the title, so it also shows when the song started to be
+heard (`audio_started_at`): what the title's time should have been.
 
-Our copy of a recording may play at another speed than the station's (a re-upload of "Păstorul
-meu" ran 0.8% slower): a second window at least RATE_SPAN after the first measures the rate
-(`recording_rate`, seconds of the recording per second of the station) and corrects 0:00 with it.
-Until then the apps take the rate as 1.
+Later windows keep checking the place. One at least RATE_SPAN after the first measures the speed
+the station plays our copy at (`recording_rate`, seconds of the recording per second of the
+station: a re-upload of "Păstorul meu" ran 0.8% slower) and corrects 0:00 with it; until then the
+apps take the rate as 1. One that places 0:00 elsewhere means the station plays another edit than
+our copy (a bar left out, an intro cut): 0:00 moves to it, so the lyrics follow what is played,
+and the rate is measured again from there.
 
 The pod stops sending for the current song once this answers `want: false`: the song is measured
 with its rate, or it has no recording to measure it against.
@@ -29,7 +34,8 @@ from ..models import SongRecording, Stations, StationsNowPlaying, StationsNowPla
 from . import fingerprint_match
 from .history_timeline import stamp_history_row
 
-# Song plays whose start is this long before a window may still overlap it (a long song).
+# Song plays whose start is this long before a window may still overlap it (a long song). The
+# windows reach back 25 s before a title, and up to 500 items (62 s).
 PLAY_LOOKBACK = timedelta(minutes=15)
 # The recording's 0:00 may be this far from the metadata's song start: late or early titles,
 # a station that skips the intro.
@@ -52,6 +58,7 @@ class Play:
     recording_started_at: Optional[datetime] = None
     recording_measured_at: Optional[datetime] = None
     recording_rate: Optional[float] = None
+    audio_started_at: Optional[datetime] = None
 
     @property
     def measured(self) -> bool:
@@ -63,8 +70,18 @@ class Play:
 class Measurement:
     zero: datetime                  # when 0:00 played
     ber: float
-    measured_at: datetime           # the start of the first window found
+    measured_at: datetime           # where the window that found 0:00 was placed from (its newest 20 s)
     rate: Optional[float] = None
+    audio_started_at: Optional[datetime] = None
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where one window put the recording: 0:00 at rate 1, from the window's newest 20 s at `at`."""
+    zero: datetime
+    at: datetime
+    ber: float
+    audio_started_at: Optional[datetime]
 
 
 def items_of(data: bytes) -> tuple[int, ...]:
@@ -77,7 +94,7 @@ def _plays(station_id: int, start: datetime, end: datetime) -> list[Play]:
             .filter(station_id=station_id, timestamp__lte=end, timestamp__gte=start - PLAY_LOOKBACK)
             .annotate(started=Coalesce('song_started_at', 'timestamp'))
             .order_by('-timestamp').values_list('song_id', 'started', 'recording_started_at',
-                                                'recording_measured_at', 'recording_rate')[:50])
+                                                'recording_measured_at', 'recording_rate', 'audio_started_at')[:50])
     plays, seen = [], set()
     for song_id, started, *recording in rows:
         if started in seen:
@@ -89,33 +106,48 @@ def _plays(station_id: int, start: datetime, end: datetime) -> list[Play]:
     return [play for play in plays if play.song_id]
 
 
-def _measure(play: Play, recording: SongRecording, start: datetime, live: tuple[int, ...],
-             item_seconds: float) -> Optional[tuple[datetime, float]]:
-    """When the recording's 0:00 played and the match's bit error rate, or None."""
+def _place(play: Play, recording: SongRecording, start: datetime, live: tuple[int, ...],
+           item_seconds: float) -> Optional[Place]:
+    """Where the window is in the recording (fingerprint_match.placed), or None."""
     reference = items_of(bytes(recording.fingerprint))
     elapsed_items = round((start - play.started_at).total_seconds() / item_seconds)
-    match = fingerprint_match.find(reference, live, near=elapsed_items,
-                                   search=round(MAX_SHIFT.total_seconds() / item_seconds))
-    if match is None:
+    placement = fingerprint_match.placed(reference, live, near=elapsed_items,
+                                         search=round(MAX_SHIFT.total_seconds() / item_seconds))
+    if placement is None:
         return None
-    zero = start - timedelta(seconds=recording.fingerprint_delay_seconds + match.offset * item_seconds)
+    delay = recording.fingerprint_delay_seconds
+    zero = start - timedelta(seconds=delay + placement.offset * item_seconds)
     if abs(zero - play.started_at) > MAX_SHIFT:
         return None
-    return zero, match.ber
+    heard = None
+    if placement.first > 0:         # the window reaches back to before the song
+        heard = (zero + timedelta(seconds=recording.fingerprint_sound_start_seconds or 0) if placement.from_start
+                 else start + timedelta(seconds=placement.first * item_seconds))
+    tail_start = max(0, len(live) - fingerprint_match.TAIL_ITEMS)
+    return Place(zero, start + timedelta(seconds=tail_start * item_seconds), placement.ber, heard)
 
 
-def _with_rate(play: Play, start: datetime, zero: datetime, ber: float) -> Optional[Measurement]:
-    """The play's first measurement and this one, `RATE_SPAN` or more later, as 0:00 and a rate;
-    None when they disagree too much to be the same recording."""
+def _measurement(play: Play, place: Place) -> Optional[Measurement]:
+    """What this window changes: the first 0:00; the rate, from one at least RATE_SPAN after it
+    that agrees; or a new 0:00 where the station's audio no longer follows ours. None: nothing."""
+    heard = play.audio_started_at or place.audio_started_at
+    if play.recording_measured_at is None:
+        return Measurement(place.zero, place.ber, place.at, audio_started_at=heard)
     first_at, first_zero = play.recording_measured_at, play.recording_started_at
-    # Seconds into the recording at each window's start (0:00 taken at rate 1, as measured).
+    span = (place.at - first_at).total_seconds()
+    if span <= 0:
+        return None
+    # Seconds into the recording at each window (0:00 taken at rate 1, as each measured it).
     first_position = (first_at - first_zero).total_seconds()
-    position = (start - zero).total_seconds()
-    rate = (position - first_position) / (start - first_at).total_seconds()
+    position = (place.at - place.zero).total_seconds()
+    rate = (position - first_position) / span
     if abs(rate - 1) > MAX_RATE_DEVIATION:
+        # Another edit than our copy, from somewhere between the two windows: 0:00 follows this one.
+        return Measurement(place.zero, place.ber, place.at, audio_started_at=heard)
+    if span < RATE_SPAN.total_seconds():
         return None
     corrected = first_at - timedelta(seconds=first_position / rate)
-    return Measurement(corrected, ber, first_at, round(rate, 5))
+    return Measurement(corrected, place.ber, first_at, round(rate, 5), audio_started_at=heard)
 
 
 @transaction.atomic
@@ -127,7 +159,8 @@ def _store(station_id: int, play: Play, measurement: Measurement) -> None:
     Stations.objects.select_for_update(no_key=True).filter(id=station_id).values_list('id').first()
     rows = StationsNowPlayingHistory.objects.filter(station_id=station_id, song_id=play.song_id)
     fields = {'recording_started_at': measurement.zero, 'recording_match_ber': measurement.ber,
-              'recording_measured_at': measurement.measured_at, 'recording_rate': measurement.rate}
+              'recording_measured_at': measurement.measured_at, 'recording_rate': measurement.rate,
+              'audio_started_at': measurement.audio_started_at}
     (rows.filter(song_started_at=play.started_at) | rows.filter(song_started_at__isnull=True, timestamp=play.started_at)
      ).update(**fields)
     now_playing = StationsNowPlaying.objects.filter(
@@ -152,7 +185,8 @@ def upsert(station_id: int, start: datetime, live: tuple[int, ...], item_seconds
     plays = _plays(station_id, start, end)
     recordings = {r.song_id: r for r in SongRecording.objects.filter(
         song_id__in=[play.song_id for play in plays], fingerprint__isnull=False,
-    ).only('song_id', 'fingerprint', 'fingerprint_item_seconds', 'fingerprint_delay_seconds')}
+    ).only('song_id', 'fingerprint', 'fingerprint_item_seconds', 'fingerprint_delay_seconds',
+           'fingerprint_sound_start_seconds')}
     matched, want = [], False
     for index, play in enumerate(plays):
         recording = recordings.get(play.song_id)
@@ -162,18 +196,11 @@ def upsert(station_id: int, start: datetime, live: tuple[int, ...], item_seconds
             continue
         # The playing song's windows keep coming until its rate is measured too.
         want = want or index == 0
-        if play.recording_measured_at and start - play.recording_measured_at < RATE_SPAN:
+        place = _place(play, recording, start, live, item_seconds)
+        measurement = place and _measurement(play, place)
+        if measurement is None:
             continue
-        measured = _measure(play, recording, start, live, item_seconds)
-        if measured is None:
-            continue
-        zero, ber = measured
-        if play.recording_measured_at is None:
-            measurement = Measurement(zero, ber, start)
-        else:
-            measurement = _with_rate(play, start, zero, ber)
-            if measurement is None:
-                continue
+        if measurement.rate is not None:
             want = want and index != 0
         _store(station_id, play, measurement)
         matched.append(play.song_id)
