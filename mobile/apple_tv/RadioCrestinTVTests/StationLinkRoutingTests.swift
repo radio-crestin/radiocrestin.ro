@@ -66,6 +66,8 @@ final class StationLinkRoutingTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.set(favorites, forKey: "tv.favoriteSlugs")
         defaults.set(true, forKey: "tv.favoriteOrderKept")
+        // "Pentru tine" puts a daily station first: a fixed order instead.
+        defaults.set(StationSort.alphabetical.rawValue, forKey: "tv.sortOption")
         let appState = AppState(
             repository: StubAPIProtocol.repository(),
             defaults: defaults,
