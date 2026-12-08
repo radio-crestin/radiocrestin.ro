@@ -761,10 +761,22 @@ class TvMainScreenState extends State<TvMainScreen>
           default:
             break;
         }
+      case TvSpot.back:
+        switch (to) {
+          case TraversalDirection.right:
+            corner[first].requestFocus();
+          case TraversalDirection.down when hasStation:
+            _playerFocus.controls[TvPlayerFocus.play].requestFocus();
+          default:
+            break;
+        }
       case TvSpot.corner:
         switch (to) {
           case TraversalDirection.left when index > first:
             corner[index - 1].requestFocus();
+          // Left from the first: "Toate posturile", top left.
+          case TraversalDirection.left:
+            _playerFocus.back.requestFocus();
           case TraversalDirection.right when index < TvPlayerFocus.settings:
             corner[index + 1].requestFocus();
           // Down: back to play, whichever button had the focus before.
@@ -994,6 +1006,7 @@ class TvMainScreenState extends State<TvMainScreen>
                 if (station != null) showTvShareSheet(context, station);
               },
               onRestNow: () => _restNow.value++,
+              onBack: _closePage,
               onSleep: _openSleepMenu,
               onSettings: widget.onOpenSettings,
             ),

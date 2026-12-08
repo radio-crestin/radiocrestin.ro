@@ -306,6 +306,43 @@ void main() {
     });
 
     test(
+        '"Toate posturile", left of the page\'s corner, goes back to the card '
+        'that opened the page, or to "Se aude acum"', (app) async {
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.arrowUp);
+      expect(focusedButton(app), 'Melodii recente', reason: app.describe());
+      await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+      expect(app.focusedLabel, 'Toate posturile',
+          reason: 'Left from the corner\'s first button reaches it');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      expect(focusedButton(app), 'Pauză', reason: 'Down from it reaches play');
+
+      Future<void> pressBackToList() async {
+        await app.pressRemote(LogicalKeyboardKey.arrowUp);
+        await app.pressRemote(LogicalKeyboardKey.arrowLeft);
+        expect(app.focusedLabel, 'Toate posturile', reason: app.describe());
+        await app.pressRemote(LogicalKeyboardKey.select);
+      }
+
+      await pressBackToList();
+      await app.waitFor(() => app.focusedCardSlug == Stations.alpha.slug,
+          reason: '"Toate posturile" to close the page, back on its card');
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the station keeps playing');
+
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => onNowPlaying(app, Stations.alpha),
+          reason: 'Up to reach what plays', presses: 12);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => focusedButton(app) == 'Pauză',
+          reason: '"Se aude acum" to open the page, play in focus');
+      await pressBackToList();
+      await app.waitFor(() => onNowPlaying(app, Stations.alpha),
+          reason: '"Toate posturile" to go back to "Se aude acum"');
+    });
+
+    test(
         'a playlist station\'s page opens with play in focus, and keeps it '
         'while its progress bar and its line come', (app) async {
       // A radio plays first: the playlist's page replaces its buttons.

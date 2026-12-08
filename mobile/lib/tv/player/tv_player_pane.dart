@@ -5,7 +5,6 @@ import '../../types/Station.dart';
 import '../home/tv_home_text.dart';
 import '../tv_playback_steps.dart';
 import '../tv_theme.dart';
-import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_circle_button.dart';
 import '../widgets/tv_corner_button.dart';
 import '../widgets/tv_focusable.dart';
@@ -19,7 +18,7 @@ const heroTextShadow = [
 ];
 
 /// Where a focusable of the player stands.
-enum TvSpot { control, corner, scrubber, playlistLine }
+enum TvSpot { control, corner, scrubber, playlistLine, back }
 
 /// The player's focus: its buttons, a playlist item's progress bar over
 /// them, the playlist's line over that, and its corner.
@@ -30,6 +29,9 @@ class TvPlayerFocus {
       growable: false);
   final scrubber = FocusNode(debugLabel: 'scrubber');
   final playlistLine = FocusNode(debugLabel: 'playlist-line');
+
+  /// "Toate posturile", top left: back to the list.
+  final back = FocusNode(debugLabel: 'back-to-list');
 
   /// The player button last in focus: Up from the rows comes back to it.
   int lastControl = 1;
@@ -49,7 +51,13 @@ class TvPlayerFocus {
   static const settings = 5;
 
   void dispose() {
-    for (final node in [...controls, ...corner, scrubber, playlistLine]) {
+    for (final node in [
+      ...controls,
+      ...corner,
+      scrubber,
+      playlistLine,
+      back,
+    ]) {
       node.dispose();
     }
   }
@@ -63,6 +71,7 @@ class TvPlayerActions {
     required this.onLyrics,
     required this.onShare,
     required this.onRestNow,
+    required this.onBack,
     required this.onSleep,
     required this.onSettings,
   });
@@ -73,6 +82,9 @@ class TvPlayerActions {
   final VoidCallback onLyrics;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
+
+  /// Back to the list, as the remote's Back.
+  final VoidCallback onBack;
   final VoidCallback onSleep;
   final VoidCallback onSettings;
 }
@@ -200,7 +212,23 @@ class TvPlayerPane extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        TvBrandInCorner(opacity: fade),
+        // Where the brand stands on the list (the user: "on the station
+        // page add a back button or toate statiile"), on the corner
+        // buttons' line.
+        Positioned(
+          top: TvLook.topBarTop,
+          left: TvLook.margin,
+          child: _Recede(
+            fade: fade,
+            child: TvBackButton(
+              title: 'Toate posturile',
+              height: TvLook.cornerButtonSide,
+              focusNode: focus.back,
+              onPressed: actions.onBack,
+              onArrow: (to) => actions.onArrow(TvSpot.back, 0, to),
+            ),
+          ),
+        ),
         Positioned(
           top: TvLook.topBarTop,
           right: TvLook.margin,
