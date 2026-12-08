@@ -55,16 +55,21 @@ class GeminiModel:
         self.model = model
 
     def json(self, system: str, prompt: str, schema: dict) -> dict:
-        from google.genai import types
-        response = self.client.models.generate_content(
-            model=self.model, contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system, response_mime_type='application/json',
-                response_json_schema=schema, max_output_tokens=MAX_TOKENS),
-        )
+        response = self.client.models.generate_content(model=self.model, contents=prompt,
+                                                       config=self.config(system, schema))
         if not response.text:
             raise LanguageModelError(f'{self.model} gave no answer')
         return json.loads(response.text)
+
+    @staticmethod
+    def config(system: str, schema: dict):
+        from google.genai import types
+        return types.GenerateContentConfig(
+            system_instruction=system, response_mime_type='application/json', response_json_schema=schema,
+            max_output_tokens=MAX_TOKENS,
+            # Simple judgments, as with Claude's low effort: by default gemini-3.8-flash thought for
+            # 30 s before writing out a song's lyrics; low answers in half the time.
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW))
 
 
 def language_model(provider: str, model: str) -> LanguageModel:
