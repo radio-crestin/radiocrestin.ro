@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/services.dart' show KeyUpEvent, LogicalKeyboardKey;
 import 'package:get_it/get_it.dart';
 import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 
@@ -98,6 +99,9 @@ class TvMainScreenState extends State<TvMainScreen>
   /// What plays, over the rows, and the fireplace and Settings, top right
   /// (the sleep timer is on the station page only).
   final _nowPlayingItem = FocusNode(debugLabel: 'list-now-playing');
+
+  /// "Postul următor", over a YouTube station's card.
+  final _nextStationButton = FocusNode(debugLabel: 'next-station');
   final _fireplaceButton = FocusNode(debugLabel: 'list-fireplace');
   final _settingsButton = FocusNode(debugLabel: 'list-settings');
 
@@ -176,10 +180,11 @@ class TvMainScreenState extends State<TvMainScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => _openOnList());
   }
 
-  /// The fireplace's button comes and goes with Settings' "Șemineu"; the
-  /// fire, lit or put out, changes what the resting screen does.
+  /// The fireplace's button comes and goes with Settings and with a video
+  /// station; the fire, lit or put out, changes what the resting screen
+  /// does.
   void _onFireplace() {
-    if (!TvFireplaceSettings.instance.isAvailable) {
+    if (!TvFireplace.instance.showsButton) {
       final corner = _playerFocus.corner[TvPlayerFocus.fireplace];
       if (_fireplaceButton.hasFocus) _settingsButton.requestFocus();
       if (corner.hasFocus) {
@@ -275,6 +280,7 @@ class TvMainScreenState extends State<TvMainScreen>
     _rowsFocus.dispose();
     _list.dispose();
     _nowPlayingItem.dispose();
+    _nextStationButton.dispose();
     _fireplaceButton.dispose();
     _settingsButton.dispose();
     _pageShown.dispose();
@@ -450,6 +456,19 @@ class TvMainScreenState extends State<TvMainScreen>
   void _tuneInNext(Station next) {
     _seatsPlayUntil = DateTime.now().add(_settling);
     _audio.playStation(next);
+  }
+
+  /// Up from the YouTube card reaches "Postul următor", right over it: by
+  /// position alone the focus could jump to the corner, whose buttons
+  /// reach over the card (the fireplace's among them).
+  KeyEventResult _youtubeCardKey(FocusNode node, KeyEvent event) {
+    final up = event is! KeyUpEvent &&
+        event.logicalKey == LogicalKeyboardKey.arrowUp;
+    if (!up || _nextStation == null || !_nextStationButton.canRequestFocus) {
+      return KeyEventResult.ignored;
+    }
+    _nextStationButton.requestFocus();
+    return KeyEventResult.handled;
   }
 
   /// Back on the page: the list, the focus back on the card it had (or on
@@ -736,7 +755,7 @@ class TvMainScreenState extends State<TvMainScreen>
   /// the first row.
   KeyEventResult _cornerArrow(FocusNode node, TraversalDirection to) {
     final buttons = [
-      if (TvFireplaceSettings.instance.isAvailable) _fireplaceButton,
+      if (TvFireplace.instance.showsButton) _fireplaceButton,
       _settingsButton,
     ];
     final at = buttons.indexOf(node);
@@ -787,7 +806,7 @@ class TvMainScreenState extends State<TvMainScreen>
     final hasStation = _player.station != null;
     final cornerShown = TvPlayerFocus.cornerShown(
         hasStation: hasStation,
-        hasFireplace: TvFireplaceSettings.instance.isAvailable);
+        hasFireplace: TvFireplace.instance.showsButton);
     final first = cornerShown.first;
     switch (spot) {
       case TvSpot.control:
@@ -1058,7 +1077,7 @@ class TvMainScreenState extends State<TvMainScreen>
         _TopFade(isShown: _pastFirstRow),
         _ListHeader(
           isShown: !_pastFirstRow,
-          fireplace: TvFireplaceSettings.instance.isAvailable
+          fireplace: TvFireplace.instance.showsButton
               ? _fireplaceButton
               : null,
           settings: _settingsButton,
@@ -1136,16 +1155,22 @@ class TvMainScreenState extends State<TvMainScreen>
                         if (_nextStation case final next?)
                           TvNextStationButton(
                             station: next,
+                            focusNode: _nextStationButton,
                             onPressed: () => _tuneInNext(next),
                           ),
-                        TvYoutubeUpNextCard(
-                          // A fresh card per item, so focus starts on its
-                          // skip button.
-                          key: ValueKey(youtube.id),
-                          item: youtube,
-                          countdown: widget.youtubeCountdown,
-                          onSkip: () => GetIt.instance<PlaylistController>()
-                              .notifyYoutubeItemEnded(itemId: youtube.id),
+                        Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          onKeyEvent: _youtubeCardKey,
+                          child: TvYoutubeUpNextCard(
+                            // A fresh card per item, so focus starts on its
+                            // skip button.
+                            key: ValueKey(youtube.id),
+                            item: youtube,
+                            countdown: widget.youtubeCountdown,
+                            onSkip: () => GetIt.instance<PlaylistController>()
+                                .notifyYoutubeItemEnded(itemId: youtube.id),
+                          ),
                         ),
                       ],
                     ),

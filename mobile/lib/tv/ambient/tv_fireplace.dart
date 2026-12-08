@@ -312,6 +312,10 @@ class TvFireplace extends ChangeNotifier {
 
   bool get _fireBurns => settings.burns && !_radioIsVideo;
 
+  /// Its button stands in the corners: shown in Settings, and the station
+  /// not a video, which keeps its own picture (the fire could not show).
+  bool get showsButton => settings.isAvailable && !_radioIsVideo;
+
   /// The crackle plays now (for the e2e tests).
   bool get soundIsPlaying => _soundPlayer?.state.playing ?? false;
 

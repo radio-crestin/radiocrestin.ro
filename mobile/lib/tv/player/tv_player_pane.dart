@@ -372,7 +372,7 @@ class _Corner extends StatelessWidget {
               'Ascunde butoanele', actions.onRestNow),
         ],
         // Lights the fire or puts it out, pink while it burns.
-        if (TvFireplaceSettings.instance.isAvailable)
+        if (TvFireplace.instance.showsButton)
           TvFireplaceButton(
             key: const ValueKey(TvPlayerFocus.fireplace),
             focusNode: pane.focus.corner[TvPlayerFocus.fireplace],
