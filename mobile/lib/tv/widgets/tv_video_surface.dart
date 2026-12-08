@@ -33,7 +33,7 @@ class TvVideoSurface extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          FutureBuilder<VideoController>(
+          FutureBuilder<VideoController?>(
             future: videoService.ensureInitialized(),
             builder: (context, snapshot) {
               final controller = snapshot.data ?? videoService.controller;

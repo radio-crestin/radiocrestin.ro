@@ -3,11 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'package:radio_crestin/theme.dart';
 
 import '../services/video_playback_service.dart';
 import 'player_video_surface.dart';
+
+export 'player_video_surface.dart' show VideoFullscreenHandle;
 
 /// Diameter of the central play/pause control on the video overlay.
 const double kOverlayPlayButtonSize = 56.0;
@@ -1139,32 +1140,13 @@ class _SeekRipple extends StatelessWidget {
   }
 }
 
-/// Opens a [VideoPlayerStage]'s fullscreen view from a button outside it.
-///
-/// Each stage owns its `Video` key, because two stages briefly coexist
-/// while a playlist crossfades from one video to the next and a shared key
-/// would clash; the stage built last attaches itself here.
-class VideoFullscreenHandle {
-  GlobalKey<VideoState>? _videoKey;
-
-  /// Opens the fullscreen view of the attached stage, if any.
-  Future<void> enter() async => _videoKey?.currentState?.enterFullscreen();
-
-  void _attach(GlobalKey<VideoState> key) => _videoKey = key;
-
-  /// Lets go of [key] unless a newer stage has attached since.
-  void _detach(GlobalKey<VideoState> key) {
-    if (_videoKey == key) _videoKey = null;
-  }
-}
-
-/// The media_kit video for TV channels and video playlist items.
+/// The video of TV channels and video playlist items, with its controls.
 ///
 /// [VideoOverlayControls] lie over the picture, as in the YouTube app: the
 /// quality top right, play/pause in the middle, the full-screen button
 /// bottom right. Full screen turns the phone sideways with the same
 /// controls, the title along their top. [fullscreen] opens it from outside.
-class VideoPlayerStage extends StatefulWidget {
+class VideoPlayerStage extends StatelessWidget {
   const VideoPlayerStage({
     super.key,
     required this.videoService,
@@ -1204,55 +1186,17 @@ class VideoPlayerStage extends StatefulWidget {
   final BorderRadius borderRadius;
 
   @override
-  State<VideoPlayerStage> createState() => _VideoPlayerStageState();
-}
-
-class _VideoPlayerStageState extends State<VideoPlayerStage> {
-  final _videoKey = GlobalKey<VideoState>();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.fullscreen._attach(_videoKey);
-  }
-
-  @override
-  void didUpdateWidget(VideoPlayerStage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.fullscreen != widget.fullscreen) {
-      oldWidget.fullscreen._detach(_videoKey);
-      widget.fullscreen._attach(_videoKey);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.fullscreen._detach(_videoKey);
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return PlayerVideoSurface(
-      videoService: widget.videoService,
-      videoKey: _videoKey,
+      videoService: videoService,
+      fullscreen: fullscreen,
       fit: BoxFit.contain,
-      borderRadius: widget.borderRadius,
-      airPlayArtworkUrl: widget.artworkUrl,
-      // media_kit runs this same builder inside its fullscreen route, where
-      // `isFullscreen` is true.
-      controls: (state) => Builder(
-        builder: (ctx) => isFullscreen(ctx)
-            ? _StageControls(
-                stage: widget,
-                isFullscreen: true,
-                onToggleFullscreen: () => exitFullscreen(ctx),
-              )
-            : _StageControls(
-                stage: widget,
-                isFullscreen: false,
-                onToggleFullscreen: state.enterFullscreen,
-              ),
+      borderRadius: borderRadius,
+      airPlayArtworkUrl: artworkUrl,
+      overlay: (context, isFullscreen, toggleFullscreen) => _StageControls(
+        stage: this,
+        isFullscreen: isFullscreen,
+        onToggleFullscreen: toggleFullscreen,
       ),
     );
   }
