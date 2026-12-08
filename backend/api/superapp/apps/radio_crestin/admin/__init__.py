@@ -16,6 +16,7 @@ from .session_recording import SessionRecordingConfigAdmin, SessionRecordingOver
 from .share_links import ShareLinkAdmin, ShareLinkVisitAdmin
 from .songs import SongsAdmin
 from .song_recordings import SongRecordingAdmin
+from .song_terms import SongTermAdmin
 from .song_variants import SongVariantAdmin
 from .youtube_channels import YoutubeChannelAdmin
 from .song_without_lyrics import SongsWithoutLyricsAdmin
@@ -50,6 +51,7 @@ __all__ = [
     'ShareLinkVisitAdmin',
     'SongsAdmin',
     'SongRecordingAdmin',
+    'SongTermAdmin',
     'SongVariantAdmin',
     'YoutubeChannelAdmin',
     'SongsWithoutLyricsAdmin',

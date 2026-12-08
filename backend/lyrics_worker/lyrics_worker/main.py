@@ -110,12 +110,13 @@ class Runner:
 
 
 def build(settings: Settings) -> tuple[Backend, Pipeline]:
-    logger.info('Transcription: %s (OpenRouter), questions: %s %s', settings.asr_model_name,
-                settings.llm_provider, settings.llm_model_name)
+    logger.info('Transcription: %s (OpenRouter), questions: %s %s, describing: %s', settings.asr_model_name,
+                settings.llm_provider, settings.llm_model_name, settings.describe_model_name)
     backend = Backend(settings.backend_url, settings.worker_key, settings.worker_name)
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url,
                       settings.youtube_pause_seconds)
-    questions = Questions(language_model(settings.llm_provider, settings.llm_model_name))
+    questions = Questions(language_model(settings.llm_provider, settings.llm_model_name, settings.llm_reasoning),
+                          language_model(settings.llm_provider, settings.describe_model_name, settings.llm_reasoning))
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
     return backend, Pipeline(settings, backend, youtube, questions, lrclib, Listener(settings.asr_model_name))
 

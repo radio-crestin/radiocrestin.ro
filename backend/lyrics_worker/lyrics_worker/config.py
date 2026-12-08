@@ -13,7 +13,7 @@ WORKER_SETTINGS = frozenset('''
     BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY TRANSCRIPTION_CONCURRENCY CPU_JOBS
     LYRICS_LANGUAGES ASR_MODEL
-    LLM_PROVIDER LLM_MODEL ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
+    LLM_PROVIDER LLM_MODEL DESCRIBE_MODEL LLM_REASONING ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
     YOUTUBE_COOKIES YOUTUBE_PROXY YOUTUBE_POT_PROVIDER_URL YOUTUBE_PAUSE_SECONDS
@@ -74,6 +74,10 @@ class Settings:
     languages: tuple[str, ...] = ('ro',)
     llm_provider: str = 'openrouter'
     llm_model: str = ''
+    # The model that hears a clip of each song to describe it (song_details.py): one that takes audio.
+    describe_model: str = ''
+    # How much the models think before answering (OpenRouter's reasoning effort): none, minimal, low, ...
+    llm_reasoning: str = 'low'
     # The AI check must be at least this sure that a YouTube video is the song.
     min_match_confidence: float = 0.7
     # Lyrics this alike to what is sung (text.similarity) match the recording, and are timed on it;
@@ -101,6 +105,10 @@ class Settings:
     @property
     def llm_model_name(self) -> str:
         return self.llm_model or DEFAULT_LLM_MODELS[self.llm_provider]
+
+    @property
+    def describe_model_name(self) -> str:
+        return self.describe_model or self.llm_model_name
 
     @property
     def asr_model_name(self) -> str:
@@ -136,6 +144,8 @@ class Settings:
             languages=languages,
             llm_provider=provider,
             llm_model=os.environ.get('LLM_MODEL', ''),
+            describe_model=os.environ.get('DESCRIBE_MODEL', ''),
+            llm_reasoning=os.environ.get('LLM_REASONING', 'low').strip().lower(),
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
             lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.4),
             lyrics_mismatch_threshold=_float('LYRICS_MISMATCH_THRESHOLD', 0.2),

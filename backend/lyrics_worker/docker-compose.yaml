@@ -23,6 +23,8 @@ services:
       - IDLE_SECONDS
       - LLM_CONCURRENCY
       - LLM_MODEL
+      - DESCRIBE_MODEL
+      - LLM_REASONING
       - LLM_PROVIDER
       - LRCLIB_API_KEY
       - LRCLIB_APP_ID

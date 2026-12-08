@@ -4,6 +4,7 @@ from .songs import Songs, LyricsSource
 from .on_demand import OnDemand
 from .youtube_channels import YoutubeChannel
 from .song_recordings import RecordingStatus, SongRecording, YoutubeKind
+from .song_terms import SongTerm, SongTermKind
 from .song_variants import SongVariant, SongVariantSource
 from .song_fingerprint_bucket import SongFingerprintBucket
 from .song_lyrics_versions import SongLyricsVersion
@@ -49,6 +50,8 @@ __all__ = [
     'YoutubeChannel',
     'RecordingStatus',
     'SongRecording',
+    'SongTerm',
+    'SongTermKind',
     'SongVariant',
     'SongVariantSource',
     'SongFingerprintBucket',

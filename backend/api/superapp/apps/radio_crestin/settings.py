@@ -68,6 +68,12 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songvariant"),
                 },
                 {
+                    "title": lambda request: _("Song terms"),
+                    "icon": "sell",
+                    "link": reverse_lazy("admin:radio_crestin_songterm_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_songterm"),
+                },
+                {
                     "title": lambda request: _("YouTube channels"),
                     "icon": "smart_display",
                     "link": reverse_lazy("admin:radio_crestin_youtubechannel_changelist"),
@@ -289,6 +295,11 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.dedupe_songs.dedupe_songs',
                 # Songs made before variants, put right and merged (services/song_variants.py).
                 'schedule': crontab(minute='*/5'),
+            },
+            'count-song-terms': {
+                'task': 'superapp.apps.radio_crestin.tasks.count_song_terms.count_song_terms',
+                # The words the lyrics worker's AI describes songs with (services/song_terms.py).
+                'schedule': crontab(minute=40),
             },
             'index-song-fingerprints': {
                 'task': 'superapp.apps.radio_crestin.tasks.index_song_fingerprints.index_song_fingerprints',
