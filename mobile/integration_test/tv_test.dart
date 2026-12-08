@@ -94,9 +94,10 @@ void main() {
 
   bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
 
-  /// From the station page, the corner's "Ascunde butoanele": the
-  /// resting screen at once.
+  /// From the station page's buttons, Up to the corner and its "Ascunde
+  /// butoanele": the resting screen at once.
   Future<void> restNow(RadioApp app) async {
+    await app.pressRemote(LogicalKeyboardKey.arrowUp);
     await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
         () => focusedButton(app) == 'Ascunde butoanele',
         reason: 'the focus to reach "Ascunde butoanele"');
@@ -1255,21 +1256,6 @@ void main() {
   });
 
   group('Resting', () {
-    bool rests() => find.byType(TvRestingScreen).evaluate().isNotEmpty;
-
-    /// From the station page, the corner's "Ascunde butoanele": the
-    /// resting screen at once.
-    Future<void> restNow(RadioApp app) async {
-      await app.pressRemote(LogicalKeyboardKey.arrowUp);
-      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
-          () => focusedButton(app) == 'Ascunde butoanele',
-          reason: 'the focus to reach "Ascunde butoanele"');
-      await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(rests,
-          reason: 'the playing screen at once',
-          timeout: const Duration(seconds: 3));
-    }
-
     test(
         'a tune-in from a card brings the focus to play and rests the '
         'screen after "Pornește după", a minute at most, not seconds; a '
@@ -1429,14 +1415,19 @@ void main() {
       final pressedAt = await app.pressCard(Stations.beta);
       await expectPlays(app, Stations.beta, since: pressedAt);
       await restNow(app);
+      // Between two scrolls: the line sung between the one before and the
+      // one after (or the first two, waiting), all at one size.
       await app.waitFor(
           () =>
-              shownLines().isNotEmpty && shownLines().every(lines.contains),
-          reason: 'the song\'s lines to show on the resting screen: '
-              '${shownLines()}');
-      expect(shownLines().length, lessThanOrEqualTo(2),
-          reason: 'the sung line and the next one, no more: '
-              '${shownLines()}');
+              shownLines().length >= 2 &&
+              shownLines().length <= 3 &&
+              shownLines().every(lines.contains),
+          reason: 'the song\'s lines to show on the resting screen, three '
+              'at most: ${shownLines()}');
+      final shown = app.tester.widgetList<TvRestingLyricLine>(
+          onRestingScreen(find.byType(TvRestingLyricLine)));
+      expect({for (final line in shown) line.fontSize}, hasLength(1),
+          reason: 'one size for the sung line and the others');
       expect(notice, findsNothing, reason: 'the words show: no notice');
       expect(app.audio.playbackState.value.playing, isTrue,
           reason: 'the station plays on under its lyrics');
