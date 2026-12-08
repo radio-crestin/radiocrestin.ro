@@ -179,6 +179,7 @@ class TvFireplaceMenuRow extends StatelessWidget {
           title: title(isOn: isOn, files: files),
           detail: detail(fireplace, isOn: isOn),
           isLoading: isOn && files == TvFireplaceFiles.downloading,
+          // Lit while it streams too: the fire shows.
           isOn: isOn && files.firePlays,
           onPressed: () => isOn && files == TvFireplaceFiles.failed
               ? fireplace.retryNow()

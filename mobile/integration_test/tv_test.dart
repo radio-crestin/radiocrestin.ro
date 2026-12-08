@@ -2560,7 +2560,7 @@ void main() {
         expect(fireStream(since).where((r) => r.range != null), isNotEmpty,
             reason: 'the stream reads the file by byte range');
         await app.waitFor(() => app.focusedLabel == 'Oprește șemineul',
-            reason: 'the row lit, with no progress, while the fire streams');
+            reason: 'the row lit, no progress, while the fire streams');
         await expectCrackle(app,
             plays: true, reason: 'the crackle, downloaded first, to play');
 
@@ -2598,6 +2598,8 @@ void main() {
         final relit = DateTime.now();
         await reachMenuRow(app, 'Oprește șemineul');
         await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => focusedRow(app) == 'Pornește șemineul',
+            reason: 'the row to say a press lights the fire');
         await app.waitFor(() => !fireplace.isShowing,
             reason: 'the fire to go out');
         await app.pressRemote(LogicalKeyboardKey.select);
