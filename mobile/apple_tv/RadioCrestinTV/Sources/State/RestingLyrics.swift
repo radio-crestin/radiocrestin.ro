@@ -112,3 +112,24 @@ enum PlainLyricsPages {
         return Int(max(0, elapsed) / interval) % count
     }
 }
+
+/// What the resting screen shows of a song's lyrics: its timed lines only
+/// when it has some and the song's start is known, so they can follow the
+/// singing; else its words a page at a time (`PlainLyricsPages`), which
+/// never pretend to. Lyrics without times, as LRCLIB has for many songs,
+/// are never shown as timed.
+enum RestingWords: Equatable {
+    case synced([LyricLine], songStart: Date)
+    case pages([[String]])
+
+    static func of(_ lyrics: SongLyrics, songStart: Date?) -> RestingWords? {
+        if let lines = lyrics.synced, !lines.isEmpty, let songStart {
+            return .synced(lines, songStart: songStart)
+        }
+        let verses = lyrics.verses.isEmpty
+            ? SongLyrics.verses(of: (lyrics.synced ?? []).map(\.text).joined(separator: "\n"))
+            : lyrics.verses
+        let pages = PlainLyricsPages.pages(of: verses)
+        return pages.isEmpty ? nil : .pages(pages)
+    }
+}

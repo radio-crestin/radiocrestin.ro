@@ -66,6 +66,11 @@ struct AmbientLyrics: View {
     static let gap: CGFloat = 56
     /// From one line, or one page, to the next: slow and soft.
     static let move: Animation = .easeInOut(duration: 0.8)
+    /// A line, or a page, coming: it rises in from just below.
+    static let comes: AnyTransition = .opacity.combined(with: .offset(y: 36))
+    /// One going: it glides up a line's height as it fades, clear of the
+    /// one rising into its place (by half the move, they no longer meet).
+    static let leaves: AnyTransition = .opacity.combined(with: .offset(y: -96))
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -99,23 +104,11 @@ struct AmbientLyrics: View {
         }
     }
 
-    private enum Words {
-        case synced([LyricLine], songStart: Date)
-        case pages([[String]])
-    }
-
     /// What shows once the song's lyrics are loaded: its timed lines when
     /// the song's start is known, else its verses a page at a time.
-    private var words: Words? {
+    private var words: RestingWords? {
         guard isShown, case .loaded(let lyrics)? = store.entries[station.songId] else { return nil }
-        if let lines = lyrics.synced, !lines.isEmpty, let songStart = station.songStartDate {
-            return .synced(lines, songStart: songStart)
-        }
-        let verses = lyrics.verses.isEmpty
-            ? SongLyrics.verses(of: (lyrics.synced ?? []).map(\.text).joined(separator: "\n"))
-            : lyrics.verses
-        let pages = PlainLyricsPages.pages(of: verses)
-        return pages.isEmpty ? nil : .pages(pages)
+        return RestingWords.of(lyrics, songStart: station.songStartDate)
     }
 
     private var contentKey: String {
@@ -155,10 +148,8 @@ private struct AmbientSyncedLyrics: View {
                     text: lines[index].text,
                     isSung: LyricsWindow.distance(of: index, from: current) == 0
                 )
-                .transition(.asymmetric(
-                    insertion: .opacity.combined(with: .offset(y: 36)),
-                    removal: .opacity.combined(with: .offset(y: -56))
-                ))
+                .transition(.asymmetric(insertion: AmbientLyrics.comes,
+                                        removal: AmbientLyrics.leaves))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -233,10 +224,8 @@ private struct AmbientLyricsPages: View {
                     }
                 }
                 .id(index)
-                .transition(.asymmetric(
-                    insertion: .opacity.combined(with: .offset(y: 36)),
-                    removal: .opacity.combined(with: .offset(y: -56))
-                ))
+                .transition(.asymmetric(insertion: AmbientLyrics.comes,
+                                        removal: AmbientLyrics.leaves))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .animation(AmbientLyrics.move, value: index)

@@ -182,6 +182,46 @@ final class RestingLyricsTests: XCTestCase {
         XCTAssertEqual(LyricLineFit.lineCount(line, size: size, room: room), 2)
     }
 
+    // MARK: - Timed or not
+
+    /// "Într-o iesle ne-nsemnată": LRCLIB has its words without times, 19
+    /// lines with no blank line between verses (the user: "the lyrics are
+    /// not synced at verse but it's displayed"). The playing screen shows
+    /// them two lines at a time, never as lines that follow the singing.
+    func test_lyrics_without_times_show_as_pages_never_as_timed_lines() {
+        let words = (1...19).map { "Rândul \($0)" }.joined(separator: "\n")
+        let lyrics = SongLyrics(lyrics: words, synced: nil)
+
+        guard case .pages(let pages)? = RestingWords.of(lyrics, songStart: .now) else {
+            return XCTFail("shown as timed lines")
+        }
+        XCTAssertEqual(pages.count, 10)
+        XCTAssertTrue(pages.allSatisfy { $0.count <= PlainLyricsPages.linesPerPage })
+        XCTAssertEqual(pages.flatMap { $0 }.count, 19, "every line, once")
+    }
+
+    func test_timed_lyrics_follow_the_song_once_its_start_is_known() {
+        let lines = [LyricLine(time: 8, text: "Unu"), LyricLine(time: 12, text: "Doi")]
+        let start = Date(timeIntervalSince1970: 1_793_400_000)
+        let lyrics = SongLyrics(lyrics: "Unu\nDoi", synced: lines)
+
+        XCTAssertEqual(RestingWords.of(lyrics, songStart: start), .synced(lines, songStart: start))
+        XCTAssertEqual(RestingWords.of(lyrics, songStart: nil), .pages([["Unu", "Doi"]]),
+                       "without the song's start, they cannot follow it")
+    }
+
+    func test_timed_lyrics_alone_read_as_pages_without_the_songs_start() {
+        let lines = [LyricLine(time: 8, text: "Unu"), LyricLine(time: 12, text: "Doi"),
+                     LyricLine(time: 16, text: "Trei")]
+
+        XCTAssertEqual(RestingWords.of(SongLyrics(lyrics: nil, synced: lines), songStart: nil),
+                       .pages([["Unu", "Doi"], ["Trei"]]))
+    }
+
+    func test_empty_lyrics_show_nothing_on_the_resting_screen() {
+        XCTAssertNil(RestingWords.of(SongLyrics(lyrics: "  \n", synced: []), songStart: .now))
+    }
+
     // MARK: - Lyrics without times
 
     func test_plain_lyrics_page_a_line_or_two_and_never_across_verses() {
