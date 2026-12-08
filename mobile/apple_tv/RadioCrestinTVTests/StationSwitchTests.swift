@@ -134,6 +134,38 @@ final class StationSwitchTests: XCTestCase {
         XCTAssertEqual(path(of: playback.player.avPlayer.currentItem), "/\(expected[4]).mp3")
     }
 
+    // MARK: - The forward buffer at the start
+
+    /// AVPlayer starts sooner on a small forward buffer; the full one
+    /// comes once the audio plays (on the real network, see
+    /// `StationStartBenchmarkTests.test_hls_start_buffer`).
+    func test_a_live_item_starts_with_a_small_forward_buffer() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+
+        XCTAssertEqual(player.forwardBufferDuration, 2)
+    }
+
+    /// Once the audio plays, the item asks for the full live buffer, so a
+    /// slow network finds the usual reserve.
+    func test_the_forward_buffer_is_raised_once_the_audio_plays() async throws {
+        let player = makePlayer()
+        defer { player.stop() }
+        let silence = try silentAudioFile(seconds: 20)
+        defer { try? FileManager.default.removeItem(at: silence) }
+
+        player.play(station(1, StationStream(
+            order: 0, type: "MP3", streamUrl: silence.absoluteString
+        )))
+        let plays = await eventually(timeout: 5) { player.state == .playing("S1") }
+
+        XCTAssertTrue(plays)
+        XCTAssertEqual(player.forwardBufferDuration, 30)
+    }
+
     // MARK: - The hold proxy's check
 
     /// Once the proxy answered, the next station's item goes to AVPlayer
@@ -207,6 +239,23 @@ final class StationSwitchTests: XCTestCase {
             playlistItems: nil,
             hlsDvrStreamUrl: nil
         )
+    }
+
+    /// A WAV file of `seconds` of silence, which AVPlayer plays at once.
+    private func silentAudioFile(seconds: Double) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("silence-\(UUID().uuidString).wav")
+        let format = try XCTUnwrap(AVAudioFormat(
+            standardFormatWithSampleRate: 8_000, channels: 1
+        ))
+        let frames = AVAudioFrameCount(seconds * format.sampleRate)
+        let buffer = try XCTUnwrap(
+            AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)
+        )
+        buffer.frameLength = frames
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        try file.write(from: buffer)
+        return url
     }
 
     private func path(of item: AVPlayerItem?) -> String? {

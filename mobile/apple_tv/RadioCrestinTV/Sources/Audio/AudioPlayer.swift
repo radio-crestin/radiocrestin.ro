@@ -204,7 +204,23 @@ final class AudioPlayer: ObservableObject {
     /// playhead's own `EXT-X-PROGRAM-DATE-TIME`, not the end of the buffer.
     /// Icecast MP3/AAC streams send a short burst and then real time, so
     /// the cap changes nothing for them.
+    ///
+    /// An item gets it once its audio plays (`raiseForwardBuffer`); it
+    /// starts with `liveStartForwardBuffer`.
     private static let liveForwardBufferDuration: TimeInterval = 30
+
+    /// Forward buffer a live item starts with, until its audio plays: with
+    /// the full one, AVPlayer's stall-minimising wait held the start back.
+    /// Backend HLS through the hold proxy (2-minute variant) played after a
+    /// median 153 ms instead of 229 ms (9 stations, tvOS 26.5 simulator,
+    /// `StationStartBenchmarkTests.test_hls_start_buffer`), with no stall in
+    /// the 8 s after; raised once it played, the buffer held the same 117 s
+    /// ahead after those 8 s. Direct streams (Aripi Spre Cer, RVE, …)
+    /// played after a median 425 ms instead of 723 ms, as many seconds
+    /// ahead after 8 s and no stall (`test_direct_stream_start_buffer`).
+    /// Turning the wait off instead left every stream silent, its playhead
+    /// still.
+    private static let liveStartForwardBuffer: TimeInterval = 2
 
     /// KVO on the player's control status and waiting reason, so the
     /// supervisor hears of a start or a stall at once rather than at its
@@ -1170,9 +1186,8 @@ final class AudioPlayer: ObservableObject {
         let joinOffset = liveLoad?.joinOffset(in: seekMode) ?? 0
         supervisor.setJoinOffset(joinOffset, attempt: attempt)
         let item = AVPlayerItem(url: url)
-        item.preferredForwardBufferDuration = liveForwardBuffer(
-            startsBehindLive: joinOffset
-        )
+        // The full buffer once it plays (`raiseForwardBuffer`).
+        item.preferredForwardBufferDuration = Self.liveStartForwardBuffer
         itemObserver = PlayerItemObserver(item: item) { [weak self] event in
             self?.handleLiveItemEvent(event, attempt: attempt)
         }
@@ -1195,6 +1210,23 @@ final class AudioPlayer: ObservableObject {
         startsBehindLive offset: TimeInterval
     ) -> TimeInterval {
         offset + Self.liveForwardBufferDuration
+    }
+
+    /// Gives a live item whose audio plays the full forward buffer, for
+    /// the offset it started at: every item, also one an attempt loads
+    /// again after it played (`bypassHoldProxy`).
+    private func raiseForwardBuffer() {
+        guard let item = player.currentItem,
+              item.preferredForwardBufferDuration == Self.liveStartForwardBuffer
+        else { return }
+        item.preferredForwardBufferDuration = liveForwardBuffer(
+            startsBehindLive: liveLoad?.joinOffset(in: seekMode) ?? 0
+        )
+    }
+
+    /// The forward buffer the current item asks for. Internal for tests.
+    var forwardBufferDuration: TimeInterval? {
+        player.currentItem?.preferredForwardBufferDuration
     }
 
     /// The start variant to load for `stream`: radio HLS of the origin,
@@ -1434,6 +1466,7 @@ final class AudioPlayer: ObservableObject {
             directStreamPausedAt = nil
             // A direct stream plays: the listener hears live from now on.
             if !isPlayingHls { hlsListening = nil }
+            raiseForwardBuffer()
         }
         if display == .playing, let attempt = liveAttemptID,
            attempt != startedAttempt {

@@ -159,6 +159,24 @@ final class StationStartBenchmarkTests: XCTestCase {
         ])
     }
 
+    /// The direct streams' forward buffer at the start, in turns: 30 s
+    /// (the engine's full live buffer) against 2 s raised to 30 s once
+    /// the audio plays.
+    func test_direct_stream_start_buffer() async throws {
+        let catalog = try await liveCatalog()
+        let urls = catalog.compactMap { station -> URL? in
+            guard station.slug.hasPrefix("aripi-spre-cer")
+                    || ["rve-sibiu", "rve-bacau", "cross-one", "radio-ekklesia"].contains(station.slug),
+                  let direct = station.orderedStreams.first(where: { !$0.isHls })
+            else { return nil }
+            return AudioPlayer.trackedURL(for: direct.streamUrl)
+        }
+        try await compare(urls, [
+            Knobs(name: "direct buffer 30 s", forwardBuffer: 30),
+            Knobs(name: "direct buffer 2 s, then 30 s", forwardBuffer: 2, raisesBufferTo: 30),
+        ], rotating: true)
+    }
+
     /// Backend radio HLS through the hold proxy, 2-minute variant.
     func test_hls_knobs() async throws {
         let catalog = try await liveCatalog()
