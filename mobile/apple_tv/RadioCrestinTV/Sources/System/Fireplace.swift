@@ -286,6 +286,22 @@ final class VideoLoop: ObservableObject {
         }
     }
 
+    /// The stream only bridges until the copy is here: at most 1080p, so
+    /// that it leaves the copy's download most of the bandwidth (its 4K
+    /// variant takes 10 Mbps), as on Android TV. The copy, always a file,
+    /// plays whole.
+    static let streamMaximumResolution = CGSize(width: 1920, height: 1080)
+
+    /// The looper's turns are copies of its item that do not keep this
+    /// cap: each turn of a stream gets it once queued.
+    private func capStreamTurns(of player: AVQueuePlayer?) {
+        for item in player?.items() ?? [] {
+            guard let url = (item.asset as? AVURLAsset)?.url, !url.isFileURL,
+                  item.preferredMaximumResolution != Self.streamMaximumResolution else { continue }
+            item.preferredMaximumResolution = Self.streamMaximumResolution
+        }
+    }
+
     // MARK: - Watching
 
     private func makeLooper(
@@ -296,8 +312,14 @@ final class VideoLoop: ObservableObject {
             existingItemsOrdering: afterTurn
                 ? .loopingItemsFollowExistingItems : .loopingItemsPrecedeExistingItems
         )
+        // Its turns are queued now if the item's duration is known, else
+        // once it loads (its status then changes).
+        capStreamTurns(of: player)
         observations.append(looper.observe(\.status, options: [.initial, .new]) { [weak self] looper, _ in
-            Task { @MainActor in self?.statusChanged(of: looper) }
+            Task { @MainActor in
+                self?.capStreamTurns(of: self?.player)
+                self?.statusChanged(of: looper)
+            }
         })
         return looper
     }
@@ -305,7 +327,10 @@ final class VideoLoop: ObservableObject {
     private func watch(_ player: AVQueuePlayer) {
         observations += [
             player.observe(\.currentItem) { [weak self] _, _ in
-                Task { @MainActor in self?.turnBegan() }
+                Task { @MainActor in
+                    self?.capStreamTurns(of: self?.player)
+                    self?.turnBegan()
+                }
             },
             player.observe(\.timeControlStatus) { [weak self] _, _ in
                 Task { @MainActor in self?.checkStall() }

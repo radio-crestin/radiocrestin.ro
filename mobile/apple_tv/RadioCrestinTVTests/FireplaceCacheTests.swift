@@ -777,6 +777,31 @@ final class VideoLoopTests: XCTestCase {
         XCTAssertNil(loop.player)
     }
 
+    /// The stream bridges until the copy is here: every turn of it at most
+    /// 1080p, leaving the copy's download the bandwidth; the copy whole.
+    func test_the_stream_is_capped_at_1080p_and_its_copy_is_not() async throws {
+        let origin = try await FakeOrigin.start()
+        defer { origin.close() }
+        origin.handler = { FakeOrigin.playableStream($0) }
+        let copy = try await TestClips.make("copy", gray: 200)
+        let loop = VideoLoop()
+
+        loop.play(origin.url("/embers/master.m3u8"), afterTurn: false)
+        let streaming = try XCTUnwrap(loop.player)
+        // Each turn the looper queues, not only the item it copies them from.
+        try await waitFor(timeout: .seconds(5)) {
+            !streaming.items().isEmpty && streaming.items().allSatisfy {
+                $0.preferredMaximumResolution == CGSize(width: 1920, height: 1080)
+            }
+        }
+
+        loop.play(copy, afterTurn: false)
+        let fromCopy = try XCTUnwrap(loop.player)
+        try await waitFor { !fromCopy.items().isEmpty }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(fromCopy.items().allSatisfy { $0.preferredMaximumResolution == .zero })
+    }
+
     func test_a_stream_that_cannot_load_says_so() async throws {
         let stream = URL(string: "http://127.0.0.1:9/master.m3u8")!
         var failed: URL?
