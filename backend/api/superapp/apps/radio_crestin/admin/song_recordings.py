@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from django.contrib import admin, messages
 from django.urls import reverse
 from django.utils.html import format_html
@@ -42,7 +44,8 @@ class SongRecordingAdmin(SuperAppModelAdmin):
     def youtube_link(self, obj):
         if not obj.youtube_video_id:
             return '-'
-        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', obj.youtube_url,
+        url = f'https://www.youtube.com/watch?v={quote(obj.youtube_video_id, safe="")}'
+        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', url,
                            obj.youtube_title or obj.youtube_video_id)
 
     @admin.display(description=_("Audio"))

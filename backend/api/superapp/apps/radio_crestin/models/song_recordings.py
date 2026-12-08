@@ -83,7 +83,3 @@ class SongRecording(models.Model):
 
     def __str__(self):
         return f"{self.song} ({self.get_status_display()})"
-
-    @property
-    def youtube_url(self):
-        return f"https://www.youtube.com/watch?v={self.youtube_video_id}" if self.youtube_video_id else ''

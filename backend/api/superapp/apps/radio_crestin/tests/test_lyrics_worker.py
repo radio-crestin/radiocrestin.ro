@@ -252,6 +252,16 @@ class LyricsWorkerApiTests(TestCase):
         lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[song.id])).json()
         self.assertIs(lyrics['synced_to_recording'], True)
 
+    def test_channel_links_and_pictures_are_kept_only_on_youtube_and_google_hosts(self):
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {
+            'video_id': 'v1', 'channel': {'id': 'UCx', 'url': 'javascript:alert(1)',
+                                          'thumbnail_url': 'https://evil.example/yt3.ggpht.com.png'}}}, self.song.id)
+        channel = YoutubeChannel.objects.get(channel_id='UCx')
+        self.assertEqual((channel.url, channel.thumbnail_url), ('', ''))
+        self.assertEqual(song_recordings.safe_url('https://yt3.ggpht.com/a=s88', song_recordings.PICTURE_HOSTS),
+                         'https://yt3.ggpht.com/a=s88')
+
     def test_a_result_for_a_song_the_worker_does_not_hold_is_refused(self):
         response = self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done'}, self.song.id)
         self.assertEqual(response.status_code, 409)

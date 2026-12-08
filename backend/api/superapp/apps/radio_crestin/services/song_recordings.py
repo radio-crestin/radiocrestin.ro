@@ -13,7 +13,9 @@ are called.
 """
 import base64
 import binascii
+import re
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from django.db import transaction
 from django.db.models import Count, F, Q
@@ -34,6 +36,10 @@ QUEUE_BATCH = 5000
 WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
 FINISHED = {RecordingStatus.DONE, RecordingStatus.NO_MATCH, RecordingStatus.NOT_A_SONG, RecordingStatus.FAILED}
 AUDIO_DIR = 'recordings/audio/'
+# What a YouTube channel's id, link and picture may be: the admin shows them.
+CHANNEL_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')
+YOUTUBE_HOSTS = ('youtube.com',)
+PICTURE_HOSTS = ('ytimg.com', 'ggpht.com', 'googleusercontent.com')
 COVER_DIR = 'recordings/covers/'
 
 
@@ -94,12 +100,30 @@ def reprocess(songs) -> int:
     return asked
 
 
+def safe_url(value, hosts: tuple[str, ...]) -> str:
+    """`value` when it is an https URL on one of `hosts` (or their subdomains), else '': the
+    admin shows these as links and pictures."""
+    url = str(value or '').strip()
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return ''
+    host = (parsed.hostname or '').lower()
+    if parsed.scheme != 'https' or not any(host == h or host.endswith('.' + h) for h in hosts):
+        return ''
+    return url
+
+
 def _channel(data: dict) -> YoutubeChannel | None:
-    channel_id = (data or {}).get('id', '').strip()
-    if not channel_id:
+    channel_id = str((data or {}).get('id') or '').strip()
+    if not channel_id or not CHANNEL_ID.fullmatch(channel_id):
         return None
-    fields = {field: str(data.get(field) or '')[:limit]
-              for field, limit in (('title', 1000), ('handle', 128), ('url', 512), ('thumbnail_url', 1024))}
+    fields = {
+        'title': str(data.get('title') or '')[:1000],
+        'handle': str(data.get('handle') or '')[:128],
+        'url': safe_url(data.get('url'), YOUTUBE_HOSTS)[:512],
+        'thumbnail_url': safe_url(data.get('thumbnail_url'), PICTURE_HOSTS)[:1024],
+    }
     channel, created = YoutubeChannel.objects.get_or_create(channel_id=channel_id, defaults=fields)
     changed = {field: value for field, value in fields.items() if value and getattr(channel, field) != value}
     if not created and changed:
