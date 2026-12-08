@@ -329,6 +329,24 @@ class SongsWithoutLyricsAdminTests(TestCase):
         self.assertTrue(jingle.lyrics_not_needed)
         self.assertEqual(self.listed(), [('Har', 1, 1)])
 
+    def test_a_viewer_who_may_not_edit_songs_cannot_mark_them(self):
+        from django.contrib.auth.models import Permission
+        jingle = self.played('Jingle', 1)
+        viewer = get_user_model().objects.create_user(email='viewer@example.com', password='x')
+        # Users count as anonymous, with no permissions, until their email is verified.
+        viewer.is_staff, viewer.email_verified = True, timezone.now()
+        viewer.save()
+        viewer.user_permissions.add(Permission.objects.get(codename='view_songs'))
+        self.client.force_login(viewer)
+        # The viewer can open the list: only marking needs the right to edit songs.
+        self.assertEqual(self.listed(), [('Jingle', 1, 1)])
+
+        self.client.post(reverse('admin:radio_crestin_songwithoutlyrics_changelist'), {
+            'action': 'mark_not_a_song', '_selected_action': [jingle.id]})
+
+        jingle.refresh_from_db()
+        self.assertFalse(jingle.lyrics_not_needed)
+
     def test_a_row_opens_the_song_form_and_its_lyrics_take_it_off_the_list(self):
         song = self.played('Har', 1)
         url = reverse('admin:radio_crestin_songwithoutlyrics_change', args=[song.id])

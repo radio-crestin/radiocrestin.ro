@@ -70,7 +70,8 @@ class SongsWithoutLyricsAdmin(SongsAdmin):
             return _("Yes, none there")
         return _("Not yet")
 
-    @admin.action(description=_("Mark as not a song (jingle, promo, news, sermon, reading, instrumental)"))
+    @admin.action(description=_("Mark as not a song (jingle, promo, news, sermon, reading, instrumental)"),
+                  permissions=['change'])
     def mark_not_a_song(self, request, queryset):
         marked = Songs.objects.filter(pk__in=[song.pk for song in queryset]).update(lyrics_not_needed=True)
         self.message_user(request, ngettext(
