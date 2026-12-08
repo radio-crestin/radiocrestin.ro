@@ -33,7 +33,7 @@ def load_env_file(path: Path = BACKEND_ENV) -> None:
         if name in WORKER_SETTINGS and value:
             os.environ.setdefault(name, value)
 
-DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-flash-latest'}
+DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-flash'}
 LANGUAGE_NAMES = {'ro': 'Romanian', 'en': 'English'}
 
 

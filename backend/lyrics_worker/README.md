@@ -68,7 +68,7 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | `GPU_JOBS`, `CPU_JOBS` | 1, 2 | Songs on the GPU, and fingerprinting or LRCLIB's proof of work, at once. Each model serves one song at a time; with `GPU_JOBS=2` one song is separated while another is transcribed |
 | `DEVICE` | auto | `cuda`, `cpu`, or `auto` (the GPU when there is one) |
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
-| `LLM_PROVIDER`, `LLM_MODEL` | anthropic, claude-haiku-5-5 | Or `gemini`, gemini-flash-latest; with `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` |
+| `LLM_PROVIDER`, `LLM_MODEL` | anthropic, claude-haiku-5-5 | Or `gemini`, gemini-3.8-flash (a fixed model: the SDK calls API v1, which serves no `-latest` alias); with `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
 | `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.15, 0.07 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed |
 | `MIN_ALIGNMENT_SCORE` | -4.0 | Line times aligned worse than this are not kept |
