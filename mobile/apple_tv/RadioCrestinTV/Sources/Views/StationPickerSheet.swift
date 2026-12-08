@@ -36,10 +36,14 @@ struct StationPickerSheet: View {
                 .font(.system(size: 26))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                // tvOS centres a wrapped line inside a button.
+                .multilineTextAlignment(.leading)
             Text(status)
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(showsAll ? Theme.recommended : Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
+                // tvOS centres a wrapped line inside a button.
+                .multilineTextAlignment(.leading)
                 .animation(.easeInOut(duration: 0.2), value: status)
             Button {
                 filter.clearPicked()

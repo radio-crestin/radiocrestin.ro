@@ -423,7 +423,8 @@ struct HomeView: View {
                 onFocus: {
                     topHeldNowPlaying = false
                     listTopTookFocus()
-                }
+                },
+                onDown: { if playing != nil { nowPlayingFocused = true } }
             )
             HomeTopFade(top: top)
         }
@@ -438,7 +439,9 @@ struct HomeView: View {
             player: player,
             isActive: isActive,
             isFocused: $nowPlayingFocused,
-            action: openStationPage
+            action: openStationPage,
+            onUp: { headerFocus = UUID() },
+            onDown: { focusCard(in: appState.homeShelves.first { !$0.stations.isEmpty }) }
         )
         .onChange(of: nowPlayingFocused) { _, focused in
             guard focused else { return }
@@ -648,16 +651,28 @@ private struct NowPlayingOverlay: View {
     let isActive: Bool
     var isFocused: FocusState<Bool>.Binding
     let action: () -> Void
+    /// Up: the corner's buttons, which tvOS does not find on its own
+    /// (they stand far to the right, over the page).
+    let onUp: () -> Void
+    /// Down: the first row's card that held the focus last, or its first,
+    /// not the one tvOS finds under the wide button.
+    let onDown: () -> Void
 
     var body: some View {
         let takesFocus = isActive && !top.isPastFirstRow
         NowPlayingRow(station: station, player: player, action: action)
             .disabled(!takesFocus)
             .focused(isFocused)
+            .onMoveCommand { direction in
+                switch direction {
+                case .up: onUp()
+                case .down: onDown()
+                default: break
+                }
+            }
             .padding(.leading, HomeLayout.margin - HomeLayout.nowPlayingInset)
             .padding(.top, HomeLayout.listTop)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .focusSection()
             .opacity(top.isPastFirstRow ? 0 : 1)
             .animation(HomeTop.change, value: top.isPastFirstRow)
             .accessibilityHidden(!takesFocus)

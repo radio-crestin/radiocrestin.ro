@@ -41,6 +41,8 @@ struct CategoryPickerSheet: View {
                 .font(.system(size: 26))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                // tvOS centres a wrapped line inside a button.
+                .multilineTextAlignment(.leading)
             if hidesAll {
                 Text("Toate sunt ascunse, așa că se văd toate.")
                     .font(.system(size: 24, weight: .semibold))

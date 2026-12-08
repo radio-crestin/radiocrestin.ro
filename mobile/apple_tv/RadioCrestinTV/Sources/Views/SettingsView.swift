@@ -329,6 +329,8 @@ struct SettingsView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                    // tvOS centres a wrapped line inside a button.
+                    .multilineTextAlignment(.leading)
                     .padding(.horizontal, 20)
             }
         }
@@ -640,6 +642,8 @@ struct ChoiceSheet<Value: Hashable>: View {
                 .font(.system(size: 24))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                // tvOS centres a wrapped line inside a button.
+                .multilineTextAlignment(.leading)
             // Scrolls when there are many (a video's subtitle languages).
             ScrollView {
                 VStack(spacing: Theme.Spacing.sm) {
@@ -680,6 +684,8 @@ struct ChoiceSheet<Value: Hashable>: View {
                         .font(.system(size: 20))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        // tvOS centres a wrapped line inside a button.
+                        .multilineTextAlignment(.leading)
                 }
             }
             Spacer(minLength: Theme.Spacing.md)
@@ -748,6 +754,8 @@ struct NightModesSheet: View {
                 .font(.system(size: 22))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                // tvOS centres a wrapped line inside a button.
+                .multilineTextAlignment(.leading)
             // One line of choices: the whole sheet fits without scrolling.
             HStack(spacing: Theme.Spacing.sm) { rows() }
                 .padding(.vertical, Theme.Spacing.sm)

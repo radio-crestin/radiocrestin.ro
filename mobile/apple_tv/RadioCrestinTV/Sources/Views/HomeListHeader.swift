@@ -18,6 +18,9 @@ struct HomeListHeader: View {
     let onOpenSettings: () -> Void
     /// One of its buttons took the focus.
     let onFocus: () -> Void
+    /// Down: what plays, under the brand, which tvOS passes over for the
+    /// cards under the corner.
+    let onDown: () -> Void
 
     private enum Item: Hashable { case sleep, settings }
     @FocusState private var focused: Item?
@@ -29,6 +32,7 @@ struct HomeListHeader: View {
                 SleepTimerButton(nightModes: nightModes)
                     .disabled(!takesFocus)
                     .focused($focused, equals: .sleep)
+                    .onMoveCommand(perform: moved)
             }
             CornerSlot(name: "Setări", isFocused: focused == .settings) {
                 CircleControl(
@@ -39,6 +43,7 @@ struct HomeListHeader: View {
                     action: onOpenSettings
                 )
                 .focused($focused, equals: .settings)
+                .onMoveCommand(perform: moved)
             }
         }
         .padding(.trailing, HomeLayout.margin)
@@ -57,5 +62,9 @@ struct HomeListHeader: View {
         .onChange(of: focused) { _, item in
             if item != nil { onFocus() }
         }
+    }
+
+    private func moved(_ direction: MoveCommandDirection) {
+        if direction == .down { onDown() }
     }
 }

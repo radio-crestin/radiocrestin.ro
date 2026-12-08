@@ -282,6 +282,7 @@ struct HomeChrome: View {
                     onCommand(.playPause(station))
                 }
                 .focused($focused, equals: .play)
+                .focusedName(play, isFocused: focused == .play, side: HomeLayout.heroPlaySide)
                 // The page opens on the station that plays, not the rows.
                 .prefersDefaultFocus(true, in: focusScope)
             }
@@ -312,6 +313,7 @@ struct HomeChrome: View {
             )
             .disabled(!takesFocus)
             .focused($focused, equals: .lyrics)
+            .focusedName("Versuri", isFocused: focused == .lyrics, side: HomeLayout.heroSmallSide)
             // Right of the last button: a swipe or a click there goes up
             // to the corner (`focusMoved`).
             Color.clear
@@ -396,6 +398,7 @@ struct HomeChrome: View {
             action: action
         )
         .focused($focused, equals: control)
+        .focusedName(name, isFocused: focused == control, side: side)
     }
 
     /// A button in its place on the line, without a name under it.
@@ -474,21 +477,29 @@ struct CornerSlot<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        content
-            .overlay(alignment: .top) {
-                // Only the selected one's: nothing moves.
-                Text(name)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .shadow(color: .black.opacity(0.6), radius: 6)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .offset(y: HomeLayout.cornerButtonSide + 18)
-                    .opacity(isFocused ? 1 : 0)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-            .animation(.easeInOut(duration: 0.2), value: isFocused)
+        content.focusedName(name, isFocused: isFocused, side: HomeLayout.cornerButtonSide)
+    }
+}
+
+extension View {
+    /// The button's name under it while it holds the focus (the user:
+    /// "display also the label for the selected media control buttons").
+    /// Only the selected one's: nothing moves.
+    func focusedName(_ name: String, isFocused: Bool, side: CGFloat) -> some View {
+        overlay(alignment: .top) {
+            Text(name)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .shadow(color: .black.opacity(0.6), radius: 6)
+                .lineLimit(1)
+                .fixedSize()
+                // Under the focused button's lift.
+                .offset(y: side * 1.1 + 12)
+                .opacity(isFocused ? 1 : 0)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+        .animation(.easeInOut(duration: 0.2), value: isFocused)
     }
 }
 
