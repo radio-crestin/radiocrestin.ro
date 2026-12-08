@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HttpClient, Platform;
+import 'dart:io' show HttpClient, HttpException, HttpStatus, Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_airplay/flutter_airplay.dart';
@@ -172,10 +172,57 @@ class VideoPlaybackService {
   Future<void> setSubtitles(SubtitleTrack track) async {
     _selectedSubtitle.add(track);
     await VideoSubtitles.save(_prefs, track);
+    await _show(track);
+  }
+
+  /// Gives libmpv [track], read whole when it can be ([_wholeIfFinished]).
+  Future<void> _show(SubtitleTrack track) async {
+    final url = _url;
+    final shown = await _wholeIfFinished(track);
+    if (_url != url || _selectedSubtitle.value != track) return;
     try {
-      await _player?.setSubtitleTrack(track);
+      await _player?.setSubtitleTrack(shown);
     } catch (e) {
       debugPrint('VideoPlaybackService: subtitles not shown: $e');
+    }
+  }
+
+  /// [track] as one WebVTT document when it is a finished video's HLS
+  /// rendition ([VideoSubtitles.wholeWebVtt]), so its lines show wherever
+  /// the video plays from; otherwise, or when it can't be read, [track].
+  Future<SubtitleTrack> _wholeIfFinished(SubtitleTrack track) async {
+    if (!track.uri || !track.id.endsWith('.m3u8')) return track;
+    try {
+      final whole = await _readingText((fetch) =>
+          VideoSubtitles.wholeWebVtt(Uri.parse(track.id), fetch));
+      if (whole == null) return track;
+      return SubtitleTrack.data(whole,
+          title: track.title, language: track.language);
+    } catch (e) {
+      debugPrint('VideoPlaybackService: subtitles not read whole: $e');
+      return track;
+    }
+  }
+
+  /// Runs [read] with a fetch of text over HTTP whose connections are kept
+  /// and reused (a subtitle rendition is a hundred small files).
+  static Future<T> _readingText<T>(
+    Future<T> Function(Future<String> Function(Uri) fetch) read,
+  ) async {
+    // Long enough for the process's first TLS handshake, which first loads
+    // the system's certificates.
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      return await read((uri) async {
+        final response = await (await client.getUrl(uri)).close();
+        if (response.statusCode != HttpStatus.ok) {
+          throw HttpException('HTTP ${response.statusCode}', uri: uri);
+        }
+        return response.transform(utf8.decoder).join();
+      });
+    } finally {
+      client.close();
     }
   }
 
@@ -206,7 +253,7 @@ class VideoPlaybackService {
     final saved = VideoSubtitles.savedChoice(_prefs, tracks);
     if (saved == null) return;
     _selectedSubtitle.add(saved);
-    unawaited(_player?.setSubtitleTrack(saved));
+    unawaited(_show(saved));
   }
 
   /// libmpv's pick, when it is one of the listed tracks: a rendition
@@ -225,12 +272,7 @@ class VideoPlaybackService {
     final uri = Uri.tryParse(url);
     if (uri == null || !uri.path.endsWith('.m3u8')) return;
     try {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 5);
-      final request = await client.getUrl(uri);
-      final response = await request.close();
-      final master = await response.transform(utf8.decoder).join();
-      client.close();
+      final master = await _readingText((fetch) => fetch(uri));
       if (_url != url) return;
       _subtitleRenditions = VideoSubtitles.renditions(master, uri);
       if (_subtitleRenditions.isNotEmpty) _publishSubtitles();

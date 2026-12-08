@@ -66,6 +66,46 @@ abstract final class VideoSubtitles {
         _savedKey, isShown(track) && language != null ? language : _off);
   }
 
+  /// A finished (VOD) WebVTT playlist's segments as one WebVTT document,
+  /// each cue once (a cue spanning two segments is in both): libmpv reads
+  /// a subtitle playlist from its start at playback pace, so a video
+  /// resumed at 9 minutes showed no line for 9 minutes. Null for a live
+  /// playlist, which libmpv streams as it goes.
+  static Future<String?> wholeWebVtt(
+    Uri playlist,
+    Future<String> Function(Uri) fetch,
+  ) async {
+    final text = await fetch(playlist);
+    if (!text.contains('#EXT-X-ENDLIST') &&
+        !text.contains('#EXT-X-PLAYLIST-TYPE:VOD')) {
+      return null;
+    }
+    final segments = [
+      for (final line in text.split('\n'))
+        if (line.trim().isNotEmpty && !line.startsWith('#'))
+          playlist.resolve(line.trim()),
+    ];
+    final cues = <String>{};
+    const batch = 8;
+    for (var i = 0; i < segments.length; i += batch) {
+      final texts = await Future.wait(segments.skip(i).take(batch).map(fetch));
+      for (final vtt in texts) {
+        cues.addAll(_cues(vtt));
+      }
+    }
+    return ['WEBVTT', ...cues].join('\n\n');
+  }
+
+  /// A WebVTT segment's cues, without its header and their numbers.
+  static Iterable<String> _cues(String vtt) => vtt
+          .replaceAll('\r', '')
+          .split(RegExp(r'\n\s*\n'))
+          .map((block) => block.trim().split('\n'))
+          .map((lines) {
+        final timing = lines.indexWhere((l) => l.contains('-->'));
+        return timing < 0 ? '' : lines.skip(timing).join('\n');
+      }).where((cue) => cue.isNotEmpty);
+
   /// "en" for "en", "eng" and "en-US".
   static String? baseLanguage(String? tag) {
     if (tag == null || tag.isEmpty) return null;
