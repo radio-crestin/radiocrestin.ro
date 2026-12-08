@@ -742,7 +742,7 @@ final class SongClockTests: XCTestCase {
         StubAPIProtocol.answer(after: 0.3)
         let before = StubAPIProtocol.requestedURLs.count
         let inFlight = Task { await appState.enqueueSync(.appResumed) }
-        let isSyncing = await eventually { appState.isLoading }
+        let isSyncing = await eventually { appState.isSyncing }
         XCTAssertTrue(isSyncing)
 
         await appState.enqueueSync(.stationPlayed)

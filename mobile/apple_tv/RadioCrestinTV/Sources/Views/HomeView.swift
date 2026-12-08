@@ -283,11 +283,15 @@ struct HomeView: View {
         let shelves = appState.homeShelves
         let first = shelves.first { !$0.stations.isEmpty }
         ZStack(alignment: .top) {
-            list(shelves, first: first)
-                .opacity(showsStationPage ? 0 : 1)
-                // Out of the focus's reach under the page; it keeps its
-                // scroll and its cards' focus memory.
-                .disabled(showsStationPage)
+            // Not drawn again under the page (see `UpdatedWhileShown`).
+            UpdatedWhileShown(isShown: !showsStationPage) {
+                list(shelves, first: first)
+            }
+            .equatable()
+            .opacity(showsStationPage ? 0 : 1)
+            // Out of the focus's reach under the page; it keeps its
+            // scroll and its cards' focus memory.
+            .disabled(showsStationPage)
             stationPage(shelves)
                 .opacity(showsStationPage ? 1 : 0)
                 .allowsHitTesting(showsStationPage)
@@ -870,6 +874,27 @@ private struct PlayingStationHero: View {
                 group.addTask { @MainActor in _ = await ArtworkLoader.shared.image(for: urls) }
             }
         }
+    }
+}
+
+/// Content that SwiftUI leaves as it is while it does not show: the list
+/// under the station page. It is drawn again, with what changed meanwhile,
+/// as it shows again.
+///
+/// Every change of the app's state (the station, connecting, playing, a
+/// metadata merge) built all the rows again under the page, about 15 ms a
+/// time and six times per change of station: the frame that showed the
+/// next station waited for it (measured on the tvOS 26.5 simulator, Release
+/// build). The list stays in place, so it keeps its scroll and its cards'
+/// focus memory.
+private struct UpdatedWhileShown<Content: View>: View, Equatable {
+    let isShown: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        !lhs.isShown && !rhs.isShown
     }
 }
 

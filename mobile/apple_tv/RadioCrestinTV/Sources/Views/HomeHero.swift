@@ -42,12 +42,14 @@ struct HomeHero: View {
 
     /// The station's picture, then its lines.
     ///
-    /// The picture is the same view from one station to the next, so
-    /// the new station's fades in over the last one's (`ArtworkImage`).
-    /// It was replaced with the lines at first, one view fading out as
-    /// the other faded in: halfway both were half clear, the tile turned
-    /// grey for a moment, and the placeholder's radio sign showed through
-    /// the logo for as long as the fade.
+    /// The picture is the same view from one station to the next. The new
+    /// station's, in memory when the station is one before or after (see
+    /// `PlayingStationHero.prefetchNeighbours`), replaces the last one's in
+    /// the frame its lines change; one still loading fades in over it
+    /// (`ArtworkImage`). It was replaced with the lines at first, one view
+    /// fading out as the other faded in: halfway both were half clear, the
+    /// tile turned grey for a moment, and the placeholder's radio sign
+    /// showed through the logo for as long as the fade.
     private var details: some View {
         HStack(alignment: .top, spacing: HomeLayout.heroGap) {
             StationArtwork(
@@ -57,7 +59,8 @@ struct HomeHero: View {
                     width: HomeLayout.heroArtworkSide,
                     height: HomeLayout.heroArtworkSide
                 ),
-                requestWidth: HomeLayout.tilePictureWidth
+                requestWidth: HomeLayout.tilePictureWidth,
+                changesAtOnce: true
             )
             .shadow(color: .black.opacity(0.6), radius: 32, x: 0, y: 12)
 

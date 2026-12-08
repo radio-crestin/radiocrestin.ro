@@ -4,10 +4,11 @@ import os
 /// Times how a station starts, from the listener's press to its audio, so
 /// that a slow start can be pinned on the screen or on the stream.
 ///
-/// Each start logs one line once AVPlayer plays it, in milliseconds from
-/// the press (subsystem `ro.radiocrestin.tv`, category `StationStart`):
+/// Each start logs one line once AVPlayer plays it, or once another press
+/// replaced it, in milliseconds from the press (subsystem
+/// `ro.radiocrestin.tv`, category `StationStart`):
 ///
-///     rve-timisoara: handled 2, frame 9, item 11, ready 402, playing 518
+///     rve-timisoara: handled 2, update 4, frame 9, item 11, ready 402, playing 518
 ///
 /// Read it with `log stream --predicate 'category == "StationStart"'`
 /// (`xcrun simctl spawn booted log …` on the simulator). Each start is also
@@ -20,8 +21,11 @@ final class StationStartTimeline {
     enum Milestone: String, CaseIterable {
         /// The press's handler returned.
         case handled
-        /// The frame that shows the press's result was committed: the main
-        /// thread did all the press asked of it before drawing.
+        /// The frame that shows the press's result starts its update: the
+        /// work queued on the main thread meanwhile is done.
+        case update
+        /// That frame was committed: SwiftUI's update and Core Animation's
+        /// commit are done, and it is on its way to the screen.
         case frame
         /// The stream's item went to AVPlayer.
         case item
@@ -72,12 +76,19 @@ final class StationStartTimeline {
     func pressed() {
         guard !isPressInFlight else { return }
         isPressInFlight = true
+        if let unfinished = current, unfinished.station != nil,
+           unfinished.marks[.playing] == nil {
+            finish(unfinished, note: " (replaced before it played)")
+        }
         endInterval()
         let start = Start(id: nextID, pressedAt: Self.now)
         nextID += 1
         current = start
         let signpostID = signposter.makeSignpostID()
         interval = (signpostID, signposter.beginInterval("Station start", id: signpostID))
+        RunLoopFrame.beforeUpdate { [weak self] in
+            self?.reached(.update, start: start.id)
+        }
         RunLoopFrame.afterCommit { [weak self] in
             self?.isPressInFlight = false
             self?.reached(.frame, start: start.id)
@@ -123,14 +134,16 @@ final class StationStartTimeline {
         if milestone == .playing { finish(start) }
     }
 
-    private func finish(_ start: Start) {
+    private func finish(_ start: Start, note: String = "") {
         endInterval()
         let line = Milestone.allCases.compactMap { milestone in
             start.elapsed(to: milestone).map {
                 "\(milestone.rawValue) \(Int(($0 * 1000).rounded()))"
             }
         }.joined(separator: ", ")
-        log.notice("\(start.station ?? "?", privacy: .public): \(line, privacy: .public)")
+        log.notice(
+            "\(start.station ?? "?", privacy: .public): \(line, privacy: .public)\(note, privacy: .public)"
+        )
     }
 
     private func endInterval() {

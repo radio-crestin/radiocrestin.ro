@@ -211,14 +211,25 @@ struct ArtworkImage: View {
     /// How the next picture fades in: the app's content-change fade, or a
     /// slower one for the background pictures.
     var fade: Animation = ArtworkImage.contentFade
+    /// A next picture already in memory replaces the one on screen in the
+    /// frame its `urls` change, with no fade: the home hero, whose lines
+    /// change at once too. Its picture otherwise came a frame or more
+    /// later, the time to ask the loader, and then took the fade's quarter
+    /// of a second.
+    var changesAtOnce = false
 
     /// The pictures on screen, the newest on top: one, or two while the
     /// newest fades in.
     @State private var layers: [UIImage]
 
-    init(urls: [URL], fade: Animation = ArtworkImage.contentFade) {
+    init(
+        urls: [URL],
+        fade: Animation = ArtworkImage.contentFade,
+        changesAtOnce: Bool = false
+    ) {
         self.urls = urls
         self.fade = fade
+        self.changesAtOnce = changesAtOnce
         // Only for a new view: one already on screen keeps its pictures
         // while the next `urls` load.
         _layers = State(
@@ -242,6 +253,16 @@ struct ArtworkImage: View {
             }
             // Decorative: a title next to it names what it shows.
             .accessibilityHidden(true)
+            // Before the frame is drawn: a state change here is part of
+            // the same update.
+            .onChange(of: urls) { _, urls in
+                guard changesAtOnce,
+                      let image = ArtworkLoader.shared.cachedImage(for: urls)
+                else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { layers = [image] }
+            }
             .task(id: urls) {
                 let image = await ArtworkLoader.shared.image(for: urls)
                 guard !Task.isCancelled else { return }
