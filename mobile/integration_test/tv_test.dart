@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:media_kit_video/media_kit_video.dart' show SubtitleView;
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
+import 'package:radio_crestin/services/video_playback_service.dart';
+import 'package:radio_crestin/services/video_subtitles.dart';
 import 'package:radio_crestin/tv/ambient/tv_ambient_settings.dart';
 import 'package:radio_crestin/tv/ambient/tv_resting_screens.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
@@ -439,6 +442,60 @@ void main() {
       await app.pressRemote(LogicalKeyboardKey.arrowDown);
       expect(focusedButton(app), anyOf('Pauză', 'Redă'),
           reason: 'Down from the corner comes back to play');
+    });
+  });
+
+  group('Subtitles', () {
+    /// The subtitle lines drawn over the video.
+    String shownSubtitles(RadioApp app) => [
+          for (final e in find
+              .descendant(
+                  of: find.byType(SubtitleView), matching: find.byType(Text))
+              .evaluate())
+            (e.widget as Text).data ?? '',
+        ].join().trim();
+
+    VideoPlaybackService video(RadioApp app) => app.audio.videoService;
+
+    test(
+        'a video with subtitles has "Subtitrări" after its buttons; a '
+        'language chosen shows its lines over the video, "Dezactivate" '
+        'hides them (needs the internet: Apple\'s bipbop sample)',
+        (app) async {
+      await app.pressCard(Stations.subtitlesVideo);
+      await app.waitFor(() => video(app).subtitleTracks.isNotEmpty,
+          reason: 'the video\'s subtitles to come',
+          timeout: const Duration(seconds: 60));
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Subtitrări',
+          reason: 'the focus to reach "Subtitrări"', presses: 10);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Dezactivate',
+          reason: 'the choice to open on "Dezactivate"');
+      await app.pressRemoteUntil(
+          LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Engleză',
+          reason: 'the languages to offer English', presses: 4);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => VideoSubtitles.isShown(video(app).selectedSubtitle),
+          reason: 'English subtitles to be chosen');
+      await app.waitFor(() => shownSubtitles(app).isNotEmpty,
+          reason: 'their lines to show over the video',
+          timeout: const Duration(seconds: 45));
+
+      // Back on the page (it may have rested into the video), then off.
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowRight,
+          () => focusedButton(app) == 'Subtitrări',
+          reason: 'the focus back on "Subtitrări"', presses: 10);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Dezactivate',
+          reason: 'the choice to open again');
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () =>
+              !VideoSubtitles.isShown(video(app).selectedSubtitle) &&
+              shownSubtitles(app).isEmpty,
+          reason: '"Dezactivate" to hide the subtitles');
     });
   });
 

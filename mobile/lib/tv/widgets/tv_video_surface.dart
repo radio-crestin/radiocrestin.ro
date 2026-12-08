@@ -43,6 +43,7 @@ class TvVideoSurface extends StatelessWidget {
                 controls: NoVideoControls,
                 fit: fit,
                 fill: Colors.black,
+                subtitleViewConfiguration: _subtitles,
               );
             },
           ),
@@ -124,6 +125,20 @@ class TvLivePill extends StatelessWidget {
 /// the playlist moves on even when this card is not on screen. The card only
 /// renders that [countdown]: its bar ends when the playlist actually moves
 /// on, however late the card was opened, and it waits while paused.
+/// The video's subtitles (the user: "the subtitles doesn't work"), read
+/// from across the room: white on a dark band, above the screen's lower
+/// edge. Sizes are of a 1080p picture; media_kit scales them to the screen.
+const _subtitles = SubtitleViewConfiguration(
+  style: TextStyle(
+    height: 1.35,
+    fontSize: 44,
+    color: Colors.white,
+    fontWeight: FontWeight.w600,
+    backgroundColor: Color(0x99000000),
+  ),
+  padding: EdgeInsets.fromLTRB(80, 0, 80, 80),
+);
+
 class TvYoutubeUpNextCard extends StatelessWidget {
   const TvYoutubeUpNextCard({
     super.key,

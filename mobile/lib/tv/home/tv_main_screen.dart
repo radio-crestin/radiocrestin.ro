@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get_it/get_it.dart';
+import 'package:media_kit/media_kit.dart' show SubtitleTrack;
 
 import '../../appAudioHandler.dart';
 import '../../queries/getStations.graphql.dart';
 import '../../services/home_display.dart';
 import '../../services/playlist_controller.dart';
 import '../../services/station_data_service.dart';
+import '../../services/video_subtitles.dart';
 import '../../types/Station.dart';
 import '../../widgets/snapshot_page_transitions.dart';
 import '../ambient/tv_activity.dart';
@@ -217,7 +219,9 @@ class TvMainScreenState extends State<TvMainScreen>
     final shown = _shownControls;
     final onPlaylistParts =
         _playerFocus.scrubber.hasFocus || _playerFocus.playlistLine.hasFocus;
-    if (onPlaylistParts && !_player.isPlaylist) {
+    final lostSubtitles = controls[TvPlayerFocus.subtitles].hasFocus &&
+        !shown.contains(TvPlayerFocus.subtitles);
+    if ((onPlaylistParts && !_player.isPlaylist) || lostSubtitles) {
       controls[TvPlayerFocus.play].requestFocus();
       return;
     }
@@ -732,6 +736,7 @@ class TvMainScreenState extends State<TvMainScreen>
       TvPlayerFocus.next,
       if (canRate) ...[TvPlayerFocus.like, TvPlayerFocus.dislike],
       if (canRate && _player.hasLyrics) TvPlayerFocus.lyrics,
+      if (_player.hasSubtitles) TvPlayerFocus.subtitles,
     ];
   }
 
@@ -816,6 +821,28 @@ class TvMainScreenState extends State<TvMainScreen>
   }
 
   // MARK: - The corner's menus
+
+  /// The video's subtitles: off, or one of its languages, the one shown
+  /// checked (Apple TV's `SubtitlesButton`).
+  void _openSubtitlesMenu() {
+    final video = _audio.videoService;
+    final shown = _player.selectedSubtitle;
+    showTvMenu(context, title: 'Subtitrări', items: [
+      TvMenuItem(
+        label: 'Dezactivate',
+        icon: Icons.closed_caption_off_outlined,
+        isChecked: !VideoSubtitles.isShown(shown),
+        onSelect: () => video.setSubtitles(SubtitleTrack.no()),
+      ),
+      for (final track in _player.subtitleTracks)
+        TvMenuItem(
+          label: VideoSubtitles.name(track),
+          icon: Icons.closed_caption_rounded,
+          isChecked: shown.id == track.id,
+          onSelect: () => video.setSubtitles(track),
+        ),
+    ]);
+  }
 
   /// The sleep timer's button lists its delays, the one set checked.
   void _openSleepMenu() {
@@ -1027,6 +1054,7 @@ class TvMainScreenState extends State<TvMainScreen>
               onArrow: _playerArrow,
               onList: () => showTvPlayerList(context, _player),
               onLyrics: () => showTvLyrics(context, _player),
+              onSubtitles: _openSubtitlesMenu,
               onShare: () {
                 final station = _player.station;
                 if (station != null) showTvShareSheet(context, station);

@@ -23,7 +23,7 @@ enum TvSpot { control, corner, scrubber, playlistLine, back }
 /// The player's focus: its buttons, a playlist item's progress bar over
 /// them, the playlist's line over that, and its corner.
 class TvPlayerFocus {
-  final controls = List.generate(6, (i) => FocusNode(debugLabel: 'control-$i'),
+  final controls = List.generate(7, (i) => FocusNode(debugLabel: 'control-$i'),
       growable: false);
   final corner = List.generate(6, (i) => FocusNode(debugLabel: 'corner-$i'),
       growable: false);
@@ -42,6 +42,7 @@ class TvPlayerFocus {
   static const like = 3;
   static const dislike = 4;
   static const lyrics = 5;
+  static const subtitles = 6;
 
   static const list = 0;
   static const favorite = 1;
@@ -69,6 +70,7 @@ class TvPlayerActions {
     required this.onArrow,
     required this.onList,
     required this.onLyrics,
+    required this.onSubtitles,
     required this.onShare,
     required this.onRestNow,
     required this.onBack,
@@ -80,6 +82,9 @@ class TvPlayerActions {
       onArrow;
   final VoidCallback onList;
   final VoidCallback onLyrics;
+
+  /// The video's subtitles, to choose.
+  final VoidCallback onSubtitles;
   final VoidCallback onShare;
   final VoidCallback onRestNow;
 
@@ -759,6 +764,21 @@ class _Buttons extends StatelessWidget {
               onArrow: from(TvPlayerFocus.lyrics),
               onPressed: actions.onLyrics,
             ),
+          ],
+          // A video with subtitles: their choice, pink while they show.
+          if (model.hasSubtitles) ...[
+            const SizedBox(width: TvLook.playerGroupGap),
+            _Named(TvCircleButton(
+              icon: model.showsSubtitles
+                  ? Icons.closed_caption_rounded
+                  : Icons.closed_caption_off_outlined,
+              label: 'Subtitrări',
+              size: TvLook.pageSmallSide,
+              tint: model.showsSubtitles ? TvColors.primary : null,
+              focusNode: focus.controls[TvPlayerFocus.subtitles],
+              onArrow: from(TvPlayerFocus.subtitles),
+              onPressed: actions.onSubtitles,
+            )),
           ],
         ],
       ),

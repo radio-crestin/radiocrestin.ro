@@ -1,11 +1,16 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:convert';
+import 'dart:io' show HttpClient, Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_airplay/flutter_airplay.dart';
+import 'package:get_it/get_it.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'video_subtitles.dart';
 
 /// Wraps a single media_kit ([Player] + [VideoController]) for the app's
 /// "video mode": TV channels and video playlist items played with perfect
@@ -68,6 +73,13 @@ class VideoPlaybackService {
   /// picker's checkmark.
   final BehaviorSubject<VideoTrack> _selectedVideoTrack =
       BehaviorSubject<VideoTrack>.seeded(const VideoTrack('auto', null, null));
+
+  /// The subtitles the current media carries, reset on every [open], and
+  /// the one shown ([SubtitleTrack.no] for none).
+  final BehaviorSubject<List<SubtitleTrack>> _subtitleTracks =
+      BehaviorSubject<List<SubtitleTrack>>.seeded(const []);
+  final BehaviorSubject<SubtitleTrack> _selectedSubtitle =
+      BehaviorSubject<SubtitleTrack>.seeded(SubtitleTrack.no());
 
   /// The media last opened, to move it to AirPlay and back.
   String? _url;
@@ -139,6 +151,87 @@ class VideoPlaybackService {
   /// The currently selected video track.
   Stream<VideoTrack> get selectedVideoTrackStream => _selectedVideoTrack.stream;
   VideoTrack get selectedVideoTrack => _selectedVideoTrack.value;
+
+  /// The subtitles the current media carries.
+  Stream<List<SubtitleTrack>> get subtitleTracksStream =>
+      _subtitleTracks.stream;
+  List<SubtitleTrack> get subtitleTracks => _subtitleTracks.value;
+
+  /// The subtitles shown ([SubtitleTrack.no] for none).
+  Stream<SubtitleTrack> get selectedSubtitleStream => _selectedSubtitle.stream;
+  SubtitleTrack get selectedSubtitle => _selectedSubtitle.value;
+
+  /// Shows [track] ([SubtitleTrack.no] for none) and keeps the choice for
+  /// the next videos ([VideoSubtitles]).
+  Future<void> setSubtitles(SubtitleTrack track) async {
+    _selectedSubtitle.add(track);
+    await VideoSubtitles.save(_prefs, track);
+    try {
+      await _player?.setSubtitleTrack(track);
+    } catch (e) {
+      debugPrint('VideoPlaybackService: subtitles not shown: $e');
+    }
+  }
+
+  static SharedPreferences? get _prefs =>
+      GetIt.instance.isRegistered<SharedPreferences>()
+          ? GetIt.instance<SharedPreferences>()
+          : null;
+
+  /// A new media's subtitles: the saved choice applies once they come.
+  void _onSubtitleTracks(List<SubtitleTrack> all) {
+    _embeddedSubtitles = VideoSubtitles.choosable(all)
+        // A rendition loaded from its playlist shows up here too.
+        .where((t) => !_subtitleRenditions
+            .any((r) => r.language == t.language || r.title == t.title))
+        .toList();
+    _publishSubtitles();
+  }
+
+  /// The video's own subtitle tracks, and its HLS master's WebVTT ones.
+  List<SubtitleTrack> _embeddedSubtitles = const [];
+  List<SubtitleTrack> _subtitleRenditions = const [];
+
+  void _publishSubtitles() {
+    final tracks = [..._subtitleRenditions, ..._embeddedSubtitles];
+    final isNew = _subtitleTracks.value.isEmpty && tracks.isNotEmpty;
+    _subtitleTracks.add(tracks);
+    if (!isNew) return;
+    final saved = VideoSubtitles.savedChoice(_prefs, tracks);
+    if (saved == null) return;
+    _selectedSubtitle.add(saved);
+    unawaited(_player?.setSubtitleTrack(saved));
+  }
+
+  /// libmpv's pick, when it is one of the listed tracks: a rendition
+  /// loaded from its playlist comes back under a number of its own.
+  void _onSelectedSubtitle(SubtitleTrack track) {
+    if (_selectedSubtitle.value.uri) return;
+    if (track.id == 'no' || _embeddedSubtitles.contains(track)) {
+      _selectedSubtitle.add(track);
+    }
+  }
+
+  /// Reads [url]'s HLS master for its WebVTT renditions: libmpv's HLS
+  /// reader leaves them out. Best-effort; a media playlist has none.
+  Future<void> _loadSubtitleRenditions(String url) async {
+    _subtitleRenditions = const [];
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.path.endsWith('.m3u8')) return;
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 5);
+      final request = await client.getUrl(uri);
+      final response = await request.close();
+      final master = await response.transform(utf8.decoder).join();
+      client.close();
+      if (_url != url) return;
+      _subtitleRenditions = VideoSubtitles.renditions(master, uri);
+      if (_subtitleRenditions.isNotEmpty) _publishSubtitles();
+    } catch (e) {
+      debugPrint('VideoPlaybackService: subtitles not read: $e');
+    }
+  }
 
   /// Selects [track] for output (pass [VideoTrack.auto] for adaptive quality).
   Future<void> setVideoQuality(VideoTrack track) async {
@@ -219,9 +312,14 @@ class VideoPlaybackService {
     }));
     // Available/selected video tracks for the quality picker. HLS variants show
     // up here (each with its own width/height) once libmpv probes the master.
-    _subs.add(player.stream.tracks.listen((t) => _onVideoTracks(t.video)));
-    _subs.add(
-        player.stream.track.listen((t) => _selectedVideoTrack.add(t.video)));
+    _subs.add(player.stream.tracks.listen((t) {
+      _onVideoTracks(t.video);
+      _onSubtitleTracks(t.subtitle);
+    }));
+    _subs.add(player.stream.track.listen((t) {
+      _selectedVideoTrack.add(t.video);
+      _onSelectedSubtitle(t.subtitle);
+    }));
     _watchAirPlay();
 
     return controller;
@@ -291,6 +389,8 @@ class VideoPlaybackService {
     _onAirPlay.add(true);
     _videoTracks.add(const []);
     _selectedVideoTrack.add(VideoTrack.auto());
+    _subtitleTracks.add(const []);
+    _embeddedSubtitles = const [];
     _airPlayQualities = const {};
     // The TV shows the picture: the video-to-audio fallback must not fire.
     _hasFrame.add(true);
@@ -421,6 +521,8 @@ class VideoPlaybackService {
       _completed.add(false);
       _videoTracks.add(const []);
       _selectedVideoTrack.add(VideoTrack.auto());
+      _subtitleTracks.add(const []);
+      _embeddedSubtitles = const [];
       await _player?.stop();
       await _startOnAirPlay(url,
           position: live ? Duration.zero : startPosition ?? Duration.zero,
@@ -451,9 +553,13 @@ class VideoPlaybackService {
     // Reset the quality picker for the new media (tracks arrive after open).
     _videoTracks.add(const []);
     _selectedVideoTrack.add(VideoTrack.auto());
+    _subtitleTracks.add(const []);
+    _embeddedSubtitles = const [];
     // Scope demuxer probing to this open so a live master (many HLS variants)
     // starts fast, without leaving the tighter limits set for a later VOD.
     await _configureProbing(player, live);
+    _selectedSubtitle.add(SubtitleTrack.no());
+    unawaited(_loadSubtitleRenditions(url));
     await player.open(Media(url), play: autoPlay);
     // Re-apply the volume across media changes (libmpv keeps it, but be safe).
     await player.setVolume(_volume * 100.0);
@@ -517,6 +623,8 @@ class VideoPlaybackService {
     await _hasFrame.close();
     await _videoTracks.close();
     await _selectedVideoTrack.close();
+    await _subtitleTracks.close();
+    await _selectedSubtitle.close();
     await _onAirPlay.close();
   }
 }
