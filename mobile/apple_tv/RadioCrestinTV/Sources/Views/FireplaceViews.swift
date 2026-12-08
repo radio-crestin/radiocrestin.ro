@@ -53,7 +53,7 @@ struct BackdropCredit: View {
 
     var body: some View {
         if fireplace.isShowing {
-            if let video = videos.fireplace, let author = video.author, !author.isEmpty {
+            if let video = videos.shown, let author = video.author, !author.isEmpty {
                 Text(["Video: \(author)", video.sourceName].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.white.opacity(0.6))
@@ -68,6 +68,8 @@ struct BackdropCredit: View {
 
 /// The fireplace's button in the top right corner, two states: the fire
 /// lit (a filled pink flame) or out. Shown once Settings' "Șemineu" is on.
+/// While the fire's files download it spins, its name saying how far; a
+/// download that failed says so, and a press tries again.
 struct FireplaceCornerButton<Control: Hashable>: View {
     @ObservedObject var settings: FireplaceSettings
     let isFocusable: Bool
@@ -75,18 +77,23 @@ struct FireplaceCornerButton<Control: Hashable>: View {
     let control: Control
     var onMove: ((MoveCommandDirection) -> Void)? = nil
 
+    @ObservedObject private var videos = Fireplace.shared.videos
+
     var body: some View {
         if settings.isAvailable {
             let isOn = settings.isOn
-            CornerSlot(name: Self.name(isOn: isOn), isFocused: focus.wrappedValue == control) {
+            let files = videos.files
+            let name = Self.name(isOn: isOn, files: files)
+            CornerSlot(name: name, isFocused: focus.wrappedValue == control) {
                 CircleControl(
-                    icon: isOn ? "flame.fill" : "flame",
-                    tint: isOn ? Theme.primary : Theme.textPrimary,
+                    icon: isOn && files != .failed ? "flame.fill" : "flame",
+                    tint: isOn && files == .ready ? Theme.primary : Theme.textPrimary,
                     isSelected: isOn,
-                    label: Self.name(isOn: isOn),
+                    label: name,
                     isFocusable: isFocusable,
                     size: HomeLayout.cornerButtonSide,
-                    action: settings.toggle
+                    isLoading: isOn && files.isDownloading,
+                    action: press
                 )
                 .focused(focus, equals: control)
                 .onMoveCommand { onMove?($0) }
@@ -95,8 +102,36 @@ struct FireplaceCornerButton<Control: Hashable>: View {
         }
     }
 
+    private func press() {
+        if settings.isOn, videos.files == .failed {
+            Fireplace.shared.retryDownload()
+        } else {
+            settings.toggle()
+        }
+    }
+
     /// What it says under it: what burns, or what a press does.
     static func name(isOn: Bool) -> String {
         isOn ? "Șemineu pornit" : "Pornește șemineul"
+    }
+
+    /// The name while lit depends on its files: downloading, failed.
+    static func name(isOn: Bool, files: BackgroundVideoStore.FilesState) -> String {
+        guard isOn else { return name(isOn: false) }
+        switch files {
+        case let .downloading(fraction):
+            return "Se descarcă șemineul · \(Int((fraction * 100).rounded()))%"
+        case .failed:
+            return "Șemineul nu s-a descărcat · Reîncearcă"
+        case .idle, .ready:
+            return name(isOn: true)
+        }
+    }
+}
+
+extension BackgroundVideoStore.FilesState {
+    var isDownloading: Bool {
+        if case .downloading = self { return true }
+        return false
     }
 }

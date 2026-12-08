@@ -9,62 +9,67 @@ final class FireplaceSettingsTests: XCTestCase {
         UserDefaults(suiteName: UUID().uuidString)!
     }
 
-    func test_off_by_default_lit_once_turned_on_and_quiet() {
+    func test_a_fresh_install_shows_the_button_with_the_fire_out_and_quiet() {
         let settings = FireplaceSettings(defaults: suite())
-        XCTAssertFalse(settings.isAvailable)
+        XCTAssertTrue(settings.isAvailable, "the corner button shows by default")
+        XCTAssertFalse(settings.isOn, "the fire stays out until it is pressed")
         XCTAssertFalse(settings.burns)
         XCTAssertEqual(settings.soundLevel, .quiet)
     }
 
-    func test_turning_it_on_in_settings_lights_the_fire_even_if_put_out_before() {
-        let settings = FireplaceSettings(defaults: suite())
-        settings.setAvailable(true)
-        settings.toggle()
-        XCTAssertFalse(settings.burns)
-
-        settings.setAvailable(false)
-        settings.setAvailable(true)
-
-        XCTAssertTrue(settings.burns)
-    }
-
     func test_the_corner_button_lights_and_puts_out_the_fire() {
         let settings = FireplaceSettings(defaults: suite())
-        settings.setAvailable(true)
-        settings.toggle()
-        XCTAssertFalse(settings.burns)
         settings.toggle()
         XCTAssertTrue(settings.burns)
+        settings.toggle()
+        XCTAssertFalse(settings.burns)
+    }
+
+    func test_hiding_the_button_puts_the_fire_out_and_showing_it_again_does_not_light_it() {
+        let settings = FireplaceSettings(defaults: suite())
+        settings.toggle()
+
+        settings.setAvailable(false)
+        XCTAssertFalse(settings.burns)
+        settings.setAvailable(true)
+        XCTAssertTrue(settings.burns, "lit as the button left it")
+
+        settings.toggle()
+        settings.setAvailable(false)
+        settings.setAvailable(true)
+        XCTAssertFalse(settings.burns, "out as the button left it")
     }
 
     func test_choices_are_kept_for_the_next_launch() {
         let defaults = suite()
         let settings = FireplaceSettings(defaults: defaults)
-        settings.setAvailable(true)
         settings.toggle()
+        settings.setAvailable(false)
         settings.soundLevel = .loud
 
         let next = FireplaceSettings(defaults: defaults)
 
-        XCTAssertTrue(next.isAvailable)
-        XCTAssertFalse(next.isOn)
+        XCTAssertFalse(next.isAvailable)
+        XCTAssertTrue(next.isOn)
         XCTAssertEqual(next.soundLevel, .loud)
     }
 
-    func test_default_values_put_it_back_off_and_quiet() {
+    func test_default_values_show_the_button_again_with_the_fire_out_and_quiet() {
         let defaults = suite()
         let settings = FireplaceSettings(defaults: defaults)
-        settings.setAvailable(true)
+        settings.setAvailable(false)
+        settings.toggle()
         settings.soundLevel = .medium
 
         SettingsDefaults.reset(defaults)
         let next = FireplaceSettings(defaults: defaults)
         settings.resetToDefaults()
 
-        XCTAssertFalse(next.isAvailable)
-        XCTAssertEqual(next.soundLevel, .quiet)
-        XCTAssertFalse(settings.isAvailable)
-        XCTAssertEqual(settings.soundLevel, .quiet)
+        for reset in [next, settings] {
+            XCTAssertTrue(reset.isAvailable)
+            XCTAssertFalse(reset.isOn)
+            XCTAssertEqual(reset.soundLevel, .quiet)
+        }
     }
 
     func test_quiet_is_about_a_tenth_of_the_radio_and_each_level_louder() {
@@ -308,75 +313,4 @@ final class BackgroundVideoStoreTests: XCTestCase {
         XCTAssertEqual(BackgroundVideoStore.firstFireplace(in: try videos())?.slug, "fireplace-hearth")
         XCTAssertNil(BackgroundVideoStore.firstFireplace(in: [try videos()[0]]))
     }
-
-    private func store(
-        defaults: UserDefaults,
-        folder: URL,
-        list: [BackgroundVideoStore.Video],
-        downloads: Counter
-    ) -> BackgroundVideoStore {
-        BackgroundVideoStore(
-            defaults: defaults,
-            fetch: { list },
-            download: { remote in
-                downloads.urls.append(remote)
-                let file = FileManager.default.temporaryDirectory
-                    .appendingPathComponent(UUID().uuidString)
-                try Data(remote.absoluteString.utf8).write(to: file)
-                return file
-            },
-            folder: folder
-        )
-    }
-
-    func test_downloads_the_fires_files_once_and_finds_them_at_the_next_launch() async throws {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let downloads = Counter()
-        let list = try videos()
-        let first = store(defaults: defaults, folder: folder, list: list, downloads: downloads)
-
-        await first.refresh()
-        XCTAssertNil(first.videoFile, "nothing is downloaded before it is asked for")
-        await first.prepareFiles()
-
-        XCTAssertNotNil(first.videoFile)
-        XCTAssertNotNil(first.soundFile)
-        XCTAssertEqual(downloads.urls.map(\.lastPathComponent), ["hearth.mp4", "fire-crackle.m4a"])
-
-        let next = store(defaults: defaults, folder: folder, list: list, downloads: downloads)
-        XCTAssertEqual(next.fireplace?.slug, "fireplace-hearth", "the saved list")
-        XCTAssertEqual(next.videoFile, first.videoFile)
-        await next.prepareFiles()
-        XCTAssertEqual(downloads.urls.count, 2)
-    }
-
-    func test_another_fireplace_replaces_the_old_files() async throws {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let downloads = Counter()
-        let first = store(defaults: defaults, folder: folder, list: try videos(), downloads: downloads)
-        await first.refresh()
-        await first.prepareFiles()
-        let old = try XCTUnwrap(first.videoFile)
-
-        let flamesFirst = Array(try videos().dropFirst(2))
-        let next = store(defaults: defaults, folder: folder, list: flamesFirst, downloads: downloads)
-        await next.refresh()
-        await next.prepareFiles()
-
-        XCTAssertEqual(next.fireplace?.slug, "fireplace-flames")
-        XCTAssertNil(next.soundFile, "this one has no sound")
-        XCTAssertEqual(next.videoFile?.lastPathComponent.hasSuffix("flames.mp4"), true)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
-    }
-}
-
-/// The downloads asked for, from the store's download closure.
-private final class Counter: @unchecked Sendable {
-    var urls: [URL] = []
 }

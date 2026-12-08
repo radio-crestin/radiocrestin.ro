@@ -130,6 +130,7 @@ struct RootView: View {
                 ambient: ambient,
                 nightModes: nightModes,
                 fireplace: fireplace.settings,
+                fireplaceFiles: fireplace.videos,
                 playback: playback,
                 onBack: { isSettingsPresented = false }
             )
@@ -461,6 +462,7 @@ private struct SettingsScreen: View {
     let ambient: AmbientSettings
     let nightModes: NightModes
     let fireplace: FireplaceSettings
+    let fireplaceFiles: BackgroundVideoStore
     let playback: PlaybackCoordinator
     let onBack: () -> Void
 
@@ -475,6 +477,7 @@ private struct SettingsScreen: View {
                 ambient: ambient,
                 nightModes: nightModes,
                 fireplace: fireplace,
+                fireplaceFiles: fireplaceFiles,
                 playback: playback,
                 onBack: onBack
             )

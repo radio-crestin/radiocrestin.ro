@@ -40,17 +40,17 @@ enum FireplaceSoundLevel: String, CaseIterable, Identifiable {
 /// The fireplace (a looping video of a fire behind the screens, with its
 /// crackle under the radio), kept across launches.
 ///
-/// Settings' "Șemineu" makes it available: a two-state button then shows
-/// in the top right corner of the list and of the station page, which
-/// lights the fire or puts it out (`isOn`). Turning it on in Settings
-/// lights it at once.
+/// A two-state button in the top right corner of the list and of the
+/// station page lights the fire or puts it out (`isOn`): shown from the
+/// first launch, the fire out until it is pressed. Settings' "Buton
+/// șemineu" hides it, and the fire with it.
 @MainActor
 final class FireplaceSettings: ObservableObject {
-    /// Settings' "Șemineu": the corner button shows. Off by default.
+    /// Settings' "Buton șemineu": the corner button shows. On by default.
     @Published private(set) var isAvailable: Bool {
         didSet { defaults.set(isAvailable, forKey: Keys.isAvailable) }
     }
-    /// The corner button: the fire burns.
+    /// The corner button: the fire burns. Out until it is pressed.
     @Published private(set) var isOn: Bool {
         didSet { defaults.set(isOn, forKey: Keys.isOn) }
     }
@@ -68,16 +68,16 @@ final class FireplaceSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        isAvailable = defaults.object(forKey: Keys.isAvailable) as? Bool ?? false
-        isOn = defaults.object(forKey: Keys.isOn) as? Bool ?? true
+        isAvailable = defaults.object(forKey: Keys.isAvailable) as? Bool ?? true
+        isOn = defaults.object(forKey: Keys.isOn) as? Bool ?? false
         soundLevel = defaults.string(forKey: Keys.soundLevel)
             .flatMap(FireplaceSoundLevel.init(rawValue:)) ?? Self.defaultSoundLevel
     }
 
-    /// Settings' "Șemineu": on, the fire is lit at once.
+    /// Settings' "Buton șemineu": shown or hidden. The fire stays as the
+    /// button left it.
     func setAvailable(_ available: Bool) {
         isAvailable = available
-        if available { isOn = true }
     }
 
     /// The corner button.
@@ -87,8 +87,8 @@ final class FireplaceSettings: ObservableObject {
 
     /// Settings' "Valori implicite".
     func resetToDefaults() {
-        isAvailable = false
-        isOn = true
+        isAvailable = true
+        isOn = false
         soundLevel = Self.defaultSoundLevel
     }
 

@@ -23,6 +23,8 @@ struct SettingsView: View {
     @ObservedObject var nightModes: NightModes
     /// The fireplace: its corner button and its crackle's level.
     @ObservedObject var fireplace: FireplaceSettings
+    /// The fire's files: downloading, here, or failed.
+    @ObservedObject var fireplaceFiles: BackgroundVideoStore
     /// Toggles playback on the Siri Remote's Play/Pause while a sheet is
     /// up: the page's own handler does not reach into a full-screen cover.
     /// The coordinator rather than a closure: the root would hand over a
@@ -301,8 +303,10 @@ struct SettingsView: View {
                 }
             case .fireplace:
                 group("Șemineu", footer: fireplaceFooter) {
-                    valueRow("Șemineu", icon: "flame",
-                             value: fireplace.isAvailable ? "Pornit" : "Oprit") { openChoice = .fireplace }
+                    valueRow("Buton șemineu", icon: "flame",
+                             value: fireplace.isAvailable ? "Afișat" : "Ascuns") {
+                        openChoice = .fireplace
+                    }
                     if fireplace.isAvailable {
                         valueRow("Sunet șemineu", icon: "speaker.wave.1",
                                  value: fireplace.soundLevel.label) { openChoice = .fireplaceSound }
@@ -438,16 +442,42 @@ struct SettingsView: View {
             : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
     }
 
-    /// "Pornit · Încet", "Oprit".
+    /// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
     private var fireplaceLabel: String {
-        guard fireplace.isAvailable else { return "Oprit" }
+        if let state = Self.fireplaceState(isShown: fireplace.isAvailable, isOn: fireplace.isOn,
+                                           files: fireplaceFiles.files) {
+            return state
+        }
         return fireplace.soundLevel == .off ? "Pornit" : "Pornit · \(fireplace.soundLevel.label)"
     }
 
+    /// The fireplace's value when it is not simply burning: its button
+    /// hidden, the fire out, its files on their way, or their download
+    /// failed.
+    static func fireplaceState(
+        isShown: Bool, isOn: Bool, files: BackgroundVideoStore.FilesState
+    ) -> String? {
+        guard isShown else { return "Ascuns" }
+        guard isOn else { return "Oprit" }
+        switch files {
+        case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
+        case .failed: return "Nu s-a descărcat"
+        case .idle, .ready: return nil
+        }
+    }
+
     private var fireplaceFooter: String {
-        fireplace.isAvailable
-            ? "Butonul cu flacără din colțul de sus aprinde și stinge focul. Sunetul focului se aude doar cât cântă radioul."
-            : "Un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio. Pornește-l, apoi aprinde-l sau stinge-l din butonul cu flacără din colțul de sus."
+        guard fireplace.isAvailable else {
+            return "Ascuns, butonul cu flacără nu mai apare în colțul de sus și focul rămâne stins."
+        }
+        switch fireplace.isOn ? fireplaceFiles.files : .idle {
+        case .downloading:
+            return "Focul se descarcă o singură dată pe Apple TV, apoi pornește de aici, fără internet."
+        case .failed:
+            return "Focul nu s-a putut descărca. Încercăm din nou peste câteva minute; butonul cu flacără din colțul de sus încearcă imediat."
+        case .idle, .ready:
+            return "Butonul cu flacără din colțul de sus aprinde și stinge un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio, doar cât cântă radioul."
+        }
     }
 
     static func dimLabel(_ level: Double) -> String {
@@ -551,11 +581,11 @@ struct SettingsView: View {
             )
         case .fireplace:
             ChoiceSheet(
-                title: "Șemineu",
-                explanation: "Un foc de șemineu în spatele listei, al paginii postului și al ecranului de redare, în locul imaginilor de fundal. Când e pornit, în colțul de sus apare un buton care aprinde și stinge focul.",
+                title: "Buton șemineu",
+                explanation: "Butonul cu flacără din colțul de sus al listei și al paginii postului aprinde un foc de șemineu în spatele lor, în locul imaginilor de fundal, și îl stinge.",
                 choices: [
-                    .init(value: true, label: "Pornit"),
-                    .init(value: false, label: "Oprit"),
+                    .init(value: true, label: "Afișat"),
+                    .init(value: false, label: "Ascuns"),
                 ],
                 selection: Binding(get: { fireplace.isAvailable }, set: fireplace.setAvailable),
                 onClose: { openChoice = nil }

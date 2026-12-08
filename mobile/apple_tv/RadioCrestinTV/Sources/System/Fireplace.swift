@@ -31,7 +31,6 @@ final class Fireplace: ObservableObject {
     private var videoFile: URL?
 
     private var burnsInSettings = false
-    private var isAvailable = false
     private var radioIsVideo = false
     private var radioPlays = false
     private var radioAudioMoves = false
@@ -54,10 +53,15 @@ final class Fireplace: ObservableObject {
     }
 
     /// Loads the list of videos, then the fire's files once the listener
-    /// turned the fireplace on: nobody else downloads them.
+    /// lit it: nobody else downloads them.
     func refresh() async {
         await videos.refresh()
-        if settings.isAvailable { await videos.prepareFiles() }
+        if settings.burns { await videos.prepareFiles() }
+    }
+
+    /// A download that failed, tried again at once (the corner button).
+    func retryDownload() {
+        Task { await videos.prepareFiles() }
     }
 
     /// Follows the radio: whether it is heard, its volume, a video.
@@ -100,12 +104,14 @@ final class Fireplace: ObservableObject {
             .combineLatest(settings.$isOn)
             .sink { [weak self] available, isOn in
                 guard let self else { return }
-                let becameAvailable = available && !self.isAvailable
-                self.isAvailable = available
+                let burned = self.burnsInSettings
                 self.burnsInSettings = available && isOn
                 self.update()
-                if becameAvailable {
+                // Lit (or lit at launch): its files, downloaded first.
+                if self.burnsInSettings && !burned {
                     Task { await self.videos.prepareFiles() }
+                } else if !self.burnsInSettings && burned {
+                    self.videos.release()
                 }
             }
             .store(in: &subscriptions)

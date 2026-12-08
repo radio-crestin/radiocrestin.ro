@@ -4,8 +4,11 @@ import Foundation
 /// fireplace, the list's first video of kind "fireplace", with its sound.
 ///
 /// The list is kept for the next launch. The fireplace's video and sound
-/// are downloaded once into the caches folder and played from there: a
-/// loop played from the network fetched its 15 MB again at every turn.
+/// are downloaded first, into the caches folder (`MediaFileCache`), and the
+/// fire shows only once both are there: it is never streamed (a loop
+/// played from the network fetched its 15 MB again at every turn). A
+/// download that fails leaves the fire out, says so (`files`), and is tried
+/// again later.
 @MainActor
 final class BackgroundVideoStore: ObservableObject {
     struct Video: Codable, Equatable {
@@ -33,6 +36,9 @@ final class BackgroundVideoStore: ObservableObject {
         var sound: URL? { Self.url(soundURL) }
         var video: URL? { Self.url(videoURL) }
 
+        /// Its files: the video, then its sound if it has one.
+        var files: [URL] { [video, sound].compactMap { $0 } }
+
         /// Where it was found, for its credit: "Pexels", "Pixabay".
         var sourceName: String? {
             guard let host = Self.url(sourceURL)?.host?.lowercased() else { return nil }
@@ -45,61 +51,103 @@ final class BackgroundVideoStore: ObservableObject {
         }
     }
 
-    /// The fireplace shown, nil until a list with one loads.
-    @Published private(set) var fireplace: Video?
-    /// Its video on this Apple TV, once downloaded.
-    @Published private(set) var videoFile: URL?
-    /// Its sound on this Apple TV, once downloaded; nil for a video
-    /// without one.
-    @Published private(set) var soundFile: URL?
+    /// Where the fire's files are, for the corner button and Settings.
+    enum FilesState: Equatable {
+        /// Not asked for (the fireplace is off in Settings), or no fire.
+        case idle
+        /// On their way, 0…1; the fire shows once they are here.
+        case downloading(Double)
+        /// Here: the fire plays from this Apple TV.
+        case ready
+        /// The last download failed and no copy is here: the fire stays
+        /// out until a later try (`retryDelays`) or a press brings them.
+        case failed
+    }
 
-    typealias Download = (URL) async throws -> URL
+    /// The fireplace the list offers, nil until a list with one loads.
+    @Published private(set) var fireplace: Video?
+    /// The fireplace whose files play now: the one before, while a new one
+    /// the list offers downloads.
+    @Published private(set) var shown: Video?
+    /// The shown fire's video on this Apple TV.
+    @Published private(set) var videoFile: URL?
+    /// The shown fire's sound on this Apple TV; nil for one without.
+    @Published private(set) var soundFile: URL?
+    @Published private(set) var files: FilesState = .idle
 
     private let defaults: UserDefaults
     private let fetch: () async throws -> [Video]
-    private let download: Download
-    private let folder: URL
+    private let cache: MediaFileCache
+    private let retryDelays: [Duration]
+    private var isWanted = false
     private var preparing: Task<Void, Never>?
+    private var retry: Task<Void, Never>?
+    private var failures = 0
 
     init(
         defaults: UserDefaults = .standard,
         fetch: (() async throws -> [Video])? = nil,
-        download: Download? = nil,
-        folder: URL? = nil
+        cache: MediaFileCache? = nil,
+        retryDelays: [Duration] = [.seconds(30), .seconds(120), .seconds(600), .seconds(1800)]
     ) {
         self.defaults = defaults
         self.fetch = fetch ?? Self.fetchFromAPI
-        self.download = download ?? Self.downloadToTemporaryFile
-        self.folder = folder ?? FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("BackgroundVideos", isDirectory: true)
-        if let data = defaults.data(forKey: Self.cacheKey),
+        self.cache = cache ?? MediaFileCache(
+            folder: FileManager.default
+                .urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("BackgroundVideos", isDirectory: true),
+            defaults: defaults,
+            key: Self.filesKey
+        )
+        self.retryDelays = retryDelays
+        if let data = defaults.data(forKey: Self.listKey),
            let saved = try? JSONDecoder().decode([Video].self, from: data) {
             fireplace = Self.firstFireplace(in: saved)
         }
-        adoptFilesOnDisk()
+        showCachedFiles()
     }
 
     /// Loads the list, keeping the saved one when the API does not answer.
+    /// A new fireplace shows at once if its files are here; else, while
+    /// the fireplace is on, the old one plays until `prepareFiles` brings
+    /// the new one's, and while it is off the old files go.
     func refresh() async {
         guard let fresh = try? await fetch() else { return }
         if let data = try? JSONEncoder().encode(fresh) {
-            defaults.set(data, forKey: Self.cacheKey)
+            defaults.set(data, forKey: Self.listKey)
         }
         let first = Self.firstFireplace(in: fresh)
         guard first != fireplace else { return }
         fireplace = first
-        adoptFilesOnDisk()
+        if showCachedFiles() || !isWanted {
+            cache.keepOnly(first?.files ?? [])
+            if !isWanted, shown != first { show(nil) }
+        }
     }
 
-    /// Downloads the fireplace's video and sound unless they are here
-    /// already. One download at a time; a call meanwhile waits for it.
+    /// Brings the fireplace's files: from the cache, or downloaded first.
+    /// One run at a time; a call meanwhile waits for it.
     func prepareFiles() async {
-        if let preparing { return await preparing.value }
-        let task = Task { await downloadMissingFiles() }
+        isWanted = true
+        retry?.cancel()
+        if let running = preparing {
+            await running.value
+            // The run waited for brought what the list offers now.
+            if shown == fireplace, files == .ready { return }
+            if let another = preparing { return await another.value }
+        }
+        let task = Task { await bringFiles() }
         preparing = task
         await task.value
-        preparing = nil
+        if preparing == task { preparing = nil }
+    }
+
+    /// The fireplace was turned off: no more downloads or retries. The
+    /// files stay for the next time it is turned on.
+    func release() {
+        isWanted = false
+        retry?.cancel()
+        if files != .ready { files = .idle }
     }
 
     /// The list's first fireplace: the editor's order.
@@ -109,74 +157,71 @@ final class BackgroundVideoStore: ObservableObject {
 
     // MARK: - Files
 
-    private func downloadMissingFiles() async {
-        guard let fireplace else { return }
-        if videoFile == nil, let remote = fireplace.video {
-            videoFile = await store(remote)
+    private func bringFiles() async {
+        guard let fireplace else {
+            files = .idle
+            return
         }
-        if soundFile == nil, let remote = fireplace.sound {
-            soundFile = await store(remote)
-        }
-        removeOtherFiles()
-    }
-
-    private func store(_ remote: URL) async -> URL? {
-        let target = localFile(for: remote)
+        // The progress shows only while no fire is here to show.
+        let showsProgress = videoFile == nil
+        if showsProgress { files = .downloading(0) }
+        let remotes = fireplace.files
         do {
-            let downloaded = try await download(remote)
-            try FileManager.default.createDirectory(
-                at: folder, withIntermediateDirectories: true
-            )
-            try? FileManager.default.removeItem(at: target)
-            try FileManager.default.moveItem(at: downloaded, to: target)
-            return target
+            var local: [URL] = []
+            for (index, remote) in remotes.enumerated() {
+                local.append(try await cache.file(for: remote) { fraction in
+                    let total = (Double(index) + fraction) / Double(remotes.count)
+                    Task { @MainActor [weak self] in self?.reportProgress(total) }
+                })
+            }
+            guard self.fireplace == fireplace else { return }
+            show(fireplace, files: local)
+            cache.keepOnly(remotes)
+            failures = 0
         } catch {
-            return nil
+            if videoFile == nil { files = .failed }
+            scheduleRetry()
         }
     }
 
-    /// The files of the current fireplace already downloaded.
-    private func adoptFilesOnDisk() {
-        videoFile = fireplace?.video.map(localFile(for:)).flatMap(existing)
-        soundFile = fireplace?.sound.map(localFile(for:)).flatMap(existing)
+    private func reportProgress(_ total: Double) {
+        guard case .downloading = files else { return }
+        files = .downloading(total)
     }
 
-    private func existing(_ file: URL) -> URL? {
-        FileManager.default.fileExists(atPath: file.path) ? file : nil
-    }
-
-    /// Another fireplace's files, or an older copy of this one's.
-    private func removeOtherFiles() {
-        let kept = Set([videoFile, soundFile].compactMap { $0?.lastPathComponent })
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil
-        )) ?? []
-        for file in files where !kept.contains(file.lastPathComponent) {
-            try? FileManager.default.removeItem(at: file)
+    private func scheduleRetry() {
+        guard isWanted, !retryDelays.isEmpty else { return }
+        let delay = retryDelays[min(failures, retryDelays.count - 1)]
+        failures += 1
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, self.isWanted else { return }
+            self.retry = nil
+            await self.prepareFiles()
         }
     }
 
-    /// The file a URL is kept in: named after the URL, so a new file at
-    /// another address is downloaded again.
-    func localFile(for remote: URL) -> URL {
-        let name = "\(Self.fnv1a(remote.absoluteString))-\(remote.lastPathComponent)"
-        return folder.appendingPathComponent(name)
+    /// Shows the fireplace's files kept from before, if both are here.
+    @discardableResult
+    private func showCachedFiles() -> Bool {
+        guard let fireplace else { return false }
+        let local = fireplace.files.compactMap(cache.cachedFile(for:))
+        guard local.count == fireplace.files.count else { return false }
+        show(fireplace, files: local)
+        return true
     }
 
-    /// A hash that stays the same from launch to launch (`hashValue` does
-    /// not).
-    static func fnv1a(_ text: String) -> String {
-        var hash: UInt64 = 0xcbf29ce484222325
-        for byte in text.utf8 {
-            hash ^= UInt64(byte)
-            hash = hash &* 0x100000001b3
-        }
-        return String(hash, radix: 16)
+    private func show(_ video: Video?, files local: [URL] = []) {
+        shown = video
+        videoFile = video == nil ? nil : local.first
+        soundFile = video?.sound == nil ? nil : local.last
+        files = video == nil ? .idle : .ready
     }
 
     // MARK: - Network
 
-    private static let cacheKey = "tv.backgroundVideos"
+    private static let listKey = "tv.backgroundVideos"
+    private static let filesKey = "tv.backgroundVideos.files"
 
     struct Envelope: Decodable {
         let videos: [Video]
@@ -192,14 +237,5 @@ final class BackgroundVideoStore: ObservableObject {
             throw APIError.invalidURL
         }
         return try await RestClient().get(url, as: Envelope.self).videos
-    }
-
-    private static func downloadToTemporaryFile(_ remote: URL) async throws -> URL {
-        let (file, response) = try await URLSession.shared.download(from: remote)
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
-            throw APIError.empty
-        }
-        return file
     }
 }
