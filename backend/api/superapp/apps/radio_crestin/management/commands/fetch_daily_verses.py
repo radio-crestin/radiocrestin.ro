@@ -1,13 +1,11 @@
-"""Fetches versete-biblice.ro's verses of the day now, as the nightly `sync-daily-verses` job does.
+"""Fetches the WhatsApp groups' verse of the day (resursecrestine.ro) now, as the nightly job does.
 
-    python manage.py fetch_daily_verses                            # today (in Romania)
-    python manage.py fetch_daily_verses --date 2026-12-05          # one day
-    python manage.py fetch_daily_verses --date 2026-12-01 --days 31  # a backfill
+    python manage.py fetch_daily_verses
 
-Safe to run again: a day already there is updated and keeps its picture and its Enabled choice.
+The feed holds only the current day's verse (no other day can be fetched, so no backfill); it is stored
+under the day the feed gives it. Safe to run again: the day is updated and keeps its picture and its
+Enabled choice.
 """
-from datetime import date, timedelta
-
 import requests
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
@@ -17,29 +15,18 @@ from superapp.apps.radio_crestin.services.daily_verse import day_in_romania
 
 
 class Command(BaseCommand):
-    help = "Fetch versete-biblice.ro's verse of the day for a date (default: today in Romania), or several days."
-
-    def add_arguments(self, parser):
-        parser.add_argument('--date', type=date.fromisoformat, help="First day, YYYY-MM-DD (default: today).")
-        parser.add_argument('--days', type=int, default=1, help="How many days from --date (default: 1).")
+    help = "Fetch the verse of the day the WhatsApp groups get (resursecrestine.ro), for the day its feed shows."
 
     def handle(self, *args, **options):
-        first_day = options['date'] or day_in_romania(timezone.now())
-        if options['days'] < 1:
-            raise CommandError('--days must be at least 1')
-        last_day = first_day + timedelta(days=options['days'] - 1)
+        today = day_in_romania(timezone.now())
         try:
-            verses = daily_verse_sync.sync(first_day, last_day)
+            verse = daily_verse_sync.sync(today)
         except (requests.RequestException, daily_verse_sync.SiteAnswerError) as error:
-            raise CommandError(f'versete-biblice.ro: {error}') from error
+            raise CommandError(f'resursecrestine.ro: {error}') from error
 
-        for verse in verses:
-            self.stdout.write(f'{verse.date}  {verse.reference} ({verse.translation})  {verse.text}')
-        found = {verse.date for verse in verses}
-        days = (first_day + timedelta(days=n) for n in range(options['days']))
-        missing = [day.isoformat() for day in days if day not in found]
-        if missing:
+        self.stdout.write(f'{verse.date}  {verse.reference} ({verse.translation})  {verse.text}')
+        if verse.date < today:
             self.stdout.write(self.style.WARNING(
-                f"versete-biblice.ro has no verse for {len(missing)} day(s): {', '.join(missing)}"
+                f'The feed still shows the verse of {verse.date}, not of today ({today}): run it again later.'
             ))
-        self.stdout.write(self.style.SUCCESS(f'Daily verses: {len(verses)} stored.'))
+        self.stdout.write(self.style.SUCCESS(f'Verse of the day stored for {verse.date}.'))
