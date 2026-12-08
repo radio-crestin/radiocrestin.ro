@@ -5,7 +5,8 @@ sound, a fire crackling, is a Creative Commons 0 recording from Freesound. Each 
 its license.
 
 Our own copies live in the public bucket, in a folder named by their version (the entry's `folder`): the
-seamless 4K loop as HLS in four qualities, its poster and the crackle loop. With S3 configured (production)
+seamless 4K loop as HLS in four qualities, its poster and the crackle loop (how they are made and uploaded:
+backend/tools/background_videos/README.md). With S3 configured (production)
 the rows point there, and the API hands them out through our CDN; locally, without S3, they point at the
 sources' own files (no HLS, no seamless loop, the whole 6-minute recording). --media-base-url names the
 bucket's public root by hand, e.g.
