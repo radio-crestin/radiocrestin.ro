@@ -99,25 +99,34 @@ void main() {
     }
   });
 
-  test('five quick presses of next play the last station', (app) async {
+  test('five quick presses of next or previous play the last station',
+      (app) async {
     await app.expectPlaying(Stations.alpha,
         since: await app.tapStation(Stations.alpha));
     await app.openFullPlayer();
-    // Two runs of five: a third would reach the TV channels, whose full
-    // player has no next button.
-    for (var round = 0; round < 2; round++) {
+    final stations = app.audio.stationDataService;
+    // From Alpha, five nexts land on a real origin station and five more on
+    // a test one; five previous, twice, come back. A third run of nexts
+    // would reach the TV channels, whose full player has no next button.
+    // For more rounds, run the test again.
+    for (final forward in [true, true, false, false]) {
       final from = DateTime.now();
       var target = app.currentStation;
       late DateTime lastPress;
       for (var press = 0; press < 5; press++) {
-        target = Stations.bySlug(app.audio.stationDataService
-            .getNextStation(target.slug)!
-            .slug);
-        lastPress = await app.tapTooltip('Stația următoare');
+        final step = forward
+            ? stations.getNextStation(target.slug)
+            : stations.getPreviousStation(target.slug);
+        target = Stations.bySlug(step!.slug);
+        lastPress = await app.tapTooltip(
+            forward ? 'Stația următoare' : 'Stația anterioară');
         await app.pumpFor(const Duration(milliseconds: 200));
       }
-      final timing = await app.timeStart('5 quick nexts, from the last',
-          target, since: lastPress);
+      final real = {realOne.slug, realTwo.slug}.contains(target.slug);
+      final origin = real ? 'real' : 'test';
+      final timing = await app.timeStart(
+          '5 quick presses, to $origin HLS, from the last', target,
+          since: lastPress);
       timings.add(timing);
       final loadedStations = {
         for (final r in server.requests)

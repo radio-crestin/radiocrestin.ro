@@ -2814,23 +2814,30 @@ class AppAudioHandler extends BaseAudioHandler {
   /// before the new station shows. A load on the same ExoPlayer first
   /// stops the old source without waiting, so it goes silent at once.
   /// iOS is unchanged: its silence keeper and hold proxy were built
-  /// around the stop. Retries still load on a fresh player.
+  /// around the stop, and a switch there was 70–110 ms slower with the
+  /// player kept (start_time_test.dart on the iPhone simulator, Dec 2026).
+  /// Retries still load on a fresh player.
   @visibleForTesting
   static bool switchKeepsNativePlayer = Platform.isAndroid;
 
-  /// How long a switch that follows another one quickly waits before it
-  /// loads its station, should a press follow again (see [playStation]).
+  /// How long the requests a station switch makes beside its stream wait
+  /// when it follows another switch quickly (see [playStation]).
   ///
   /// Next pressed again and again (in the app, on a remote or a headset)
-  /// comes ~150–250 ms apart, a held remote key every ~50 ms: each press
-  /// then shows its station at once, and only the last one loads, a moment
-  /// after it. A press on its own (none in this window before it) loads at
-  /// once, with no wait. Presses further apart than this load each station,
-  /// as the listener listens to each.
+  /// comes ~150–250 ms apart, a held remote key every ~50 ms. Each press
+  /// loads its stream at once, cancelling the load before it, so the
+  /// station the listener stops on plays as soon as it can. What does not
+  /// make the audio (the live diff of the station list, the car's song
+  /// history) is asked for only for the station still current this long
+  /// after its press.
   static const quickPressSettle = Duration(milliseconds: 300);
 
   /// When the last station switch was asked for (see [quickPressSettle]).
   DateTime? _lastSwitchAt;
+
+  /// The side requests of the last quick switch, waiting for the presses to
+  /// settle (see [quickPressSettle]).
+  Timer? _settledSwitchRequests;
 
   /// Whether this switch comes within [quickPressSettle] of the one before;
   /// and remembers it, for the next one.
@@ -2839,6 +2846,24 @@ class AppAudioHandler extends BaseAudioHandler {
     final last = _lastSwitchAt;
     _lastSwitchAt = now;
     return last != null && now.difference(last) < quickPressSettle;
+  }
+
+  /// Asks for what [station] needs beside its stream: at once after a
+  /// press on its own, after [quickPressSettle] when [quickPress], and then
+  /// only if no other station took its place.
+  void _requestSwitchSideData(Station station, {required bool quickPress}) {
+    void request() {
+      if (currentStation.valueOrNull?.id != station.id) return;
+      // Tell the sync engine the user just picked this station — drives a
+      // live diff so the playing-station UI sees the freshest now-playing
+      // and listener counts before audio starts.
+      unawaited(stationDataService.onStationPlayed());
+      if (quickPress) unawaited(_updateSongHistoryQueue());
+    }
+
+    _settledSwitchRequests?.cancel();
+    if (!quickPress) return request();
+    _settledSwitchRequests = Timer(quickPressSettle, request);
   }
 
   /// Whether the switch to [station] loads its stream right away over the
@@ -2969,9 +2994,7 @@ class AppAudioHandler extends BaseAudioHandler {
 
     // Stop and clean up the previous station before starting the new one.
     if (player.playing || player.processingState != ProcessingState.idle) {
-      // A press right after another stops the station passed over for
-      // good: paused, its load would go on while the presses settle.
-      if (_switchReplacesSource(station) && !quickPress) {
+      if (_switchReplacesSource(station)) {
         // A rebuffer the switch cuts short is logged as the stop's idle
         // logged it.
         _recordBufferingExit(ProcessingState.idle);
@@ -2994,21 +3017,10 @@ class AppAudioHandler extends BaseAudioHandler {
     currentStreamInfo.add(null);
     AnalyticsService.instance.setCurrentStream(url: null, type: null, index: null, total: null);
 
-    // Pressed right after another station: the listener is still going
-    // through the stations. Only the one they stop on loads (its stream and
-    // the car's song history), once the presses settle; each press in
-    // between only shows its station.
-    if (quickPress) {
-      await Future<void>.delayed(quickPressSettle);
-      if (switchId != _stationSwitchId) return;
-      _markStart('presses settled');
-      unawaited(_updateSongHistoryQueue());
-    }
-
-    // Tell the sync engine the user just picked this station — drives a
-    // live diff so the playing-station UI sees the freshest now-playing
-    // and listener counts before audio starts.
-    unawaited(stationDataService.onStationPlayed());
+    // The stream loads at once (below); pressed right after another
+    // station, the listener may still be going through the stations, and
+    // the rest waits for the presses to settle.
+    _requestSwitchSideData(station, quickPress: quickPress);
 
     // When casting, send directly to Chromecast — don't start local audio.
     if (isCasting) {
@@ -6087,6 +6099,7 @@ class AppAudioHandler extends BaseAudioHandler {
     _cancelInFlightPlay();
     _disconnectTimer?.cancel();
     _bufferingStallTimer?.cancel();
+    _settledSwitchRequests?.cancel();
     _stopLiveHlsWatchdog();
     _stopHlsPlaylistRefresh();
     _hlsHttp.close();

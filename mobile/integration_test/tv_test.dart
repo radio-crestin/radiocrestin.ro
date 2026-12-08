@@ -1332,8 +1332,8 @@ void main() {
 
   group('Switching stations', () {
     test(
-        'five quick presses of next show each station at once, and only '
-        'the last one loads and plays', (app) async {
+        'five quick presses of next show each station at once; each one '
+        'cancels the load before it, and the last station plays', (app) async {
       // A mobile network's round trip on the streams.
       server.conditions.set(
         const Link(latency: Duration(milliseconds: 300)),
@@ -1357,28 +1357,15 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
 
-      // The last station plays: past the presses' settle time, its
-      // playlist and a segment or two, each a 300 ms round trip.
+      // The last station plays: its playlist and a segment or two, each a
+      // 300 ms round trip.
       final timing = await app.timeStart('five quick nexts (TV)',
           presses.last,
           since: presses.lastAt, within: const Duration(seconds: 5));
       debugPrint(timing.summary);
       await app.expectAudioAdvances(const Duration(seconds: 3));
-      // The stations passed over quickly loaded nothing (the first press
-      // loads at once, as a press on its own does).
-      final passedOver = presses.passedOver;
-      expect(passedOver, isNotEmpty,
-          reason: 'the presses came ${presses.gaps} apart: this TV is too '
-              'busy to press quickly');
-      for (final station in passedOver) {
-        final requests = server.requests.where((r) =>
-            r.isMedia &&
-            r.station == station.slug &&
-            !r.at.isBefore(presses.times.first));
-        expect(requests, isEmpty,
-            reason: '${station.title} was passed over: nothing loads '
-                '(presses ${presses.gaps} apart)');
-      }
+      // The TV's player page asks for the song history of what it shows.
+      presses.expectPassedOverCancelled(server, songHistory: false);
     });
   });
 
