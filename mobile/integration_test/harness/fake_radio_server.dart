@@ -188,6 +188,7 @@ class FakeRadioServer {
     fireplaceVersion = 1;
     failingMediaPaths.clear();
     catalog.resetPlaylists();
+    catalog.resetSongs();
     for (final stream in _hls.values) {
       stream.unfreeze();
     }

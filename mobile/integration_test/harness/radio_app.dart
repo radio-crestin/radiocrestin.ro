@@ -29,8 +29,10 @@ import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
+import 'package:radio_crestin/widgets/playlist_player_section.dart';
 import 'package:radio_crestin/widgets/video_overlay_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sliding_up_panel2/sliding_up_panel2.dart';
 
 import 'fake_cast_service.dart';
 import 'fake_radio_server.dart';
@@ -440,13 +442,48 @@ class RadioApp {
     await tester.pump();
   }
 
-  /// Opens the full player from the mini player.
+  /// Opens the full player from the mini player, with a tap on the
+  /// station's name (shown twice without a song: its line names it too).
   Future<void> openFullPlayer() async {
-    await tester.tap(find.descendant(
-      of: _miniPlayer,
-      matching: find.text(audio.currentStation.value!.title),
-    ));
+    await tester.tap(find
+        .descendant(
+          of: _miniPlayer,
+          matching: find.text(audio.currentStation.value!.title),
+        )
+        .first);
     await pumpFor(const Duration(seconds: 1));
+  }
+
+  PanelController get _fullPlayerPanel => tester
+      .widget<FullAudioPlayer>(find.byType(FullAudioPlayer))
+      .slidingUpPanelController;
+
+  /// Waits for the full player to be open: a video opens it on its own,
+  /// a radio from the mini player.
+  Future<void> showFullPlayer() async {
+    await pumpFor(const Duration(seconds: 1));
+    if (!_fullPlayerPanel.isPanelOpen) await openFullPlayer();
+    await waitFor(() => _fullPlayerPanel.isPanelOpen,
+        reason: 'the full player to open');
+  }
+
+  /// Closes the full player, back to the station list, as a swipe down
+  /// does.
+  Future<void> closeFullPlayer() async {
+    // Its future ends with the slide, which moves only as frames are
+    // pumped: awaited alone, it never ends.
+    unawaited(_fullPlayerPanel.close());
+    await waitFor(() => _fullPlayerPanel.isPanelClosed,
+        reason: 'the full player to close');
+  }
+
+  /// Opens a playlist's items from "listă" in the full player, where a
+  /// listener picks another one.
+  Future<void> showPlaylistItems() async {
+    await showFullPlayer();
+    await tapText('listă');
+    await waitFor(() => find.byType(PlaylistItemsSheet).evaluate().isNotEmpty,
+        reason: "the playlist's items to open");
   }
 
   /// Taps the button with [tooltip].
@@ -731,15 +768,6 @@ class RadioApp {
   // ── Video ──────────────────────────────────────────────────────────────
 
   VideoPlaybackService get video => audio.videoService;
-
-  /// Collapses the full player to the mini player, as a listener swipes
-  /// it down, uncovering the station list.
-  Future<void> closeFullPlayer() async {
-    final panel = find.byType(FullAudioPlayer).hitTestable();
-    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    await tester.fling(panel.first, Offset(0, height * 0.6), 2000);
-    await pumpFor(const Duration(seconds: 1));
-  }
 
   /// Expects the video whose URL has [urlPart] to start within [within] of
   /// the tap [tap] makes (it answers when): its first frame, then its
