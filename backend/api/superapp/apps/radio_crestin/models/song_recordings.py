@@ -40,6 +40,10 @@ class SongRecording(models.Model):
         help_text=_("The worker transcribes the lyrics from the recording itself, whatever YouTube and LRCLIB have."),
     )
     attempts = models.PositiveSmallIntegerField(_("Attempts"), default=0)
+    refusals = models.PositiveSmallIntegerField(
+        _("YouTube refusals in a row"), default=0,
+        help_text=_("Times YouTube refused the worker for this song since it last finished it."),
+    )
     leased_by = models.CharField(_("Worker"), max_length=64, blank=True, default='')
     leased_until = models.DateTimeField(_("Worker holds it until"), null=True, blank=True)
     processed_at = models.DateTimeField(_("Processed at"), null=True, blank=True)

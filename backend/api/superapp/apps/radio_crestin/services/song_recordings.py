@@ -6,7 +6,8 @@
   goes back to the queue. Several workers can claim at once (SKIP LOCKED).
 - `upsert`: a worker's result for one song: the YouTube match and its channel, the files it stored,
   the recording's fingerprint, and the lyrics from each source; the song then shows the best lyrics.
-  `retry` puts the song back in the queue without using an attempt (YouTube refused the worker).
+  `retry` puts the song back in the queue without using an attempt (YouTube refused the worker),
+  up to MAX_REFUSALS times in a row; then it counts as a failure, so it waits and uses up attempts.
 - `reprocess`: an editor asks the worker to transcribe a song's lyrics itself.
 
 The worker's API (views/lyrics_worker_api.py) and its code (backend/lyrics_worker/) say how they
@@ -30,6 +31,9 @@ from . import on_demand, song_lyrics_versions
 
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
+# YouTube refusals in a row that give the song its attempt back: a refusal the worker misreads
+# (a song's own error) must not keep it in the queue for ever.
+MAX_REFUSALS = 10
 RETRY_FAILED_AFTER = timedelta(hours=6)
 # A song played this recently joins the queue.
 QUEUE_PLAYED_WITHIN = timedelta(days=7)
@@ -97,7 +101,7 @@ def reprocess(songs) -> int:
     for song in songs:
         _, created = SongRecording.objects.get_or_create(song=song, defaults={'reprocess': True, 'priority': 1 << 20})
         if not created:
-            SongRecording.objects.filter(song=song).update(reprocess=True, attempts=0)
+            SongRecording.objects.filter(song=song).update(reprocess=True, attempts=0, refusals=0)
         asked += 1
     return asked
 
@@ -187,13 +191,7 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
         raise ResultRefused(f'song {song_id} is not held by {worker!r}')
     status = result.get('status')
     if status == RETRY:
-        # The worker could not reach the song's sources (YouTube refused it): back to the queue,
-        # with the attempt its claim used given back.
-        SongRecording.objects.filter(pk=recording.pk).update(
-            status=RecordingStatus.PENDING, attempts=Greatest(F('attempts') - 1, 0), leased_by='',
-            leased_until=None, error=str(result.get('error') or '')[:5000], updated_at=timezone.now())
-        recording.refresh_from_db()
-        return recording
+        return _refused(recording, str(result.get('error') or ''))
     if status not in FINISHED:
         raise ResultRefused(f'unknown status {status!r}')
     song = recording.song
@@ -224,6 +222,7 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     _store_lyrics(song, result.get('lyrics'))
 
     recording.status = status
+    recording.refusals = 0
     recording.error = str(result.get('error') or '')[:5000]
     recording.processed_at = timezone.now()
     recording.leased_by, recording.leased_until = '', None
@@ -231,6 +230,22 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
         recording.reprocess = False
     recording.save()
     on_demand.upsert(Songs.objects.filter(pk=song.pk))
+    return recording
+
+
+def _refused(recording: SongRecording, error: str) -> SongRecording:
+    """YouTube refused the worker this song: back to the queue with the attempt its claim used
+    given back, or, after MAX_REFUSALS in a row, a failure."""
+    now = timezone.now()
+    common = {'leased_by': '', 'leased_until': None, 'error': error[:5000], 'updated_at': now}
+    if recording.refusals + 1 < MAX_REFUSALS:
+        SongRecording.objects.filter(pk=recording.pk).update(
+            status=RecordingStatus.PENDING, attempts=Greatest(F('attempts') - 1, 0),
+            refusals=F('refusals') + 1, **common)
+    else:
+        SongRecording.objects.filter(pk=recording.pk).update(
+            status=RecordingStatus.FAILED, refusals=0, processed_at=now, **common)
+    recording.refresh_from_db()
     return recording
 
 

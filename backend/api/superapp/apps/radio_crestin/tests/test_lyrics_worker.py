@@ -280,6 +280,22 @@ class LyricsWorkerApiTests(TestCase):
         self.assertEqual((recording.status, recording.attempts, recording.leased_by), (RecordingStatus.PENDING, 0, ''))
         self.assertEqual(self.claim()[0]['song_id'], self.song.id)
 
+    def test_a_song_refused_too_often_in_a_row_fails_and_uses_its_attempt(self):
+        for _ in range(song_recordings.MAX_REFUSALS):
+            self.claim()
+            self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'retry', 'error': 'not a bot'},
+                      self.song.id)
+        recording = SongRecording.objects.get(song=self.song)
+        self.assertEqual((recording.status, recording.attempts, recording.refusals), (RecordingStatus.FAILED, 1, 0))
+        self.assertEqual(self.claim(), [])
+
+    def test_a_finished_song_forgets_its_refusals(self):
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'retry'}, self.song.id)
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'no_match'}, self.song.id)
+        self.assertEqual(SongRecording.objects.get(song=self.song).refusals, 0)
+
     def test_not_a_song_is_marked_so(self):
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'not_a_song'}, self.song.id)

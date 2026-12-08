@@ -25,8 +25,8 @@ class SongRecordingAdmin(SuperAppModelAdmin):
     list_per_page = 50
     show_full_result_count = False
     fieldsets = (
-        (None, {'fields': ['song_link', 'status', 'error', 'priority', 'reprocess', 'attempts', 'leased_by',
-                           'leased_until', 'processed_at']}),
+        (None, {'fields': ['song_link', 'status', 'error', 'priority', 'reprocess', 'attempts', 'refusals',
+                           'leased_by', 'leased_until', 'processed_at']}),
         (_("YouTube"), {'fields': ['youtube_link', 'youtube_kind', 'youtube_title', 'channel', 'duration_seconds',
                                    'match_confidence', 'match_reason']}),
         (_("Files"), {'fields': ['audio_player', 'cover_preview', 'fingerprint_length', 'lrclib_published_at']}),
@@ -68,7 +68,8 @@ class SongRecordingAdmin(SuperAppModelAdmin):
 
     @admin.action(description=_("Process again (search YouTube anew)"), permissions=['change'])
     def process_again(self, request, queryset):
-        count = queryset.update(status=RecordingStatus.PENDING, attempts=0, leased_by='', leased_until=None)
+        count = queryset.update(status=RecordingStatus.PENDING, attempts=0, refusals=0, leased_by='',
+                                 leased_until=None)
         self.message_user(request, ngettext("%d song sent back to the worker.", "%d songs sent back to the worker.",
                                             count) % count, messages.SUCCESS)
 

@@ -60,6 +60,7 @@ class Migration(migrations.Migration):
                 ('priority', models.IntegerField(default=0, verbose_name='Priority')),
                 ('reprocess', models.BooleanField(default=False, help_text='The worker transcribes the lyrics from the recording itself, whatever YouTube and LRCLIB have.', verbose_name='Transcribe again')),
                 ('attempts', models.PositiveSmallIntegerField(default=0, verbose_name='Attempts')),
+                ('refusals', models.PositiveSmallIntegerField(default=0, help_text='Times YouTube refused the worker for this song since it last finished it.', verbose_name='YouTube refusals in a row')),
                 ('leased_by', models.CharField(blank=True, default='', max_length=64, verbose_name='Worker')),
                 ('leased_until', models.DateTimeField(blank=True, null=True, verbose_name='Worker holds it until')),
                 ('processed_at', models.DateTimeField(blank=True, null=True, verbose_name='Processed at')),
