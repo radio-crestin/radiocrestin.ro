@@ -30,6 +30,7 @@ from .announcement_stat_buckets import AnnouncementStatBucket, StatGranularity
 from .forms import Form, FormKind, FormQuestion, QuestionType
 from .form_submissions import FormSubmission
 from .background_images import BackgroundImage, TimeOfDay
+from .background_videos import BackgroundVideo, BackgroundVideoKind
 from .daily_verses import DailyVerse
 from .contact_messages import CLOSED_STATUSES, ContactImageRole, ContactKind, ContactMessage, ContactMessageImage, ContactStatus
 
@@ -88,6 +89,8 @@ __all__ = [
     'ContactKind',
     'BackgroundImage',
     'TimeOfDay',
+    'BackgroundVideo',
+    'BackgroundVideoKind',
     'DailyVerse',
     'ContactMessage',
     'ContactMessageImage',

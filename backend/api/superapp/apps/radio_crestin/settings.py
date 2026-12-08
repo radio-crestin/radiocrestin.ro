@@ -178,6 +178,12 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_backgroundimage"),
                 },
                 {
+                    "title": lambda request: _("TV Background Videos"),
+                    "icon": "fireplace",
+                    "link": reverse_lazy("admin:radio_crestin_backgroundvideo_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_backgroundvideo"),
+                },
+                {
                     "title": lambda request: _("Forms"),
                     "icon": "ballot",
                     "link": reverse_lazy("admin:radio_crestin_form_changelist"),
