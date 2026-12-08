@@ -24,6 +24,7 @@ import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
 import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
+import 'package:radio_crestin/services/video_subtitles.dart';
 import 'package:radio_crestin/tv/home/tv_main_screen.dart';
 import 'package:radio_crestin/tv/home/tv_station_tile.dart';
 import 'package:radio_crestin/tv/player/tv_player_pane.dart';
@@ -325,6 +326,8 @@ class RadioApp {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(PlaybackPreferences.preferDirectStreamsKey);
     await prefs.remove(_developerModePrefsKey);
+    // No subtitles chosen: the next video shows libmpv's pick.
+    await prefs.remove(VideoSubtitles.savedKey);
     // Off, as a fresh install has it here: on, every relaunch would start
     // a station.
     await prefs.setBool(_autoStartPrefsKey, false);
