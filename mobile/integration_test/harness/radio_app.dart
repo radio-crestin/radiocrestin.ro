@@ -12,6 +12,7 @@ import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
 import 'package:radio_crestin/app_launch_options.dart';
+import 'package:radio_crestin/components/FullAudioPlayer.dart';
 import 'package:radio_crestin/components/MiniAudioPlayer.dart';
 import 'package:radio_crestin/main.dart';
 import 'package:radio_crestin/pages/HomePage.dart';
@@ -28,6 +29,7 @@ import 'package:radio_crestin/tv/player/tv_player_pane.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sliding_up_panel2/sliding_up_panel2.dart';
 
 import 'fake_cast_service.dart';
 import 'fake_radio_server.dart';
@@ -435,13 +437,39 @@ class RadioApp {
     await tester.pump();
   }
 
-  /// Opens the full player from the mini player.
+  /// Opens the full player from the mini player, with a tap on the
+  /// station's name (shown twice without a song: its line names it too).
   Future<void> openFullPlayer() async {
-    await tester.tap(find.descendant(
-      of: _miniPlayer,
-      matching: find.text(audio.currentStation.value!.title),
-    ));
+    await tester.tap(find
+        .descendant(
+          of: _miniPlayer,
+          matching: find.text(audio.currentStation.value!.title),
+        )
+        .first);
     await pumpFor(const Duration(seconds: 1));
+  }
+
+  PanelController get _fullPlayerPanel => tester
+      .widget<FullAudioPlayer>(find.byType(FullAudioPlayer))
+      .slidingUpPanelController;
+
+  /// Waits for the full player to be open: a video opens it on its own,
+  /// a radio from the mini player.
+  Future<void> showFullPlayer() async {
+    await pumpFor(const Duration(seconds: 1));
+    if (!_fullPlayerPanel.isPanelOpen) await openFullPlayer();
+    await waitFor(() => _fullPlayerPanel.isPanelOpen,
+        reason: 'the full player to open');
+  }
+
+  /// Closes the full player, back to the station list, as a swipe down
+  /// does.
+  Future<void> closeFullPlayer() async {
+    // Its future ends with the slide, which moves only as frames are
+    // pumped: awaited alone, it never ends.
+    unawaited(_fullPlayerPanel.close());
+    await waitFor(() => _fullPlayerPanel.isPanelClosed,
+        reason: 'the full player to close');
   }
 
   /// Taps the button with [tooltip].

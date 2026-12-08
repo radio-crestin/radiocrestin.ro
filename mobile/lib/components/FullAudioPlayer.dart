@@ -258,19 +258,9 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   /// the tip never flashes for someone who already dismissed it.
   bool _songSearchTipDue = false;
 
-  /// Shown under the artwork when a radio station has no song metadata:
-  /// the station is on air, only the song title is unknown.
-  static const _noMetadataLabel = "Live";
-
-  /// Primary line under the artwork for radio/TV stations: the song title when
-  /// one is playing, a "Transmisiune live" label for an idle TV channel, or
-  /// [_noMetadataLabel] (so a station never looks blank).
-  String _primaryLine() {
-    final s = currentStation;
-    if (s == null) return _noMetadataLabel;
-    if (s.songTitle.isNotEmpty) return s.songTitle;
-    return s.isTv ? "Transmisiune live" : _noMetadataLabel;
-  }
+  /// The line under the artwork: the song's title, or the station's name
+  /// when it names no song, as everywhere in the app.
+  String _primaryLine() => currentStation?.songTitleOrStationName ?? '';
 
   /// Whether the station named its song, so a YouTube search can find it.
   bool get _hasSong {
@@ -279,7 +269,8 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   }
 
   /// The song search tip shows over the open player, while a song is named
-  /// (a tap on "Live" does nothing) and the artwork, not a video, is above.
+  /// (a tap on the station's name in its place does nothing) and the
+  /// artwork, not a video, is above.
   bool get _showSongSearchTip =>
       _songSearchTipDue && _panelExpanded && _hasSong && !_isVideoMode;
 
@@ -800,8 +791,8 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
 
   /// The song title and artist, with the like / dislike buttons on their
   /// right. A tap on the song searches YouTube for it and a long press
-  /// opens a menu to copy it or search for it; with no song named ("Live")
-  /// the text is not a button.
+  /// opens a menu to copy it or search for it; with no song named (the
+  /// station's name in its place) the text is not a button.
   Widget _buildSongInfo(
     BuildContext context, {
     ({double title, double artist}) textSizes = _portraitSongTextSizes,

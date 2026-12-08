@@ -123,6 +123,7 @@ class FakeRadioServer {
     announcementListDelay = Duration.zero;
     forms.clear();
     catalog.resetPlaylists();
+    catalog.resetSongs();
     for (final stream in _hls.values) {
       stream.unfreeze();
     }

@@ -889,10 +889,10 @@ class _RowMetrics {
 
 /// Second line of a station row. Typed so stations without a now-playing song
 /// never look broken: playlist stations show the current item title when this
-/// is the playing station (else a "Listă de redare" label), TV stations show a
-/// "Transmisiune live" label, and radio shows its song or, without one,
-/// "Live". While searching, the parts of the song that match the search
-/// ([highlight]) show in bold.
+/// is the playing station (else a "Listă de redare" label), and radio and TV
+/// stations show their song or, without one, the station's name again, as
+/// the players do. While searching, the parts of the song that match the
+/// search ([highlight]) show in bold.
 class _StationSubtitle extends StatelessWidget {
   const _StationSubtitle({
     required this.station,
@@ -948,26 +948,15 @@ class _StationSubtitle extends StatelessWidget {
       return _line(context, label);
     }
 
-    // radio / tv
-    final songLine = station.songLine;
-    final subtitle = computeStationSubtitle(
-      type: station.stationType,
-      songLine: songLine,
-      isRomanian: true,
-      tvLiveFallback: true,
+    final line = station.songLineOrStationName;
+    final highlight = this.highlight;
+    // Only a song is searched: the station's name in its place shows in
+    // bold on the line above.
+    if (highlight == null || !station.namesSong) return _line(context, line);
+    return _MatchedText(
+      text: line,
+      matches: songLineMatch(line, highlight),
+      style: _style(context),
     );
-    if (subtitle != null && subtitle.isNotEmpty) {
-      final highlight = this.highlight;
-      // The song, not a TV channel's label without one.
-      if (highlight == null || songLine.isEmpty) {
-        return _line(context, subtitle);
-      }
-      return _MatchedText(
-        text: subtitle,
-        matches: songLineMatch(subtitle, highlight),
-        style: _style(context),
-      );
-    }
-    return _line(context, "Live");
   }
 }

@@ -545,7 +545,8 @@ class CastService {
   /// The LOAD for [station]'s [streamUrl], with the music metadata the
   /// Default Media Receiver draws: the station small on top (`albumName`),
   /// the song large (`title`), its artist, and the song's artwork, else
-  /// the station's (`images[0]`). Without a song, the station is the title.
+  /// the station's (`images[0]`). Without a song, the station's name is
+  /// the title too, as in the app.
   ///
   /// The song is the one the receiver plays: it plays live, and so the
   /// station data has no listening delay while casting. `customData` is
@@ -573,9 +574,9 @@ class CastService {
       contentUrl: Uri.parse(streamUrl),
       contentType: contentType,
       metadata: GoogleCastMusicMediaMetadata(
-        albumName: song.isEmpty ? 'Radio Creștin' : station.title,
-        title: song.isEmpty ? station.title : song,
-        artist: song.isEmpty || artist.isEmpty ? null : artist,
+        albumName: station.title,
+        title: station.songTitleOrStationName,
+        artist: !station.namesSong || artist.isEmpty ? null : artist,
         images: images,
       ),
       customData: {

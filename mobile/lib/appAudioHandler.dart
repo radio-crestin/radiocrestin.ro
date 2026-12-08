@@ -2726,15 +2726,19 @@ class AppAudioHandler extends BaseAudioHandler {
   /// song and its artist get a line each instead of the station name
   /// repeating under the song. Elsewhere `artist` keeps the song and its
   /// artist together, for screens that show a single line under the title.
+  /// Without a song, the song's line is the station's name, as in the app.
   static ({String? artist, String? album}) nowPlayingLines(
     Station station, {
     required bool onCarPlay,
   }) {
     if (!onCarPlay) {
-      return (artist: station.artist, album: station.rawStationData.title);
+      return (
+        artist: station.displaySubtitleOrStationName,
+        album: station.rawStationData.title,
+      );
     }
     return (
-      artist: station.songTitle.isEmpty ? null : station.songTitle,
+      artist: station.songTitleOrStationName,
       album: station.songArtist.isEmpty ? null : station.songArtist,
     );
   }
@@ -2758,7 +2762,7 @@ class AppAudioHandler extends BaseAudioHandler {
       title: station.rawStationData.title,
       album: lines.album,
       displayTitle: station.displayTitle,
-      displaySubtitle: station.displaySubtitle,
+      displaySubtitle: station.displaySubtitleOrStationName,
       artist: lines.artist,
       duration: null,
       artUri: stationArtUri,
@@ -6420,10 +6424,11 @@ class AppAudioHandler extends BaseAudioHandler {
       extras['android.media.extra.SORT_KEY'] = sortKey;
       return item.copyWith(
         artUri: artUri,
-        // The second line of CarPlay's rows: the song, or "Listă de redare"
-        // for a playlist station. `artist` keeps the song for the search.
+        // The second line of the car's rows: the song (the station's name
+        // without one), or "Listă de redare" for a playlist station.
+        // `artist` keeps the song for the search.
         displaySubtitle: CarPlayService.computeStationListSubtitle(
-              displaySubtitle: station.displaySubtitle,
+              displaySubtitle: station.displaySubtitleOrStationName,
               isPlaylist: station.isPlaylist,
               isRomanian: true,
             ) ??
