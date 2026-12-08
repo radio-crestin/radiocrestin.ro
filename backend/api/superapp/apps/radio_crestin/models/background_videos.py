@@ -17,6 +17,9 @@ class BackgroundVideo(models.Model):
     The apps load the enabled ones from /api/v1/background-videos/. A listener who turns on "Șemineu" in the
     TV app's settings sees the first fireplace (by Order) behind the station list, the station page and the
     resting screen, muted, and hears its sound loop softly under the radio, only while the radio plays.
+
+    Newer apps stream the HLS at once and meanwhile download the quality that fits the TV, then loop that
+    file; older ones download `video_url` first. Our bucket's files reach every app through our CDN.
     """
 
     slug = models.SlugField(
@@ -30,7 +33,17 @@ class BackgroundVideo(models.Model):
     )
     video_url = models.URLField(
         _("Video URL"), max_length=500,
-        help_text=_("An MP4 (H.264, 1920×1080, no sound) or HLS playlist whose end runs seamlessly into its start."),
+        help_text=_("An MP4 every app version can download and loop (H.264, 1920×1080, no sound), whose end "
+                    "runs seamlessly into its start."),
+    )
+    hls_url = models.URLField(
+        _("HLS URL"), max_length=500, blank=True, default='',
+        help_text=_("The HLS master playlist of the same loop in several qualities, for the apps that stream it."),
+    )
+    qualities = models.JSONField(
+        _("Qualities"), default=list, blank=True,
+        help_text=_("The HLS qualities, best first, each a file an app can download and loop: "
+                    "[{name, url, width, height, codecs, bitrate, bytes}]."),
     )
     poster_url = models.URLField(
         _("Poster URL"), max_length=500, blank=True, default='',

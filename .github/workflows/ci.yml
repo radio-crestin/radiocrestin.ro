@@ -76,6 +76,12 @@ jobs:
         run: |
           pip install -r requirements.txt
           python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_segment_serving.py
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22   # the image proxy's Dockerfile runs node:22
+      - name: Image proxy tests
+        working-directory: backend/image_proxy
+        run: npm install --no-audit --no-fund && npm test
 
   web:
     needs: changes

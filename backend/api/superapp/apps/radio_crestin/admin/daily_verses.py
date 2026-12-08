@@ -25,10 +25,10 @@ class DailyVerseAdmin(SuperAppModelAdmin):
     list_filter = ['enabled', ('date', admin.EmptyFieldListFilter), 'translation']
     search_fields = ['reference', 'text']
     ordering = [F('date').desc(nulls_last=True), 'id']
-    readonly_fields = ['large_preview', 'created_at', 'updated_at']
+    readonly_fields = ['large_preview', 'image_copy_url', 'created_at', 'updated_at']
     fields = [
         'reference', 'text', 'translation', 'date', 'book', 'chapter', 'verse_start', 'verse_end',
-        'source_url', 'image_url', 'large_preview', 'enabled', 'created_at', 'updated_at',
+        'source_url', 'image_url', 'image_copy_url', 'large_preview', 'enabled', 'created_at', 'updated_at',
     ]
 
     @admin.display(description=_("Text"))

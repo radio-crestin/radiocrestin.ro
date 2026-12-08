@@ -7,6 +7,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from ..models import DailyVerse
+from .picture_copies import shown_url
 
 ROMANIA = ZoneInfo('Europe/Bucharest')
 # The day's own verse comes at 01:00 (`tasks/sync_daily_verses.py`): until then, a stand-in.
@@ -68,7 +69,7 @@ def answer(now: datetime) -> tuple[dict, datetime]:
             'reference': verse.reference,
             'text': verse.text,
             'translation': verse.translation,
-            'image_url': verse.image_url or None,
+            'image_url': shown_url(verse.image_url, verse.image_copy_url) or None,
             'date': day.isoformat(),
         },
         'valid_until': until.isoformat(),

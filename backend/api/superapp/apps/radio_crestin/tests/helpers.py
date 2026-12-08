@@ -5,6 +5,7 @@ from datetime import datetime, timezone as dt_timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.core.files.storage import InMemoryStorage
 from django.utils import timezone
 
 from ..models import Stations
@@ -14,6 +15,33 @@ from ..services.pod_metadata_service import PodMetadataService
 DUMMY_CACHE = {'default': {
     'BACKEND': 'django.core.cache.backends.dummy.DummyCache',
 }}
+
+
+BUCKET_URL = 'https://bucket.test/public/'
+
+
+class OurBucket:
+    """TestCase mixin: our public bucket in memory at BUCKET_URL, for the
+    thumbnail and picture copies (services/thumbnail_copies.py, picture_copies.py)
+    and the CDN's paths."""
+
+    def setUp(self):
+        super().setUp()
+        from ..services.thumbnail_copies import _bucket
+        from ..utils.cdn_proxy import public_bucket_url
+
+        self.bucket = InMemoryStorage(base_url=BUCKET_URL)
+        for target in ('services.thumbnail_copies.get_public_storage', 'services.picture_copies.get_public_storage',
+                       'utils.cdn_proxy.get_public_storage'):
+            patcher = patch(f'superapp.apps.radio_crestin.{target}', return_value=self.bucket)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = patch.object(Stations._meta.get_field('thumbnail'), 'storage', self.bucket)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for cached in (public_bucket_url, _bucket):
+            cached.cache_clear()
+            self.addCleanup(cached.cache_clear)
 
 
 def make_station(slug, **extra):

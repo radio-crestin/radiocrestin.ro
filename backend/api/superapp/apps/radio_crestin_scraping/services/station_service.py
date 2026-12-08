@@ -14,9 +14,8 @@ from superapp.apps.radio_crestin.services.history_timeline import (
     place_report,
 )
 from superapp.apps.radio_crestin.services.song_text import clean_song_text
-from superapp.apps.radio_crestin.services.song_thumbnail import (
-    check_song_thumbnail_later, screen_song_thumbnail_url,
-)
+from superapp.apps.radio_crestin.services.song_thumbnail import screen_song_thumbnail_url
+from superapp.apps.radio_crestin.services.thumbnail_copies import copy_thumbnail_later
 from ..utils.data_types import (
     StationNowPlayingData,
     StationRssFeedData, SongData
@@ -76,7 +75,7 @@ class StationService:
             if current_song and (current_song.name or current_song.artist):
                 song = StationService._upsert_song(current_song, dirty_metadata)
                 if song:
-                    check_song_thumbnail_later(song.thumbnail_url)
+                    copy_thumbnail_later(song.thumbnail_url)
 
             # Capture previous state before update (1 indexed single-row SELECT)
             previous = StationsNowPlaying.objects.filter(

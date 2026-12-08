@@ -9,6 +9,7 @@ from django.conf import settings
 from .scalars import timestamptz, jsonb
 from ..utils.cdn_proxy import proxy_image_url
 from ..services import content_categories
+from ..services.thumbnail_copies import copy_of
 
 class OrderDirection(Enum):
     asc = "asc"
@@ -90,14 +91,12 @@ class StationPlaylistItemType:
     id: int = strawberry_django.field()
     station_id: int = strawberry_django.field()
 
-    # Resolved thumbnail: the uploaded image wins over the manual URL, but the
-    # wire field stays `thumbnail_url` so existing clients keep working.
+    # The uploaded image wins over the manual URL, whose picture is served from
+    # our copy once there is one, through our CDN at its full size. The wire
+    # field stays `thumbnail_url` so existing clients keep working.
     @strawberry.field(name="thumbnail_url")
-    def resolved_thumbnail_url(self) -> Optional[str]:
-        thumbnail = getattr(self, 'thumbnail', None)
-        if thumbnail:
-            return thumbnail.url
-        return getattr(self, 'thumbnail_url', None) or None
+    def served_thumbnail_url(self) -> Optional[str]:
+        return proxy_image_url(copy_of(self.resolved_thumbnail_url))
 
 
 @strawberry_django.type(model=Posts, fields="__all__")
