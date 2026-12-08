@@ -14,6 +14,7 @@ from .reviews import ReviewsAdmin
 from .session_recording import SessionRecordingConfigAdmin, SessionRecordingOverrideAdmin
 from .share_links import ShareLinkAdmin, ShareLinkVisitAdmin
 from .songs import SongsAdmin
+from .song_without_lyrics import SongsWithoutLyricsAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
 from .station_metadata_fetch_categories import StationMetadataFetchCategoriesAdmin
@@ -44,6 +45,7 @@ __all__ = [
     'ShareLinkAdmin',
     'ShareLinkVisitAdmin',
     'SongsAdmin',
+    'SongsWithoutLyricsAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',
     'StationMetadataFetchCategoriesAdmin',

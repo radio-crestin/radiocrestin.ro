@@ -178,7 +178,7 @@ class SongAdminLyricsTests(TestCase):
 
 
 def lrclib_answer(status=200, **record):
-    response = mock.Mock(status_code=status)
+    response = mock.Mock(status_code=status, text='', headers={})
     response.json.return_value = record
     return response
 
@@ -204,6 +204,7 @@ class LrclibFillInTests(TestCase):
         params = get.call_args.kwargs['params']
         self.assertEqual(params, {'track_name': 'Cât de mare ești', 'artist_name': 'Corul Elim'})
         self.assertIn('RadioCrestin', get.call_args.kwargs['headers']['User-Agent'])
+        self.assertNotIn('Lrclib-Api-Key', get.call_args.kwargs['headers'])
         song.refresh_from_db()
         self.assertEqual((song.lyrics, song.synced_lyrics), ('Doamne', '[00:01.00] Doamne'))
         self.assertEqual(song.lyrics_source, LyricsSource.LRCLIB)
@@ -225,12 +226,37 @@ class LrclibFillInTests(TestCase):
         get.assert_not_called()
 
     @mock.patch.object(lrclib.requests, 'get')
-    def test_an_instrumental_record_stores_nothing(self, get):
+    def test_our_registered_application_names_itself(self, get):
+        self.played('Har')
+        get.return_value = lrclib_answer(status=404)
+
+        with mock.patch.dict('os.environ', {'LRCLIB_APP_ID': 'app-1', 'LRCLIB_API_KEY': 'lrclib_sk_x'}):
+            lrclib.fill_in(pause=0)
+
+        headers = get.call_args.kwargs['headers']
+        self.assertEqual((headers['Lrclib-App-Id'], headers['Lrclib-Api-Key']), ('app-1', 'lrclib_sk_x'))
+
+    @mock.patch.object(lrclib.requests, 'get')
+    def test_a_refused_application_or_a_rate_limit_stops_the_run_and_leaves_songs_unchecked(self, get):
+        first = self.played('Unu')
+        self.played('Doi')
+        for status in (401, 429):
+            get.reset_mock()
+            get.return_value = lrclib_answer(status=status)
+
+            self.assertEqual(lrclib.fill_in(pause=0), {'checked': 0, 'found': 0, 'unreachable': True})
+            self.assertEqual(get.call_count, 1)
+            first.refresh_from_db()
+            self.assertIsNone(first.lyrics_checked_at)
+
+    @mock.patch.object(lrclib.requests, 'get')
+    def test_an_instrumental_record_stores_no_lyrics_and_marks_it_not_a_song(self, get):
         song = self.played('Instrumental')
         get.return_value = lrclib_answer(instrumental=True, plainLyrics=None, syncedLyrics=None)
         lrclib.fill_in(pause=0)
         song.refresh_from_db()
         self.assertFalse(song.has_lyrics)
+        self.assertTrue(song.lyrics_not_needed)
 
     @mock.patch.object(lrclib.requests, 'get', side_effect=requests.ConnectionError('egress'))
     def test_out_of_reach_fails_quietly_and_leaves_songs_unchecked(self, get):
@@ -245,10 +271,77 @@ class LrclibFillInTests(TestCase):
         self.assertIsNone(first.lyrics_checked_at)
 
     @mock.patch.object(lrclib.requests, 'get')
-    def test_songs_with_lyrics_or_not_played_lately_are_not_asked_about(self, get):
+    def test_songs_with_lyrics_not_songs_or_not_played_lately_are_not_asked_about(self, get):
         self.played('Cu versuri', lyrics='Har', lyrics_source=LyricsSource.MANUAL)
+        self.played('Promo', lyrics_not_needed=True)
         Songs.objects.create(name='Neascultat', artist=self.artist)
 
         lrclib.fill_in(pause=0)
 
         get.assert_not_called()
+
+
+@override_settings(DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR,
+                   CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
+class SongsWithoutLyricsAdminTests(TestCase):
+    """The admin list where editors type lyrics: most played songs without lyrics first."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
+        self.artist = Artists.objects.create(name='Corul Elim')
+        self.stations = [make_station('elim'), make_station('emanuel')]
+
+    def played(self, name, times, days_ago=0, **fields):
+        song = Songs.objects.create(name=name, artist=self.artist, **fields)
+        for index in range(times):
+            start = timezone.now() - timedelta(days=days_ago, hours=index)
+            StationsNowPlayingHistory.objects.create(
+                station=self.stations[index % 2], timestamp=start, song_started_at=start, song=song)
+        # A listener-count row repeats the start of its song: not another play.
+        StationsNowPlayingHistory.objects.create(
+            station=self.stations[0], timestamp=start + timedelta(minutes=1), song_started_at=start, song=song)
+        return song
+
+    def listed(self, **params):
+        response = self.client.get(reverse('admin:radio_crestin_songwithoutlyrics_changelist'), params)
+        self.assertEqual(response.status_code, 200)
+        return [(song.name, song.plays, song.station_count) for song in response.context['cl'].result_list]
+
+    def test_most_played_first_without_songs_with_lyrics_not_songs_or_not_played_this_week(self):
+        self.played('Rar', 1)
+        self.played('Des', 3)
+        self.played('Cu versuri', 5, lyrics='Har')
+        self.played('Jingle', 5, lyrics_not_needed=True)
+        self.played('Demult', 5, days_ago=8)
+
+        self.assertEqual(self.listed(), [('Des', 3, 2), ('Rar', 1, 1)])
+        self.assertEqual(self.listed(q='rar'), [('Rar', 1, 1)])
+
+    def test_marking_not_a_song_takes_it_off_the_list(self):
+        jingle = self.played('Jingle', 2)
+        self.played('Har', 1)
+
+        response = self.client.post(reverse('admin:radio_crestin_songwithoutlyrics_changelist'), {
+            'action': 'mark_not_a_song', '_selected_action': [jingle.id]})
+
+        self.assertEqual(response.status_code, 302)
+        jingle.refresh_from_db()
+        self.assertTrue(jingle.lyrics_not_needed)
+        self.assertEqual(self.listed(), [('Har', 1, 1)])
+
+    def test_a_row_opens_the_song_form_and_its_lyrics_take_it_off_the_list(self):
+        song = self.played('Har', 1)
+        url = reverse('admin:radio_crestin_songwithoutlyrics_change', args=[song.id])
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+        response = self.client.post(url, {'name': 'Har', 'artist': self.artist.id, 'lyrics': 'Har, har',
+                                          'synced_lyrics': '', '_continue': '1'})
+
+        self.assertEqual(response.status_code, 302, getattr(response, 'context', None)
+                         and response.context.get('errors'))
+        # "Save and continue" reopens the song, which has left the list.
+        self.assertEqual(self.client.get(response.url).status_code, 200)
+        song.refresh_from_db()
+        self.assertEqual(song.lyrics_source, LyricsSource.MANUAL)
+        self.assertEqual(self.listed(), [])
+
