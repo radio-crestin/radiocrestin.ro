@@ -1,17 +1,19 @@
 """The TV apps' background pictures, as /api/v1/background-images/ serves them.
 
-Two forms of the list:
+Every app gets the pictures of a season: its pool, the season's own pictures and the "any season" ones, topped
+up from other seasons when it has too few by day or by night (`season_pool`). Two forms of the list:
 
-- `payload()`: every enabled picture, for the apps already in the stores (they ask without parameters).
-- `batch_payload()`: newer apps ask for the pictures of a season, BATCH_SIZE at a time. A season's pool is its
-  own pictures and the "any season" ones. Its night pictures and its other ones (day or any hour) are shuffled
-  apart, in an order seeded by the hour, and every batch takes the next slice of each: a batch always brings
-  night pictures (the apps pick by whether it is dark outside), consecutive batches never share a picture once
-  the pool has 2 x BATCH_SIZE, and `next_batch` returns to 0 once the batches have walked the whole pool.
+- `payload()`: today's pool whole, for the apps already in the stores (they ask without `season` or `batch`).
+- `batch_payload()`: newer apps ask for a season's pool BATCH_SIZE at a time. Its night pictures and its other
+  ones (day or any hour) are shuffled apart, in an order seeded by the hour, and every batch takes the next
+  slice of each: a batch always brings night pictures (the apps pick by whether it is dark outside),
+  consecutive batches never share a picture once the pool has 2 x BATCH_SIZE, and `next_batch` returns to 0
+  once the batches have walked the whole pool, the borrowed pictures included.
   The apps send the `seed` they got back with the next batches, so a walk that spans hours keeps one order.
 """
 import math
 import random
+import re
 from datetime import datetime
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
@@ -27,9 +29,25 @@ BATCH_SIZE = 50
 # Night pictures in every batch when the pool has that many: the apps show only those after dusk.
 NIGHT_FLOOR = 15
 POOL_CACHE_SECONDS = 3600
-POOL_CACHE_KEY = 'background-images:pool:v1:{season}'
+POOL_CACHE_KEY = 'background-images:pool:v2:{season}'
 ROMANIA = ZoneInfo('Europe/Bucharest')
 SEASONS = (Season.WINTER, Season.SPRING, Season.SUMMER, Season.AUTUMN)
+# Pictures a season's pool has by day, and by night, before others stand in. The apps show only the day ones or
+# only the night ones, a new one every minute by default: 60 of each is an hour without a repeat.
+PICTURES_FLOOR = 60
+# What a description shows that only some seasons have, and those seasons. A picture of another season stands in
+# only for a season all its words allow; one without any of them is season-neutral (a sky, a lake, a mountain).
+SCENE_WORDS = (
+    (re.compile(r'snow|frost|\bic[ey]\b|frozen|winter|christmas'), {'winter'}),
+    (re.compile(r'blossom|bloom|tulip|cherr|orchard|lilac|rapeseed|easter|\bspring\b'), {'spring'}),
+    (re.compile(r'beach|\bsand|sunflower|lavender|summer|firefl|sailboat|turquoise'), {'summer'}),
+    (re.compile(r'autumn|foliage|larch|aspen|maple|orange-leaved'), {'autumn'}),
+    (re.compile(r'green|lush|meadow|flower|popp(?:y|ies)|clover|fireweed|pasture|grass'), {'spring', 'summer'}),
+    (re.compile(r'wheat|\bhay\b|harvest|golden field'), {'summer', 'autumn'}),
+    (re.compile(r'\bbare\b'), {'autumn', 'winter'}),
+)
+# The feasts: a Christmas picture only in winter, an Easter one only in spring.
+CATEGORY_SEASONS = {'craciun': {'winter'}, 'pasti': {'spring'}}
 SEASON_OF_MONTH = {
     12: Season.WINTER, 1: Season.WINTER, 2: Season.WINTER,
     3: Season.SPRING, 4: Season.SPRING, 5: Season.SPRING,
@@ -53,6 +71,17 @@ def season_of(moment: datetime) -> str:
 
 def current_season(now: datetime | None = None) -> str:
     return season_of(now or timezone.now())
+
+
+def seconds_left_in_season(now: datetime | None = None) -> int:
+    """Until midnight in Romania on the first day of the next season (1 March, 1 June, 1 September,
+    1 December): a cache must not keep a season's list past it."""
+    now = now or timezone.now()
+    local = now.astimezone(ROMANIA)
+    next_first_month = local.month // 3 * 3 + 3  # 15 is March of the next year
+    year = local.year + next_first_month // 13
+    starts = datetime(year, (next_first_month - 1) % 12 + 1, 1, tzinfo=ROMANIA)
+    return math.ceil(starts.timestamp() - now.timestamp())
 
 
 def hour_seed(now: datetime | None = None) -> str:
@@ -80,22 +109,85 @@ def _enabled():
 
 
 def payload() -> dict:
-    """Every enabled picture, in admin order; the apps shuffle them and pick day or night themselves.
+    """Today's pool, in admin order; the apps shuffle it and pick day or night themselves.
 
+    The apps already in the stores ask for this list and decode only `images` (id, url, description,
+    photographer, time_of_day): they got every season's pictures until the pool was given to them too.
     `categories` (slugs) came later: the apps show the pictures sharing one with the song heard more often,
     and older apps ignore it. So do they `season`.
     """
-    return {'images': [_picture(image) for image in _enabled()]}
+    return {'images': season_pool(current_season())}
 
 
 def season_pool(season: str) -> list[dict]:
-    """The enabled pictures of `season` and of any season, in admin order; kept an hour in the cache."""
+    """The enabled pictures of `season` and of any season, in admin order, topped up by `filled`; kept an hour
+    in the cache."""
     key = POOL_CACHE_KEY.format(season=season)
     pool = cache.get(key)
     if pool is None:
-        pool = [_picture(image) for image in _enabled().filter(season__in=[season, Season.ANY])]
+        pool = filled([_picture(image) for image in _enabled()], season)
         cache.set(key, pool, POOL_CACHE_SECONDS)
     return pool
+
+
+def filled(pictures: list[dict], season: str) -> list[dict]:
+    """The pictures of `season` and of any season, then, while it has fewer than PICTURES_FLOOR to show by
+    night or by day, the best fitting pictures of other seasons for that time of day.
+
+    The best fitting, from the descriptions and categories (SCENE_WORDS, CATEGORY_SEASONS) and the order of
+    the year: first those whose scene names the season's look too (bare trees in winter, meadows and wheat in
+    summer), then season-neutral scenes (stars, moon, lakes, mountains, fog), from a neighbouring season before
+    the opposite one (their colours still show the season they were taken in), then in admin order (the first,
+    hand-picked pictures before those added with the seasons). Never one whose scene belongs to other seasons only: snow, ice, Christmas
+    out of winter; blossoms, Easter out of spring; beaches, sunflowers, lavender out of summer; autumn leaves
+    out of autumn; green meadows in autumn or winter.
+    """
+    pool = [picture for picture in pictures if picture['season'] in (season, Season.ANY)]
+    taken = {picture['id'] for picture in pool}
+    stand_ins = sorted(
+        (picture for picture in pictures if picture['id'] not in taken and season in scene_seasons(picture)),
+        key=lambda picture: fit_rank(picture, season),
+    )
+    for time_of_day in ('night', 'day'):
+        missing = PICTURES_FLOOR - sum(shows_at(picture, time_of_day) for picture in pool)
+        if missing <= 0:
+            continue
+        extra = [picture for picture in stand_ins
+                 if picture['id'] not in taken and shows_at(picture, time_of_day)][:missing]
+        pool += extra
+        taken.update(picture['id'] for picture in extra)
+    return pool
+
+
+def shows_at(picture: dict, time_of_day: str) -> bool:
+    """Whether the apps show the picture at that time of day: the night ones only at night, the day ones by
+    day, those for any hour at both."""
+    return picture['time_of_day'] in (time_of_day, 'any')
+
+
+def scene_seasons(picture: dict) -> set[str]:
+    """The seasons a picture's scene suits: those all its words and categories allow; when these disagree
+    with each other or with the picture's own season, only its own."""
+    seasons = set(SEASONS)
+    description = picture['description'].lower()
+    for words, allowed in SCENE_WORDS:
+        if words.search(description):
+            seasons &= allowed
+    for slug in picture['categories']:
+        seasons &= CATEGORY_SEASONS.get(slug, seasons)
+    return seasons if picture['season'] in seasons else {picture['season']}
+
+
+def fit_rank(picture: dict, season: str) -> tuple:
+    """How well a picture of another season stands in for `season` (see `filled`): lowest first."""
+    neutral = len(scene_seasons(picture)) == len(SEASONS)
+    return neutral, seasons_apart(picture['season'], season), picture['id']
+
+
+def seasons_apart(first: str, second: str) -> int:
+    """1 for neighbouring seasons, 2 for opposite ones."""
+    steps = abs(SEASONS.index(first) - SEASONS.index(second))
+    return min(steps, len(SEASONS) - steps)
 
 
 def batch_shares(nights: int, others: int) -> tuple[int, int]:

@@ -146,8 +146,8 @@ struct Station: Codable, Identifiable, Hashable {
     }
 
     /// Secondary line shown under the station title on its card. Radio
-    /// stations surface the current song and fall back to an empty string
-    /// when nothing is playing (the card then shows only the title).
+    /// stations surface the current song, and without one their own name
+    /// again, as the player does: every card says the same two things.
     /// Playlist and TV stations never carry a `now_playing` song, so
     /// rather than render an empty line they get a typed descriptor: a
     /// playlist summary (playable-item count, or a plain label when there's
@@ -155,7 +155,7 @@ struct Station: Codable, Identifiable, Hashable {
     var cardSubtitle: String {
         switch kind {
         case .radio:
-            return songTitle
+            return songTitle.isEmpty ? title : songTitle
         case .tv:
             return "Transmisiune live"
         case .playlist:

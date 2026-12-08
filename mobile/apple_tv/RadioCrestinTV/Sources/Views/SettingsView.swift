@@ -21,6 +21,10 @@ struct SettingsView: View {
     @ObservedObject var ambient: AmbientSettings
     /// The night hours: dimmed, night pictures only.
     @ObservedObject var nightModes: NightModes
+    /// The fireplace: its corner button and its crackle's level.
+    @ObservedObject var fireplace: FireplaceSettings
+    /// The fire's files: downloading, here, or failed.
+    @ObservedObject var fireplaceFiles: BackgroundVideoStore
     /// Toggles playback on the Siri Remote's Play/Pause while a sheet is
     /// up: the page's own handler does not reach into a full-screen cover.
     /// The coordinator rather than a closure: the root would hand over a
@@ -68,7 +72,7 @@ struct SettingsView: View {
 
     /// A group of settings in a modal of its own, opened from its row.
     private enum Section: String, Identifiable {
-        case stations, categories, night, screensaver, verse, legal
+        case stations, categories, night, screensaver, verse, fireplace, legal
         var id: String { rawValue }
     }
 
@@ -76,6 +80,7 @@ struct SettingsView: View {
     private enum Setting: String, Identifiable {
         case seekMode, stationFilter, layout, categories, screensaver, pictures, verseDelay, verseBackground
         case nightHours, nightStart, nightEnd, nightDim
+        case fireplace, fireplaceSound
         var id: String { rawValue }
     }
 
@@ -109,6 +114,8 @@ struct SettingsView: View {
                                  value: DelayLabel.text(ambient.screensaverDelay)) { openSection = .screensaver }
                         valueRow("Versetul zilei", icon: "book",
                                  value: DelayLabel.text(ambient.verseDelay)) { openSection = .verse }
+                        valueRow("Șemineu", icon: "flame",
+                                 value: fireplaceLabel) { openSection = .fireplace }
                     }
                     group("Ajutor") {
                         valueRow("Scrie-ne pe WhatsApp", icon: "message.fill",
@@ -142,7 +149,7 @@ struct SettingsView: View {
             Button("Revino", role: .destructive, action: resetToDefaults)
             Button("Anulează", role: .cancel) {}
         } message: {
-            Text("Setările de redare, de repaus, ale versetului și de noapte. Favoritele, posturile afișate, aranjarea și categoriile rămân.")
+            Text("Setările de redare, de repaus, ale versetului, de noapte și șemineul. Favoritele, posturile afișate, aranjarea și categoriile rămân.")
         }
         // The page's own choice (playback); a section's open over it.
         .sheet(item: choice(inSection: false)) { setting in
@@ -294,6 +301,17 @@ struct SettingsView: View {
                     valueRow("Fundal", icon: "photo",
                              value: ambient.verseBackground.label) { openChoice = .verseBackground }
                 }
+            case .fireplace:
+                group("Șemineu", footer: fireplaceFooter) {
+                    valueRow("Buton șemineu", icon: "flame",
+                             value: fireplace.isAvailable ? "Afișat" : "Ascuns") {
+                        openChoice = .fireplace
+                    }
+                    if fireplace.isAvailable {
+                        valueRow("Sunet șemineu", icon: "speaker.wave.1",
+                                 value: fireplace.soundLevel.label) { openChoice = .fireplaceSound }
+                    }
+                }
             case .legal:
                 group("Legal") {
                     valueRow("Termeni și condiții", icon: "doc.text",
@@ -424,6 +442,44 @@ struct SettingsView: View {
             : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
     }
 
+    /// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
+    private var fireplaceLabel: String {
+        if let state = Self.fireplaceState(isShown: fireplace.isAvailable, isOn: fireplace.isOn,
+                                           files: fireplaceFiles.files) {
+            return state
+        }
+        return fireplace.soundLevel == .off ? "Pornit" : "Pornit · \(fireplace.soundLevel.label)"
+    }
+
+    /// The fireplace's value when it is not simply burning: its button
+    /// hidden, the fire out, its files on their way, or their download
+    /// failed.
+    static func fireplaceState(
+        isShown: Bool, isOn: Bool, files: BackgroundVideoStore.FilesState
+    ) -> String? {
+        guard isShown else { return "Ascuns" }
+        guard isOn else { return "Oprit" }
+        switch files {
+        case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
+        case .failed: return "Nu s-a descărcat"
+        case .idle, .ready: return nil
+        }
+    }
+
+    private var fireplaceFooter: String {
+        guard fireplace.isAvailable else {
+            return "Ascuns, butonul cu flacără nu mai apare în colțul de sus și focul rămâne stins."
+        }
+        switch fireplace.isOn ? fireplaceFiles.files : .idle {
+        case .downloading:
+            return "Focul se descarcă o singură dată pe Apple TV, apoi pornește de aici, fără internet."
+        case .failed:
+            return "Focul nu s-a putut descărca. Încercăm din nou peste câteva minute; butonul cu flacără din colțul de sus încearcă imediat."
+        case .idle, .ready:
+            return "Butonul cu flacără din colțul de sus aprinde și stinge un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio, doar cât cântă radioul."
+        }
+    }
+
     static func dimLabel(_ level: Double) -> String {
         switch level {
         case ..<0.3: "Ușoară"
@@ -523,6 +579,27 @@ struct SettingsView: View {
                 selection: $nightModes.nightDim,
                 onClose: { openChoice = nil }
             )
+        case .fireplace:
+            ChoiceSheet(
+                title: "Buton șemineu",
+                explanation: "Butonul cu flacără din colțul de sus al listei și al paginii postului aprinde un foc de șemineu în spatele lor, în locul imaginilor de fundal, și îl stinge.",
+                choices: [
+                    .init(value: true, label: "Afișat"),
+                    .init(value: false, label: "Ascuns"),
+                ],
+                selection: Binding(get: { fireplace.isAvailable }, set: fireplace.setAvailable),
+                onClose: { openChoice = nil }
+            )
+        case .fireplaceSound:
+            ChoiceSheet(
+                title: "Sunet șemineu",
+                explanation: "Cât de tare trosnește focul sub radio. Se aude doar cât cântă radioul.",
+                choices: FireplaceSoundLevel.allCases.map {
+                    .init(value: $0, label: $0.label, detail: $0.explanation)
+                },
+                selection: $fireplace.soundLevel,
+                onClose: { openChoice = nil }
+            )
         case .pictures:
             delaySheet(
                 "Schimbă imaginea de fundal",
@@ -576,6 +653,7 @@ struct SettingsView: View {
         seekMode = .default
         ambient.resetToDefaults()
         nightModes.resetToDefaults()
+        fireplace.resetToDefaults()
     }
 
     private func openContact() {
