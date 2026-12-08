@@ -153,7 +153,7 @@ abstract final class Stations {
 
   /// A radio that names no song, as a station without metadata.
   static const noSong = FakeStation(
-      id: 9018, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
+      id: 9019, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
 
   /// Two TV channels one after the other, after the last filler: the
   /// channel keys go from one video to the next, and back to a radio.
