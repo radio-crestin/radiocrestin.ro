@@ -26,7 +26,7 @@ import difflib
 import logging
 import re
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Optional
 
@@ -38,6 +38,7 @@ from ..models import (
     Artists, RecordingStatus, Reviews, SongLyricsVersion, SongRecording, Songs, SongVariant, SongVariantSource,
     StationsNowPlaying, StationsNowPlayingHistory,
 )
+from ..models.songs import NotASong
 from . import on_demand, song_lyrics_versions, song_names
 
 logger = logging.getLogger(__name__)
@@ -265,16 +266,61 @@ def _restored(title: str, artist_name: Optional[str]) -> tuple[str, Optional[str
     return title, artist_name
 
 
+def named(title: Optional[str], artist: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """The title and artist today's naming rules give what a station sent; no title when it names no song."""
+    tidy_title, tidy_artist = song_names.tidy(title, artist, is_artist=known_artist)
+    if tidy_title and song_names.not_a_song(title, artist, is_artist=known_artist) == song_names.PROGRAMME:
+        # A programme's name is no artist's: it leads the title, without the episode's number or date.
+        tidy_title = song_names.programme_title(f'{tidy_artist} - {tidy_title}' if tidy_artist else tidy_title)
+        tidy_artist = None
+    return tidy_title, tidy_artist
+
+
+def name_again(songs) -> Counter:
+    """Each of `songs` named again by today's rules from what a station first sent for it (its first spelling,
+    cleaned as on arrival by song_text.clean_song_text): renamed, merged with a song already so named, flagged or
+    no longer flagged as not a song, or deleted when it names no song now (a placeholder title: its plays lose
+    it, its reviews keep its name). Run after the rules change: manage.py name_songs_again. Counts what changed."""
+    from .song_text import clean_song_text
+    done = Counter()
+    for song_id in list(songs.values_list('pk', flat=True)):
+        song = Songs.objects.select_related('artist').filter(pk=song_id).first()
+        first = (SongVariant.objects.filter(song_id=song_id, source__in=(SongVariantSource.SCRAPER, SongVariantSource.POD))
+                 .order_by('created_at', 'pk').first())
+        title = clean_song_text(first.raw_name) if first else None
+        if song is None or not title:
+            continue        # merged earlier in this pass, made before variants, or nothing to name it from
+        artist = clean_song_text(first.raw_artist)
+        new_title, new_artist = named(title, artist)
+        if not new_title:
+            _delete(song)
+            done['deleted'] += 1
+            continue
+        reason = song_names.not_a_song(title, first.raw_artist or artist, is_artist=known_artist)
+        if song.not_a_song not in (reason, NotASong.MARKED):
+            Songs.objects.filter(pk=song.pk).update(not_a_song=reason, lyrics_not_needed=bool(reason))
+            done['flagged' if reason else 'a song after all'] += 1
+        new_title, new_artist = _restored(new_title, new_artist)
+        if song.name != new_title or artist_key(_artist_name(song)) != artist_key(new_artist):
+            rename(song, new_title, new_artist, Sent(source=SongVariantSource.EXISTING))
+            done['renamed'] += 1
+    return done
+
+
+def _delete(song: Songs) -> None:
+    """A song that names no song: its reviews keep its name (review_service.rejoin_songs), its plays lose it."""
+    Reviews.objects.filter(song=song).update(song_title=song.name, song_artist=_artist_name(song) or '', song=None)
+    artist = song.artist
+    song.delete()
+    _drop_if_unused(artist)
+
+
 def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sent(),
                    thumbnail_url: Optional[str] = None, dirty_metadata: bool = True) -> Optional[Songs]:
     """The song a station's title and artist name (made when none does), or None when they name none."""
     if song := _variant_song(key_of(title, artist)):
         return _with_thumbnail(song, thumbnail_url)
-    tidy_title, tidy_artist = song_names.tidy(title, artist, is_artist=known_artist)
-    if tidy_title and song_names.not_a_song(title, artist, is_artist=known_artist) == song_names.PROGRAMME:
-        # A programme's name is no artist's: it leads the title, without the episode's number or date.
-        named = f'{tidy_artist} - {tidy_title}' if tidy_artist else tidy_title
-        tidy_title, tidy_artist = song_names.programme_title(named), None
+    tidy_title, tidy_artist = named(title, artist)
     if not tidy_title:
         return None
     tidy_title, tidy_artist = _restored(tidy_title, tidy_artist)
@@ -286,7 +332,8 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
     if song is None:
         defaults = {'dirty_metadata': dirty_metadata, **({'thumbnail_url': thumbnail_url} if thumbnail_url else {})}
         song = _create(tidy_title, tidy_artist, defaults)
-        _flag_not_a_song(song, title, artist)
+        # Flagged by the artist as sent: the station's own name, dropped on arrival, marks its own programmes.
+        _flag_not_a_song(song, title, sent.artist or artist)
     remember(song, tidy_title, tidy_artist, sent)
     remember(song, title, artist, sent)
     return _with_thumbnail(song, thumbnail_url)

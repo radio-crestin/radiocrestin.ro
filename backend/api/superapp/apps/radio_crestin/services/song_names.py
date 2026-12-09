@@ -59,11 +59,14 @@ SPLIT_REST = re.compile(r'(e|i|a|o|ai|am|ar|au|as|aș|ati|ați|ii|mi|ti|ți|l|n[
 # A hashtag sent with a title ("IOSUA | #muzicacrestina").
 HASHTAG = re.compile(r'\s*#[^\W\d_][\w-]*')
 # "(cu Roxana Rus, Emanuel Coman)": who sings with, Romanian for "feat."; "(cu text)", "(cu versuri)".
-WITH_CREDIT = re.compile(r"\s*\(\s*cu\s+([A-ZĂÂÎȘȚ][\w'.-]+\s+[A-ZĂÂÎȘȚ][^)]*|text|versuri)\)\s*$")
+WITH_CREDIT = re.compile(r"\s*\(\s*(cu\s+([A-ZĂÂÎȘȚ][\w'.-]+\s+[A-ZĂÂÎȘȚ][^)]*|text|versuri|intro)|"
+                         r"(feat|ft|featuring)\b\.?[^)]*|(19|20)\d{2})\s*\)\s*$", re.IGNORECASE)
+# YouTube's "Artist - Topic" channels, sent as a title's part.
+TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
 # A title that names no song: a CD's track ("Track 03"), a player's placeholder.
-SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama)([\W\d_]|$)')
-PLACEHOLDER_TITLE = re.compile(r'(track|piesa|melodia|melodie|audio( track)?|titlu|untitled|unknown|necunoscut)'
-                               r'\s*\d*', re.IGNORECASE)
+SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|topic)([\W\d_]|$)')
+PLACEHOLDER_TITLE = re.compile(r'(track|piesa|melodia|melodie|audio( track)?|titlu|untitled( project)?|unknown|'
+                               r'necunoscut|muzica( crestina)?|cantari( crestine)?)(\s*[-–]?\s*\d*)', re.IGNORECASE)
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
 # "Violeta vol.2 - Sunt mantuit": the album, then the song.
 ALBUM_THEN_TITLE = re.compile(r'^.+?\b(vol(ume)?\.?\s*\d+|cd\s*\d+)\b\s*[-–|]\s*(?P<title>.+)$', re.IGNORECASE)
@@ -153,7 +156,7 @@ def _tidy_text(text: Optional[str]) -> str:
     text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', repaired(str(text or '')).strip())
     text = spaced(' '.join(text.replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
-    text = TRACK_NUMBER.sub('', NOISE.sub(' ', HASHTAG.sub(' ', WITH_CREDIT.sub('', text))))
+    text = TRACK_NUMBER.sub('', NOISE.sub(' ', HASHTAG.sub(' ', WITH_CREDIT.sub('', TOPIC.sub('', text)))))
     return ' '.join(text.split()).strip(' -–|')
 
 
@@ -300,7 +303,7 @@ TALK_TITLE = re.compile(
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
-                         r'radio|emisiun\w*|stiri|reclama|jingle|spot)\b')
+                         r'radio|emisiun\w*|stiri|reclama|jingle|spot|promo)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
@@ -414,7 +417,7 @@ NOT_AN_ARTIST_TEXT = re.compile(
     rf'|^({DAYS})\b|^\d{{1,2}}\s*[.-]?\s*({DAYS})\b'                                           # weekday slots
     rf'|^(\d\s*)?({BOOKS})\s*\d+|^(\d\s*)?({BOOKS_NOT_NAMES})$|\bbibli(a|e)\b|\btestament(ul)?\b|\btext biblic\b'
     r'|www\.|https?://|\.(ro|com|org|net)\b'                                                  # web addresses
-    r'|\bradio\b|\bstatie\b|\bjingle\b|\bspot\b|\breclama\b|\bstiri\b'                      # stations, spots
+    r'|\bradio\b|\bstatie\b|\bjingle\b|\bspot\b|\bpromo\b|\breclama\b|\bstiri\b'                      # stations, spots
     r'|^(unknown|various|necunoscut|artist|track|audio track|mp3|untitled|anonim|autor necunoscut|diverse)'
     r'(\s+artists?|\s+\d+)?$'                                                                    # placeholders
     r'|^[^\W\d_]{1,2}$')         # a word's piece ("Mi" of "Mi-e dor"); numbers: NOT_AN_ARTIST, YEAR (a band "1907")

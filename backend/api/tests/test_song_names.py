@@ -236,3 +236,25 @@ def test_a_programmes_title_is_the_same_every_airing():
     assert song_names.programme_title('Cuvantul lui Dumnezeu pentru astazi Ep.343') == \
         'Cuvantul lui Dumnezeu pentru astazi'
     assert song_names.programme_title('La ordinea zilei - 7 August 2026') == 'La ordinea zilei'
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Amazing Grace (feat. Rebecca St James)', 'for KING & COUNTRY', ('Amazing Grace', 'for KING & COUNTRY')),
+    ('Din dragoste(2011)', 'Emanuel Murariu', ('Din dragoste', 'Emanuel Murariu')),
+    ('Gandurile Tale (cu intro)', 'Sunny Tranca', ('Gandurile Tale', 'Sunny Tranca')),
+    ('The First Noel (Instrumental)', 'Josh Wilson', ('The First Noel (Instrumental)', 'Josh Wilson')),
+    ('Topic - Vremuri de incercare', 'Release', ('Vremuri de incercare', 'Release')),
+    ('muzica crestina - 2017', 'ai mila isuse', (None, None)),
+    ('Untitled project', '', (None, None)),
+    ('Track-10', 'MARANATA', (None, None)),
+])
+def test_credits_years_and_placeholders(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Armonii de Weekend vineri 19-20(1)', 'PROMO', 'talk'),
+    ('Mesajul Evangheliei', 'Radio Calea Spre Cer', 'talk'),      # the station's own, by the artist as sent
+])
+def test_promos_and_a_stations_own_are_not_songs(title, artist, expected):
+    assert song_names.not_a_song(title, artist) == expected

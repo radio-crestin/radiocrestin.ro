@@ -2,12 +2,13 @@
 (services/song_names.py, services/song_variants.py), duplicates are merged, and the songs made before are put
 right a batch at a time."""
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from superapp.apps.radio_crestin_scraping.services.station_service import StationService
 from superapp.apps.radio_crestin_scraping.utils.data_types import SongData, StationNowPlayingData
 from ..models import (
     Artists, ContentCategory, RecordingStatus, Reviews, SongLyricsVersion, SongRecording, Songs, SongVariant,
-    StationsNowPlayingHistory,
+    SongVariantSource, StationsNowPlayingHistory,
 )
 from ..services import song_variants
 from .helpers import DUMMY_CACHE, make_station, report
@@ -369,3 +370,47 @@ class ProgrammesTests(TestCase):
     def test_a_placeholder_title_makes_no_song(self):
         scrape(make_station('radio-test'), name='Track 03', artist='The Messengers')
         self.assertEqual((Songs.objects.count(), Artists.objects.count()), (0, 0))
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class NamedAgainTests(TestCase):
+    """Songs named by older rules take today's names from what was first sent (song_variants.name_again)."""
+
+    def setUp(self):
+        self.station = make_station('radio-test')
+
+    def made_by_older_rules(self, name, artist, raw_name, raw_artist):
+        song = Songs.objects.create(name=name, artist=Artists.objects.create(name=artist, dirty_metadata=True) if artist else None)
+        SongVariant.objects.create(key=f'#{song.pk}', song=song, name=name, artist_name=artist or '',
+                                   raw_name=raw_name, raw_artist=raw_artist, station=self.station,
+                                   source=SongVariantSource.POD)
+        return song
+
+    def test_a_programme_takes_its_name_and_is_flagged(self):
+        self.made_by_older_rules('Decembrie 2026', None,
+                                 'Cuvantul lui Dumnezeu pentru astazi Ep.343 - 09 decembrie 2026',
+                                 '3.MIERCURI Cuvantul AZI 09 decembrie')
+        self.assertEqual(song_variants.name_again(Songs.objects.all()), {'flagged': 1, 'renamed': 1})
+        self.assertEqual(list(Songs.objects.values_list('name', 'artist', 'not_a_song')),
+                         [('Cuvantul lui Dumnezeu pentru astazi', None, 'programme')])
+
+    def test_a_placeholder_is_deleted_its_review_keeps_its_name(self):
+        song = self.made_by_older_rules('Track 03', 'The Messengers', 'Track 03', 'The Messengers')
+        Reviews.objects.create(station=self.station, song=song, ip_address='10.0.0.1', stars=5)
+        StationsNowPlayingHistory.objects.create(station=self.station, song=song, timestamp=timezone.now())
+        self.assertEqual(song_variants.name_again(Songs.objects.all()), {'deleted': 1})
+        self.assertEqual((Songs.objects.count(), Artists.objects.count()), (0, 0))
+        self.assertEqual(list(Reviews.objects.values_list('song', 'song_title', 'song_artist')),
+                         [(None, 'Track 03', 'The Messengers')])
+        self.assertIsNone(StationsNowPlayingHistory.objects.get().song)
+
+    def test_two_songs_that_are_one_now_are_merged(self):
+        self.made_by_older_rules('Pentru cine Ai venit? (cu Roxana Rus)', 'Andreea Damian',
+                                 'Pentru cine Ai venit? (cu Roxana Rus)', 'Andreea Damian')
+        scrape(self.station, name='Pentru cine Ai venit?', artist='Andreea Damian')
+        song_variants.name_again(Songs.objects.all())
+        self.assertEqual(songs(), [('Andreea Damian', 'Pentru cine Ai venit?')])
+
+    def test_a_song_named_right_is_left_alone(self):
+        scrape(self.station, name='Har peste har', artist='Elim')
+        self.assertEqual(song_variants.name_again(Songs.objects.all()), {})
