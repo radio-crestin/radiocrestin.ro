@@ -51,10 +51,12 @@ def is_placeholder_song_thumbnail(url: Optional[str]) -> bool:
 
 
 def clean_song_thumbnail_url(url: Optional[str]) -> Optional[str]:
-    """`url` stripped, or None when it is empty or a station logo."""
+    """`url` stripped, or None when it is empty, a station logo, or no web address: Radio Filadelfia's API sends
+    only a file's name ("Passion - You Found Me (Live).jpg"), which shows as a broken picture."""
     if url is None or is_placeholder_song_thumbnail(url):
         return None
-    return url.strip() or None
+    url = url.strip()
+    return url if re.match(r'https?://', url, re.IGNORECASE) else None
 
 
 @functools.cache
