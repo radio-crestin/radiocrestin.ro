@@ -431,13 +431,13 @@ class _Corner extends StatelessWidget {
             ),
             // The playing screen at once (the user: "to the right of
             // settings with a different icon, like an x or hide... make it
-            // intuitive"); it also comes by itself 5 s after a press on the
-            // station's buttons.
+            // intuitive"), drawn as just an x; it also comes by itself 5 s
+            // after a press on the station's buttons.
             if (station != null)
               TvCornerButton(
                 key: const ValueKey('rest-now'),
                 focusNode: focus.restNow,
-                icon: Icons.visibility_off_rounded,
+                icon: Icons.close_rounded,
                 name: 'Ascunde butoanele',
                 onPressed: actions.onRestNow,
                 onArrow: from(TvSpot.restNow),

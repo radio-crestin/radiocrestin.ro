@@ -482,7 +482,7 @@ struct NowPlayingView: View {
             shareButton
                 .onMoveCommand(perform: cornerMoved)
             CircleControl(
-                icon: "sparkles.tv",
+                icon: "xmark",
                 label: "Ascunde butoanele",
                 size: Self.smallSide,
                 onFocusChange: controlFocusChanged

@@ -191,7 +191,8 @@ struct HomeChrome: View {
                 // "the all stations should be moved to the right of
                 // favorite icon"), Settings, and last "Ascunde butoanele"
                 // ("to the right of settings with a different icon, like an
-                // x or hide"): the crossed eye, the system's "hide".
+                // x or hide"), drawn as just an x (the user: "the hide
+                // buttons should be just an x").
                 if let station {
                     let isFavorite = appState.isFavorite(station)
                     cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
@@ -204,7 +205,7 @@ struct HomeChrome: View {
                 allStations(isFocusable: reachable)
                 settings(firstRow: rows.first, isFocusable: reachable)
                 if station != nil {
-                    cornerButton(.rest, "eye.slash", "Ascunde butoanele",
+                    cornerButton(.rest, "xmark", "Ascunde butoanele",
                                  isFocusable: reachable) { onCommand(.restNow) }
                 }
             }
