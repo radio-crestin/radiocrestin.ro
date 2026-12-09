@@ -128,8 +128,8 @@ class StationToStationGroupType:
 @strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices", "hidden_platforms"])
 class StationType:
     id: int = strawberry_django.field()
-    # Where the station shows (Platform keys: web, ios, carplay, android, android_auto, apple_tv,
-    # android_tv, desktop); each app shows it only on its own (services/station_platforms.py).
+    # Where the station shows (Platform keys: web, ios, android, apple_tv, android_tv, desktop;
+    # CarPlay and Android Auto follow ios and android); each app shows it only on its own (services/station_platforms.py).
     platforms: List[str] = strawberry_django.field()
     latest_station_uptime_id: Optional[int] = strawberry_django.field()
     latest_station_now_playing_id: Optional[int] = strawberry_django.field()

@@ -21,12 +21,11 @@ class StationKind(models.TextChoices):
 
 
 class Platform(models.TextChoices):
-    """Where Radio Creștin shows stations. The apps each know their own key."""
+    """Where Radio Creștin shows stations. The apps each know their own key; CarPlay is part of the iPhone
+    app and Android Auto (with car radios and watches) of the Android app, so they show the phone's list."""
     WEB = 'web', _('Website')
-    IOS = 'ios', _('iPhone and iPad')
-    CARPLAY = 'carplay', _('CarPlay')
-    ANDROID = 'android', _('Android')
-    ANDROID_AUTO = 'android_auto', _('Android Auto')
+    IOS = 'ios', _('iPhone, iPad and CarPlay')
+    ANDROID = 'android', _('Android and Android Auto')
     APPLE_TV = 'apple_tv', _('Apple TV')
     ANDROID_TV = 'android_tv', _('Android TV')
     DESKTOP = 'desktop', _('Mac, Windows and Linux')

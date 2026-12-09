@@ -404,9 +404,9 @@ class PlatformTests(AgreementTestCase):
         self.assertEqual(self.shows_on(), list(Platform.values))
 
     def test_the_admin_chooses_the_platforms(self):
-        self.station.hidden_platforms = ['carplay']
+        self.station.hidden_platforms = ['desktop']
         self.station.save()
-        self.assertNotIn('carplay', self.shows_on())
+        self.assertNotIn('desktop', self.shows_on())
         self.assertIn('ios', self.shows_on())
 
     def test_permission_platforms_wait_for_an_accepted_answer(self):
@@ -429,11 +429,11 @@ class PlatformTests(AgreementTestCase):
         self.assertEqual(form_class(instance=self.station).fields['allowed_platforms'].initial, ['web', 'android'])
 
     def test_the_api_sends_platforms_and_leaves_out_a_station_shown_nowhere(self):
-        self.station.hidden_platforms = ['carplay']
+        self.station.hidden_platforms = ['desktop']
         self.station.save()
         query = '{ stations { slug platforms } }'
         stations = self.client.get('/graphql', {'query': query}).json()['data']['stations']
-        expected = [key for key in Platform.values if key != 'carplay']
+        expected = [key for key in Platform.values if key != 'desktop']
         self.assertIn({'slug': 'radio-speranta', 'platforms': expected}, stations)
         self.answer(decline())
         stations = self.client.get('/graphql', {'query': query}).json()['data']['stations']
