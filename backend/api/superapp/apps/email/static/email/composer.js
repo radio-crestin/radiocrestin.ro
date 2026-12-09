@@ -27,6 +27,19 @@
     }
   });
 
+  // A reply starts in the message, above the quote; a new email or a forward starts at "To".
+  const to = form.querySelector('input[name="to"]');
+  if (to && !to.value.trim()) {
+    to.focus();
+  } else {
+    editor.focus();
+    const caret = document.createRange();
+    caret.setStart(editor.firstElementChild || editor, 0);
+    caret.collapse(true);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(caret);
+  }
+
   form.addEventListener('submit', () => {
     input.value = editor.innerHTML;
   });

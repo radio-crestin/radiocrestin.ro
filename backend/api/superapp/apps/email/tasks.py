@@ -49,6 +49,22 @@ def forward_email(self, email_id: str):
 
 
 @shared_task
+def send_email(email_id: str):
+    """Sends one queued email, so the admin's Send doesn't wait for the provider; a failure stays on the email."""
+    from .models import Email, Status
+    from .services import outbox
+    email_obj = Email.objects.select_related('mailbox', 'thread').filter(pk=email_id, status=Status.QUEUED).first()
+    if email_obj is None:
+        return {'sent': False}
+    try:
+        outbox.deliver(email_obj)
+    except Exception as error:
+        logger.warning('Email %s not sent: %s', email_id, error)
+        return {'sent': False}
+    return {'sent': True}
+
+
+@shared_task
 def deliver_queued():
     """Sends emails still queued a while after they were created (a worker stopped mid-send)."""
     from .models import Email, Status

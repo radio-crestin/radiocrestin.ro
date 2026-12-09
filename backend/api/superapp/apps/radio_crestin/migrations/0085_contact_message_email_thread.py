@@ -8,7 +8,7 @@ def create_mailbox(apps, schema_editor):
     """The mailbox the platform sends from and receives at, through Telnyx; once, if none exists."""
     Mailbox = apps.get_model('email', 'Mailbox')
     if not Mailbox.objects.exists():
-        Mailbox.objects.create(email=MAILBOX, name='Radio Creștin', sending='telnyx', receiving='telnyx', is_default=True)
+        Mailbox.objects.create(email=MAILBOX, name='Echipa Radio Creștin', sending='telnyx', receiving='telnyx', is_default=True)
 
 
 class Migration(migrations.Migration):

@@ -20,6 +20,38 @@
     refresh();
   });
 
+  // A conversation with an email on its way: "Sending…", then "Sent", then "Delivered", without reloading.
+  // A failed or bounced one reloads the page, which shows why and offers "Send again".
+  const conversation = document.querySelector('[data-mail-status-url]');
+  if (conversation) {
+    const started = Date.now();
+    const update = (item) => {
+      const chip = conversation.querySelector(`[data-mail-status="${item.id}"]`);
+      if (!chip || !chip.hasAttribute('data-mail-waiting')) return false;
+      if (item.status === 'failed' || item.status === 'bounced') return true;
+      chip.className = `mail-status is-${item.status}`;
+      chip.querySelector('[data-mail-status-label]').textContent = item.label;
+      chip.toggleAttribute('data-mail-waiting', item.waiting);
+      return false;
+    };
+    const poll = async () => {
+      if (!conversation.querySelector('[data-mail-waiting]')) return;
+      try {
+        const response = await fetch(conversation.dataset.mailStatusUrl, { headers: { Accept: 'application/json' } });
+        const { emails } = await response.json();
+        if (emails.map(update).some(Boolean)) {
+          window.location.reload();
+          return;
+        }
+      } catch (error) {
+        // Offline for a moment: try again on the next tick.
+      }
+      const elapsed = Date.now() - started;
+      if (elapsed < 180000) window.setTimeout(poll, elapsed < 20000 ? 1000 : 4000);
+    };
+    window.setTimeout(poll, 700);
+  }
+
   document.querySelectorAll('[data-mail-reveal]').forEach((button) => {
     button.addEventListener('click', () => {
       const row = document.querySelector(`[data-mail-row="${button.dataset.mailReveal}"]`);

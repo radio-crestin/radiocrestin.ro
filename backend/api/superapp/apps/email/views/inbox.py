@@ -9,7 +9,7 @@ from collections import defaultdict
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.defaultfilters import linebreaksbr, urlize
 from django.template.response import TemplateResponse
@@ -153,14 +153,31 @@ def _email_action(request, thread: Thread, action: str):
     email_obj = get_object_or_404(Email, pk=_uuid(request.POST.get('email')), thread=thread)
     if action == 'retry' and email_obj.status == Status.FAILED:
         try:
-            outbox.deliver(email_obj)
-            messages.success(request, _('Sent.'))
-        except Exception as error:
+            outbox.send_later(email_obj)
+        except ValueError as error:
             messages.error(request, _('Not sent: %(error)s') % {'error': error})
-    elif action == 'discard' and email_obj.status == Status.DRAFT:
+        return redirect(_at_email(email_obj))
+    if action == 'discard' and email_obj.status == Status.DRAFT:
         email_obj.delete()
         messages.success(request, _('Draft discarded.'))
     return redirect(reverse('admin:email_thread_change', args=(thread.pk,)))
+
+
+def _at_email(email_obj) -> str:
+    return f"{reverse('admin:email_thread_change', args=(email_obj.thread_id,))}#m-{email_obj.pk}"
+
+
+def thread_status(request, model_admin, pk):
+    """Where the conversation's sent emails are, for the page's "Sending…" indicator."""
+    _require(request, 'view_thread')
+    emails = (Email.objects.filter(thread_id=pk, direction=Direction.OUTGOING).exclude(status=Status.DRAFT)
+              .select_related('mailbox'))
+    response = JsonResponse({'emails': [
+        {'id': str(item.pk), 'status': item.status, 'label': outbox.status_label(item), 'waiting': outbox.on_its_way(item)}
+        for item in emails
+    ]})
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 def thread_detail(request, model_admin, object_id):
@@ -174,7 +191,7 @@ def thread_detail(request, model_admin, object_id):
     unread = set(thread.emails.filter(direction=Direction.INCOMING, read_at=None).values_list('pk', flat=True))
     threads.mark_read(thread)  # opening a conversation reads it
     emails = list(thread.emails.exclude(metadata__has_key='answers_forward_of')
-                  .order_by('created_at').prefetch_related('attachments'))
+                  .order_by('created_at').select_related('mailbox').prefetch_related('attachments'))
     sent = [item for item in emails if item.status != Status.DRAFT]
     last = sent[-1] if sent else None
     home = 'spam' if thread.is_spam else 'archive' if thread.is_archived else 'inbox'
@@ -185,6 +202,7 @@ def thread_detail(request, model_admin, object_id):
         items=[{
             'email': item, 'body': body_html(item), 'delivery': sorted(item.delivery.items()),
             'snippet': threads.snippet(item), 'name': item.from_name or item.from_email,
+            'status_label': outbox.status_label(item), 'waiting': not item.is_incoming and outbox.on_its_way(item),
             # Gmail opens the newest email, the unread ones, drafts and failed sends; the rest fold to one line.
             'open': item is last or item.pk in unread or item.status in (Status.DRAFT, Status.FAILED),
         } for item in emails],
@@ -235,12 +253,11 @@ def compose_view(request, model_admin, draft_id=None):
             draft = compose.save(draft, values, uploads=data['files'], remove_ids=remove)
             if action == 'send':
                 try:
-                    outbox.send_draft(draft)
-                except Exception as error:
+                    outbox.send_later(draft)
+                except ValueError as error:
                     messages.error(request, _('Not sent: %(error)s') % {'error': error})
                     return redirect(reverse('admin:email_thread_compose_draft', args=(draft.pk,)))
-                messages.success(request, _('Sent.'))
-                return redirect(reverse('admin:email_thread_change', args=(draft.thread_id,)))
+                return redirect(_at_email(draft))  # the conversation, where it shows "Sending…" until delivered
             messages.success(request, _('Draft saved.'))
             return redirect(reverse('admin:email_thread_compose_draft', args=(draft.pk,)))
     title = {Kind.REPLY: _('Reply'), Kind.REPLY_ALL: _('Reply all'), Kind.FORWARD: _('Forward')}.get(values.kind, _('New email'))

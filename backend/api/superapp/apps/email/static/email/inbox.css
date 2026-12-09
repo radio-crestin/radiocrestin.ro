@@ -204,6 +204,18 @@ html.dark .mail-avatar { color: var(--color-base-950, #030712); }
 }
 .mail-status:is(.is-sent, .is-delivered) { color: var(--mail-ok); background: color-mix(in oklab, var(--mail-ok) 13%, transparent); }
 .mail-status:is(.is-bounced, .is-failed, .is-complained) { color: var(--mail-danger); background: color-mix(in oklab, var(--mail-danger) 13%, transparent); }
+.mail-status:is(.is-queued, .is-sending) { color: var(--mail-accent); background: var(--mail-accent-soft); }
+.mail-status { display: inline-flex; align-items: center; gap: .3125rem; }
+.mail-spinner {
+  display: none; width: .625rem; height: .625rem; border: 1.5px solid currentColor; border-right-color: transparent;
+  border-radius: 999px;
+}
+[data-mail-waiting] .mail-spinner { display: inline-block; animation: mail-spin .8s linear infinite; }
+@keyframes mail-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-mail-waiting] .mail-spinner { animation-duration: 2.4s; }
+}
+.mail-message { scroll-margin-top: 1rem; }
 .mail-status.is-deferred { color: var(--mail-warn); background: color-mix(in oklab, var(--mail-warn) 13%, transparent); }
 .mail-delivery { display: flex; flex-wrap: wrap; gap: .375rem 1rem; margin: .75rem 0 0; padding: 0; list-style: none; font-size: .75rem; color: var(--mail-muted); }
 .mail-message-actions { display: flex; gap: .5rem; margin-top: 1rem; }

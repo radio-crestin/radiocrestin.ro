@@ -12,7 +12,7 @@ def extend_superapp_settings(main_settings):
 
     # Mail goes out from the default mailbox of the email app (contact@radiocrestin.ro, through Telnyx);
     # what people attach to the mail they send us stays in the private bucket.
-    main_settings['DEFAULT_FROM_EMAIL'] = os.environ.get('DEFAULT_FROM_EMAIL', 'Radio Creștin <contact@radiocrestin.ro>')
+    main_settings['DEFAULT_FROM_EMAIL'] = os.environ.get('DEFAULT_FROM_EMAIL', 'Echipa Radio Creștin <contact@radiocrestin.ro>')
     main_settings['SUPERAPP_EMAIL_STORAGE'] = 'superapp.apps.storage.config.get_private_storage'
     
     # Add custom subdomain routing middleware (must be early in the middleware stack)
