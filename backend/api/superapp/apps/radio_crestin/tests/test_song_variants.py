@@ -41,6 +41,26 @@ class StationsSendTests(TestCase):
         self.assertEqual(songs(), [('Grupul Elim', 'Isuse, Tu ești viața mea')])
         self.assertEqual(song_variants.key_of('IISUS E DOMN', 'Elim'), song_variants.key_of('Isus e Domn', 'Elim'))
 
+    def test_what_is_not_a_song_is_kept_flagged_and_never_processed(self):
+        report('radio-pod', 'Predica Richard Wurmbrand', artist='Sa ai cele mai multe')
+        report('radio-pod', 'Domnul mi-e păstor', artist='Fratii Groza')
+        flagged = {song.name: (song.not_a_song, song.lyrics_not_needed) for song in Songs.objects.all()}
+        self.assertEqual(flagged, {'Predica Richard Wurmbrand': ('talk', True), 'Domnul mi-e păstor': ('', False)})
+
+    def test_one_artist_written_with_a_group_word_is_one_artist_and_its_song_one_song(self):
+        report('radio-pod', 'Ce mare esti', artist='Grupul Saron')
+        report('radio-pod', 'Ce mare esti', artist='Saron')
+        self.assertEqual(songs(), [('Grupul Saron', 'Ce mare esti')])
+        self.assertEqual(Artists.objects.count(), 1)
+
+    def test_a_title_cut_short_or_with_words_added_is_the_artists_song_under_its_whole_title(self):
+        report('radio-pod', 'Cand pe nori El va ve', artist='Advent Quartet')
+        report('radio-pod', 'Cand pe nori El va veni', artist='Advent Quartet')
+        report('radio-pod', 'Cand pe nori El va veni (Single)', artist='Advent Quartet')
+        report('radio-pod', 'Cand pe nori El va veni (Instrumental)', artist='Advent Quartet')
+        self.assertEqual(songs(), [('Advent Quartet', 'Cand pe nori El va veni'),
+                                   ('Advent Quartet', 'Cand pe nori El va veni (Instrumental)')])
+
     def test_a_clock_time_as_the_artist_is_dropped_and_the_song_in_the_title_found(self):
         report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='22:59')
         report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='23:04')
@@ -157,6 +177,49 @@ class SongsMadeBeforeTests(TestCase):
         inside.refresh_from_db()
         self.assertEqual(inside.name, 'Du te la El la cruce')
         self.assertEqual(song_variants.find_or_create('GABI_ILUT - Dragoste_de_Tata (03:45)', '21:00'), clean)
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class NearDuplicatesMadeBeforeTests(TestCase):
+    def test_once_the_backlog_is_done_one_artists_titles_that_are_one_song_are_merged(self):
+        quartet = Artists.objects.create(name='Advent Quartet')
+        cut = Songs.objects.create(name='Cand pe nori El va ve', artist=quartet, dirty_metadata=True)
+        whole = Songs.objects.create(name='Cand pe nori El va veni', artist=quartet, dirty_metadata=True)
+        Songs.objects.create(name='Cantarea Anei', artist=quartet)
+        Songs.objects.create(name='Cantarea Mariei', artist=quartet)
+        StationsNowPlayingHistory.objects.create(station=make_station('radio-test'), song=whole,
+                                                 timestamp='2026-12-09T10:00Z')
+        while song_variants.upsert():
+            pass
+        self.assertEqual(songs(), [('Advent Quartet', 'Cand pe nori El va veni'), ('Advent Quartet', 'Cantarea Anei'),
+                                   ('Advent Quartet', 'Cantarea Mariei')])
+        kept = Songs.objects.get(name='Cand pe nori El va veni')
+        self.assertEqual(StationsNowPlayingHistory.objects.get().song, kept)
+        merged = cut.pk if kept.pk != cut.pk else whole.pk
+        self.assertIn(merged, SongVariant.objects.filter(song=kept).values_list('merged_song_id', flat=True))
+
+    def test_an_artist_written_two_ways_with_a_song_of_the_same_title_is_one_artist(self):
+        one = Artists.objects.create(name='Mihaela Smalberger')
+        two = Artists.objects.create(name='Mihaela Smalbergher')
+        for artist, titles in ((one, ('Har minunat', 'Isus e Domn')), (two, ('Har minunat', 'Pace'))):
+            for title in titles:
+                Songs.objects.create(name=title, artist=artist)
+        other = Artists.objects.create(name='Mihaela Smalbergera')     # alike, but no song in common: another
+        Songs.objects.create(name='Lumina', artist=other)
+        Songs.objects.create(name='Speranta', artist=other)
+        while song_variants.upsert():
+            pass
+        self.assertEqual(sorted(Artists.objects.values_list('name', flat=True)),
+                         ['Mihaela Smalberger', 'Mihaela Smalbergera'])
+        self.assertEqual([title for artist, title in songs() if artist == 'Mihaela Smalberger'],
+                         ['Har minunat', 'Isus e Domn', 'Pace'])
+
+    def test_rows_made_before_that_are_not_songs_are_flagged(self):
+        song = Songs.objects.create(name='Neemia 12', artist=Artists.objects.create(name='www.rvesv.ro'))
+        while song_variants.upsert():
+            pass
+        song.refresh_from_db()
+        self.assertEqual((song.not_a_song, song.lyrics_not_needed), ('bible_reading', True))
 
 
 @override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}},

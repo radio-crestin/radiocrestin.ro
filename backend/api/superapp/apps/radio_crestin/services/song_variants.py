@@ -3,7 +3,10 @@
 - `find_or_create`: what every source of now playing calls (the Celery scrapers, the streaming pods).
   A spelling seen before is one indexed lookup. A new one is put right by song_names.tidy, and its key
   (case, diacritics, punctuation, "feat." and words such as "Official Video" dropped; the artist's words
-  in alphabetical order) finds the song any other spelling made. Only a song never seen is made.
+  in alphabetical order, without group words: "Grupul Saron" is "Saron") finds the song any other spelling
+  made; else one of the artist's songs it is one with (a typo, a title cut short or with words added:
+  song_names.one_song). Only a song never seen is made, flagged when it is not a song (a programme,
+  sermon, Bible reading, ad: song_names.not_a_song) so nothing processes it.
 - `merge`: a duplicate's plays, reviews, lyrics, recording, categories and spellings go to the song
   kept; the duplicate is deleted.
 - `rename`: the song's real title and artist (the lyrics worker's, after hearing it); a song already
@@ -12,14 +15,18 @@
   by the rules and merged into the song its key names, so duplicates go away over time. Then the artists:
   those with one key ("Alin si Emima Timofte", "Alin & Emima Timofte") become one, named as the rules
   write it ("Sunny Tranca, Cristina Chirigut" for "Sunny Tranca ,Cristina Chirigut"), and an artist no
-  song names any more, that no editor touched, is deleted.
+  song names any more, that no editor touched, is deleted. Once that backlog is done, each run merges one
+  batch of artists' near-duplicate titles (`merge_near_duplicates`), and once a day the artists written two
+  ways that have a song of the same title (`merge_artist_spellings`).
 
 The lyrics worker finds the rest before spending on them: a song whose YouTube upload another song
 already has is merged into it (song_recordings.py).
 """
+import difflib
 import logging
 import re
 import unicodedata
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Optional
 
@@ -36,12 +43,13 @@ from . import on_demand, song_lyrics_versions, song_names
 logger = logging.getLogger(__name__)
 
 MAX_KEY = 500
-# Words that do not tell one recording of a song from another.
-NOISE_WORDS = frozenset({'official', 'video', 'audio', 'lyric', 'lyrics', 'videoclip', 'oficial', 'remastered',
-                         'remaster', 'live', 'hd', 'hq'})
 CONNECTORS = frozenset({'si', 'and', 'cu', 'x'})
-FEATURING = frozenset({'feat', 'ft', 'featuring'})
-YEAR = re.compile(r'(19|20)\d{2}')
+# One artist's songs the near-duplicate pass reads at a time (merge_near_duplicates), and how far apart in
+# alphabetical order two of its titles may be to be compared.
+NEAR_ARTISTS, NEAR_WINDOW = 300, 25
+NEAR_CURSOR = 'near-duplicates-after-artist'
+# Two spellings of one artist (merge_artist_spellings): this alike, with a song of the same title, once a day.
+ALIKE_ARTISTS, ARTIST_SPELLINGS_DONE, ARTIST_SPELLINGS_SECONDS = 0.92, 'artist-spellings-merged', 24 * 3600
 # A known artist: named by at least this many songs as their artist, and by a third as many as their title.
 KNOWN_ARTIST_SONGS = 5
 KNOWN_ARTIST_SECONDS = 24 * 3600
@@ -58,23 +66,19 @@ class Sent:
     source: str = SongVariantSource.SCRAPER
 
 
-def _words(text: str) -> list[str]:
-    decomposed = unicodedata.normalize('NFKD', song_names.house_spelling(text))
-    plain = ''.join(c for c in decomposed if not unicodedata.combining(c)).casefold().replace('&', ' ')
-    words = re.sub(r'[^\w]+', ' ', plain).replace('_', ' ').split()
-    for index, word in enumerate(words):
-        if word in FEATURING:
-            return words[:index]
-    return words
+_words = song_names.words
 
 
 def artist_key(name: Optional[str]) -> str:
-    return ' '.join(sorted(w for w in _words(name) if w not in CONNECTORS))[:300]
+    """The key every spelling of one artist shares: its words in order, without "și", "&" or a group word
+    ("Grupul Saron" is "Saron"; song_names.GROUP_WORDS) unless nothing else is left."""
+    named = [w for w in _words(name) if w not in CONNECTORS]
+    return ' '.join(sorted([w for w in named if w not in song_names.GROUP_WORDS] or named))[:300]
 
 
 def key_of(title: Optional[str], artist: Optional[str]) -> str:
     """The key every spelling of one song shares; '' when there is no title."""
-    title_words = [w for w in _words(title) if w not in NOISE_WORDS and not YEAR.fullmatch(w)]
+    title_words = song_names.title_words(title)
     if not title_words:
         return ''
     return f"{artist_key(artist)}|{' '.join(title_words)}"[:MAX_KEY]
@@ -271,12 +275,39 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
         return None
     tidy_title, tidy_artist = _restored(tidy_title, tidy_artist)
     song = _song_for(tidy_title, tidy_artist)
+    if song is None and (near := _near(tidy_title, tidy_artist)):
+        song, keep = near
+        if keep == tidy_title and song.dirty_metadata:     # the station sent the whole title
+            song = rename(song, tidy_title, _artist_name(song), sent)
     if song is None:
         defaults = {'dirty_metadata': dirty_metadata, **({'thumbnail_url': thumbnail_url} if thumbnail_url else {})}
         song = _create(tidy_title, tidy_artist, defaults)
+        _flag_not_a_song(song, title, artist)
     remember(song, tidy_title, tidy_artist, sent)
     remember(song, title, artist, sent)
     return _with_thumbnail(song, thumbnail_url)
+
+
+def _near(title: str, artist_name: Optional[str]) -> Optional[tuple[Songs, str]]:
+    """The artist's song `title` is one with (a typo, cut short, words added: song_names.one_song), and the title
+    to keep; None without one."""
+    if not artist_name:
+        return None
+    artists = Artists.objects.filter(key=artist_key(artist_name)).values_list('pk', flat=True)
+    for song_id, name in Songs.objects.filter(artist_id__in=list(artists), not_a_song='').values_list('pk', 'name'):
+        if keep := song_names.one_song(name, title):
+            return Songs.objects.get(pk=song_id), keep
+    return None
+
+
+def _flag_not_a_song(song: Songs, title: Optional[str], artist: Optional[str]) -> None:
+    """Flags a song that is not one, by the title and artist a station sent (song_names.not_a_song): it stays,
+    and nothing processes it nor looks it up."""
+    if song.not_a_song:
+        return
+    if reason := song_names.not_a_song(title, artist, is_artist=known_artist):
+        song.not_a_song, song.lyrics_not_needed = reason, True
+        Songs.objects.filter(pk=song.pk).update(not_a_song=reason, lyrics_not_needed=True)
 
 
 def _recording_rank(recording: Optional[SongRecording]) -> tuple:
@@ -400,7 +431,70 @@ def upsert(limit: int = BATCH) -> int:
         if not Songs.objects.filter(pk=song.pk).exists():
             continue    # merged into an earlier one of this batch
         _put_right(song)
-    return artists + len(songs)
+    if artists or songs:
+        return artists + len(songs)
+    # The backlog done: a batch of artists' near-duplicates, and once a day artists written two ways (how many
+    # were merged: 0 once nothing is left to merge).
+    return merge_near_duplicates() + merge_artist_spellings()
+
+
+def merge_near_duplicates(limit: int = NEAR_ARTISTS) -> int:
+    """Up to `limit` artists, after the last one seen (then from the first again): each artist's titles that
+    are one song (song_names.one_song) are merged, under the title to keep. Returns how many were merged."""
+    after = cache.get(NEAR_CURSOR) or 0
+    artists = list(Artists.objects.filter(pk__gt=after).order_by('pk').values_list('pk', flat=True)[:limit])
+    cache.set(NEAR_CURSOR, artists[-1] if len(artists) == limit else 0, None)
+    return sum(_merge_near(artist_id) for artist_id in artists)
+
+
+def _merge_near(artist_id: int) -> int:
+    songs = sorted(Songs.objects.filter(artist_id=artist_id, not_a_song=''),
+                   key=lambda song: song_names.title_words(song.name))
+    gone: set[int] = set()
+    for index, song in enumerate(songs):
+        for other in songs[index + 1:index + 1 + NEAR_WINDOW]:
+            if song.pk in gone or other.pk in gone or not (keep := song_names.one_song(song.name, other.name)):
+                continue
+            kept, merged = keeper(song, other)
+            gone.add(merged.pk)
+            kept = merge(merged, kept)
+            if (kept.name != keep and kept.dirty_metadata
+                    and not Songs.objects.filter(name=keep, artist_id=artist_id).exists()):
+                kept.name = keep
+                kept.save(update_fields=['name', 'updated_at'])
+                remember(kept, keep, _artist_name(kept), Sent(source=SongVariantSource.EXISTING))
+    return len(gone)
+
+
+def merge_artist_spellings() -> int:
+    """Once a day: two artists whose keys are this alike (ALIKE_ARTISTS, the same numbers) and who have a song
+    of the same title are one artist written two ways ("Mihaela Smalberger", "Mihaela Smalbergher"): merged into
+    the better (_artist_rank). Returns how many were merged."""
+    if not cache.add(ARTIST_SPELLINGS_DONE, True, ARTIST_SPELLINGS_SECONDS):
+        return 0
+    titles: dict[int, set] = defaultdict(set)
+    for artist_id, name in (Songs.objects.filter(artist__isnull=False, not_a_song='')
+                            .values_list('artist_id', 'name').iterator()):
+        titles[artist_id].add(' '.join(song_names.title_words(name)))
+    blocks: dict[str, list] = defaultdict(list)
+    for pk, key in Artists.objects.filter(pk__in=list(titles)).values_list('pk', 'key'):
+        if len(titles[pk]) >= 2 and len(key) >= 3 and not re.search(r'\d', key):
+            blocks[key[:3]].append((key, pk))
+    merged = 0
+    for block in blocks.values():
+        block.sort()
+        for index, (key, pk) in enumerate(block):
+            for other_key, other_pk in block[index + 1:index + 30]:
+                if not (titles[pk] & titles[other_pk]
+                        and difflib.SequenceMatcher(None, key, other_key).ratio() >= ALIKE_ARTISTS):
+                    continue
+                pair = list(Artists.objects.filter(pk__in=[pk, other_pk]))
+                if len(pair) == 2:
+                    better, worse = sorted(pair, key=_artist_rank, reverse=True)
+                    merge_artists(worse, better)
+                    titles[better.pk] |= titles.pop(worse.pk, set())
+                    merged += 1
+    return merged
 
 
 @transaction.atomic
@@ -428,3 +522,4 @@ def _put_right(song: Songs) -> None:
         song = rename(song, title, tidy_artist, existing)
     remember(song, title, tidy_artist, existing)
     remember(song, song.name, _artist_name(song), existing)
+    _flag_not_a_song(song, existing.name, existing.artist)

@@ -200,3 +200,139 @@ def tidy(title: Optional[str], artist: Optional[str],
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.
         return (artist, None) if artist else (None, None)
     return title, artist or None
+
+
+# How a song's key reads a title or a name (services/song_variants.py key_of, artist_key): plain lowercase words,
+# without diacritics or punctuation, "Iisus" as "Isus", none from "feat." on.
+FEATURING = frozenset({'feat', 'ft', 'featuring'})
+# Words that do not tell one recording of a song from another.
+NOISE_WORDS = frozenset({'official', 'video', 'audio', 'lyric', 'lyrics', 'videoclip', 'oficial', 'remastered',
+                         'remaster', 'live', 'hd', 'hq'})
+YEAR = re.compile(r'(19|20)\d{2}')
+
+
+def words(text: Optional[str]) -> list[str]:
+    decomposed = unicodedata.normalize('NFKD', house_spelling(text or ''))
+    plain = ''.join(c for c in decomposed if not unicodedata.combining(c)).casefold().replace('&', ' ')
+    found = re.sub(r'[^\w]+', ' ', plain).replace('_', ' ').split()
+    for index, word in enumerate(found):
+        if word in FEATURING:
+            return found[:index]
+    return found
+
+
+def title_words(title: Optional[str]) -> list[str]:
+    return [w for w in words(title) if w not in NOISE_WORDS and not YEAR.fullmatch(w)]
+
+
+# --- What is not a song: programmes, daily devotionals, sermons, talks, news, ads, Bible readings. ---------------
+# The census of December 2026 (242,064 rows) found 28,148 songs' worth of them. Words songs use too were checked
+# against those rows and left out, as each flagged songs: "păstor" ("Domnul mi-e păstor"), "vorbește", "rugăciune
+# pentru", "cuvânt de", "mărturie", "identitate", "news", "talk", "weather".
+PROGRAMME, TALK, BIBLE_READING = 'programme', 'talk', 'bible_reading'
+BOOKS = ('geneza|exod|exodul|levitic|numeri|deuteronom|iosua|judecatori|rut|samuel|regi|cronici|ezra|neemia|estera|iov|'
+         'psalm|psalmul|psalmi|proverbe|eclesiast|cantarea cantarilor|isaia|ieremia|plangeri|ezechiel|daniel|osea|'
+         'ioel|amos|obadia|iona|mica|naum|habacuc|tefania|hagai|zaharia|maleahi|matei|marcu|luca|ioan|faptele|fapte|'
+         'romani|corinteni|galateni|efeseni|filipeni|coloseni|tesaloniceni|timotei|tit|filimon|evrei|iacov|petru|'
+         'iuda|apocalipsa|genesis|exodus|psalms?|proverbs|matthew|mark|luke|john|acts|romans|hebrews|revelation')
+BOOK_CHAPTER = re.compile(rf'^(\d\s*)?({BOOKS})\s*\d+')
+PSALM = re.compile(r'^psalm(ul|i|s)?\b')
+TALK_TITLE = re.compile(
+    r'\b(ep(isod(ul)?)?\.?\s*\d+|predic(a|i)|sermon|studiu(l)? biblic|minutul de|meditati[aei]?|devotional|stiri|'
+    r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
+    r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|'
+    r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
+    r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
+TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
+                         r'radio|emisiun\w*|stiri|reclama|jingle|spot)\b')
+DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
+MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
+          'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
+MONTH_DATE = re.compile(rf'^(\d{{1,2}}\s+)?({MONTHS})\b(\s+\d{{4}})?\s*$|^\d{{1,2}}\s+({MONTHS})\b|'
+                        r'\b\d{1,2}[.]\d{2}[.]\d{4}\b|^\d{6}$')
+DEVOTIONAL = re.compile(r'(pentru astazi|calendar de rugaciune|samanta buna|un gand pentru|painea zilnica|'
+                        r'meditatia zilei|versetul zilei|gandul zilei)')
+SONG_INSIDE = re.compile(r' - .+\(\d{2}:\d{2}\)\s*$')
+
+
+def _folded(text: str) -> str:
+    return ''.join(c for c in unicodedata.normalize('NFKD', text or '') if not unicodedata.combining(c)).lower().strip()
+
+
+def not_a_song(title: Optional[str], artist: Optional[str],
+               is_artist: Callable[[str], bool] = lambda name: False) -> str:
+    """What a station's title and artist (as sent) name when it is not a song: PROGRAMME (a dated programme, a daily
+    devotional, a programme's time slot), BIBLE_READING or TALK (a sermon, talk, news, ad, spot or station id);
+    '' for a song. A psalm a known artist sings ("Frații Groza" | "Psalmul 103") is a song."""
+    title, artist = (title or '').strip(), (artist or '').strip()
+    plain_title, plain_artist = _folded(title), _folded(artist)
+    if (DATED.search(title) or MONTH_DATE.search(plain_artist) or MONTH_DATE.search(plain_title)
+            or DEVOTIONAL.search(plain_title)):
+        return PROGRAMME
+    if CLOCK.fullmatch(artist):
+        return '' if SONG_INSIDE.search(title) else PROGRAMME
+    if plain_title.startswith('fcbh ') or BOOK_CHAPTER.search(plain_title) or (
+            BOOK_CHAPTER.search(plain_artist) and re.search(r'\d', plain_title)):
+        sung = PSALM.search(plain_title) and artist and is_artist(artist)
+        return '' if sung else BIBLE_READING
+    if TALK_TITLE.search(plain_title) or TALK_ARTIST.search(plain_artist):
+        return TALK
+    return ''
+
+
+# --- One artist's two titles that are one song: a typo, a title cut short, or words added. --------------------
+# Words a title is sent with that make no other song ("... single", "... (cu text)").
+ADDED_WORDS = frozenset({'single', 'cu', 'text', 'versuri', 'kbps', 'mp3', 'rfr', 'clip', 'nou', 'noua', 'new',
+                         'premiera', 'edit', 'radio', 'version', 'versiunea', 'versiune', 'stereo'})
+# A recording without the singing is never one song with the sung one.
+WITHOUT_SINGING = frozenset({'instrumental', 'negativ', 'playback', 'karaoke', 'acompaniament', 'acapella'})
+TYPO_EDITS, TYPO_MIN_CHARS, CUT_MIN_WORDS, MAX_ADDED_WORDS = 2, 12, 3, 2
+
+
+def _edits(a: str, b: str, limit: int) -> int:
+    """Levenshtein distance, counted up to `limit` + 1."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i]
+        for j, cb in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
+        if min(current) > limit:
+            return limit + 1
+        previous = current
+    return previous[-1]
+
+
+def one_song(a: str, b: str) -> Optional[str]:
+    """When `a` and `b`, two titles of one artist, are one song, the title to keep; else None. One song: a letter
+    or two apart (long titles; the better spelled kept, else the first in order), one cut short ("Când pe nori El va ve": the whole one
+    kept), or one with a word or two added (the plain one kept when the words make no other song: "... single",
+    else the longer, its end cut by a station). Never when their numbers differ ("Psalmul 23", "Psalmul 24") or
+    one has no singing ("... instrumental")."""
+    wa, wb = title_words(a), title_words(b)
+    if not wa or not wb or wa == wb:
+        return None
+    if ([w for w in wa if w.isdigit()] != [w for w in wb if w.isdigit()]
+            or WITHOUT_SINGING & set(wa) != WITHOUT_SINGING & set(wb)):
+        return None
+    (short, ws), (whole, wl) = sorted(((a, wa), (b, wb)), key=lambda pair: (len(pair[1]), len(' '.join(pair[1]))))
+    added = len(wl) - len(ws)
+    if len(ws) >= CUT_MIN_WORDS and wl[:len(ws)] == ws and 0 < added <= MAX_ADDED_WORDS:
+        return short if set(wl[len(ws):]) <= ADDED_WORDS else whole
+    if (len(ws) > CUT_MIN_WORDS and 0 <= added <= MAX_ADDED_WORDS and wl[:len(ws) - 1] == ws[:-1]
+            and wl[len(ws) - 1] != ws[-1] and wl[len(ws) - 1].startswith(ws[-1])):
+        return whole
+    sa, sb = ' '.join(wa), ' '.join(wb)
+    if min(len(sa), len(sb)) >= TYPO_MIN_CHARS and _edits(sa, sb, TYPO_EDITS) <= TYPO_EDITS:
+        return min(a, b, key=lambda title: (-_diacritics(title), title))
+    return None
+
+
+def _diacritics(text: str) -> int:
+    return sum(1 for c in unicodedata.normalize('NFKD', text or '') if unicodedata.combining(c))
+
+
+# Words that name what kind of group an artist is, not who ("Grupul Elim" is "Elim"); "Frații", "Familia"
+# stay: a family's group is not one of them.
+GROUP_WORDS = frozenset({'grupul', 'grup', 'formatia', 'formatiei', 'trupa', 'band', 'corul', 'cor'})

@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import Songs, SongWithoutLyrics
+from ..models.songs import NotASong
 from .songs import SongsAdmin
 
 # How far back plays count: a week evens out the stations' daily and weekly programmes.
@@ -73,7 +74,9 @@ class SongsWithoutLyricsAdmin(SongsAdmin):
     @admin.action(description=_("Mark as not a song (jingle, promo, news, sermon, reading, instrumental)"),
                   permissions=['change'])
     def mark_not_a_song(self, request, queryset):
-        marked = Songs.objects.filter(pk__in=[song.pk for song in queryset]).update(lyrics_not_needed=True)
+        chosen = Songs.objects.filter(pk__in=[song.pk for song in queryset])
+        chosen.filter(not_a_song='').update(not_a_song=NotASong.MARKED)
+        marked = chosen.update(lyrics_not_needed=True)
         self.message_user(request, ngettext(
             "%d item marked as not a song: it leaves this list.",
             "%d items marked as not songs: they leave this list.", marked) % marked, messages.SUCCESS)

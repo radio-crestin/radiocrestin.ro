@@ -16,6 +16,14 @@ class LyricsSource(models.TextChoices):
     LRCLIB = 'lrclib', _('LRCLIB (lrclib.net)')
 
 
+class NotASong(models.TextChoices):
+    """What a row of the songs table is when it is not a song (services/song_names.py not_a_song)."""
+    PROGRAMME = 'programme', _('Programme or daily devotional')
+    TALK = 'talk', _('Sermon, talk, news, ad or spot')
+    BIBLE_READING = 'bible_reading', _('Bible reading')
+    MARKED = 'marked', _('Marked not a song in the admin')
+
+
 LYRICS_FIELDS = ('lyrics', 'synced_lyrics')
 
 
@@ -52,14 +60,19 @@ class Songs(models.Model):
     resurse_crestine_url = models.URLField(
         _("Resurse Creștine page"), max_length=500, blank=True, default='',
         help_text=_("The song at Resurse Creștine (resursecrestine.ro), found by the lyrics worker from the words "
-                    "sung, in church-hub's library. A link only: the lyrics shown are our own sources'."),
+                    "sung, in church-hub's library: its verses are the lyrics shown, and this page is their source."),
     )
     lyrics_checked_at = models.DateTimeField(
         _("Lyrics looked up at"), null=True, blank=True,
         help_text=_("When LRCLIB was last asked for this song's lyrics."),
     )
+    not_a_song = models.CharField(
+        _("Not a song"), max_length=20, choices=NotASong.choices, blank=True, default='', db_index=True,
+        help_text=_("What it is, when it is not a song; empty for a song. Set when a station first sends it, and "
+                    "by the cleanup: it stays in the table, flagged, and is never processed nor looked up."),
+    )
     lyrics_not_needed = models.BooleanField(
-        _("Not a song"), default=False,
+        _("No lyrics to show"), default=False,
         help_text=_("A jingle, promo, news, sermon, Bible reading or instrumental: it has no lyrics to show. "
                     "Kept off the list of songs without lyrics and never looked up on LRCLIB."),
     )

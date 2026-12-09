@@ -111,3 +111,55 @@ def test_without_known_artists_a_swap_is_left_for_the_lyrics_worker():
     assert song_names.tidy('Betel Worship Cluj', 'Tu esti bun') == ('Betel Worship Cluj', 'Tu esti bun')
     # "artist - title" is assumed, as most titles with a separator are.
     assert song_names.tidy('Ce frumos - Grup Nou (03:10)', '07:42') == ('Grup Nou', 'Ce frumos')
+
+
+SINGERS = {'Fratii Groza', 'Shane & Shane'}.__contains__
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    # Programmes and daily devotionals: dated, or a programme's time slot.
+    ('2026.07.19 - VERSETUL ZILEI duminica (00:46)', '06:51', 'programme'),
+    ('Cuvantul Lui Dumnezeu pentru Astazi - 02.12.2025', 'Cuvantul Lui Dumnezeu pentru astazi', 'programme'),
+    ('Cu bratele deschise - Ep.338 - Idei gresite', '16 Octombrie', 'programme'),
+    # Bible readings, but a psalm a known artist sings is a song.
+    ('Neemia 12', 'www.rvesv.ro', 'bible_reading'),
+    ('FCBH Acts VPK', 'Faith Comes By Hearing', 'bible_reading'),
+    ('Psalmul 103', 'Fratii Groza', ''),
+    ('Psalm 84', 'Shane & Shane', ''),
+    # Sermons, talks, news, ads, spots, jingles, station ids.
+    ('Ep.121 - Crucea este proba dragostei', 'Armonia promisiunii', 'talk'),
+    ('Predica Richard Wurmbrand', 'Sa ai cele mai multe', 'talk'),
+    ('Stiri Radio Romania Actualitati', 'Coroban Andreea', 'talk'),
+    ('Reclama Pensiunea Casa Boca', '', 'talk'),
+    ('JINGLE FILADELFIA 2015 03', 'RADIO FILADELFIA', 'talk'),
+    ('Iosif (Partea 4)', 'Povestiri si lectii', 'talk'),
+    # Songs, though their words are in talks too.
+    ('Domnul mi-e păstor', 'Fratii Groza', ''),
+    ('Rugaciune Pentru Cetate', 'Alin si Emima Timofte', ''),
+    ('Tata, vorbeste sunt aici', 'Sunny', ''),
+    ('Just A Little Talk With Jesus', 'Amy Grant', ''),
+    ('Good News', 'Avalon', ''),
+    ('Jingle Bells', 'Christmas songs', ''),
+    ('GABI_ILUT - Dragoste_de_Tata (03:45)', '22:59', ''),
+])
+def test_what_is_not_a_song(title, artist, expected):
+    assert song_names.not_a_song(title, artist, is_artist=SINGERS) == expected
+
+
+@pytest.mark.parametrize('a, b, kept', [
+    ('Seara cand apare luna', 'Seara cind apare luna', 'Seara cand apare luna'),          # a typo
+    ('Viziune penru viata', 'Viziune pentru viață', 'Viziune pentru viață'),               # the better spelled
+    ('Cand pe nori El va ve', 'Cand pe nori El va veni', 'Cand pe nori El va veni'),       # cut mid-word
+    ('In tine ma', 'In tine ma incred', 'In tine ma incred'),                              # cut short
+    ('El s-a nascut la miezul noptii', 'El s-a nascut la miezul noptii (Single)', 'El s-a nascut la miezul noptii'),
+    ('Cantec de drum', 'Cantec de drum (cu text)', 'Cantec de drum'),
+    # Not one song.
+    ('Cantarea Anei', 'Cantarea Mariei', None),
+    ('Psalmul 23', 'Psalmul 24', None),
+    ('Har minunat', 'Har minunat (Instrumental)', None),
+    ('Scump Isus cu intro', 'Scump Isus cu intro as vrea sa fiu ca un inger', None),
+    ('Isus e Domn', 'Isus e Bun', None),
+])
+def test_two_titles_of_one_artist_that_are_one_song(a, b, kept):
+    assert song_names.one_song(a, b) == kept
+    assert song_names.one_song(b, a) == kept

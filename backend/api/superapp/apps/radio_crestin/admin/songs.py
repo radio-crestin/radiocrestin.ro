@@ -21,7 +21,7 @@ def _excerpt(version, length=120):
 @admin.register(Songs, site=superapp_admin_site)
 class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
     list_display = ['name', 'artist_link', 'thumbnail_preview', 'has_lyrics', 'created_at']
-    list_filter = ['dirty_metadata', 'has_lyrics', 'lyrics_source', 'lyrics_not_needed', 'categories',
+    list_filter = ['not_a_song', 'dirty_metadata', 'has_lyrics', 'lyrics_source', 'lyrics_not_needed', 'categories',
                    'on_demand', 'on_demand_available',
                    'created_at', 'updated_at', ('artist', AutocompleteSelectFilter)]
     search_fields = ['name', 'artist__name']
@@ -36,7 +36,7 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
             'description': _("Shown in the apps from a button on the player. Synced lyrics follow the song line "
                              "by line; with only plain lyrics, listeners scroll through them. Lyrics typed here "
                              "are kept; without them the song shows the best source below."),
-            'fields': ['lyrics', 'synced_lyrics', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at',
+            'fields': ['lyrics', 'synced_lyrics', 'not_a_song', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at',
                        'lyrics_versions_table', 'resurse_crestine_link'],
         }),
         (_("How stations write it"), {
