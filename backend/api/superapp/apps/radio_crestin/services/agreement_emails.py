@@ -27,7 +27,7 @@ FIELD_LABELS = (
     ('name', 'Nume'),
     ('website', 'Site'),
     ('public_email', 'Email public'),
-    ('stream_urls', 'Adresele fluxului'),
+    ('stream_urls', 'Adresele fluxului live'),
     ('catalogue', 'Melodiile'),
     ('owner_type', 'Titular'),
     ('legal_name', 'Denumire / nume'),
@@ -37,7 +37,7 @@ FIELD_LABELS = (
     ('country', 'Țara'),
     ('rights_info', 'Drepturi și licențe'),
     ('representative_name', 'Reprezentant'),
-    ('representative_role', 'Calitatea'),
+    ('representative_role', 'Funcția'),
     ('representative_email', 'Email'),
     ('representative_phone', 'Telefon'),
     ('notes', 'Observații'),
@@ -68,8 +68,7 @@ def request_email(agreement: Agreement) -> EmailMessage:
     title = _title(agreement)
     reminder = agreement.sent_count > 0
     context = {'title': title, 'page_url': terms.page_url(agreement), 'reminder': reminder}
-    subject = f'{title} în Radio Creștin' if agreement.kind == AgreementKind.STATION \
-        else 'Melodiile dumneavoastră în Radio Creștin'
+    subject = f'Actualizare date {title}'
     return EmailMessage(
         subject=_one_line(('Reamintire: ' if reminder else '') + subject)[:180],
         body=_text(f'request_email_{agreement.kind}', context), to=[agreement.send_to],

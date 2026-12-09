@@ -303,7 +303,7 @@ class EmailTests(AgreementTestCase):
         submission = self.answer(decline())
         with patch.dict(os.environ, {contact_notify.RECIPIENTS_ENV: ''}):
             self.assertEqual(agreement_emails.send_answer_emails(submission), {'signer': True})
-        self.assertIn('o scoatem de pe site', mail.outbox[0].body.lower())
+        self.assertIn('scoatem stația radio speranța de pe site', mail.outbox[0].body.lower())
 
     def test_the_stations_own_address_gets_a_copy_of_answers_from_another_address(self):
         agreement_emails.send_answer_emails(self.answer(accept()))
@@ -344,7 +344,7 @@ class AdminTests(AgreementTestCase):
         with patch(REQUEST_TASK) as task:
             page = self.client.post(self.changelist, data)
             self.assertContains(page, 'contact@radiosperanta.ro')
-            self.assertContains(page, 'Radio Speranța în Radio Creștin')
+            self.assertContains(page, 'Actualizare date Radio Speranța')
             task.assert_not_called()
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)
@@ -495,12 +495,12 @@ class ProducerTests(TestCase):
     def test_its_emails_talk_about_its_songs(self):
         agreement_emails.send_request(self.agreement)
         request = mail.outbox[0]
-        self.assertEqual(request.subject, 'Melodiile dumneavoastră în Radio Creștin')
-        self.assertIn('muzică creștină la cerere', request.body)
+        self.assertEqual(request.subject, 'Actualizare date Grupul Speranța')
+        self.assertIn('muzică la cerere', request.body)
         self.assertIn(terms.page_url(self.agreement), request.body)
         answer = agreements.record(self.agreement, agreements.validate(self.agreement, _post(decline())))
         agreement_emails.confirmation_email(answer).send()
-        self.assertIn('nu vom folosi melodiile', mail.outbox[1].body)
+        self.assertIn('Nu vom include melodiile', mail.outbox[1].body)
 
     def test_an_admin_adds_a_producer_by_name_and_a_station_by_station(self):
         self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))

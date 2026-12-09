@@ -1,8 +1,8 @@
 {% autoescape off %}Bună ziua,
 
-{% if accepted %}Mulțumesc! Am salvat datele pentru {{ title }}.{% elif is_station %}Am primit cererea dumneavoastră: {{ title }} nu va mai apărea în Radio Creștin. O scoatem de pe site și din aplicații în cel mult 7 zile.{% else %}Am primit răspunsul dumneavoastră: nu vom folosi melodiile {{ title }} în Radio Creștin, iar pe cele care apar deja le scoatem în cel mult 7 zile.{% endif %}
+{% if accepted %}Vă mulțumim! Am salvat datele pentru {{ title }}.{% elif is_station %}Am primit cererea dumneavoastră. Scoatem stația {{ title }} de pe site și din aplicații în cel mult 7 zile.{% else %}Am primit răspunsul dumneavoastră. Nu vom include melodiile {{ title }} în Radio Creștin, iar pe cele disponibile deja le scoatem în cel mult 7 zile.{% endif %}
 
-Mai jos este o copie a ce ne-ați trimis pe {{ answered_at }}:
+Mai jos găsiți o copie a datelor trimise pe {{ answered_at }}:
 
 {% for label, value in rows %}{{ label }}: {{ value }}
 {% endfor %}{% if accepted %}
@@ -12,10 +12,10 @@ Confirmări:
 Termenii: {{ terms_url }}
 Trimis de {{ answer.representative_name }}, din adresa IP {{ answer.ip|default:"-" }}.
 {% endif %}
-Puteți actualiza datele oricând, din același link:
+Puteți actualiza datele oricând folosind același link:
 {{ page_url }}
 
-Mulțumesc,
+Vă mulțumim,
 {{ sender_name }}
 Radio Creștin
 {% endautoescape %}
