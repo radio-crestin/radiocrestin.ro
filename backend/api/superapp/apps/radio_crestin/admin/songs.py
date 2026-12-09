@@ -20,7 +20,7 @@ def _excerpt(version, length=120):
 
 @admin.register(Songs, site=superapp_admin_site)
 class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
-    list_display = ['name', 'artist_link', 'thumbnail_preview', 'has_lyrics', 'created_at']
+    list_display = ['name', 'artist_link', 'thumbnail_preview', 'has_lyrics', 'duration_seconds', 'created_at']
     list_filter = ['not_a_song', 'dirty_metadata', 'has_lyrics', 'lyrics_source', 'lyrics_not_needed', 'categories',
                    'on_demand', 'on_demand_available',
                    'created_at', 'updated_at', ('artist', AutocompleteSelectFilter)]
@@ -38,6 +38,11 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
                              "are kept; without them the song shows the best source below."),
             'fields': ['lyrics', 'synced_lyrics', 'not_a_song', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at',
                        'lyrics_versions_table', 'resurse_crestine_link'],
+        }),
+        (_("Audio and links"), {
+            'description': _("The song as its makers publish it: their audio file and where it is listened to. "
+                             "The YouTube link here goes to the apps instead of the recording the worker found."),
+            'fields': ['audio', 'duration_seconds', 'youtube_url', 'spotify_url', 'apple_music_url'],
         }),
         (_("How stations write it"), {
             'description': _("Every spelling stations sent that is this song, with what was sent and the station "

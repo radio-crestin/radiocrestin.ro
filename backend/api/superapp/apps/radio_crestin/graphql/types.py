@@ -65,7 +65,10 @@ class ArtistType:
 @strawberry_django.type(
     model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_sections", "resurse_crestine_url",
                           "lyrics_checked_at", "categories",
-                          "synced_lyrics_on_recording", "on_demand", "on_demand_available"],
+                          "synced_lyrics_on_recording", "on_demand", "on_demand_available",
+                          # The makers' audio is private; their links reach the apps when the apps show them
+                          # (youtube_url below is the resolver that prefers the song's own).
+                          "audio", "duration_seconds", "youtube_url", "spotify_url", "apple_music_url"],
 )
 class SongType:
     id: int = strawberry_django.field()
