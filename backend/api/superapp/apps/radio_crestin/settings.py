@@ -136,6 +136,12 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_contactmessage"),
                 },
                 {
+                    "title": lambda request: _("Station Agreements"),
+                    "icon": "handshake",
+                    "link": reverse_lazy("admin:radio_crestin_stationagreement_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationagreement"),
+                },
+                {
                     "title": lambda request: _("Announcements"),
                     "icon": "campaign",
                     "link": reverse_lazy("admin:radio_crestin_announcement_changelist"),

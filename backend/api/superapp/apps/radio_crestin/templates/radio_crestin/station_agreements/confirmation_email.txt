@@ -1,0 +1,21 @@
+{% autoescape off %}Bună ziua,
+
+{% if accepted %}Am primit acordul pentru {{ station_title }}. Vă mulțumim!{% else %}Am primit răspunsul dumneavoastră: {{ station_title }} nu mai dorește să apară în Radio Creștin. Vom scoate stația din site și din aplicații în cel mult câteva zile.{% endif %}
+
+Mai jos este o copie a ce ne-ați trimis pe {{ answered_at }}.
+
+{% for label, value in rows %}{{ label }}: {{ value }}
+{% endfor %}{% if accepted %}
+Confirmări bifate:
+{% for text in consents %}- {{ text }}
+{% endfor %}
+Termenii pentru stații (versiunea {{ submission.terms_version }}): {{ terms_url }}
+Semnat electronic de {{ submission.signature }}, din adresa IP {{ submission.ip|default:"-" }}.
+{% endif %}
+Puteți actualiza datele sau vă puteți schimba răspunsul oricând, din același link:
+{{ page_url }}
+
+Pentru orice întrebare, scrieți-ne la {{ contact_email }}.
+
+Echipa Radio Creștin
+{% endautoescape %}

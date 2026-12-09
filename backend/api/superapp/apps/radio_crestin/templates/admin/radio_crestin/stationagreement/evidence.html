@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+{% load tz %}
+{% comment %}
+  The App Store evidence (guideline 5.2.3), in English: print it to PDF and attach it in App Review Information.
+  The Romanian text of each confirmation is what the station saw and ticked; the English is a translation.
+{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Radio Creștin: station permissions ({{ generated_at }})</title>
+<style>
+  body { font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #111; margin: 32px auto; max-width: 900px; padding: 0 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 8px; border-bottom: 2px solid #e91e63; padding-bottom: 4px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 4px 8px; border-bottom: 1px solid #ddd; }
+  th { background: #f6f6f8; font-weight: 600; }
+  .muted { color: #666; }
+  .station { page-break-inside: avoid; border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .station table th { width: 190px; background: none; }
+  .consent { margin: 0 0 8px; }
+  .consent .en { color: #444; font-style: italic; }
+  .print { position: fixed; top: 16px; right: 16px; }
+  @media print { .print { display: none; } body { margin: 0 auto; } }
+</style>
+</head>
+<body>
+<button class="print" onclick="window.print()">Print / Save as PDF</button>
+
+<h1>Radio Creștin: permissions from the radio stations</h1>
+<p class="muted">App Store Review Guideline 5.2.3 · Generated {{ generated_at }}</p>
+
+<h2>How the permissions were collected</h2>
+<p>Radio Creștin (radiocrestin.ro), operated by {{ operator }} ({{ contact_email }}), is a free directory of Christian radio stations. Its apps play each station's own live stream and show the station's name, logo and the song being played.</p>
+<p>Each station was emailed a private link to a form on www.radiocrestin.ro. There the station's legal representative confirmed the station's details and its owner (company, non-profit or individual), ticked each confirmation below, and signed by typing their full name. For every answer we store the exact text of each confirmation shown, the terms version, the date and time, the IP address and the browser. The signer receives a copy by email and can update or withdraw the permission at any time from the same link.</p>
+<p>The full Station Terms: <a href="{{ terms_url }}">{{ terms_url }}</a> (current version {{ terms_version }}).</p>
+
+<h2>Summary</h2>
+<table>
+  <tr><th>Station</th><th>Owner</th><th>Signed by</th><th>Date</th></tr>
+  {% for agreement in accepted %}{% with s=agreement.latest_submission %}
+  <tr><td>{{ s.station_name }}</td><td>{{ s.legal_name }}{% if s.tax_id %} ({{ s.tax_id }}){% endif %}</td><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %}</td><td>{{ s.created_at|utc|date:"Y-m-d" }}</td></tr>
+  {% endwith %}{% empty %}
+  <tr><td colspan="4" class="muted">No station has accepted yet.</td></tr>
+  {% endfor %}
+</table>
+<p>{{ accepted|length }} station{{ accepted|length|pluralize }} accepted.{% if others or missing %} {{ others|length|add:missing.count }} not yet (listed at the end).{% endif %}</p>
+
+<h2>Permissions, station by station</h2>
+{% for agreement in accepted %}{% with s=agreement.latest_submission %}
+<div class="station">
+  <h3>{{ s.station_name }}</h3>
+  <table>
+    <tr><th>Website</th><td>{{ s.station_website|default:"-" }}</td></tr>
+    <tr><th>Stream</th><td style="white-space:pre-wrap">{{ s.stream_urls|default:"-" }}</td></tr>
+    <tr><th>Owner</th><td>{{ s.legal_name }} · {{ s.get_owner_type_display }}</td></tr>
+    {% if s.tax_id %}<tr><th>Tax ID</th><td>{{ s.tax_id }}</td></tr>{% endif %}
+    {% if s.registration_number %}<tr><th>Registration number</th><td>{{ s.registration_number }}</td></tr>{% endif %}
+    <tr><th>Address</th><td>{{ s.address }}, {{ s.country }}</td></tr>
+    {% if s.music_licences %}<tr><th>Music licences</th><td style="white-space:pre-wrap">{{ s.music_licences }}</td></tr>{% endif %}
+    <tr><th>Representative</th><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %} · {{ s.representative_email }}{% if s.representative_phone %} · {{ s.representative_phone }}{% endif %}</td></tr>
+    <tr><th>Signature (typed name)</th><td>{{ s.signature }}</td></tr>
+    <tr><th>Accepted</th><td>{{ s.created_at|utc|date:"Y-m-d H:i" }} UTC · IP {{ s.ip|default:"-" }}</td></tr>
+    <tr><th>Terms version</th><td>{{ s.terms_version }}</td></tr>
+  </table>
+  <div><strong>Confirmations ticked</strong> (Romanian original, then English translation):</div>
+  <ol>
+    {% for ro, en in agreement.consent_rows %}<li class="consent">{{ ro }}{% if en %}<br><span class="en">{{ en }}</span>{% endif %}</li>{% endfor %}
+  </ol>
+</div>
+{% endwith %}{% endfor %}
+
+{% if others or missing %}
+<h2>Stations without an accepted permission yet</h2>
+<table>
+  <tr><th>Station</th><th>Status</th><th>Request sent</th></tr>
+  {% for agreement in others %}<tr><td>{{ agreement }}</td><td>{{ agreement.get_status_display }}</td><td>{{ agreement.last_sent_at|utc|date:"Y-m-d"|default:"-" }}</td></tr>{% endfor %}
+  {% for station in missing %}<tr><td>{{ station.title }}</td><td>No request yet</td><td>-</td></tr>{% endfor %}
+</table>
+{% endif %}
+</body>
+</html>

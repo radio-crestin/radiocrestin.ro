@@ -15,5 +15,6 @@ from .playlist_update_api import StationPlaylistUpdateView
 from .announcements_api import AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView
 from .forms_api import FormPageView, FormResultsView, FormSubmitView
 from .contact_api import ContactMessageView
+from .station_agreements_api import StationAgreementView
 from .background_images_api import BackgroundImageListView
 from .daily_verse_api import DailyVerseView

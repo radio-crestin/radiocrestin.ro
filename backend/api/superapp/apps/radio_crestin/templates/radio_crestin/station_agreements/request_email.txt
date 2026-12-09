@@ -1,0 +1,22 @@
+{% autoescape off %}Bună ziua,
+{% if reminder %}
+Revenim cu rugămintea de mai jos, la care nu am primit încă răspuns.
+{% endif %}
+Vă scriem de la Radio Creștin (radiocrestin.ro), platforma gratuită prin care ascultătorii găsesc posturile de radio creștine într-un singur loc: pe site, în aplicațiile de telefon, pe Apple TV, Android TV și în mașină.
+
+{{ station_title }} apare în Radio Creștin. Apple ne cere acum dovada că fiecare stație este de acord să fie redată în aplicațiile noastre, așa că vă rugăm să ne confirmați acordul dumneavoastră. Durează 2-3 minute:
+
+{{ page_url }}
+
+Am completat deja ce știm despre stație. Vă rugăm să verificați datele, să adăugați datele titularului stației (firmă, asociație sau persoană fizică) și ale reprezentantului, apoi să bifați confirmările. Termenii: {{ terms_url }}
+
+Linkul este doar pentru {{ station_title }}: îl puteți folosi oricând ca să actualizați datele sau să vă retrageți acordul. Vă rugăm să nu îl dați mai departe.
+
+Dacă nu doriți ca {{ station_title }} să apară în Radio Creștin, puteți alege acest lucru în același formular și vom scoate stația.
+
+Pentru orice întrebare, răspundeți la acest email.
+
+Vă mulțumim,
+Echipa Radio Creștin
+{{ site_url }}
+{% endautoescape %}

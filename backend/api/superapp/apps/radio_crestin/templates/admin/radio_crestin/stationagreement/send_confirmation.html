@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% comment %}
+  Before the request emails go out: who gets one, who has no address, and the email itself.
+  Posts back to the same URL (the list's action or the agreement's detail action) with confirm=yes.
+{% endcomment %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+    <div class="max-w-3xl">
+        {% component "unfold/components/card.html" with title=title %}
+            <form method="post" class="flex flex-col gap-4">
+                {% csrf_token %}
+                <input type="hidden" name="confirm" value="yes">
+                <input type="hidden" name="action" value="{{ action_name }}">
+                {% for id in selected_ids %}<input type="hidden" name="_selected_action" value="{{ id }}">{% endfor %}
+
+                <h3 class="font-semibold text-lg text-important">
+                    {% blocktrans count total=with_address|length %}Send the request to {{ total }} station?{% plural %}Send the request to {{ total }} stations?{% endblocktrans %}
+                </h3>
+                <p>{% trans "Stations that already got one receive it again as a reminder. Each station gets its own secret link." %}</p>
+
+                {% if with_address %}
+                    <ul class="list-disc pl-6">
+                        {% for agreement in with_address %}
+                            <li>{{ agreement }} &rarr; {{ agreement.send_to }}{% if agreement.sent_count %} <span class="opacity-70">({% blocktrans count n=agreement.sent_count %}sent once{% plural %}sent {{ n }} times{% endblocktrans %})</span>{% endif %}{% if agreement.status == "accepted" %} <span class="text-orange-600">{% trans "already accepted" %}</span>{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if without_address %}
+                    <p class="text-red-600 font-medium">{% trans "No email address, so nothing is sent to:" %}
+                        {% for agreement in without_address %}{{ agreement }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+                        {% trans "Add one in their \"Send to\" field." %}</p>
+                {% endif %}
+
+                {% if preview %}
+                    <div class="border border-base-200 rounded-default p-4 dark:border-base-700">
+                        <div class="text-xs opacity-70 mb-1">{% blocktrans with station=with_address.0 %}The email {{ station }} gets{% endblocktrans %}</div>
+                        <div class="font-semibold mb-2">{{ preview.subject }}</div>
+                        <pre style="white-space:pre-wrap;font-family:inherit;margin:0">{{ preview.body }}</pre>
+                    </div>
+                {% endif %}
+
+                <div class="flex flex-row gap-2">
+                    {% if with_address %}
+                        {% component "unfold/components/button.html" with submit=1 %}{% trans "Send" %}{% endcomponent %}
+                    {% endif %}
+                    {% component "unfold/components/button.html" with href=cancel_url variant="default" %}
+                        {% trans "Cancel" %}
+                    {% endcomponent %}
+                </div>
+            </form>
+        {% endcomponent %}
+    </div>
+{% endblock %}

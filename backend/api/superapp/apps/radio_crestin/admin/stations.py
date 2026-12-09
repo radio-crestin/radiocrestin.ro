@@ -85,7 +85,7 @@ class StationsMetadataFetchInline(SuperAppStackedInline):
 @admin.register(Stations, site=superapp_admin_site)
 class StationsAdmin(SuperAppModelAdmin):
     resource_class = StationResource
-    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status']
+    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status', 'agreement_display']
     list_filter = ['disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
     list_per_page = 100  # every station (~75) on one page
     search_fields = ['title', 'slug', 'website', 'email']
@@ -321,7 +321,8 @@ class StationsAdmin(SuperAppModelAdmin):
             'latest_station_uptime',
             'latest_station_now_playing',
             'latest_station_now_playing__song',
-            'latest_station_now_playing__song__artist'
+            'latest_station_now_playing__song__artist',
+            'agreement',
         ).prefetch_related('groups')
 
     # Admin actions for manual scraping + playlist API key management
@@ -345,9 +346,29 @@ class StationsAdmin(SuperAppModelAdmin):
     # Detail actions for individual stations
     actions_detail = [
         'scrape_single_station_sync',
-        'scrape_single_station_async'
+        'scrape_single_station_async',
+        'open_agreement',
     ]
     actions_list = ['rebuild_website']
+
+    @admin.display(description=_("Agreement"))
+    def agreement_display(self, obj):
+        """The station's permission for the apps (Station Agreements), linked to it."""
+        from .station_agreements import status_badge
+
+        agreement = getattr(obj, 'agreement', None)
+        if agreement is None:
+            return '-'
+        url = reverse('admin:radio_crestin_stationagreement_change', args=(agreement.pk,))
+        return format_html('<a href="{}">{}</a>', url, status_badge(agreement.status, agreement.get_status_display()))
+
+    @unfold.decorators.action(description=_("Agreement"))
+    def open_agreement(self, request, object_id: int):
+        """The station's agreement, created (addressed to the station's email) if it has none."""
+        from ..services import station_agreements
+
+        agreement = station_agreements.for_station(Stations.objects.get(pk=object_id))
+        return redirect(reverse('admin:radio_crestin_stationagreement_change', args=(agreement.pk,)))
 
     @unfold.decorators.action(description=_("Rebuild website now"), permissions=['change'])
     def rebuild_website(self, request):
