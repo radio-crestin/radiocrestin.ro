@@ -68,13 +68,16 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 # A Romanian hyphen sent with spaces ("El ne - a iubit", "Pregateste - te"): the word goes on after it.
 # "a", "o" and the like join only a short word ("S - a", "Într - o", "ne - a"): after a long one they are words
 # of their own ("Cunoasterea lui Dumnezeu - o prioritate").
-SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați)\b))|'
+SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați|aceea|acum)\b))|'
                            r'(\b(?i:intr|într|dintr|printr) [-–] (?=(un|una)\b))|'
-                           r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le)\b|n[^aeiouăâî\W\d]))')
+                           r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le|L|I)\b|n[^aeiouăâî\W\d]))')
+# A genre tagged at a title's end ("Într-o iesle ne-nsemnata | Colind"); "- Instrumental" is the recording's.
+GENRE_TAG = re.compile(r'\s*[-–|]\s*(colinde?|christmas|worship|craciun)\s*$', re.IGNORECASE)
+INSTRUMENTAL_TAG = re.compile(r'\s*[-–|]\s*instrumental\s*$', re.IGNORECASE)
 # YouTube's "Artist - Topic" channels, sent as a title's part.
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
 # A title that names no song: a CD's track ("Track 03"), a player's placeholder.
-SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|topic)([\W\d_]|$)')
+SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|publicitate|topic)([\W\d_]|$)')
 PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|piesa|melodia|melodie|audio|titlu|untitled( project)?|unknown|'
                                r'necunoscut|muzica( crestina)?|cantari( crestine)?)(\s*[-–]?\s*\d*)', re.IGNORECASE)
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
@@ -95,7 +98,7 @@ NAME = r"(?:[A-ZĂÂÎȘȚŞŢ][\w'.]*|și|si|&|and)"
 GLUED = re.compile(rf'^({NAME}(?:\s+{NAME}){{1,4}})-(?=[A-ZĂÂÎȘȚŞŢ])(.+)$')
 # A track number, a date or a time where the artist should be ("07", "081226", "12.00 003"); bands named
 # by a number ("1907", "477") stay.
-NOT_AN_ARTIST = re.compile(r'\d{1,2}|\d{5,}|[\d\s]*[.:][\d\s.:]*')
+NOT_AN_ARTIST = re.compile(r'\d{1,2}|\d{5,}|[\d\s]*[.:][\d\s.:]*')     # "477" is a band
 YEAR = re.compile(r'(19|20)\d{2}')
 JOINED_ARTIST = re.compile(r'^(&|și|si|and|feat\.?|ft\.?)\s', re.IGNORECASE)
 NOT_A_NAME = {'', 'unknown', 'unknown artist', 'artist necunoscut', 'necunoscut', 'various', 'various artists'}
@@ -273,6 +276,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     if artist and (cut := TRAILING_FEATURING.sub('', title)) and cut.count('(') == cut.count(')'):
         title = cut         # with the artist known, what follows "ft." is who sings with: not the title
     title = SPACED_HYPHEN.sub(lambda m: m.group(0).replace(' - ', '-').replace(' – ', '-'), title)
+    title = GENRE_TAG.sub('', INSTRUMENTAL_TAG.sub(' (Instrumental)', title)) or title
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
@@ -326,11 +330,11 @@ PSALM = re.compile(r'^psalm(ul|i|s)?\b')
 TALK_TITLE = re.compile(
     r'\b(ep(isod(ul)?)?\.?\s*\d+|predic(a|i)|sermon|studiu(l)? biblic|minutul de|meditati[aei]?|devotional|stiri|'
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
-    r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|'
+    r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
-                         r'radio|emisiun\w*|stiri|reclama|jingle|spot|promo|joni eareckson)\b')
+                         r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')

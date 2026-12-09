@@ -328,3 +328,19 @@ def test_un_joins_only_a_preposition_and_groups_lead_with_a_capital(title, artis
 ])
 def test_gospels_and_devotionals_by_who_sends_them(title, artist, expected):
     assert song_names.not_a_song(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('De - aceea Te laud', 'Mirela Ursulescu vol.1', ('De-aceea Te laud', 'Mirela Ursulescu')),
+    ('Sa - L Slavim', 'Cristi Pascari Family', ('Sa-L Slavim', 'Cristi Pascari Family')),
+    ('Isus - Te iubesc', 'Elim', ('Isus - Te iubesc', 'Elim')),
+    ('Diana Scridon - Într-o iesle ne-nsemnata | Colind', 'Diana Scridon', ('Într-o iesle ne-nsemnata', 'Diana Scridon')),
+    ('Saviour Of The World - Instrumental', 'Rivers & Robots', ('Saviour Of The World (Instrumental)', 'Rivers & Robots')),
+    ('O, ce zi de Craciun', 'Elim', ('O, ce zi de Craciun', 'Elim')),
+])
+def test_capital_clitics_and_genre_tags(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_advertising_is_talk():
+    assert song_names.not_a_song('PUBLICITATE', 'PUBLICITATE') == 'talk'
