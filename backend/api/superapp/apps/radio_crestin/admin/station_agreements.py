@@ -44,8 +44,7 @@ CSV_COLUMNS = (
     ('Email', lambda a, s: s.representative_email if s else ''),
     ('Phone', lambda a, s: s.representative_phone if s else ''),
     ('Music licences', lambda a, s: s.music_licences if s else ''),
-    ('Platforms allowed', lambda a, s: ' | '.join(s.platforms) if s else ''),
-    ('Signature', lambda a, s: s.signature if s else ''),
+    ('Session ID', lambda a, s: s.session_id if s else ''),
     ('Terms version', lambda a, s: s.terms_version if s else ''),
     ('Consents', lambda a, s: ' | '.join(c['key'] for c in s.consents) if s else ''),
     ('IP', lambda a, s: s.ip or '' if s else ''),
@@ -155,8 +154,8 @@ class StationAgreementAdmin(SuperAppModelAdmin):
         rows = [(_('Decision'), submission.get_decision_display()),
                 (_('Answered'), _utc(submission.created_at))]
         rows += station_agreement_emails.answer_rows(submission)
-        rows += [(_('Signature'), submission.signature or '-'), (_('Terms version'), submission.terms_version or '-'),
-                 (_('IP'), submission.ip or '-'), (_('User agent'), submission.user_agent or '-')]
+        rows += [(_('Terms version'), submission.terms_version or '-'), (_('IP'), submission.ip or '-'),
+                 (_('Browser session'), submission.session_id or '-'), (_('User agent'), submission.user_agent or '-')]
         table = format_html_join(
             '', '<tr><th style="padding:4px 16px 4px 0;text-align:left;vertical-align:top;white-space:nowrap">{}</th>'
                 '<td style="padding:4px 0;white-space:pre-wrap">{}</td></tr>', rows,
@@ -229,8 +228,9 @@ class StationAgreementAdmin(SuperAppModelAdmin):
         accepted = [a for a in agreements if a.status == AgreementStatus.ACCEPTED and a.latest_submission]
         for agreement in accepted:
             submission = agreement.latest_submission
-            agreement.platform_names = ', '.join(
-                str(PLATFORM_NAMES.get(key, key)) for key in submission.platforms)
+            # Where it shows now: Radio Creștin chooses the platforms for each station.
+            shows_on = agreement.station.platforms if agreement.station_id else []
+            agreement.platform_names = ', '.join(str(PLATFORM_NAMES.get(key, key)) for key in shows_on)
             agreement.consent_rows = [
                 (item['text'], terms.english_text(item['key'], item['text'], submission.terms_version))
                 for item in submission.consents

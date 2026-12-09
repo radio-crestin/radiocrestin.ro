@@ -9,8 +9,8 @@ Mai jos este o copie a ce ne-ați trimis pe {{ answered_at }}:
 Confirmări:
 {% for text in consents %}- {{ text }}
 {% endfor %}
-Termenii pentru stații (versiunea {{ submission.terms_version }}): {{ terms_url }}
-Semnat electronic de {{ submission.signature }}, din adresa IP {{ submission.ip|default:"-" }}.
+Termenii pentru stații: {{ terms_url }}
+Trimis de {{ submission.representative_name }}, din adresa IP {{ submission.ip|default:"-" }}.
 {% endif %}
 Puteți actualiza datele oricând, din același link:
 {{ page_url }}

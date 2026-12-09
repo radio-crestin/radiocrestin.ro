@@ -33,7 +33,7 @@
 
 <h2>How the permissions were collected</h2>
 <p>Radio Creștin (radiocrestin.ro), operated by {{ operator }} ({{ contact_email }}), is a free directory of Christian radio stations. Its apps play each station's own live stream and show the station's name, logo and the song being played.</p>
-<p>Each station was emailed a private link to a form on www.radiocrestin.ro. There the station's representative reviewed the station's details and its owner (company, non-profit or individual), chose the platforms where the station may appear, confirmed that the station holds the rights for what it broadcasts, accepted the Station Terms, and signed by typing their full name. The apps show each station only on the platforms it allowed. For every answer we store the exact text of each confirmation shown, the terms version, the date and time, the IP address and the browser. The signer receives a copy by email and can update or withdraw the permission at any time from the same link.</p>
+<p>Each station was emailed a private link to a form on www.radiocrestin.ro. There the station's representative reviewed the station's details and its owner (company, non-profit or individual), confirmed that the station holds the rights for what it broadcasts and accepted the Station Terms, then sent the form in their name: that is the electronic signature. A station that has not accepted can be kept off a platform (for example Apple TV), and a station that asks to be removed disappears from every app. For every answer we store the exact text of each confirmation shown, the terms version, the date and time, the IP address, the browser and the browser session. The signer receives a copy by email and can update or withdraw the permission at any time from the same link.</p>
 <p>The full Station Terms: <a href="{{ terms_url }}">{{ terms_url }}</a> (current version {{ terms_version }}).</p>
 
 <h2>Summary</h2>
@@ -60,10 +60,9 @@
     <tr><th>Address</th><td>{{ s.address }}, {{ s.country }}</td></tr>
     {% if s.music_licences %}<tr><th>Music licences</th><td style="white-space:pre-wrap">{{ s.music_licences }}</td></tr>{% endif %}
     <tr><th>Representative</th><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %} · {{ s.representative_email }}{% if s.representative_phone %} · {{ s.representative_phone }}{% endif %}</td></tr>
-    <tr><th>Signature (typed name)</th><td>{{ s.signature }}</td></tr>
-    <tr><th>Accepted</th><td>{{ s.created_at|utc|date:"Y-m-d H:i" }} UTC · IP {{ s.ip|default:"-" }}</td></tr>
+    <tr><th>Accepted</th><td>{{ s.created_at|utc|date:"Y-m-d H:i" }} UTC · IP {{ s.ip|default:"-" }} · browser session {{ s.session_id|default:"-" }}</td></tr>
     <tr><th>Terms version</th><td>{{ s.terms_version }}</td></tr>
-    <tr><th>Platforms allowed</th><td>{{ agreement.platform_names|default:"-" }}</td></tr>
+    <tr><th>Shown on</th><td>{{ agreement.platform_names|default:"-" }}</td></tr>
   </table>
   <div><strong>Confirmations ticked</strong> (Romanian original, then English translation):</div>
   <ol>

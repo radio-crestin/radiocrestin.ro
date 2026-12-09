@@ -1,5 +1,6 @@
 """Admin form fields that store a list of Platform keys in a JSONField, as checkboxes."""
 from django import forms
+from django.utils.translation import gettext_lazy as _
 from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 
 from ..models import Platform
@@ -17,7 +18,24 @@ class PlatformsField(forms.MultipleChoiceField):
 
 
 class StationPlatformsForm(forms.ModelForm):
-    hidden_platforms = PlatformsField()
+    """The station's platforms, ticked where it may show; kept as `hidden_platforms`, the ones left unticked,
+    so a platform added later shows every station until someone unticks it."""
+
+    allowed_platforms = PlatformsField(
+        label=_("Platforms"),
+        help_text=_("Where the station may show. A station that asked to be removed shows nowhere, and one that "
+                    "hasn't accepted its agreement yet stays off the platforms in Station Platforms settings."),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        hidden = set(self.instance.hidden_platforms or [])
+        self.fields['allowed_platforms'].initial = [key for key in Platform.values if key not in hidden]
+
+    def save(self, commit=True):
+        allowed = set(self.cleaned_data['allowed_platforms'])
+        self.instance.hidden_platforms = [key for key in Platform.values if key not in allowed]
+        return super().save(commit)
 
 
 class StationPlatformSettingsForm(forms.ModelForm):

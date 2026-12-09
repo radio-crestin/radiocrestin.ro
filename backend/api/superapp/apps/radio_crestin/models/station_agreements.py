@@ -3,7 +3,8 @@
 `StationAgreement` is the request: one per station, with the secret `code` of the station's own page
 (www.radiocrestin.ro/acord-statie/<code>/), where it checks what we prefilled and accepts or declines.
 `StationAgreementSubmission` is each answer, kept unchanged as evidence: what was filled in, the exact
-consent texts shown, the terms version, when, from which IP and browser.
+consent texts shown, the terms version, when, from which IP, browser and browser session. Ticking the
+confirmations and sending the form, in the representative's name, is the electronic signature.
 """
 import secrets
 
@@ -106,14 +107,9 @@ class StationAgreementSubmission(models.Model):
     representative_email = models.CharField(_("Representative email"), max_length=254, blank=True, default='')
     representative_phone = models.CharField(_("Representative phone"), max_length=40, blank=True, default='')
 
-    signature = models.CharField(_("Signature (typed name)"), max_length=100, blank=True, default='')
     notes = models.TextField(_("Notes"), blank=True, default='')
     decline_reason = models.TextField(_("Reason for declining"), blank=True, default='')
 
-    platforms = models.JSONField(
-        _("Platforms allowed"), default=list, blank=True,
-        help_text=_("Where the station agreed to show (platform keys)."),
-    )
     consents = models.JSONField(
         _("Consents"), default=list, blank=True,
         help_text=_("Each confirmation ticked, with the exact text shown: [{key, text}]."),
@@ -121,6 +117,10 @@ class StationAgreementSubmission(models.Model):
     terms_version = models.CharField(_("Terms version"), max_length=32, blank=True, default='')
 
     ip = models.GenericIPAddressField(_("IP"), null=True, blank=True)
+    session_id = models.CharField(
+        _("Browser session"), max_length=64, blank=True, default='',
+        help_text=_("A random id the page made when it was opened, the same for every answer sent from that tab."),
+    )
     country_code = models.CharField(_("Country (from IP)"), max_length=2, blank=True, default='')
     user_agent = models.CharField(_("User agent"), max_length=300, blank=True, default='')
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True, db_index=True)

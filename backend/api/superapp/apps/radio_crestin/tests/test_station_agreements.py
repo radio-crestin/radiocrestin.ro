@@ -1,6 +1,8 @@
 import os
 from unittest.mock import patch
 
+from django import forms
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
@@ -41,8 +43,7 @@ def accept(**overrides):
         'representative_name': 'Ion Popescu',
         'representative_role': 'Președinte',
         'representative_email': 'ion@radiosperanta.ro',
-        'signature': 'ion  popescu',
-        'platforms': list(Platform.values),
+        'session_id': '0f8e2c1a-5b7d-4e3f-9a2b-6c1d8e4f7a90',
         'consents': list(terms.CONSENT_KEYS),
     }
     data.update(overrides)
@@ -120,7 +121,7 @@ class PrefillTests(AgreementTestCase):
         station_agreements.record(self.agreement, answer)
         values = station_agreements.prefill(self.agreement)
         self.assertEqual(values['legal_name'], 'Asociația Speranța')
-        self.assertEqual(values['signature'], '')
+        self.assertEqual(values['decline_reason'], '')
 
 
 def _post(data):
@@ -155,7 +156,8 @@ class ApiTests(AgreementTestCase):
         body = response.json()
         self.assertEqual(body['station']['title'], 'Radio Speranța')
         self.assertEqual([c['key'] for c in body['consents']], list(terms.CONSENT_KEYS))
-        self.assertIn(terms.TERMS_VERSION, body['consents'][-1]['text'])
+        self.assertEqual(body['terms']['version'], terms.TERMS_VERSION)
+        self.assertNotIn('versiunea', body['consents'][-1]['text'])
         self.assertEqual(body['terms']['operator'], 'Nicolae Iosif')
         self.assertIsNone(body['answer'])
         self.agreement.refresh_from_db()
@@ -186,11 +188,10 @@ class ApiTests(AgreementTestCase):
         self.assertEqual(submission.decision, Decision.ACCEPT)
         self.assertEqual(submission.station_website, 'https://radiosperanta.ro')
         self.assertEqual(submission.station_email, 'contact@radiosperanta.ro')
-        self.assertEqual(submission.signature, 'ion popescu')
+        self.assertEqual(submission.session_id, '0f8e2c1a-5b7d-4e3f-9a2b-6c1d8e4f7a90')
         self.assertEqual(submission.terms_version, terms.TERMS_VERSION)
         self.assertEqual([c['key'] for c in submission.consents], list(terms.CONSENT_KEYS))
         self.assertEqual(submission.consents[0]['text'], terms.consent_text('rights'))
-        self.assertEqual(submission.platforms, list(Platform.values))
         self.assertEqual(submission.ip, '203.0.113.9')
         self.assertEqual(submission.user_agent, 'Test Browser')
         self.agreement.refresh_from_db()
@@ -207,14 +208,9 @@ class ApiTests(AgreementTestCase):
         self.assertNotIn('consent_rights', errors)
         self.assertFalse(StationAgreementSubmission.objects.exists())
 
-    def test_the_signature_is_the_representatives_name(self):
-        errors = self.post(accept(signature='Maria Ionescu')).json()['errors']
-        self.assertEqual(errors, {'signature': 'signature_mismatch'})
-        self.assertEqual(self.post(accept(signature='ION POPESCU', representative_name='Ion Popescu')).status_code, 200)
-
-    def test_diacritics_and_hyphens_do_not_break_the_signature(self):
-        response = self.post(accept(representative_name='Ștefan Țurcanu-Mîndru', signature='stefan turcanu mindru'))
-        self.assertEqual(response.status_code, 200, response.content)
+    def test_a_session_id_that_is_not_one_is_dropped(self):
+        self.post(accept(session_id='<script>'))
+        self.assertEqual(StationAgreementSubmission.objects.get().session_id, '')
 
     def test_entities_need_a_tax_id_and_role_individuals_do_not(self):
         errors = self.post(accept(tax_id='', representative_role='')).json()['errors']
@@ -402,43 +398,44 @@ class PlatformTests(AgreementTestCase):
     def test_a_new_station_shows_everywhere(self):
         self.assertEqual(self.shows_on(), list(Platform.values))
 
-    def test_the_answer_decides_at_once(self):
-        self.answer(accept(platforms=['web', 'apple_tv']))
-        self.assertEqual(self.shows_on(), ['web', 'apple_tv'])
+    def test_a_removal_request_hides_it_everywhere_until_it_accepts_again(self):
         self.answer(decline())
         self.assertEqual(self.shows_on(), [])
-
-    def test_accepting_needs_at_least_one_platform(self):
-        answer = station_agreements.validate(_post(accept(platforms=['not-a-platform'])))
-        self.assertEqual(answer.errors, {'platforms': 'required'})
-
-    def test_hidden_by_the_admin_wins_over_the_answer(self):
         self.answer(accept())
+        self.assertEqual(self.shows_on(), list(Platform.values))
+
+    def test_the_admin_chooses_the_platforms(self):
         self.station.hidden_platforms = ['carplay']
         self.station.save()
         self.assertNotIn('carplay', self.shows_on())
         self.assertIn('ios', self.shows_on())
 
-    def test_permission_platforms_wait_for_the_answer(self):
+    def test_permission_platforms_wait_for_an_accepted_answer(self):
         settings = StationPlatformSettings.load()
         settings.permission_required_platforms = ['apple_tv']
         settings.save()
         self.assertNotIn('apple_tv', self.shows_on())
         self.assertIn('android_tv', self.shows_on())
-        self.answer(accept(platforms=['apple_tv', 'web']))
-        self.assertEqual(self.shows_on(), ['web', 'apple_tv'])
+        self.answer(accept())
+        self.assertIn('apple_tv', self.shows_on())
 
-    def test_page_ticks_what_the_station_allowed_last_time(self):
-        self.assertEqual(station_agreements.page_data(self.agreement)['platforms']['selected'], list(Platform.values))
-        self.answer(accept(platforms=['android']))
-        self.agreement.refresh_from_db()
-        self.assertEqual(station_agreements.page_data(self.agreement)['platforms']['selected'], ['android'])
+    def test_the_admin_ticks_where_it_shows_and_the_rest_is_kept_hidden(self):
+        from ..forms.platform_choices import StationPlatformsForm
+
+        form_class = forms.modelform_factory(Stations, form=StationPlatformsForm, fields=[])
+        form = form_class({'allowed_platforms': ['web', 'android']}, instance=self.station)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(self.shows_on(), ['web', 'android'])
+        self.assertEqual(form_class(instance=self.station).fields['allowed_platforms'].initial, ['web', 'android'])
 
     def test_the_api_sends_platforms_and_leaves_out_a_station_shown_nowhere(self):
-        self.answer(accept(platforms=['web', 'ios']))
+        self.station.hidden_platforms = ['carplay']
+        self.station.save()
         query = '{ stations { slug platforms } }'
         stations = self.client.get('/graphql', {'query': query}).json()['data']['stations']
-        self.assertIn({'slug': 'radio-speranta', 'platforms': ['web', 'ios']}, stations)
+        expected = [key for key in Platform.values if key != 'carplay']
+        self.assertIn({'slug': 'radio-speranta', 'platforms': expected}, stations)
         self.answer(decline())
         stations = self.client.get('/graphql', {'query': query}).json()['data']['stations']
         self.assertNotIn('radio-speranta', [s['slug'] for s in stations])

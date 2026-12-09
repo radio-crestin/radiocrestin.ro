@@ -110,7 +110,7 @@ class StationsAdmin(SuperAppModelAdmin):
                 # Grouped together: the allowlist only applies when not public
                 'is_public', 'visible_to_devices',
                 'website', 'email',
-                'hidden_platforms', 'platforms_display',
+                'allowed_platforms', 'platforms_display',
             ),
         }),
         (_("Streaming"), {

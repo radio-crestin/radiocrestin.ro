@@ -2,8 +2,8 @@
 
 A platform is left out when:
 - the admin hid the station there (`Stations.hidden_platforms`);
-- the station's latest answer declined (left out everywhere) or didn't allow that platform;
-- the platform needs the station's permission (StationPlatformSettings) and the station hasn't allowed it yet.
+- the station's latest answer declined (left out everywhere);
+- the platform needs the station's permission (StationPlatformSettings) and the station hasn't accepted yet.
 
 The apps show a station only on the platforms it lists. A station that shows nowhere is left out of the
 API's station lists, so app versions that don't read `platforms` yet don't show it either.
@@ -15,12 +15,9 @@ def compute(station: Stations, agreement: StationAgreement | None, required: set
     answer = agreement.latest_submission if agreement else None
     if answer is not None and answer.decision == Decision.DECLINE:
         return []
-    allowed = set(answer.platforms) if answer is not None else None
+    accepted = answer is not None
     hidden = set(station.hidden_platforms or [])
-    return [
-        key for key in Platform.values
-        if key not in hidden and (key in allowed if allowed is not None else key not in required)
-    ]
+    return [key for key in Platform.values if key not in hidden and (accepted or key not in required)]
 
 
 def _required() -> set[str]:

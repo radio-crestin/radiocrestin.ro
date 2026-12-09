@@ -52,22 +52,11 @@ CONSENTS = (
     ),
     Consent(
         'terms',
-        'Accept Termenii pentru stații (versiunea {version}) și Politica de confidențialitate.',
-        'I accept the Station Terms (version {version}) and the Privacy Policy.',
+        'Accept Termenii pentru stații și Politica de confidențialitate.',
+        'I accept the Station Terms and the Privacy Policy.',
     ),
 )
 
-# The platforms' names in the signer's copy (the website's form has its own copy of them).
-PLATFORM_LABELS_RO = {
-    'web': 'Site-ul radiocrestin.ro',
-    'ios': 'iPhone și iPad',
-    'carplay': 'CarPlay',
-    'android': 'Android (telefon și tabletă)',
-    'android_auto': 'Android Auto',
-    'apple_tv': 'Apple TV',
-    'android_tv': 'Android TV',
-    'desktop': 'Calculator (Mac, Windows, Linux)',
-}
 CONSENT_KEYS = tuple(consent.key for consent in CONSENTS)
 _BY_KEY = {consent.key: consent for consent in CONSENTS}
 

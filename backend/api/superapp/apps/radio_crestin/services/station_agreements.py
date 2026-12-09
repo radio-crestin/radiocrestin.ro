@@ -3,7 +3,7 @@
 The page is www.radiocrestin.ro/acord-statie/<code>/; it reads and writes through
 /api/v1/station-agreements/<code>/ (views/station_agreements_api.py).
 """
-import unicodedata
+import re
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
@@ -12,7 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..models import (
-    AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType, Platform, StationAgreement,
+    AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType, StationAgreement,
     StationAgreementSubmission, Stations,
 )
 from . import station_agreement_terms as terms, station_platforms
@@ -38,13 +38,12 @@ FIELDS = {
     'representative_role': (100, 'text'),
     'representative_email': (254, 'email'),
     'representative_phone': (40, 'text'),
-    'signature': (100, 'text'),
     'notes': (2000, 'multiline'),
     'decline_reason': (2000, 'multiline'),
 }
 ACCEPT_REQUIRED = (
     'station_name', 'owner_type', 'legal_name', 'address', 'country',
-    'representative_name', 'representative_email', 'signature',
+    'representative_name', 'representative_email',
 )
 # Required unless the station belongs to an individual.
 ENTITY_REQUIRED = ('tax_id', 'representative_role')
@@ -53,6 +52,8 @@ DECLINE_FIELDS = ('station_name', 'representative_name', 'representative_role', 
                   'representative_phone', 'decline_reason')
 
 _url_validator = URLValidator(schemes=['http', 'https'])
+# The page's random browser session id (crypto.randomUUID()); anything else is dropped.
+SESSION_ID = re.compile(r'^[A-Za-z0-9-]{8,64}$')
 
 
 # Creating requests ---------------------------------------------------------------------------------------
@@ -112,9 +113,8 @@ def prefill(agreement: StationAgreement) -> dict:
     """The form's starting values: the station's last answer, else what we know about the station."""
     last = agreement.latest_submission
     if last is not None:
-        # Every answer is signed again, and a reason belongs to the answer it came with.
-        fresh = ('signature', 'decline_reason')
-        return {name: '' if name in fresh else getattr(last, name) for name in FIELDS}
+        # A reason belongs to the answer it came with.
+        return {name: '' if name == 'decline_reason' else getattr(last, name) for name in FIELDS}
 
     station = agreement.station
     values = {name: '' for name in FIELDS}
@@ -170,11 +170,6 @@ def page_data(agreement: StationAgreement) -> dict:
             'at': last.created_at.isoformat(),
             'terms_version': last.terms_version,
         } if last else None,
-        # Every platform, in order; ticked: what the station allowed last time, else all of them.
-        'platforms': {
-            'options': list(Platform.values),
-            'selected': list(last.platforms) if last and last.decision == Decision.ACCEPT else list(Platform.values),
-        },
         'consents': terms.public_consents(),
         'terms': {
             'version': terms.TERMS_VERSION,
@@ -204,14 +199,15 @@ def mark_opened(agreement: StationAgreement):
 class Answer:
     decision: str = ''
     values: dict = field(default_factory=dict)
-    platforms: list = field(default_factory=list)
     consents: list = field(default_factory=list)
+    session_id: str = ''
     errors: dict = field(default_factory=dict)
 
 
 def validate(post) -> Answer:
     """The page's answer (form fields, `consents` repeated per ticked key), with {field: code} errors."""
-    answer = Answer(decision=post.get('decision', ''))
+    session_id = str(post.get('session_id', ''))
+    answer = Answer(decision=post.get('decision', ''), session_id=session_id if SESSION_ID.match(session_id) else '')
     if answer.decision not in Decision.values:
         answer.errors['decision'] = 'invalid_choice'
         return answer
@@ -264,16 +260,6 @@ def _check_accept(post, answer: Answer):
     _require(answer, required)
     answer.values['decline_reason'] = ''
 
-    signature = answer.values['signature']
-    if signature and 'signature' not in answer.errors and \
-            _normalized_name(signature) != _normalized_name(answer.values['representative_name']):
-        answer.errors['signature'] = 'signature_mismatch'
-
-    chosen = _getlist(post, 'platforms')
-    answer.platforms = [key for key in Platform.values if key in chosen]
-    if not answer.platforms:
-        answer.errors['platforms'] = 'required'
-
     ticked = _getlist(post, 'consents')
     missing = [key for key in terms.CONSENT_KEYS if key not in ticked]
     if missing:
@@ -288,12 +274,6 @@ def _require(answer: Answer, names):
             answer.errors[name] = 'required'
 
 
-def _normalized_name(text: str) -> str:
-    """Compares names without case, diacritics or punctuation: "Ion  Popescu-Ionescu" = "ion popescu ionescu"."""
-    without_marks = ''.join(c for c in unicodedata.normalize('NFKD', text) if not unicodedata.combining(c))
-    words = ''.join(c if c.isalnum() else ' ' for c in without_marks.casefold()).split()
-    return ' '.join(words)
-
 
 def record(agreement: StationAgreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> StationAgreementSubmission:
     """Stores the answer as a new, unchanged submission and moves the agreement to Accepted or Declined."""
@@ -301,7 +281,7 @@ def record(agreement: StationAgreement, answer: Answer, *, ip=None, country_code
         submission = StationAgreementSubmission.objects.create(
             agreement=agreement,
             decision=answer.decision,
-            platforms=answer.platforms,
+            session_id=answer.session_id,
             consents=answer.consents,
             terms_version=terms.TERMS_VERSION if answer.decision == Decision.ACCEPT else '',
             ip=ip,
