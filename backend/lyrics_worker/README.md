@@ -62,9 +62,17 @@ lines, a median 0.21 s off, 83% within 0.5 s, 91% within 1 s; MAI's word times t
 off, 79% within 0.5 s, 86% within 1 s. Across the 43 songs the worker timed, the two agree within 0.5 s on 80%
 of 1410 lines.
 
-What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5), the questions about
-$0.0022 and the description $0.0008 (Gemini 3.8 Flash on its flex tier): about $8.80 per 1000 songs found, $1
-per 1000 not found, and seconds a song. How the models were chosen: [The models](#the-models).
+What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5), the questions about $0.001
+and the description $0.0008, each job on the cheapest model that did it as well as the best: about $7.60 per
+1000 songs found, $0.10 per 1000 not found, and seconds a song. How the models were chosen: [The models](#the-models).
+
+| Job (`llm.JOBS`) | Model | Setting |
+|---|---|---|
+| `pick` the YouTube upload, or say it is not a song | z-ai/glm-5.3-flash:floor | `PICK_MODEL` |
+| `copy` lyrics out of a video's description | z-ai/glm-5.3-flash:floor | `COPY_MODEL` |
+| `arrange` found lyrics as the recording sings them | z-ai/glm-5.3-flash:floor | `ARRANGE_MODEL` |
+| `tidy` the transcript into our lyrics, shown to listeners | google/gemini-3.8-flash:floor | `TIDY_MODEL` |
+| `describe` the song from 20 s of it (also its real title) | google/gemini-3.8-flash:floor | `DESCRIBE_MODEL` (must hear) |
 
 ### The models
 
@@ -73,14 +81,18 @@ worker's own code, scored against what is known (the upload the lyrics proved, p
 lyrics, the census' rows that are not songs, titles prod has both with and without diacritics), and the
 description against Claude Sonnet 5.5 and GPT-6.2 Sol, which agree with each other.
 
-| Model (questions) | Romanian titles right | Picks wrong | Transcript tidied | Lyrics' spelling kept | $ per song | s per question |
+| Model | Romanian titles right | Picks acted on wrongly | Transcript tidied | Lyrics' spelling kept | $ per 1000 picks / arranged | s per question |
 |---|---|---|---|---|---|---|
-| **google/gemini-3.8-flash:floor** | 92.5% | 0 of 52 | 0.951 | 95% | 0.0022 | 2-4 |
-| openai/gpt-6-luna:floor | 92.5% | 1 | 0.934 | 94% | 0.0006 | 5-8 |
-| google/gemini-3.1-flash-lite:floor | 92.5% | 1 (a promo, sure) | 0.936 | 79% | 0.0012 | 1-2 |
-| deepseek/deepseek-v4.1-flash-1017:floor | 62.5% | 0 | 0.936 | 99% | 0.0016 | 4-27 |
-| z-ai/glm-5.3-flash:floor | 65% | 0 | 0.935 | 94% | 0.0004 | 1-4 |
-| openai/gpt-6.2-sol (for reference) | 97.5% | - | - | - | about 0.02 | - |
+| google/gemini-3.8-flash:floor | 92.5% | 0 of 52 | **0.951** | 95% | 0.36 / 0.99 | 2-4 |
+| z-ai/glm-5.3-flash:floor | 65% | **0** | 0.935 | 94% | **0.06 / 0.19** | 1-4 |
+| openai/gpt-6-luna:floor | 92.5% | 1 song lost | 0.934 | 94% | 0.08 / 0.32 | 5-8 |
+| google/gemini-3.1-flash-lite:floor | 92.5% | 1 (a promo) | 0.936 | 79% | 0.21 / 0.46 | 1-2 |
+| deepseek/deepseek-v4.1-flash-1017:floor | 62.5% | 1 song lost | 0.936 | 99% | 0.14 / 0.98 | 4-27 |
+| openai/gpt-6.2-sol (for reference) | 97.5% | - | - | - | - | - |
+
+- Picking, copying and arranging write no Romanian of their own (they compare, or copy lines already written),
+  so GLM 5.3 Flash does them as well as Gemini for a fifth to a sixth of the price; tidying writes the lyrics
+  listeners read, and the description renames songs, so both stay with Gemini.
 
 - Flex (`:floor`) halves Gemini's price and was no slower (2.0 s a pick either way).
 - The description needs a model that hears: without lyrics, the text models (Claude, GPT, DeepSeek) say nothing
@@ -140,8 +152,8 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | `SEARCH_CONCURRENCY`, `DOWNLOAD_CONCURRENCY`, `LLM_CONCURRENCY`, `TRANSCRIPTION_CONCURRENCY` | 4, 2, 4, 4 | Songs in each network stage at once |
 | `CPU_JOBS` | 2 | Songs fingerprinting or solving LRCLIB's proof of work at once |
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
-| `LLM_PROVIDER`, `LLM_MODEL` | openrouter, google/gemini-3.8-flash:floor | The questions' model ([The models](#the-models)); `:floor` takes the cheapest provider, flex tiers included. Or `gemini`, gemini-3.8-flash (Google's own API, about 10% cheaper; a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `anthropic`, claude-haiku-5-5; with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` |
-| `DESCRIBE_MODEL` | `LLM_MODEL` | The model that hears 20 s of each song to describe it; one that takes audio (Gemini) |
+| `LLM_PROVIDER`, `LLM_MODEL` | openrouter, each job's ([What a song costs](#transcription)) | `LLM_MODEL` answers every job without its own setting below; `:floor` takes the cheapest provider, flex tiers included. Or `gemini`, gemini-3.8-flash (Google's own API, about 10% cheaper; a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `anthropic`, claude-haiku-5-5; with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` |
+| `PICK_MODEL`, `COPY_MODEL`, `ARRANGE_MODEL`, `TIDY_MODEL`, `DESCRIBE_MODEL` | the table above | One job's model; `DESCRIBE_MODEL` must take audio (Gemini) |
 | `LLM_REASONING` | low | How much the models think before answering (OpenRouter's effort: none, minimal, low, medium, high) |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
 | `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.4, 0.2 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed. Against MAI-Transcribe's transcripts a song's own lyrics score 0.78-0.99, another song's at most 0.157 |

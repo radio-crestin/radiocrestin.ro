@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .backend import Backend, BackendError
 from .config import Settings, load_env_file
-from .llm import Questions, language_model
+from .llm import JOBS, Questions, language_model
 from .lrclib import Lrclib
 from .listener import Listener, TranscriptionUnavailable
 from .listener import check as check_transcription
@@ -110,13 +110,14 @@ class Runner:
 
 
 def build(settings: Settings) -> tuple[Backend, Pipeline]:
-    logger.info('Transcription: %s (OpenRouter), questions: %s %s, describing: %s', settings.asr_model_name,
-                settings.llm_provider, settings.llm_model_name, settings.describe_model_name)
+    names = {job: settings.job_model_name(job) for job in JOBS}
+    logger.info('Transcription: %s (OpenRouter); %s: %s', settings.asr_model_name, settings.llm_provider,
+                ', '.join(f'{job} {name}' for job, name in names.items()))
     backend = Backend(settings.backend_url, settings.worker_key, settings.worker_name)
     youtube = YouTube(settings.youtube_cookies, settings.youtube_proxy, settings.youtube_pot_provider_url,
                       settings.youtube_pause_seconds)
-    questions = Questions(language_model(settings.llm_provider, settings.llm_model_name, settings.llm_reasoning),
-                          language_model(settings.llm_provider, settings.describe_model_name, settings.llm_reasoning))
+    models = {name: language_model(settings.llm_provider, name, settings.llm_reasoning) for name in set(names.values())}
+    questions = Questions(models[names['tidy']], **{job: models[name] for job, name in names.items()})
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
     return backend, Pipeline(settings, backend, youtube, questions, lrclib, Listener(settings.asr_model_name))
 

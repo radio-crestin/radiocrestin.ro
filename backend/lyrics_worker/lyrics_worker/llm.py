@@ -164,17 +164,26 @@ class Verdict:
     reason: str
 
 
-class Questions:
-    """What the worker asks the models; every answer is checked before use. `describer` answers the
-    question that hears audio (DESCRIBE_MODEL), `model` the others (LLM_MODEL)."""
+# The worker's jobs for a model, each answered by its own (config.py JOB_MODELS): `pick` the YouTube upload,
+# `copy` lyrics out of a video's description, `arrange` found lyrics as sung, `tidy` a transcript into our
+# lyrics, `describe` the song from a clip of it.
+JOBS = ('pick', 'copy', 'arrange', 'tidy', 'describe')
 
-    def __init__(self, model: LanguageModel, describer: Optional[LanguageModel] = None):
-        self.model, self.describer = model, describer or model
+
+class Questions:
+    """What the worker asks the models; every answer is checked before use. `model` answers every job not
+    given its own (`pick=`, `copy=`, `arrange=`, `tidy=`, `describe=`)."""
+
+    def __init__(self, model: LanguageModel, **jobs: LanguageModel):
+        if unknown := set(jobs) - set(JOBS):
+            raise TypeError(f'no such job: {", ".join(sorted(unknown))}')
+        self.model = model
+        self.models = {job: jobs.get(job) or model for job in JOBS}
 
     def choose_video(self, title: str, artist: str, candidates: list) -> Verdict:
         # JSON keeps each title on its own line, inside its quotes: a title cannot pose as another part of the question.
         listed = '\n'.join(f'{number}: {_json(candidate.describe())}' for number, candidate in enumerate(candidates, 1))
-        answer = self.model.json(CHOOSE_SYSTEM, f'Metadata: {_json({"title": title, "artist": artist})}\n'
+        answer = self.models['pick'].json(CHOOSE_SYSTEM, f'Metadata: {_json({"title": title, "artist": artist})}\n'
                                                 f'Candidates:\n{listed}', CHOOSE_SCHEMA)
         number = answer.get('choice')
         choice = number - 1 if isinstance(number, int) and 1 <= number <= len(candidates) else None
@@ -182,7 +191,7 @@ class Questions:
         return Verdict(choice, confidence, bool(answer.get('is_song', True)), str(answer.get('reason') or '')[:200])
 
     def lyrics_from_description(self, title: str, artist: str, description: str) -> str:
-        answer = self.model.json(DESCRIPTION_SYSTEM, f'Song: {title}\nArtist: {artist}\n\nDescription:\n{description}',
+        answer = self.models['copy'].json(DESCRIPTION_SYSTEM, f'Song: {title}\nArtist: {artist}\n\nDescription:\n{description}',
                                  LYRICS_SCHEMA)
         lyrics = str(answer.get('lyrics') or '').strip()
         # Copied, not written: every line must be in the description.
@@ -193,15 +202,15 @@ class Questions:
         return lyrics
 
     def arrange_as_sung(self, title: str, artist: str, lyrics: str, transcript: str) -> str:
-        answer = self.model.json(ARRANGE_SYSTEM, f'Song: {title}\nArtist: {artist}\n\nLyrics:\n{lyrics}\n\n'
+        answer = self.models['arrange'].json(ARRANGE_SYSTEM, f'Song: {title}\nArtist: {artist}\n\nLyrics:\n{lyrics}\n\n'
                                                  f'Transcript of the recording:\n{transcript}', LYRICS_SCHEMA)
         return str(answer.get('lyrics') or '').strip()
 
     def tidy_transcript(self, title: str, artist: str, transcript: str, language: str) -> str:
-        answer = self.model.json(TIDY_SYSTEM, f'Song: {title}\nArtist: {artist}\nLanguage: {language}\n\n'
+        answer = self.models['tidy'].json(TIDY_SYSTEM, f'Song: {title}\nArtist: {artist}\nLanguage: {language}\n\n'
                                               f'Transcript:\n{transcript}', LYRICS_SCHEMA)
         return str(answer.get('lyrics') or '').strip()
 
     def describe(self, title: str, artist: str, upload: dict, lyrics: str, categories: list[dict],
                  clip: Optional[bytes]) -> dict:
-        return song_details.ask(self.describer, title, artist, upload, lyrics, categories, clip)
+        return song_details.ask(self.models['describe'], title, artist, upload, lyrics, categories, clip)

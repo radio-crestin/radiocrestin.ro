@@ -13,7 +13,8 @@ WORKER_SETTINGS = frozenset('''
     BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY TRANSCRIPTION_CONCURRENCY CPU_JOBS
     LYRICS_LANGUAGES ASR_MODEL
-    LLM_PROVIDER LLM_MODEL DESCRIBE_MODEL LLM_REASONING ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
+    LLM_PROVIDER LLM_MODEL PICK_MODEL COPY_MODEL ARRANGE_MODEL TIDY_MODEL DESCRIBE_MODEL LLM_REASONING
+    ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
     YOUTUBE_COOKIES YOUTUBE_PROXY YOUTUBE_POT_PROVIDER_URL YOUTUBE_PAUSE_SECONDS
@@ -36,6 +37,10 @@ def load_env_file(path: Path = BACKEND_ENV) -> None:
 # ":floor": the cheapest provider, flex tiers included: half Gemini's price, no slower (README.md#the-models).
 DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-flash',
                       'openrouter': 'google/gemini-3.8-flash:floor'}
+# Through OpenRouter each job has the cheapest model that did it as well as the best (llm.JOBS): GLM 5.3 Flash
+# picks uploads, copies and arranges lyrics; Gemini, best at Romanian and able to hear, writes and describes.
+JOB_MODELS = {'pick': 'z-ai/glm-5.3-flash:floor', 'copy': 'z-ai/glm-5.3-flash:floor',
+              'arrange': 'z-ai/glm-5.3-flash:floor'}
 # The transcription model OpenRouter serves, with word times: the most accurate of those tried on
 # sung Romanian and English, and the fastest (README.md#transcription).
 DEFAULT_ASR_MODEL = 'microsoft/mai-transcribe-2.5'
@@ -75,7 +80,12 @@ class Settings:
     languages: tuple[str, ...] = ('ro',)
     llm_provider: str = 'openrouter'
     llm_model: str = ''
-    # The model that hears a clip of each song to describe it (song_details.py): one that takes audio.
+    # Each job's own model (llm.JOBS; JOB_MODELS through OpenRouter, else llm_model): `describe_model` hears a
+    # clip of each song (song_details.py), so it must take audio.
+    pick_model: str = ''
+    copy_model: str = ''
+    arrange_model: str = ''
+    tidy_model: str = ''
     describe_model: str = ''
     # How much the models think before answering (OpenRouter's reasoning effort): none, minimal, low, ...
     llm_reasoning: str = 'low'
@@ -107,9 +117,10 @@ class Settings:
     def llm_model_name(self) -> str:
         return self.llm_model or DEFAULT_LLM_MODELS[self.llm_provider]
 
-    @property
-    def describe_model_name(self) -> str:
-        return self.describe_model or self.llm_model_name
+    def job_model_name(self, job: str) -> str:
+        """The job's own setting, else LLM_MODEL when set, else the job's default."""
+        default = JOB_MODELS.get(job) if self.llm_provider == 'openrouter' and not self.llm_model else None
+        return getattr(self, f'{job}_model') or default or self.llm_model_name
 
     @property
     def asr_model_name(self) -> str:
@@ -145,7 +156,8 @@ class Settings:
             languages=languages,
             llm_provider=provider,
             llm_model=os.environ.get('LLM_MODEL', ''),
-            describe_model=os.environ.get('DESCRIBE_MODEL', ''),
+            **{f'{job}_model': os.environ.get(f'{job.upper()}_MODEL', '')
+               for job in ('pick', 'copy', 'arrange', 'tidy', 'describe')},
             llm_reasoning=os.environ.get('LLM_REASONING', 'low').strip().lower(),
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
             lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.4),

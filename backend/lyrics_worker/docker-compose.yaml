@@ -23,6 +23,10 @@ services:
       - IDLE_SECONDS
       - LLM_CONCURRENCY
       - LLM_MODEL
+      - PICK_MODEL
+      - COPY_MODEL
+      - ARRANGE_MODEL
+      - TIDY_MODEL
       - DESCRIBE_MODEL
       - LLM_REASONING
       - LLM_PROVIDER

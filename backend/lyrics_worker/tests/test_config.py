@@ -35,3 +35,19 @@ def test_every_setting_the_worker_reads_is_one_it_may_load_and_the_container_get
     compose = (WORKER / 'docker-compose.yaml').read_text()
     passed = set(re.findall(r'^\s+- ([A-Z_]+)(?:=|$)', compose, re.MULTILINE))
     assert passed == WORKER_SETTINGS and not re.search(r'^\s+env_file:', compose, re.MULTILINE)
+
+
+def test_each_job_has_the_model_the_bench_chose_unless_a_setting_names_another():
+    from dataclasses import replace
+    from lyrics_worker.config import Settings
+    settings = Settings(backend_url='', worker_key='', worker_name='w')
+    chosen = {job: settings.job_model_name(job) for job in ('pick', 'copy', 'arrange', 'tidy', 'describe')}
+    assert chosen == {'pick': 'z-ai/glm-5.3-flash:floor', 'copy': 'z-ai/glm-5.3-flash:floor',
+                      'arrange': 'z-ai/glm-5.3-flash:floor', 'tidy': 'google/gemini-3.8-flash:floor',
+                      'describe': 'google/gemini-3.8-flash:floor'}
+    # LLM_MODEL answers every job without its own setting; a job's own setting wins.
+    one = replace(settings, llm_model='openai/gpt-6-luna:floor', describe_model='google/gemini-3.8-flash:floor')
+    assert one.job_model_name('pick') == 'openai/gpt-6-luna:floor'
+    assert one.job_model_name('describe') == 'google/gemini-3.8-flash:floor'
+    # Another provider's API serves only its own models.
+    assert replace(settings, llm_provider='gemini').job_model_name('pick') == 'gemini-3.8-flash'

@@ -124,3 +124,11 @@ def test_openrouter_sends_the_clip_as_an_mp3_beside_the_question(monkeypatch):
     text, clip = sent['messages'][1]['content']
     assert text == {'type': 'text', 'text': 'question'}
     assert clip == {'type': 'input_audio', 'input_audio': {'data': 'SUQz', 'format': 'mp3'}}
+
+
+def test_each_job_is_asked_of_its_own_model():
+    pick, tidy = Answers({'choice': 1, 'confidence': 0.9, 'is_song': True, 'reason': ''}), Answers({'lyrics': 'Har'})
+    questions = Questions(tidy, pick=pick)
+    questions.choose_video('Har', 'Elim', CANDIDATES)
+    questions.tidy_transcript('Har', 'Elim', 'har', 'Romanian')
+    assert 'Candidates' in pick.prompt and 'Transcript' in tidy.prompt
