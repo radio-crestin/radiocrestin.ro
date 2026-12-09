@@ -5,7 +5,14 @@ import { fill, type FieldCopy } from "@/components/Contact/copyText";
 import { CheckIcon, MusicIcon, RadioIcon } from "@/components/Contact/icons";
 import { isRequired, withScheme, type Errors, type FieldDef, type FieldError, type Values } from "@/components/Contact/schema";
 import contactStyles from "@/components/Contact/styles.module.scss";
-import { answerAgreement, loadAgreement, type AgreementPage } from "@/services/agreement";
+import {
+  agreementArtworkUrl,
+  answerAgreement,
+  loadAgreement,
+  type AgreementPage,
+  type ArtworkAnswer,
+} from "@/services/agreement";
+import ArtworkField, { type ArtworkChoice } from "./ArtworkField";
 import { AGREEMENT_COPY as COPY, KIND_COPY, PRIVACY_PATH, fieldCopyFor } from "./copy";
 import {
   NOTES_FIELD,
@@ -35,7 +42,9 @@ type Banner = keyof typeof COPY.banners;
 const NO_STATIONS: never[] = [];
 const NONE_TICKED: ReadonlySet<string> = new Set();
 
-// Our own logo stands in for a station without artwork: the top bar already shows it.
+const KEEP_CURRENT: ArtworkChoice = { kind: "current" };
+
+// Our own logo stands in for a station without artwork: it is not the station's.
 const isOwnArtwork = (url: string) => Boolean(url) && !url.includes("/images/radiocrestin_logo");
 
 const formatDate = (iso: string) =>
@@ -64,14 +73,20 @@ function fromServerErrors(kind: Kind, serverErrors: Record<string, string>): Err
   return errors;
 }
 
-/** The form's order: the sections, the notes, then the confirmations. */
+/** The form's order: the logo, the sections, the notes, then the confirmations. */
 function focusFirst(kind: Kind, errors: Errors, consentKeys: readonly string[]) {
-  const order = [...allFields(kind).map((f) => f.name), ...consentKeys.map(consentErrorKey)];
+  const order = ["artwork", ...allFields(kind).map((f) => f.name), ...consentKeys.map(consentErrorKey)];
   const name = order.find((n) => errors[n]);
   if (!name) return;
   const element = document.getElementById(inputId(name));
   element?.scrollIntoView({ behavior: "smooth", block: "center" });
   element?.focus({ preventScroll: true });
+}
+
+/** What the answer sends about the logo: only when it keeps the details. */
+function artworkAnswer(choice: ArtworkChoice): ArtworkAnswer {
+  if (choice.kind === "new") return { logo: choice.logo };
+  return choice.kind === "pending" ? { keep: true } : null;
 }
 
 /** What the API receives: the decision and the fields shown for it, trimmed; links get https://. */
@@ -95,6 +110,7 @@ export default function AgreementForm() {
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [artworkChoice, setArtworkChoice] = useState<ArtworkChoice>(KEEP_CURRENT);
   // One id for this open page, kept with every answer sent from it (the answer's browser session).
   const [sessionId] = useState(newSessionId);
   const topRef = useRef<HTMLDivElement>(null);
@@ -108,6 +124,7 @@ export default function AgreementForm() {
     // A returning party starts from its last answer, but ticks the confirmations again.
     setValues({ ...loaded.values, decision: loaded.answer?.decision ?? "accept" });
     setTicked(NONE_TICKED);
+    setArtworkChoice(loaded.artwork?.pending ? { kind: "pending" } : KEEP_CURRENT);
     setErrors({});
     setSubmitted(false);
     setBanner(null);
@@ -139,6 +156,19 @@ export default function AgreementForm() {
 
   const setValue = (name: string, value: string) => update({ ...values, [name]: value }, ticked);
 
+  function changeArtwork(choice: ArtworkChoice) {
+    setArtworkChoice(choice);
+    if (errors.artwork) {
+      const { artwork: _fixed, ...rest } = errors;
+      setErrors(rest);
+    }
+  }
+
+  // The tab shows the party's name, as the page's title does.
+  useEffect(() => {
+    if (page) document.title = `${fill(KIND_COPY[kind].title, { name: page.subject.title })} | Radio Creștin`;
+  }, [page, kind]);
+
   function setDecision(decision: Decision) {
     setValue("decision", decision);
     setBanner(null);
@@ -169,7 +199,8 @@ export default function AgreementForm() {
     setBanner(null);
     const fields = answerFields(kind, values);
     const consents = accepting(values) ? consentKeys.filter((key) => ticked.has(key)) : [];
-    const result = await answerAgreement(code, fields, consents, sessionId);
+    const artwork = accepting(values) ? artworkAnswer(artworkChoice) : null;
+    const result = await answerAgreement(code, fields, consents, sessionId, artwork);
     setSending(false);
     if (result.status === "ok") {
       setPage(result.page);
@@ -224,7 +255,7 @@ export default function AgreementForm() {
   }
 
   const name = page!.subject.title;
-  const artwork = page!.subject.thumbnail_url;
+  const thumbnail = page!.subject.thumbnail_url;
 
   if (view.kind === "sent") {
     const body = view.decision === "accept" ? COPY.success.accept : own.successDecline;
@@ -342,14 +373,17 @@ export default function AgreementForm() {
         {shownSections.map((section) => (
           <section key={section.title} className={contactStyles.section} aria-labelledby={`agreement-section-${section.title}`}>
             {sectionHead(section.title)}
-            {section.title === "subject" && isOwnArtwork(artwork) && (
-              <div className={styles.artwork}>
-                <img src={artwork} alt="" width={56} height={56} loading="lazy" />
-                <div>
-                  <strong>{name}</strong>
-                  <span>{fill(own.artworkCaption, { email: COPY.contactEmail })}</span>
-                </div>
-              </div>
+            {section.title === "subject" && isAccepting && (
+              <ArtworkField
+                id={inputId("artwork")}
+                kind={kind}
+                name={name}
+                currentUrl={isOwnArtwork(thumbnail) ? thumbnail : ""}
+                editableUrl={(which) => agreementArtworkUrl(code!, which)}
+                choice={artworkChoice}
+                onChange={changeArtwork}
+                error={errors.artwork ? errorText(errors.artwork) : undefined}
+              />
             )}
             <div className={contactStyles.fields}>{section.fields.map(renderField)}</div>
           </section>

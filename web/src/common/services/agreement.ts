@@ -13,6 +13,8 @@ export interface AgreementPage {
   subject: { title: string; thumbnail_url: string };
   values: Record<string, string>;
   answer: { decision: "accept" | "decline"; at: string } | null;
+  /** A new logo sent before and not reviewed yet (agreementArtworkUrl(code, "pending")). */
+  artwork?: { pending: boolean };
   consents: AgreementConsent[];
   terms: { version: string; url: string; privacy_url: string; operator: string; contact_email: string };
 }
@@ -25,6 +27,13 @@ export type AnswerResult =
   | { status: Failure | "too_large" };
 
 const agreementUrl = (code: string) => `${AGREEMENT_API_BASE}${encodeURIComponent(code)}/`;
+
+/** The logo the apps show now, or the new one sent before: served with CORS, so the editor can draw it. */
+export const agreementArtworkUrl = (code: string, which: "current" | "pending") =>
+  `${agreementUrl(code)}artwork/?v=${which}`;
+
+/** What the answer says about the logo: a new one (a square PNG), keep the one sent before, or nothing. */
+export type ArtworkAnswer = { logo: Blob } | { keep: true } | null;
 
 function failure(status: number): Failure | "too_large" {
   if (status === 404) return "not_found";
@@ -56,17 +65,22 @@ export async function loadAgreement(code: string): Promise<LoadResult> {
 }
 
 /**
- * Sends the answer as form fields (`consents` once per ticked key; `session_id`, this open page's random id).
- * No custom headers, so the browser makes a simple CORS request without a preflight.
+ * Sends the answer as multipart form fields (`consents` once per ticked key; `session_id`, this open page's
+ * random id; `artwork`, a new logo, or `artwork_keep`). No custom headers, so the browser makes a simple CORS
+ * request without a preflight.
  */
 export async function answerAgreement(
   code: string,
   fields: Record<string, string>,
   consents: readonly string[],
   sessionId: string,
+  artwork: ArtworkAnswer = null,
 ): Promise<AnswerResult> {
-  const body = new URLSearchParams({ ...fields, session_id: sessionId });
+  const body = new FormData();
+  for (const [name, value] of Object.entries({ ...fields, session_id: sessionId })) body.append(name, value);
   for (const key of consents) body.append("consents", key);
+  if (artwork && "logo" in artwork) body.append("artwork", artwork.logo, "sigla.png");
+  else if (artwork) body.append("artwork_keep", "1");
   let response: Response;
   try {
     response = await fetch(agreementUrl(code), { method: "POST", body });

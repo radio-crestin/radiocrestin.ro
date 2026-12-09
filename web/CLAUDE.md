@@ -31,6 +31,7 @@
 ## Agreement pages and station platforms
 - `/actualizare-radio/<slug>/<code>/` (a station) and `/actualizare-producator/<slug>/<code>/` (a music producer, for the music on demand): `components/Agreement/`. The party updates its details and confirms its rights (App Store guideline 5.2.3); the code opens the page, the slug only reads well. Each is one static page: `scripts/generate-trailing-slash-redirects.cjs` adds a 200 proxy rule for every slug and code; `public/_headers` sets `noindex` and `no-referrer`; analytics are off on them. `astro dev` has no rules: open `/actualizare-radio/?cod=<code>`; `PUBLIC_AGREEMENT_API_BASE` points it at a local backend.
 - The page's kind, values and confirmations come from the API (backend `services/agreement_terms.py`); the full terms are `/termeni-statii/` and `/termeni-producatori/`. Changing terms: copy that page to `<page>/<old version>/` first, then bump the version there and in the backend together.
+- The first section shows the party's logo (`ArtworkField`): upload a new one or edit the current one in `ArtworkEditor` (move, zoom, turn, fill the corners), which sends a 1024 px square PNG with the answer. The editor draws the current or pending logo from the API's `<code>/artwork/` copy, which has CORS. Nothing reaches the station before the admin reviews it.
 - Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
 
 ## Announcements

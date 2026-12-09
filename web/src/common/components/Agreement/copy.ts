@@ -25,7 +25,6 @@ export const KIND_COPY = {
       back: "Reveniți la formularul de actualizare",
     },
     subject: { title: "Stația", hint: "Verificați numele, site-ul și adresa publică de email." },
-    artworkCaption: "Sigla afișată în aplicații. Pentru a o schimba, scrieți-ne la {email}.",
     ownerHint: "Persoana sau organizația care deține stația și răspunde pentru emisia ei.",
     representativeHint: "Persoana care completează formularul în numele stației. Îi trimitem o copie a datelor.",
     fields: {
@@ -66,7 +65,6 @@ export const KIND_COPY = {
       back: "Reveniți la formularul de actualizare",
     },
     subject: { title: "Artistul sau producătorul", hint: "Numele sub care sunt cunoscute melodiile." },
-    artworkCaption: "Imaginea afișată în aplicații. Pentru a o schimba, scrieți-ne la {email}.",
     ownerHint: "Persoana sau organizația care deține drepturile asupra melodiilor.",
     representativeHint: "Persoana care completează formularul în numele producătorului. Îi trimitem o copie a datelor.",
     fields: {
@@ -152,7 +150,9 @@ export const AGREEMENT_COPY = {
   privacy: { and: " și ", policy: "Politica de confidențialitate", after: "." },
   success: {
     title: "Vă mulțumim!",
-    accept: "Am salvat datele pentru {name}. V-am trimis o copie la {email}.",
+    accept:
+      "Am salvat datele pentru {name}. Verificăm modificările înainte să apară pe site și în aplicații. " +
+      "V-am trimis o copie la {email}.",
     change: "Schimbați datele",
     home: "Deschideți Radio Creștin",
   },
@@ -181,8 +181,55 @@ export const AGREEMENT_COPY = {
     invalid_url: "Verificați adresa, de exemplu: exemplu.ro",
     invalid_choice: "Alegeți una dintre variante.",
     consent_required: "Bifați această căsuță.",
+    invalid_image: "Nu putem folosi acest fișier ca imagine. Încercați altul.",
+    too_small: "Imaginea este prea mică. Alegeți una de cel puțin 200 × 200 px.",
+    too_large: "Imaginea este prea mare. Alegeți una mai mică.",
   } as Record<string, string>,
   contactEmail: "contact@radiocrestin.ro",
+};
+
+/** The logo (a station) or the picture (a producer) at the top of the first section, and its editor. */
+export const ARTWORK_COPY = {
+  station: {
+    title: "Sigla stației",
+    statusCurrent: "Așa apare {name} în aplicații.",
+    statusNone: "Nu avem încă o siglă pentru {name}. Puteți încărca una.",
+    statusPending: "Ați trimis o siglă nouă. O verificăm, apoi o punem în aplicații.",
+    statusNew: "Sigla nouă se trimite când salvați datele. O verificăm înainte să apară în aplicații.",
+    upload: "Încărcați sigla",
+    replace: "Încărcați altă siglă",
+    discard: "Renunțați la sigla nouă",
+    viewLabel: "Vedeți și editați sigla",
+    editorTitle: "Sigla stației {name}",
+  },
+  producer: {
+    title: "Imaginea artistului",
+    statusCurrent: "Așa apare {name} în aplicații.",
+    statusNone: "Nu avem încă o imagine pentru {name}. Puteți încărca una.",
+    statusPending: "Ați trimis o imagine nouă. O verificăm, apoi o punem în aplicații.",
+    statusNew: "Imaginea nouă se trimite când salvați datele. O verificăm înainte să apară în aplicații.",
+    upload: "Încărcați o imagine",
+    replace: "Încărcați altă imagine",
+    discard: "Renunțați la imaginea nouă",
+    viewLabel: "Vedeți și editați imaginea",
+    editorTitle: "Imaginea pentru {name}",
+  },
+  edit: "Editați",
+  editorHint: "Trageți imaginea ca s-o încadrați în pătrat. În aplicații apare cu colțurile rotunjite.",
+  opening: "Se deschide imaginea…",
+  openFailed: "Nu am putut deschide imaginea. Încercați alt fișier.",
+  canvasLabel: "Previzualizarea imaginii. Trageți sau folosiți săgețile ca s-o mutați.",
+  zoom: "Mărire",
+  rotate: "Rotiți",
+  background: "Fundal:",
+  backgrounds: { transparent: "Transparent", white: "Alb", black: "Negru" },
+  cancel: "Renunțați",
+  use: "Folosiți imaginea",
+  problems: {
+    not_image: "Alegeți o imagine PNG, JPG sau WebP.",
+    too_large: "Imaginea este prea mare. Alegeți una de cel mult 20 MB.",
+    too_small: "Imaginea este prea mică. Alegeți una de cel puțin {min} × {min} px.",
+  },
 };
 
 /** A field's label and hints for this kind: the kind's own wording first, then the shared one. */

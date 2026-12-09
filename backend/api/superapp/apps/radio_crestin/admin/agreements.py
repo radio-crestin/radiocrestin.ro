@@ -158,7 +158,7 @@ class AgreementAdmin(SuperAppModelAdmin):
     def review_display(self, obj):
         return badge('#7c3aed', _('Changes to review')) if obj.to_review else ''
 
-    @admin.display(description=_('Changes to review'))
+    @admin.display(description=_('What changed'))
     def changes_display(self, obj):
         answer = obj.latest_answer
         if answer is None:

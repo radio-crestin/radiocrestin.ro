@@ -1,0 +1,360 @@
+// The logo at the top of the "Stația" section, and its editor. Colours follow the contact pages.
+
+$accent: #fdae1c;
+$accent-hover: #f3a30f;
+$focus-ring: rgba(237, 138, 25, 0.35);
+$line: rgba(128, 128, 128, 0.25);
+$fill: rgba(128, 128, 128, 0.06);
+$danger: #e5484d;
+$checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+
+.field {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--text-color) 10%, transparent);
+  background: color-mix(in srgb, var(--bg-body) 50%, transparent);
+
+  &[data-invalid] {
+    border-color: $danger;
+  }
+}
+
+.tile {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  background: $checker;
+  cursor: pointer;
+  transition: transform 0.15s;
+
+  &:hover {
+    transform: scale(1.03);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px $focus-ring;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.tile_empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: rgba(253, 174, 28, 0.14);
+  color: #c77d00;
+
+  :global([data-theme="dark"]) & {
+    color: $accent;
+  }
+
+  svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  strong {
+    font-size: 1.02rem;
+  }
+
+  > span {
+    font-size: 0.95rem;
+    opacity: 0.75;
+    line-height: 1.4;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+%pill {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px $focus-ring;
+  }
+}
+
+.action {
+  @extend %pill;
+  border: 1px solid $line;
+  background: transparent;
+  color: var(--text-color);
+
+  &:hover {
+    background: $fill;
+  }
+}
+
+.action_quiet {
+  @extend %pill;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+  opacity: 0.7;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.error {
+  margin: 6px 0 0;
+  color: $danger;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+// The editor ------------------------------------------------------------------------------------------
+
+.dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 24px;
+  border: 1px solid $line;
+  border-radius: 24px;
+  background: var(--bg-body);
+  color: var(--text-color);
+  overflow-y: auto;
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+  }
+}
+
+.dialog_title {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.dialog_hint {
+  margin: 0 0 16px;
+  font-size: 0.95rem;
+  opacity: 0.75;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 28px;
+  overflow: hidden;
+  background: $checker;
+  box-shadow: 0 0 0 1px $line;
+
+  &[data-background="white"] {
+    background: #fff;
+  }
+
+  &[data-background="black"] {
+    background: #000;
+  }
+}
+
+.stage_message {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px $focus-ring;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  font-size: 0.95rem;
+
+  input {
+    flex: 1;
+    accent-color: $accent;
+  }
+}
+
+.tool {
+  @extend %pill;
+  border: 1px solid $line;
+  background: transparent;
+  color: var(--text-color);
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: $fill;
+  }
+}
+
+.backgrounds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: none;
+
+  legend {
+    float: left;
+    margin-right: 4px;
+    font-size: 0.95rem;
+  }
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px $line;
+    background: $checker;
+  }
+
+  &[data-background="white"]::before {
+    background: #fff;
+  }
+
+  &[data-background="black"]::before {
+    background: #000;
+  }
+
+  &:has(input:checked) {
+    border-color: $accent;
+    background: rgba(253, 174, 28, 0.12);
+  }
+
+  &:has(input:focus-visible) {
+    box-shadow: 0 0 0 3px $focus-ring;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.dialog_actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.secondary {
+  @extend %pill;
+  min-height: 46px;
+  border: 1px solid $line;
+  background: transparent;
+  color: var(--text-color);
+
+  &:hover {
+    background: $fill;
+  }
+}
+
+.primary {
+  @extend %pill;
+  min-height: 46px;
+  padding: 0 22px;
+  border: none;
+  background: $accent;
+  color: #1a1a1a;
+
+  &:hover:not(:disabled) {
+    background: $accent-hover;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+@media (max-width: 480px) {
+  .field {
+    flex-direction: column;
+  }
+
+  .dialog {
+    padding: 18px;
+  }
+}

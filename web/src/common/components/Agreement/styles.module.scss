@@ -16,43 +16,6 @@
   }
 }
 
-// The station's artwork, as the apps show it, at the top of its section.
-.artwork {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 10%, transparent);
-  background: color-mix(in srgb, var(--bg-body) 50%, transparent);
-
-  img {
-    width: 56px;
-    height: 56px;
-    flex-shrink: 0;
-    border-radius: 12px;
-    object-fit: cover;
-    background: rgba(128, 128, 128, 0.1);
-  }
-
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  strong {
-    font-weight: 600;
-  }
-
-  span {
-    font-size: 14px;
-    color: var(--header-subtext-color);
-  }
-}
-
 .answered {
   max-width: 720px;
   margin: 18px 0 0;
