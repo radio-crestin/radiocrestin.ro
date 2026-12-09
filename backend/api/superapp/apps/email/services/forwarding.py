@@ -10,7 +10,10 @@ from . import attachments, mailboxes, outbox
 def forward_received(email_obj: Email) -> list[str]:
     """Forwards it once; the addresses it went to. Mail from our own mailboxes isn't forwarded (no loops)."""
     to = email_obj.mailbox.forward_addresses()
-    if not to or email_obj.metadata.get('forwarded_to') or email_obj.from_email.lower() in mailboxes.own_addresses():
+    # Not our own mail, nor mail from where we forward (no loops with an out-of-office reply), nor automatic mail.
+    sender = email_obj.from_email.lower()
+    if (not to or email_obj.metadata.get('forwarded_to') or email_obj.metadata.get('automatic')
+            or sender in mailboxes.own_addresses() or sender in {address.lower() for address in to}):
         return []
     note = forward_note(email_obj)
     if connectors.can_forward_as_received(email_obj):

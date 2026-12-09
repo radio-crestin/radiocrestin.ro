@@ -199,7 +199,8 @@ class AnswerByEmailTests(TestCase):
         self.original.refresh_from_db()
 
     def answer(self, **fields):
-        values = {'from_email': 'me@example.net', 'subject': 'Re: Fwd: Question', 'provider_id': 'in-2',
+        values = {'from_email': 'me@example.net', 'to': ['contact@mail.example.org'], 'subject': 'Re: Fwd: Question',
+                  'provider_id': 'in-2',
                   'text': 'Yes, gladly.\n\nPe 9 dec. 2026, Radio a scris:\n> Can you help?',
                   'in_reply_to': 'fwd-1@mail.example.org', **fields}
         patches, calls = telnyx_api({
@@ -243,3 +244,35 @@ class AnswerByEmailTests(TestCase):
     def test_someone_else_quoting_the_forward_is_only_received(self):
         self.answer(from_email='mallory@example.com')
         self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
+
+    def test_an_out_of_office_reply_is_neither_sent_on_nor_forwarded_back(self):
+        self.answer(is_automatic=True, text='I am away until Monday.')
+        self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
+        away = Email.objects.get(provider_id='in-2')
+        self.assertTrue(away.metadata['automatic'])
+        self.assertEqual(forwarding.forward_received(away), [])
+
+    def test_spam_or_mail_not_written_to_the_mailbox_is_only_received(self):
+        self.answer(is_spam=True)
+        self.answer(provider_id='in-3', to=['someone@example.org'])
+        self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
+
+    def test_a_reply_still_holding_the_forward_is_kept_as_a_draft_to_check(self):
+        calls, _forward = self.answer(text='Yes.\nRadio received this email at contact@mail.example.org. Reply to it')
+        self.assertEqual(Email.objects.get(direction=Direction.OUTGOING).status, Status.DRAFT)
+        self.assertEqual(calls, [])
+
+    def test_mail_from_a_forward_address_is_not_forwarded_back_to_it(self):
+        own = inbound.receive(self.mailbox, telnyx.InboundMessage(
+            from_email='me@example.net', to=['contact@mail.example.org'], subject='Hi', text='x', provider_id='in-4'))
+        self.assertEqual(forwarding.forward_received(own), [])
+
+
+class AutomaticMailTests(TestCase):
+    def test_auto_submitted_precedence_and_autoreply_headers(self):
+        from superapp.apps.email.connectors.base import is_automatic
+        self.assertTrue(is_automatic({'Auto-Submitted': ['auto-replied']}))
+        self.assertTrue(is_automatic([('Precedence', 'bulk')]))
+        self.assertTrue(is_automatic({'X-Autoreply': 'yes'}))
+        self.assertFalse(is_automatic({'Auto-Submitted': 'no', 'Mime-Version': '1.0'}))
+        self.assertFalse(is_automatic(None))

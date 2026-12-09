@@ -10,7 +10,7 @@ from email.message import EmailMessage as MimeMessage
 
 from django.core.mail import EmailMultiAlternatives
 
-from ..connectors.base import MAX_BODY_CHARS, InboundAttachment, InboundMessage, within_limits
+from ..connectors.base import MAX_BODY_CHARS, InboundAttachment, InboundMessage, is_automatic, within_limits
 
 MAX_RAW_BYTES = 50 * 1024 * 1024
 
@@ -70,6 +70,7 @@ def parse(raw: bytes) -> InboundMessage:
         received_at=email.utils.parsedate_to_datetime(str(date)) if date else None,
         attachments=attachments,
         skipped_attachments=skipped,
+        is_automatic=is_automatic(message.items()),
     )
 
 
