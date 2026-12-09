@@ -576,3 +576,30 @@ def test_a_cds_track_named_in_romanian_is_no_title():
 ])
 def test_placeholders_and_programmes_are_no_songs(title, artist):
     assert song_names.not_a_song(title, artist)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('cu haina iubirii s - acopăr mereu', 'beni cibu', ('Cu haina iubirii s-acopăr mereu', 'Beni Cibu')),
+    ('Jesus Is Coming Soon (Alvis Barnett)', 'Various', ('Jesus Is Coming Soon', 'Alvis Barnett')),
+    ('Shout to the Lord (Radio Edit)', 'Various Artists', ('Shout to the Lord (Radio Edit)', None)),
+    ('Jesus Is Coming Soon (Alvis Barnett)', '', ('Jesus Is Coming Soon (Alvis Barnett)', None)),
+    ('Christmas Hymns Track 01', '', (None, None)),
+    ('Speranta', 'Speranta', (None, None)),
+    ('Asa cum sunt', 'Asa cum sunt', ('Asa cum sunt', None)),
+    ('Tu esti raza mea de soare Track 10', 'Puiu si Beni Chibici', ('Tu esti raza mea de soare', 'Puiu si Beni Chibici')),
+    ('Awesome God (Your Voice)', 'Various Artists', ('Awesome God (Your Voice)', None)),
+    ('Iubirea (Corinteni 13 1)', 'Unknown Artist', ('Iubirea (Corinteni 13 1)', None)),
+])
+def test_more_of_what_stations_send(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist', [
+    ('Conferinta - Pastorind o inima de copil 2', 'Tedd Tripp'),
+    ('MC 905 Ceva ce mamele au stiut', '3.MIERCURI MOMENTELE 905'),
+    ('UniversulCopilariei.56 Pe pisc', ''),
+    ('Casuta cu povesti', '3.MIERCURI'),
+    ('In tara povestilor', 'Ep 3'),
+])
+def test_conferences_and_childrens_stories_are_talk(title, artist):
+    assert song_names.not_a_song(title, artist)

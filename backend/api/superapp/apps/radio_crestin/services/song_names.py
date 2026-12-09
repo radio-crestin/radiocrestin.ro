@@ -71,6 +71,7 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați|aceea|acum)\b))|'
                            r'(\b(?i:intr|într|dintr|printr|pe|de) [-–] (?=(un|una)\b))|'
                            r'(\b(?i:mi|ti|ți|ni|vi|li|i) [-–] (?=e\b))|'
+                           r'(\b[sș] [-–] (?=[^\W\d_]{2}))|'      # "s - acopăr" as "s-acopăr"
                            r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le|L|I)\b|n[^aeiouăâî\W\d]))')
 # A title that names its artist in brackets at its end: "What Child Is This (Barlowgirl )".
 TRAILING_NAME = re.compile(r'^(?P<title>.+?)\s*\(\s*(?P<name>[^()]{3,40}?)\s*\)$')
@@ -210,6 +211,12 @@ def _sung_psalm(plain_title: str, artist: str, is_artist: Callable[[str], bool])
     plain_artist = _folded(artist)
     return bool(_artist_or_none(_tidy_text(artist), is_artist)) and not (
         PSALM_READER.search(plain_artist) or TALK_ARTIST.search(plain_artist) or PSALM_VERSE.search(plain_title))
+
+
+def _a_bracketed_name(text: str) -> bool:
+    """Whether brackets ending a title hold a person's name ("Alvis Barnett"), not a version ("Radio Edit")."""
+    return (2 <= len(text.split()) <= 3 and _names_only(text) and not re.search(r'\d', text)
+            and not VERSION_WORDS.search(_folded(text)) and not set(_folded(text).split()) & NOT_IN_NAMES)
 
 
 def _known_artist_in_brackets(title: str, is_artist: Callable[[str], bool]) -> Optional[tuple[str, str]]:
@@ -371,6 +378,15 @@ def _name_word(word: str, index: int, in_capitals: bool) -> str:
 
 
 # A video's title as a station sends it: "''Glorie LUI'' | Grupul Eldad | LIVE | Eldad Music".
+# A recording's version named in brackets, not who sings it.
+VERSION_WORDS = re.compile(r'\b(edit|version|versiune|mix|remix|live|acoustic|instrumental|demo|remaster\w*|cover|'
+                           r'reprise|mono|stereo|single|album|original|extended|feat|ft|session|karaoke|playback)\b')
+# An album's track with no title: "Christmas Hymns Track 01".
+# Words a bracket ending a title holds when it names no one: "(Your Voice)", "(Isaia 59)".
+NOT_IN_NAMES = frozenset('your my his our their the of in on to for an and with from you me we lord god jesus isus '
+                         'domnul doamne hristos cristos psalm psalmul'.split())
+ALBUM_TRACK = re.compile(r'(?<=\w)\s+track\s*\d+$', re.IGNORECASE)
+ALBUM_WORDS = re.compile(r'\b(vol(um(e)?)?|hymns|songs|music|collection|album|instrumentals?|christmas)\b')
 PLACEHOLDER_ARTIST = re.compile(r'(various|unknown|diversi)(\s+artists?)?|artist(i)?\s+(necunoscut|diversi)',
                                 re.IGNORECASE)
 PLACEHOLDER_BEFORE = re.compile(r'^(unknown artist|various artists?)\s*[-–]\s*', re.IGNORECASE)
@@ -458,6 +474,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
     title, artist = _romanian_letters(_unhyphened(title), artist)
     title, artist = _rejoined(title, artist, is_artist)
+    if title and _folded(title).strip() == _folded(artist).strip() and is_artist(title):
+        return None, None     # "Saron" | "Saron": the artist alone, no song named; "Asa cum sunt" twice is a title
     if piped := (_names_or_nothing(title) and _piped(artist)) or (_names_or_nothing(artist) and _piped(title)):
         title, artist = piped       # "Misiunea Eldad" | "''Glorie LUI'' | Grupul Eldad | LIVE | Eldad Music"
     if GENRE_TITLE.fullmatch(_folded(title)) and _a_phrase(artist):
@@ -506,7 +524,9 @@ def tidy(title: Optional[str], artist: Optional[str],
         # "Adi Kovaci - & Dodo Danciu - Puterea Crucii": the title starts with the artist's partner.
         if artist and JOINED_ARTIST.match(title) and (more := _split(title)):
             artist, title = f'{artist} {more[0]}', _tidy_text(more[1])
-    if not artist and (bracketed := _known_artist_in_brackets(title, is_artist)):
+    from_nobody = bool(PLACEHOLDER_ARTIST.fullmatch(sent_artist.strip()))     # "Various" | "... (Alvis Barnett)"
+    if not artist and (bracketed := _known_artist_in_brackets(
+            title, lambda name: is_artist(name) or (from_nobody and _a_bracketed_name(name)))):
         artist, title = bracketed
     if not artist:
         words = title.split()
@@ -543,6 +563,11 @@ def tidy(title: Optional[str], artist: Optional[str],
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
     if artist and GROUP_FIRST.match(artist):
         artist = artist[:1].upper() + artist[1:]     # "grupul ELDAD" as "Grupul ELDAD"
+    if title and (track := ALBUM_TRACK.search(title)):
+        rest = title[:track.start()].strip()     # a choir's name or an album's before the track: no title
+        title = None if ALBUM_WORDS.search(_folded(rest)) or GROUP_FIRST.match(_folded(rest)) else rest
+    if not title and not artist:
+        return None, None     # "Christmas Hymns Track 01"; "Tu esti raza mea de soare Track 10" keeps its title
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
@@ -596,12 +621,13 @@ TALK_TITLE = re.compile(
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
+    r'conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
                          r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
                          r'episod\w*|john macarthur|david jeremiah|ganduri teologice|actualitatea religioasa|'
-                         r'momentele creatiei)\b')
+                         r'momentele creatiei|momentele \d+|universul ?copilariei|casuta cu povesti|in tara povestilor)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')

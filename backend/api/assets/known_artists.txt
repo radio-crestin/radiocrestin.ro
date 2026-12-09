@@ -774,7 +774,6 @@ Corul de tineri Betel
 Corul de tineri Bis Penticostala Ipotesti
 Corul de tineri Bosanci
 Corul Deo Gloria
-Corul Evanghelic
 Corul Filadelfia Mosnita
 Corul Filadelfia Mosnita Noua
 Corul Gloria Londra
@@ -784,7 +783,6 @@ Corul Liceului Teologic Baptist Emanuel
 Corul Maranata
 Corul Maranata Arad
 Corul Maranata Roma
-Corul Mesia
 Corul mixt al Bisericii Baptiste Harul
 Corul mixt Ghetsimani
 Corul Poarta Cerului
@@ -1125,7 +1123,6 @@ Duminic
 DZPC
 Dănuț Așchilean
 Eben
-Eben Ezer
 Echipa de Inchinare Betania Or
 Echipa GECMC
 Echohill
@@ -1524,7 +1521,6 @@ Grup Be-Clean
 Grup Betel
 Grup Betleem Bivolarie
 Grup Binecuvantare
-Grup Colinde
 Grup coral
 Grup coral Austria
 Grup coral Baia Mare
@@ -1542,25 +1538,18 @@ Grup Elah
 Grup ELAH
 Grup Elah Dobrin
 Grup Eldad
-Grup Emanuel
 Grup Emanuel Canada
-Grup Evanghelic
 Grup G
 Grup Golgota
 Grup Hymnos
-Grup Ierusalim
-Grup IERUSALIM
 Grup Melos
 Grup Mesaj
 Grup MESAJ Vladimirescu
-Grup MESIA
-Grup Mesia
 Grup Metric
 Grup Otinel
 Grup Otnie
 Grup Otniel
 Grup Otniel (3)
-Grup Paradis
 Grup Pelerini
 Grup Philadelphia
 Grup Prinos
@@ -1571,7 +1560,6 @@ Grup Sela
 Grup Shalom Tolici
 Grup Shalom?olici
 Grup Siloam
-Grup Sion
 Grup Speranta
 Grup Tabor
 Grup Trinitas
@@ -1586,7 +1574,6 @@ Grupul ALFA
 Grupul Alfa
 Grupul Ami
 Grupul Amos
-Grupul Argument
 Grupul Asher
 Grupul Ava
 Grupul AVA
@@ -1616,24 +1603,18 @@ Grupul Evangelion & Friends
 Grupul Filadelfia
 Grupul Golgota Londra
 Grupul Grace
-Grupul Harul
 Grupul Iehova Nisi
 Grupul Izvorul Vietii
-Grupul Laud
 Grupul Maranata Nurnberg
 Grupul Mesaj
-Grupul Mesia
 Grupul misionar
 Grupul Nathanael
 grupul NATHANAEL
 Grupul Omega
 Grupul Onix
 Grupul Otniel
-Grupul Paradis
 Grupul Secunde
 Grupul Sens
-Grupul Shalom
-Grupul Sion
 Grupul Speranța
 Grupul Splendori Divine
 Grupul Tezaur
@@ -2414,7 +2395,6 @@ Parola di Dio
 Pasca Narcis
 Passion f.J.
 Passion fJ
-Passion ft Christy Nockels
 Passion Music
 Pastor Ghita Mocanu
 Pastor Laurentiu Balcan
@@ -3141,10 +3121,8 @@ Trinity Baptist Bible College Collegiate Singers
 Trio Celest
 Triumf
 Triumphant Quartet
-Trupa Adonai
 Trupa Genesis
 Trupa Restart
-Trupa Revers
 Tudor & Dina Oleniuc
 Tudor Oleniuc
 Tudor Oleniuc & Gabriel Hrib
