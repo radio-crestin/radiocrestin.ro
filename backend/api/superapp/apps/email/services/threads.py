@@ -1,13 +1,11 @@
 """Which conversation an email belongs to, and keeping a conversation's summary up to date."""
 import re
-from datetime import timedelta
 
 from django.utils import timezone
 
 from ..models import Direction, Email, Status, Thread
 
 REPLY_PREFIX = re.compile(r'^\s*((re|fw|fwd|aw|sv|wg|tr|răspuns|redirecționare)\s*(\[\d+\])?\s*:\s*)+', re.IGNORECASE)
-SUBJECT_MATCH_DAYS = 90
 
 
 def subject_key(subject: str) -> str:
@@ -33,9 +31,16 @@ def create(mailbox, subject: str, participants: list[str], contact=None, provide
     )
 
 
+def id_forms(values) -> set[str]:
+    """Message-IDs as they may be stored: with and without their angle brackets."""
+    bare = {value.strip().strip('<>') for value in values if value and value.strip().strip('<>')}
+    return bare | {f'<{value}>' for value in bare}
+
+
 def for_incoming(mailbox, message) -> Thread | None:
-    """The conversation a received message answers: by its headers, the provider's thread, then its subject."""
-    ids = [value for value in [message.in_reply_to, *message.references] if value]
+    """The conversation a received message answers, by its In-Reply-To/References or the provider's thread.
+    Never by subject: anyone can write "Re:" and a subject, and would land in someone else's conversation."""
+    ids = id_forms([message.in_reply_to, *message.references])
     if ids:
         known = (Email.objects.filter(mailbox=mailbox, message_id__in=ids).exclude(thread=None)
                  .select_related('thread').order_by('-created_at').first())
@@ -44,15 +49,6 @@ def for_incoming(mailbox, message) -> Thread | None:
     if message.provider_thread_id:
         thread = Thread.objects.filter(mailbox=mailbox, provider_thread_id=message.provider_thread_id).first()
         if thread:
-            return thread
-    # A reply to an email whose Message-ID the provider chose: same subject, from someone in it.
-    key = subject_key(message.subject)
-    if not key or key == one_line(message.subject).lower():
-        return None
-    since = timezone.now() - timedelta(days=SUBJECT_MATCH_DAYS)
-    sender = message.from_email.lower()
-    for thread in Thread.objects.filter(mailbox=mailbox, subject_key=key, last_message_at__gte=since)[:20]:
-        if sender in thread.participants:
             return thread
     return None
 
