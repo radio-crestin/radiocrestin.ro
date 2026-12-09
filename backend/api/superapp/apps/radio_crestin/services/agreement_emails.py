@@ -96,7 +96,7 @@ def answer_rows(answer: AgreementAnswer) -> list[tuple[str, str]]:
         if value:
             rows.append((label, value))
     if answer.artwork:
-        rows.append(('Sigla nouă', 'trimisă; o verificăm înainte să apară în aplicații'))
+        rows.append(('Imagine nouă', 'trimisă; o verificăm înainte s-o afișăm în aplicații'))
     return rows
 
 
@@ -138,7 +138,7 @@ def team_email(answer: AgreementAnswer) -> EmailMessage:
              f'<{answer.representative_email}>', '']
     lines += [f'{label}: {value}' for label, value in context['rows']]
     if answer.agreement.to_review:
-        lines += ['', 'Are schimbări de verificat: deschide-l în admin și apasă „Review changes”.']
+        lines += ['', 'Sunt modificări de verificat: deschideți acordul în admin și apăsați „Review changes”.']
     lines += ['', f'Deschide în admin: {admin_url(answer.agreement)}']
     return EmailMessage(
         subject=_one_line(f'[Radio Crestin] Acord {context["title"]}: {decision}')[:180],

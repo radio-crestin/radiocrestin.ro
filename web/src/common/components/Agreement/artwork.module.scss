@@ -31,7 +31,7 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
   border: none;
   border-radius: 20px;
   overflow: hidden;
-  background: $checker;
+  background: transparent;
   cursor: pointer;
   transition: transform 0.15s;
 
@@ -44,11 +44,13 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
     box-shadow: 0 0 0 3px $focus-ring;
   }
 
+  // The checks show through a logo's transparent parts, as in the editor.
   img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    background: $checker;
   }
 }
 
