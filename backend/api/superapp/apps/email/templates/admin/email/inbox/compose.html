@@ -1,0 +1,59 @@
+{% extends "admin/email/inbox/base.html" %}
+{% load i18n static %}
+
+{% block content %}
+<div class="mail mail-compose">
+    <header class="mail-thread-head">
+        <a class="mail-back" href="{{ list_url }}">← {% trans "Inbox" %}</a>
+        <h1>{{ title }}</h1>
+        {% if parent %}<p class="mail-muted">{{ parent.subject }} · {{ parent.from_email }}</p>{% endif %}
+    </header>
+
+    <form method="post" enctype="multipart/form-data" class="mail-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form.visible_fields %}
+            {% if field.name != 'files' %}
+                <label class="mail-field">
+                    <span>{{ field.label }}</span>
+                    {{ field }}
+                    {% for error in field.errors %}<span class="mail-error">{{ error }}</span>{% endfor %}
+                </label>
+            {% endif %}
+        {% endfor %}
+
+        <div class="mail-toolbar" role="toolbar" aria-label="{% trans 'Formatting' %}">
+            <button type="button" class="mail-tool" data-mail-command="bold" title="{% trans 'Bold' %} (Ctrl+B)"><b>B</b></button>
+            <button type="button" class="mail-tool" data-mail-command="italic" title="{% trans 'Italic' %} (Ctrl+I)"><i>I</i></button>
+        </div>
+        <div class="mail-editor" contenteditable="true" role="textbox" aria-multiline="true"
+             data-mail-editor data-input="{{ form.body.id_for_label }}">{{ editor_html }}</div>
+        {{ form.body }}{{ form.kind }}
+        {% for error in form.body.errors %}<span class="mail-error">{{ error }}</span>{% endfor %}
+
+        {% if attachments %}
+            <ul class="mail-files">
+                {% for file in attachments %}
+                    <li>
+                        <a href="{% url 'admin:email_attachment' file.pk %}">{{ file.filename }}</a>
+                        <span class="mail-muted">{{ file.size|filesizeformat }}</span>
+                        <label class="mail-muted"><input type="checkbox" name="remove_attachment" value="{{ file.pk }}"> {% trans "remove" %}</label>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        <label class="mail-field">
+            <span>{{ form.files.label }}</span>
+            {{ form.files }}
+            {% for error in form.files.errors %}<span class="mail-error">{{ error }}</span>{% endfor %}
+        </label>
+
+        <div class="mail-actions">
+            <button class="mail-button mail-primary" name="action" value="send">{% trans "Send" %}</button>
+            <button class="mail-button" name="action" value="save">{% trans "Save draft" %}</button>
+            <button class="mail-button" name="action" value="discard" formnovalidate>{% trans "Discard" %}</button>
+        </div>
+    </form>
+</div>
+<script src="{% static 'email/composer.js' %}" defer></script>
+{% endblock %}

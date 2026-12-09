@@ -1,3 +1,5 @@
+import os
+
 from django.utils.translation import gettext_lazy as _
 from django.urls import reverse_lazy
 
@@ -7,6 +9,11 @@ def extend_superapp_settings(main_settings):
 
     # Add this app to INSTALLED_APPS
     main_settings['INSTALLED_APPS'] += ['superapp.apps.radio_crestin']
+
+    # Mail goes out from the default mailbox of the email app (contact@mail.radiocrestin.ro, through Telnyx);
+    # what people attach to the mail they send us stays in the private bucket.
+    main_settings['DEFAULT_FROM_EMAIL'] = os.environ.get('DEFAULT_FROM_EMAIL', 'Radio Creștin <contact@mail.radiocrestin.ro>')
+    main_settings['SUPERAPP_EMAIL_STORAGE'] = 'superapp.apps.storage.config.get_private_storage'
     
     # Add custom subdomain routing middleware (must be early in the middleware stack)
     middleware_class = 'superapp.apps.radio_crestin.middleware.SubdomainRoutingMiddleware'
@@ -194,7 +201,6 @@ def extend_superapp_settings(main_settings):
     ]
 
     # Configure Celery Beat schedules for cleanup tasks
-    import os
     setup_scheduled_tasks = os.getenv('SETUP_SCHEDULED_TASKS', 'true').lower() == 'true'
     
     if setup_scheduled_tasks:

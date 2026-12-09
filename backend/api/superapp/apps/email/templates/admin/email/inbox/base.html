@@ -1,0 +1,5 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'email/inbox.css' %}">{% endblock %}
+{% block breadcrumbs %}{% endblock %}

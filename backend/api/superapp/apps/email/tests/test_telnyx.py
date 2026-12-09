@@ -1,0 +1,131 @@
+from unittest import mock
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from superapp.apps.email.connectors import telnyx
+from superapp.apps.email.models import Direction, Email, Status
+from superapp.apps.email.services import inbound, outbox
+from superapp.apps.email.tests.helpers import (
+    PUBLIC_KEY, STORAGE_PATH, FakeResponse, mailbox, signed, telnyx_api,
+)
+
+TEXT_URL = 'https://email-content.telnyxstorage.com/bodies/m1.txt'
+FILE_URL = 'https://email-content.telnyxstorage.com/files/photo.png'
+PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64
+
+
+def inbox_record(**fields):
+    return {
+        'id': 'in-1', 'direction': 'inbound', 'from': {'email': 'ana@example.com', 'name': 'Ana'},
+        'to': [{'email': 'contact@mail.example.org'}], 'cc': [], 'reply_to': [], 'subject': 'Question',
+        'text_body_url': TEXT_URL, 'html_body_url': None, 'message_id': '<q1@example.com>', 'in_reply_to': None,
+        'references': [], 'thread_id': 'thr-1', 'received_at': '2026-12-09T10:00:00Z', 'labels': [],
+        'attachments': [{'filename': 'photo.png', 'content_type': 'image/png', 'url': FILE_URL, 'size_bytes': len(PNG)}],
+        'inline_files': [], **fields,
+    }
+
+
+@override_settings(TELNYX_API_KEY='key', TELNYX_PUBLIC_KEY=PUBLIC_KEY, SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class WebhookTests(TestCase):
+    def setUp(self):
+        self.mailbox = mailbox()
+        self.url = reverse('email_telnyx_webhook')
+
+    def post(self, body, headers=None):
+        raw, signature = signed(body)
+        return self.client.post(self.url, raw, content_type='application/json', **(headers or signature))
+
+    def test_unsigned_or_forged_requests_are_refused(self):
+        raw, headers = signed({'data': {'event_type': 'email.received'}})
+        self.assertEqual(self.client.post(self.url, raw, content_type='application/json').status_code, 403)
+        headers['HTTP_TELNYX_SIGNATURE_ED25519'] = headers['HTTP_TELNYX_SIGNATURE_ED25519'][::-1]
+        self.assertEqual(self.client.post(self.url, raw, content_type='application/json', **headers).status_code, 403)
+
+    def test_old_signatures_are_refused(self):
+        raw, headers = signed({'data': {'event_type': 'email.received'}}, at=1_000_000)
+        self.assertEqual(self.client.post(self.url, raw, content_type='application/json', **headers).status_code, 403)
+
+    def test_a_received_mail_starts_a_sync_of_its_mailbox(self):
+        with mock.patch('superapp.apps.email.tasks.sync_mailbox.delay') as delay:
+            response = self.post({'data': {'event_type': 'email.received', 'payload': {'inbox_id': 'inbox-1'}}})
+        self.assertEqual(response.status_code, 200)
+        delay.assert_called_once_with(str(self.mailbox.pk))
+
+    def test_delivery_events_update_the_sent_email(self):
+        email_obj = outbox.create(self.mailbox, to=['ana@example.com', 'ion@example.com'], subject='Hi', text='x')
+        Email.objects.filter(pk=email_obj.pk).update(status=Status.SENT, provider_id='msg-1')
+
+        def event(kind, address):
+            return {'data': {'event_type': kind, 'occurred_at': '2026-12-09T10:00:00Z',
+                             'payload': {'id': 'msg-1', 'to': {'email': address}}}}
+
+        self.post(event('email.delivered', 'ana@example.com'))
+        self.assertEqual(Email.objects.get(pk=email_obj.pk).status, Status.SENT)
+        self.post(event('email.delivered', 'ion@example.com'))
+        self.post(event('email.sent', 'ion@example.com'))  # late and out of order: ignored
+        email_obj.refresh_from_db()
+        self.assertEqual(email_obj.status, Status.DELIVERED)
+        self.assertEqual(email_obj.delivery['ion@example.com']['status'], 'delivered')
+        self.post(event('email.bounced', 'ana@example.com'))
+        self.assertEqual(Email.objects.get(pk=email_obj.pk).status, Status.BOUNCED)
+
+
+@override_settings(TELNYX_API_KEY='key', SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class SyncTests(TestCase):
+    def setUp(self):
+        self.mailbox = mailbox(forward_to='me@example.net')
+
+    def sync(self, records, extra=None):
+        patches, calls = telnyx_api({
+            'GET /email_inboxes/inbox-1/messages': FakeResponse(200, {'data': records, 'meta': {}}),
+            TEXT_URL: FakeResponse(content='Hello, can you help?'.encode()),
+            FILE_URL: FakeResponse(content=PNG),
+            **(extra or {}),
+        })
+        with patches, mock.patch('superapp.apps.email.tasks.forward_email.delay') as forward:
+            with self.captureOnCommitCallbacks(execute=True):
+                count = inbound.sync(self.mailbox)
+        return count, calls, forward
+
+    def test_new_mail_is_stored_once_with_its_files_and_forwarded(self):
+        count, _calls, forward = self.sync([inbox_record()])
+        self.assertEqual(count, 1)
+        email_obj = Email.objects.get()
+        self.assertEqual((email_obj.direction, email_obj.from_email, email_obj.body_text),
+                         (Direction.INCOMING, 'ana@example.com', 'Hello, can you help?'))
+        attachment = email_obj.attachments.get()
+        self.assertEqual((attachment.filename, attachment.image_type), ('photo.png', 'image/png'))
+        self.assertEqual(email_obj.thread.unread_count, 1)
+        forward.assert_called_once_with(str(email_obj.pk))
+        self.assertEqual(self.sync([inbox_record()])[0], 0)
+
+    def test_content_from_other_hosts_is_never_fetched(self):
+        record = inbox_record(text_body_url='https://169.254.169.254/latest/meta-data', attachments=[
+            {'filename': 'x', 'url': 'http://email-content.telnyxstorage.com/x', 'size_bytes': 3}])
+        count, calls, _forward = self.sync([record])
+        self.assertFalse([key for key, _kwargs in calls if '169.254' in key or key.startswith('GET http:')])
+        email_obj = Email.objects.get()
+        self.assertEqual((count, email_obj.body_text, email_obj.attachments.count()), (1, '', 0))
+        self.assertEqual(email_obj.metadata['skipped_attachments'], ['x'])
+
+    def test_a_reply_joins_its_conversation(self):
+        sent = outbox.create(self.mailbox, to=['ana@example.com'], subject='Question', text='Asked')
+        Email.objects.filter(pk=sent.pk).update(status=Status.SENT)
+        self.sync([inbox_record(subject='Re: Question', in_reply_to=sent.message_id, attachments=[])])
+        self.assertEqual(Email.objects.get(direction=Direction.INCOMING).thread_id, sent.thread_id)
+
+    def test_spam_is_not_forwarded(self):
+        _count, _calls, forward = self.sync([inbox_record(labels=['telnyx:spam'], attachments=[])])
+        self.assertTrue(Email.objects.get().thread.is_spam)
+        forward.assert_not_called()
+
+
+class SignatureTests(TestCase):
+    def test_signature_check(self):
+        raw, headers = signed({'a': 1})
+        timestamp, signature = headers['HTTP_TELNYX_TIMESTAMP'], headers['HTTP_TELNYX_SIGNATURE_ED25519']
+        self.assertTrue(telnyx.signature_is_valid(raw, signature, timestamp, PUBLIC_KEY))
+        self.assertFalse(telnyx.signature_is_valid(raw + b' ', signature, timestamp, PUBLIC_KEY))
+        self.assertFalse(telnyx.signature_is_valid(raw, 'not base64!', timestamp, PUBLIC_KEY))
+        self.assertFalse(telnyx.signature_is_valid(raw, signature, 'soon', PUBLIC_KEY))

@@ -208,14 +208,8 @@ def extend_superapp_settings(main_settings):
     main_settings['MIDDLEWARE'] += [
         'allauth.usersessions.middleware.UserSessionsMiddleware',
     ]
-    if 'RESEND_API_KEY' in os.environ:
-        main_settings['EMAIL_BACKEND'] = 'django.core.mail.backends.smtp.EmailBackend'
-        main_settings['DEFAULT_FROM_EMAIL'] = os.environ['RESEND_FROM_EMAIL']
-        main_settings['EMAIL_HOST'] = 'smtp.resend.com'
-        main_settings['EMAIL_PORT'] = 465
-        main_settings['EMAIL_USE_SSL'] = True
-        main_settings['EMAIL_HOST_USER'] = 'resend'
-        main_settings['EMAIL_HOST_PASSWORD'] = os.environ['RESEND_API_KEY']
+    # Mail goes out through the email app's mailboxes (superapp/apps/email); sign-in mail is marked private.
+    main_settings['ACCOUNT_ADAPTER'] = 'superapp.apps.authentication.adapter.AccountAdapter'
 
     main_settings['PHONENUMBER_DEFAULT_REGION'] = 'RO'
     main_settings['PHONENUMBER_DEFAULT_FORMAT'] = 'NATIONAL'
