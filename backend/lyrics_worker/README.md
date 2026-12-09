@@ -91,16 +91,14 @@ per 1000 songs found, $0.10 per 1000 not found, and seconds a song. How the mode
 
 ### church-hub
 
-church-hub (hub.radiocrestin.ro) holds Resurse Creștine's songs, 25,967 in December 2026, people's verses with
-their singing order. Its /songs page searches a copy in the browser (no search endpoint), so the worker keeps
-the copy church-hub publishes for other programs, an OpenSong ZIP on the `song-sources` GitHub release rebuilt
-daily, fetched again once a day (`church_hub.py`). The words sung find the song: on 36 Romanian songs stations
-played, they found 25, 0.8-0.99 alike; titles found 15, of which 10 were the song sung (a hymnal's title is
-often its first line, and many songs share one). With it, 27 of the 36 have lyrics written by people instead
-of 11 (YouTube Music's and LRCLIB's alone), so the transcript is tidied into ours for far fewer songs. Each
-version keeps its song's page, `https://www.resursecrestine.ro/cantece/<number>/<slug>` (any slug opens it),
-which the backend keeps and the lyrics API returns as `source_url`: Resurse Creștine's lyrics are CC BY-NC-SA,
-so they are credited and never published to LRCLIB.
+church-hub (hub.radiocrestin.ro) holds Resurse Creștine's songs, 25,967 in December 2026. Its /songs page searches
+a copy in the browser (no search endpoint), so the worker keeps the copy church-hub publishes for other programs,
+an OpenSong ZIP on the `song-sources` GitHub release rebuilt daily, fetched again once a day (`church_hub.py`), and
+finds the song by the words sung: on 36 Romanian songs stations played it found 25, 0.8-0.99 alike, where titles
+found 10 (a hymnal's title is often its first line, and many songs share one). The worker takes only the song's
+page there, `https://www.resursecrestine.ro/cantece/<number>/<slug>` (any slug opens it), which the backend keeps
+on the song (`Songs.resurse_crestine_url`, linked in the admin); the lyrics shown are our own sources', so ours,
+not Resurse Creștine's (CC BY-NC-SA), are what goes to LRCLIB.
 
 ### The models
 
@@ -186,7 +184,7 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | `LLM_REASONING` | low | How much the models think before answering (OpenRouter's effort: none, minimal, low, medium, high) |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
 | `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.4, 0.2 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed. Against MAI-Transcribe's transcripts a song's own lyrics score 0.78-0.99, another song's at most 0.157 |
-| `LRCLIB_APP_ID`, `LRCLIB_API_KEY`, `LRCLIB_PUBLISH` | none, none, 0 | LRCLIB as our registered application; 1 publishes our lyrics where LRCLIB had none (off for now) |
+| `LRCLIB_APP_ID`, `LRCLIB_API_KEY`, `LRCLIB_PUBLISH` | none, none, 1 | LRCLIB as our registered application; 0 publishes nothing |
 | `YOUTUBE_POT_PROVIDER_URL` | the plugin's | The PO Token server (`pot-provider` in `docker-compose.yaml`) |
 | `YOUTUBE_COOKIES`, `YOUTUBE_PROXY` | none | A signed-in account's cookies.txt, a proxy |
 | `YOUTUBE_PAUSE_SECONDS` | 5 | Least time between two downloads |

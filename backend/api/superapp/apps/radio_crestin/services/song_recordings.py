@@ -48,9 +48,9 @@ RETRY_FAILED_AFTER = timedelta(hours=6)
 # A song played this recently joins the queue.
 QUEUE_PLAYED_WITHIN = timedelta(days=7)
 QUEUE_BATCH = 5000
-WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.RESURSE_CRESTINE, LyricsSource.LRCLIB)
-MAX_URL = 500
+WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
 RETRY = 'retry'
+RESURSE_CRESTINE_PAGE = re.compile(r'https://www\.resursecrestine\.ro/cantece/\d{1,10}/[a-z0-9-]{1,300}')
 DUPLICATE = 'duplicate'
 RENAMED_KINDS = ('song', 'instrumental')
 FINISHED = {RecordingStatus.DONE, RecordingStatus.NO_MATCH, RecordingStatus.NOT_A_SONG, RecordingStatus.FAILED}
@@ -197,14 +197,7 @@ def _store_lyrics(song: Songs, versions: list[dict]) -> None:
             audio_similarity=version.get('audio_similarity'),
             language=str(version.get('language') or '')[:8],
             external_id=str(version.get('external_id') or '')[:64],
-            url=_source_url(version.get('url')),
         )
-
-
-def _source_url(value) -> str:
-    """A lyrics page at its source: an https link, else nothing."""
-    url = str(value or '').strip()
-    return url if url.startswith('https://') and len(url) <= MAX_URL and not any(c.isspace() for c in url) else ''
 
 
 @transaction.atomic
@@ -245,6 +238,9 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
     if details := _details(result.get('details')):
         recording.details = details
         _categorize(song, details.get('categories'))
+    if (page := _resurse_crestine_url(result.get('resurse_crestine'))) and page != song.resurse_crestine_url:
+        song.resurse_crestine_url = page
+        song.save(update_fields=['resurse_crestine_url', 'updated_at'])
 
     if status == RecordingStatus.NOT_A_SONG and not song.lyrics_not_needed:
         song.lyrics_not_needed = True
@@ -305,6 +301,12 @@ def _deduplicated(recording: SongRecording, details: dict) -> SongRecording:
         song = song_variants.rename(song, title, artist or None,
                                     song_variants.Sent(source=SongVariantSource.WORKER))
     return SongRecording.objects.get(song=song)
+
+
+def _resurse_crestine_url(value) -> str:
+    """The song's page at Resurse Creștine the worker found, when it is one."""
+    url = str((value or {}).get('url') or '') if isinstance(value, dict) else ''
+    return url if RESURSE_CRESTINE_PAGE.fullmatch(url) else ''
 
 
 def _details(value) -> dict:

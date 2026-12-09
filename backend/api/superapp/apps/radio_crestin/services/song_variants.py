@@ -347,9 +347,10 @@ def merge(duplicate: Songs, into: Songs) -> Songs:
                 pk__in=[into.pk, duplicate.pk]).exists()):
         into.name = duplicate.name
         changed.append('name')
-    if not into.thumbnail_url and duplicate.thumbnail_url:
-        into.thumbnail_url = duplicate.thumbnail_url
-        changed.append('thumbnail_url')
+    for field in ('thumbnail_url', 'resurse_crestine_url'):
+        if not getattr(into, field) and getattr(duplicate, field):
+            setattr(into, field, getattr(duplicate, field))
+            changed.append(field)
     if song_lyrics_versions.editors_lyrics(duplicate) and not into.has_lyrics:
         into.lyrics, into.synced_lyrics, into.lyrics_source = (duplicate.lyrics, duplicate.synced_lyrics,
                                                                duplicate.lyrics_source)

@@ -1,10 +1,9 @@
 """A song's lyrics from each source (`SongLyricsVersion`), and which of them the song shows.
 
 Best first: lyrics typed in the admin (they stay on the song as typed, `lyrics_source` manual), ours
-(transcribed from the recording by the lyrics worker), YouTube's, Resurse Creștine's (found in
-church-hub's library by the words sung), then LRCLIB's. The found ones are gathered for every song;
-ours exist where those were missing or wrong (or an editor asked for them). The song keeps the shown
-version's page at its source (`lyrics_source_url`), to credit it. A version the worker found is not what the recording sings (`matches_audio`
+(transcribed from the recording by the lyrics worker), YouTube's, then LRCLIB's. YouTube's and
+LRCLIB's are gathered for every song; ours exist where those were missing or wrong (or an editor
+asked for them). A version the worker found is not what the recording sings (`matches_audio`
 False) is never shown. The song keeps a copy of the one it shows, which the apps read
 (services/song_lyrics.py).
 """
@@ -12,9 +11,8 @@ from typing import Optional
 
 from ..models import LyricsSource, SongLyricsVersion, Songs
 
-PRIORITY = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.RESURSE_CRESTINE, LyricsSource.LRCLIB)
-SHOWN_FIELDS = ['lyrics', 'synced_lyrics', 'lyrics_source', 'lyrics_source_url', 'synced_lyrics_on_recording',
-                'updated_at']
+PRIORITY = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+SHOWN_FIELDS = ['lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'updated_at']
 
 
 def upsert(song: Songs, source: str, *, lyrics: str = '', synced_lyrics: str = '', **fields) -> SongLyricsVersion:
@@ -49,12 +47,10 @@ def choose(song: Songs) -> bool:
     if editors_lyrics(song):
         return False
     version = best(song)
-    shown = ((version.lyrics, version.synced_lyrics, version.source, version.url, version.synced_to_recording)
-             if version else ('', '', '', '', False))
-    if shown == (song.lyrics, song.synced_lyrics, song.lyrics_source, song.lyrics_source_url,
-                 song.synced_lyrics_on_recording):
+    shown = ((version.lyrics, version.synced_lyrics, version.source, version.synced_to_recording)
+             if version else ('', '', '', False))
+    if shown == (song.lyrics, song.synced_lyrics, song.lyrics_source, song.synced_lyrics_on_recording):
         return False
-    (song.lyrics, song.synced_lyrics, song.lyrics_source, song.lyrics_source_url,
-     song.synced_lyrics_on_recording) = shown
+    song.lyrics, song.synced_lyrics, song.lyrics_source, song.synced_lyrics_on_recording = shown
     song.save(update_fields=SHOWN_FIELDS)
     return True

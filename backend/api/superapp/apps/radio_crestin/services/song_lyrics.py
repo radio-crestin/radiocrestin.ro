@@ -55,8 +55,6 @@ def payload(song) -> dict:
         'lyrics': lyrics or None,
         'synced': synced,
         'source': (song.lyrics_source or None) if has_any else None,
-        # Where the lyrics come from, to credit them (Resurse Creștine's song page); null for most.
-        'source_url': (song.lyrics_source_url or None) if has_any else None,
         # The times count from 0:00 of the song's recording: time them from now_playing's
         # `recording_started_at`, at its `recording_rate` (1 while null), when it is there, else
         # from its `timestamp`.

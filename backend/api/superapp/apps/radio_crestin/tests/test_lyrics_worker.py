@@ -323,31 +323,18 @@ class LyricsWorkerApiTests(TestCase):
         lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[song.id])).json()
         self.assertIs(lyrics['synced_to_recording'], True)
 
-    def test_resurse_crestines_lyrics_are_kept_with_their_page_and_shown_under_youtubes_with_that_credit(self):
-        self.claim()
-        page = 'https://www.resursecrestine.ro/cantece/4321/har-minunat'
-        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1'},
-                                                  'lyrics': [
-            {'source': 'lrclib', 'lyrics': 'Har (LRCLIB)', 'matches_audio': True},
-            {'source': 'resurse_crestine', 'lyrics': 'Har, har, minunat har', 'matches_audio': True,
-             'external_id': '4321', 'url': page},
-        ]}, self.song.id)
-        version = SongLyricsVersion.objects.get(song=self.song, source='resurse_crestine')
-        self.assertEqual((version.external_id, version.url), ('4321', page))
-        song = Songs.objects.get(pk=self.song.pk)
-        self.assertEqual((song.lyrics_source, song.lyrics_source_url), ('resurse_crestine', page))
-        lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[song.id])).json()
-        self.assertEqual((lyrics['source'], lyrics['source_url']), ('resurse_crestine', page))
-        song_lyrics_versions.upsert(song, 'youtube', lyrics='Har (YouTube)', matches_audio=True)
-        song.refresh_from_db()
-        self.assertEqual((song.lyrics_source, song.lyrics_source_url), ('youtube', ''))
-
-    def test_a_lyrics_page_that_is_not_an_https_link_is_not_kept(self):
+    def test_the_song_keeps_its_resurse_crestine_page_and_only_one_there(self):
+        page = 'https://www.resursecrestine.ro/cantece/101436/azi-s-a-nascut'
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1'},
-                                                  'lyrics': [{'source': 'resurse_crestine', 'lyrics': 'Har',
-                                                              'url': 'javascript:alert(1)'}]}, self.song.id)
-        self.assertEqual(SongLyricsVersion.objects.get(song=self.song).url, '')
+                                                  'resurse_crestine': {'number': '101436', 'url': page}}, self.song.id)
+        self.assertEqual(Songs.objects.get(pk=self.song.pk).resurse_crestine_url, page)
+        SongRecording.objects.filter(song=self.song).update(status=RecordingStatus.PENDING)
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1'},
+                                                  'resurse_crestine': {'url': 'https://evil.example/cantece/1/x'}},
+                  self.song.id)
+        self.assertEqual(Songs.objects.get(pk=self.song.pk).resurse_crestine_url, page)
 
     def test_channel_links_and_pictures_are_kept_only_on_youtube_and_google_hosts(self):
         self.claim()

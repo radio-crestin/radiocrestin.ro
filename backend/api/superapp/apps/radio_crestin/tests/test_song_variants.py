@@ -91,11 +91,15 @@ class MergeTests(TestCase):
         SongLyricsVersion.objects.create(song=self.duplicate, source='lrclib', lyrics='Har, har')
         SongRecording.objects.create(song=self.duplicate, status=RecordingStatus.DONE, youtube_video_id='v1')
         self.duplicate.categories.set([ContentCategory.objects.get(slug='praise')])
+        page = 'https://www.resursecrestine.ro/cantece/4321/har'
+        Songs.objects.filter(pk=self.duplicate.pk).update(resurse_crestine_url=page)
+        self.duplicate.refresh_from_db()
 
         duplicate_id = self.duplicate.pk
         song_variants.merge(self.duplicate, self.kept)
 
         self.assertFalse(Songs.objects.filter(pk=duplicate_id).exists())
+        self.assertEqual(Songs.objects.get(pk=self.kept.pk).resurse_crestine_url, page)
         self.assertEqual(StationsNowPlayingHistory.objects.get().song_id, self.kept.pk)
         self.assertEqual(Reviews.objects.get().song_id, self.kept.pk)
         self.assertEqual(SongRecording.objects.get().song_id, self.kept.pk)

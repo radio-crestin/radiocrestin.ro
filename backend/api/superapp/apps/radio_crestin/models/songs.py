@@ -12,7 +12,6 @@ class LyricsSource(models.TextChoices):
     MANUAL = 'manual', _('Typed in the admin')
     AI = 'ai', _('Transcribed by our lyrics worker')
     YOUTUBE = 'youtube', _('YouTube')
-    RESURSE_CRESTINE = 'resurse_crestine', _('Resurse Creștine (from church-hub)')
     LRCLIB = 'lrclib', _('LRCLIB (lrclib.net)')
 
 
@@ -45,9 +44,10 @@ class Songs(models.Model):
     lyrics_source = models.CharField(
         _("Lyrics source"), max_length=16, choices=LyricsSource.choices, blank=True, default='',
     )
-    lyrics_source_url = models.URLField(
-        _("Lyrics page at the source"), max_length=500, blank=True, default='',
-        help_text=_("The shown lyrics' page where they come from (Resurse Creștine's song page): their credit."),
+    resurse_crestine_url = models.URLField(
+        _("Resurse Creștine page"), max_length=500, blank=True, default='',
+        help_text=_("The song at Resurse Creștine (resursecrestine.ro), found by the lyrics worker from the words "
+                    "sung, in church-hub's library. A link only: the lyrics shown are our own sources'."),
     )
     lyrics_checked_at = models.DateTimeField(
         _("Lyrics looked up at"), null=True, blank=True,

@@ -107,8 +107,7 @@ class Settings:
     # 0.157 (text.similarity).
     lyrics_match_threshold: float = 0.4
     lyrics_mismatch_threshold: float = 0.2
-    # Off until we decide to give our lyrics back to LRCLIB (December 2026).
-    lrclib_publish: bool = False
+    lrclib_publish: bool = True
     lrclib_app_id: str = ''
     lrclib_api_key: str = ''
     youtube_cookies: str = ''
@@ -174,7 +173,7 @@ class Settings:
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
             lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.4),
             lyrics_mismatch_threshold=_float('LYRICS_MISMATCH_THRESHOLD', 0.2),
-            lrclib_publish=_bool('LRCLIB_PUBLISH', False),
+            lrclib_publish=_bool('LRCLIB_PUBLISH', True),
             lrclib_app_id=os.environ.get('LRCLIB_APP_ID', ''),
             lrclib_api_key=os.environ.get('LRCLIB_API_KEY', ''),
             youtube_cookies=os.environ.get('YOUTUBE_COOKIES', ''),

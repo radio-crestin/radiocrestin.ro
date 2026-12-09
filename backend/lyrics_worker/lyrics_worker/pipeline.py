@@ -9,10 +9,10 @@
    question to the small model) only when neither has lyrics, or, after listening, when neither has
    the words sung.
 4. Listen: the whole mix is transcribed, each word with its time (listener.py: OpenRouter, no GPU). The
-   words sung find the song in church-hub's library of Resurse Creștine's songs (church_hub.py), which
-   holds three quarters of the Romanian songs stations play. A source whose words are not what is sung
-   has a problem; when none is right (or an editor asked), the transcript, tidied by the small model,
-   becomes our lyrics. The backend shows ours, then YouTube's, Resurse Creștine's, then LRCLIB's.
+   words sung find the song in church-hub's library of Resurse Creștine's songs (church_hub.py): its page
+   there is linked from the song, its words are not used. A source whose words are not what is sung has a
+   problem; when none is right (or an editor asked), the transcript, tidied by the small model, becomes our
+   lyrics. The backend shows ours, then YouTube's, then LRCLIB's.
 5. Time the version the apps show (SHOWN_ORDER: the first that matches) on the recording: YouTube
    Music's times when it has them (same recording), else the lines placed by the words heard
    (word_timing.py); the next one only if that fails. Found lyrics are the people's (ours differ from
@@ -20,7 +20,7 @@
 6. Describe the song (song_details.py): the small model hears 20 s of it and reads all of the above;
    its kind, language, genres, moods, themes, the backend's categories that fit, and its real title.
 7. Fingerprint the recording (the stations' audio is matched against it), store the files, and
-   publish our lyrics to LRCLIB when it had none that match (only with LRCLIB_PUBLISH=1: off for now).
+   publish our lyrics to LRCLIB when it had none that match (LRCLIB_PUBLISH=0 turns it off).
 
 Each stage takes a semaphore of its own (config.py: SEARCH_CONCURRENCY, DOWNLOAD_CONCURRENCY,
 LLM_CONCURRENCY, TRANSCRIPTION_CONCURRENCY, CPU_JOBS), so songs overlap: one downloads while another is
@@ -51,7 +51,7 @@ MIN_DESCRIPTION_CHARS = 150
 # A pause between lines this long is shown as an empty line.
 PAUSE_SECONDS = 3.0
 # The order the backend shows a song's versions in (services/song_lyrics_versions.py PRIORITY).
-SHOWN_ORDER = ('ai', 'youtube', 'resurse_crestine', 'lrclib')
+SHOWN_ORDER = ('ai', 'youtube', 'lrclib')
 
 
 @dataclass
@@ -64,13 +64,11 @@ class Version:
     matches_audio: Optional[bool] = None
     audio_similarity: Optional[float] = None
     external_id: str = ''
-    url: str = ''           # the lyrics' page at their source (Resurse Creștine's)
 
     def body(self, language: str) -> dict:
         return {'source': self.source, 'lyrics': self.lyrics, 'synced_lyrics': self.synced_lyrics,
                 'synced_to_recording': self.synced_to_recording, 'matches_audio': self.matches_audio,
-                'audio_similarity': self.audio_similarity, 'language': language, 'external_id': self.external_id,
-                'url': self.url}
+                'audio_similarity': self.audio_similarity, 'language': language, 'external_id': self.external_id}
 
 
 @dataclass
@@ -167,8 +165,8 @@ class Pipeline:
             transcript = self.listener.transcribe(recording.audio, spoken)
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
-        if sung and (found := self._hymnal(sung, timings)):
-            versions.append(found)
+        if sung and (hymnal := self._hymnal(sung, timings)):
+            result['resurse_crestine'] = hymnal
         self._check(versions, sung)
         if sung and versions and all(v.source == 'lrclib' and not v.matches_audio for v in versions):
             # LRCLIB had lyrics, but not the ones sung: the description may (one question).
@@ -273,13 +271,13 @@ class Pipeline:
             versions.append(described)
         return versions
 
-    def _hymnal(self, sung: str, timings: dict) -> Optional[Version]:
-        """The song in church-hub's library whose lyrics are what is sung (Resurse Creștine's verses)."""
+    def _hymnal(self, sung: str, timings: dict) -> Optional[dict]:
+        """The song's page at Resurse Creștine, found in church-hub's library by the words sung."""
         if self.hymnal is None:
             return None
         with self._stage('cpu', timings):
             song = self._quietly(self.hymnal.find, sung, self.settings.lyrics_match_threshold)
-        return Version('resurse_crestine', song.lyrics, external_id=song.number, url=song.url) if song else None
+        return {'number': song.number, 'url': song.url} if song else None
 
     def _described(self, task: dict, recording: Recording, timings: dict) -> Optional[Version]:
         """The lyrics the video's description holds, copied out by the small model."""
