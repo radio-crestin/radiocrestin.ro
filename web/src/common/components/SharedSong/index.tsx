@@ -9,7 +9,7 @@ import type { IStation } from "@/models/Station";
 import { getValidImageUrl, stepImageFallback } from "@/utils";
 import { appLink, platformOf } from "@/utils/appLink";
 import { trackSharedSong } from "@/utils/posthog";
-import { youtubeSearchUrl, type SharedSong as Song } from "@/utils/songShare";
+import { songYoutubeLink, type SharedSong as Song } from "@/utils/songShare";
 import useSharedSong from "./useSharedSong";
 
 // How long iOS gets to switch to the app before the App Store opens instead
@@ -78,6 +78,7 @@ function SongDetails({ song, station }: { song: Song; station: IStation }) {
 
   const onArtworkError = (e: SyntheticEvent<HTMLImageElement>) =>
     stepImageFallback(e.currentTarget, station.thumbnail_url);
+  const youtube = songYoutubeLink(song.name, song.artist, song.youtubeUrl);
 
   return (
     <div className={styles.layout}>
@@ -115,13 +116,13 @@ function SongDetails({ song, station }: { song: Song; station: IStation }) {
         <OpenInAppButton station={station} songId={song.id} />
         <a
           className={`${styles.button} ${styles.secondary}`}
-          href={youtubeSearchUrl(song.name, song.artist)}
+          href={youtube.url}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => trackSharedSong("youtube", song.id, station.slug)}
         >
           <img src="/icons/youtube.svg" alt="" width={18} height={18} />
-          Caută pe YouTube
+          {youtube.isVideo ? "Deschide pe YouTube" : "Caută pe YouTube"}
         </a>
       </div>
     </div>

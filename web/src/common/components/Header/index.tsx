@@ -29,6 +29,7 @@ import {
   stepImageFallback,
 } from "@/utils";
 import { getStationColors } from "@/utils/stationColors";
+import { songYoutubeLink } from "@/utils/songShare";
 
 const handleImgError = (e: SyntheticEvent<HTMLImageElement>) => {
   stepImageFallback(e.currentTarget);
@@ -299,13 +300,19 @@ const ContentLeft = () => {
   const liveInfo = useMemo(
     () =>
       song?.name
-        ? { kind: "song" as const, name: song.name, artist: song.artist?.name || "" }
-        : { kind: "station" as const, name: selectedStation?.title || "", artist: "" },
-    [song?.name, song?.artist?.name, selectedStation?.title]
+        ? {
+            kind: "song" as const,
+            name: song.name,
+            artist: song.artist?.name || "",
+            youtubeUrl: songYoutubeLink(song.name, song.artist?.name || "", song.youtube_url).url,
+          }
+        : { kind: "station" as const, name: selectedStation?.title || "", artist: "", youtubeUrl: "" },
+    [song?.name, song?.artist?.name, song?.youtube_url, selectedStation?.title]
   );
   const { shown: shownInfo, anim: infoAnim } = useSwapTransition(
     liveInfo,
-    (a, b) => a.kind === b.kind && a.name === b.name && a.artist === b.artist,
+    (a, b) =>
+      a.kind === b.kind && a.name === b.name && a.artist === b.artist && a.youtubeUrl === b.youtubeUrl,
   );
 
   if (!selectedStation) return null;
@@ -371,9 +378,7 @@ const ContentLeft = () => {
         >
           {shownInfo.kind === "song" ? (
             <a
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                `${shownInfo.name} ${shownInfo.artist}`
-              )}`}
+              href={shownInfo.youtubeUrl}
               target="_blank"
               rel="noopener noreferrer"
               className={styles.youtube_link}

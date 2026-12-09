@@ -9,7 +9,8 @@
 - Hosting: the Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`, output `dist/`) serves static assets, free and with no Worker code run, except for the paths `run_worker_first` lists (only the song links, see below; keep that list narrow). Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/_redirects` so `/x` 308-redirects to `/x/`
 
 ## Shared songs
-- The apps share the song heard as `/<station-slug>/melodie/<song-id>/` (behind the phone's `asculta.radiocrestin.ro/…?s=` share link, which keeps the path). `worker/index.ts` serves the station's page with the song's title and artwork in its Open Graph/Twitter tags (song from the API's `songs_by_pk`) and puts the song in the page; `components/SharedSong` shows it above the station header: play the station, open the app, search YouTube. Helpers and tests: `utils/songShare.ts`.
+- The apps share the song heard as `/<station-slug>/melodie/<song-id>/` (behind the phone's `asculta.radiocrestin.ro/…?s=` share link, which keeps the path). `worker/index.ts` serves the station's page with the song's title and artwork in its Open Graph/Twitter tags (song from the API's `songs_by_pk`) and puts the song in the page; `components/SharedSong` shows it above the station header: play the station, open the app, open it on YouTube. Helpers and tests: `utils/songShare.ts`.
+- Every song's YouTube button (player menu, header title, history, shared song) goes through `songYoutubeLink`: the song's own video when the API sends `youtube_url`, else a search for "title artist". `songs_by_pk` is asked for `youtube_url` and asked again without it when the API answers that it doesn't know the field (an API from before it).
 - `astro dev` has no Worker: open `/<slug>/?song=<id>` there.
 - API: https://api.radiocrestin.ro/api/v1/stations
 

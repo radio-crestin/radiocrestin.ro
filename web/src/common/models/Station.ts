@@ -85,6 +85,8 @@ export interface ISong {
   name: string;
   thumbnail_url: string | null;
   artist: IArtist;
+  /** The song's own YouTube video; absent or null when the API knows none. */
+  youtube_url?: string | null;
 }
 
 export interface IArtist {
