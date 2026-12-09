@@ -233,6 +233,8 @@ def _split(title: str) -> Optional[tuple[str, str]]:
     parts = SEPARATOR.split(title, maxsplit=1)
     if len(parts) == 2 and parts[0].strip() and parts[1].strip():
         return parts[0].strip(), parts[1].strip()
+    if (letter := LETTER_SEPARATOR.search(title)) and GROUP_FIRST.match(_folded(title[:letter.start()])):
+        return title[:letter.start()].strip(), title[letter.end():].strip()     # "Grup barbatesc Fratii Prisacariu I Cum sa nu-L..." 
     glued = GLUED.match(title)
     return (glued.group(1), glued.group(2)) if glued else None
 
@@ -388,6 +390,8 @@ NOT_IN_NAMES = frozenset('your my his our their the of in on to for an and with 
                          'domnul doamne hristos cristos psalm psalmul'.split())
 ALBUM_TRACK = re.compile(r'(?<=\w)\s+track\s*\d+$', re.IGNORECASE)
 ALBUM_WORDS = re.compile(r'\b(vol(um(e)?)?|hymns|songs|music|collection|album|instrumentals?|christmas)\b')
+# "I" or "l" standing for "|" between a group's name and the title (rve-viena: "Grup ... I Cum sa nu-L cantam").
+LETTER_SEPARATOR = re.compile(r'\s[Il]\s(?=[A-ZĂÂÎȘȚ])')
 # A track's number before a word no count goes with ("7 În Ziua Ntâi", "12 How Deep...").
 TRACK_BEFORE_WORD = re.compile(r'\d{1,2}\.?\s+(?=(in|în|cu|pe|la|din|ce|sa|să|cand|când|doamne|isus|eu|tu|el|ma|mă|'
                                r'te|iti|îți|imi|îmi|este|vino|azi|astazi|astăzi|acum|cat|cât|ca|că|nu|daca|dacă|of|the|'
@@ -583,6 +587,8 @@ def tidy(title: Optional[str], artist: Optional[str],
         title = rest
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
+    if (not title or re.fullmatch(r'[\d\s.:-]+', title)) and artist and is_artist(artist):
+        return None, None     # "LIGIA_BODEA" | "02": a known artist's track, its title not sent
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.
         return (artist[:1].upper() + artist[1:], None) if artist else (None, None)
@@ -635,6 +641,7 @@ TALK_TITLE = re.compile(
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
     r'^conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|atlasul lumii vii|^isus a spus$|'
+    r'^margaritare\b.*\d|meserie fa?r?a? diploma?|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
@@ -680,6 +687,8 @@ def not_a_song(title: Optional[str], artist: Optional[str],
         return '' if SONG_INSIDE.search(title) else PROGRAMME
     if DATED_IN_BRACKETS.search(plain_title):
         return TALK         # a day's reading or meditation: Traian Dorz's "Ce frumoase îți sunt picioarele (9 dec.)"
+    if PSALM.match(plain_artist.strip()) and re.match(r'\d', plain_title):
+        return BIBLE_READING        # "Psalmul" | "39, Biblia"
     if plain_title.startswith('fcbh ') or BOOK_CHAPTER.search(plain_title) or READING.search(plain_title) or (
             READING_ARTIST.search(plain_artist)) or (
             BOOK_CHAPTER.search(plain_artist) and re.search(r'\d', plain_title)):
