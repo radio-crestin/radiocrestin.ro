@@ -33,11 +33,23 @@ _FFMPEG_MESSAGES = (
 _PLACEHOLDERS = {"", "-", "--", "n/a", "na", "null", "none", "undefined"}
 
 
-def clean_title(raw: object) -> str | None:
-    """The title with whitespace collapsed, or None if it is not a title."""
+# One run of two or more spaces between words: the separator of a station that sends "Artist  Title"
+# (cross-one: "Harvest Arad  Toata inima"), lost once whitespace is collapsed.
+_SPACES_SEPARATOR = re.compile(r"(?<=\S) {2,}(?=\S)")
+
+
+def clean_title(raw: object, whole: bool = False) -> str | None:
+    """The title with whitespace collapsed, or None if it is not a title.
+
+    `whole`: `raw` is a whole "Artist - Title" (an ICY StreamTitle), so a lone
+    double space with no " - " is its separator and becomes " - ".
+    """
     if raw is None:
         return None
-    text = " ".join(str(raw).split())
+    text = str(raw).strip()
+    if whole and " - " not in text and len(_SPACES_SEPARATOR.findall(text)) == 1:
+        text = _SPACES_SEPARATOR.sub(" - ", text)
+    text = " ".join(text.split())
     if text.casefold() in _PLACEHOLDERS:
         return None
     if any(p.search(text) for p in _FFMPEG_MESSAGES):
@@ -48,7 +60,7 @@ def clean_title(raw: object) -> str | None:
 def title_from_ffmpeg_line(line: str) -> str | None:
     """StreamTitle carried by one ffmpeg stderr line, if any."""
     m = _UPDATE_RE.search(line) or _DUMP_RE.match(line)
-    return clean_title(m.group(1)) if m else None
+    return clean_title(m.group(1), whole=True) if m else None
 
 
 def _normalize(text: str) -> str:
