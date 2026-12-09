@@ -23,6 +23,7 @@ The lyrics worker finds the rest before spending on them: a song whose YouTube u
 already has is merged into it (song_recordings.py).
 """
 import difflib
+import functools
 import hashlib
 import logging
 import re
@@ -31,6 +32,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Optional
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef
@@ -58,6 +60,8 @@ LEAD_ARTISTS_DONE = 'lead-artists-merged'
 # A known artist: named by at least this many songs as their artist, and by a third as many as their title.
 KNOWN_ARTIST_SONGS = 5
 KNOWN_ARTIST_SECONDS = 24 * 3600
+# Artists the catalogue knew before its rebuild: known from their first song, not their fifth.
+SEEDED_ARTISTS = settings.BASE_DIR / 'assets' / 'known_artists.txt'
 BATCH = 2000
 
 
@@ -81,6 +85,12 @@ def artist_key(name: Optional[str]) -> str:
     return ' '.join(sorted([w for w in named if w not in song_names.GROUP_WORDS] or named))[:300]
 
 
+@functools.cache
+def _seeded_artists() -> frozenset[str]:
+    lines = SEEDED_ARTISTS.read_text(encoding='utf-8').splitlines()
+    return frozenset(key for line in lines if not line.startswith('#') and (key := artist_key(line)))
+
+
 def key_of(title: Optional[str], artist: Optional[str]) -> str:
     """The key every spelling of one song shares; '' when there is no title."""
     title_words = song_names.title_words(title)
@@ -90,7 +100,10 @@ def key_of(title: Optional[str], artist: Optional[str]) -> str:
 
 
 def known_artist(name: str) -> bool:
-    """Whether many songs name `name` as their artist and few as their title (song_names.tidy)."""
+    """Whether many songs name `name` as their artist and few as their title (song_names.tidy), or the catalogue
+    did before its rebuild (SEEDED_ARTISTS)."""
+    if (key := artist_key(name)) in _seeded_artists() and (' ' in key or len(name.split()) == 1):
+        return True     # a name of one word alone: "Miriam &" is no "Miriam"
     # Hashed: a key holds spaces and any letter, which some caches refuse (CacheKeyWarning).
     cache_key = f'known-artist:{hashlib.sha1(key_of(name, "").encode()).hexdigest()}'
     known = cache.get(cache_key)

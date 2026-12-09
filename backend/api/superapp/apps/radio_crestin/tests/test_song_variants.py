@@ -221,7 +221,7 @@ class NearDuplicatesMadeBeforeTests(TestCase):
                 Songs.objects.create(name=title, artist=artist)
         other = Artists.objects.create(name='Mihaela Smalbergera')     # alike, but no song in common: another
         Songs.objects.create(name='Lumina', artist=other)
-        Songs.objects.create(name='Speranta', artist=other)
+        Songs.objects.create(name='Pace adanca', artist=other)
         while song_variants.upsert():
             pass
         self.assertEqual(sorted(Artists.objects.values_list('name', flat=True)),
@@ -363,6 +363,14 @@ class ArtistTests(TestCase):
         Songs.objects.create(name='Colind', artist=written)
         song_variants.merge_artists(written, plain)
         self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Ioan Țăranu'])
+
+    @override_settings(CACHES=DUMMY_CACHE)
+    def test_an_artist_the_old_catalogue_knew_is_known_from_its_first_song(self):
+        self.assertTrue(song_variants.known_artist('Riana Hodorog'))
+        self.assertTrue(song_variants.known_artist('RIANA HODOROG'))
+        self.assertFalse(song_variants.known_artist('Lumina s-o purtam'))
+        song = song_variants.find_or_create('Riana Hodorog', 'Lumina s-o purtam')     # rve-zalau sent it reversed
+        self.assertEqual((song.name, song.artist.name), ('Lumina s-o purtam', 'Riana Hodorog'))
 
     @override_settings(CACHES=DUMMY_CACHE)
     def test_a_lead_artists_song_credited_with_others_is_the_leads(self):
