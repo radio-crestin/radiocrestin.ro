@@ -4,6 +4,7 @@ Replies go to CONTACT_EMAIL. Mail goes out through Resend when RESEND_API_KEY is
 """
 import logging
 import os
+from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.mail import EmailMessage, EmailMultiAlternatives
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 TEMPLATES = 'radio_crestin/station_agreements/'
 ROMANIA = ZoneInfo('Europe/Bucharest')
+SIGNER_COPIES_PER_DAY = 5
 
 # Labels of the signer's copy, in the form's order.
 FIELD_LABELS = (
@@ -122,9 +124,12 @@ def confirmation_email(submission: StationAgreementSubmission) -> EmailMultiAlte
     context = _answer_context(submission)
     text, html = _rendered('confirmation_email', context)
     what = 'acordul' if context['accepted'] else 'răspunsul'
+    # The station's own address sees every answer given in its name, whoever filled in the form.
+    station_address = submission.agreement.send_to
+    cc = [station_address] if station_address and station_address != submission.representative_email else []
     email = EmailMultiAlternatives(
         subject=_one_line(f"Am primit {what} pentru {context['station_title']}")[:180],
-        body=text, to=[submission.representative_email], reply_to=[terms.CONTACT_EMAIL],
+        body=text, to=[submission.representative_email], cc=cc, reply_to=[terms.CONTACT_EMAIL],
     )
     email.attach_alternative(html, 'text/html')
     return email
@@ -148,10 +153,16 @@ def admin_url(agreement: StationAgreement) -> str:
     return base + reverse('admin:radio_crestin_stationagreement_change', args=(agreement.pk,))
 
 
+def _signer_copies_left(submission: StationAgreementSubmission) -> bool:
+    """Anyone with the link picks where the copy goes: at most a few a day per station, so it can't spam."""
+    since = submission.created_at - timedelta(days=1)
+    return submission.agreement.submissions.filter(created_at__gt=since).count() <= SIGNER_COPIES_PER_DAY
+
+
 def send_answer_emails(submission: StationAgreementSubmission) -> dict:
     """The signer's copy and the team's notice: {who: sent?}; one failing doesn't stop the other."""
     emails = {}
-    if submission.representative_email:
+    if submission.representative_email and _signer_copies_left(submission):
         emails['signer'] = confirmation_email
     if contact_notify.recipients():
         emails['team'] = team_email

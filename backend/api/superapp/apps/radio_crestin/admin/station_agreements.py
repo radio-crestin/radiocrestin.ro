@@ -52,6 +52,12 @@ CSV_COLUMNS = (
 )
 
 
+def _csv_cell(value):
+    """Answers come from outside: a cell a spreadsheet would run as a formula gets a leading quote."""
+    text = '' if value is None else str(value)
+    return "'" + text if text[:1] in ('=', '+', '-', '@', '\t', '\r') else text
+
+
 def _utc(moment) -> str:
     return moment.astimezone(dt_timezone.utc).strftime('%Y-%m-%d %H:%M UTC') if moment else ''
 
@@ -159,7 +165,7 @@ class StationAgreementAdmin(SuperAppModelAdmin):
 
     # Sending ------------------------------------------------------------------------------------------
 
-    @admin.action(description=_('Send the request email (or a reminder)'))
+    @admin.action(description=_('Send the request email (or a reminder)'), permissions=['change'])
     def send_request(self, request, queryset):
         agreements = list(queryset.select_related('station'))
         with_address = [a for a in agreements if a.send_to]
@@ -198,7 +204,7 @@ class StationAgreementAdmin(SuperAppModelAdmin):
         # Opening it from here counts as "opened": the page asks the API like the station would.
         return redirect(terms.page_url(get_object_or_404(StationAgreement, pk=object_id).code))
 
-    @admin.action(description=_('New secret link (the old one stops working)'))
+    @admin.action(description=_('New secret link (the old one stops working)'), permissions=['change'])
     def regenerate_link(self, request, queryset):
         for agreement in queryset:
             station_agreements.regenerate_code(agreement)
@@ -245,7 +251,7 @@ class StationAgreementAdmin(SuperAppModelAdmin):
         writer = csv.writer(response)
         writer.writerow([name for name, _value in CSV_COLUMNS])
         for agreement in StationAgreement.objects.select_related('latest_submission'):
-            writer.writerow([value(agreement, agreement.latest_submission) for _name, value in CSV_COLUMNS])
+            writer.writerow([_csv_cell(value(agreement, agreement.latest_submission)) for _name, value in CSV_COLUMNS])
         return response
 
 

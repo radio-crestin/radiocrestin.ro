@@ -362,7 +362,7 @@ class StationsAdmin(SuperAppModelAdmin):
         url = reverse('admin:radio_crestin_stationagreement_change', args=(agreement.pk,))
         return format_html('<a href="{}">{}</a>', url, status_badge(agreement.status, agreement.get_status_display()))
 
-    @unfold.decorators.action(description=_("Agreement"))
+    @unfold.decorators.action(description=_("Agreement"), permissions=['change'])
     def open_agreement(self, request, object_id: int):
         """The station's agreement, created (addressed to the station's email) if it has none."""
         from ..services import station_agreements

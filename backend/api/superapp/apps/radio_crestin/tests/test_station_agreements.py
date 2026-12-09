@@ -119,7 +119,7 @@ class PrefillTests(AgreementTestCase):
         station_agreements.record(self.agreement, answer)
         values = station_agreements.prefill(self.agreement)
         self.assertEqual(values['legal_name'], 'Asociația Speranța')
-        self.assertEqual(values['signature'], 'ion popescu')
+        self.assertEqual(values['signature'], '')
 
 
 def _post(data):
@@ -308,6 +308,16 @@ class EmailTests(AgreementTestCase):
             self.assertEqual(station_agreement_emails.send_answer_emails(submission), {'signer': True})
         self.assertIn('vom scoate stația', mail.outbox[0].body.lower())
 
+    def test_the_stations_own_address_gets_a_copy_of_answers_from_another_address(self):
+        station_agreement_emails.send_answer_emails(self.answer(accept()))
+        self.assertEqual(mail.outbox[0].to, ['ion@radiosperanta.ro'])
+        self.assertEqual(mail.outbox[0].cc, ['contact@radiosperanta.ro'])
+
+    def test_signer_copies_are_capped_per_day(self):
+        with patch.dict(os.environ, {contact_notify.RECIPIENTS_ENV: ''}):
+            results = [station_agreement_emails.send_answer_emails(self.answer(accept())) for _ in range(7)]
+        self.assertEqual([r.get('signer', False) for r in results], [True] * 5 + [False] * 2)
+
     def test_one_failing_email_does_not_stop_the_other(self):
         submission = self.answer(accept())
         with patch.dict(os.environ, {contact_notify.RECIPIENTS_ENV: 'team@example.com'}), \
@@ -361,6 +371,13 @@ class AdminTests(AgreementTestCase):
         csv = self.client.get(reverse('admin:radio_crestin_stationagreement_export_csv')).content.decode()
         self.assertIn('Asociația Speranța', csv)
         self.assertIn('waiting', csv)
+
+    def test_csv_cells_cannot_become_formulas(self):
+        station_agreements.record(self.agreement, station_agreements.validate(_post(accept(
+            legal_name='=HYPERLINK("http://evil")', address='+40 Str. Mare'))))
+        csv = self.client.get(reverse('admin:radio_crestin_stationagreement_export_csv')).content.decode()
+        self.assertIn("'=HYPERLINK", csv)
+        self.assertIn("'+40 Str. Mare", csv)
 
     def test_answers_cannot_be_deleted_or_edited(self):
         submission = station_agreements.record(self.agreement, station_agreements.validate(_post(accept())))

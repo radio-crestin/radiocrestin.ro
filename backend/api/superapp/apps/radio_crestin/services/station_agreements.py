@@ -112,7 +112,9 @@ def prefill(agreement: StationAgreement) -> dict:
     """The form's starting values: the station's last answer, else what we know about the station."""
     last = agreement.latest_submission
     if last is not None:
-        return {name: getattr(last, name) for name in FIELDS if name != 'decline_reason'} | {'decline_reason': ''}
+        # Every answer is signed again, and a reason belongs to the answer it came with.
+        fresh = ('signature', 'decline_reason')
+        return {name: '' if name in fresh else getattr(last, name) for name in FIELDS}
 
     station = agreement.station
     values = {name: '' for name in FIELDS}
