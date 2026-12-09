@@ -65,6 +65,7 @@ SEEDED_ARTISTS = settings.BASE_DIR / 'assets' / 'known_artists.txt'
 ARTIST_ALIASES = settings.BASE_DIR / 'assets' / 'artist_aliases.txt'
 # Letters some stations cannot send (rve-hunedoara: "Cristian Vduva i Cristiana").
 DROPPABLE_LETTERS = '[ăĂșȘțȚşŞţŢ]'
+MAX_LETTERED_NAME = 120
 BATCH = 2000
 
 
@@ -240,8 +241,8 @@ def _artist(name: Optional[str], dirty_metadata: bool = True, spelled_right: boo
 def _with_letters_back(name: str) -> Optional[Artists]:
     """The one artist `name` is with some of ă, ș, ț left out ("Cristian Vduva i Cristiana" is "Cristian Văduva
     și Cristiana"); None when there is none, or more than one."""
-    if re.search(DROPPABLE_LETTERS, name) or len(name) < 6:
-        return None
+    if re.search(DROPPABLE_LETTERS, name) or not 6 <= len(name) <= MAX_LETTERED_NAME:
+        return None     # a station's text makes the pattern: a long one would make it costly
     pattern = '^' + DROPPABLE_LETTERS + '?' + ''.join(re.escape(c) + DROPPABLE_LETTERS + '?' for c in name) + '$'
     found = list(Artists.objects.filter(name__regex=pattern).exclude(name=name)[:2])
     return found[0] if len(found) == 1 else None
