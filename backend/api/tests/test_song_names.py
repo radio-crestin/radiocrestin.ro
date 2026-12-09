@@ -693,3 +693,13 @@ def test_the_watchs_sixth_batch(title, artist, expected):
 def test_verses_and_verse_programmes_are_talk():
     assert song_names.not_a_song('fii gata sa pui in practica ce ai invatat - matei 28.18.20', 'capacitatea de a invata')
     assert song_names.not_a_song('105', 'GioeleN VersetPsalmul 119')
+
+
+@pytest.mark.parametrize('title, artist', [
+    ('Când las din mână harfa - Traian Dorz', 'Cuvântul la vremea potrivită'),
+    ('Raspandind mireasma crinului din vai - 08 _ Cand Duhul Domnului', 'Crinisor Stefan'),
+    ('pcp 2598 Mecanicul 10 02 2026', ''),
+    ('Lumină pe cărarea vieții', 'Lumina pe cararea vietii'),
+])
+def test_the_watchs_seventh_batch_is_talk(title, artist):
+    assert song_names.not_a_song(title, artist) == 'talk'

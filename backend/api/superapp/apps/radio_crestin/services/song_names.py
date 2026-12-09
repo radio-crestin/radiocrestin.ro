@@ -398,6 +398,8 @@ LETTER_SEPARATOR = re.compile(r'\s[Il]\s(?=[A-ZĂÂÎȘȚ])')
 COMPOSER_BEFORE_TITLE = re.compile(r'^(traditional|trad\.?|anonymous|anon\.?)(\s*/\s*arr\.?[^:]{0,40})?\s*:\s*(?=\S)',
                                    re.IGNORECASE)
 TRADITIONAL_FIRST = re.compile(r'^(traditional|trad\.?|anonymous|anon\.?)\s*,\s*(?=\S)', re.IGNORECASE)
+# A series' part as radio-predic sends sermons: "Patriarhii - 07 _ Avram".
+SERIES_EPISODE = re.compile(r'\s[-–]\s\d{1,3}\s_\s')
 # A track's number before a word no count goes with ("7 În Ziua Ntâi", "12 How Deep...").
 TRACK_BEFORE_WORD = re.compile(r'\d{1,2}\.?\s+(?=(in|în|cu|pe|la|din|ce|sa|să|cand|când|doamne|isus|eu|tu|el|ma|mă|'
                                r'te|iti|îți|imi|îmi|este|vino|azi|astazi|astăzi|acum|cat|cât|ca|că|nu|daca|dacă|of|the|'
@@ -655,14 +657,14 @@ TALK_TITLE = re.compile(
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
     r'^conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|atlasul lumii vii|^isus a spus$|'
     r'^margaritare\b.*\d|meserie fa?r?a? diploma?|mesaj biblic|biblia pas cu pas|mesajul \d+|civilizatii paralele|'
-    r'verset\w*|'
+    r'verset\w*|^pcp \d+|lumina pe cararea vietii|cuvantul la vremea potrivita|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
                          r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
                          r'episod\w*|john macarthur|david jeremiah|ganduri teologice|actualitatea religioasa|'
                          r'momentele creatiei|momentele \d+|universul ?copilariei|casuta cu povesti|in tara povestilor|'
-                         r'verset\w*)\b')
+                         r'verset\w*|cuvantul la vremea potrivita|lumina pe cararea vietii)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
@@ -708,6 +710,8 @@ def not_a_song(title: Optional[str], artist: Optional[str],
             READING_ARTIST.search(plain_artist)) or (
             BOOK_CHAPTER.search(plain_artist) and re.search(r'\d', plain_title)):
         return '' if _sung_psalm(plain_title, artist, is_artist) else BIBLE_READING
+    if SERIES_EPISODE.search(title or ''):
+        return TALK         # "Raspandind mireasma crinului din vai - 08 _ Cand Duhul...": a sermon series' part
     if TALK_TITLE.search(plain_title) or TALK_ARTIST.search(plain_artist) or VERSES.search(plain_title):
         return TALK
     if plain_title.startswith('radio ') and not artist:
