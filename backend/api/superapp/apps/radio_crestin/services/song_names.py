@@ -72,6 +72,7 @@ SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|
                            r'(\b(?i:intr|într|dintr|printr|pe|de) [-–] (?=(un|una)\b))|'
                            r'(\b(?i:mi|ti|ți|ni|vi|li|i) [-–] (?=e\b))|'
                            r'(\b[sș] [-–] (?=[^\W\d_]{2}))|'      # "s - acopăr" as "s-acopăr"
+                           r'(\b(?i:cu) [-–] (?=[aă]\w))|'        # "cu - adevarat" as "cu-adevarat"
                            r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le|L|I)\b|n[^aeiouăâî\W\d]))')
 # A title that names its artist in brackets at its end: "What Child Is This (Barlowgirl )".
 TRAILING_NAME = re.compile(r'^(?P<title>.+?)\s*\(\s*(?P<name>[^()]{3,40}?)\s*\)$')
@@ -387,6 +388,14 @@ NOT_IN_NAMES = frozenset('your my his our their the of in on to for an and with 
                          'domnul doamne hristos cristos psalm psalmul'.split())
 ALBUM_TRACK = re.compile(r'(?<=\w)\s+track\s*\d+$', re.IGNORECASE)
 ALBUM_WORDS = re.compile(r'\b(vol(um(e)?)?|hymns|songs|music|collection|album|instrumentals?|christmas)\b')
+# A track's number before a word no count goes with ("7 În Ziua Ntâi", "12 How Deep...").
+TRACK_BEFORE_WORD = re.compile(r'\d{1,2}\.?\s+(?=(in|în|cu|pe|la|din|ce|sa|să|cand|când|doamne|isus|eu|tu|el|ma|mă|'
+                               r'te|iti|îți|imi|îmi|este|vino|azi|astazi|astăzi|acum|cat|cât|ca|că|nu|daca|dacă|of|the|'
+                               r'how|when|what|you|my|i)\b)', re.IGNORECASE)
+# What a station's software adds at a title's end: a "%", a file's extension.
+TRAILING_MARKS = re.compile(r'(\s+%+|\s*\.(mp3|wma|m4a|wav|flac|ogg|aac))+\s*$', re.IGNORECASE)
+# A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
+LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
 PLACEHOLDER_ARTIST = re.compile(r'(various|unknown|diversi)(\s+artists?)?|artist(i)?\s+(necunoscut|diversi)',
                                 re.IGNORECASE)
 PLACEHOLDER_BEFORE = re.compile(r'^(unknown artist|various artists?)\s*[-–]\s*', re.IGNORECASE)
@@ -474,8 +483,9 @@ def tidy(title: Optional[str], artist: Optional[str],
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
     title, artist = _romanian_letters(_unhyphened(title), artist)
     title, artist = _rejoined(title, artist, is_artist)
-    if title and _folded(title).strip() == _folded(artist).strip() and is_artist(title):
-        return None, None     # "Saron" | "Saron": the artist alone, no song named; "Asa cum sunt" twice is a title
+    if title and _folded(title).strip() == _folded(ALBUM_MARKS.sub('', artist)).strip() and (
+            is_artist(title) or ALBUM_MARKS.search(artist)):
+        return None, None     # "Saron" | "Saron", "Paradis" | "Paradis vol.03": no song named; "Asa cum sunt" twice is a title
     if piped := (_names_or_nothing(title) and _piped(artist)) or (_names_or_nothing(artist) and _piped(title)):
         title, artist = piped       # "Misiunea Eldad" | "''Glorie LUI'' | Grupul Eldad | LIVE | Eldad Music"
     if GENRE_TITLE.fullmatch(_folded(title)) and _a_phrase(artist):
@@ -505,6 +515,8 @@ def tidy(title: Optional[str], artist: Optional[str],
         title, artist = artist, title
     if ' | ' in artist:
         artist = _first_part(artist)     # "Grup Elah | COLIND | Official Video"
+    if artist and (numbered := TRACK_BEFORE_WORD.match(title)):
+        title = title[numbered.end():]     # "7 În Ziua Ntâi A Săptămânii": no count is followed by "În"
     if (artist and (NOT_AN_ARTIST.fullmatch(artist) or PLACEHOLDER_ARTIST.fullmatch(artist.strip()))
             and (numbered := re.match(r'\d{1,2}\s+(?=[^\W\d_])', title))
             and not re.match(rf'(\d\s*)?({BOOKS})\b', _folded(title)) and not MONTH_DATE.match(_folded(title))):
@@ -558,6 +570,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = COMMA_GLUED.sub(', ', title)      # "Filipeni 4:6,7" as "Filipeni 4:6, 7"; "10,000" stays
     title = re.sub(r'(?<![.\s])\.$', '', title)    # "Este Oare Iertare." without its period; "..." stays
     title = re.sub(r'(?<=[^\W\d_])(19|20)\d{2}$', '', title)     # "Pruncul Salvator2020"
+    title = TRAILING_MARKS.sub('', title)     # "The Water Of Life %" (radio-old-christian-radio), "Te laud.mp3"
     title = house_spelling(_sentence_case(title, 2 if artist and is_artist(artist) else 3))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
@@ -565,9 +578,9 @@ def tidy(title: Optional[str], artist: Optional[str],
         artist = artist[:1].upper() + artist[1:]     # "grupul ELDAD" as "Grupul ELDAD"
     if title and (track := ALBUM_TRACK.search(title)):
         rest = title[:track.start()].strip()     # a choir's name or an album's before the track: no title
-        title = None if ALBUM_WORDS.search(_folded(rest)) or GROUP_FIRST.match(_folded(rest)) else rest
-    if not title and not artist:
-        return None, None     # "Christmas Hymns Track 01"; "Tu esti raza mea de soare Track 10" keeps its title
+        if ALBUM_WORDS.search(_folded(rest)) or GROUP_FIRST.match(_folded(rest)):
+            return None, None     # "Christmas Hymns Track 01"; "Tu esti raza mea de soare Track 10" keeps its title
+        title = rest
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
@@ -621,7 +634,7 @@ TALK_TITLE = re.compile(
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
-    r'conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|'
+    r'^conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|atlasul lumii vii|^isus a spus$|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
@@ -675,6 +688,9 @@ def not_a_song(title: Optional[str], artist: Optional[str],
         return TALK
     if plain_title.startswith('radio ') and not artist:
         return PROGRAMME        # a station's own programme ("Radio geografia")
+    if not artist and (live := LIVE_BROADCAST.fullmatch(title.strip())) and len(live.group('name').split()) <= 3 \
+            and _names_only(live.group('name')):
+        return PROGRAMME        # "Betel Alcala LIVE": a church's live broadcast; "Amen Live" by Steven Curtis Chapman is a song
     return ''
 
 
@@ -784,7 +800,7 @@ NOT_AN_ARTIST_TEXT = re.compile(
     rf'|^\d{{4}}\s+({MONTHS})$'                                                                    # "2013 DEC"
     r'|^(unknown|various|necunoscut|artist|track|audio track|mp3|untitled|anonim|autor necunoscut|diverse)'
     r'(\s+artists?|\s+\d+)?$'                                                                    # placeholders
-    r'|^(colinde?|cantari( crestine)?|muzica( crestina)?|instrumental|worship|christmas( songs)?)$'  # genres
+    r'|^(colinde?|cantari( crestine)?|muzica( crestina)?|instrumental[ae]?|worship|christmas( songs)?)$'  # genres
     r'|^[^\W\d_]{1,2}$')         # a word's piece ("Mi" of "Mi-e dor"); numbers: NOT_AN_ARTIST, YEAR (a band "1907")
 
 

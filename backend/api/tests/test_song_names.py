@@ -603,3 +603,40 @@ def test_more_of_what_stations_send(title, artist, expected):
 ])
 def test_conferences_and_childrens_stories_are_talk(title, artist):
     assert song_names.not_a_song(title, artist)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('7 În Ziua Ntâi A Săptămânii', 'Grup Golgota', ('În Ziua Ntâi A Săptămânii', 'Grup Golgota')),
+    ('7 Zile', 'Grup Golgota', ('7 Zile', 'Grup Golgota')),
+    ('E Craciun cu - adevarat!', 'Alin si Florina Jivan', ('E Craciun cu-adevarat!', 'Alin si Florina Jivan')),
+    ('Uvertura The Spirit of Christmas (Medley)', 'Instrumentala', ('Uvertura The Spirit of Christmas (Medley)', None)),
+    ('Volum 2 Track 03', 'Corul de tineri Bosanci', (None, None)),
+    ('Paradis', 'Paradis vol.03', (None, None)),
+])
+def test_the_watchs_third_batch(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_a_song_live_at_a_conference_is_a_song_and_a_conference_is_talk():
+    assert not song_names.not_a_song('Mila Sa ( cu Corul de tineri BN, Live la Conferinta Nationala)', 'Alin si Emima Timofte')
+    assert song_names.not_a_song('Conferinta - Pastorind o inima de copil 2', 'Tedd Tripp')
+    assert song_names.not_a_song('Atlasul lumii vii -', '')
+    assert song_names.not_a_song('Betel Alcala LIVE', '')
+    assert song_names.not_a_song('Isus a spus', 'Ioan 7.37b-38')
+
+
+@pytest.mark.parametrize('title, expected', [
+    ('The Water Of Life %', 'The Water Of Life'),       # radio-old-christian-radio
+    ('Trust in the Lord (Proverbs 3:5-6) %', 'Trust in the Lord (Proverbs 3:5-6)'),
+    ('Te laud.mp3', 'Te laud'),
+    ('La miezul noptii.wma', 'La miezul noptii'),
+    ('100%', '100%'),
+])
+def test_marks_a_stations_software_adds_go(title, expected):
+    assert tidy(title, 'The Wilds Men Quartet')[0] == expected
+
+
+def test_a_song_sung_live_is_a_song():
+    assert not song_names.not_a_song('Amen Live', 'Steven Curtis Chapman')
+    assert not song_names.not_a_song('Ce dulce esti al rugii ceas LIVE', 'Grupul Eldad')
+    assert not song_names.not_a_song('BBSO - Psalmul Live', '')
