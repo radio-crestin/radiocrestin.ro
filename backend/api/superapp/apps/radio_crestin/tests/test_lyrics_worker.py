@@ -248,6 +248,7 @@ class LyricsWorkerApiTests(TestCase):
         self.assertEqual(task, {
             'song_id': self.song.id, 'title': 'Har', 'artist': 'Elim', 'attempt': 1, 'reprocess': False,
             'editors_lyrics': False, 'youtube_video_id': '', 'duration_seconds': None, 'audio_url': '',
+            'transcript': None,
         })
         praise = ContentCategory.objects.get(slug='praise')
         self.assertEqual(praise.name, 'Praise')
@@ -335,6 +336,32 @@ class LyricsWorkerApiTests(TestCase):
                                                   'resurse_crestine': {'url': 'https://evil.example/cantece/1/x'}},
                   self.song.id)
         self.assertEqual(Songs.objects.get(pk=self.song.pk).resurse_crestine_url, page)
+
+    def test_the_transcript_is_kept_and_handed_back_with_the_song(self):
+        transcript = {'video_id': 'v1', 'model': 'microsoft/mai-transcribe-2.5', 'language': 'ro', 'text': 'har har',
+                      'words': [[1.0, 1.4, 'har'], [1.5, 1.9, 'har']]}
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1'},
+                                                  'transcript': transcript}, self.song.id)
+        self.assertEqual(SongRecording.objects.get(song=self.song).transcript, transcript)
+        SongRecording.objects.filter(song=self.song).update(status=RecordingStatus.PENDING)
+        [task] = self.claim()
+        self.assertEqual(task['transcript'], transcript)
+
+    def test_the_lyrics_parts_are_kept_and_given_to_the_apps_and_parts_that_skip_lines_are_not(self):
+        parts = [{'kind': 'verse', 'first': 1, 'last': 2}, {'kind': 'chorus', 'first': 3, 'last': 4}]
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1'},
+                                                  'lyrics': [
+            {'source': 'youtube', 'lyrics': 'a\nb\nc\nd', 'matches_audio': True, 'sections': parts},
+            {'source': 'lrclib', 'lyrics': 'x', 'matches_audio': False,
+             'sections': [{'kind': 'verse', 'first': 2, 'last': 3}]},
+        ]}, self.song.id)
+        self.assertEqual(SongLyricsVersion.objects.get(song=self.song, source='lrclib').sections, [])
+        song = Songs.objects.get(pk=self.song.pk)
+        self.assertEqual(song.lyrics_sections, parts)
+        lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[song.id])).json()
+        self.assertEqual(lyrics['sections'], parts)
 
     def test_channel_links_and_pictures_are_kept_only_on_youtube_and_google_hosts(self):
         self.claim()

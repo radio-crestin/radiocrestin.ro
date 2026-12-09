@@ -55,6 +55,9 @@ def payload(song) -> dict:
         'lyrics': lyrics or None,
         'synced': synced,
         'source': (song.lyrics_source or None) if has_any else None,
+        # The parts, [{"kind": "verse"|"pre_chorus"|"chorus"|"bridge"|"intro"|"outro"|"spoken", "first", "last"}] by
+        # line number from 1 of `synced` when there are timed lines, else of the lyrics' non-empty lines; null unknown.
+        'sections': (song.lyrics_sections or None) if has_any else None,
         # The times count from 0:00 of the song's recording: time them from now_playing's
         # `recording_started_at`, at its `recording_rate` (1 while null), when it is there, else
         # from its `timestamp`.

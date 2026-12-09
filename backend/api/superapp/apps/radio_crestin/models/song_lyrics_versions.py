@@ -25,6 +25,11 @@ class SongLyricsVersion(models.Model):
     audio_similarity = models.FloatField(_("Similarity to what is sung"), null=True, blank=True)
     language = models.CharField(_("Language"), max_length=8, blank=True, default='')
     external_id = models.CharField(_("Id at the source"), max_length=64, blank=True, default='')
+    sections = models.JSONField(
+        _("Parts"), default=list, blank=True,
+        help_text=_('The song\'s parts, [{"kind": "verse"|"pre_chorus"|"chorus"|"bridge"|"intro"|"outro"|"spoken", '
+                    '"first": 1, "last": 4}], by line number of the timed lines (else of the lyrics\' lines).'),
+    )
 
     class Meta:
         verbose_name = _("Song lyrics version")

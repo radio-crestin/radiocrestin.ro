@@ -84,6 +84,9 @@ class SongRecording(models.Model):
     # its real title and artist, kind, language, genres, moods, themes, occasion, vocals, instruments,
     # tempo, Bible references, a one-line summary and the categories that fit.
     details = models.JSONField(_("What the song is like"), default=dict, blank=True, editable=False)
+    # What the transcription heard of `youtube_video_id`, each word with its time, and by which model: a worker
+    # that lands on the same upload reuses it instead of paying to hear it again.
+    transcript = models.JSONField(_("Transcript"), default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("Song recording")

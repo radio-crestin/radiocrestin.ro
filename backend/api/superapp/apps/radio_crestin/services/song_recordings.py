@@ -62,6 +62,9 @@ PICTURE_HOSTS = ('ytimg.com', 'ggpht.com', 'googleusercontent.com')
 COVER_DIR = 'recordings/covers/'
 # A worker's description of a song is a few hundred bytes; anything this large is not one.
 MAX_DETAILS_BYTES = 20_000
+MAX_TRANSCRIPT_BYTES = 300_000
+SECTION_KINDS = ('verse', 'pre_chorus', 'chorus', 'bridge', 'intro', 'outro', 'spoken')
+MAX_SECTIONS = 200
 
 
 class ResultRefused(Exception):
@@ -197,7 +200,33 @@ def _store_lyrics(song: Songs, versions: list[dict]) -> None:
             audio_similarity=version.get('audio_similarity'),
             language=str(version.get('language') or '')[:8],
             external_id=str(version.get('external_id') or '')[:64],
+            sections=_sections(version.get('sections')),
         )
+
+
+def _sections(value) -> list[dict]:
+    """A song's parts as the worker named them, when they cover lines 1 to N in order."""
+    if not isinstance(value, list) or len(value) > MAX_SECTIONS:
+        return []
+    sections, expected = [], 1
+    for part in value:
+        first, last = (part.get('first'), part.get('last')) if isinstance(part, dict) else (None, None)
+        if part.get('kind') not in SECTION_KINDS or first != expected or type(last) is not int or last < first:
+            return []
+        sections.append({'kind': part['kind'], 'first': first, 'last': last})
+        expected = last + 1
+    return sections
+
+
+def _transcript(value) -> dict:
+    """The worker's transcript of the upload, when it is one: text, language, model, video id and words."""
+    if not (isinstance(value, dict) and isinstance(value.get('text'), str) and isinstance(value.get('words'), list)
+            and all(isinstance(value.get(key), str) for key in ('video_id', 'model', 'language'))):
+        return {}
+    try:
+        return value if len(json.dumps(value)) <= MAX_TRANSCRIPT_BYTES else {}
+    except (TypeError, ValueError):
+        return {}
 
 
 @transaction.atomic
@@ -235,6 +264,8 @@ def upsert(song_id: int, worker: str, result: dict) -> SongRecording:
         recording.fingerprint_indexed_at = None     # into the index again (services/fingerprint_index.py)
     if result.get('lrclib_published'):
         recording.lrclib_published_at = timezone.now()
+    if transcript := _transcript(result.get('transcript')):
+        recording.transcript = transcript
     if details := _details(result.get('details')):
         recording.details = details
         _categorize(song, details.get('categories'))
@@ -361,4 +392,6 @@ def worker_task(recording: SongRecording, audio_url: str = '', categories: list[
         'duration_seconds': recording.duration_seconds,
         'audio_url': audio_url,
         'categories': list(categories),
+        # The upload's transcript, reused when the worker lands on the same one (not paid for again).
+        'transcript': recording.transcript or None,
     }

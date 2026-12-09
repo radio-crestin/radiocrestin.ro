@@ -62,7 +62,8 @@ class ArtistType:
 
 # The lyrics have their own endpoint (/api/v1/songs/<id>/lyrics/); only `has_lyrics` rides along.
 @strawberry_django.type(
-    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "resurse_crestine_url", "lyrics_checked_at", "categories",
+    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_sections", "resurse_crestine_url",
+                          "lyrics_checked_at", "categories",
                           "synced_lyrics_on_recording", "on_demand", "on_demand_available"],
 )
 class SongType:

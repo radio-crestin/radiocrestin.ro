@@ -12,7 +12,8 @@ from typing import Optional
 from ..models import LyricsSource, SongLyricsVersion, Songs
 
 PRIORITY = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
-SHOWN_FIELDS = ['lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'updated_at']
+SHOWN_FIELDS = ['lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'lyrics_sections',
+                'updated_at']
 
 
 def upsert(song: Songs, source: str, *, lyrics: str = '', synced_lyrics: str = '', **fields) -> SongLyricsVersion:
@@ -47,10 +48,12 @@ def choose(song: Songs) -> bool:
     if editors_lyrics(song):
         return False
     version = best(song)
-    shown = ((version.lyrics, version.synced_lyrics, version.source, version.synced_to_recording)
-             if version else ('', '', '', False))
-    if shown == (song.lyrics, song.synced_lyrics, song.lyrics_source, song.synced_lyrics_on_recording):
+    shown = ((version.lyrics, version.synced_lyrics, version.source, version.synced_to_recording, version.sections)
+             if version else ('', '', '', False, []))
+    if shown == (song.lyrics, song.synced_lyrics, song.lyrics_source, song.synced_lyrics_on_recording,
+                 song.lyrics_sections):
         return False
-    song.lyrics, song.synced_lyrics, song.lyrics_source, song.synced_lyrics_on_recording = shown
+    (song.lyrics, song.synced_lyrics, song.lyrics_source, song.synced_lyrics_on_recording,
+     song.lyrics_sections) = shown
     song.save(update_fields=SHOWN_FIELDS)
     return True

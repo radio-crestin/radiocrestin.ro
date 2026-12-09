@@ -13,7 +13,8 @@
    there is linked from the song, its words are not used. A source whose words are not what is sung has a
    problem; when none is right (or an editor asked), the transcript, tidied by the small model, becomes our
    lyrics. The backend shows ours, then YouTube's, then LRCLIB's.
-5. Time the version the apps show (SHOWN_ORDER: the first that matches) on the recording: YouTube
+5. Time the version the apps show (SHOWN_ORDER: the first that matches) on the recording, and name its
+   parts (verse, chorus, bridge...: one small question, by line number). YouTube
    Music's times when it has them (same recording), else the lines placed by the words heard
    (word_timing.py); the next one only if that fails. Found lyrics are the people's (ours differ from
    YouTube Music's by a median 14% of words), so ours stay the last resort.
@@ -32,7 +33,7 @@ import threading
 import time
 import traceback
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -41,7 +42,7 @@ from .backend import redacted
 from .config import LANGUAGE_NAMES, Settings
 from .llm import NOT_A_SONG_CONFIDENCE
 from .lrclib import plain_from_synced
-from .listener import TranscriptionUnavailable
+from .listener import Transcript, TranscriptionUnavailable
 from .youtube import YouTubeBlocked
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,8 @@ MIN_DESCRIPTION_CHARS = 150
 PAUSE_SECONDS = 3.0
 # The order the backend shows a song's versions in (services/song_lyrics_versions.py PRIORITY).
 SHOWN_ORDER = ('ai', 'youtube', 'lrclib')
+# Fewer lines than this have no parts worth naming.
+MIN_SECTION_LINES = 4
 
 
 @dataclass
@@ -64,11 +67,13 @@ class Version:
     matches_audio: Optional[bool] = None
     audio_similarity: Optional[float] = None
     external_id: str = ''
+    sections: list = field(default_factory=list)    # [{kind, first, last}]: the parts of the lines the apps show
 
     def body(self, language: str) -> dict:
         return {'source': self.source, 'lyrics': self.lyrics, 'synced_lyrics': self.synced_lyrics,
                 'synced_to_recording': self.synced_to_recording, 'matches_audio': self.matches_audio,
-                'audio_similarity': self.audio_similarity, 'language': language, 'external_id': self.external_id}
+                'audio_similarity': self.audio_similarity, 'language': language, 'external_id': self.external_id,
+                'sections': self.sections}
 
 
 @dataclass
@@ -161,8 +166,13 @@ class Pipeline:
         context = f'{title} - {artist}'
         # The language the lyrics we found are in, else the first we write lyrics in.
         spoken = text.language_of('\n'.join(v.lyrics for v in versions)) or self.settings.languages[0]
-        with self._stage('transcription', timings):
-            transcript = self.listener.transcribe(recording.audio, spoken)
+        transcript = self._kept_transcript(task, recording, spoken)
+        if transcript is None:
+            with self._stage('transcription', timings):
+                transcript = self.listener.transcribe(recording.audio, spoken)
+        result['transcript'] = {'video_id': recording.video_id, 'model': self._hearing_model(),
+                                'language': transcript.language, 'text': transcript.text,
+                                'words': [[round(start, 2), round(end, 2), word] for start, end, word in transcript.words]}
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
         if sung and (hymnal := self._hymnal(sung, timings)):
@@ -186,6 +196,8 @@ class Pipeline:
                 if version.synced_to_recording:
                     break
 
+        if not task.get('editors_lyrics') and (shown := self._shown(versions)):
+            shown.sections = self._sections(shown, title, artist, timings)
         if details := self._details(task, recording, result.get('youtube') or {}, versions, sung, timings):
             result['details'] = details
         with self._stage('cpu', timings):
@@ -270,6 +282,34 @@ class Pipeline:
         if not versions and (described := self._described(task, recording, timings)):
             versions.append(described)
         return versions
+
+    def _hearing_model(self) -> str:
+        return str(getattr(self.listener, 'model', ''))
+
+    def _kept_transcript(self, task: dict, recording: Recording, language: str) -> Optional[Transcript]:
+        """The transcript the backend kept of this very upload, by the same model in the same language: hearing
+        it again would cost the same and change nothing."""
+        kept = task.get('transcript') or {}
+        if (kept.get('video_id') != recording.video_id or kept.get('model') != self._hearing_model()
+                or kept.get('language') != language or not kept.get('text')):
+            return None
+        words = tuple((float(start), float(end), str(word)) for start, end, word in kept.get('words') or [])
+        return Transcript(str(kept['text']), language, words)
+
+    @staticmethod
+    def _shown(versions: list[Version]) -> Optional[Version]:
+        """The version the backend will show (services/song_lyrics_versions.py `best`)."""
+        return next((v for source in SHOWN_ORDER for v in versions
+                     if v.source == source and v.matches_audio is not False and v.lyrics.strip()), None)
+
+    def _sections(self, version: Version, title: str, artist: str, timings: dict) -> list[dict]:
+        """The parts (verse, chorus, bridge...) of the lines the apps show: the timed ones when there are."""
+        lines = text.lrc_lines(version.synced_lyrics) if version.synced_lyrics else \
+            [line for line in text.sung_lines(version.lyrics) if line]
+        if len(lines) < MIN_SECTION_LINES:
+            return []
+        with self._stage('llm', timings):
+            return self._quietly(self.questions.label_sections, title, artist, lines) or []
 
     def _hymnal(self, sung: str, timings: dict) -> Optional[dict]:
         """The song's page at Resurse Creștine, found in church-hub's library by the words sung."""

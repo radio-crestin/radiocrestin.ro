@@ -44,6 +44,10 @@ class Songs(models.Model):
     lyrics_source = models.CharField(
         _("Lyrics source"), max_length=16, choices=LyricsSource.choices, blank=True, default='',
     )
+    lyrics_sections = models.JSONField(
+        _("Lyrics' parts"), default=list, blank=True, editable=False,
+        help_text=_("The shown lyrics' parts (verse, chorus, bridge...), by line number: SongLyricsVersion.sections."),
+    )
     resurse_crestine_url = models.URLField(
         _("Resurse Creștine page"), max_length=500, blank=True, default='',
         help_text=_("The song at Resurse Creștine (resursecrestine.ro), found by the lyrics worker from the words "

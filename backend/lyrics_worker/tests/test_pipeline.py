@@ -83,6 +83,11 @@ class FakeQuestions:
         self.asked.append('tidy')
         return LYRICS
 
+    def label_sections(self, title, artist, lines):
+        self.asked.append('label')
+        self.labelled = lines
+        return [{'kind': 'verse', 'first': 1, 'last': 2}, {'kind': 'chorus', 'first': 3, 'last': len(lines)}]
+
     def describe(self, title, artist, upload, lyrics, categories, clip):
         self.asked.append('describe')
         self.described = {'upload': upload, 'lyrics': lyrics, 'categories': categories}
@@ -421,3 +426,29 @@ def test_lrclib_is_not_asked_for_a_song_without_an_artist():
     lrclib = Lrclib(None, None)
     lrclib.session = NoNetwork()
     assert lrclib.get('Pista 7', '') is None and lrclib.get('', 'Elim') is None
+
+
+def test_the_shown_lyrics_parts_are_named_on_their_timed_lines(tmp_path):
+    questions = FakeQuestions()
+    result, _, _ = run(tmp_path, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')), questions=questions)
+    shown = versions(result)['youtube']
+    assert questions.asked.count('label') == 1 and questions.labelled[0] == 'Har, har, minunat har,'
+    assert shown['sections'] == [{'kind': 'verse', 'first': 1, 'last': 2}, {'kind': 'chorus', 'first': 3, 'last': 4}]
+
+
+def test_editors_lyrics_get_no_parts_named(tmp_path):
+    questions = FakeQuestions()
+    run(tmp_path, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')), questions=questions,
+        task={'editors_lyrics': True})
+    assert 'label' not in questions.asked
+
+
+def test_a_kept_transcript_of_the_same_upload_is_not_paid_for_again_and_a_new_one_is_sent_back(tmp_path):
+    listener = FakeListener()
+    first, _, _ = run(tmp_path, listener=listener)
+    assert first['transcript']['video_id'] == 'vid1' and first['transcript']['text'] == SUNG
+    kept = {**first['transcript'], 'text': SUNG}
+    again, _, _ = run(tmp_path, listener=listener, task={'transcript': kept})
+    assert len(listener.heard) == 1 and again['transcript'] == first['transcript']
+    run(tmp_path, listener=listener, task={'transcript': {**kept, 'video_id': 'other'}})
+    assert len(listener.heard) == 2       # another upload is heard anew

@@ -132,3 +132,16 @@ def test_each_job_is_asked_of_its_own_model():
     questions.choose_video('Har', 'Elim', CANDIDATES)
     questions.tidy_transcript('Har', 'Elim', 'har', 'Romanian')
     assert 'Candidates' in pick.prompt and 'Transcript' in tidy.prompt
+
+
+def test_parts_are_kept_only_when_they_cover_every_line_in_order():
+    lines = ['a', 'b', 'c', 'd']
+    good = [{'kind': 'verse', 'first': 1, 'last': 2}, {'kind': 'chorus', 'first': 3, 'last': 4}]
+    assert Questions(Answers({'sections': good})).label_sections('Har', 'Elim', lines) == good
+    for bad in ([{'kind': 'verse', 'first': 1, 'last': 2}, {'kind': 'chorus', 'first': 4, 'last': 4}],   # a gap
+                [{'kind': 'verse', 'first': 1, 'last': 3}],                                            # short
+                [{'kind': 'strofa', 'first': 1, 'last': 4}]):                                          # no such part
+        assert Questions(Answers({'sections': bad})).label_sections('Har', 'Elim', lines) == []
+    model = Answers({'sections': good})
+    Questions(model).label_sections('Har', 'Elim', lines)
+    assert '1: "a"' in model.prompt and '4: "d"' in model.prompt

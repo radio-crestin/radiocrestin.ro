@@ -69,6 +69,12 @@ def lrc_time(seconds: float) -> str:
     return f'[{centis // 6000:02d}:{centis // 100 % 60:02d}.{centis % 100:02d}]'
 
 
+def lrc_lines(synced: str) -> list[str]:
+    """The words of LRC's timed lines, in order, without its pauses (empty lines)."""
+    lines = (TIME_TAG.sub('', line).strip() for line in (synced or '').splitlines() if TIME_TAG.match(line.strip()))
+    return [line for line in lines if line]
+
+
 def lrc(timed_lines: list[tuple[float, str]]) -> str:
     """LRC from (seconds, line) pairs; an empty line is a pause."""
     return '\n'.join(f'{lrc_time(seconds)} {line}'.rstrip() for seconds, line in timed_lines)

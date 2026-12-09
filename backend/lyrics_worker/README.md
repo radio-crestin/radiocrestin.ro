@@ -88,6 +88,11 @@ per 1000 songs found, $0.10 per 1000 not found, and seconds a song. How the mode
 | `arrange` found lyrics as the recording sings them | z-ai/glm-5.3-flash:floor | `ARRANGE_MODEL` |
 | `tidy` the transcript into our lyrics, shown to listeners | google/gemini-3.8-flash:floor | `TIDY_MODEL` |
 | `describe` the song from 20 s of it (also its real title) | google/gemini-3.8-flash:floor | `DESCRIBE_MODEL` (must hear) |
+| `label` the shown lyrics' parts: verse, pre_chorus, chorus, bridge, intro, outro, spoken (valid on 12 of 12 songs) | z-ai/glm-5.3-flash:floor | `LABEL_MODEL` |
+
+The transcript (text, language, each word's time, the model) goes back with the result and the backend keeps it
+on the recording; a song run again that lands on the same upload, with the same model and language, reuses it
+instead of paying to hear it again: a re-run costs about $0.0015 a song found instead of $0.0062.
 
 ### church-hub
 
@@ -180,7 +185,7 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | `CPU_JOBS` | 2 | Songs fingerprinting or solving LRCLIB's proof of work at once |
 | `LYRICS_LANGUAGES` | ro | `ro`, `en` or `ro,en`: songs in other languages get no lyrics of ours |
 | `LLM_PROVIDER`, `LLM_MODEL` | openrouter, each job's ([What a song costs](#transcription)) | `LLM_MODEL` answers every job without its own setting below; `:floor` takes the cheapest provider, flex tiers included. Or `gemini`, gemini-3.8-flash (Google's own API, about 10% cheaper; a fixed model: the SDK calls API v1, which serves no `-latest` alias), or `anthropic`, claude-haiku-5-5; with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` |
-| `PICK_MODEL`, `COPY_MODEL`, `ARRANGE_MODEL`, `TIDY_MODEL`, `DESCRIBE_MODEL` | the table above | One job's model; `DESCRIBE_MODEL` must take audio (Gemini) |
+| `PICK_MODEL`, `COPY_MODEL`, `ARRANGE_MODEL`, `TIDY_MODEL`, `DESCRIBE_MODEL`, `LABEL_MODEL` | the table above | One job's model; `DESCRIBE_MODEL` must take audio (Gemini) |
 | `LLM_REASONING` | low | How much the models think before answering (OpenRouter's effort: none, minimal, low, medium, high) |
 | `MIN_MATCH_CONFIDENCE` | 0.7 | How sure the small model must be that an upload is the song |
 | `LYRICS_MATCH_THRESHOLD`, `LYRICS_MISMATCH_THRESHOLD` | 0.4, 0.2 | How alike (5-letter pieces, `text.similarity`) lyrics and the transcript are when they match, and under which they are another song; between, the lyrics stay shown but are not timed. Against MAI-Transcribe's transcripts a song's own lyrics score 0.78-0.99, another song's at most 0.157 |

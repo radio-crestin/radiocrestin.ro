@@ -97,7 +97,7 @@ class SongLyricsApiTests(TestCase):
     def test_a_song_without_lyrics_has_nulls(self):
         body = self.get(self.song().id).json()
         self.assertEqual(body, {'id': body['id'], 'lyrics': None, 'synced': None, 'source': None,
-                                'synced_to_recording': False})
+                                'sections': None, 'synced_to_recording': False})
 
     def test_an_unknown_song_is_404(self):
         self.assertEqual(self.get(999999).status_code, 404)

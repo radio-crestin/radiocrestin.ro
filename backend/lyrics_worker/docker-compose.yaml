@@ -29,6 +29,7 @@ services:
       - ARRANGE_MODEL
       - TIDY_MODEL
       - DESCRIBE_MODEL
+      - LABEL_MODEL
       - LLM_REASONING
       - LLM_PROVIDER
       - LRCLIB_API_KEY

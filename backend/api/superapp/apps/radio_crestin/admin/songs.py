@@ -108,10 +108,11 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
         versions = list(obj.lyrics_versions.all()) if obj.pk else []
         if not versions:
             return _("None yet")
-        rows = format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', (
+        rows = format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', (
             (version.get_source_display(), _excerpt(version),
              _("timed on the recording") if version.synced_to_recording else '-',
-             {True: _("matches what is sung"), False: _("not what is sung"), None: '-'}[version.matches_audio])
+             {True: _("matches what is sung"), False: _("not what is sung"), None: '-'}[version.matches_audio],
+             ', '.join(f"{part['kind']} {part['first']}-{part['last']}" for part in version.sections) or '-')
             for version in versions))
         return format_html('<table>{}</table>', rows)
 
@@ -142,6 +143,7 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
         if edited:
             obj.lyrics_source = LyricsSource.MANUAL if (obj.lyrics.strip() or obj.synced_lyrics.strip()) else ''
             obj.synced_lyrics_on_recording = False
+            obj.lyrics_sections = []        # named on other lines
         super().save_model(request, obj, form, change)
         if edited and not obj.lyrics_source:
             song_lyrics_versions.choose(obj)

@@ -13,7 +13,7 @@ WORKER_SETTINGS = frozenset('''
     BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY TRANSCRIPTION_CONCURRENCY CPU_JOBS
     LYRICS_LANGUAGES ASR_MODEL ASR_SPEED
-    LLM_PROVIDER LLM_MODEL PICK_MODEL COPY_MODEL ARRANGE_MODEL TIDY_MODEL DESCRIBE_MODEL LLM_REASONING
+    LLM_PROVIDER LLM_MODEL PICK_MODEL COPY_MODEL ARRANGE_MODEL TIDY_MODEL DESCRIBE_MODEL LABEL_MODEL LLM_REASONING
     ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD
     LRCLIB_PUBLISH LRCLIB_APP_ID LRCLIB_API_KEY
@@ -40,7 +40,7 @@ DEFAULT_LLM_MODELS = {'anthropic': 'claude-haiku-5-5', 'gemini': 'gemini-3.8-fla
 # Through OpenRouter each job has the cheapest model that did it as well as the best (llm.JOBS): GLM 5.3 Flash
 # picks uploads, copies and arranges lyrics; Gemini, best at Romanian and able to hear, writes and describes.
 JOB_MODELS = {'pick': 'z-ai/glm-5.3-flash:floor', 'copy': 'z-ai/glm-5.3-flash:floor',
-              'arrange': 'z-ai/glm-5.3-flash:floor'}
+              'arrange': 'z-ai/glm-5.3-flash:floor', 'label': 'z-ai/glm-5.3-flash:floor'}
 # The transcription model OpenRouter serves, with word times: the most accurate of those tried on
 # sung Romanian and English, and the fastest (README.md#transcription).
 DEFAULT_ASR_MODEL = 'microsoft/mai-transcribe-2.5'
@@ -97,6 +97,7 @@ class Settings:
     arrange_model: str = ''
     tidy_model: str = ''
     describe_model: str = ''
+    label_model: str = ''
     # How much the models think before answering (OpenRouter's reasoning effort): none, minimal, low, ...
     llm_reasoning: str = 'low'
     # The AI check must be at least this sure that a YouTube video is the song.
@@ -167,7 +168,7 @@ class Settings:
             llm_provider=provider,
             llm_model=os.environ.get('LLM_MODEL', ''),
             **{f'{job}_model': os.environ.get(f'{job.upper()}_MODEL', '')
-               for job in ('pick', 'copy', 'arrange', 'tidy', 'describe')},
+               for job in ('pick', 'copy', 'arrange', 'tidy', 'describe', 'label')},
             llm_reasoning=os.environ.get('LLM_REASONING', 'low').strip().lower(),
             asr_speed=_speed(os.environ.get('ASR_SPEED', '1.5')),
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
