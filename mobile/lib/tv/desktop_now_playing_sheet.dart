@@ -10,7 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../appAudioHandler.dart';
 import '../components/FullAudioPlayer.dart'
-    show songClipboardText, songSearchQuery;
+    show songClipboardText, songYoutubeLink;
 import '../services/analytics_service.dart';
 import '../services/playlist_controller.dart';
 import '../services/share_service.dart';
@@ -38,11 +38,11 @@ import 'widgets/tv_video_surface.dart';
 /// `DesktopNowPlayingRoute`).
 ///
 /// It has what the iPhone's full player has: the artwork (or the live
-/// video), the song, which a click searches on YouTube and a right click
-/// copies, like and dislike, previous / play-pause / next with the
-/// buffering spinner, and the favorite, sleep timer ("Somn") and share
-/// actions. The transport and the actions share one row, the actions as
-/// quiet icons, so the panel stays calm.
+/// video), the song, which a click opens on YouTube (its own video, else a
+/// search) and a right click copies, like and dislike, previous /
+/// play-pause / next with the buffering spinner, and the favorite, sleep
+/// timer ("Somn") and share actions. The transport and the actions share
+/// one row, the actions as quiet icons, so the panel stays calm.
 ///
 /// Under them it uses the room a desktop window has, in two columns when
 /// wide enough: "Melodii recente", the station's last songs before the
@@ -298,22 +298,19 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
     if (mounted) setState(() {});
   }
 
-  /// Searches YouTube for the song playing, in the browser.
-  Future<void> _searchSong() async {
+  /// Opens the song playing on YouTube, in the browser: its own video when
+  /// it has one, else a search for it.
+  Future<void> _openSongOnYoutube() async {
     final station = _station;
     if (station == null || !_hasSong) return;
+    final link = songYoutubeLink(station);
     _track('youtube_search', {
       'song_id': station.songId,
       'song_title': station.songTitle,
+      'youtube_link': link.analyticsKind,
     });
-    final query = Uri.encodeQueryComponent(
-      songSearchQuery(title: station.songTitle, artist: station.songArtist),
-    );
     try {
-      await launchUrl(
-        Uri.parse('https://www.youtube.com/results?q=$query'),
-        mode: LaunchMode.externalApplication,
-      );
+      await launchUrl(link.uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       // No browser took the link; nothing else to offer from here.
     }
@@ -616,7 +613,7 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
               child: _SongBlock(
                 station: station,
                 hasSong: _hasSong,
-                onSearch: _searchSong,
+                onSearch: _openSongOnYoutube,
                 onCopy: _copySong,
                 onMenuClosed: _refocus,
               ),
@@ -784,9 +781,10 @@ class _StationLine extends StatelessWidget {
   }
 }
 
-/// The song title and artist. A click searches YouTube for the song, a
-/// right click opens a menu to copy it or search for it; with no song
-/// named ("Live") the text is inert.
+/// The song title and artist. A click opens the song on YouTube, its own
+/// video or else a search, and a right click opens a menu to copy it or
+/// open it there, which says which; with no song named ("Live") the text
+/// is inert.
 class _SongBlock extends StatefulWidget {
   final Station station;
   final bool hasSong;
@@ -840,6 +838,7 @@ class _SongBlockState extends State<_SongBlock> {
     final station = widget.station;
     final active = widget.hasSong;
     final underline = active && _hovered;
+    final youtube = songYoutubeLink(station);
     final song = AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       layoutBuilder: _alignTopStart,
@@ -904,14 +903,19 @@ class _SongBlockState extends State<_SongBlock> {
         ),
         MenuItemButton(
           style: DesktopMenuTheme.itemStyle(),
-          leadingIcon: const Icon(Icons.search_rounded, size: 18),
+          leadingIcon: Icon(
+            youtube.isVideo
+                ? Icons.smart_display_rounded
+                : Icons.search_rounded,
+            size: 18,
+          ),
           onPressed: widget.onSearch,
-          child: const Text('Caută pe YouTube'),
+          child: Text(youtube.label),
         ),
       ],
       builder: (context, controller, child) => Tooltip(
         message:
-            active ? 'Caută pe YouTube · clic dreapta pentru mai multe' : '',
+            active ? '${youtube.label} · clic dreapta pentru mai multe' : '',
         waitDuration: DesktopTokens.tooltipWait,
         child: Focus(
           focusNode: _focus,

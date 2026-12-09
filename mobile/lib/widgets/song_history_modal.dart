@@ -6,6 +6,7 @@ import 'package:radio_crestin/services/analytics_service.dart';
 import 'package:radio_crestin/services/song_history_service.dart';
 import 'package:radio_crestin/theme.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
+import 'package:radio_crestin/utils/song_youtube_link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Full-screen modal showing song history for a station.
@@ -241,14 +242,16 @@ class _SongHistoryModalState extends State<SongHistoryModal> {
     }
   }
 
-  void _openYouTubeSearch(SongHistoryItem item) async {
-    AnalyticsService.instance.capture('button_clicked', {'button_name': 'song_history_youtube', 'station_slug': widget.stationSlug, 'song_name': item.songName});
-    final query = item.artistName != null && item.artistName!.isNotEmpty
-        ? '${item.songName} ${item.artistName}'
-        : item.songName ?? '';
-    final encoded = Uri.encodeQueryComponent(query);
-    final url = 'https://www.youtube.com/results?search_query=$encoded';
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  /// Opens [item]'s song on YouTube: its own video when it has one, else
+  /// a search for "title artist".
+  void _openOnYoutube(SongHistoryItem item) async {
+    final link = SongYoutubeLink(
+      youtubeUrl: item.songYoutubeUrl,
+      searchQuery: SongYoutubeLink.titleAndArtist(
+          title: item.songName ?? '', artist: item.artistName ?? ''),
+    );
+    AnalyticsService.instance.capture('button_clicked', {'button_name': 'song_history_youtube', 'station_slug': widget.stationSlug, 'song_name': item.songName, 'youtube_link': link.analyticsKind});
+    await launchUrl(link.uri, mode: LaunchMode.externalApplication);
   }
 
   String _formatFilterLabel() {
@@ -463,7 +466,7 @@ class _SongHistoryModalState extends State<SongHistoryModal> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: item.hasSong ? () => _openYouTubeSearch(item) : null,
+        onTap: item.hasSong ? () => _openOnYoutube(item) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Row(
