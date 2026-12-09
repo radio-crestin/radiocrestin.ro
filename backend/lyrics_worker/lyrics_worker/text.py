@@ -15,9 +15,18 @@ TIME_TAG = re.compile(r'\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]')
 CEDILLAS = str.maketrans({'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț'})
 
 
+# The Name as we write it: "Isus", not the Orthodox "Iisus"; its endings stay (Iisuse → Isuse, IISUSULUI → ISUSULUI).
+IISUS = re.compile(r'\b([Ii])[Ii](?=sus|SUS)')
+
+
+def house_spelling(text: str) -> str:
+    """Text as we show it: "Iisus" written "Isus"."""
+    return IISUS.sub(r'\1', text or '')
+
+
 def normalize(text: str) -> str:
-    """Lowercase words without diacritics, punctuation or LRC times."""
-    text = TIME_TAG.sub(' ', text or '').lower()
+    """Lowercase words without diacritics, punctuation or LRC times (and "Iisus" as "Isus")."""
+    text = house_spelling(TIME_TAG.sub(' ', text or '')).lower()
     text = ''.join(c for c in unicodedata.normalize('NFKD', text) if not unicodedata.combining(c))
     return ' '.join(re.findall(r'[a-z0-9]+', text))
 

@@ -10,6 +10,8 @@ import json
 import re
 from typing import Optional
 
+from .text import house_spelling
+
 # Heard from this far into the recording (or 30% of it, when shorter): past the intro, often a chorus.
 # 20 s of audio is ~640 tokens; the lyrics' first verses and the description's start carry what matters.
 CLIP_START_SECONDS = 60.0
@@ -86,7 +88,7 @@ def checked(answer: dict, categories: list[str]) -> dict:
     language = _text(answer.get('language'), 3).lower()
     bpm = answer.get('bpm')
     return {
-        'title': _text(answer.get('title'), 200),
+        'title': house_spelling(_text(answer.get('title'), 200)),
         'artist': _text(answer.get('artist'), 200),
         'kind': answer.get('kind') if answer.get('kind') in KINDS else 'other',
         'language': language if re.fullmatch(r'[a-z]{2}', language) else '',
@@ -97,7 +99,7 @@ def checked(answer: dict, categories: list[str]) -> dict:
         'bpm': bpm if isinstance(bpm, int) and 30 <= bpm <= 250 else 0,
         'bible_references': [_text(reference, 60) for reference in answer.get('bible_references') or []
                              if isinstance(reference, str) and reference.strip()][:LIMITS['bible_references']],
-        'summary': _text(answer.get('summary'), 200),
+        'summary': house_spelling(_text(answer.get('summary'), 200)),
     }
 
 

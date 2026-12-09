@@ -452,3 +452,17 @@ def test_a_kept_transcript_of_the_same_upload_is_not_paid_for_again_and_a_new_on
     assert len(listener.heard) == 1 and again['transcript'] == first['transcript']
     run(tmp_path, listener=listener, task={'transcript': {**kept, 'video_id': 'other'}})
     assert len(listener.heard) == 2       # another upload is heard anew
+
+
+def test_every_lyrics_and_description_the_worker_sends_write_isus_not_iisus(tmp_path):
+    youtube = FakeYouTube(music=MusicLyrics(LYRICS + '\n\nIisuse, Iisus e Domn', None, 'LyricFind'))
+    result, _, _ = run(tmp_path, youtube=youtube)
+    shown = versions(result)['youtube']
+    assert 'Iisus' not in shown['lyrics'] and 'Isuse, Isus e Domn' in shown['lyrics']
+    assert 'Iisus' not in shown['synced_lyrics']
+
+
+def test_the_description_writes_isus():
+    from lyrics_worker.song_details import checked
+    details = checked({'title': 'Iisus e Domn', 'summary': 'O laudă lui Iisus.'}, [])
+    assert details['title'] == 'Isus e Domn' and details['summary'] == 'O laudă lui Isus.'

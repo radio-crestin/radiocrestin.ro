@@ -79,3 +79,10 @@ def test_a_transcript_of_only_the_title_or_another_script_heard_nothing():
     assert not text.heard_singing('多么遥远的步调，我们迷路了，步调。多么痛苦，我们迷失了，步调。', context)
     assert text.heard_singing('Domnei ștpt bostorul meu, minunat bostor, Dumneuța veștii și lătăuieștor, sufletul '
                               'minuior este, priminul Dumneuț, și lăpetul dinhine', context)
+
+
+def test_the_name_is_written_isus_with_its_endings_and_case():
+    assert text.house_spelling('Iisuse, Tu ești Iisus Hristos') == 'Isuse, Tu ești Isus Hristos'
+    assert text.house_spelling('IISUSULUI slavă, iisus') == 'ISUSULUI slavă, isus'
+    assert text.house_spelling('Isus și Iisus') == 'Isus și Isus'
+    assert text.similarity('Iisus e Domn', 'isus e domn') == 1.0

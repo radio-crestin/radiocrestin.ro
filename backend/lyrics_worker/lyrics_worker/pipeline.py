@@ -70,7 +70,8 @@ class Version:
     sections: list = field(default_factory=list)    # [{kind, first, last}]: the parts of the lines the apps show
 
     def body(self, language: str) -> dict:
-        return {'source': self.source, 'lyrics': self.lyrics, 'synced_lyrics': self.synced_lyrics,
+        return {'source': self.source, 'lyrics': text.house_spelling(self.lyrics),
+                'synced_lyrics': text.house_spelling(self.synced_lyrics),
                 'synced_to_recording': self.synced_to_recording, 'matches_audio': self.matches_audio,
                 'audio_similarity': self.audio_similarity, 'language': language, 'external_id': self.external_id,
                 'sections': self.sections}
@@ -382,4 +383,5 @@ class Pipeline:
             return False
         with self._stage('cpu', timings):
             return bool(self._quietly(self.lrclib.publish, task['title'], task['artist'], recording.album,
-                                      recording.duration_seconds, ours.lyrics, ours.synced_lyrics))
+                                      recording.duration_seconds, text.house_spelling(ours.lyrics),
+                                      text.house_spelling(ours.synced_lyrics)))
