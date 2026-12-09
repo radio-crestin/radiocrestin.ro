@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .backend import Backend, BackendError
 from .config import Settings, load_env_file
+from .church_hub import ChurchHub
 from .llm import JOBS, Questions, language_model
 from .lrclib import Lrclib
 from .listener import Listener, TranscriptionUnavailable
@@ -119,7 +120,9 @@ def build(settings: Settings) -> tuple[Backend, Pipeline]:
     models = {name: language_model(settings.llm_provider, name, settings.llm_reasoning) for name in set(names.values())}
     questions = Questions(models[names['tidy']], **{job: models[name] for job, name in names.items()})
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
-    return backend, Pipeline(settings, backend, youtube, questions, lrclib, Listener(settings.asr_model_name, settings.asr_speed))
+    hymnal = ChurchHub(Path(settings.work_dir) / 'church-hub')
+    return backend, Pipeline(settings, backend, youtube, questions, lrclib,
+                             Listener(settings.asr_model_name, settings.asr_speed), hymnal)
 
 
 def check(settings: Settings) -> int:

@@ -13,13 +13,14 @@ class SongLyricsView(View):
     """GET /api/v1/songs/<id>/lyrics/ - a song's lyrics for the apps' lyrics screen.
 
     `{"id", "lyrics": str|null, "synced": [{"time": seconds, "text": str}]|null,
-    "source": "manual"|"ai"|"youtube"|"lrclib"|null, "synced_to_recording": bool}`.
+    "source": "manual"|"ai"|"youtube"|"resurse_crestine"|"lrclib"|null, "source_url": str|null,
+    "synced_to_recording": bool}`.
     The now-playing payloads say which songs have any (`song.has_lyrics`).
     """
 
     def get(self, request, song_id):
         song = Songs.objects.filter(id=song_id).only(
-            'id', 'lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording').first()
+            'id', 'lyrics', 'synced_lyrics', 'lyrics_source', 'lyrics_source_url', 'synced_lyrics_on_recording').first()
         if song is None:
             response = JsonResponse({'error': 'Song not found'}, status=404)
         else:

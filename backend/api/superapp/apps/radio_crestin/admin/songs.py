@@ -27,8 +27,8 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
     search_fields = ['name', 'artist__name']
     autocomplete_fields = ['artist', 'categories']
     readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
-                       'lyrics_source', 'lyrics_checked_at', 'lyrics_versions_table', 'on_demand_available',
-                       'recording_link', 'variants_table']
+                       'lyrics_source', 'lyrics_source_url', 'lyrics_checked_at', 'lyrics_versions_table',
+                       'on_demand_available', 'recording_link', 'variants_table']
     fieldsets = (
         (None, {'fields': ['dirty_metadata', 'name', 'artist', 'categories', 'thumbnail', 'thumbnail_preview',
                            'thumbnail_url', 'created_at', 'updated_at']}),
@@ -36,8 +36,8 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
             'description': _("Shown in the apps from a button on the player. Synced lyrics follow the song line "
                              "by line; with only plain lyrics, listeners scroll through them. Lyrics typed here "
                              "are kept; without them the song shows the best source below."),
-            'fields': ['lyrics', 'synced_lyrics', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at',
-                       'lyrics_versions_table'],
+            'fields': ['lyrics', 'synced_lyrics', 'lyrics_not_needed', 'lyrics_source', 'lyrics_source_url',
+                       'lyrics_checked_at', 'lyrics_versions_table'],
         }),
         (_("How stations write it"), {
             'description': _("Every spelling stations sent that is this song, with what was sent and the station "
@@ -109,7 +109,8 @@ class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
         if not versions:
             return _("None yet")
         rows = format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', (
-            (version.get_source_display(), _excerpt(version),
+            (format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', version.url, version.get_source_display())
+             if version.url else version.get_source_display(), _excerpt(version),
              _("timed on the recording") if version.synced_to_recording else '-',
              {True: _("matches what is sung"), False: _("not what is sung"), None: '-'}[version.matches_audio])
             for version in versions))

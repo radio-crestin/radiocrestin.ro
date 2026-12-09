@@ -48,7 +48,8 @@ RETRY_FAILED_AFTER = timedelta(hours=6)
 # A song played this recently joins the queue.
 QUEUE_PLAYED_WITHIN = timedelta(days=7)
 QUEUE_BATCH = 5000
-WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.RESURSE_CRESTINE, LyricsSource.LRCLIB)
+MAX_URL = 500
 RETRY = 'retry'
 DUPLICATE = 'duplicate'
 RENAMED_KINDS = ('song', 'instrumental')
@@ -196,7 +197,14 @@ def _store_lyrics(song: Songs, versions: list[dict]) -> None:
             audio_similarity=version.get('audio_similarity'),
             language=str(version.get('language') or '')[:8],
             external_id=str(version.get('external_id') or '')[:64],
+            url=_source_url(version.get('url')),
         )
+
+
+def _source_url(value) -> str:
+    """A lyrics page at its source: an https link, else nothing."""
+    url = str(value or '').strip()
+    return url if url.startswith('https://') and len(url) <= MAX_URL and not any(c.isspace() for c in url) else ''
 
 
 @transaction.atomic

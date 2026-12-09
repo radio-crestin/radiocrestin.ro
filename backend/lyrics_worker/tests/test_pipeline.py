@@ -128,10 +128,20 @@ class FakeListener:
         return {'items': 'AAAA', 'item_seconds': 0.1238, 'delay_seconds': 2.6}
 
 
-def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, listener=None, backend=None, **overrides):
+class FakeHymnal:
+    def __init__(self, song=None):
+        self.song, self.asked = song, []
+
+    def find(self, sung, threshold):
+        self.asked.append((sung, threshold))
+        return self.song
+
+
+def run(tmp_path, task=None, youtube=None, questions=None, lrclib=None, listener=None, backend=None, hymnal=None,
+        **overrides):
     backend = backend or FakeBackend()
     pipeline = Pipeline(settings(tmp_path, **overrides), backend, youtube or FakeYouTube(),
-                        questions or FakeQuestions(), lrclib or FakeLrclib(), listener or FakeListener())
+                        questions or FakeQuestions(), lrclib or FakeLrclib(), listener or FakeListener(), hymnal)
     task = {'song_id': 7, 'title': 'Har', 'artist': 'Elim', 'reprocess': False, 'youtube_video_id': '',
             'audio_url': '', 'duration_seconds': None, **(task or {})}
     pipeline.run(task)
@@ -191,7 +201,7 @@ def test_the_description_is_asked_only_when_no_free_source_has_the_words_sung(tm
 
 def test_when_every_source_is_wrong_ours_are_made_timed_and_published_to_lrclib(tmp_path):
     lrclib = FakeLrclib({'id': 99, 'plainLyrics': WRONG, 'syncedLyrics': '', 'instrumental': False})
-    result, _, _ = run(tmp_path, lrclib=lrclib)
+    result, _, _ = run(tmp_path, lrclib=lrclib, lrclib_publish=True)
     found = versions(result)
     assert found['lrclib']['matches_audio'] is False and found['lrclib']['external_id'] == '99'
     assert found['ai']['matches_audio'] is True and found['ai']['synced_to_recording'] is True
@@ -201,9 +211,9 @@ def test_when_every_source_is_wrong_ours_are_made_timed_and_published_to_lrclib(
     assert (title, artist, album, duration, plain) == ('Har', 'Elim', 'Har', 201.0, found['ai']['lyrics'])
 
 
-def test_lrclib_publishing_can_be_turned_off(tmp_path):
+def test_nothing_is_published_to_lrclib_unless_it_is_turned_on(tmp_path):
     lrclib = FakeLrclib()
-    result, _, _ = run(tmp_path, lrclib=lrclib, lrclib_publish=False)
+    result, _, _ = run(tmp_path, lrclib=lrclib)
     assert 'ai' in versions(result) and result['lrclib_published'] is False and not lrclib.published
 
 
@@ -378,3 +388,18 @@ def test_an_upload_another_song_already_has_makes_this_song_its_duplicate_and_sp
     result, backend, _ = run(tmp_path, youtube=youtube, listener=listener, backend=FakeBackend(recorded=42))
     assert (result['status'], result['duplicate_of'], result['youtube']['video_id']) == ('duplicate', 42, 'vid1')
     assert youtube.downloads == 0 and listener.languages == [] and backend.uploads == []
+
+
+def test_church_hubs_song_found_by_the_words_sung_is_timed_and_no_lyrics_of_ours_are_written(tmp_path):
+    from lyrics_worker.church_hub import HymnalSong
+    hymnal = FakeHymnal(HymnalSong('4321', 'Har minunat', 'Anonim', LYRICS))
+    questions = FakeQuestions()
+    lrclib = FakeLrclib({'id': 99, 'plainLyrics': WRONG, 'syncedLyrics': '', 'instrumental': False})
+    result, _, _ = run(tmp_path, lrclib=lrclib, questions=questions, hymnal=hymnal)
+    found = versions(result)
+    assert hymnal.asked == [(SUNG, 0.4)]
+    hub = found['resurse_crestine']
+    assert hub['matches_audio'] is True and hub['synced_to_recording'] is True and hub['external_id'] == '4321'
+    assert hub['url'] == 'https://www.resursecrestine.ro/cantece/4321/har-minunat'
+    assert 'ai' not in found and 'tidy' not in questions.asked
+    assert result['lrclib_published'] is False      # Resurse Creștine's lyrics are theirs (CC BY-NC-SA): never published
