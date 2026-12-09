@@ -29,7 +29,7 @@ def tidy(title, artist):
     ('Sfant din vesnicie - Alin si Emima Timofte | Official Video (04:58)', '07:42',
      ('Sfant din vesnicie', 'Alin si Emima Timofte')),
     ('090926 - 1400 (00:41)', '14:41', (None, None)),
-    ('DOR DE IZVOR - 27.09.2026 (29:43)', '07:29', ('DOR DE IZVOR', None)),
+    ('DOR DE IZVOR - 27.09.2026 (29:43)', '07:29', ('Dor de izvor', None)),    # the date dropped, then sentence case
     ('2024 - Promo RadioSOS (00:29)', '21:27', ('Promo RadioSOS', None)),
     ('Logic Pro X', '16:08', ('Logic Pro X', None)),
     ('I Depend On You', 'Various Artists', ('I Depend On You', None)),
@@ -196,3 +196,43 @@ def test_names_that_are_not_an_artists(title, artist, expected):
                                   'Corul Madrigal', 'Hillsong Worship', '4Him', 'Betel Worship Cluj'])
 def test_artists_names_are_not_taken_for_anything_else(name):
     assert not song_names.not_an_artist(name)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    # A placeholder title makes no song.
+    ('Track 03', 'The Messengers', (None, None)),
+    ('Unknown Artist - 09 noiembrie (03:42)', '16:46', (None, None)),
+    # Who sings with ("cu" + a full name), and "(cu text)", leave the title; "(cu Tine)" is the title's.
+    ('Pentru cine Ai venit? (cu Roxana Rus, Emanuel Coman, Sergiu Damian)', 'Andreea Damian',
+     ('Pentru cine Ai venit?', 'Andreea Damian')),
+    ('Mereu (cu Tine)', 'Elim', ('Mereu (cu Tine)', 'Elim')),
+    # A part that is only a date goes; words before the title that are no name stay in it.
+    ('Cuvantul lui Dumnezeu pentru astazi Ep.343 - 09 decembrie 2026', '3.MIERCURI Cuvantul AZI 09 decembrie',
+     ('Cuvantul lui Dumnezeu pentru astazi Ep.343', None)),
+    ('04 oct - drum (00:58)', '09:27', ('Drum', None)),
+    ('Psalmul 115 - Psalmii', 'Psalmii', ('Psalmul 115', None)),
+    # Noise before the title still goes: a year, a placeholder, a station's spot.
+    ('2026.JINGLE SUNO - Numele lui e Isus (00:28)', '13:54', ('Numele lui e Isus', None)),
+    # The album, then the song.
+    ('Violeta vol.2 - Sunt mantuit', 'Violeta', ('Sunt mantuit', 'Violeta')),
+])
+def test_titles_put_right_since_the_rebuild(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Via lui Nabot - 1 Imparati 21 v1-16', 'Beniamin Cocar', 'talk'),        # a sermon on a passage
+    ('Fara scuze - Romani 1 v18-20', 'Beniamin Cocar', 'talk'),
+    ('1 Imparati 11', 'Citirea Bibliei', 'bible_reading'),
+    ('Radio geografia -', '', 'programme'),
+    ('Ioan 3:16', 'Elim', 'bible_reading'),       # unchanged: a title that is only a reference
+    ('Har peste har', 'Elim', ''),
+])
+def test_what_is_not_a_song_since_the_rebuild(title, artist, expected):
+    assert song_names.not_a_song(title, artist) == expected
+
+
+def test_a_programmes_title_is_the_same_every_airing():
+    assert song_names.programme_title('Cuvantul lui Dumnezeu pentru astazi Ep.343') == \
+        'Cuvantul lui Dumnezeu pentru astazi'
+    assert song_names.programme_title('La ordinea zilei - 7 August 2026') == 'La ordinea zilei'

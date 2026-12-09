@@ -271,6 +271,10 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
     if song := _variant_song(key_of(title, artist)):
         return _with_thumbnail(song, thumbnail_url)
     tidy_title, tidy_artist = song_names.tidy(title, artist, is_artist=known_artist)
+    if tidy_title and song_names.not_a_song(title, artist, is_artist=known_artist) == song_names.PROGRAMME:
+        # A programme's name is no artist's: it leads the title, without the episode's number or date.
+        named = f'{tidy_artist} - {tidy_title}' if tidy_artist else tidy_title
+        tidy_title, tidy_artist = song_names.programme_title(named), None
     if not tidy_title:
         return None
     tidy_title, tidy_artist = _restored(tidy_title, tidy_artist)
