@@ -54,7 +54,8 @@ def _store(mailbox: Mailbox, message: InboundMessage) -> Email:
         to_emails=message.to, cc_emails=message.cc, reply_to_emails=message.reply_to,
         subject=threads.one_line(message.subject)[:255], body_text=message.text, body_html=message.html,
         received_at=message.received_at or timezone.now(), contact=contact,
-        metadata={'skipped_attachments': message.skipped_attachments} if message.skipped_attachments else {},
+        metadata={key: value for key, value in (('skipped_attachments', message.skipped_attachments),
+                                                ('automatic', message.is_automatic)) if value},
     )
     for item in message.attachments:
         attachments.save(email_obj, filename=item.filename, content=item.content, content_type=item.content_type,
@@ -98,8 +99,8 @@ def _after_receive(email_id, forward: bool) -> None:
 
 def _send_answer(email_obj: Email) -> None:
     reply = Email.objects.select_related('mailbox').filter(pk=email_obj.metadata.get('answered_as') or None).first()
-    if reply is None:
-        return
+    if reply is None or reply.status != Status.QUEUED:
+        return  # a draft waits in Drafts for someone to check and send it
     try:
         outbox.deliver(reply)
     except Exception as error:  # recorded on the reply: the inbox shows it failed, with "Send again"

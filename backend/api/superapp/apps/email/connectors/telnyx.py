@@ -17,7 +17,7 @@ from django.utils.dateparse import parse_datetime
 
 from .base import (
     MAX_ATTACHMENT_BYTES, MAX_BODY_CHARS, Candidate, ConnectorError, InboundAttachment, InboundMessage,
-    SendResult, within_limits,
+    SendResult, is_automatic, within_limits,
 )
 
 logger = logging.getLogger(__name__)
@@ -298,6 +298,7 @@ def message_from_record(record: dict) -> InboundMessage:
         skipped_attachments=skipped,
         is_spam=bool(labels & SPAM_LABELS),
         reply_text=str(record.get('reply_text') or '') if record.get('has_quoted_text') else '',
+        is_automatic=is_automatic(record.get('headers')),
     )
 
 

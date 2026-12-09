@@ -44,6 +44,7 @@ class InboundMessage:
     skipped_attachments: list[str] = field(default_factory=list)
     is_spam: bool = False
     reply_text: str = ''  # the text above the quoted message, when the provider found a quote
+    is_automatic: bool = False  # an auto-reply or bulk mail, not a person writing (is_automatic())
 
 
 @dataclass
@@ -58,6 +59,19 @@ class Candidate:
 class SendResult:
     provider_id: str = ''
     message_id: str = ''
+
+
+AUTOMATIC_PRECEDENCE = {'bulk', 'junk', 'list', 'auto_reply'}
+AUTOREPLY_HEADERS = {'x-autoreply', 'x-autorespond', 'x-autoresponse'}
+
+
+def is_automatic(headers) -> bool:
+    """Auto-Submitted other than "no" (RFC 3834), a bulk/list Precedence or an X-Autoreply header."""
+    values = {str(name).lower(): ' '.join(map(str, value)) if isinstance(value, list) else str(value)
+              for name, value in dict(headers or {}).items()}
+    return (values.get('auto-submitted', 'no').strip().lower() not in ('', 'no')
+            or values.get('precedence', '').strip().lower() in AUTOMATIC_PRECEDENCE
+            or bool(AUTOREPLY_HEADERS & values.keys()))
 
 
 def within_limits(attachments: list[InboundAttachment]) -> tuple[list[InboundAttachment], list[str]]:
