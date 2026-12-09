@@ -21,7 +21,8 @@ class Artists(models.Model):
     on_demand = on_demand_field()
     # The name without case, diacritics, punctuation, "feat." and joining words, its words in alphabetical
     # order: artists with the same key are one (services/song_variants.py merges them).
-    key = models.CharField(_("Key"), max_length=300, blank=True, default='', db_index=True, editable=False)
+    key = models.CharField(_("Key"), max_length=300, blank=True, default='', db_default='', db_index=True,
+                           editable=False)
 
     class Meta:
         managed = True

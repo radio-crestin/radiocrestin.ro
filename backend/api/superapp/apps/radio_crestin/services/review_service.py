@@ -2,8 +2,8 @@ from typing import Optional, Dict, Any
 from django.db import transaction
 import logging
 
-from ..models import Reviews, Stations, Songs
-from . import song_variants
+from ..models import Reviews, SongVariant, Stations, Songs
+from . import song_names, song_variants
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +65,7 @@ class ReviewService:
             station=station,
             ip_address=ip_address,
             song=song,
+            **({} if song else {'song_title': ''}),     # a station's review, not a song's that lost its song
             defaults=review_data
         )
 
@@ -106,7 +107,8 @@ class ReviewService:
             review = Reviews.objects.get(
                 station_id=station_id,
                 ip_address=ip_address,
-                song_id=song_id
+                song_id=song_id,
+                **({} if song_id else {'song_title': ''}),
             )
             review.delete()
             logger.info(
@@ -115,3 +117,35 @@ class ReviewService:
             return True
         except Reviews.DoesNotExist:
             return False
+
+
+def rejoin_songs() -> int:
+    """Song reviews whose song was deleted (the catalogue rebuilt on December 9, 2026) join the song of the
+    title and artist they kept, once a station plays it again; a listener's own review of that song stays
+    first. Returns how many joined."""
+    waiting = list(Reviews.objects.filter(song__isnull=True).exclude(song_title='')
+                   .only('id', 'station_id', 'ip_address', 'song_title', 'song_artist'))
+    if not waiting:
+        return 0
+    keys = {review.pk: _keys(review.song_title, review.song_artist) for review in waiting}
+    song_of = dict(SongVariant.objects
+                   .filter(key__in={key for found in keys.values() for key in found})
+                   .values_list('key', 'song_id'))
+    joined = 0
+    for review in waiting:
+        song_id = next((song_of[key] for key in keys[review.pk] if key in song_of), None)
+        if song_id is None or Reviews.objects.filter(station_id=review.station_id, ip_address=review.ip_address,
+                                                     song_id=song_id).exists():
+            continue
+        Reviews.objects.filter(pk=review.pk).update(song_id=song_id, song_title='', song_artist='')
+        joined += 1
+    if joined:
+        logger.info('Song reviews joined their song again: %s', joined)
+    return joined
+
+
+def _keys(title: str, artist: str) -> list[str]:
+    """The keys a kept title and artist may have now: as written, and as the naming rules tidy them."""
+    tidied_title, tidied_artist = song_names.tidy(title, artist)
+    keys = [song_variants.key_of(title, artist), song_variants.key_of(tidied_title, tidied_artist)]
+    return [key for key in dict.fromkeys(keys) if key]

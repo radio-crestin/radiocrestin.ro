@@ -91,7 +91,7 @@ class Stations(models.Model):
     )
     id3_metadata_delay_offset_auto = models.BooleanField(
         _("Set the delay from the audio"),
-        default=True,
+        default=True, db_default=True,
         help_text=_("Sets the ID3 delay offset from the station's own audio: for each song whose recording we have, when its title was read against when the song was heard, the median of the last 3 songs (services/station_metadata_delay.py). Turn it off to set the offset by hand."),
     )
     id3_metadata_delay_offset_measured_at = models.DateTimeField(

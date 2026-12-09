@@ -15,7 +15,7 @@ class OnDemand(models.TextChoices):
 
 def on_demand_field():
     return models.CharField(
-        _("Music on demand"), max_length=16, choices=OnDemand.choices, blank=True, default='',
+        _("Music on demand"), max_length=16, choices=OnDemand.choices, blank=True, default='', db_default='',
         help_text=_("Approved: its songs may be offered on demand, unless their artist, channel or the song "
                     "itself refuses. Refused: never, whatever the others say."),
     )

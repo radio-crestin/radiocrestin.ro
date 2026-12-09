@@ -54,11 +54,11 @@ class Songs(models.Model):
         _("Lyrics source"), max_length=16, choices=LyricsSource.choices, blank=True, default='',
     )
     lyrics_sections = models.JSONField(
-        _("Lyrics' parts"), default=list, blank=True, editable=False,
+        _("Lyrics' parts"), default=list, db_default=[], blank=True, editable=False,
         help_text=_("The shown lyrics' parts (verse, chorus, bridge...), by line number: SongLyricsVersion.sections."),
     )
     resurse_crestine_url = models.URLField(
-        _("Resurse Creștine page"), max_length=500, blank=True, default='',
+        _("Resurse Creștine page"), max_length=500, blank=True, default='', db_default='',
         help_text=_("The song at Resurse Creștine (resursecrestine.ro), found by the lyrics worker from the words "
                     "sung, in church-hub's library: its verses are the lyrics shown, and this page is their source."),
     )
@@ -67,7 +67,7 @@ class Songs(models.Model):
         help_text=_("When LRCLIB was last asked for this song's lyrics."),
     )
     not_a_song = models.CharField(
-        _("Not a song"), max_length=20, choices=NotASong.choices, blank=True, default='', db_index=True,
+        _("Not a song"), max_length=20, choices=NotASong.choices, blank=True, default='', db_default='', db_index=True,
         help_text=_("What it is, when it is not a song; empty for a song. Set when a station first sends it, and "
                     "by the cleanup: it stays in the table, flagged, and is never processed nor looked up."),
     )
@@ -77,14 +77,14 @@ class Songs(models.Model):
                     "Kept off the list of songs without lyrics and never looked up on LRCLIB."),
     )
     synced_lyrics_on_recording = models.BooleanField(
-        _("Synced lyrics timed on its recording"), default=False, editable=False,
+        _("Synced lyrics timed on its recording"), default=False, db_default=False, editable=False,
         help_text=_("Their times count from 0:00 of the song's recording, which the stations' audio is matched to."),
     )
     # Kept with the song so the now-playing payloads can say so without loading the lyrics.
     has_lyrics = models.BooleanField(_("Has lyrics"), default=False, editable=False)
     on_demand = on_demand_field()
     # Kept by services/on_demand.py from this song's, its artist's and its YouTube channel's decisions.
-    on_demand_available = models.BooleanField(_("Available on demand"), default=False, editable=False)
+    on_demand_available = models.BooleanField(_("Available on demand"), default=False, db_default=False, editable=False)
     categories = models.ManyToManyField(
         ContentCategory, verbose_name=_("Categories"), related_name='songs', blank=True, db_table='song_categories',
         help_text=_("Its mood or theme. While it plays, the TV apps show pictures of the same categories more often."),
