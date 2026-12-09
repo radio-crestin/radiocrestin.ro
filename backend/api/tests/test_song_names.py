@@ -659,3 +659,23 @@ def test_the_watchs_fourth_batch(title, artist, expected):
 ])
 def test_programmes_and_readings_of_the_fourth_batch(title, artist, kind):
     assert song_names.not_a_song(title, artist) == kind
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ("Traditional / Arr. Davies: The Holly and the Ivy", "Traditional, Choir of King's College, Cambridge",
+     ('The Holly and the Ivy', "Choir of King's College, Cambridge")),
+    ('EU VIN CURAND / EU VIN CURAND', 'Puiu Chibici', ('Eu vin curand', 'Puiu Chibici')),
+    ('Happy Holiday / The Holiday Season', 'Andy Williams', ('Happy Holiday / The Holiday Season', 'Andy Williams')),
+    ('Riana & Raisa Hodorog', 'Cor de ingeri canta', ('Cor de ingeri canta', 'Riana & Raisa Hodorog')),
+])
+def test_the_watchs_fifth_batch(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist', [
+    ('Mesaj biblic - Andrei Popescu', 'Adevaratii credinciosi'),
+    ('Biblia pas cu pas 50 - Mesajul 050 - Substitutul nostru', '03 MIERCURI'),
+    ('Civilizatii paralele', ''),
+])
+def test_more_programmes_are_talk(title, artist):
+    assert song_names.not_a_song(title, artist)
