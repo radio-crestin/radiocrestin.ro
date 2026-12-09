@@ -54,7 +54,7 @@ def tidy(title, artist):
     ('Sa te vedem asa cum esti', '12.00 003', ('Sa te vedem asa cum esti', None)),
     # The album in the artist.
     ('Intr - un sat ne\'nsemnat din Iudeea', 'Speranta pentru copii Vol.7',
-     ('Intr - un sat ne\'nsemnat din Iudeea', 'Speranta pentru copii')),
+     ('Intr-un sat ne\'nsemnat din Iudeea', 'Speranta pentru copii')),
     ('Stau in prezenta Ta', 'Doris & Eunice vol.01', ('Stau in prezenta Ta', 'Doris & Eunice')),
     ('7.Dorin Cazacu- E o zi', 'CD4', ('E o zi', 'Dorin Cazacu')),
     # Title and artist swapped: album marks in the title, or a known artist as the title.
@@ -293,3 +293,38 @@ def test_a_month_alone_is_a_title_a_date_is_not():
     assert song_names.not_a_song('March', 'San Francisco Ballet Orchestra') == ''
     assert song_names.not_a_song('Comori de intelepciune', '9 Decembrie') == 'programme'
     assert song_names.programme_title('2026.12.09 Stiri orele 6 si 8') == 'Stiri orele 6 si 8'
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('07-Intr-o noapte linistita', '07', ('Intr-o noapte linistita', None)),
+    ('GRUP ELAH', 'Tu vorbesti cu inima mea', ('Tu vorbesti cu inima mea', 'GRUP ELAH')),
+    ('AVA - Ziua Ta', 'colinde', ('Ziua Ta', 'AVA')),
+    ('Cantari Vechi Speranta vol.02 Canta floare minunata', '', ('Canta floare minunata', None)),
+    ('Corul ingerilor', 'Elim', ('Corul ingerilor', 'Elim')),
+])
+def test_albums_groups_and_genres_sent_in_the_wrong_place(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_readings_and_devotionals_by_name():
+    assert song_names.not_a_song('Cap  - Biblia NTR', 'Evanghelia dupa Ioan') == 'bible_reading'
+    assert song_names.not_a_song('Joni and friends (ganduri devotionale)', 'Pasi prin credinta') == 'programme'
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('El - un nume al lui Dumnezeu', 'Richard Wurmbrand', ('El - un nume al lui Dumnezeu', 'Richard Wurmbrand')),
+    ('Intr - un sat', 'Puiu Chibici', ('Intr-un sat', 'Puiu Chibici')),
+    ('grupul ELDAD', 'Tu ai privit', ('Tu ai privit', 'Grupul ELDAD')),
+    ('Grup Eldad Cerul priveste', 'Ryan Stevenson feat X', ('Grup Eldad Cerul priveste', 'Ryan Stevenson')),
+])
+def test_un_joins_only_a_preposition_and_groups_lead_with_a_capital(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Evanghelia dupa Ioan', 'Alin și Emima Timofte', ''),         # a song of that name
+    ('Pasi prin credinta', 'Alina Haiduc', ''),
+    ('august - Pasi prin credinta', 'Joni Eareckson Tada', 'talk'),
+])
+def test_gospels_and_devotionals_by_who_sends_them(title, artist, expected):
+    assert song_names.not_a_song(title, artist) == expected
