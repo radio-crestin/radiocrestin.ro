@@ -602,6 +602,20 @@ const documentNodeQueryGetStations = DocumentNode(
                         selectionSet: null,
                       ),
                       FieldNode(
+                        name: NameNode(value: 'recording_started_at'),
+                        alias: null,
+                        arguments: [],
+                        directives: [],
+                        selectionSet: null,
+                      ),
+                      FieldNode(
+                        name: NameNode(value: 'recording_rate'),
+                        alias: null,
+                        arguments: [],
+                        directives: [],
+                        selectionSet: null,
+                      ),
+                      FieldNode(
                         name: NameNode(value: 'song'),
                         alias: null,
                         arguments: [],
@@ -2499,6 +2513,8 @@ class Query$GetStations$stations$now_playing {
   Query$GetStations$stations$now_playing({
     required this.id,
     required this.timestamp,
+    this.recording_started_at,
+    this.recording_rate,
     this.song,
     this.$__typename = 'StationNowPlayingType',
   });
@@ -2508,11 +2524,15 @@ class Query$GetStations$stations$now_playing {
   ) {
     final l$id = json['id'];
     final l$timestamp = json['timestamp'];
+    final l$recording_started_at = json['recording_started_at'];
+    final l$recording_rate = json['recording_rate'];
     final l$song = json['song'];
     final l$$__typename = json['__typename'];
     return Query$GetStations$stations$now_playing(
       id: (l$id as int),
       timestamp: (l$timestamp as String),
+      recording_started_at: (l$recording_started_at as String?),
+      recording_rate: (l$recording_rate as num?)?.toDouble(),
       song: l$song == null
           ? null
           : Query$GetStations$stations$now_playing$song.fromJson(
@@ -2526,6 +2546,10 @@ class Query$GetStations$stations$now_playing {
 
   final String timestamp;
 
+  final String? recording_started_at;
+
+  final double? recording_rate;
+
   final Query$GetStations$stations$now_playing$song? song;
 
   final String $__typename;
@@ -2536,6 +2560,10 @@ class Query$GetStations$stations$now_playing {
     _resultData['id'] = l$id;
     final l$timestamp = timestamp;
     _resultData['timestamp'] = l$timestamp;
+    final l$recording_started_at = recording_started_at;
+    _resultData['recording_started_at'] = l$recording_started_at;
+    final l$recording_rate = recording_rate;
+    _resultData['recording_rate'] = l$recording_rate;
     final l$song = song;
     _resultData['song'] = l$song?.toJson();
     final l$$__typename = $__typename;
@@ -2547,9 +2575,18 @@ class Query$GetStations$stations$now_playing {
   int get hashCode {
     final l$id = id;
     final l$timestamp = timestamp;
+    final l$recording_started_at = recording_started_at;
+    final l$recording_rate = recording_rate;
     final l$song = song;
     final l$$__typename = $__typename;
-    return Object.hashAll([l$id, l$timestamp, l$song, l$$__typename]);
+    return Object.hashAll([
+      l$id,
+      l$timestamp,
+      l$recording_started_at,
+      l$recording_rate,
+      l$song,
+      l$$__typename,
+    ]);
   }
 
   @override
@@ -2569,6 +2606,16 @@ class Query$GetStations$stations$now_playing {
     final l$timestamp = timestamp;
     final lOther$timestamp = other.timestamp;
     if (l$timestamp != lOther$timestamp) {
+      return false;
+    }
+    final l$recording_started_at = recording_started_at;
+    final lOther$recording_started_at = other.recording_started_at;
+    if (l$recording_started_at != lOther$recording_started_at) {
+      return false;
+    }
+    final l$recording_rate = recording_rate;
+    final lOther$recording_rate = other.recording_rate;
+    if (l$recording_rate != lOther$recording_rate) {
       return false;
     }
     final l$song = song;
@@ -2606,6 +2653,8 @@ abstract class CopyWith$Query$GetStations$stations$now_playing<TRes> {
   TRes call({
     int? id,
     String? timestamp,
+    String? recording_started_at,
+    double? recording_rate,
     Query$GetStations$stations$now_playing$song? song,
     String? $__typename,
   });
@@ -2628,6 +2677,8 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing<TRes>
   TRes call({
     Object? id = _undefined,
     Object? timestamp = _undefined,
+    Object? recording_started_at = _undefined,
+    Object? recording_rate = _undefined,
     Object? song = _undefined,
     Object? $__typename = _undefined,
   }) => _then(
@@ -2636,6 +2687,12 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing<TRes>
       timestamp: timestamp == _undefined || timestamp == null
           ? _instance.timestamp
           : (timestamp as String),
+      recording_started_at: recording_started_at == _undefined
+          ? _instance.recording_started_at
+          : (recording_started_at as String?),
+      recording_rate: recording_rate == _undefined
+          ? _instance.recording_rate
+          : (recording_rate as double?),
       song: song == _undefined
           ? _instance.song
           : (song as Query$GetStations$stations$now_playing$song?),
@@ -2667,6 +2724,8 @@ class _CopyWithStubImpl$Query$GetStations$stations$now_playing<TRes>
   call({
     int? id,
     String? timestamp,
+    String? recording_started_at,
+    double? recording_rate,
     Query$GetStations$stations$now_playing$song? song,
     String? $__typename,
   }) => _res;

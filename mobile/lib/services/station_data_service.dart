@@ -1956,9 +1956,38 @@ class StationDataService {
       // The metadata API has no now_playing.id; keep the previous one.
       'id': previous is Map<String, dynamic> ? previous['id'] ?? 0 : 0,
       'timestamp': nowPlaying['timestamp'],
+      ..._recordingOf(nowPlaying['recording_started_at'] != null
+          ? nowPlaying
+          : _samePlay(previous, nowPlaying)),
       'song': song,
     };
     return stationJson;
+  }
+
+  /// When [nowPlaying]'s recording started and the rate it plays at, both
+  /// from one source; null when unmeasured.
+  static Map<String, dynamic> _recordingOf(Map<String, dynamic>? nowPlaying) =>
+      {
+        'recording_started_at': nowPlaying?['recording_started_at'],
+        'recording_rate': nowPlaying?['recording_rate'],
+      };
+
+  /// [previous] when it is the same play as [nowPlaying]: the recording's
+  /// start and rate are measured after the song starts, so a source read
+  /// before that lacks them while the previous row has them.
+  static Map<String, dynamic>? _samePlay(
+    Object? previous,
+    Map<String, dynamic> nowPlaying,
+  ) {
+    if (previous is! Map<String, dynamic>) return null;
+    final start = DateTime.tryParse('${nowPlaying['timestamp']}');
+    final previousStart = DateTime.tryParse('${previous['timestamp']}');
+    final sameStart = start != null &&
+        previousStart != null &&
+        start.isAtSameMomentAs(previousStart);
+    final sameSong =
+        _songOf(previous)?['id'] == _songJson(nowPlaying['song'])?['id'];
+    return sameStart && sameSong ? previous : null;
   }
 
   static Map<String, dynamic>? _songOf(Object? nowPlaying) =>

@@ -56,6 +56,30 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
                 },
                 {
+                    "title": lambda request: _("Song recordings"),
+                    "icon": "graphic_eq",
+                    "link": reverse_lazy("admin:radio_crestin_songrecording_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_songrecording"),
+                },
+                {
+                    "title": lambda request: _("Song variants"),
+                    "icon": "difference",
+                    "link": reverse_lazy("admin:radio_crestin_songvariant_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_songvariant"),
+                },
+                {
+                    "title": lambda request: _("Song terms"),
+                    "icon": "sell",
+                    "link": reverse_lazy("admin:radio_crestin_songterm_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_songterm"),
+                },
+                {
+                    "title": lambda request: _("YouTube channels"),
+                    "icon": "smart_display",
+                    "link": reverse_lazy("admin:radio_crestin_youtubechannel_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_youtubechannel"),
+                },
+                {
                     "title": lambda request: _("Song and Picture Categories"),
                     "icon": "sell",
                     "link": reverse_lazy("admin:radio_crestin_contentcategory_changelist"),
@@ -262,6 +286,26 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.fill_in_song_lyrics.fill_in_song_lyrics',
                 # Reaches lrclib.net, which the egress proxy must allow; until then each run stops at once.
                 'schedule': crontab(minute='*/10'),
+            },
+            'queue-song-recordings': {
+                'task': 'superapp.apps.radio_crestin.tasks.queue_song_recordings.queue_song_recordings',
+                # Feeds the lyrics worker (backend/lyrics_worker/); harmless while none runs.
+                'schedule': crontab(minute='5-59/10'),
+            },
+            'dedupe-songs': {
+                'task': 'superapp.apps.radio_crestin.tasks.dedupe_songs.dedupe_songs',
+                # Songs made before variants, put right and merged (services/song_variants.py).
+                'schedule': crontab(minute='*/5'),
+            },
+            'count-song-terms': {
+                'task': 'superapp.apps.radio_crestin.tasks.count_song_terms.count_song_terms',
+                # The words the lyrics worker's AI describes songs with (services/song_terms.py).
+                'schedule': crontab(minute=40),
+            },
+            'index-song-fingerprints': {
+                'task': 'superapp.apps.radio_crestin.tasks.index_song_fingerprints.index_song_fingerprints',
+                # The index that finds a station's song by its sound (services/fingerprint_index.py).
+                'schedule': crontab(minute='*'),
             },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',

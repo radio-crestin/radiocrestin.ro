@@ -15,6 +15,10 @@ from .reviews import ReviewsAdmin
 from .session_recording import SessionRecordingConfigAdmin, SessionRecordingOverrideAdmin
 from .share_links import ShareLinkAdmin, ShareLinkVisitAdmin
 from .songs import SongsAdmin
+from .song_recordings import SongRecordingAdmin
+from .song_terms import SongTermAdmin
+from .song_variants import SongVariantAdmin
+from .youtube_channels import YoutubeChannelAdmin
 from .song_without_lyrics import SongsWithoutLyricsAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
@@ -46,6 +50,10 @@ __all__ = [
     'ShareLinkAdmin',
     'ShareLinkVisitAdmin',
     'SongsAdmin',
+    'SongRecordingAdmin',
+    'SongTermAdmin',
+    'SongVariantAdmin',
+    'YoutubeChannelAdmin',
     'SongsWithoutLyricsAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',

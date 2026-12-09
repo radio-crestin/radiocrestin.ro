@@ -6,6 +6,15 @@ import Foundation
 struct SongLyrics: Decodable, Equatable {
     let lyrics: String?
     let synced: [LyricLine]?
+    /// Whether the lines' times count from the start of the recording the
+    /// lyrics worker found (then `NowPlaying.recordingStartedAt` says when
+    /// it started on the station), not from an unknown version's start.
+    var syncedToRecording: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case lyrics, synced
+        case syncedToRecording = "synced_to_recording"
+    }
 
     /// Its verses for reading: blocks of lines, split at blank lines.
     var verses: [String] {
@@ -45,6 +54,24 @@ enum LyricsTiming {
         lines.first { $0.time > elapsed }?.time
     }
 
+    /// When the lines' times count from on the broadcast timeline: the
+    /// recording's start where the lines were timed on it and the station's
+    /// audio was matched to it, else the song's start in the metadata,
+    /// which can be seconds off (a crossfade, a late title).
+    static func songStart(of lyrics: SongLyrics, on station: Station) -> Date? {
+        if lyrics.syncedToRecording == true, let recordingStart = station.recordingStartDate {
+            return recordingStart
+        }
+        return station.songStartDate
+    }
+
+    /// Seconds of the lines' timeline each second of the station: the
+    /// rate the station plays the recording at, when the lines count from
+    /// its start (`songStart(of:on:)`), else 1.
+    static func rate(of lyrics: SongLyrics, on station: Station) -> Double {
+        lyrics.syncedToRecording == true && station.recordingStartDate != nil ? station.recordingRate : 1
+    }
+
     /// How far into its song the listener is: from the song's start on the
     /// broadcast timeline to the moment the listener hears (`HeardClock`),
     /// so the lines follow the audio whatever its buffer. Nil when the
@@ -52,9 +79,10 @@ enum LyricsTiming {
     static func elapsed(
         songStart: Date?,
         heardClock: HeardClock,
-        at now: Date
+        at now: Date,
+        rate: Double = 1
     ) -> TimeInterval? {
-        songStart.map { heardClock.heardNow(at: now).timeIntervalSince($0) }
+        songStart.map { heardClock.heardNow(at: now).timeIntervalSince($0) * rate }
     }
 }
 

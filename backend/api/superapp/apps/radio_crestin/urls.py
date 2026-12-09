@@ -5,7 +5,9 @@ from .views import (
     AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView,
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
     BackgroundVideoListView,
-    DailyVerseView, SongLyricsView,
+    DailyVerseView, SongLyricsView, PodAudioSignatureView,
+    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerRecordedView, LyricsWorkerResultView,
+    LyricsWorkerUploadView,
 )
 
 # App-specific URL patterns
@@ -28,6 +30,18 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/docs/', api_docs_view, name='api_docs'),
         # Pod health reporting API (for streaming pods)
         path('api/v1/pod-health/', PodHealthReportView.as_view(), name='api_v1_pod_health'),
+        # Streaming pods: audio fingerprints of what they publish, to time lyrics (services/audio_sync.py)
+        path('api/v1/pod-audio-signature/', PodAudioSignatureView.as_view(), name='api_v1_pod_audio_signature'),
+        # The lyrics worker (backend/lyrics_worker/)
+        path('api/v1/lyrics-worker/claim/', LyricsWorkerClaimView.as_view(), name='api_v1_lyrics_worker_claim'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/upload/', LyricsWorkerUploadView.as_view(),
+             name='api_v1_lyrics_worker_upload'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/recorded/', LyricsWorkerRecordedView.as_view(),
+             name='api_v1_lyrics_worker_recorded'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/result/', LyricsWorkerResultView.as_view(),
+             name='api_v1_lyrics_worker_result'),
+        path('api/v1/lyrics-worker/files/<str:token>/', LyricsWorkerFileView.as_view(),
+             name='api_v1_lyrics_worker_file'),
         # Per-device session replay (screen recording) decision for the app
         path('api/v1/session-recording/<str:device_id>/', SessionRecordingView.as_view(), name='api_v1_session_recording'),
         # Device/client registration upsert (called by the app on every launch)

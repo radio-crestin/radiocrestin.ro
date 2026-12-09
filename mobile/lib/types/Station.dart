@@ -106,6 +106,22 @@ class Station {
     return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
   }
 
+  /// When the song's recording, as the lyrics worker found it, started on
+  /// the broadcast timeline: measured by matching the station's audio to
+  /// it, a little after the song starts; null until then.
+  DateTime? get recordingStartedAt {
+    final timestamp = rawStationData.now_playing?.recording_started_at;
+    return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
+  }
+
+  /// Seconds of that recording the station plays each second (1.008 when
+  /// our copy runs 0.8% slow); 1 until measured, or when out of the range
+  /// a copy's speed can be off by.
+  double get recordingRate {
+    final rate = rawStationData.now_playing?.recording_rate;
+    return rate != null && rate >= 0.95 && rate <= 1.05 ? rate : 1;
+  }
+
   /// The song as the station's row shows it, "Title - Artist", or empty
   /// without a title.
   String get songLine => songTitle.isEmpty

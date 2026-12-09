@@ -1,6 +1,13 @@
 from .artists import Artists
 from .content_categories import ContentCategory
 from .songs import Songs, LyricsSource
+from .on_demand import OnDemand
+from .youtube_channels import YoutubeChannel
+from .song_recordings import RecordingStatus, SongRecording, YoutubeKind
+from .song_terms import SongTerm, SongTermKind
+from .song_variants import SongVariant, SongVariantSource
+from .song_fingerprint_bucket import SongFingerprintBucket
+from .song_lyrics_versions import SongLyricsVersion
 from .song_without_lyrics import SongWithoutLyrics
 from .song_thumbnail_checks import SongThumbnailChecks
 from .station_groups import StationGroups
@@ -39,6 +46,17 @@ __all__ = [
     'ContentCategory',
     'Songs',
     'LyricsSource',
+    'OnDemand',
+    'YoutubeChannel',
+    'RecordingStatus',
+    'SongRecording',
+    'SongTerm',
+    'SongTermKind',
+    'SongVariant',
+    'SongVariantSource',
+    'SongFingerprintBucket',
+    'YoutubeKind',
+    'SongLyricsVersion',
     'SongWithoutLyrics',
     'SongThumbnailChecks',
     'StationGroups',

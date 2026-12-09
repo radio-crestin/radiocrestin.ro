@@ -60,12 +60,15 @@ STATION_FIELDS_BLOCK = '''    __typename
       __typename
       id
       timestamp
+      recording_started_at
+      recording_rate
       song {
         __typename
         id
         name
         thumbnail_url
         has_lyrics
+        youtube_url
         categories
         artist {
           __typename

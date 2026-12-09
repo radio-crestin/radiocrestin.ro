@@ -98,6 +98,9 @@ _current_song = {
     "raw": "",
     "started_at": 0,
     "started_at_iso": "",
+    # When its StreamTitle was read, before the delay offset: audio_signature sends it, and
+    # Django measures the station's ICY delay against the song's audio (services/audio_sync.py).
+    "detected_at": None,
 }
 _song_history: list[dict] = []
 _lock = threading.Lock()
@@ -278,7 +281,8 @@ def _restore_state() -> None:
                 outage_ended = _end_current_song(
                     max(alive_at, _current_song["started_at"]))
                 _current_song.update(title="", artist="", raw="",
-                                     started_at=0, started_at_iso="")
+                                     started_at=0, started_at_iso="",
+                                     detected_at=None)
     if outage_ended:
         _archive_song(outage_ended)
     carried = restored and not outage_ended
@@ -313,7 +317,7 @@ def _save_index():
         print(f"metadata: index write error: {e}", flush=True)
 
 
-def _on_song_change(raw_title: str, epoch: float):
+def _on_song_change(raw_title: str, epoch: float, detected_at: float | None = None):
     """Handle a song change event.
 
     The previous song ends and the new one becomes current in one step
@@ -332,6 +336,7 @@ def _on_song_change(raw_title: str, epoch: float):
         "raw": raw_title,
         "started_at": epoch,
         "started_at_iso": iso,
+        "detected_at": detected_at,
     }
 
     with _lock:
@@ -355,7 +360,7 @@ def _on_title(raw_title: str, detected_at: float) -> None:
     started_at = song_started_at(detected_at, _load_delay_offset())
     if current:
         started_at = max(started_at, current_start + MIN_SONG_SECONDS)
-    _on_song_change(raw_title, started_at)
+    _on_song_change(raw_title, started_at, detected_at)
 
 
 def _on_silence_start(detected_at: float) -> None:

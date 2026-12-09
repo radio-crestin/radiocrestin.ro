@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.urls import reverse
 from django.contrib.postgres.search import TrigramSimilarity
 from django.db.models import Q
@@ -8,28 +8,49 @@ from unfold.contrib.filters.admin import AutocompleteSelectFilter
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..models import LyricsSource, Songs
-from ..services import AutocompleteService
+from ..models import LyricsSource, Songs, SongVariantSource
+from ..services import AutocompleteService, song_lyrics_versions, song_recordings, song_variants
+from .on_demand_actions import OnDemandActionsMixin
+
+
+def _excerpt(version, length=120):
+    text = (version.lyrics or version.synced_lyrics).strip()
+    return text[:length] + ('…' if len(text) > length else '')
 
 
 @admin.register(Songs, site=superapp_admin_site)
-class SongsAdmin(SuperAppModelAdmin):
+class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
     list_display = ['name', 'artist_link', 'thumbnail_preview', 'has_lyrics', 'created_at']
-    list_filter = ['dirty_metadata', 'has_lyrics', 'lyrics_source', 'lyrics_not_needed', 'categories',
+    list_filter = ['not_a_song', 'dirty_metadata', 'has_lyrics', 'lyrics_source', 'lyrics_not_needed', 'categories',
+                   'on_demand', 'on_demand_available',
                    'created_at', 'updated_at', ('artist', AutocompleteSelectFilter)]
     search_fields = ['name', 'artist__name']
     autocomplete_fields = ['artist', 'categories']
     readonly_fields = ['thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
-                       'lyrics_source', 'lyrics_checked_at']
+                       'lyrics_source', 'lyrics_checked_at', 'lyrics_versions_table', 'on_demand_available',
+                       'recording_link', 'variants_table', 'resurse_crestine_link']
     fieldsets = (
         (None, {'fields': ['dirty_metadata', 'name', 'artist', 'categories', 'thumbnail', 'thumbnail_preview',
                            'thumbnail_url', 'created_at', 'updated_at']}),
         (_("Lyrics"), {
             'description': _("Shown in the apps from a button on the player. Synced lyrics follow the song line "
-                             "by line; with only plain lyrics, listeners scroll through them."),
-            'fields': ['lyrics', 'synced_lyrics', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at'],
+                             "by line; with only plain lyrics, listeners scroll through them. Lyrics typed here "
+                             "are kept; without them the song shows the best source below."),
+            'fields': ['lyrics', 'synced_lyrics', 'not_a_song', 'lyrics_not_needed', 'lyrics_source', 'lyrics_checked_at',
+                       'lyrics_versions_table', 'resurse_crestine_link'],
+        }),
+        (_("How stations write it"), {
+            'description': _("Every spelling stations sent that is this song, with what was sent and the station "
+                             "that sent it first. A new spelling with the same words finds this song."),
+            'fields': ['variants_table'],
+        }),
+        (_("Recording and music on demand"), {
+            'description': _("Available on demand when the song, its artist or its YouTube channel approves "
+                             "and none of them refuses."),
+            'fields': ['recording_link', 'on_demand', 'on_demand_available'],
         }),
     )
+    actions = [*OnDemandActionsMixin.on_demand_actions, 'transcribe_lyrics_again']
 
     # Optimization for large datasets
     list_per_page = 25
@@ -57,11 +78,75 @@ class SongsAdmin(SuperAppModelAdmin):
         return _("No image")
     thumbnail_preview.short_description = _("Preview")
 
+    def songs_of(self, queryset):
+        return queryset
+
     def save_model(self, request, obj, form, change):
-        # Lyrics edited here are ours: the LRCLIB fill-in never replaces them.
-        if {'lyrics', 'synced_lyrics'} & set(form.changed_data):
-            obj.lyrics_source = LyricsSource.MANUAL if (obj.lyrics.strip() or obj.synced_lyrics.strip()) else ''
+        """A song renamed here keeps its old spelling: stations still sending it find the song."""
+        before = Songs.objects.filter(pk=obj.pk).select_related('artist').first() if change else None
         super().save_model(request, obj, form, change)
+        edited = song_variants.Sent(source=SongVariantSource.EDITOR)
+        if before is not None:
+            song_variants.remember(obj, before.name, before.artist.name if before.artist else None, edited)
+        song_variants.remember(obj, obj.name, obj.artist.name if obj.artist else None, edited)
+
+    @admin.display(description=_("Spellings"))
+    def variants_table(self, obj):
+        variants = obj.variants.select_related('station').order_by('created_at')[:50]
+        if not variants:
+            return '-'
+        rows = ((variant.created_at.strftime('%Y-%m-%d %H:%M'), variant.station.title if variant.station else '-',
+                 variant.get_source_display(), variant.raw_title or '-', variant.raw_name or variant.name,
+                 variant.raw_artist or variant.artist_name or '-') for variant in variants)
+        return format_html(
+            '<table><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr>{}</table>',
+            _("First seen"), _("Station"), _("Found by"), _("Raw title"), _("Title as sent"), _("Artist as sent"),
+            format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', rows))
+
+    @admin.display(description=_("Lyrics from each source (the song shows the best)"))
+    def lyrics_versions_table(self, obj):
+        versions = list(obj.lyrics_versions.all()) if obj.pk else []
+        if not versions:
+            return _("None yet")
+        rows = format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', (
+            (version.get_source_display(), _excerpt(version),
+             _("timed on the recording") if version.synced_to_recording else '-',
+             {True: _("matches what is sung"), False: _("not what is sung"), None: '-'}[version.matches_audio],
+             ', '.join(f"{part['kind']} {part['first']}-{part['last']}" for part in version.sections) or '-')
+            for version in versions))
+        return format_html('<table>{}</table>', rows)
+
+    @admin.display(description=_("Resurse Creștine page"))
+    def resurse_crestine_link(self, obj):
+        if not obj.resurse_crestine_url:
+            return _("Not found there")
+        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', obj.resurse_crestine_url,
+                           obj.resurse_crestine_url)
+
+    @admin.display(description=_("Recording"))
+    def recording_link(self, obj):
+        recording = getattr(obj, 'recording', None) if obj.pk else None
+        if recording is None:
+            return _("Not processed by the lyrics worker yet")
+        url = reverse('admin:radio_crestin_songrecording_change', args=[recording.pk])
+        return format_html('<a href="{}">{}</a>', url, recording.youtube_title or recording.get_status_display())
+
+    @admin.action(description=_("Transcribe the lyrics again (lyrics worker)"), permissions=['change'])
+    def transcribe_lyrics_again(self, request, queryset):
+        count = song_recordings.reprocess(queryset)
+        self.message_user(request, _("%d songs will be transcribed again.") % count)
+
+    def save_model(self, request, obj, form, change):
+        # Lyrics edited here are ours: no source ever replaces them. Cleared, the song shows the
+        # best source's again.
+        edited = {'lyrics', 'synced_lyrics'} & set(form.changed_data)
+        if edited:
+            obj.lyrics_source = LyricsSource.MANUAL if (obj.lyrics.strip() or obj.synced_lyrics.strip()) else ''
+            obj.synced_lyrics_on_recording = False
+            obj.lyrics_sections = []        # named on other lines
+        super().save_model(request, obj, form, change)
+        if edited and not obj.lyrics_source:
+            song_lyrics_versions.choose(obj)
 
     def get_queryset(self, request):
         # Optimize queryset for performance

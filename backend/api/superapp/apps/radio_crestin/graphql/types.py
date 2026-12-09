@@ -8,7 +8,7 @@ from django.conf import settings
 
 from .scalars import timestamptz, jsonb
 from ..utils.cdn_proxy import proxy_image_url
-from ..services import content_categories
+from ..services import content_categories, song_recordings
 from ..services.thumbnail_copies import copy_of
 
 class OrderDirection(Enum):
@@ -50,7 +50,8 @@ from ..models import (
 )
 
 
-@strawberry_django.type(model=Artists, fields="__all__")
+# `on_demand` is an editors' decision; the apps will get songs' availability when on demand ships.
+@strawberry_django.type(model=Artists, exclude=["on_demand"])
 class ArtistType:
     id: int = strawberry_django.field()
 
@@ -62,7 +63,9 @@ class ArtistType:
 
 # The lyrics have their own endpoint (/api/v1/songs/<id>/lyrics/); only `has_lyrics` rides along.
 @strawberry_django.type(
-    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_checked_at", "categories"],
+    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_sections", "resurse_crestine_url",
+                          "lyrics_checked_at", "categories",
+                          "synced_lyrics_on_recording", "on_demand", "on_demand_available"],
 )
 class SongType:
     id: int = strawberry_django.field()
@@ -73,6 +76,12 @@ class SongType:
     @strawberry_django.field(prefetch_related=["categories"])
     def categories(self) -> List[str]:
         return content_categories.slugs(self)
+
+    # Its own recording on YouTube (https://www.youtube.com/watch?v=...), once the lyrics worker found it: the
+    # apps play it instead of searching YouTube. Null until then.
+    @strawberry_django.field(select_related=["recording"])
+    def youtube_url(self) -> Optional[str]:
+        return song_recordings.youtube_url(self)
 
     @strawberry.field(name="thumbnail_url")
     def proxied_thumbnail_url(self) -> Optional[str]:
@@ -468,6 +477,12 @@ class StationMetadataNowPlayingType:
     timestamp: str
     listeners: Optional[int]
     song: Optional["StationMetadataSongType"]
+    # When 0:00 of the song's recording played, measured from the station's audio; synced lyrics
+    # timed on the recording (their `synced_to_recording`) count from it. Null until measured.
+    recording_started_at: Optional[str] = None
+    # Seconds of the recording the station plays each second: lyrics time = (now - recording_started_at)
+    # * recording_rate. Null until measured (then 1).
+    recording_rate: Optional[float] = None
 
 
 @strawberry.type
@@ -479,6 +494,8 @@ class StationMetadataSongType:
     artist: Optional["StationMetadataArtistType"]
     # Whether /api/v1/songs/<id>/lyrics/ has words for it.
     has_lyrics: bool = False
+    # Its own recording on YouTube, once the lyrics worker found it; null until then (SongType.youtube_url).
+    youtube_url: Optional[str] = None
     # Its moods as slugs (e.g. ["craciun"]): the TV apps show pictures of the same ones more often.
     categories: List[str] = strawberry.field(default_factory=list)
 
@@ -497,6 +514,8 @@ class StationMetadataHistoryEntryType:
     timestamp: str
     listeners: Optional[int]
     song: Optional[StationMetadataSongType]
+    recording_started_at: Optional[str] = None
+    recording_rate: Optional[float] = None
 
 
 @strawberry.type

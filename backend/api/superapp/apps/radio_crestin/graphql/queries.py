@@ -16,7 +16,7 @@ from .types import (
 )
 from ..models import Stations, StationGroups, StationStreams, StationPlaylistItems, Posts, StationToStationGroup, Artists, Songs
 from ..models import StationsNowPlaying, StationsNowPlayingHistory
-from ..services import AutocompleteService, content_categories
+from ..services import AutocompleteService, content_categories, song_recordings, song_variants
 from ..utils.streaming_pod_auth import is_streaming_pod
 from ..utils.cdn_proxy import metadata_song_thumbnail_url, proxy_image_url
 from .rest_endpoints import METADATA_SETTLE_SECONDS
@@ -105,7 +105,7 @@ def _latest_history_per_station(station_ids, as_of_dt):
 
     records = StationsNowPlayingHistory.objects.filter(
         id__in=history_ids,
-    ).select_related('song', 'song__artist').only(*_HISTORY_ROW_FIELDS).prefetch_related(
+    ).select_related('song', 'song__artist', 'song__recording').only(*_HISTORY_ROW_FIELDS).prefetch_related(
         content_categories.prefetch('song__categories'),
     )
 
@@ -122,10 +122,16 @@ _METADATA_STATION_FIELDS = (
 _SONG_FIELDS = (
     'song__id', 'song__name', 'song__thumbnail_url', 'song__has_lyrics',
     'song__artist__id', 'song__artist__name', 'song__artist__thumbnail_url',
+    # Its own recording on YouTube (song_recordings.youtube_url).
+    'song__recording__id', 'song__recording__status', 'song__recording__youtube_video_id',
 )
 _HISTORY_ROW_FIELDS = (
-    'id', 'station_id', 'timestamp', 'song_started_at', 'listeners', 'song', *_SONG_FIELDS,
+    'id', 'station_id', 'timestamp', 'song_started_at', 'recording_started_at', 'recording_rate', 'listeners', 'song', *_SONG_FIELDS,
 )
+
+
+def _iso(moment):
+    return moment.isoformat() if moment else None
 
 
 def _metadata_stations(**filters):
@@ -141,8 +147,8 @@ def _attach_current_now_playing(stations, history_by_station):
     missing = [s for s in stations if s.id not in history_by_station]
     ids = [s.latest_station_now_playing_id for s in missing if s.latest_station_now_playing_id]
     now_playing = StationsNowPlaying.objects.filter(id__in=ids).select_related(
-        'song', 'song__artist',
-    ).only('id', 'timestamp', 'listeners', 'song', *_SONG_FIELDS).prefetch_related(
+        'song', 'song__artist', 'song__recording',
+    ).only('id', 'timestamp', 'recording_started_at', 'recording_rate', 'listeners', 'song', *_SONG_FIELDS).prefetch_related(
         content_categories.prefetch('song__categories'),
     ).in_bulk() if ids else {}
     for station in missing:
@@ -157,7 +163,8 @@ def _stations_base_queryset():
         'latest_station_uptime',
         'latest_station_now_playing',
         'latest_station_now_playing__song',
-        'latest_station_now_playing__song__artist'
+        'latest_station_now_playing__song__artist',
+        'latest_station_now_playing__song__recording'
     ).prefetch_related(
         # Prefetch station streams ordered by order field
         Prefetch(
@@ -439,7 +446,8 @@ class Query:
                 'latest_station_uptime',
                 'latest_station_now_playing',
                 'latest_station_now_playing__song',
-                'latest_station_now_playing__song__artist'
+                'latest_station_now_playing__song__artist',
+                'latest_station_now_playing__song__recording'
             ).prefetch_related(
                 Prefetch(
                     'station_streams',
@@ -489,13 +497,13 @@ class Query:
             # Use the autocomplete service for fast trigram-based search
             return AutocompleteService.search_songs(search, _size(limit, 10))
 
-        return _page(Songs.objects.select_related('artist'), limit, offset)
+        return _page(Songs.objects.select_related('artist', 'recording'), limit, offset)
 
     @strawberry_django.field
     def songs_by_pk(self, id: int) -> Optional[SongType]:
         """Get song by primary key"""
         try:
-            return Songs.objects.select_related('artist').get(id=id)
+            return Songs.objects.select_related('artist', 'recording').get(id=song_variants.current_id(id))
         except Songs.DoesNotExist:
             return None
 
@@ -631,6 +639,7 @@ class Query:
                 artist=artist,
                 has_lyrics=song.has_lyrics,
                 categories=content_categories.slugs(song),
+                youtube_url=song_recordings.youtube_url(song),
             )
 
         def _build_metadata(station, np_override=None, internal_listeners=None):
@@ -667,6 +676,8 @@ class Query:
                     timestamp=np_override.song_start.isoformat(),
                     listeners=_combined_listeners(np_override.listeners),
                     song=_build_song_type(np_override.song),
+                    recording_started_at=_iso(np_override.recording_started_at),
+                    recording_rate=np_override.recording_rate,
                 )
             else:
                 np = getattr(station, 'latest_station_now_playing', None)
@@ -675,6 +686,8 @@ class Query:
                         timestamp=np.timestamp.isoformat(),
                         listeners=_combined_listeners(np.listeners),
                         song=_build_song_type(np.song),
+                        recording_started_at=_iso(np.recording_started_at),
+                        recording_rate=np.recording_rate,
                     )
 
             return StationMetadataType(
@@ -788,6 +801,7 @@ class Query:
             'latest_station_now_playing',
             'latest_station_now_playing__song',
             'latest_station_now_playing__song__artist',
+        'latest_station_now_playing__song__recording',
         ).prefetch_related(
             content_categories.prefetch('latest_station_now_playing__song__categories'),
         ).order_by('order', 'title')
@@ -853,7 +867,7 @@ class Query:
                 station=station,
                 timestamp__gte=from_dt,
                 timestamp__lte=to_dt,
-            ).select_related('song', 'song__artist').prefetch_related(
+            ).select_related('song', 'song__artist', 'song__recording').prefetch_related(
                 content_categories.prefetch('song__categories'),
             ).order_by('timestamp', 'id')
         )
@@ -893,6 +907,7 @@ class Query:
                 artist=artist,
                 has_lyrics=song.has_lyrics,
                 categories=content_categories.slugs(song),
+                youtube_url=song_recordings.youtube_url(song),
             )
 
         history = [
@@ -900,6 +915,8 @@ class Query:
                 timestamp=r.song_start.isoformat(),
                 listeners=r.listeners,
                 song=_build_song(r.song),
+                recording_started_at=_iso(r.recording_started_at),
+                recording_rate=r.recording_rate,
             )
             for r in deduplicated
         ]
