@@ -317,6 +317,8 @@ def name_again(songs) -> Counter:
         if song.name != new_title or artist_key(_artist_name(song)) != artist_key(new_artist):
             rename(song, new_title, new_artist, Sent(source=SongVariantSource.EXISTING))
             done['renamed'] += 1
+        elif song.artist and new_artist and (before := song.artist.name) != _named_right(song.artist, new_artist).name:
+            done['artist written better'] += 1      # "AURICA MURASAN" as "Aurica Murasan"
     return done
 
 
