@@ -202,11 +202,20 @@ class ReviewAdminTests(StoredFilesTestCase):
         logo = self.client.get(artwork)
         self.assertEqual((logo.status_code, logo['Content-Type']), (200, 'image/png'))
 
-        self.client.post(self.review, {'apply': ['website']})
+        self.client.post(self.review, {'answer': stored.pk, 'apply': ['website']})
         self.station.refresh_from_db()
         self.assertEqual((self.station.title, self.station.website), ('Radio Speranța', 'https://radiosperanta.ro'))
         self.agreement.refresh_from_db()
         self.assertFalse(self.agreement.to_review)
+
+    def test_applies_nothing_when_a_newer_answer_came_in_meanwhile(self):
+        shown = self.answer(name='Radio Speranța FM')
+        self.answer(name='Something else')
+        self.client.post(self.review, {'answer': shown.pk, 'apply': ['name']})
+        self.station.refresh_from_db()
+        self.assertEqual(self.station.title, 'Radio Speranța')
+        self.agreement.refresh_from_db()
+        self.assertTrue(self.agreement.to_review)
 
     def test_the_logo_is_only_for_staff(self):
         stored = self.answer({'artwork': upload()})

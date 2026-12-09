@@ -220,6 +220,11 @@ class AgreementAdmin(SuperAppModelAdmin):
             messages.info(request, _('No answer from a station to review.'))
             return redirect(back)
         if request.method == 'POST':
+            # Apply only what the page showed: answers never change, so its id pins the values.
+            if request.POST.get('answer') != str(answer.pk) or answer.reviewed_at is not None:
+                messages.warning(request, _('The station sent a new answer, or someone reviewed this one: '
+                                            'nothing applied. Review again.'))
+                return redirect(request.path)
             applied = agreement_changes.apply(answer, set(request.POST.getlist('apply')), request.user)
             messages.success(request, _('Applied to the station: %(fields)s.') % {'fields': ', '.join(applied)}
                              if applied else _('Nothing applied; the review is closed.'))

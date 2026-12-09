@@ -13,6 +13,7 @@
         {% component "unfold/components/card.html" with title=title %}
             <form method="post" class="flex flex-col gap-4">
                 {% csrf_token %}
+                <input type="hidden" name="answer" value="{{ answer.pk }}">
                 <p>{% blocktrans with name=agreement.title when=answered_at by=answer.representative_name %}{{ by }} sent these on {{ when }}. Tick what goes on {{ name }}; the rest is dismissed.{% endblocktrans %}</p>
 
                 {% if changes %}
