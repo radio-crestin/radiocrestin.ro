@@ -65,9 +65,9 @@ class StationsSendTests(TestCase):
                                    ('Advent Quartet', 'Cand pe nori El va veni (Instrumental)')])
 
     def test_a_clock_time_as_the_artist_is_dropped_and_the_song_in_the_title_found(self):
-        report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='22:59')
-        report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='23:04')
-        self.assertEqual(songs(), [('Gabi Ilut', 'Dragoste de Tata')])
+        report('radio-pod', 'GABI_ILEA - Dragoste_de_Tata (03:45)', artist='22:59')
+        report('radio-pod', 'GABI_ILEA - Dragoste_de_Tata (03:45)', artist='23:04')
+        self.assertEqual(songs(), [('Gabi Ilea', 'Dragoste de Tata')])
 
     def test_every_spelling_of_a_song_is_the_same_song_and_keeps_what_was_sent_and_by_whom(self):
         scrape(self.station, name='Slava pentru imparat', artist='Alin si Emima Timofte',
@@ -175,11 +175,11 @@ class MergeTests(TestCase):
 @override_settings(CACHES=DUMMY_CACHE)
 class SongsMadeBeforeTests(TestCase):
     def test_they_are_put_right_and_merged_a_batch_at_a_time(self):
-        gabi = Artists.objects.create(name='GABI ILUT')
+        gabi = Artists.objects.create(name='GABI ILEA')
         clean = Songs.objects.create(name='Dragoste de Tata', artist=gabi)
         clock = Artists.objects.create(name='22:59')
-        junk = [Songs.objects.create(name='GABI_ILUT - Dragoste_de_Tata (03:45)', artist=clock),
-                Songs.objects.create(name='GABI ILUT - Dragoste de Tata (03:45)', artist=Artists.objects.create(name='08:14'))]
+        junk = [Songs.objects.create(name='GABI_ILEA - Dragoste_de_Tata (03:45)', artist=clock),
+                Songs.objects.create(name='GABI ILEA - Dragoste de Tata (03:45)', artist=Artists.objects.create(name='08:14'))]
         inside = Songs.objects.create(name='Adriana Stoica- Du te la El la cruce')
         StationsNowPlayingHistory.objects.create(station=make_station('radio-test'), song=junk[0],
                                                  timestamp='2026-12-09T10:00Z')
@@ -188,11 +188,11 @@ class SongsMadeBeforeTests(TestCase):
         self.assertEqual(song_variants.upsert(), 2)
         self.assertEqual(song_variants.upsert(), 0)
 
-        self.assertEqual(songs(), [('Adriana Stoica', 'Du te la El la cruce'), ('GABI ILUT', 'Dragoste de Tata')])
+        self.assertEqual(songs(), [('Adriana Stoica', 'Du te la El la cruce'), ('GABI ILEA', 'Dragoste de Tata')])
         self.assertEqual(StationsNowPlayingHistory.objects.get().song_id, clean.pk)
         inside.refresh_from_db()
         self.assertEqual(inside.name, 'Du te la El la cruce')
-        self.assertEqual(song_variants.find_or_create('GABI_ILUT - Dragoste_de_Tata (03:45)', '21:00'), clean)
+        self.assertEqual(song_variants.find_or_create('GABI_ILEA - Dragoste_de_Tata (03:45)', '21:00'), clean)
 
 
 @override_settings(CACHES=DUMMY_CACHE)
