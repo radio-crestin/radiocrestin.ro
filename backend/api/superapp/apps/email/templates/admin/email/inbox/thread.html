@@ -32,6 +32,7 @@
                 <div>
                     <strong>{{ email.from_name|default:email.from_email }}</strong>
                     {% if email.from_name %}<span class="mail-muted">&lt;{{ email.from_email }}&gt;</span>{% endif %}
+                    {% if email.is_incoming and email.other_reply_to %}<div class="mail-reply-to">{% trans "Replies go to" %} {{ email.other_reply_to|join:", " }}</div>{% endif %}
                     <div class="mail-muted">
                         {% trans "to" %} {{ email.to_emails|join:", " }}{% if email.cc_emails %} · {% trans "cc" %} {{ email.cc_emails|join:", " }}{% endif %}
                     </div>

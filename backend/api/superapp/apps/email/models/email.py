@@ -99,6 +99,11 @@ class Email(models.Model):
         return f"{self.subject} ({self.get_direction_display()})"
 
     @property
+    def other_reply_to(self) -> list[str]:
+        """Reply-To addresses that differ from the sender: a reply goes there, so the inbox shows them."""
+        return [address for address in self.reply_to_emails if address.lower() != self.from_email.lower()]
+
+    @property
     def is_incoming(self) -> bool:
         return self.direction == Direction.INCOMING
 

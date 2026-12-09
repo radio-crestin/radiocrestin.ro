@@ -31,6 +31,7 @@ html.dark .mail {
 
 .mail-muted { color: var(--mail-muted); font-size: .875rem; }
 .mail-error { color: var(--mail-danger); font-size: .875rem; display: block; }
+.mail-reply-to { color: var(--mail-danger); font-size: .875rem; }
 .mail-empty { color: var(--mail-muted); padding: 2rem 0; text-align: center; }
 
 .mail-button {

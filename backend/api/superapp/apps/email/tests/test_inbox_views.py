@@ -37,6 +37,11 @@ class InboxTests(TestCase):
         self.thread.refresh_from_db()
         self.assertEqual(self.thread.unread_count, 0)
 
+    def test_a_reply_to_that_is_not_the_sender_is_shown(self):
+        Email.objects.filter(pk=self.received.pk).update(reply_to_emails=['someone-else@example.net'])
+        response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        self.assertContains(response, 'Replies go to someone-else@example.net')
+
     def test_archive_and_spam(self):
         url = reverse('admin:email_thread_change', args=(self.thread.pk,))
         self.client.post(url, {'action': 'archive'})

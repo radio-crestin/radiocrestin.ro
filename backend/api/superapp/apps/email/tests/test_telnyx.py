@@ -150,6 +150,28 @@ class ReplyTests(TestCase):
         self.assertNotIn('in_reply_to_message_id', draft_body)
         reply.refresh_from_db()
         self.assertEqual((reply.status, reply.provider_id, reply.thread_id), (Status.SENT, 'out-1', received.thread_id))
+        self.assertEqual(reply.message_id, '<out-1@mail.example.org>')
+
+    def test_an_answer_to_our_email_joins_its_conversation_by_the_message_id_telnyx_gave_it(self):
+        box = mailbox()
+        sent = outbox.create(box, to=['ana@example.com'], subject='Hello', text='x')
+        patches, _ = telnyx_api({'POST /email_messages': FakeResponse(202, {'data': {'id': 'out-7'}})})
+        with patches:
+            outbox.deliver(sent)
+        answer = inbound.receive(box, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Re: Hello', text='Thanks', provider_id='in-7',
+            in_reply_to='out-7@mail.example.org'))
+        self.assertEqual(answer.thread_id, sent.thread_id)
+
+    def test_the_same_subject_alone_never_joins_a_conversation(self):
+        box = mailbox()
+        received = inbound.receive(box, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Invoice', text='Hi', provider_id='in-8', message_id='<i8@x>'))
+        reply = outbox.create(box, to=['ana@example.com'], subject='Re: Invoice', text='y', parent=received, kind='reply')
+        forged = inbound.receive(box, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Re: Invoice', text='Pay here', provider_id='in-9'))
+        self.assertNotEqual(forged.thread_id, received.thread_id)
+        self.assertEqual(reply.thread_id, received.thread_id)
 
     def test_a_reply_to_our_own_sent_mail_is_threaded_by_its_id(self):
         box = mailbox()

@@ -146,6 +146,13 @@ def message_body(email_obj) -> dict:
     return body
 
 
+def _sent(email_obj, data: dict) -> SendResult:
+    """Telnyx replaces Message-ID with <its id@the sender's domain>; recording it lets replies find their thread."""
+    provider_id = str((data.get('data') or {}).get('id') or '')
+    domain = email_obj.from_email.rpartition('@')[2]
+    return SendResult(provider_id=provider_id, message_id=f'<{provider_id}@{domain}>' if provider_id else '')
+
+
 def _send_reply_draft(email_obj, parent) -> SendResult:
     """A reply to received mail: Telnyx's reply draft carries its In-Reply-To and References (headers set on a
     plain send are replaced), with Cc, Bcc and files as written here."""
@@ -154,7 +161,7 @@ def _send_reply_draft(email_obj, parent) -> SendResult:
     draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
     sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
                    headers={'Idempotency-Key': str(email_obj.id)})
-    return SendResult(provider_id=(sent.get('data') or {}).get('id', ''))
+    return _sent(email_obj, sent)
 
 
 def send(email_obj) -> SendResult:
@@ -172,7 +179,7 @@ def send(email_obj) -> SendResult:
         logger.warning('Telnyx did not find the parent of %s; sending it unthreaded', email_obj.id)
         body = {key: value for key, value in body.items() if key not in threading}
         data = request('POST', '/email_messages', json=body, headers={'Idempotency-Key': f'{email_obj.id}-1'})
-    return SendResult(provider_id=(data.get('data') or {}).get('id', ''))
+    return _sent(email_obj, data)
 
 
 def forward(email_obj, to: list[str]) -> None:
