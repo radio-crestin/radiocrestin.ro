@@ -407,6 +407,11 @@ class NamedAgainTests(TestCase):
         self.assertEqual(list(Songs.objects.values_list('name', 'artist', 'not_a_song')),
                          [('Cuvantul lui Dumnezeu pentru astazi', None, 'programme')])
 
+    def test_an_artist_written_in_capitals_takes_a_names_capitals(self):
+        self.made_by_older_rules('Amintiri', 'AURICA MURASAN', 'Amintiri', 'AURICA MURASAN')
+        self.assertEqual(song_variants.name_again(Songs.objects.all()), {'artist written better': 1})
+        self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Aurica Murasan'])
+
     def test_a_placeholder_is_deleted_its_review_keeps_its_name(self):
         song = self.made_by_older_rules('Track 03', 'The Messengers', 'Track 03', 'The Messengers')
         Reviews.objects.create(station=self.station, song=song, ip_address='10.0.0.1', stars=5)
