@@ -14,12 +14,13 @@ const path = require("node:path");
 const DIST = path.join(__dirname, "..", "dist");
 const MAX_STATIC_RULES = 2000; // Cloudflare's limit for static _redirects rules
 
-// A station's secret agreement page, /acord-statie/<code>/, is one static page: Cloudflare serves
-// /acord-statie/ for every code (a 200 "proxy" rule) and the page reads the code from the URL.
-const DYNAMIC_RULES = [
-  "/acord-statie/:code /acord-statie/:code/ 308",
-  "/acord-statie/:code/ /acord-statie/ 200",
-];
+// The secret agreement pages, /actualizare-radio/<slug>/<code>/ (a station) and
+// /actualizare-producator/<slug>/<code>/ (a music producer), are one static page each: Cloudflare serves it
+// for every slug and code (a 200 "proxy" rule) and the page reads the code from the URL.
+const DYNAMIC_RULES = ["actualizare-radio", "actualizare-producator"].flatMap((page) => [
+  `/${page}/:slug/:code /${page}/:slug/:code/ 308`,
+  `/${page}/:slug/:code/ /${page}/ 200`,
+]);
 
 function pageDirectories(dir, prefix = "") {
   return fs.readdirSync(dir, { withFileTypes: true })

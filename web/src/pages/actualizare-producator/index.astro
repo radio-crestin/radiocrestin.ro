@@ -1,0 +1,11 @@
+---
+// A music producer's secret page, /actualizare-producator/<slug>/<code>/: its details, where we find its songs
+// (for the music on demand) and its rights. Served like /actualizare-radio/ (see that page).
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AgreementForm from "@/components/Agreement/AgreementForm";
+import { SEO_PRODUCER_UPDATE } from "@/utils/seo";
+---
+
+<BaseLayout {...SEO_PRODUCER_UPDATE} analytics={false}>
+  <AgreementForm client:load />
+</BaseLayout>

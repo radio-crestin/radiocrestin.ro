@@ -102,17 +102,7 @@
   cursor: pointer;
 }
 
-// The platforms: two columns of short choices on wide screens.
-.platforms {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-
-  @include mixinHelper.onTablet {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.after_platforms {
+// The confirmations, below the notes.
+.after_notes {
   margin-top: 22px;
 }

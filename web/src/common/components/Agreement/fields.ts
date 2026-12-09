@@ -1,0 +1,134 @@
+// The agreement form (/actualizare-radio/<slug>/<code>/ for a station, /actualizare-producator/… for a music
+// producer): its sections, with the same limits and rules the API enforces (backend services/agreements.py).
+// Rendering and validation both read this.
+import {
+  checkField,
+  isRequired,
+  isVisible,
+  type Errors,
+  type FieldDef,
+  type Values,
+} from "@/components/Contact/schema";
+
+export const OWNER_TYPES = ["company", "organization", "individual"] as const;
+export type OwnerType = (typeof OWNER_TYPES)[number];
+export type Decision = "accept" | "decline";
+export type Kind = "station" | "producer";
+
+export const accepting = (values: Values) => values.decision !== "decline";
+export const isEntity = (values: Values) => values.owner_type !== "individual";
+
+export interface AgreementSection {
+  /** Key of the section's heading in the copy. */
+  title: "subject" | "owner" | "representative" | "decline";
+  showIf?: (values: Values) => boolean;
+  fields: FieldDef[];
+}
+
+/** What only one kind fills in: a station's stream addresses, a producer's songs (required). */
+const OWN_FIELDS: Record<Kind, FieldDef[]> = {
+  station: [{ name: "stream_urls", type: "textarea", maxLength: 2000, rows: 3 }],
+  producer: [{ name: "catalogue", type: "textarea", required: true, maxLength: 2000, rows: 4 }],
+};
+
+export function sectionsFor(kind: Kind): AgreementSection[] {
+  return [
+    {
+      title: "subject",
+      showIf: accepting,
+      fields: [
+        { name: "name", type: "text", required: true, maxLength: 200 },
+        { name: "website", type: "url", maxLength: 300, half: true },
+        { name: "public_email", type: "email", maxLength: 254, half: true },
+        ...OWN_FIELDS[kind],
+      ],
+    },
+    {
+      title: "owner",
+      showIf: accepting,
+      fields: [
+        { name: "owner_type", type: "choice", required: true, options: OWNER_TYPES },
+        { name: "legal_name", type: "text", required: true, maxLength: 200 },
+        { name: "tax_id", type: "text", required: isEntity, showIf: isEntity, maxLength: 40, half: true },
+        { name: "registration_number", type: "text", showIf: isEntity, maxLength: 80, half: true },
+        { name: "address", type: "text", required: true, maxLength: 300 },
+        { name: "country", type: "text", required: true, maxLength: 100 },
+        { name: "rights_info", type: "textarea", maxLength: 1000, rows: 3 },
+      ],
+    },
+    {
+      title: "representative",
+      fields: [
+        { name: "representative_name", type: "text", required: true, maxLength: 100, half: true },
+        {
+          name: "representative_role",
+          type: "text",
+          required: (v) => accepting(v) && isEntity(v),
+          maxLength: 100,
+          half: true,
+        },
+        { name: "representative_email", type: "email", required: true, maxLength: 254, half: true },
+        { name: "representative_phone", type: "tel", maxLength: 40, half: true },
+      ],
+    },
+    {
+      title: "decline",
+      showIf: (v) => !accepting(v),
+      fields: [{ name: "decline_reason", type: "textarea", maxLength: 2000, rows: 4 }],
+    },
+  ];
+}
+
+export const NOTES_FIELD: FieldDef = { name: "notes", type: "textarea", maxLength: 2000, rows: 3 };
+
+/** Every field the API accepts for this kind, in the order the form shows them. */
+export const allFields = (kind: Kind): FieldDef[] => [...sectionsFor(kind).flatMap((s) => s.fields), NOTES_FIELD];
+
+/** Shown and sent: its section is shown for these answers, and so is the field. */
+export function isShown(kind: Kind, field: FieldDef, values: Values): boolean {
+  if (field === NOTES_FIELD) return accepting(values);
+  const section = sectionsFor(kind).find((s) => s.fields.some((f) => f.name === field.name));
+  return (!section?.showIf || section.showIf(values)) && isVisible(field, values);
+}
+
+export const consentErrorKey = (key: string) => `consent_${key}`;
+
+/** Errors for the shown fields and the confirmations (every one must be ticked to accept). */
+export function validateAgreement(
+  kind: Kind,
+  values: Values,
+  ticked: ReadonlySet<string>,
+  consentKeys: readonly string[],
+): Errors {
+  const errors: Errors = {};
+  for (const field of allFields(kind)) {
+    if (!isShown(kind, field, values)) continue;
+    const value = (values[field.name] ?? "").trim();
+    if (!value) {
+      if (isRequired(field, values)) errors[field.name] = { code: "required" };
+      continue;
+    }
+    const error = checkField(field, value);
+    if (error) errors[field.name] = error;
+  }
+  if (!accepting(values)) return errors;
+  for (const key of consentKeys) {
+    if (!ticked.has(key)) errors[consentErrorKey(key)] = { code: "consent_required" };
+  }
+  return errors;
+}
+
+const CODE = /^[a-z0-9]{6,32}$/;
+const PAGE_PATH = /^\/actualizare-(?:radio|producator)\/[^/]+\/([^/]+)\/?$/;
+
+/** The secret code from /actualizare-radio/<slug>/<code>/, or ?cod=<code> where there are no rules (astro dev). */
+export function codeFromLocation(pathname: string, search: string): string | null {
+  const code = pathname.match(PAGE_PATH)?.[1] ?? new URLSearchParams(search).get("cod");
+  return code && CODE.test(code) ? code : null;
+}
+
+/** A random id for this open page, sent with every answer from it: the answer's browser session. */
+export function newSessionId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10)).join("-");
+}

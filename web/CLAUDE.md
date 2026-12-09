@@ -28,9 +28,9 @@
   excluded from the sitemap; `/recent-songs` canonicalizes to the station root, while
   `/reviews` (own "Recenzii …" title, `seoStationReviews`) and `adauga-recenzie` are noindexed
 
-## Station details page and platforms
-- `/acord-statie/<code>/` (`components/StationAgreement/`): a station updates its details, picks its platforms and confirms its rights (App Store guideline 5.2.3). One static page: `scripts/generate-trailing-slash-redirects.cjs` adds a 200 proxy rule for every code; `public/_headers` sets `noindex` and `no-referrer`. `astro dev` has no rules: open `/acord-statie/?cod=<code>`; `PUBLIC_STATION_AGREEMENT_API_BASE` points it at a local backend.
-- The confirmations come from the API (backend `services/station_agreement_terms.py`); the full text is `/termeni-statii/`. Changing the terms: copy that page to `termeni-statii/<old version>/` first, then bump the version here and in the backend together.
+## Agreement pages and station platforms
+- `/actualizare-radio/<slug>/<code>/` (a station) and `/actualizare-producator/<slug>/<code>/` (a music producer, for the music on demand): `components/Agreement/`. The party updates its details and confirms its rights (App Store guideline 5.2.3); the code opens the page, the slug only reads well. Each is one static page: `scripts/generate-trailing-slash-redirects.cjs` adds a 200 proxy rule for every slug and code; `public/_headers` sets `noindex` and `no-referrer`; analytics are off on them. `astro dev` has no rules: open `/actualizare-radio/?cod=<code>`; `PUBLIC_AGREEMENT_API_BASE` points it at a local backend.
+- The page's kind, values and confirmations come from the API (backend `services/agreement_terms.py`); the full terms are `/termeni-statii/` and `/termeni-producatori/`. Changing terms: copy that page to `<page>/<old version>/` first, then bump the version there and in the backend together.
 - Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
 
 ## Announcements

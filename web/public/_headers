@@ -46,9 +46,14 @@
 /.well-known/apple-app-site-association
   Content-Type: application/json
 
-# A station's secret agreement page (/acord-statie/<code>/): kept out of search engines, and its
-# address (the code) is never sent to other sites as a referrer.
-/acord-statie/*
+# The secret agreement pages (/actualizare-radio/<slug>/<code>/, /actualizare-producator/…): kept out of
+# search engines, and their address (the code) is never sent to other sites as a referrer.
+/actualizare-radio/*
+  X-Robots-Tag: noindex, nofollow
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+/actualizare-producator/*
   X-Robots-Tag: noindex, nofollow
   ! Referrer-Policy
   Referrer-Policy: no-referrer

@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { allFields, codeFromLocation, isShown, newSessionId, validateAgreement, type Kind } from "./fields";
+
+const CONSENTS = ["rights", "terms"];
+const ALL_TICKED = new Set(CONSENTS);
+
+const accept = (overrides: Record<string, string> = {}) => ({
+  decision: "accept",
+  name: "Radio Speranța",
+  owner_type: "organization",
+  legal_name: "Asociația Speranța",
+  tax_id: "RO123",
+  address: "Str. Florilor 1",
+  country: "România",
+  representative_name: "Ion Popescu",
+  representative_role: "Președinte",
+  representative_email: "ion@example.com",
+  ...overrides,
+});
+
+const field = (kind: Kind, name: string) => allFields(kind).find((f) => f.name === name)!;
+
+describe("validateAgreement", () => {
+  it("accepts a complete answer", () => {
+    expect(validateAgreement("station", accept(), ALL_TICKED, CONSENTS)).toEqual({});
+  });
+
+  it("asks for every confirmation", () => {
+    const errors = validateAgreement("station", accept(), new Set(["rights"]), CONSENTS);
+    expect(Object.keys(errors)).toEqual(["consent_terms"]);
+  });
+
+  it("needs no typed signature", () => {
+    expect(allFields("station").map((f) => f.name)).not.toContain("signature");
+  });
+
+  it("asks a company for its tax id and role, an individual for neither", () => {
+    const company = validateAgreement("station", accept({ tax_id: "", representative_role: "" }), ALL_TICKED, CONSENTS);
+    expect(Object.keys(company).sort()).toEqual(["representative_role", "tax_id"]);
+    const person = accept({ owner_type: "individual", tax_id: "", representative_role: "" });
+    expect(validateAgreement("station", person, ALL_TICKED, CONSENTS)).toEqual({});
+  });
+
+  it("checks emails, links and lengths", () => {
+    const errors = validateAgreement(
+      "station",
+      accept({ representative_email: "nope", website: "http://", legal_name: "x".repeat(201) }),
+      ALL_TICKED,
+      CONSENTS,
+    );
+    expect(errors.representative_email?.code).toBe("invalid_email");
+    expect(errors.website?.code).toBe("invalid_url");
+    expect(errors.legal_name?.code).toBe("too_long");
+  });
+
+  it("asks a removal only for a name and an email, without confirmations", () => {
+    const decline = { decision: "decline", representative_name: "Ion", representative_email: "" };
+    expect(validateAgreement("station", decline, new Set(), CONSENTS)).toEqual({
+      representative_email: { code: "required" },
+    });
+  });
+
+  it("asks a producer where its songs are; a station has no such field", () => {
+    expect(validateAgreement("producer", accept(), ALL_TICKED, CONSENTS)).toEqual({ catalogue: { code: "required" } });
+    expect(validateAgreement("producer", accept({ catalogue: "https://youtube.com/@cor" }), ALL_TICKED, CONSENTS)).toEqual({});
+    expect(allFields("station").map((f) => f.name)).not.toContain("catalogue");
+    expect(allFields("producer").map((f) => f.name)).not.toContain("stream_urls");
+  });
+});
+
+describe("isShown", () => {
+  it("hides the details and notes when asking for removal", () => {
+    const decline = { decision: "decline" };
+    expect(isShown("station", field("station", "legal_name"), decline)).toBe(false);
+    expect(isShown("station", field("station", "notes"), decline)).toBe(false);
+    expect(isShown("station", field("station", "decline_reason"), decline)).toBe(true);
+    expect(isShown("station", field("station", "representative_email"), decline)).toBe(true);
+  });
+
+  it("shows the tax id only to an organization", () => {
+    expect(isShown("station", field("station", "tax_id"), accept())).toBe(true);
+    expect(isShown("station", field("station", "tax_id"), accept({ owner_type: "individual" }))).toBe(false);
+  });
+});
+
+describe("codeFromLocation", () => {
+  it("reads the code after the slug, for a station and a producer", () => {
+    expect(codeFromLocation("/actualizare-radio/radio-speranta/4stds8bfef/", "")).toBe("4stds8bfef");
+    expect(codeFromLocation("/actualizare-radio/radio-speranta/4stds8bfef", "")).toBe("4stds8bfef");
+    expect(codeFromLocation("/actualizare-producator/grupul-speranta/4stds8bfef/", "")).toBe("4stds8bfef");
+  });
+
+  it("falls back to ?cod= and refuses anything else", () => {
+    expect(codeFromLocation("/actualizare-radio/", "?cod=4stds8bfef")).toBe("4stds8bfef");
+    expect(codeFromLocation("/actualizare-radio/", "")).toBeNull();
+    expect(codeFromLocation("/actualizare-radio/x/NOT_A-CODE/", "")).toBeNull();
+    expect(codeFromLocation("/acord-statie/4stds8bfef/", "")).toBeNull();
+  });
+});
+
+describe("newSessionId", () => {
+  it("is new for every page and fits the API's rule", () => {
+    const first = newSessionId();
+    expect(first).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+    expect(newSessionId()).not.toBe(first);
+  });
+});

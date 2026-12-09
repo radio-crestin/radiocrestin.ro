@@ -5,20 +5,20 @@ import { fill, type FieldCopy } from "@/components/Contact/copyText";
 import { CheckIcon } from "@/components/Contact/icons";
 import { isRequired, withScheme, type Errors, type FieldDef, type FieldError, type Values } from "@/components/Contact/schema";
 import contactStyles from "@/components/Contact/styles.module.scss";
-import { answerAgreement, loadAgreement, type AgreementPage } from "@/services/stationAgreement";
-import { AGREEMENT_COPY as COPY, AGREEMENT_PATHS } from "./copy";
+import { answerAgreement, loadAgreement, type AgreementPage } from "@/services/agreement";
+import { AGREEMENT_COPY as COPY, KIND_COPY, PRIVACY_PATH, fieldCopyFor } from "./copy";
 import {
-  ALL_FIELDS,
   NOTES_FIELD,
-  SECTIONS,
-  SIGNATURE_FIELD,
   accepting,
+  allFields,
   codeFromLocation,
   consentErrorKey,
   isShown,
+  newSessionId,
+  sectionsFor,
   validateAgreement,
-  type Choices,
   type Decision,
+  type Kind,
   type OwnerType,
 } from "./fields";
 import styles from "./styles.module.scss";
@@ -33,7 +33,7 @@ type View =
 type Banner = keyof typeof COPY.banners;
 
 const NO_STATIONS: never[] = [];
-const NO_CHOICES: Choices = { platforms: new Set(), consents: new Set() };
+const NONE_TICKED: ReadonlySet<string> = new Set();
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric" });
@@ -42,39 +42,28 @@ function errorText(error: FieldError): string {
   return fill(COPY.errors[error.code] ?? COPY.errors.required, error.params);
 }
 
-function fieldCopy(name: string, values: Values): FieldCopy {
+function fieldCopy(kind: Kind, name: string, values: Values): FieldCopy {
   const byOwner = COPY.ownerFields[name];
   if (byOwner) return { label: byOwner[(values.owner_type as OwnerType) || "company"] ?? byOwner.company };
-  const copy = COPY.fields[name] ?? { label: name };
-  if (name === SIGNATURE_FIELD.name) {
-    return { ...copy, hint: values.representative_name?.trim() ? fill(copy.hint ?? "", { name: values.representative_name.trim() }) : undefined };
-  }
-  return copy;
+  return fieldCopyFor(kind, name);
 }
 
 /** The API's {field: code} errors as the form shows them. */
-function fromServerErrors(serverErrors: Record<string, string>): Errors {
-  const limits = new Map(ALL_FIELDS.map((field) => [field.name, field.maxLength]));
+function fromServerErrors(kind: Kind, serverErrors: Record<string, string>): Errors {
+  const limits = new Map(allFields(kind).map((field) => [field.name, field.maxLength]));
   const errors: Errors = {};
   for (const [name, code] of Object.entries(serverErrors)) {
     if (name === "consents") continue;
     if (name.startsWith("consent_")) errors[name] = { code: "consent_required" };
-    else if (name === "platforms") errors[name] = { code: "platforms_required" };
     else if (code === "too_long" && limits.get(name)) errors[name] = { code, params: { max: limits.get(name)! } };
     else errors[name] = { code };
   }
   return errors;
 }
 
-/** The form's order: the sections, the platforms and notes, then the confirmations and the signature. */
-function focusFirst(errors: Errors, consentKeys: readonly string[]) {
-  const order = [
-    ...SECTIONS.flatMap((section) => section.fields.map((f) => f.name)),
-    "platforms",
-    NOTES_FIELD.name,
-    ...consentKeys.map(consentErrorKey),
-    SIGNATURE_FIELD.name,
-  ];
+/** The form's order: the sections, the notes, then the confirmations. */
+function focusFirst(kind: Kind, errors: Errors, consentKeys: readonly string[]) {
+  const order = [...allFields(kind).map((f) => f.name), ...consentKeys.map(consentErrorKey)];
   const name = order.find((n) => errors[n]);
   if (!name) return;
   const element = document.getElementById(inputId(name));
@@ -83,35 +72,39 @@ function focusFirst(errors: Errors, consentKeys: readonly string[]) {
 }
 
 /** What the API receives: the decision and the fields shown for it, trimmed; links get https://. */
-function answerFields(values: Values): Record<string, string> {
+function answerFields(kind: Kind, values: Values): Record<string, string> {
   const fields: Record<string, string> = { decision: values.decision || "accept" };
-  for (const field of ALL_FIELDS) {
-    if (!isShown(field, values)) continue;
+  for (const field of allFields(kind)) {
+    if (!isShown(kind, field, values)) continue;
     const value = (values[field.name] ?? "").trim();
     fields[field.name] = field.type === "url" && value ? withScheme(value) : value;
   }
   return fields;
 }
 
-export default function StationAgreementForm() {
+export default function AgreementForm() {
   const [code, setCode] = useState<string | null>(null);
   const [page, setPage] = useState<AgreementPage | null>(null);
   const [view, setView] = useState<View>({ kind: "loading" });
   const [values, setValues] = useState<Values>({});
-  const [choices, setChoices] = useState<Choices>(NO_CHOICES);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(NONE_TICKED);
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
+  // One id for this open page, kept with every answer sent from it (the answer's browser session).
+  const [sessionId] = useState(newSessionId);
   const topRef = useRef<HTMLDivElement>(null);
 
+  const kind: Kind = page?.kind === "producer" ? "producer" : "station";
+  const own = KIND_COPY[kind];
   const consentKeys = page?.consents.map((c) => c.key) ?? [];
 
   function start(loaded: AgreementPage) {
     setPage(loaded);
-    // A returning station starts from its last answer, but ticks and signs again.
-    setValues({ ...loaded.values, decision: loaded.answer?.decision ?? "accept", signature: "" });
-    setChoices({ platforms: new Set(loaded.platforms.selected), consents: new Set() });
+    // A returning party starts from its last answer, but ticks the confirmations again.
+    setValues({ ...loaded.values, decision: loaded.answer?.decision ?? "accept" });
+    setTicked(NONE_TICKED);
     setErrors({});
     setSubmitted(false);
     setBanner(null);
@@ -134,14 +127,14 @@ export default function StationAgreementForm() {
     else setView({ kind: "not_found" });
   }, []);
 
-  function update(nextValues: Values, nextChoices: Choices) {
+  function update(nextValues: Values, nextTicked: ReadonlySet<string>) {
     setValues(nextValues);
-    setChoices(nextChoices);
+    setTicked(nextTicked);
     // After the first attempt, errors follow the answers as they change.
-    if (submitted) setErrors(validateAgreement(nextValues, nextChoices, consentKeys));
+    if (submitted) setErrors(validateAgreement(kind, nextValues, nextTicked, consentKeys));
   }
 
-  const setValue = (name: string, value: string) => update({ ...values, [name]: value }, choices);
+  const setValue = (name: string, value: string) => update({ ...values, [name]: value }, ticked);
 
   function setDecision(decision: Decision) {
     setValue("decision", decision);
@@ -149,33 +142,31 @@ export default function StationAgreementForm() {
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function toggle(kind: keyof Choices, key: string) {
-    const next = new Set(choices[kind]);
+  function toggle(key: string) {
+    const next = new Set(ticked);
     if (next.has(key)) next.delete(key);
     else next.add(key);
-    update(values, { ...choices, [kind]: next });
+    update(values, next);
   }
 
   async function onSubmit(event: React.SyntheticEvent) {
     event.preventDefault();
     if (!code || !page) return;
     setSubmitted(true);
-    const found = validateAgreement(values, choices, consentKeys);
+    const found = validateAgreement(kind, values, ticked, consentKeys);
     setErrors(found);
     if (Object.keys(found).length) {
       const onlyConsents = Object.keys(found).every((name) => name.startsWith("consent_"));
       setBanner(onlyConsents ? "consents" : "invalid");
-      focusFirst(found, consentKeys);
+      focusFirst(kind, found, consentKeys);
       return;
     }
 
     setSending(true);
     setBanner(null);
-    const fields = answerFields(values);
-    const sent = accepting(values)
-      ? { platforms: page.platforms.options.filter((key) => choices.platforms.has(key)), consents: [...choices.consents] }
-      : { platforms: [], consents: [] };
-    const result = await answerAgreement(code, fields, sent);
+    const fields = answerFields(kind, values);
+    const consents = accepting(values) ? consentKeys.filter((key) => ticked.has(key)) : [];
+    const result = await answerAgreement(code, fields, consents, sessionId);
     setSending(false);
     if (result.status === "ok") {
       setPage(result.page);
@@ -184,10 +175,10 @@ export default function StationAgreementForm() {
       return;
     }
     if (result.status === "invalid") {
-      const serverErrors = fromServerErrors(result.errors);
+      const serverErrors = fromServerErrors(kind, result.errors);
       setErrors(serverErrors);
       setBanner("invalid");
-      focusFirst(serverErrors, consentKeys);
+      focusFirst(kind, serverErrors, consentKeys);
       return;
     }
     setBanner(result.status);
@@ -214,7 +205,6 @@ export default function StationAgreementForm() {
         analytics={false}
         hero={
           <>
-            <p className={contactStyles.eyebrow}>{COPY.eyebrow}</p>
             <h1 className={contactStyles.hero_title}>{isMissing ? COPY.notFound.title : COPY.loadError.title}</h1>
             <p className={contactStyles.hero_intro}>
               {isMissing ? fill(COPY.notFound.body, { email: COPY.contactEmail }) : view.message}
@@ -230,10 +220,10 @@ export default function StationAgreementForm() {
     );
   }
 
-  const station = page!.station.title;
+  const name = page!.subject.title;
 
   if (view.kind === "sent") {
-    const body = view.decision === "accept" ? COPY.success.accept : COPY.success.decline;
+    const body = view.decision === "accept" ? COPY.success.accept : own.successDecline;
     return (
       <ContactPage
         analytics={false}
@@ -243,7 +233,7 @@ export default function StationAgreementForm() {
               <CheckIcon />
             </span>
             <h1 className={contactStyles.hero_title}>{COPY.success.title}</h1>
-            <p className={contactStyles.hero_intro}>{fill(body, { station, email: view.email })}</p>
+            <p className={contactStyles.hero_intro}>{fill(body, { name, email: view.email })}</p>
             <div className={contactStyles.success_actions}>
               <button type="button" className={contactStyles.secondary_button} onClick={() => start(page!)}>
                 {COPY.success.change}
@@ -259,20 +249,25 @@ export default function StationAgreementForm() {
   }
 
   const isAccepting = accepting(values);
-  const shownSections = SECTIONS.filter((section) => !section.showIf || section.showIf(values));
-  const stepTitles = [
-    ...shownSections.map((s) => s.title),
-    ...(isAccepting ? (["platforms", "confirm"] as const) : []),
-  ];
-  const step = (title: string) => stepTitles.indexOf(title as (typeof stepTitles)[number]) + 1;
+  const sections = sectionsFor(kind);
+  const shownSections = sections.filter((section) => !section.showIf || section.showIf(values));
+  const stepTitles: string[] = [...shownSections.map((s) => s.title), ...(isAccepting ? ["confirm"] : [])];
+  const step = (title: string) => stepTitles.indexOf(title) + 1;
+  const sectionCopy = {
+    subject: own.subject,
+    owner: { ...COPY.sections.owner, hint: own.ownerHint },
+    representative: { ...COPY.sections.representative, hint: own.representativeHint },
+    decline: COPY.sections.decline,
+    confirm: { ...COPY.sections.confirm, hint: fill(COPY.sections.confirm.hint, { terms: own.termsName }) },
+  };
 
   function renderField(field: FieldDef) {
-    if (!isShown(field, values)) return null;
+    if (!isShown(kind, field, values)) return null;
     return (
       <Field
         key={field.name}
         field={field}
-        copy={fieldCopy(field.name, values)}
+        copy={fieldCopy(kind, field.name, values)}
         value={values[field.name] ?? ""}
         error={errors[field.name] ? errorText(errors[field.name]) : undefined}
         required={isRequired(field, values)}
@@ -282,7 +277,8 @@ export default function StationAgreementForm() {
     );
   }
 
-  function sectionHead(title: keyof typeof COPY.sections, hint?: string) {
+  function sectionHead(title: keyof typeof sectionCopy) {
+    const { title: heading, hint } = sectionCopy[title];
     return (
       <div className={contactStyles.section_head}>
         <span className={contactStyles.step} aria-hidden="true">
@@ -290,11 +286,9 @@ export default function StationAgreementForm() {
         </span>
         <div>
           <h2 className={contactStyles.section_title} id={`agreement-section-${title}`}>
-            {COPY.sections[title].title}
+            {heading}
           </h2>
-          {(hint ?? COPY.sections[title].hint) && (
-            <p className={contactStyles.section_hint}>{hint ?? COPY.sections[title].hint}</p>
-          )}
+          {hint && <p className={contactStyles.section_hint}>{hint}</p>}
         </div>
       </div>
     );
@@ -302,20 +296,22 @@ export default function StationAgreementForm() {
 
   return (
     <ContactPage
-        analytics={false}
+      analytics={false}
       hero={
         <>
           <div className={styles.station}>
-            {page!.station.thumbnail_url && (
-              <img className={styles.station_logo} src={page!.station.thumbnail_url} alt="" width={64} height={64} />
+            {page!.subject.thumbnail_url && (
+              <img className={styles.station_logo} src={page!.subject.thumbnail_url} alt="" width={64} height={64} />
             )}
-            <p className={contactStyles.eyebrow}>{COPY.eyebrow}</p>
+            <p className={contactStyles.eyebrow}>{own.eyebrow}</p>
           </div>
-          <h1 className={contactStyles.hero_title}>{fill(COPY.title, { station })}</h1>
-          <p className={contactStyles.hero_intro}>{fill(COPY.intro, { station })}</p>
+          <h1 className={contactStyles.hero_title}>{fill(own.title, { name })}</h1>
+          <p className={contactStyles.hero_intro}>{fill(own.intro, { name })}</p>
           {page!.answer && (
             <p className={styles.answered}>
-              {fill(COPY.answered[page!.answer.decision], { date: formatDate(page!.answer.at) })}
+              {fill(page!.answer.decision === "accept" ? COPY.answeredAccept : own.declined, {
+                date: formatDate(page!.answer.at),
+              })}
             </p>
           )}
         </>
@@ -332,11 +328,11 @@ export default function StationAgreementForm() {
         {!isAccepting && (
           <section className={`${contactStyles.section} ${styles.removal}`} aria-labelledby="agreement-removal">
             <h2 className={contactStyles.section_title} id="agreement-removal">
-              {COPY.removal.title}
+              {own.removal.title}
             </h2>
-            <p className={contactStyles.section_hint}>{COPY.removal.intro}</p>
+            <p className={contactStyles.section_hint}>{own.removal.intro}</p>
             <button type="button" className={styles.link_button} onClick={() => setDecision("accept")}>
-              ‹ {COPY.removal.back}
+              ‹ {own.removal.back}
             </button>
           </section>
         )}
@@ -349,54 +345,28 @@ export default function StationAgreementForm() {
         ))}
 
         {isAccepting && (
-          <section className={contactStyles.section} aria-labelledby="agreement-section-platforms">
-            {sectionHead("platforms")}
-            <div className={contactStyles.field} data-invalid={errors.platforms ? "" : undefined}>
-              <div className={styles.platforms} role="group" aria-labelledby="agreement-section-platforms">
-                {page!.platforms.options.map((key, index) => (
-                  <label key={key} className={contactStyles.choice}>
-                    <input
-                      type="checkbox"
-                      id={index === 0 ? inputId("platforms") : undefined}
-                      checked={choices.platforms.has(key)}
-                      onChange={() => toggle("platforms", key)}
-                    />
-                    <span className={contactStyles.choice_text}>{COPY.platformLabels[key] ?? key}</span>
-                  </label>
-                ))}
-              </div>
-              {errors.platforms && (
-                <p className={contactStyles.error} role="alert">
-                  {errorText(errors.platforms)}
-                </p>
-              )}
-            </div>
-            <div className={`${contactStyles.fields} ${styles.after_platforms}`}>{renderField(NOTES_FIELD)}</div>
-          </section>
-        )}
-
-        {isAccepting && (
           <section className={contactStyles.section} aria-labelledby="agreement-section-confirm">
-            {sectionHead("confirm", fill(COPY.sections.confirm.hint, { version: page!.terms.version }))}
-            <div className={styles.consents}>
+            {sectionHead("confirm")}
+            <div className={contactStyles.fields}>{renderField(NOTES_FIELD)}</div>
+            <div className={`${styles.consents} ${styles.after_notes}`}>
               {page!.consents.map((consent) => {
-                const name = consentErrorKey(consent.key);
-                const error = errors[name];
+                const errorKey = consentErrorKey(consent.key);
+                const error = errors[errorKey];
                 return (
                   <div key={consent.key} className={contactStyles.field} data-invalid={error ? "" : undefined}>
                     <label className={`${contactStyles.choice} ${styles.consent}`}>
                       <input
                         type="checkbox"
-                        id={inputId(name)}
-                        checked={choices.consents.has(consent.key)}
+                        id={inputId(errorKey)}
+                        checked={ticked.has(consent.key)}
                         aria-invalid={error ? true : undefined}
-                        aria-describedby={error ? `${inputId(name)}-error` : undefined}
-                        onChange={() => toggle("consents", consent.key)}
+                        aria-describedby={error ? `${inputId(errorKey)}-error` : undefined}
+                        onChange={() => toggle(consent.key)}
                       />
                       <span className={contactStyles.choice_text}>{consent.text}</span>
                     </label>
                     {error && (
-                      <p className={contactStyles.error} id={`${inputId(name)}-error`} role="alert">
+                      <p className={contactStyles.error} id={`${inputId(errorKey)}-error`} role="alert">
                         {errorText(error)}
                       </p>
                     )}
@@ -405,35 +375,34 @@ export default function StationAgreementForm() {
               })}
             </div>
             <p className={styles.terms_links}>
-              <a href={AGREEMENT_PATHS.terms} target="_blank" rel="noopener">
-                {COPY.privacy.terms}
+              <a href={own.termsPath} target="_blank" rel="noopener">
+                {own.termsName}
               </a>
               {" · "}
-              <a href={AGREEMENT_PATHS.privacy} target="_blank" rel="noopener">
+              <a href={PRIVACY_PATH} target="_blank" rel="noopener">
                 {COPY.privacy.policy}
               </a>
             </p>
-            <div className={`${contactStyles.fields} ${styles.after_platforms}`}>{renderField(SIGNATURE_FIELD)}</div>
           </section>
         )}
 
         <button type="submit" className={contactStyles.submit} disabled={sending}>
           {sending && <span className={contactStyles.spinner} aria-hidden="true" />}
-          {sending ? COPY.submit.sending : isAccepting ? COPY.submit.accept : COPY.submit.decline}
+          {sending ? COPY.submit.sending : isAccepting ? COPY.submit.accept : own.submitDecline}
         </button>
         {isAccepting && <p className={contactStyles.privacy}>{COPY.afterSubmit}</p>}
         <p className={contactStyles.privacy}>
-          {COPY.privacy.before}
-          <a href={AGREEMENT_PATHS.terms}>{COPY.privacy.terms}</a>
+          {own.privacyBefore}
+          <a href={own.termsPath}>{own.termsName}</a>
           {COPY.privacy.and}
-          <a href={AGREEMENT_PATHS.privacy}>{COPY.privacy.policy}</a>
+          <a href={PRIVACY_PATH}>{COPY.privacy.policy}</a>
           {COPY.privacy.after}
         </p>
         {isAccepting && (
           <p className={`${contactStyles.privacy} ${styles.removal_ask}`}>
-            {fill(COPY.removal.ask, { station })}{" "}
+            {fill(own.removal.ask, { name })}{" "}
             <button type="button" className={styles.link_button} onClick={() => setDecision("decline")}>
-              {COPY.removal.askLink}
+              {own.removal.askLink}
             </button>
           </p>
         )}

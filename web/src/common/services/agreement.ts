@@ -1,19 +1,18 @@
-import { STATION_AGREEMENT_API_BASE } from "@/constants/constants";
+import { AGREEMENT_API_BASE } from "@/constants/constants";
 
 export interface AgreementConsent {
   key: string;
-  /** Exactly what the station ticks; stored word for word with its answer. */
+  /** Exactly what the party ticks; stored word for word with its answer. */
   text: string;
 }
 
-/** GET /api/v1/station-agreements/<code>/ (backend services/station_agreements.page_data). */
+/** GET /api/v1/agreements/<code>/ (backend services/agreements.page_data). */
 export interface AgreementPage {
+  kind: "station" | "producer";
   status: "not_sent" | "sent" | "opened" | "accepted" | "declined";
-  station: { title: string; slug: string; thumbnail_url: string; website: string };
+  subject: { title: string; thumbnail_url: string };
   values: Record<string, string>;
-  answer: { decision: "accept" | "decline"; at: string; terms_version: string } | null;
-  /** Every platform key, in order; `selected`: allowed last time, else all. */
-  platforms: { options: string[]; selected: string[] };
+  answer: { decision: "accept" | "decline"; at: string } | null;
   consents: AgreementConsent[];
   terms: { version: string; url: string; privacy_url: string; operator: string; contact_email: string };
 }
@@ -25,7 +24,7 @@ export type AnswerResult =
   | { status: "invalid"; errors: Record<string, string> }
   | { status: Failure | "too_large" };
 
-const agreementUrl = (code: string) => `${STATION_AGREEMENT_API_BASE}${encodeURIComponent(code)}/`;
+const agreementUrl = (code: string) => `${AGREEMENT_API_BASE}${encodeURIComponent(code)}/`;
 
 function failure(status: number): Failure | "too_large" {
   if (status === 404) return "not_found";
@@ -51,23 +50,23 @@ export async function loadAgreement(code: string): Promise<LoadResult> {
     return { status: "network" };
   }
   if (response.ok) return { status: "ok", page: (await readJson(response)) as unknown as AgreementPage };
-  // No error reporting here: the page's URL and the API's carry the station's secret code.
+  // No error reporting here: the page's URL and the API's carry the secret code.
   const status = failure(response.status);
   return { status: status === "too_large" ? "server" : status };
 }
 
 /**
- * Sends the answer as form fields (`platforms` and `consents` once per ticked key). No custom
- * headers, so the browser makes a simple CORS request without a preflight.
+ * Sends the answer as form fields (`consents` once per ticked key; `session_id`, this open page's random id).
+ * No custom headers, so the browser makes a simple CORS request without a preflight.
  */
 export async function answerAgreement(
   code: string,
   fields: Record<string, string>,
-  choices: { platforms: readonly string[]; consents: readonly string[] },
+  consents: readonly string[],
+  sessionId: string,
 ): Promise<AnswerResult> {
-  const body = new URLSearchParams(fields);
-  for (const key of choices.platforms) body.append("platforms", key);
-  for (const key of choices.consents) body.append("consents", key);
+  const body = new URLSearchParams({ ...fields, session_id: sessionId });
+  for (const key of consents) body.append("consents", key);
   let response: Response;
   try {
     response = await fetch(agreementUrl(code), { method: "POST", body });

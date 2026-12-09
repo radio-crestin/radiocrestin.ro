@@ -179,11 +179,19 @@ export const SEO_CONTACT = {
 };
 
 // A station's secret agreement page: kept out of search engines.
-export const SEO_STATION_AGREEMENT = {
-  title: "Acordul stației | Radio Creștin",
-  description: "Acordul unei stații de radio pentru a fi redată în Radio Creștin.",
+export const SEO_STATION_UPDATE = {
+  title: "Datele stației | Radio Creștin",
+  description: "Pagina unde o stație de radio își actualizează datele din Radio Creștin.",
   imageUrl: DEFAULT_SHARE_IMAGE,
-  fullURL: `${SITE_URL}/acord-statie/`,
+  fullURL: `${SITE_URL}/actualizare-radio/`,
+  noindex: true,
+};
+
+export const SEO_PRODUCER_UPDATE = {
+  title: "Melodiile dumneavoastră | Radio Creștin",
+  description: "Pagina unde un producător de muzică creștină își trimite datele pentru Radio Creștin.",
+  imageUrl: DEFAULT_SHARE_IMAGE,
+  fullURL: `${SITE_URL}/actualizare-producator/`,
   noindex: true,
 };
 
@@ -193,4 +201,12 @@ export const SEO_STATION_TERMS = {
     "Termenii în care Radio Creștin include și redă stațiile de radio: drepturile stației, permisiunea acordată, răspunderea și retragerea acordului.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/termeni-statii/`,
+};
+
+export const SEO_PRODUCER_TERMS = {
+  title: "Termeni pentru producători | Radio Creștin",
+  description:
+    "Termenii în care Radio Creștin include melodiile producătorilor în muzica la cerere: drepturile producătorului, permisiunea acordată, răspunderea și retragerea acordului.",
+  imageUrl: DEFAULT_SHARE_IMAGE,
+  fullURL: `${SITE_URL}/termeni-producatori/`,
 };
