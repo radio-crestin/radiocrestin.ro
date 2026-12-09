@@ -1,0 +1,308 @@
+"""Telnyx Email: sends through POST /email_messages, receives from the mailbox's Telnyx inbox.
+
+TELNYX_API_KEY authorizes the calls; TELNYX_PUBLIC_KEY checks the webhooks' Ed25519 signatures.
+Bodies and attachments of received mail are fetched only over https from Telnyx's own hosts, without
+following redirects and up to a size limit: an email can't make the server fetch anything else.
+"""
+import base64
+import logging
+import time
+from urllib.parse import urlsplit
+
+import requests
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from django.conf import settings
+from django.utils.dateparse import parse_datetime
+
+from .base import (
+    MAX_ATTACHMENT_BYTES, MAX_BODY_CHARS, Candidate, ConnectorError, InboundAttachment, InboundMessage,
+    SendResult, within_limits,
+)
+
+logger = logging.getLogger(__name__)
+
+API = 'https://api.telnyx.com/v2'
+TIMEOUT = 20
+# Telnyx's documented hosts, and the storage that serves inbox bodies (us-east-1.telnyxcloudstorage.com).
+CONTENT_HOSTS = ('telnyx.com', 'telnyxstorage.com', 'telnyxcloudstorage.com')
+SIGNATURE_TOLERANCE_SECONDS = 300
+RETRY_AFTER_SECONDS = 2
+SYNC_OVERLAP_SECONDS = 600
+MAX_PAGES = 20
+SPAM_LABELS = {'spam', 'telnyx:spam'}
+
+
+def _api_key() -> str:
+    key = getattr(settings, 'TELNYX_API_KEY', '')
+    if not key:
+        raise ConnectorError('TELNYX_API_KEY is not set')
+    return key
+
+
+def request(method: str, path: str, *, json=None, params=None, headers=None) -> dict:
+    """One Telnyx API call; a 5xx is tried once more (sends carry an Idempotency-Key, so never twice)."""
+    for attempt in range(2):
+        response = requests.request(
+            method, f'{API}{path}', json=json, params=params, timeout=TIMEOUT, allow_redirects=False,
+            headers={'Authorization': f'Bearer {_api_key()}', 'Accept': 'application/json', **(headers or {})},
+        )
+        if response.status_code < 500 or attempt:
+            break
+        time.sleep(RETRY_AFTER_SECONDS)
+    if response.status_code >= 400:
+        raise ConnectorError(f'Telnyx {method} {path}: {response.status_code} {response.text[:500]}')
+    return response.json() if response.content else {}
+
+
+def _pages(path: str, params: dict, cursor_param: str):
+    params = dict(params)
+    for _page in range(MAX_PAGES):
+        body = request('GET', path, params=params)
+        yield from body.get('data') or []
+        cursor = (body.get('meta') or {}).get('page_cursor')
+        if not cursor:
+            return
+        params[cursor_param] = cursor
+
+
+# Webhooks ----------------------------------------------------------------------------------------------
+
+def signature_is_valid(raw_body: bytes, signature: str, timestamp: str, public_key: str, now: float | None = None) -> bool:
+    """Telnyx signs `{timestamp}|{body}` with Ed25519; old timestamps are refused so a capture can't be replayed."""
+    try:
+        signed_at = int(timestamp)
+        key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key))
+        if abs((now or time.time()) - signed_at) > SIGNATURE_TOLERANCE_SECONDS:
+            return False
+        key.verify(base64.b64decode(signature), f'{timestamp}|'.encode() + raw_body)
+    except (InvalidSignature, ValueError, TypeError):
+        return False
+    return True
+
+
+# Sending -----------------------------------------------------------------------------------------------
+
+def _address(email: str, name: str = '') -> dict:
+    return {'email': email, 'name': name} if name else {'email': email}
+
+
+def _attachments(email_obj) -> list[dict]:
+    items = []
+    for attachment in email_obj.attachments.all():
+        with attachment.file.open('rb') as handle:
+            content = base64.b64encode(handle.read()).decode()
+        item = {
+            'filename': attachment.filename,
+            'content_type': attachment.content_type or 'application/octet-stream',
+            'content': content,
+            'disposition': 'inline' if attachment.is_inline else 'attachment',
+        }
+        if attachment.content_id:
+            item['content_id'] = attachment.content_id
+        items.append(item)
+    return items
+
+
+def _content(email_obj) -> dict:
+    """Recipients, subject, bodies and files, as both a send and a reply draft take them."""
+    body = {
+        'to': [_address(address) for address in email_obj.to_emails],
+        'subject': email_obj.subject,
+        'text_body': email_obj.body_text,
+        'metadata': {'email_id': str(email_obj.id)},
+    }
+    for key, addresses in (('cc', email_obj.cc_emails), ('bcc', email_obj.bcc_emails)):
+        if addresses:
+            body[key] = [_address(address) for address in addresses]
+    if email_obj.reply_to_emails:
+        body['reply_to'] = email_obj.reply_to_emails[0]
+    if email_obj.body_html:
+        body['html_body'] = email_obj.body_html
+    attachments = _attachments(email_obj)
+    if attachments:
+        body['attachments'] = attachments
+    return body
+
+
+def received_through_telnyx(email_obj) -> bool:
+    return (email_obj.direction == 'incoming' and email_obj.mailbox.receiving == 'telnyx'
+            and bool(email_obj.provider_id) and not email_obj.provider_id.startswith('imap:'))
+
+
+def message_body(email_obj) -> dict:
+    """POST /email_messages: a new email, a forward, or a reply to one sent from here (threaded by Telnyx)."""
+    body = {'from': _address(email_obj.from_email, email_obj.from_name), **_content(email_obj)}
+    custom = {name: value for name, value in (email_obj.headers or {}).items() if name.lower().startswith('x-')}
+    if custom:
+        body['headers'] = custom
+    parent = email_obj.parent
+    if parent is not None and parent.provider_id and parent.direction == 'outgoing':
+        if email_obj.kind == 'forward':
+            body['forward_of_message_id'] = parent.provider_id
+        else:
+            body['in_reply_to_message_id'] = parent.provider_id
+            body['reply_to_all'] = email_obj.kind == 'reply_all'
+    return body
+
+
+def _send_reply_draft(email_obj, parent) -> SendResult:
+    """A reply to received mail: Telnyx's reply draft carries its In-Reply-To and References (headers set on a
+    plain send are replaced), with Cc, Bcc and files as written here."""
+    inbox = inbox_id(email_obj.mailbox)
+    body = {'from_name': email_obj.from_name, **_content(email_obj)} if email_obj.from_name else _content(email_obj)
+    draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
+    sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
+                   headers={'Idempotency-Key': str(email_obj.id)})
+    return SendResult(provider_id=(sent.get('data') or {}).get('id', ''))
+
+
+def send(email_obj) -> SendResult:
+    parent = email_obj.parent
+    if parent is not None and email_obj.kind != 'forward' and received_through_telnyx(parent):
+        return _send_reply_draft(email_obj, parent)
+    body = message_body(email_obj)
+    try:
+        data = request('POST', '/email_messages', json=body, headers={'Idempotency-Key': str(email_obj.id)})
+    except ConnectorError as error:
+        # A parent Telnyx doesn't know (another account, an old message): send it unthreaded.
+        threading = {'in_reply_to_message_id', 'forward_of_message_id', 'reply_to_all'}
+        if ' 404 ' not in str(error) or not threading & body.keys():
+            raise
+        logger.warning('Telnyx did not find the parent of %s; sending it unthreaded', email_obj.id)
+        body = {key: value for key, value in body.items() if key not in threading}
+        data = request('POST', '/email_messages', json=body, headers={'Idempotency-Key': f'{email_obj.id}-1'})
+    return SendResult(provider_id=(data.get('data') or {}).get('id', ''))
+
+
+def forward(email_obj, to: list[str]) -> None:
+    """Forwards a received email from its inbox, as it came, attachments included."""
+    path = f'/email_inboxes/{inbox_id(email_obj.mailbox)}/messages/{email_obj.provider_id}/actions/forward'
+    request('POST', path, json={'to': [_address(address) for address in to]})
+
+
+# Receiving ---------------------------------------------------------------------------------------------
+
+def inbox_id(mailbox) -> str:
+    if mailbox.telnyx_inbox_id:
+        return mailbox.telnyx_inbox_id
+    for inbox in _pages('/email_inboxes', {'page_size': 250}, 'page_cursor'):
+        if str(inbox.get('address', '')).lower() == mailbox.email.lower():
+            mailbox.telnyx_inbox_id = inbox['id']
+            mailbox.save(update_fields=['telnyx_inbox_id', 'updated_at'])
+            return inbox['id']
+    raise ConnectorError(f'Telnyx has no inbox for {mailbox.email}')
+
+
+def is_content_url(url: str) -> bool:
+    parts = urlsplit(url or '')
+    host = (parts.hostname or '').lower()
+    return (parts.scheme == 'https' and not parts.username and not parts.password
+            and any(host == allowed or host.endswith('.' + allowed) for allowed in CONTENT_HOSTS))
+
+
+def download(url: str, limit: int) -> bytes:
+    """Bytes from a Telnyx content URL, at most `limit` of them; anything else is refused."""
+    if not is_content_url(url):
+        raise ConnectorError(f'refused to fetch email content from {urlsplit(url or "").hostname!r}')
+    headers = {'Authorization': f'Bearer {_api_key()}'} if urlsplit(url).hostname == 'api.telnyx.com' else {}
+    with requests.get(url, headers=headers, timeout=TIMEOUT, allow_redirects=False, stream=True) as response:
+        if response.status_code != 200:
+            raise ConnectorError(f'Telnyx content: {response.status_code}')
+        chunks, size = [], 0
+        for chunk in response.iter_content(64 * 1024):
+            size += len(chunk)
+            if size > limit:
+                raise ConnectorError('email content above the size limit')
+            chunks.append(chunk)
+    return b''.join(chunks)
+
+
+def _body(record: dict, kind: str) -> str:
+    inline = record.get(f'{kind}_body')
+    if isinstance(inline, str) and inline:
+        return inline[:MAX_BODY_CHARS]
+    url = record.get(f'{kind}_body_url')
+    if not url:
+        return ''
+    if not is_content_url(url):
+        logger.warning('Email body URL on %r refused', urlsplit(url).hostname)
+        return ''
+    return download(url, MAX_BODY_CHARS * 4).decode('utf-8', 'replace')[:MAX_BODY_CHARS]
+
+
+def _attachment(item: dict, inline: bool) -> InboundAttachment | None:
+    name = str(item.get('filename') or 'attachment')[:255]
+    try:
+        content = download(str(item.get('url') or ''), MAX_ATTACHMENT_BYTES)
+    except ConnectorError as error:
+        logger.warning('Attachment %r not downloaded: %s', name, error)
+        return None
+    return InboundAttachment(
+        filename=name, content_type=str(item.get('content_type') or ''), content=content,
+        content_id=str(item.get('content_id') or '').strip('<> '),
+        is_inline=inline or item.get('disposition') == 'inline',
+    )
+
+
+def _emails(value) -> list[str]:
+    items = value if isinstance(value, list) else [value] if value else []
+    return [str(item.get('email') if isinstance(item, dict) else item) for item in items]
+
+
+def message_from_record(record: dict) -> InboundMessage:
+    """An inbox message of the Telnyx API as an InboundMessage, its bodies and files downloaded."""
+    sender = record.get('from') or {}
+    items = [(item, False) for item in record.get('attachments') or []]
+    items += [(item, True) for item in record.get('inline_files') or []]
+    too_large = [item for item, _inline in items if int(item.get('size_bytes') or 0) > MAX_ATTACHMENT_BYTES]
+    files = [(item, _attachment(item, inline)) for item, inline in items if item not in too_large]
+    attachments, skipped = within_limits([loaded for _item, loaded in files if loaded is not None])
+    skipped += [str(item.get('filename') or 'attachment') for item in too_large]
+    skipped += [str(item.get('filename') or 'attachment') for item, loaded in files if loaded is None]
+    labels = {str(label).lower() for label in record.get('labels') or []}
+    received_at = record.get('received_at') or record.get('created_at')
+    return InboundMessage(
+        from_email=str(sender.get('email') if isinstance(sender, dict) else sender),
+        from_name=str(sender.get('name') or '') if isinstance(sender, dict) else '',
+        to=_emails(record.get('to')),
+        cc=_emails(record.get('cc')),
+        reply_to=_emails(record.get('reply_to')),
+        subject=str(record.get('subject') or '')[:255],
+        text=_body(record, 'text'),
+        html=_body(record, 'html'),
+        message_id=str(record.get('message_id') or record.get('message_id_header') or ''),
+        in_reply_to=str(record.get('in_reply_to') or ''),
+        references=[str(item) for item in record.get('references') or []],
+        provider_id=str(record['id']),
+        provider_thread_id=str(record.get('thread_id') or ''),
+        received_at=parse_datetime(received_at) if isinstance(received_at, str) else None,
+        attachments=attachments,
+        skipped_attachments=skipped,
+        is_spam=bool(labels & SPAM_LABELS),
+    )
+
+
+def fetch_new(mailbox):
+    """The inbox's messages received since the last sync (with an overlap: the caller skips known ones)."""
+    params = {'page[size]': 50}
+    if mailbox.last_synced_at:
+        since = mailbox.last_synced_at.timestamp() - SYNC_OVERLAP_SECONDS
+        params['filter[received_after]'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(since))
+    for record in _pages(f'/email_inboxes/{inbox_id(mailbox)}/messages', params, 'page[after]'):
+        if record.get('direction', 'inbound') != 'inbound' or not record.get('id'):
+            continue
+        yield Candidate(provider_id=str(record['id']), load=lambda record=record: message_from_record(record))
+
+
+def mailbox_for_event(payload: dict, mailboxes) -> object | None:
+    """The mailbox an email.received event is for: by its inbox, else by a recipient's address."""
+    inbox = str(payload.get('inbox_id') or '')
+    recipients = {address.lower() for key in ('to', 'cc') for address in _emails(payload.get(key))}
+    for mailbox in mailboxes:
+        if inbox and mailbox.telnyx_inbox_id == inbox:
+            return mailbox
+    for mailbox in mailboxes:
+        if mailbox.email.lower() in recipients:
+            return mailbox
+    return None

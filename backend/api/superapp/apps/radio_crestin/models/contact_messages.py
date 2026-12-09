@@ -64,6 +64,10 @@ class ContactMessage(models.Model):
         Announcement, verbose_name=_("Created announcement"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+',
     )
+    email_thread = models.ForeignKey(
+        'email.Thread', verbose_name=_("Conversation in the inbox"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+',
+    )
 
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)

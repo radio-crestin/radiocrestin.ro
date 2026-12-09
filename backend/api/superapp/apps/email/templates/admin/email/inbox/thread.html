@@ -1,0 +1,106 @@
+{% extends "admin/email/inbox/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="mail mail-thread">
+    <header class="mail-thread-head">
+        <a class="mail-back" href="{{ list_url }}">← {% trans "Inbox" %}</a>
+        <h1>{{ thread.subject|default:_("(no subject)") }}</h1>
+        <p class="mail-muted">{{ thread.mailbox.email }}{% if thread.is_spam %} · {% trans "Spam" %}{% elif thread.is_archived %} · {% trans "Archived" %}{% endif %}</p>
+        {% if can_change %}
+            <form method="post" class="mail-actions">
+                {% csrf_token %}
+                {% if thread.is_archived %}
+                    <button class="mail-button" name="action" value="unarchive">{% trans "Move to inbox" %}</button>
+                {% else %}
+                    <button class="mail-button" name="action" value="archive">{% trans "Archive" %}</button>
+                {% endif %}
+                {% if thread.is_spam %}
+                    <button class="mail-button" name="action" value="not_spam">{% trans "Not spam" %}</button>
+                {% else %}
+                    <button class="mail-button" name="action" value="spam">{% trans "Spam" %}</button>
+                {% endif %}
+                <button class="mail-button" name="action" value="unread">{% trans "Mark unread" %}</button>
+            </form>
+        {% endif %}
+    </header>
+
+    {% for item in items %}
+        {% with email=item.email %}
+        <article class="mail-message{% if email.is_incoming %} is-incoming{% endif %}{% if email.is_draft %} is-draft{% endif %}">
+            <header class="mail-message-head">
+                <div>
+                    <strong>{{ email.from_name|default:email.from_email }}</strong>
+                    {% if email.from_name %}<span class="mail-muted">&lt;{{ email.from_email }}&gt;</span>{% endif %}
+                    <div class="mail-muted">
+                        {% trans "to" %} {{ email.to_emails|join:", " }}{% if email.cc_emails %} · {% trans "cc" %} {{ email.cc_emails|join:", " }}{% endif %}
+                    </div>
+                </div>
+                <div class="mail-message-meta">
+                    <time>{{ email.received_at|default:email.sent_at|default:email.created_at|date:"j M Y, H:i" }}</time>
+                    {% if not email.is_incoming %}<span class="mail-status is-{{ email.status }}">{{ email.get_status_display }}</span>{% endif %}
+                </div>
+            </header>
+
+            {% if email.is_private %}
+                <p class="mail-muted">{% trans "Sign-in email: its content is not shown or kept." %}</p>
+            {% else %}
+                <div class="mail-body">{{ item.body }}</div>
+            {% endif %}
+
+            {% if email.attachments.all %}
+                <ul class="mail-files">
+                    {% for file in email.attachments.all %}
+                        <li>
+                            {% if file.image_type %}
+                                <a href="{% url 'admin:email_attachment' file.pk %}" title="{% trans 'Download' %}">
+                                    <img src="{% url 'admin:email_attachment' file.pk %}?inline=1" alt="{{ file.filename }}" loading="lazy">
+                                </a>
+                            {% endif %}
+                            <a href="{% url 'admin:email_attachment' file.pk %}">{{ file.filename }}</a>
+                            <span class="mail-muted">{{ file.size|filesizeformat }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% if email.metadata.skipped_attachments %}
+                <p class="mail-muted">{% trans "Not kept, too large:" %} {{ email.metadata.skipped_attachments|join:", " }}</p>
+            {% endif %}
+            {% if email.metadata.forwarded_to %}
+                <p class="mail-muted">{% trans "Forwarded to" %} {{ email.metadata.forwarded_to|join:", " }}</p>
+            {% endif %}
+            {% if item.delivery %}
+                <ul class="mail-delivery">
+                    {% for address, state in item.delivery %}
+                        <li><span class="mail-status is-{{ state.status }}">{{ state.status }}</span> {{ address }}{% if state.error %} · <span class="mail-muted">{{ state.error }}</span>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% if email.status == 'failed' %}
+                <p class="mail-error">{{ email.error_message }}</p>
+            {% endif %}
+
+            {% if can_reply %}
+                <footer class="mail-message-actions">
+                    {% if email.is_draft %}
+                        <a class="mail-button mail-primary" href="{% url 'admin:email_thread_compose_draft' email.pk %}">{% trans "Edit draft" %}</a>
+                        <form method="post">{% csrf_token %}<input type="hidden" name="email" value="{{ email.pk }}"><button class="mail-button" name="action" value="discard">{% trans "Discard" %}</button></form>
+                    {% else %}
+                        {% if email.status == 'failed' and not email.is_private %}
+                            <form method="post">{% csrf_token %}<input type="hidden" name="email" value="{{ email.pk }}"><button class="mail-button mail-primary" name="action" value="retry">{% trans "Send again" %}</button></form>
+                        {% endif %}
+                        <a class="mail-button" href="{% url 'admin:email_thread_compose' %}?reply={{ email.pk }}">{% trans "Reply" %}</a>
+                        {% if email.cc_emails or email.to_emails|length > 1 %}
+                            <a class="mail-button" href="{% url 'admin:email_thread_compose' %}?reply={{ email.pk }}&amp;all=1">{% trans "Reply all" %}</a>
+                        {% endif %}
+                        {% if not email.is_private %}
+                            <a class="mail-button" href="{% url 'admin:email_thread_compose' %}?forward={{ email.pk }}">{% trans "Forward" %}</a>
+                        {% endif %}
+                    {% endif %}
+                </footer>
+            {% endif %}
+        </article>
+        {% endwith %}
+    {% endfor %}
+</div>
+{% endblock %}

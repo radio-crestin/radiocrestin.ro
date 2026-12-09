@@ -1,0 +1,55 @@
+{% extends "admin/email/inbox/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="mail">
+    <nav class="mail-folders" aria-label="{% trans 'Folders' %}">
+        {% if can_compose %}
+            <a class="mail-button mail-primary" href="{% url 'admin:email_thread_compose' %}">{% trans "New email" %}</a>
+        {% endif %}
+        {% for key, label, count in folders %}
+            <a class="mail-folder{% if key == folder %} is-current{% endif %}"
+               href="?folder={{ key }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}">
+                <span>{{ label }}</span>{% if count %}<span class="mail-count">{{ count }}</span>{% endif %}
+            </a>
+        {% endfor %}
+        {% if mailboxes|length > 1 %}
+            <p class="mail-folders-title">{% trans "Mailboxes" %}</p>
+            <a class="mail-folder{% if not mailbox %} is-current{% endif %}" href="?folder={{ folder }}">{% trans "All" %}</a>
+            {% for item in mailboxes %}
+                <a class="mail-folder{% if item == mailbox %} is-current{% endif %}"
+                   href="?folder={{ folder }}&amp;mailbox={{ item.pk }}">{{ item.email }}</a>
+            {% endfor %}
+        {% endif %}
+    </nav>
+
+    <section class="mail-list">
+        <form method="get" class="mail-search" role="search">
+            <input type="hidden" name="folder" value="{{ folder }}">
+            {% if mailbox %}<input type="hidden" name="mailbox" value="{{ mailbox.pk }}">{% endif %}
+            <input type="search" name="q" value="{{ search }}" placeholder="{% trans 'Search mail' %}" aria-label="{% trans 'Search mail' %}">
+        </form>
+
+        {% for thread in page %}
+            <a class="mail-row{% if thread.unread_count %} is-unread{% endif %}" href="{% url 'admin:email_thread_change' thread.pk %}">
+                <span class="mail-who">{{ thread.people|default:thread.mailbox.email }}</span>
+                <span class="mail-what">
+                    <span class="mail-subject">{{ thread.subject|default:_("(no subject)") }}</span>
+                    {% if thread.snippet %}<span class="mail-snippet"> · {{ thread.snippet }}</span>{% endif %}
+                </span>
+                <time class="mail-when" datetime="{{ thread.last_message_at|date:'c' }}">{{ thread.last_message_at|date:"j M, H:i" }}</time>
+            </a>
+        {% empty %}
+            <p class="mail-empty">{% trans "No conversations here." %}</p>
+        {% endfor %}
+
+        {% if page.has_other_pages %}
+            <nav class="mail-pages">
+                {% if page.has_previous %}<a href="?folder={{ folder }}&amp;q={{ search|urlencode }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}&amp;page={{ page.previous_page_number }}">{% trans "Newer" %}</a>{% endif %}
+                <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+                {% if page.has_next %}<a href="?folder={{ folder }}&amp;q={{ search|urlencode }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}&amp;page={{ page.next_page_number }}">{% trans "Older" %}</a>{% endif %}
+            </nav>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

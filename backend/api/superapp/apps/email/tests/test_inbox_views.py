@@ -1,0 +1,110 @@
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from superapp.apps.email.connectors import SendResult
+from superapp.apps.email.models import Direction, Email, Kind, Status
+from superapp.apps.email.services import attachments, inbound
+from superapp.apps.email.tests.helpers import STORAGE_PATH, admin_user, mailbox
+
+PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64
+
+
+@override_settings(SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class InboxTests(TestCase):
+    def setUp(self):
+        self.mailbox = mailbox()
+        self.client.force_login(admin_user())
+        self.received = inbound.record(
+            self.mailbox, from_email='ana@example.com', from_name='Ana', subject='Hello',
+            html='<p onclick="x()">Hi <b>team</b><script>alert(1)</script></p>',
+        )
+        self.thread = self.received.thread
+
+    def test_the_inbox_lists_unread_conversations(self):
+        response = self.client.get(reverse('admin:email_thread_changelist'))
+        self.assertContains(response, 'ana@example.com')
+        self.assertContains(response, 'is-unread')
+
+    def test_a_conversation_shows_safe_content_and_is_then_read(self):
+        response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        self.assertContains(response, 'Hi <b>team</b>')
+        self.assertNotContains(response, 'alert(1)')
+        self.assertNotContains(response, 'onclick')
+        self.thread.refresh_from_db()
+        self.assertEqual(self.thread.unread_count, 0)
+
+    def test_archive_and_spam(self):
+        url = reverse('admin:email_thread_change', args=(self.thread.pk,))
+        self.client.post(url, {'action': 'archive'})
+        self.thread.refresh_from_db()
+        self.assertTrue(self.thread.is_archived)
+        self.client.post(url, {'action': 'spam'})
+        self.thread.refresh_from_db()
+        self.assertTrue(self.thread.is_spam)
+        listing = self.client.get(reverse('admin:email_thread_changelist'))
+        self.assertNotContains(listing, 'ana@example.com')
+
+    def test_reply_is_sent_in_the_conversation(self):
+        url = reverse('admin:email_thread_compose') + f'?reply={self.received.pk}'
+        form = self.client.get(url)
+        self.assertContains(form, 'Re: Hello')
+        with mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p1')) as send:
+            response = self.client.post(url, {
+                'mailbox': self.mailbox.pk, 'to': 'ana@example.com', 'cc': '', 'bcc': '', 'subject': 'Re: Hello',
+                'body': '<p>Sure, <b>yes</b><img src=x onerror=alert(1)></p>', 'kind': Kind.REPLY,
+                'files': SimpleUploadedFile('photo.png', PNG, 'image/png'), 'action': 'send',
+            })
+        self.assertRedirects(response, reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        reply = send.call_args.args[0]
+        self.assertEqual((reply.thread_id, reply.parent_id, reply.status), (self.thread.pk, self.received.pk, Status.SENT))
+        self.assertEqual(reply.body_html, '<p>Sure, <b>yes</b></p>')
+        self.assertEqual(reply.attachments.get().filename, 'photo.png')
+
+    def test_save_a_draft_then_send_it(self):
+        compose = reverse('admin:email_thread_compose')
+        response = self.client.post(compose, {
+            'mailbox': self.mailbox.pk, 'to': 'ion@example.com', 'subject': 'Plan', 'body': 'Draft text',
+            'action': 'save',
+        })
+        draft = Email.objects.get(status=Status.DRAFT)
+        self.assertRedirects(response, reverse('admin:email_thread_compose_draft', args=(draft.pk,)))
+        drafts = self.client.get(reverse('admin:email_thread_changelist') + '?folder=drafts')
+        self.assertContains(drafts, 'Plan')
+        with mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p2')):
+            self.client.post(reverse('admin:email_thread_compose_draft', args=(draft.pk,)), {
+                'mailbox': self.mailbox.pk, 'to': 'ion@example.com', 'subject': 'Plan', 'body': 'Final',
+                'action': 'send',
+            })
+        draft.refresh_from_db()
+        self.assertEqual((draft.status, draft.body_text), (Status.SENT, 'Final'))
+
+    def test_bad_addresses_are_refused(self):
+        response = self.client.post(reverse('admin:email_thread_compose'), {
+            'mailbox': self.mailbox.pk, 'to': 'not an address', 'subject': 'x', 'body': 'y', 'action': 'send',
+        })
+        self.assertContains(response, 'not an email address')
+        self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
+
+    def test_attachments_download_and_only_real_images_show_inline(self):
+        image = attachments.save(self.received, filename='a.png', content=PNG, content_type='image/png')
+        fake = attachments.save(self.received, filename='b.png', content=b'<svg onload=alert(1)>', content_type='image/png')
+        url = reverse('admin:email_attachment', args=(image.pk,))
+        inline = self.client.get(url + '?inline=1')
+        self.assertEqual(inline['Content-Type'], 'image/png')
+        self.assertEqual(inline['X-Content-Type-Options'], 'nosniff')
+        self.assertIn('sandbox', inline['Content-Security-Policy'])
+        disguised = self.client.get(reverse('admin:email_attachment', args=(fake.pk,)) + '?inline=1')
+        self.assertEqual(disguised['Content-Type'], 'application/octet-stream')
+        self.assertIn('attachment', disguised['Content-Disposition'])
+
+    def test_people_without_permission_see_nothing(self):
+        staff = get_user_model().objects.create_user(email='nobody@example.org', password='x')
+        staff.is_staff = True
+        staff.save()
+        self.client.force_login(staff)
+        response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        self.assertIn(response.status_code, (302, 403))

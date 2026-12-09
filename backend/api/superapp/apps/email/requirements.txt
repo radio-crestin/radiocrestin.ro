@@ -1,0 +1,6 @@
+# Email dependencies
+celery>=5.3.4
+requests>=2.31
+cryptography>=42
+nh3>=0.2.15
+beautifulsoup4>=4.12

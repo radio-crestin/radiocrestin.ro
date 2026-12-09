@@ -128,14 +128,15 @@ class ContactMessageAdmin(SuperAppModelAdmin):
     list_before_template = 'admin/radio_crestin/contactmessage/list_before.html'
     actions_detail = ['create_draft_station', 'create_draft_announcement']
     fieldsets = [
-        (None, {'fields': ['status', 'admin_notes', 'drafts_display']}),
+        (None, {'fields': ['status', 'conversation_display', 'admin_notes', 'drafts_display']}),
         (_('Message'), {'fields': ['kind', 'name', 'email', 'phone', 'message', 'answers_display', 'images_display']}),
         (_('Sent from'), {'fields': [
             'source', 'platform', 'app_version', 'device_id', 'ip', 'country', 'user_agent', 'created_at',
         ]}),
     ]
     readonly_fields = [
-        'drafts_display', 'kind', 'name', 'email', 'phone', 'message', 'answers_display', 'images_display',
+        'conversation_display', 'drafts_display', 'kind', 'name', 'email', 'phone', 'message', 'answers_display',
+        'images_display',
         'source', 'platform', 'app_version', 'device_id', 'ip', 'country', 'user_agent', 'created_at',
     ]
 
@@ -173,6 +174,13 @@ class ContactMessageAdmin(SuperAppModelAdmin):
                 '<img src="{0}" style="max-height:160px;margin:0 .5rem .5rem 0;border-radius:6px"></a>',
             ((image.image.url, image.get_role_display()) for image in images),
         )
+
+    @admin.display(description=_('Reply'))
+    def conversation_display(self, obj):
+        if not obj.email_thread_id:
+            return _('Not in the inbox yet: replies go to %(email)s from your own mail.') % {'email': obj.email}
+        url = reverse('admin:email_thread_change', args=(obj.email_thread_id,))
+        return format_html('<a href="{}">{}</a>', url, _('Open the conversation in the inbox to reply'))
 
     @admin.display(description=_('Created from this message'))
     def drafts_display(self, obj):
