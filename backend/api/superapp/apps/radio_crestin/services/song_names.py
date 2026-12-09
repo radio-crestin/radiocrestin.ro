@@ -93,6 +93,8 @@ ALBUM_THEN_TITLE = re.compile(r'^.+?\b(vol(ume)?\.?\s*\d*|cd\s*\d+)\s*[-–|]\s*
 ALBUM_BEFORE_TITLE = re.compile(r'^.+?\bvol(ume)?\.?\s*\d+\s+(?P<title>[A-ZĂÂÎȘȚ].+)$', re.IGNORECASE)
 # A group's name sent as the title, the song as the artist ("Tu vorbesti cu inima mea" | "GRUP ELAH").
 GROUP_FIRST = re.compile(r'^(grup(ul)?|formatia|trupa)\b', re.IGNORECASE)
+# An ensemble named by what it is: "Choir of King's College", "Corul de copii", "Orchestra Simfonica".
+ENSEMBLE_FIRST = re.compile(r'^(the )?(choir|chorus|chorale|orchestra|ensemble|quartet|corul|fanfara)\b')     # not "Cor de ingeri canta"
 ALBUM_MARKS = re.compile(r'\s*[-–,(]?\s*\b(vol(ume)?\.?\s*\d+|nr\.?\s*\d+|cd\s*\d+)\b.*$', re.IGNORECASE)
 NOISE = re.compile(r'\s*[(\[|]?\s*\b(official\s+(music\s+|lyric\s+)?(video|audio)|lyric\s+video|lyrics?|'
                    r'videoclip(\s+oficial)?|audio\s+oficial|remaster(ed)?)\b\s*[)\]]?', re.IGNORECASE)
@@ -392,6 +394,10 @@ ALBUM_TRACK = re.compile(r'(?<=\w)\s+track\s*\d+$', re.IGNORECASE)
 ALBUM_WORDS = re.compile(r'\b(vol(um(e)?)?|hymns|songs|music|collection|album|instrumentals?|christmas)\b')
 # "I" or "l" standing for "|" between a group's name and the title (rve-viena: "Grup ... I Cum sa nu-L cantam").
 LETTER_SEPARATOR = re.compile(r'\s[Il]\s(?=[A-ZĂÂÎȘȚ])')
+# Who wrote or arranged a classical piece, before its title: "Traditional / Arr. Davies: The Holly and the Ivy".
+COMPOSER_BEFORE_TITLE = re.compile(r'^(traditional|trad\.?|anonymous|anon\.?)(\s*/\s*arr\.?[^:]{0,40})?\s*:\s*(?=\S)',
+                                   re.IGNORECASE)
+TRADITIONAL_FIRST = re.compile(r'^(traditional|trad\.?|anonymous|anon\.?)\s*,\s*(?=\S)', re.IGNORECASE)
 # A track's number before a word no count goes with ("7 În Ziua Ntâi", "12 How Deep...").
 TRACK_BEFORE_WORD = re.compile(r'\d{1,2}\.?\s+(?=(in|în|cu|pe|la|din|ce|sa|să|cand|când|doamne|isus|eu|tu|el|ma|mă|'
                                r'te|iti|îți|imi|îmi|este|vino|azi|astazi|astăzi|acum|cat|cât|ca|că|nu|daca|dacă|of|the|'
@@ -485,6 +491,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     name as their artist and few as their title, so a station that swaps the two does not make one."""
     title, artist = ' '.join(str(title or '').split()), ' '.join(str(artist or '').split())
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
+    title, artist = COMPOSER_BEFORE_TITLE.sub('', title), TRADITIONAL_FIRST.sub('', artist)
+    # "Traditional, Choir of King's College" | "Traditional / Arr. Davies: The Holly and the Ivy"
     title, artist = _romanian_letters(_unhyphened(title), artist)
     title, artist = _rejoined(title, artist, is_artist)
     if title and _folded(title).strip() == _folded(ALBUM_MARKS.sub('', artist)).strip() and (
@@ -496,7 +504,8 @@ def tidy(title: Optional[str], artist: Optional[str],
         title, artist = artist, ''
     elif (swapped := NAME_THEN_REST.match(title)) and _a_phrase(artist) and not GROUP_FIRST.match(_folded(artist)):
         title, artist = artist, swapped.group('name')     # "Un drum, o cale" | "Beni Buble - Cântări Vechi"
-    elif _a_sentence(artist) and _a_name(title) and not GROUP_FIRST.match(_folded(artist)):
+    elif (_a_sentence(artist) and _a_name(title) and not GROUP_FIRST.match(_folded(artist))
+          and not ENSEMBLE_FIRST.match(_folded(artist))):      # "Choir of King's College" | "The Holly and the Ivy"
         title, artist = artist, title       # "Iti multumesc, Isus" | "Oana Fisca": sent the other way around
     elif ((concert := NAME_THEN_DATED_ALBUM.fullmatch(title)) and _names_only(concert.group('name'))
           and re.search(r'[^\W\d_]{3}', concert.group('album')) and re.search(r'[^\W\d_]{3}', artist)
@@ -575,6 +584,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = re.sub(r'(?<![.\s])\.$', '', title)    # "Este Oare Iertare." without its period; "..." stays
     title = re.sub(r'(?<=[^\W\d_])(19|20)\d{2}$', '', title)     # "Pruncul Salvator2020"
     title = TRAILING_MARKS.sub('', title)     # "The Water Of Life %" (radio-old-christian-radio), "Te laud.mp3"
+    if (twice := re.fullmatch(r'(?P<one>.+?)\s*/\s*(?P<two>.+)', title)) and _folded(twice['one']) == _folded(twice['two']):
+        title = twice['one']      # "EU VIN CURAND / EU VIN CURAND"
     title = house_spelling(_sentence_case(title, 2 if artist and is_artist(artist) else 3))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
@@ -641,7 +652,7 @@ TALK_TITLE = re.compile(
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
     r'^conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|atlasul lumii vii|^isus a spus$|'
-    r'^margaritare\b.*\d|meserie fa?r?a? diploma?|'
+    r'^margaritare\b.*\d|meserie fa?r?a? diploma?|mesaj biblic|biblia pas cu pas|mesajul \d+|civilizatii paralele|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
