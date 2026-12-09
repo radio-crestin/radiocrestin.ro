@@ -10,6 +10,7 @@ from ...storage.config import get_public_storage
 class LyricsSource(models.TextChoices):
     """Where lyrics come from, best first: a song shows the best it has (services/song_lyrics_versions.py)."""
     MANUAL = 'manual', _('Typed in the admin')
+    RESURSE_CRESTINE = 'resurse_crestine', _('Resurse Creștine (resursecrestine.ro, via church-hub)')
     AI = 'ai', _('Transcribed by our lyrics worker')
     YOUTUBE = 'youtube', _('YouTube')
     LRCLIB = 'lrclib', _('LRCLIB (lrclib.net)')

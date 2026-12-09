@@ -363,6 +363,21 @@ class LyricsWorkerApiTests(TestCase):
         lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[song.id])).json()
         self.assertEqual(lyrics['sections'], parts)
 
+    def test_resurse_crestines_verses_are_shown_over_the_others_with_every_words_time(self):
+        words = [[['Har,', 1.0, 1.3], ['har', 1.4, None]], [['minunat', None, None]]]
+        self.claim()
+        self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {'video_id': 'v1'},
+                                                  'lyrics': [
+            {'source': 'youtube', 'lyrics': 'Har\nhar', 'matches_audio': True},
+            {'source': 'resurse_crestine', 'lyrics': 'Har, har\nminunat', 'synced_lyrics': '[00:01.00]Har, har',
+             'synced_to_recording': True, 'matches_audio': True, 'external_id': '4321', 'word_times': words},
+            {'source': 'ai', 'lyrics': 'x', 'matches_audio': True, 'word_times': [[['x', 'soon', 2]]]},
+        ]}, self.song.id)
+        song = Songs.objects.get(pk=self.song.pk)
+        self.assertEqual((song.lyrics_source, song.lyrics), ('resurse_crestine', 'Har, har\nminunat'))
+        self.assertEqual(SongLyricsVersion.objects.get(song=song, source='resurse_crestine').word_times, words)
+        self.assertEqual(SongLyricsVersion.objects.get(song=song, source='ai').word_times, [])     # not times
+
     def test_channel_links_and_pictures_are_kept_only_on_youtube_and_google_hosts(self):
         self.claim()
         self.post('api_v1_lyrics_worker_result', {'worker': 'gpu-1', 'status': 'done', 'youtube': {

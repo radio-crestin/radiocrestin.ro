@@ -395,16 +395,31 @@ def test_an_upload_another_song_already_has_makes_this_song_its_duplicate_and_sp
     assert youtube.downloads == 0 and listener.languages == [] and backend.uploads == []
 
 
-def test_church_hubs_song_found_by_the_words_sung_is_only_linked_and_our_lyrics_are_written_and_published(tmp_path):
+def test_resurse_crestines_verses_found_by_the_words_sung_are_shown_timed_by_what_is_heard_and_ours_not_written(tmp_path):
     from lyrics_worker.church_hub import HymnalSong
-    hymnal = FakeHymnal(HymnalSong('4321', 'Har minunat', 'Anonim', 'Their words'))
+    hymnal = FakeHymnal(HymnalSong('4321', 'Har minunat', 'Anonim', LYRICS))
     lrclib = FakeLrclib({'id': 99, 'plainLyrics': WRONG, 'syncedLyrics': '', 'instrumental': False})
-    result, _, _ = run(tmp_path, lrclib=lrclib, hymnal=hymnal)
+    questions = FakeQuestions()
+    result, _, _ = run(tmp_path, lrclib=lrclib, hymnal=hymnal, questions=questions, task={'reprocess': True})
     assert hymnal.asked == [(SUNG, 0.4)]
     assert result['resurse_crestine'] == {'number': '4321', 'url': 'https://www.resursecrestine.ro/cantece/4321/har-minunat'}
     found = versions(result)
-    assert set(found) == {'lrclib', 'ai'} and 'Their words' not in found['ai']['lyrics']
-    assert result['lrclib_published'] is True
+    assert set(found) == {'lrclib', 'resurse_crestine'} and 'tidy' not in questions.asked
+    theirs = found['resurse_crestine']
+    assert theirs['lyrics'] == LYRICS and theirs['matches_audio'] and theirs['synced_to_recording']
+    assert theirs['external_id'] == '4321' and theirs['sections']
+    assert theirs['word_times'][0][0][0] == 'Har,' and theirs['word_times'][0][0][1] is not None
+    assert result['lrclib_published'] is False      # their verses are never sent to LRCLIB
+
+
+def test_every_word_of_the_timed_lines_keeps_the_time_it_was_heard(tmp_path):
+    result, _, _ = run(tmp_path, youtube=FakeYouTube(music=MusicLyrics(LYRICS, None, 'LyricFind')))
+    shown = versions(result)['youtube']
+    words = [word for line in shown['word_times'] for word in line]
+    assert len(shown['word_times']) == 4 and len(words) == len(LYRICS.split())
+    heard = [(start, end) for _, start, end in words if start is not None]
+    assert len(heard) >= 0.8 * len(words) and all(end >= start for start, end in heard)
+    assert all(end is None for _, start, end in words if start is None)    # "m-a", heard as "ma": no time
 
 
 def test_a_failing_lrclib_lookup_after_no_match_leaves_the_song_without_lyrics_not_failed(tmp_path):

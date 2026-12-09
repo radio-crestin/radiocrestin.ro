@@ -30,6 +30,11 @@ class SongLyricsVersion(models.Model):
         help_text=_('The song\'s parts, [{"kind": "verse"|"pre_chorus"|"chorus"|"bridge"|"intro"|"outro"|"spoken", '
                     '"first": 1, "last": 4}], by line number of the timed lines (else of the lyrics\' lines).'),
     )
+    word_times = models.JSONField(
+        _("Each word's time"), default=list, blank=True, editable=False,
+        help_text=_('Each timed line\'s words with the seconds each was heard, [[["Har,", 1.0, 1.3], ...], ...]; '
+                    'null times for a word not heard.'),
+    )
 
     class Meta:
         verbose_name = _("Song lyrics version")

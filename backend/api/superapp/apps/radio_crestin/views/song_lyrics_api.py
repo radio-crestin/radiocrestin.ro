@@ -13,7 +13,7 @@ class SongLyricsView(View):
     """GET /api/v1/songs/<id>/lyrics/ - a song's lyrics for the apps' lyrics screen.
 
     `{"id", "lyrics": str|null, "synced": [{"time": seconds, "text": str}]|null,
-    "source": "manual"|"ai"|"youtube"|"lrclib"|null, "sections": [{"kind", "first", "last"}]|null,
+    "source": "manual"|"resurse_crestine"|"ai"|"youtube"|"lrclib"|null, "sections": [{"kind", "first", "last"}]|null,
     "synced_to_recording": bool}` (services/song_lyrics.py `payload` says what the parts count).
     The now-playing payloads say which songs have any (`song.has_lyrics`).
     """

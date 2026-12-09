@@ -4,8 +4,9 @@ hub's /songs page has no search endpoint: it searches its own copy in the browse
 fetched again each day, and finds a song by the words sung in the recording: a hymnal's title is often its first
 line, and many songs share a title, so the sung words find the song where a title would not (README.md#church-hub).
 
-The song's page on resursecrestine.ro, rebuilt from the number church-hub keeps in its file name, is all the worker
-takes: the song links to it, and its words stay theirs.
+The worker shows the song's verses (people-written, they beat a transcript's words) timed by the words heard,
+and links the song to its page on resursecrestine.ro, rebuilt from the number church-hub keeps in its file name, as
+their source (their licence, CC BY-NC-SA, asks for that credit; the verses are never sent to LRCLIB).
 """
 import io
 import logging

@@ -11,7 +11,8 @@ from typing import Optional
 
 from ..models import LyricsSource, SongLyricsVersion, Songs
 
-PRIORITY = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+# Resurse Creștine's verses first: people-written, found by the words sung and timed on the recording.
+PRIORITY = (LyricsSource.RESURSE_CRESTINE, LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
 SHOWN_FIELDS = ['lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'lyrics_sections',
                 'updated_at']
 

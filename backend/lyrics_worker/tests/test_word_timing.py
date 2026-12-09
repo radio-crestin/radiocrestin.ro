@@ -39,3 +39,11 @@ def test_a_chorus_sung_twice_is_placed_twice_in_order():
     words = heard((10.0, 'Har har minunat har'), (13.0, 'Ce ma mântuit pe mine'), (30.0, 'Har har minunat har'))
     starts = [line.start for line in word_timing.aligned(lines, words).lines]
     assert starts == [round(s - LEAD_SECONDS, 2) for s in (10.0, 13.0, 30.0)]
+
+
+def test_each_word_keeps_its_heard_time_and_an_unheard_word_none():
+    from lyrics_worker.word_timing import aligned
+    heard = [(1.0, 1.3, 'har'), (1.4, 1.7, 'har'), (1.8, 2.4, 'minunat'), (5.0, 5.3, 'ce'), (5.4, 5.9, 'mântuit')]
+    alignment = aligned(['Har, har, minunat', 'Ce m-a mântuit'], heard)
+    assert alignment.words[0] == [['Har,', 1.0, 1.3], ['har,', 1.4, 1.7], ['minunat', 1.8, 2.4]]
+    assert alignment.words[1] == [['Ce', 5.0, 5.3], ['m-a', None, None], ['mântuit', 5.4, 5.9]]

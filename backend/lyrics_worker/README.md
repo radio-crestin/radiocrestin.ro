@@ -100,10 +100,16 @@ church-hub (hub.radiocrestin.ro) holds Resurse Creștine's songs, 25,967 in Dece
 a copy in the browser (no search endpoint), so the worker keeps the copy church-hub publishes for other programs,
 an OpenSong ZIP on the `song-sources` GitHub release rebuilt daily, fetched again once a day (`church_hub.py`), and
 finds the song by the words sung: on 36 Romanian songs stations played it found 25, 0.8-0.99 alike, where titles
-found 10 (a hymnal's title is often its first line, and many songs share one). The worker takes only the song's
-page there, `https://www.resursecrestine.ro/cantece/<number>/<slug>` (any slug opens it), which the backend keeps
-on the song (`Songs.resurse_crestine_url`, linked in the admin); the lyrics shown are our own sources', so ours,
-not Resurse Creștine's (CC BY-NC-SA), are what goes to LRCLIB.
+found 10 (a hymnal's title is often its first line, and many songs share one). Its verses, people-written, are
+the lyrics shown first (source `resurse_crestine`), arranged as sung and timed by the words MAI-Transcribe heard:
+they beat a transcript tidied into lyrics, which is not written when they are found. The song links to their page,
+`https://www.resursecrestine.ro/cantece/<number>/<slug>` (any slug opens it; `Songs.resurse_crestine_url`, linked
+in the admin), as their source: their licence (CC BY-NC-SA) asks for that credit, so they never go to LRCLIB (only
+ours do).
+
+Each timed line keeps the time every one of its words was heard (`word_times` on the version: `[word, start, end]`,
+null for a word not heard), and the recording keeps the whole transcript with each word's time
+(`SongRecording.transcript`).
 
 ### The models
 

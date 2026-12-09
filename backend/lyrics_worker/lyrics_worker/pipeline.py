@@ -9,10 +9,11 @@
    question to the small model) only when neither has lyrics, or, after listening, when neither has
    the words sung.
 4. Listen: the whole mix is transcribed, each word with its time (listener.py: OpenRouter, no GPU). The
-   words sung find the song in church-hub's library of Resurse Creștine's songs (church_hub.py): its page
-   there is linked from the song, its words are not used. A source whose words are not what is sung has a
-   problem; when none is right (or an editor asked), the transcript, tidied by the small model, becomes our
-   lyrics. The backend shows ours, then YouTube's, then LRCLIB's.
+   words sung find the song in church-hub's library of Resurse Creștine's songs (church_hub.py): its verses,
+   people-written, are shown first, timed by the words heard, and its page is linked from the song as their
+   source (they are never sent to LRCLIB). A source whose words are not what is sung has a problem; when none
+   is right (or an editor asked) and Resurse Creștine has not the song, the transcript, tidied by the small
+   model, becomes our lyrics. The backend shows Resurse Creștine's, then ours, YouTube's, LRCLIB's.
 5. Time the version the apps show (SHOWN_ORDER: the first that matches) on the recording, and name its
    parts (verse, chorus, bridge...: one small question, by line number). YouTube
    Music's times when it has them (same recording), else the lines placed by the words heard
@@ -52,7 +53,7 @@ MIN_DESCRIPTION_CHARS = 150
 # A pause between lines this long is shown as an empty line.
 PAUSE_SECONDS = 3.0
 # The order the backend shows a song's versions in (services/song_lyrics_versions.py PRIORITY).
-SHOWN_ORDER = ('ai', 'youtube', 'lrclib')
+SHOWN_ORDER = ('resurse_crestine', 'ai', 'youtube', 'lrclib')
 # Fewer lines than this have no parts worth naming.
 MIN_SECTION_LINES = 4
 
@@ -68,13 +69,17 @@ class Version:
     audio_similarity: Optional[float] = None
     external_id: str = ''
     sections: list = field(default_factory=list)    # [{kind, first, last}]: the parts of the lines the apps show
+    # Each timed line's words with the time each was heard, [word, start, end] (word_timing.Alignment.words).
+    word_times: list = field(default_factory=list)
 
     def body(self, language: str) -> dict:
         return {'source': self.source, 'lyrics': text.house_spelling(self.lyrics),
                 'synced_lyrics': text.house_spelling(self.synced_lyrics),
                 'synced_to_recording': self.synced_to_recording, 'matches_audio': self.matches_audio,
                 'audio_similarity': self.audio_similarity, 'language': language, 'external_id': self.external_id,
-                'sections': self.sections}
+                'sections': self.sections,
+                'word_times': [[[text.house_spelling(word), start, end] for word, start, end in line]
+                               for line in self.word_times]}
 
 
 @dataclass
@@ -179,15 +184,20 @@ class Pipeline:
         sung = transcript.text if text.heard_singing(transcript.text, context) else ''
         language = spoken if spoken in self.settings.languages else ''
         if sung and (hymnal := self._hymnal(sung, timings)):
-            result['resurse_crestine'] = hymnal
+            # Resurse Creștine's verses, people-written and found by the words sung: shown first, timed by MAI.
+            result['resurse_crestine'] = {'number': hymnal.number, 'url': hymnal.url}
+            versions.append(Version('resurse_crestine', hymnal.lyrics, external_id=hymnal.number))
         self._check(versions, sung)
+        hymnal_sung = any(v.source == 'resurse_crestine' and v.matches_audio for v in versions)
         if sung and versions and all(v.source == 'lrclib' and not v.matches_audio for v in versions):
             # LRCLIB had lyrics, but not the ones sung: the description may (one question).
             if described := self._described(task, recording, timings):
                 self._check([described], sung)
                 versions.insert(0, described)
-        # Ours only where every source is missing or clearly not the song (or an editor asked).
-        if sung and language and (task['reprocess'] or all(v.matches_audio is False for v in versions)):
+        # Ours only where every source is missing or clearly not the song (or an editor asked), and never
+        # over Resurse Creștine's verses of what is sung.
+        if sung and language and not hymnal_sung and (task['reprocess']
+                                                     or all(v.matches_audio is False for v in versions)):
             with self._stage('llm', timings):
                 ours = self.questions.tidy_transcript(title, artist, sung, LANGUAGE_NAMES[language])
             if ours:
@@ -314,13 +324,13 @@ class Pipeline:
         with self._stage('llm', timings):
             return self._quietly(self.questions.label_sections, title, artist, lines) or []
 
-    def _hymnal(self, sung: str, timings: dict) -> Optional[dict]:
-        """The song's page at Resurse Creștine, found in church-hub's library by the words sung."""
+    def _hymnal(self, sung: str, timings: dict):
+        """The song in church-hub's library of Resurse Creștine's songs whose verses are what is sung
+        (church_hub.HymnalSong), or None."""
         if self.hymnal is None:
             return None
         with self._stage('cpu', timings):
-            song = self._quietly(self.hymnal.find, sung, self.settings.lyrics_match_threshold)
-        return {'number': song.number, 'url': song.url} if song else None
+            return self._quietly(self.hymnal.find, sung, self.settings.lyrics_match_threshold)
 
     def _described(self, task: dict, recording: Recording, timings: dict) -> Optional[Version]:
         """The lyrics the video's description holds, copied out by the small model."""
@@ -359,6 +369,9 @@ class Pipeline:
         heard (word_timing.py)."""
         if version.timed:
             version.synced_lyrics, version.synced_to_recording = text.lrc(version.timed), True
+            # YouTube Music times its lines; each word's time is still the one heard.
+            if alignment := word_timing.aligned([line for _, line in version.timed if line], words):
+                version.word_times = alignment.words
             return
         lines = text.sung_lines(version.lyrics)
         if version.source != 'ai':
@@ -375,6 +388,7 @@ class Pipeline:
                 timed.append((alignment.lines[index - 1].end, ''))
             timed.append((line.start, line.text))
         version.synced_lyrics, version.synced_to_recording = text.lrc(timed), True
+        version.word_times = alignment.words
 
     def _publish(self, task: dict, recording: Recording, versions: list[Version], timings: dict) -> bool:
         """Our lyrics go to LRCLIB when it had none that match the recording."""

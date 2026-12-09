@@ -48,7 +48,7 @@ RETRY_FAILED_AFTER = timedelta(hours=6)
 # A song played this recently joins the queue.
 QUEUE_PLAYED_WITHIN = timedelta(days=7)
 QUEUE_BATCH = 5000
-WORKER_SOURCES = (LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+WORKER_SOURCES = (LyricsSource.RESURSE_CRESTINE, LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
 RETRY = 'retry'
 RESURSE_CRESTINE_PAGE = re.compile(r'https://www\.resursecrestine\.ro/cantece/\d{1,10}/[a-z0-9-]{1,300}')
 DUPLICATE = 'duplicate'
@@ -65,6 +65,7 @@ MAX_DETAILS_BYTES = 20_000
 MAX_TRANSCRIPT_BYTES = 300_000
 SECTION_KINDS = ('verse', 'pre_chorus', 'chorus', 'bridge', 'intro', 'outro', 'spoken')
 MAX_SECTIONS = 200
+MAX_TIMED_WORDS = 5000
 
 
 class ResultRefused(Exception):
@@ -201,7 +202,24 @@ def _store_lyrics(song: Songs, versions: list[dict]) -> None:
             language=str(version.get('language') or '')[:8],
             external_id=str(version.get('external_id') or '')[:64],
             sections=_sections(version.get('sections')),
+            word_times=_word_times(version.get('word_times')),
         )
+
+
+def _word_times(value) -> list:
+    """Each timed line's words, [[word, start, end], ...] per line, times in seconds or null; [] when not that."""
+    if not isinstance(value, list):
+        return []
+
+    def time(t) -> bool:
+        return t is None or (type(t) in (int, float) and 0 <= t < 36_000)
+
+    words = [word for line in value if isinstance(line, list) for word in line]
+    if len(words) > MAX_TIMED_WORDS or not all(isinstance(line, list) for line in value) or not all(
+            isinstance(word, list) and len(word) == 3 and isinstance(word[0], str) and len(word[0]) <= 100
+            and time(word[1]) and time(word[2]) for word in words):
+        return []
+    return value
 
 
 def _sections(value) -> list[dict]:

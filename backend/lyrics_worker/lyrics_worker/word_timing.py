@@ -27,6 +27,9 @@ class TimedLine:
 class Alignment:
     lines: list[TimedLine]
     score: float       # the share of lines a heard word placed
+    # Each line's words as written, with the time each was heard: [word, start, end], start and end None
+    # for a word not heard. Times as heard (no lead), so a client can light each word as it is sung.
+    words: list = ()
 
 # Seconds a line shows before its first word is heard (YouTube Music's own times lead by this much).
 LEAD_SECONDS = 0.18
@@ -41,28 +44,37 @@ def aligned(lines: Sequence[str], words: Sequence[tuple[float, float, str]]) -> 
     too few are."""
     if not lines or not words:
         return None
-    tokens, owner = [], []
+    tokens, owner = [], []     # owner: (line, word) of each token
     for index, line in enumerate(lines):
-        for token in text.normalize(line).split():
-            tokens.append(token)
-            owner.append(index)
+        for position, word in enumerate(line.split()):
+            for token in text.normalize(word).split():
+                tokens.append(token)
+                owner.append((index, position))
     heard = [(token, start, end) for start, end, word in words for token in text.normalize(word).split()]
     matcher = SequenceMatcher(None, tokens, [token for token, _, _ in heard], autojunk=False)
     starts: list[Optional[float]] = [None] * len(lines)
     ends: list[Optional[float]] = [None] * len(lines)
+    heard_at: dict[tuple[int, int], list[float]] = {}
     for block in matcher.get_matching_blocks():
         for k in range(block.size):
-            line, (_, start, end) = owner[block.a + k], heard[block.b + k]
+            (line, position), (_, start, end) = owner[block.a + k], heard[block.b + k]
             if starts[line] is None:
                 starts[line] = start
             ends[line] = end
+            heard_at.setdefault((line, position), [start, end])[1] = end
     placed = [index for index, start in enumerate(starts) if start is not None]
     share = len(placed) / len(lines)
     if share < MIN_PLACED_SHARE:
         return None
     _fill(starts, ends, placed)
+    def heard_word(index: int, position: int, word: str) -> list:
+        start, end = heard_at.get((index, position), (None, None))
+        return [word, None if start is None else round(start, 2), None if end is None else round(end, 2)]
+
+    words_heard = [[heard_word(index, position, word) for position, word in enumerate(line.split())]
+                   for index, line in enumerate(lines)]
     return Alignment([TimedLine(round(max(0.0, start - LEAD_SECONDS), 2), round(max(start, end), 2), line)
-                      for start, end, line in zip(starts, ends, lines)], round(share, 3))
+                      for start, end, line in zip(starts, ends, lines)], round(share, 3), words_heard)
 
 
 def _fill(starts: list, ends: list, placed: list[int]) -> None:
