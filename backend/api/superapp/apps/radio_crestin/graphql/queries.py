@@ -127,7 +127,8 @@ _HISTORY_ROW_FIELDS = (
 
 
 def _metadata_stations(**filters):
-    return Stations.objects.filter(**filters).select_related(
+    # Like the stations list: a station that shows on no platform is left out.
+    return Stations.objects.filter(**filters).exclude(platforms=[]).select_related(
         'latest_station_uptime',
     ).only(*_METADATA_STATION_FIELDS)
 
