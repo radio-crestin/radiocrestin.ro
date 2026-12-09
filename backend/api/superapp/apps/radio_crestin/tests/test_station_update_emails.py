@@ -137,3 +137,33 @@ class StationPageTests(StationUpdateEmailsTestCase):
         page = self.client.get(change)
         self.assertContains(page, f'data-copy="{terms.page_url(agreement)}"')
         self.assertContains(page, 'Copy link')
+
+
+class PermissionTests(StationUpdateEmailsTestCase):
+    """The links and emails follow the Agreement permissions, not the station's."""
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth.models import Permission
+        from django.utils import timezone
+
+        editor = get_user_model().objects.create_user(email='editor@example.com', password='x')
+        editor.is_staff = True
+        editor.email_verified = timezone.now()
+        editor.save()
+        editor.user_permissions.set(Permission.objects.filter(
+            content_type__app_label='radio_crestin', codename__in=['view_stations', 'change_stations']))
+        self.client.force_login(editor)
+        self.agreement = agreements.for_station(self.speranta)
+
+    def test_a_station_editor_without_agreement_rights_sees_no_link_and_sends_nothing(self):
+        change = self.client.get(reverse('admin:radio_crestin_stations_change', args=(self.speranta.pk,)))
+        self.assertEqual(change.status_code, 200)
+        self.assertNotContains(change, terms.page_url(self.agreement))
+        self.assertNotContains(self.client.get(CHANGELIST), 'update_email')
+        with patch(ONE) as queued:
+            self.assertEqual(self.update_email(self.speranta, do='send', to='a@example.com').status_code, 403)
+            self.client.post(CHANGELIST, {'action': 'send_update_emails', '_selected_action': [self.speranta.pk],
+                                          'confirm': 'yes'})
+        queued.assert_not_called()
+        self.assertEqual(Agreement.objects.get(pk=self.agreement.pk).send_to, 'contact@radiosperanta.ro')

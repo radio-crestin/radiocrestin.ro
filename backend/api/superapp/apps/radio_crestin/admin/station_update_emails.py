@@ -73,8 +73,33 @@ class UpdateEmailFilter(admin.SimpleListFilter):
         return queryset
 
 
+VIEW_AGREEMENTS = 'radio_crestin.view_agreement'
+CHANGE_AGREEMENTS = 'radio_crestin.change_agreement'
+
+
 class StationUpdateEmailsMixin:
-    """For StationsAdmin: list_display 'update_email_display', readonly 'update_page_display', the actions."""
+    """For StationsAdmin: list_display 'update_email_display', readonly 'update_page_display', the actions.
+
+    The links open the stations' pages and the emails speak for us, so they follow the Agreement permissions,
+    not the station's: seeing them needs "view agreement", sending them "change agreement" too."""
+
+    def has_send_update_email_permission(self, request, obj=None):
+        return self.has_change_permission(request) and request.user.has_perm(CHANGE_AGREEMENTS)
+
+    def get_list_display(self, request):
+        shown = super().get_list_display(request)
+        return shown if request.user.has_perm(VIEW_AGREEMENTS) else [f for f in shown if f != 'update_email_display']
+
+    def get_list_filter(self, request):
+        filters = super().get_list_filter(request)
+        return filters if request.user.has_perm(VIEW_AGREEMENTS) else [f for f in filters if f is not UpdateEmailFilter]
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.has_perm(VIEW_AGREEMENTS):
+            return fieldsets
+        return [(name, {**options, 'fields': [f for f in options['fields'] if f != 'update_page_display']})
+                for name, options in fieldsets]
 
     def _update_email_url(self, station_id: int) -> str:
         return reverse('admin:radio_crestin_stations_update_email', args=(station_id,))
@@ -110,9 +135,11 @@ class StationUpdateEmailsMixin:
 
     # The station's email ------------------------------------------------------------------------------
 
-    @unfold.decorators.action(description=_('Update email'), permissions=['change'])
+    @unfold.decorators.action(description=_('Update email'), permissions=['send_update_email'])
     def update_email(self, request, object_id):
         """The station's update email, ready to send, to open in a mail app or to copy; creates its link."""
+        if not self.has_send_update_email_permission(request):
+            raise PermissionDenied
         station = get_object_or_404(Stations, pk=object_id)
         agreement = agreements.for_station(station)
         back = self._back_url(request)
@@ -159,9 +186,9 @@ class StationUpdateEmailsMixin:
 
     # Several stations ---------------------------------------------------------------------------------
 
-    @admin.action(description=_('Send the update email (one per station)'), permissions=['change'])
+    @admin.action(description=_('Send the update email (one per station)'), permissions=['send_update_email'])
     def send_update_emails(self, request, queryset):
-        if not self.has_change_permission(request):
+        if not self.has_send_update_email_permission(request):
             raise PermissionDenied
         stations = list(queryset.order_by('title'))
         chosen = [agreements.for_station(station) for station in stations]
@@ -189,9 +216,10 @@ class StationUpdateEmailsMixin:
                              {'names': ', '.join(str(a) for a in without_address)})
         return None
 
-    @admin.action(description=_('Send one email with the links of the selected stations'), permissions=['change'])
+    @admin.action(description=_('Send one email with the links of the selected stations'),
+                  permissions=['send_update_email'])
     def send_update_emails_together(self, request, queryset):
-        if not self.has_change_permission(request):
+        if not self.has_send_update_email_permission(request):
             raise PermissionDenied
         stations = list(queryset.order_by('title'))
         chosen = [agreements.for_station(station) for station in stations]
