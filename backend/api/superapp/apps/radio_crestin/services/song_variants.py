@@ -141,13 +141,24 @@ def _artist_rank(artist: Artists) -> tuple:
             Songs.objects.filter(artist=artist).count(), -artist.id)
 
 
-def _named_right(artist: Artists) -> Artists:
-    """The artist with its name spaced as the rules write it, when no other artist has that name."""
+def _named_right(artist: Artists, sent: Optional[str] = None) -> Artists:
+    """The artist with its name spaced as the rules write it, and with a name's capitals when it is written all
+    in capitals or all in small letters ("AURICA MURASAN") and `sent` writes it so ("Aurica Murasan"), when no
+    other artist has that name. An editor's artist keeps its name."""
     name = song_names.spaced(artist.name)
+    if (sent and artist.dirty_metadata and _in_one_case(name) and not _in_one_case(sent)
+            and _diacritics(sent) >= _diacritics(name)):
+        name = sent
     if name and name != artist.name and not Artists.objects.filter(name=name).exists():
         artist.name = name
         artist.save(update_fields=['name', 'updated_at'])
     return artist
+
+
+def _in_one_case(name: str) -> bool:
+    """Whether a name is written all in capitals or all in small letters."""
+    letters = [c for c in name or '' if c.isalpha()]
+    return len(letters) > 1 and (all(c.isupper() for c in letters) or all(c.islower() for c in letters))
 
 
 def _diacritics(text: str) -> int:
@@ -167,7 +178,7 @@ def _artist(name: Optional[str], dirty_metadata: bool = True, spelled_right: boo
             artist.name = name
             artist.save(update_fields=['name', 'updated_at'])
             return artist
-        return _named_right(artist)
+        return _named_right(artist, name)
     try:
         with transaction.atomic():
             artist, _ = Artists.objects.get_or_create(name=name, defaults={'dirty_metadata': dirty_metadata})

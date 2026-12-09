@@ -23,7 +23,7 @@ def tidy(title, artist):
 
 @pytest.mark.parametrize('title, artist, expected', [
     # A clock time as the artist, the song in the title.
-    ('GABI_ILUT - Dragoste_de_Tata (03:45)', '22:59', ('Dragoste de Tata', 'GABI ILUT')),
+    ('GABI_ILUT - Dragoste_de_Tata (03:45)', '22:59', ('Dragoste de Tata', 'Gabi Ilut')),
     ('Otto Pascal - 11 - Hai sa ne unim (04:18)', '12:25', ('Hai sa ne unim', 'Otto Pascal')),
     ('Unknown Artist - Vasul de alabastru Revive (03:47)', '08:14', ('Vasul de alabastru Revive', None)),
     ('Sfant din vesnicie - Alin si Emima Timofte | Official Video (04:58)', '07:42',
@@ -96,9 +96,9 @@ def tidy(title, artist):
     ('05 - Nicidecum Eu Nu Am Sa Te Las(www.iertare.ro)', 'Biji Din Barbulesti',
      ('Nicidecum Eu Nu Am Sa Te Las', 'Biji Din Barbulesti')),
     ('(www.resursecrestine.ro)', '05 Fericit voi fi', ('Fericit voi fi', None)),
-    ('VENITI SA NE INCHINAM', 'IONUT & ADELA CRACIUN', ('Veniti sa ne inchinam', 'IONUT & ADELA CRACIUN')),
+    ('VENITI SA NE INCHINAM', 'IONUT & ADELA CRACIUN', ('Veniti sa ne inchinam', 'Ionut & Adela Craciun')),
     ('Adore', 'BBSO', ('Adore', 'BBSO')),
-    ('LAUDA', 'TREI DOI UNU & CONTRAST', ('LAUDA', 'TREI DOI UNU & CONTRAST')),
+    ('LAUDA', 'TREI DOI UNU & CONTRAST', ('LAUDA', 'Trei Doi Unu & Contrast')),
     # Right already.
     ('Slava pentru imparat', 'Alin si Emima Timofte', ('Slava pentru imparat', 'Alin si Emima Timofte')),
     ('Pruncul Împărat', 'Amalia Decean', ('Pruncul Împărat', 'Amalia Decean')),
@@ -297,7 +297,7 @@ def test_a_month_alone_is_a_title_a_date_is_not():
 
 @pytest.mark.parametrize('title, artist, expected', [
     ('07-Intr-o noapte linistita', '07', ('Intr-o noapte linistita', None)),
-    ('GRUP ELAH', 'Tu vorbesti cu inima mea', ('Tu vorbesti cu inima mea', 'GRUP ELAH')),
+    ('GRUP ELAH', 'Tu vorbesti cu inima mea', ('Tu vorbesti cu inima mea', 'Grup Elah')),
     ('AVA - Ziua Ta', 'colinde', ('Ziua Ta', 'AVA')),
     ('Cantari Vechi Speranta vol.02 Canta floare minunata', '', ('Canta floare minunata', None)),
     ('Corul ingerilor', 'Elim', ('Corul ingerilor', 'Elim')),
@@ -431,3 +431,19 @@ def test_more_station_quirks(title, artist, expected):
 ])
 def test_more_programmes_and_talk(title, artist, expected):
     assert song_names.not_a_song(title, artist) == expected
+
+
+@pytest.mark.parametrize('name, expected', [
+    ('AURICA MURASAN', 'Aurica Murasan'),
+    ('aurica murasan', 'Aurica Murasan'),
+    ('GRUPUL BETEL WORSHIP CLUJ', 'Grupul Betel Worship Cluj'),
+    ('ADI KOVACI SI DODO DANCIU', 'Adi Kovaci si Dodo Danciu'),
+    ('TB MUSIC', 'TB Music'),
+    ('LA CRUCEA TA', 'La Crucea Ta'),
+    ('BBSO', 'BBSO'),
+    ('B.B.S.O. CLUJ', 'B.B.S.O. Cluj'),
+    ('SPERANTA', 'Speranta'),
+    ('Grupul ELDAD', 'Grupul ELDAD'),          # written by hand: kept
+])
+def test_a_name_in_one_case_takes_a_names_capitals(name, expected):
+    assert song_names.name_case(name) == expected
