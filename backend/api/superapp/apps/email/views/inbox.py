@@ -113,7 +113,8 @@ def thread_detail(request, model_admin, object_id):
             return _thread_action(request, thread, action)
         return _email_action(request, thread, action)
     threads.mark_read(thread)
-    emails = list(thread.emails.order_by('created_at').prefetch_related('attachments'))
+    emails = list(thread.emails.exclude(metadata__has_key='answers_forward_of')
+                  .order_by('created_at').prefetch_related('attachments'))
     return TemplateResponse(request, 'admin/email/inbox/thread.html', _context(
         request, model_admin, title=str(thread), thread=thread, list_url=_list_url(),
         items=[{'email': item, 'body': body_html(item), 'delivery': sorted(item.delivery.items())} for item in emails],

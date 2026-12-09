@@ -5,9 +5,9 @@ from django.urls import reverse
 
 from superapp.apps.email.connectors import telnyx
 from superapp.apps.email.models import Direction, Email, Status
-from superapp.apps.email.services import inbound, outbox
+from superapp.apps.email.services import forwarding, inbound, outbox
 from superapp.apps.email.tests.helpers import (
-    PUBLIC_KEY, STORAGE_PATH, FakeResponse, mailbox, signed, telnyx_api,
+    PUBLIC_KEY, STORAGE_PATH, FakeResponse, admin_user, mailbox, signed, telnyx_api,
 )
 
 TEXT_URL = 'https://us-east-1.telnyxcloudstorage.com/bodies/m1.txt'
@@ -180,3 +180,66 @@ class ReplyTests(TestCase):
         sent.refresh_from_db()
         follow_up = outbox.create(box, to=['ana@example.com'], subject='Re: Hello', text='y', parent=sent, kind='reply')
         self.assertEqual(telnyx.message_body(follow_up)['in_reply_to_message_id'], 'out-0')
+
+
+@override_settings(TELNYX_API_KEY='key', SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class AnswerByEmailTests(TestCase):
+    """me@example.net gets every received email forwarded, and answers by replying to the forward."""
+
+    def setUp(self):
+        self.mailbox = mailbox(forward_to='me@example.net', name='Radio')
+        self.original = inbound.receive(self.mailbox, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Question', text='Can you help?', provider_id='in-1',
+            message_id='<q1@example.com>'))
+        patches, self.forward_calls = telnyx_api({
+            'POST /email_inboxes/inbox-1/messages/in-1/actions/forward': FakeResponse(200, {'data': {'id': 'fwd-1'}}),
+        })
+        with patches:
+            forwarding.forward_received(self.original)
+        self.original.refresh_from_db()
+
+    def answer(self, **fields):
+        values = {'from_email': 'me@example.net', 'subject': 'Re: Fwd: Question', 'provider_id': 'in-2',
+                  'text': 'Yes, gladly.\n\nPe 9 dec. 2026, Radio a scris:\n> Can you help?',
+                  'in_reply_to': 'fwd-1@mail.example.org', **fields}
+        patches, calls = telnyx_api({
+            'POST /email_inboxes/inbox-1/messages/in-1/drafts': FakeResponse(201, {'data': {'id': 'draft-1'}}),
+            'POST /email_inboxes/inbox-1/drafts/draft-1/send': FakeResponse(200, {'data': {'id': 'out-1'}}),
+        })
+        with patches, mock.patch('superapp.apps.email.tasks.forward_email.delay') as forward:
+            with self.captureOnCommitCallbacks(execute=True):
+                inbound.receive(self.mailbox, telnyx.InboundMessage(**values))
+        return calls, forward
+
+    def test_the_forward_says_replies_go_out_in_the_mailboxs_name_and_keeps_its_message_id(self):
+        note = self.forward_calls[0][1]['json']['text']
+        self.assertIn('Reply to it to answer ana@example.com', note)
+        self.assertIn('your reply is sent from Radio <contact@mail.example.org>, not from your own address', note)
+        self.assertEqual(self.original.metadata['forward_message_ids'], ['<fwd-1@mail.example.org>'])
+
+    def test_a_reply_to_the_forward_goes_to_the_sender_from_the_mailbox(self):
+        calls, forward = self.answer()
+        reply = Email.objects.get(direction=Direction.OUTGOING)
+        self.assertEqual(
+            (reply.status, reply.to_emails, reply.from_email, reply.body_text, reply.thread_id),
+            (Status.SENT, ['ana@example.com'], 'contact@mail.example.org', 'Yes, gladly.', self.original.thread_id))
+        self.assertEqual(reply.metadata['sent_by_email_from'], 'me@example.net')
+        self.assertEqual(calls[0][1]['json']['text_body'], 'Yes, gladly.')
+        forward.assert_not_called()
+
+        self.client.force_login(admin_user())
+        page = self.client.get(reverse('admin:email_thread_change', args=(self.original.thread_id,)))
+        self.assertContains(page, 'answered by email from me@example.net')
+        self.assertNotContains(page, 'Radio a scris')
+
+    def test_telnyxs_reply_text_is_what_is_sent_when_it_found_the_quote(self):
+        self.answer(text='Only this.\nwith a quote Telnyx recognised', reply_text='Only this.')
+        self.assertEqual(Email.objects.get(direction=Direction.OUTGOING).body_text, 'Only this.')
+
+    def test_a_reply_that_does_not_quote_the_forward_is_only_received(self):
+        self.answer(in_reply_to='')
+        self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
+
+    def test_someone_else_quoting_the_forward_is_only_received(self):
+        self.answer(from_email='mallory@example.com')
+        self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
