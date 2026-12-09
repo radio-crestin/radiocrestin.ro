@@ -2,13 +2,16 @@
 rules and variants (decided December 9, 2026). Open it before running or changing that rebuild.
 
 It first copies what it deletes into the schema --backup (songs, artists, the tables made from songs, and
-which song each review, play and station's now playing pointed at), then, in short batches:
+which song each review, play and station's now playing pointed at), then deletes the songs made before it
+started in batches, each in one transaction that locks its songs first (a station's report meanwhile waits,
+finds its song gone and makes it anew, so nothing new points at a song being deleted):
   - a song review keeps the title and artist it was for and loses its song; review_service.rejoin_songs
     joins it to the song of that name once a station plays it again, so station ratings stay as they are;
   - plays and now playing lose their song;
-  - variants, recordings, lyrics versions and categories of those songs are deleted;
-  - the songs and artists made before the command started are deleted.
-Songs a station sends while it runs are made by today's rules, and stay, with their artists.
+  - the songs' variants, recordings, lyrics versions and categories are deleted, then the songs.
+Then the artists made before it started that no song names, locked and checked again the same way.
+Songs a station sends while it runs are made by today's rules, and stay, with their artists. Ids are never
+reused: rows are deleted, sequences go on (clients keep song ids: likes, shared links).
 
 Batched SQL rather than the ORM: deleting 242,000 songs one collector at a time takes hours.
 
@@ -53,24 +56,11 @@ class Command(BaseCommand):
             self._say('Nothing changed: run with --apply to delete.')
             return
         self._back_up(backup, last_song, last_artist)
-        self._detach_reviews(last_song)
-        for table, key in SONG_LINKS:
-            self._batched(f'{table} lose their song', f"""
-                update {table} set song_id = null where {key} in (
-                    select {key} from {table} where song_id <= %s limit %s)""", last_song)
-        for table, column in SONG_TABLES:
-            self._batched(f'{table} deleted', f"""
-                delete from {table} where ctid = any(array(
-                    select ctid from {table} where {column} <= %s limit %s))""", last_song)
+        self._batched('songs deleted', self._delete_songs, last_song)
         with connection.cursor() as cursor:     # derived from the recordings: rebuilt from those left
             cursor.execute('truncate song_fingerprint_buckets')
             cursor.execute('update song_recordings set fingerprint_indexed_at = null')
-        self._batched('songs deleted', """
-            delete from songs where id in (select id from songs where id <= %s limit %s)""", last_song)
-        self._batched('artists deleted', """
-            delete from artists where id in (
-                select a.id from artists a where a.id <= %s
-                and not exists (select 1 from songs s where s.artist_id = a.id) limit %s)""", last_artist)
+        self._batched('artists deleted', self._delete_artists, last_artist)
         self._forget_cached_counts()
         self._say(f'Done. Songs now: {self._scalar("select count(*) from songs"):,}, '
                   f'artists: {self._scalar("select count(*) from artists"):,}. Copy in schema {backup}.')
@@ -102,22 +92,42 @@ class Command(BaseCommand):
                 cursor.execute(statement)
         self._say(f'copied into {schema}')
 
-    def _detach_reviews(self, last_song):
-        with connection.cursor() as cursor:
+    def _delete_songs(self, last_song):
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute('select id from songs where id <= %s order by id limit %s for update',
+                           [last_song, self.batch])
+            ids = [row[0] for row in cursor.fetchall()]
+            if not ids:
+                return None
             cursor.execute("""
-                update reviews r set song_title = s.name, song_artist = coalesce(a.name, '')
+                update reviews r set song_title = s.name, song_artist = coalesce(a.name, ''), song_id = null
                 from songs s left join artists a on a.id = s.artist_id
-                where r.song_id = s.id and s.id <= %s and r.song_title = ''""", [last_song])
-            self._say(f'song reviews kept their song\'s title and artist: {cursor.rowcount:,}')
+                where r.song_id = s.id and s.id = any(%s)""", [ids])
+            for table in ('stations_now_playing_history', 'stations_now_playing'):
+                cursor.execute(f'update {table} set song_id = null where song_id = any(%s)', [ids])
+            for table, column in SONG_TABLES:
+                cursor.execute(f'delete from {table} where {column} = any(%s)', [ids])
+            cursor.execute('delete from songs where id = any(%s)', [ids])
+            return len(ids)
 
-    def _batched(self, what, sql, last_id):
+    def _delete_artists(self, last_artist):
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("""
+                select id from artists a where id <= %s and not exists (select 1 from songs s where s.artist_id = a.id)
+                order by id limit %s for update""", [last_artist, self.batch])
+            ids = [row[0] for row in cursor.fetchall()]
+            if not ids:
+                return None
+            # Locked now: no new song can name them; one that did before the lock keeps its artist.
+            cursor.execute("""delete from artists a where id = any(%s)
+                              and not exists (select 1 from songs s where s.artist_id = a.id)""", [ids])
+            return cursor.rowcount
+
+    def _batched(self, what, step, last_id):
+        """Runs `step` until it finds nothing left to delete (None)."""
         done = 0
-        while True:
-            with connection.cursor() as cursor:
-                cursor.execute(sql, [last_id, self.batch])
-                done += cursor.rowcount
-            if cursor.rowcount < self.batch:
-                break
+        while (deleted := step(last_id)) is not None:
+            done += deleted
         self._say(f'{what}: {done:,}')
 
     def _forget_cached_counts(self):

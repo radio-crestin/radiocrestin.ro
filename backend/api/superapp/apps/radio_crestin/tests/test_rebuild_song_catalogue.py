@@ -92,3 +92,25 @@ class RebuildTests(TestCase):
         self.assertEqual(review_service.rejoin_songs(), 0)
         self.assertEqual(Reviews.objects.get(song=song).stars, 5)
         self.assertTrue(Reviews.objects.filter(song_title='Har 1', song__isnull=True).exists())
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class StationsSendDuringTheRebuildTests(TestCase):
+    def test_a_play_and_spelling_pointing_at_an_old_song_meanwhile_do_not_stop_it(self):
+        from unittest.mock import patch
+        from ..management.commands.rebuild_song_catalogue import Command
+        station = make_station('radio-test')
+        songs = [Songs.objects.create(name=f'Har {n}', artist=Artists.objects.create(name=f'Elim {n}')) for n in range(6)]
+        real = Command._delete_songs
+
+        def delete_songs(command, last_song):
+            # Between two batches a station's report points a play and a spelling at a song still to go.
+            if Songs.objects.filter(pk=songs[5].pk).exists():
+                StationsNowPlayingHistory.objects.create(station=station, song=songs[5], timestamp=timezone.now())
+                SongVariant.objects.get_or_create(key='elim 5|har 5', defaults={'song': songs[5], 'name': 'Har 5'})
+            return real(command, last_song)
+
+        with patch.object(Command, '_delete_songs', delete_songs):
+            rebuild('--apply')
+        self.assertEqual((Songs.objects.count(), Artists.objects.count(), SongVariant.objects.count()), (0, 0, 0))
+        self.assertTrue(all(play.song_id is None for play in StationsNowPlayingHistory.objects.all()))
