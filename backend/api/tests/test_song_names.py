@@ -279,3 +279,17 @@ def test_promos_and_a_stations_own_are_not_songs(title, artist, expected):
 ])
 def test_hyphens_credits_and_uploads(title, artist, expected):
     assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Ma - ntorc acasa', 'Paradis vol.03', ('Ma-ntorc acasa', 'Paradis')),
+    ('Surorile Gorgan _ Doamne sub a Ta aripa', '', ('Doamne sub a Ta aripa', 'Surorile Gorgan')),
+])
+def test_more_romanian_hyphens_and_underscored_separators(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_a_month_alone_is_a_title_a_date_is_not():
+    assert song_names.not_a_song('March', 'San Francisco Ballet Orchestra') == ''
+    assert song_names.not_a_song('Comori de intelepciune', '9 Decembrie') == 'programme'
+    assert song_names.programme_title('2026.12.09 Stiri orele 6 si 8') == 'Stiri orele 6 si 8'
