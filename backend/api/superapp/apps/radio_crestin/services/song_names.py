@@ -50,7 +50,7 @@ CLOCK = re.compile(r'\d{1,2}[:.]\d{2}')
 DURATION = re.compile(r'\s*\(\d{1,2}:\d{2}\)\s*$')
 LEADING_CLOCK = re.compile(r'^\d{1,2}:\d{2}\s+')
 # "17. ", "7.Dorin", "03 ", "11 - ", "@ ": a track number (not "10.000 motive", "12 Apostoli", "1907").
-TRACK_NUMBER = re.compile(r'^(\(\d{1,3}\)\s*|\d{1,3}\s*[.)]\s*(?=\D)|0\d\s+|\d{1,3}\s+-\s+|\d{1,3}-(?=[A-ZĂÂÎȘȚ])|@\s*)')
+TRACK_NUMBER = re.compile(r'^(\(\d{1,3}\)\s*|\d{1,3}\s*[.)]\s*(?=\D)|0\d{1,2}\s+|\d{1,3}\s+-\s+|\d{1,3}-(?=[A-ZĂÂÎȘȚ])|@\s*)')
 # Words Romanian writes with a hyphen before the next ("Mi-e", "Nu-i", "S-a", "Ți-am", "Mă-ncred"): sent as the
 # artist, with the rest of the title starting small, the title was split there.
 HYPHENED_WORDS = frozenset({'m', 's', 'n', 'l', 'v', 'mi', 'ti', 'te', 'ne', 'ma', 'nu', 'ce', 'tu', 'sa', 'da',
@@ -69,12 +69,13 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 # "a", "o" and the like join only a short word ("S - a", "Într - o", "ne - a"): after a long one they are words
 # of their own ("Cunoasterea lui Dumnezeu - o prioritate").
 SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați|aceea|acum)\b))|'
-                           r'(\b(?i:intr|într|dintr|printr) [-–] (?=(un|una)\b))|'
+                           r'(\b(?i:intr|într|dintr|printr|pe|de) [-–] (?=(un|una)\b))|'
                            r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le|L|I)\b|n[^aeiouăâî\W\d]))')
 # A title that names its artist in brackets at its end: "What Child Is This (Barlowgirl )".
 TRAILING_NAME = re.compile(r'^(?P<title>.+?)\s*\(\s*(?P<name>[^()]{3,40}?)\s*\)$')
 # A genre tagged at a title's end ("Într-o iesle ne-nsemnata | Colind"); "- Instrumental" is the recording's.
-GENRE_TAG = re.compile(r'\s*[-–|]\s*(colinde?|christmas|worship|craciun)\s*$', re.IGNORECASE)
+GENRE_TAG = re.compile(r'\s*[-–|]\s*(colinde?|christmas|worship|craciun)\s*$|^(colinde?|christmas|worship)\s*[-–|:]\s*(?=\w)',
+                       re.IGNORECASE)
 INSTRUMENTAL_TAG = re.compile(r'\s*[-–|]\s*instrumental\s*$', re.IGNORECASE)
 # YouTube's "Artist - Topic" channels, sent as a title's part.
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
@@ -290,6 +291,8 @@ def _rejoined(title: str, artist: str, is_artist: Callable[[str], bool]) -> tupl
     """(title, artist) of a title a station split at a hyphen, put back together: "Du" | "ma pe stanca Ta" as
     "Du-ma pe stanca Ta", "Simina vol.3 -Mi" | "ai dat harul" as "Mi-ai dat harul" by "Simina vol.3",
     "Papa Paul al VI" | "lea - Intalnirea" as "Intalnirea" by "Papa Paul al VI-lea"."""
+    if artist and _folded(artist).endswith(f'-{_folded(title)}'):
+        return artist, ''       # "Nu te pierde-n deznadejde" | "n deznadejde": the whole title, then its piece
     if artist and len(artist.split()) > 1 and len(artist.split()[-1]) == 1 and re.match(r'[^\W\d_A-Z]{1,3}\b', title):
         return f'{artist}-{title}', ''      # "Un Rege S" | "a Nascut", a station's "S - a" for "S-a"
     if not artist or not (piece := HYPHEN_PIECE.match(title)):
@@ -398,18 +401,19 @@ def tidy(title: Optional[str], artist: Optional[str],
         title = cut         # with the artist known, what follows "ft." is who sings with: not the title
     title = SPACED_HYPHEN.sub(lambda m: m.group(0).replace(' - ', '-').replace(' – ', '-'), title)
     title = GENRE_TAG.sub('', INSTRUMENTAL_TAG.sub(' (Instrumental)', title)) or title
+    if re.fullmatch(r'\([^()]+\)', title):
+        title = title[1:-1].strip()     # "054 (HAINE SPECIALE)" without its track number: the title is in brackets
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
-    artist = _name_case(artist)
     if artist and GROUP_FIRST.match(artist):
         artist = artist[:1].upper() + artist[1:]     # "grupul ELDAD" as "Grupul ELDAD"
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.
-        return (artist, None) if artist else (None, None)
-    return title, artist or None
+        return (artist[:1].upper() + artist[1:], None) if artist else (None, None)
+    return title, _name_case(artist) or None
 
 
 # How a song's key reads a title or a name (services/song_variants.py key_of, artist_key): plain lowercase words,
@@ -456,10 +460,12 @@ TALK_TITLE = re.compile(
     r'\b(ep(isod(ul)?)?\.?\s*\d+|predic(a|i)|sermon|studiu(l)? biblic|minutul de|meditati[aei]?|devotional|stiri|'
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
+    r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
-                         r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$)\b')
+                         r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
+                         r'episod\w*|john macarthur)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
@@ -491,7 +497,7 @@ def not_a_song(title: Optional[str], artist: Optional[str],
     title, artist = (title or '').strip(), (artist or '').strip()
     plain_title, plain_artist = _folded(title), _folded(artist)
     if (DATED.search(title) or MONTH_DATE.search(plain_artist) or MONTH_DATE.search(plain_title)
-            or DEVOTIONAL.search(plain_title)):
+            or DEVOTIONAL.search(plain_title) or DEVOTIONAL.search(plain_artist)):
         return PROGRAMME
     if CLOCK.fullmatch(artist):
         return '' if SONG_INSIDE.search(title) else PROGRAMME

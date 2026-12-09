@@ -408,3 +408,26 @@ def test_a_title_split_at_its_hyphen_is_rejoined(title, artist, expected):
 ])
 def test_file_names_stand_in_letters_genres_and_small_names(title, artist, expected):
     assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('n deznadejde', 'Nu te pierde-n deznadejde', ('Nu te pierde-n deznadejde', None)),
+    ('(www.resursecrestine.ro)', '01 prin incercari', ('Prin incercari', None)),
+    ('013 Dumnezeu îl ajuta pe Ghedeon', 'POV.D.S.', ('Dumnezeu îl ajuta pe Ghedeon', 'POV.D.S.')),
+    ('Pe - un pătul', 'Corul de copii Celest', ('Pe-un pătul', 'Corul de copii Celest')),
+    ('COLIND - Vino si tu la iesle', 'Emanuela Birte', ('Vino si tu la iesle', 'Emanuela Birte')),
+    ('054 (HAINE SPECIALE)', 'DZPC', ('HAINE SPECIALE', 'DZPC')),
+])
+def test_more_station_quirks(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Refugiu si putere', 'Episodul 166', 'talk'),
+    ('ITINERAR BIBLIC', '', 'talk'),
+    ('Lecturi biblice', '', 'talk'),
+    ('Tabloul neterminat - Moise Diță', 'Un gând pentru suflet', 'programme'),
+    ('Har prin Cuvant - Imparatul implineste profetia 1.1', 'John MacArthur', 'talk'),
+])
+def test_more_programmes_and_talk(title, artist, expected):
+    assert song_names.not_a_song(title, artist) == expected
