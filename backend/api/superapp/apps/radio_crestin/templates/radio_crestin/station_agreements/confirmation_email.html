@@ -9,9 +9,9 @@
           <p style="margin:0 0 20px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#e91e63;">Radio Creștin</p>
           <p style="margin:0 0 16px;">Bună ziua,</p>
           {% if accepted %}
-          <p style="margin:0 0 16px;">Am primit acordul pentru <strong>{{ station_title }}</strong>. Vă mulțumim!</p>
+          <p style="margin:0 0 16px;">Am salvat datele pentru <strong>{{ station_title }}</strong>. Vă mulțumim!</p>
           {% else %}
-          <p style="margin:0 0 16px;">Am primit răspunsul dumneavoastră: <strong>{{ station_title }}</strong> nu mai dorește să apară în Radio Creștin. Vom scoate stația din site și din aplicații în cel mult câteva zile.</p>
+          <p style="margin:0 0 16px;">Am primit cererea dumneavoastră: <strong>{{ station_title }}</strong> nu mai dorește să apară în Radio Creștin. Vom scoate stația de pe site și din aplicații în cel mult 7 zile.</p>
           {% endif %}
           <p style="margin:0 0 12px;">Mai jos este o copie a ce ne-ați trimis pe {{ answered_at }}.</p>
           <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;font-size:14px;border-collapse:collapse;">
@@ -20,13 +20,13 @@
             {% endfor %}
           </table>
           {% if accepted %}
-          <p style="margin:0 0 8px;font-weight:600;">Confirmări bifate</p>
+          <p style="margin:0 0 8px;font-weight:600;">Confirmări</p>
           <ul style="margin:0 0 16px;padding-left:20px;font-size:14px;">
             {% for text in consents %}<li style="margin:0 0 6px;">{{ text }}</li>{% endfor %}
           </ul>
           <p style="margin:0 0 16px;font-size:14px;"><a href="{{ terms_url }}" style="color:#e91e63;">Termenii pentru stații</a> (versiunea {{ submission.terms_version }}). Semnat electronic de {{ submission.signature }}, din adresa IP {{ submission.ip|default:"-" }}.</p>
           {% endif %}
-          <p style="margin:0 0 16px;">Puteți actualiza datele sau vă puteți schimba răspunsul oricând, din <a href="{{ page_url }}" style="color:#e91e63;">același link</a>.</p>
+          <p style="margin:0 0 16px;">Puteți actualiza datele oricând, din <a href="{{ page_url }}" style="color:#e91e63;">același link</a>.</p>
           <p style="margin:0 0 16px;">Pentru orice întrebare, scrieți-ne la <a href="mailto:{{ contact_email }}" style="color:#e91e63;">{{ contact_email }}</a>.</p>
           <p style="margin:0;">Echipa Radio Creștin</p>
         </td></tr>

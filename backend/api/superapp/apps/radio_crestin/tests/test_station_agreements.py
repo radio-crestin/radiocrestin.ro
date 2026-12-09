@@ -295,7 +295,7 @@ class EmailTests(AgreementTestCase):
         self.assertEqual(sent, {'signer': True, 'team': True})
         copy, notice = mail.outbox
         self.assertEqual(copy.to, ['ion@radiosperanta.ro'])
-        self.assertIn('Am primit acordul', copy.subject)
+        self.assertIn('Am primit datele', copy.subject)
         self.assertIn('Asociația Speranța', copy.body)
         self.assertIn(terms.consent_text('rights'), copy.body)
         self.assertIn('203.0.113.9', copy.body)
@@ -349,7 +349,7 @@ class AdminTests(AgreementTestCase):
         with patch(REQUEST_TASK) as task:
             page = self.client.post(self.changelist, data)
             self.assertContains(page, 'contact@radiosperanta.ro')
-            self.assertContains(page, 'Acordul stației Radio Speranța pentru Radio Creștin')
+            self.assertContains(page, 'Actualizați datele stației Radio Speranța în Radio Creștin')
             task.assert_not_called()
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)

@@ -28,6 +28,11 @@
   excluded from the sitemap; `/recent-songs` canonicalizes to the station root, while
   `/reviews` (own "Recenzii …" title, `seoStationReviews`) and `adauga-recenzie` are noindexed
 
+## Station details page and platforms
+- `/acord-statie/<code>/` (`components/StationAgreement/`): a station updates its details, picks its platforms and confirms its rights (App Store guideline 5.2.3). One static page: `scripts/generate-trailing-slash-redirects.cjs` adds a 200 proxy rule for every code; `public/_headers` sets `noindex` and `no-referrer`. `astro dev` has no rules: open `/acord-statie/?cod=<code>`; `PUBLIC_STATION_AGREEMENT_API_BASE` points it at a local backend.
+- The confirmations come from the API (backend `services/station_agreement_terms.py`); the full text is `/termeni-statii/`. Changing the terms: copy that page to `termeni-statii/<old version>/` first, then bump the version here and in the backend together.
+- Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
+
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.
 - No layout shift: pages fetch the list at build (`services/announcementsBuild.ts`, 2 s timeout) and server-render every item; the inline script from `utils/announcementsPrepaintScript.ts` (BaseLayout `<head>`) hides what this visitor must not see before first paint; `AnnouncementsProvider` adopts the same result after hydration. Eligibility lives in one place: `utils/announcementsPrepaint.ts`.

@@ -138,6 +138,16 @@ def extend_superapp_settings(main_settings):
     # Add navigation, middleware, etc.
 ```
 
+## Station agreements and platforms
+- A station's permission for the apps (App Store guideline 5.2.3): admin "Station Agreements" creates one per
+  station and emails its secret link (www.radiocrestin.ro/acord-statie/<code>/); the station's answers are kept
+  unchanged as evidence ("Evidence for the App Store" prints them in English). Models
+  `models/station_agreements.py`, API `views/station_agreements_api.py`, confirmations and terms version
+  `services/station_agreement_terms.py`.
+- `Stations.platforms` (in /api/v1/stations and GraphQL) is where a station shows; every app filters by its own
+  key. It is computed by `services/station_platforms.py` from the admin's "Hidden on", the station's latest
+  answer and "Station Platforms" settings; a station that shows nowhere is left out of the public lists.
+
 ## Environment Configuration
 
 - **`.env`**: Main environment configuration

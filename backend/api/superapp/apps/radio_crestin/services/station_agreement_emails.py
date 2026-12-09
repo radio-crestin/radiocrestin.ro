@@ -73,7 +73,7 @@ def request_email(agreement: StationAgreement) -> EmailMultiAlternatives:
         'reminder': reminder,
     }
     text, html = _rendered('request_email', context)
-    subject = ('Reamintire: ' if reminder else '') + f'Acordul stației {title} pentru Radio Creștin'
+    subject = ('Reamintire: ' if reminder else '') + f'Actualizați datele stației {title} în Radio Creștin'
     email = EmailMultiAlternatives(
         subject=_one_line(subject)[:180], body=text, to=[agreement.send_to], reply_to=[terms.CONTACT_EMAIL],
     )
@@ -126,7 +126,7 @@ def confirmation_email(submission: StationAgreementSubmission) -> EmailMultiAlte
     """The signer's copy of what they sent, with the link to change it."""
     context = _answer_context(submission)
     text, html = _rendered('confirmation_email', context)
-    what = 'acordul' if context['accepted'] else 'răspunsul'
+    what = 'datele' if context['accepted'] else 'cererea'
     # The station's own address sees every answer given in its name, whoever filled in the form.
     station_address = submission.agreement.send_to
     cc = [station_address] if station_address and station_address != submission.representative_email else []
