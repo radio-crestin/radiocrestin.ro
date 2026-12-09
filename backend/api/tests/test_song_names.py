@@ -640,3 +640,22 @@ def test_a_song_sung_live_is_a_song():
     assert not song_names.not_a_song('Amen Live', 'Steven Curtis Chapman')
     assert not song_names.not_a_song('Ce dulce esti al rugii ceas LIVE', 'Grupul Eldad')
     assert not song_names.not_a_song('BBSO - Psalmul Live', '')
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('02', 'Speranta', (None, None)),
+    ('Grup barbatesc Fratii Prisacariu I Cum sa nu-L cantam pe Domnul', '', ('Cum sa nu-L cantam pe Domnul', 'Grup barbatesc Fratii Prisacariu')),
+    ('Here I Am to Worship', '', ('Here I Am to Worship', None)),
+])
+def test_the_watchs_fourth_batch(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, kind', [
+    ('MARGARITARE NOU 73 miercuri', '', 'talk'),
+    ('Meserie fără diplomă', '', 'talk'),
+    ('Meserie fr diplom', '', 'talk'),
+    ('39, Biblia', 'Psalmul', 'bible_reading'),
+])
+def test_programmes_and_readings_of_the_fourth_batch(title, artist, kind):
+    assert song_names.not_a_song(title, artist) == kind
