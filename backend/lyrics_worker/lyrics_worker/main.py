@@ -119,7 +119,7 @@ def build(settings: Settings) -> tuple[Backend, Pipeline]:
     models = {name: language_model(settings.llm_provider, name, settings.llm_reasoning) for name in set(names.values())}
     questions = Questions(models[names['tidy']], **{job: models[name] for job, name in names.items()})
     lrclib = Lrclib(settings.lrclib_app_id, settings.lrclib_api_key)
-    return backend, Pipeline(settings, backend, youtube, questions, lrclib, Listener(settings.asr_model_name))
+    return backend, Pipeline(settings, backend, youtube, questions, lrclib, Listener(settings.asr_model_name, settings.asr_speed))
 
 
 def check(settings: Settings) -> int:

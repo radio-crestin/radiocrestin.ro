@@ -54,7 +54,22 @@ Every transcription API OpenRouter serves that we tried, on the whole mix of the
 | nvidia/parakeet-tdt-0.6b-v3 | 71% | $0.0036 | 2.5 | yes |
 
 Gemini 3.8 Flash alone (it hears the song and writes the lyrics in one question) gets 13% wrong for $0.0055, but
-gives no word times, so it cannot time them.
+gives no word times, so it cannot time them. Also tried in December 2026: google/gemini-3.5-transcribe 26%
+($0.0142), openai/gpt-4o-mini-transcribe 28% ($0.0042, no word times), microsoft/azure-llm-speech 35% ($0.0209),
+mistralai/voxtral-small-transcribe-3-0 40% ($0.0139).
+
+MAI bills by the second it is sent, so the worker sends the recording played faster (`ASR_SPEED`, pitch kept)
+and scales the word times back. On the same songs, against YouTube Music's words and line times:
+
+| `ASR_SPEED` | Words wrong (mean) | Songs worse by 10 points | Lines within 0.5 s | Price a song |
+|---|---|---|---|---|
+| 1 | 24.9% | - | 80% | $0.0058 |
+| **1.5 (default)** | 24.6% | 0 | 83% | $0.0039 |
+| 2 | 28.1% | 1 | 81% | $0.0029 |
+| 2.5, 3 | 30.6%, 32.8% | 3, 5 | 79%, 77% | $0.0023, $0.0019 |
+
+A cheaper transcriber for songs whose lyrics are found (only to check and time them) does not work: Whisper
+Large V3 Turbo places 30% of lines within 0.5 s, Qwen3-ASR 42%.
 
 Timing by the words heard against forced alignment on a GPU: the same YouTube Music lines timed both ways on
 the 6 songs with YouTube Music's own times (same recording): the GPU (separated vocals + MMS) timed 232 of 244
@@ -62,9 +77,9 @@ lines, a median 0.21 s off, 83% within 0.5 s, 91% within 1 s; MAI's word times t
 off, 79% within 0.5 s, 86% within 1 s. Across the 43 songs the worker timed, the two agree within 0.5 s on 80%
 of 1410 lines.
 
-What a song costs (December 2026): the transcription $0.0058 (MAI-Transcribe 2.5), the questions about $0.001
-and the description $0.0008, each job on the cheapest model that did it as well as the best: about $7.60 per
-1000 songs found, $0.10 per 1000 not found, and seconds a song. How the models were chosen: [The models](#the-models).
+What a song costs (December 2026): the transcription $0.0039 (MAI-Transcribe 2.5 at 1.5x), the questions about
+$0.001 and the description $0.0008, each job on the cheapest model that did it as well as the best: about $5.70
+per 1000 songs found, $0.10 per 1000 not found, and seconds a song. How the models were chosen: [The models](#the-models).
 
 | Job (`llm.JOBS`) | Model | Setting |
 |---|---|---|
@@ -147,6 +162,7 @@ Environment variables, in `backend/.env`; `backend/.env.example` has the usual o
 | `BACKEND_URL`, `LYRICS_WORKER_API_KEY` | required | The backend and its key |
 | `OPENROUTER_API_KEY` | required | OpenRouter: the transcription, and the small model's questions by default |
 | `ASR_MODEL` | microsoft/mai-transcribe-2.5 | The transcription model OpenRouter serves; it must give word times ([Transcription](#transcription)) |
+| `ASR_SPEED` | 1.5 | How many times faster the recording is sent to be transcribed, 1 to 2: a third less at 1.5, as accurate |
 | `WORKER_NAME` | host name | How the backend's admin names this worker |
 | `SONGS_IN_FLIGHT` | 6 | Songs in the works at once |
 | `SEARCH_CONCURRENCY`, `DOWNLOAD_CONCURRENCY`, `LLM_CONCURRENCY`, `TRANSCRIPTION_CONCURRENCY` | 4, 2, 4, 4 | Songs in each network stage at once |

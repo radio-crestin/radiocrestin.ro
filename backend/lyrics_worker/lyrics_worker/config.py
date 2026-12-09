@@ -12,7 +12,7 @@ BACKEND_ENV = Path(__file__).resolve().parents[2] / '.env'
 WORKER_SETTINGS = frozenset('''
     BACKEND_URL LYRICS_WORKER_API_KEY WORKER_NAME IDLE_SECONDS WORK_DIR
     SONGS_IN_FLIGHT SEARCH_CONCURRENCY DOWNLOAD_CONCURRENCY LLM_CONCURRENCY TRANSCRIPTION_CONCURRENCY CPU_JOBS
-    LYRICS_LANGUAGES ASR_MODEL
+    LYRICS_LANGUAGES ASR_MODEL ASR_SPEED
     LLM_PROVIDER LLM_MODEL PICK_MODEL COPY_MODEL ARRANGE_MODEL TIDY_MODEL DESCRIBE_MODEL LLM_REASONING
     ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY
     MIN_MATCH_CONFIDENCE LYRICS_MATCH_THRESHOLD LYRICS_MISMATCH_THRESHOLD
@@ -58,6 +58,13 @@ def _float(name: str, default: float) -> float:
     return float(os.environ.get(name, default))
 
 
+def _speed(value: str) -> float:
+    speed = float(value)
+    if not 1.0 <= speed <= 2.0:   # ffmpeg's atempo takes 0.5-2 in one pass; past 2x, words go missing
+        raise ValueError('ASR_SPEED must be between 1 and 2')
+    return speed
+
+
 def _bool(name: str, default: bool) -> bool:
     return os.environ.get(name, '1' if default else '0').strip().lower() in ('1', 'true', 'yes', 'on')
 
@@ -77,6 +84,9 @@ class Settings:
     cpu_jobs: int = 2
     idle_seconds: float = 60.0
     asr_model: str = ''
+    # The recording is sent this many times faster: the transcription bills by the second sent. 1.5x was as
+    # accurate as 1x on the study's songs; 2x a little worse; 2.5x clearly (README.md#transcription).
+    asr_speed: float = 1.5
     languages: tuple[str, ...] = ('ro',)
     llm_provider: str = 'openrouter'
     llm_model: str = ''
@@ -159,6 +169,7 @@ class Settings:
             **{f'{job}_model': os.environ.get(f'{job.upper()}_MODEL', '')
                for job in ('pick', 'copy', 'arrange', 'tidy', 'describe')},
             llm_reasoning=os.environ.get('LLM_REASONING', 'low').strip().lower(),
+            asr_speed=_speed(os.environ.get('ASR_SPEED', '1.5')),
             min_match_confidence=_float('MIN_MATCH_CONFIDENCE', 0.7),
             lyrics_match_threshold=_float('LYRICS_MATCH_THRESHOLD', 0.4),
             lyrics_mismatch_threshold=_float('LYRICS_MISMATCH_THRESHOLD', 0.2),

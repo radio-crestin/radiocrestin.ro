@@ -21,9 +21,11 @@ def convert(source: Path, target: Path, rate: int = SPEECH_RATE, channels: int =
     return target
 
 
-def speech_mp3(source: Path, target: Path) -> Path:
-    """`source` as a small mono MP3 (16 kHz, 48 kbit/s): what a transcription API is sent."""
-    _ffmpeg(['-y', '-i', str(source), '-vn', '-ac', '1', '-ar', str(SPEECH_RATE), '-b:a', '48k', str(target)])
+def speech_mp3(source: Path, target: Path, speed: float = 1.0) -> Path:
+    """`source` as a small mono MP3 (16 kHz, 48 kbit/s), `speed` times faster at the same pitch: what a
+    transcription API is sent."""
+    faster = ['-filter:a', f'atempo={speed}'] if speed != 1.0 else []
+    _ffmpeg(['-y', '-i', str(source), '-vn', *faster, '-ac', '1', '-ar', str(SPEECH_RATE), '-b:a', '48k', str(target)])
     return target
 
 

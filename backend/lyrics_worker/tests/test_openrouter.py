@@ -54,8 +54,8 @@ def test_a_cut_answer_is_an_error_and_a_busy_openrouter_is_asked_again(api):
 def test_transcription_sends_the_whole_mix_as_a_small_mp3_and_asks_for_word_times(api, tmp_path, monkeypatch):
     made = []
 
-    def speech_mp3(source, target):
-        made.append(target.name)
+    def speech_mp3(source, target, speed):
+        made.append((target.name, speed))
         target.write_bytes(b'mp3 bytes')
         return target
 
@@ -64,19 +64,20 @@ def test_transcription_sends_the_whole_mix_as_a_small_mp3_and_asks_for_word_time
     source.write_bytes(b'webm')
     api.answers.append((200, {'text': ' Har, har ', 'usage': {'seconds': 200, 'cost': 0.0056},
                               'words': [{'word': 'Har,', 'start': 1.0, 'end': 1.4}, {'word': 'har', 'start': 1.5, 'end': None}]}))
-    transcript = Listener('microsoft/mai-transcribe-2.5').transcribe(source, 'ro')
+    transcript = Listener('microsoft/mai-transcribe-2.5', speed=1.5).transcribe(source, 'ro')
     assert transcript.text == 'Har, har' and transcript.language == 'ro'
-    assert transcript.words == ((1.0, 1.4, 'Har,'),)        # a word without its time is left out
+    # Heard 1.5 times faster: its times scaled back to the recording's; a word without its time is left out.
+    assert transcript.words == ((1.5, pytest.approx(2.1), 'Har,'),)
     body = api.calls[0]['body']
     assert api.calls[0]['url'] == 'https://openrouter.ai/api/v1/audio/transcriptions'
     assert body['model'] == 'microsoft/mai-transcribe-2.5' and body['language'] == 'ro'
     assert body['response_format'] == 'verbose_json' and body['timestamp_granularities'] == ['word']
     assert body['input_audio'] == {'data': base64.b64encode(b'mp3 bytes').decode(), 'format': 'mp3'}
-    assert made == ['audio-speech.mp3']
+    assert made == [('audio-speech.mp3', 1.5)]
 
 
 def test_openrouter_out_of_credits_puts_the_song_back_and_a_rejected_request_fails_it(api, tmp_path, monkeypatch):
-    monkeypatch.setattr(audio, 'speech_mp3', lambda source, target: target.write_bytes(b'x') and target)
+    monkeypatch.setattr(audio, 'speech_mp3', lambda source, target, speed: target.write_bytes(b'x') and target)
     source = tmp_path / 'audio.webm'
     source.write_bytes(b'webm')
     listener = Listener('microsoft/mai-transcribe-2.5')

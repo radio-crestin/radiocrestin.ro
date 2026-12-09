@@ -13,6 +13,7 @@ services:
     environment:
       - ANTHROPIC_API_KEY
       - ASR_MODEL
+      - ASR_SPEED
       - BACKEND_URL
       - BLOCKED_PAUSE_MAX_SECONDS
       - BLOCKED_PAUSE_SECONDS
