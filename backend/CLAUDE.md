@@ -146,6 +146,12 @@ def extend_superapp_settings(main_settings):
   is kept unchanged as evidence (IP, browser, browser session, the confirmations' exact text); "Evidence for the
   App Store" prints them in English. Models `models/agreements.py`, API `views/agreements_api.py`
   (/api/v1/agreements/<code>/), each kind's confirmations, page and terms `services/agreement_terms.py`.
+- An answer never changes the station by itself. One that changes its name, site, email or logo flags the
+  agreement "Changes to review"; the agreement's "Review changes" applies the ticked ones
+  (`services/agreement_changes.py`; stream addresses are only shown, changed by hand). A new logo comes from the
+  page's editor as a square PNG, is decoded and saved again by Pillow (`services/agreement_artwork.py`), and is
+  kept in private storage with the answer; `/api/v1/agreements/<code>/artwork/?v=current|pending` serves the
+  current or the pending logo to the editor (with CORS, for its canvas).
 - `Stations.platforms` (in /api/v1/stations and GraphQL) is where a station shows; every app filters by its own
   key. We choose it per station (the station's admin, "Platforms"); `services/station_platforms.py` also leaves
   out a station that asked to be removed, and, until it accepts, the platforms in "Station Platforms" settings.

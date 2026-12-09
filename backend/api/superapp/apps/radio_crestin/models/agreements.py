@@ -6,12 +6,17 @@ details and confirm its rights on its own page (www.radiocrestin.ro/actualizare-
 evidence: what was filled in, the exact confirmations shown, the terms version, when, from which IP,
 browser and browser session. Ticking the confirmations and sending the form in the representative's name
 is the electronic signature.
+
+Nothing an answer changes (name, site, email, logo) reaches the station on its own: an admin reviews the
+changes and applies the ones it wants (`services/agreement_changes.py`).
 """
 import secrets
 
+from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from superapp.apps.storage.config import get_private_storage
 from .artists import Artists
 from .stations import Stations
 
@@ -80,6 +85,10 @@ class Agreement(models.Model):
         'AgreementAnswer', verbose_name=_("Latest answer"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+',
     )
+    to_review = models.BooleanField(
+        _("Changes to review"), default=False, db_index=True,
+        help_text=_("Its latest answer changes something (name, site, email, logo) nobody reviewed yet."),
+    )
     admin_notes = models.TextField(_("Admin notes"), blank=True, default='')
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -127,6 +136,11 @@ class AgreementAnswer(models.Model):
     representative_email = models.CharField(_("Representative email"), max_length=254, blank=True, default='')
     representative_phone = models.CharField(_("Representative phone"), max_length=40, blank=True, default='')
 
+    artwork = models.ImageField(
+        _("New logo"), storage=get_private_storage, upload_to='agreements/artwork/', blank=True, default='',
+        help_text=_("The logo they sent: square PNG, at most 1024 px. Kept until an admin uses it."),
+    )
+
     notes = models.TextField(_("Notes"), blank=True, default='')
     decline_reason = models.TextField(_("Reason for declining"), blank=True, default='')
 
@@ -144,6 +158,17 @@ class AgreementAnswer(models.Model):
     )
     user_agent = models.CharField(_("User agent"), max_length=300, blank=True, default='')
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True, db_index=True)
+
+    # The review: not part of the evidence, filled in when an admin applies or dismisses the changes.
+    reviewed_at = models.DateTimeField(_("Reviewed"), null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name=_("Reviewed by"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+',
+    )
+    applied_fields = models.JSONField(
+        _("Applied to the station"), default=list, blank=True,
+        help_text=_("The changes the admin applied: name, website, public_email, artwork."),
+    )
 
     class Meta:
         managed = True

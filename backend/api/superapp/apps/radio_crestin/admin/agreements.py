@@ -5,10 +5,11 @@ from datetime import timezone as dt_timezone
 
 import unfold.decorators
 from django.contrib import admin, messages
-from django.http import HttpResponse
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
@@ -17,7 +18,7 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabular
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.agreement import AgreementForm
 from ..models import Agreement, AgreementAnswer, AgreementKind, AgreementStatus, Platform, Stations
-from ..services import agreement_emails, agreement_terms as terms, agreements
+from ..services import agreement_changes, agreement_emails, agreement_terms as terms, agreements
 from ..tasks.agreement_emails import send_agreement_request
 
 STATUS_COLORS = {
@@ -67,11 +68,24 @@ def _utc(moment) -> str:
     return moment.astimezone(dt_timezone.utc).strftime('%Y-%m-%d %H:%M UTC') if moment else ''
 
 
-def status_badge(status: str, label) -> str:
+def badge(color: str, label) -> str:
     return format_html(
         '<span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;'
-        'color:#fff;background:{}">{}</span>', STATUS_COLORS.get(status, '#6b7280'), label,
+        'color:#fff;background:{}">{}</span>', color, label,
     )
+
+
+def status_badge(status: str, label) -> str:
+    return badge(STATUS_COLORS.get(status, '#6b7280'), label)
+
+
+def artwork_url(answer: AgreementAnswer) -> str:
+    return reverse('admin:radio_crestin_agreementanswer_artwork', args=(answer.pk,))
+
+
+def logo_tag(url: str):
+    return format_html('<img src="{}" alt="" width="96" height="96" style="border-radius:12px;object-fit:cover;'
+                       'background:#1f2937">', url)
 
 
 class AnswerInline(SuperAppTabularInline):
@@ -91,9 +105,9 @@ class AnswerInline(SuperAppTabularInline):
 @admin.register(Agreement, site=superapp_admin_site)
 class AgreementAdmin(SuperAppModelAdmin):
     form = AgreementForm
-    list_display = ['title', 'kind', 'status_display', 'send_to', 'sent_count', 'last_sent_at', 'last_opened_at',
+    list_display = ['title', 'kind', 'status_display', 'review_display', 'send_to', 'sent_count', 'last_sent_at', 'last_opened_at',
                     'signer_display', 'answered_at']
-    list_filter = ['kind', 'status']
+    list_filter = ['kind', 'status', 'to_review']
     list_per_page = 100
     search_fields = ['title', 'send_to', 'code', 'answers__representative_name', 'answers__legal_name',
                      'answers__representative_email']
@@ -101,15 +115,16 @@ class AgreementAdmin(SuperAppModelAdmin):
     inlines = [AnswerInline]
     actions = ['send_request', 'regenerate_link']
     actions_list = ['create_missing', 'evidence_report', 'export_csv']
-    actions_detail = ['send_request_one', 'open_page']
+    actions_detail = ['review_changes', 'send_request_one', 'open_page']
     readonly_fields = ['status_display', 'page_link', 'sent_count', 'last_sent_at', 'first_opened_at', 'last_opened_at',
-                       'answered_at', 'latest_answer_display', 'created_at', 'updated_at']
+                       'answered_at', 'changes_display', 'latest_answer_display', 'created_at', 'updated_at']
     fieldsets = [
         (None, {
             'fields': ['kind', 'station', 'title', 'artist', 'status_display', 'send_to', 'page_link', 'admin_notes'],
             'description': _('A radio station: pick the station. A music producer: write its name and email '
                              '(and link the artist if its songs are already in the catalogue).'),
         }),
+        (_('Changes to review'), {'fields': ['changes_display']}),
         (_('Latest answer'), {'fields': ['latest_answer_display']}),
         (_('Activity'), {'fields': ['sent_count', 'last_sent_at', 'first_opened_at', 'last_opened_at', 'answered_at',
                                     'created_at', 'updated_at']}),
@@ -138,6 +153,25 @@ class AgreementAdmin(SuperAppModelAdmin):
     @admin.display(description=_('Status'), ordering='status')
     def status_display(self, obj):
         return status_badge(obj.status, obj.get_status_display())
+
+    @admin.display(description=_('Review'), ordering='to_review')
+    def review_display(self, obj):
+        return badge('#7c3aed', _('Changes to review')) if obj.to_review else ''
+
+    @admin.display(description=_('Changes to review'))
+    def changes_display(self, obj):
+        answer = obj.latest_answer
+        if answer is None:
+            return '-'
+        if not obj.to_review:
+            applied = ', '.join(answer.applied_fields) or _('nothing applied')
+            return _('Reviewed on %(when)s: %(applied)s.') % {'when': _utc(answer.reviewed_at), 'applied': applied} \
+                if answer.reviewed_at else _('None.')
+        labels = ', '.join(change.label for change in agreement_changes.changes(answer))
+        return format_html(
+            '{} <a href="{}" style="font-weight:600;text-decoration:underline">{}</a>', labels,
+            reverse('admin:radio_crestin_agreement_review_changes', args=(obj.pk,)), _('Review them'),
+        )
 
     @admin.display(description=_('Answered by'))
     def signer_display(self, obj):
@@ -169,9 +203,38 @@ class AgreementAdmin(SuperAppModelAdmin):
         )
         consents = format_html_join('', '<li style="margin-bottom:4px">{}</li>',
                                     ((item['text'],) for item in answer.consents))
-        return format_html('<table>{}</table>{}', table,
+        logo = format_html('<div style="margin-top:12px">{}</div>', logo_tag(artwork_url(answer))) \
+            if answer.artwork else ''
+        return format_html('<table>{}</table>{}{}', table, logo,
                            format_html('<ul style="list-style:disc;padding-left:20px;margin-top:12px">{}</ul>', consents)
                            if answer.consents else '')
+
+    # Reviewing ----------------------------------------------------------------------------------------
+
+    @unfold.decorators.action(description=_('Review changes'), permissions=['change'])
+    def review_changes(self, request, object_id):
+        agreement = get_object_or_404(Agreement.objects.select_related('station', 'latest_answer'), pk=object_id)
+        back = reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))
+        answer = agreement.latest_answer
+        if answer is None or agreement.station_id is None:
+            messages.info(request, _('No answer from a station to review.'))
+            return redirect(back)
+        if request.method == 'POST':
+            applied = agreement_changes.apply(answer, set(request.POST.getlist('apply')), request.user)
+            messages.success(request, _('Applied to the station: %(fields)s.') % {'fields': ', '.join(applied)}
+                             if applied else _('Nothing applied; the review is closed.'))
+            return redirect(back)
+        return TemplateResponse(request, 'admin/radio_crestin/agreement/review_changes.html', {
+            **self.admin_site.each_context(request),
+            'opts': self.model._meta,
+            'title': _('Changes from %(name)s') % {'name': agreement.title},
+            'agreement': agreement,
+            'answer': answer,
+            'answered_at': _utc(answer.created_at),
+            'changes': agreement_changes.changes(answer),
+            'artwork_url': artwork_url(answer) if answer.artwork else '',
+            'cancel_url': back,
+        })
 
     # Sending ------------------------------------------------------------------------------------------
 
@@ -275,7 +338,30 @@ class AgreementAnswerAdmin(SuperAppModelAdmin):
     date_hierarchy = 'created_at'
 
     def get_readonly_fields(self, request, obj=None):
-        return [f.name for f in self.model._meta.fields]
+        return [f.name for f in self.model._meta.fields] + ['artwork_preview']
+
+    @admin.display(description=_('New logo'))
+    def artwork_preview(self, obj):
+        return logo_tag(artwork_url(obj)) if obj.artwork else '-'
+
+    def get_urls(self):
+        return [
+            path('<int:answer_id>/artwork/', self.admin_site.admin_view(self.artwork_view),
+                 name='radio_crestin_agreementanswer_artwork'),
+        ] + super().get_urls()
+
+    def artwork_view(self, request, answer_id):
+        """The logo an answer sent, from private storage, for the admin's previews."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        answer = get_object_or_404(AgreementAnswer, pk=answer_id)
+        if not answer.artwork:
+            raise Http404
+        with answer.artwork.open('rb') as file:
+            response = HttpResponse(file.read(), content_type='image/png')
+        response['Cache-Control'] = 'private, max-age=3600'
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response
 
     def has_add_permission(self, request):
         return False

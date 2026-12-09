@@ -4,7 +4,7 @@ from .views import (
     PodHealthReportView, SessionRecordingView, DeviceRegistrationView, StationPlaylistUpdateView,
     AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView,
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
-    DailyVerseView, AgreementView,
+    DailyVerseView, AgreementView, AgreementArtworkView,
 )
 
 # App-specific URL patterns
@@ -49,4 +49,6 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/contact/', ContactMessageView.as_view(), name='api_v1_contact'),
         # An agreement's page on the website (/actualizare-radio/…, /actualizare-producator/…): read and answer
         path('api/v1/agreements/<str:code>/', AgreementView.as_view(), name='api_v1_agreement'),
+        path('api/v1/agreements/<str:code>/artwork/', AgreementArtworkView.as_view(),
+             name='api_v1_agreement_artwork'),
     ])

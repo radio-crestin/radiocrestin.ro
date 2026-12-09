@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.validators import URLValidator, validate_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -16,7 +17,7 @@ from ..models import (
     Agreement, AgreementAnswer, AgreementKind, AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType,
     Stations,
 )
-from . import agreement_terms as terms, station_platforms
+from . import agreement_artwork, agreement_changes, agreement_terms as terms, station_platforms
 from .contact_form import clean_text
 
 DEFAULT_COUNTRY = 'România'
@@ -133,13 +134,13 @@ def prefill(agreement: Agreement) -> dict:
             name=station.title,
             website=station.website or '',
             public_email=_first_email(station.email),
-            stream_urls='\n'.join(_stream_urls(station)),
+            stream_urls='\n'.join(station_stream_urls(station)),
         )
         _prefill_from_contact_message(station, values)
     return values
 
 
-def _stream_urls(station: Stations) -> list[str]:
+def station_stream_urls(station: Stations) -> list[str]:
     """The station's own stream addresses (not our HLS copies), in order, without repeats."""
     urls = [station.stream_url] + list(
         station.station_streams.filter(type=DIRECT_STREAM_TYPE, enabled=True).values_list('stream_url', flat=True)
@@ -161,6 +162,7 @@ def _prefill_from_contact_message(station: Stations, values: dict):
 def page_data(agreement: Agreement) -> dict:
     """What GET /api/v1/agreements/<code>/ returns."""
     station = agreement.station
+    pictured = station or agreement.artist
     last = agreement.latest_answer
     kind_terms = terms.terms_for(agreement)
     return {
@@ -168,10 +170,12 @@ def page_data(agreement: Agreement) -> dict:
         'status': agreement.status,
         'subject': {
             'title': station.title if station else agreement.title,
-            'thumbnail_url': (station.thumbnail_url or '') if station else '',
+            'thumbnail_url': (pictured.thumbnail_url or '') if pictured else '',
         },
         'values': prefill(agreement),
         'answer': {'decision': last.decision, 'at': last.created_at.isoformat()} if last else None,
+        # A new logo sent before and not reviewed yet: the page shows it (API .../artwork/?v=pending).
+        'artwork': {'pending': agreement_artwork.pending_answer(agreement) is not None},
         'consents': terms.consents_shown(agreement),
         'terms': {
             'version': kind_terms.version,
@@ -203,11 +207,14 @@ class Answer:
     values: dict = field(default_factory=dict)
     consents: list = field(default_factory=list)
     session_id: str = ''
+    artwork: ContentFile | None = None  # a new logo, already made a square PNG
+    keep_artwork: bool = False  # keep the new logo sent before, not reviewed yet
     errors: dict = field(default_factory=dict)
 
 
-def validate(agreement: Agreement, post) -> Answer:
-    """The page's answer (form fields, `consents` repeated per ticked key), with {field: code} errors."""
+def validate(agreement: Agreement, post, files=None) -> Answer:
+    """The page's answer (form fields, `consents` repeated per ticked key, an `artwork` file or
+    `artwork_keep=1`), with {field: code} errors."""
     session_id = str(post.get('session_id', ''))
     answer = Answer(decision=post.get('decision', ''), session_id=session_id if SESSION_ID.match(session_id) else '')
     if answer.decision not in Decision.values:
@@ -233,6 +240,7 @@ def validate(agreement: Agreement, post) -> Answer:
 
     if answer.decision == Decision.ACCEPT:
         _check_accept(agreement, post, answer)
+        _check_artwork(post, files, answer)
     else:
         answer.values = {name: answer.values[name] if name in DECLINE_FIELDS else '' for name in names}
         _require(answer, DECLINE_REQUIRED)
@@ -268,6 +276,17 @@ def _check_accept(agreement: Agreement, post, answer: Answer):
     answer.consents = [consent for consent in shown if consent['key'] in ticked]
 
 
+def _check_artwork(post, files, answer: Answer):
+    upload = files.get('artwork') if files else None
+    if not upload:
+        answer.keep_artwork = post.get('artwork_keep') == '1'
+        return
+    try:
+        answer.artwork = agreement_artwork.clean_upload(upload)
+    except agreement_artwork.ArtworkError as error:
+        answer.errors['artwork'] = error.code
+
+
 def _require(answer: Answer, names):
     for name in names:
         if not answer.values.get(name) and name not in answer.errors:
@@ -275,9 +294,11 @@ def _require(answer: Answer, names):
 
 
 def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> AgreementAnswer:
-    """Stores the answer, unchanged from then on, and moves the agreement to Accepted or Declined."""
+    """Stores the answer, unchanged from then on, and moves the agreement to Accepted or Declined. What it
+    changes on the station waits for an admin's review (services/agreement_changes.py)."""
+    kept = agreement_artwork.pending_answer(agreement) if answer.keep_artwork else None
     with transaction.atomic():
-        stored = AgreementAnswer.objects.create(
+        stored = AgreementAnswer(
             agreement=agreement,
             decision=answer.decision,
             session_id=answer.session_id,
@@ -288,12 +309,18 @@ def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', us
             user_agent=(user_agent or '')[:300],
             **answer.values,
         )
+        if answer.artwork:
+            stored.artwork.save(answer.artwork.name, answer.artwork, save=False)
+        elif kept:
+            stored.artwork.name = kept.artwork.name  # the same file: it was never reviewed
+        stored.save()
         agreement.latest_answer = stored
         agreement.answered_at = stored.created_at
         agreement.status = AgreementStatus.ACCEPTED if answer.decision == Decision.ACCEPT else AgreementStatus.DECLINED
+        agreement.to_review = agreement_changes.needs_review(stored)
         if agreement.station_id:
             agreement.title = agreement.station.title
-        agreement.save(update_fields=['latest_answer', 'answered_at', 'status', 'title', 'updated_at'])
+        agreement.save(update_fields=['latest_answer', 'answered_at', 'status', 'to_review', 'title', 'updated_at'])
         if agreement.station_id:
             # The answer decides where the station shows, at once (a removal request: nowhere).
             station_platforms.refresh(agreement.station)
