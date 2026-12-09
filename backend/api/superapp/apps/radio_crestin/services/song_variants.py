@@ -418,6 +418,8 @@ def rename(song: Songs, title: str, artist_name: Optional[str], sent: Sent) -> S
     if other is not None and other.pk != song.pk:
         kept, merged = keeper(song, other)
         song = merge(merged, kept)
+        # The merge deletes an artist no song names any more: the one found may have gone with the duplicate.
+        artist = _artist(artist_name, dirty_metadata=False, spelled_right=sent.source == SongVariantSource.WORKER)
     named = _titled(title, artist)
     if (song.name, song.artist_id) != (title, artist.pk if artist else None) and (named is None or named.pk == song.pk):
         before = song.artist

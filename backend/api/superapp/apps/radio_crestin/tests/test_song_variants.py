@@ -254,6 +254,15 @@ class NearDuplicatesMadeBeforeTests(TestCase):
         self.assertEqual(songs(), [('Betel', 'Pace'), ('Elim', 'Har')])
         self.assertTrue(SongVariant.objects.filter(key=f'#{broken.pk}').exists())
 
+    def test_renamed_to_an_artists_only_song_it_merges_with_it_and_keeps_that_artist(self):
+        # The song kept is the older; merging drops the duplicate's artist, which had only that song, for a
+        # moment: the renamed song must not point at the deleted row.
+        older = Songs.objects.create(name='Isus s-a nascut - David Lela')
+        Songs.objects.create(name='Isus s-a nascut', artist=Artists.objects.create(name='David Lela', dirty_metadata=True))
+        kept = song_variants.rename(older, 'Isus s-a nascut', 'David Lela', song_variants.Sent())
+        self.assertEqual(songs(), [('David Lela', 'Isus s-a nascut')])
+        self.assertTrue(Artists.objects.filter(pk=kept.artist_id).exists())
+
     def test_rows_made_before_that_are_not_songs_are_flagged(self):
         song = Songs.objects.create(name='Neemia 12', artist=Artists.objects.create(name='www.rvesv.ro'))
         while song_variants.upsert():
