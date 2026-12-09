@@ -1,3 +1,4 @@
+from unittest import mock
 """One row per song: what the scrapers and the pods send is put right and found by any spelling of the song
 (services/song_names.py, services/song_variants.py), duplicates are merged, and the songs made before are put
 right a batch at a time."""
@@ -64,9 +65,9 @@ class StationsSendTests(TestCase):
                                    ('Advent Quartet', 'Cand pe nori El va veni (Instrumental)')])
 
     def test_a_clock_time_as_the_artist_is_dropped_and_the_song_in_the_title_found(self):
-        report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='22:59')
-        report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='23:04')
-        self.assertEqual(songs(), [('Gabi Ilut', 'Dragoste de Tata')])
+        report('radio-pod', 'GABI_ILEA - Dragoste_de_Tata (03:45)', artist='22:59')
+        report('radio-pod', 'GABI_ILEA - Dragoste_de_Tata (03:45)', artist='23:04')
+        self.assertEqual(songs(), [('Gabi Ilea', 'Dragoste de Tata')])
 
     def test_every_spelling_of_a_song_is_the_same_song_and_keeps_what_was_sent_and_by_whom(self):
         scrape(self.station, name='Slava pentru imparat', artist='Alin si Emima Timofte',
@@ -174,11 +175,11 @@ class MergeTests(TestCase):
 @override_settings(CACHES=DUMMY_CACHE)
 class SongsMadeBeforeTests(TestCase):
     def test_they_are_put_right_and_merged_a_batch_at_a_time(self):
-        gabi = Artists.objects.create(name='GABI ILUT')
+        gabi = Artists.objects.create(name='GABI ILEA')
         clean = Songs.objects.create(name='Dragoste de Tata', artist=gabi)
         clock = Artists.objects.create(name='22:59')
-        junk = [Songs.objects.create(name='GABI_ILUT - Dragoste_de_Tata (03:45)', artist=clock),
-                Songs.objects.create(name='GABI ILUT - Dragoste de Tata (03:45)', artist=Artists.objects.create(name='08:14'))]
+        junk = [Songs.objects.create(name='GABI_ILEA - Dragoste_de_Tata (03:45)', artist=clock),
+                Songs.objects.create(name='GABI ILEA - Dragoste de Tata (03:45)', artist=Artists.objects.create(name='08:14'))]
         inside = Songs.objects.create(name='Adriana Stoica- Du te la El la cruce')
         StationsNowPlayingHistory.objects.create(station=make_station('radio-test'), song=junk[0],
                                                  timestamp='2026-12-09T10:00Z')
@@ -187,11 +188,11 @@ class SongsMadeBeforeTests(TestCase):
         self.assertEqual(song_variants.upsert(), 2)
         self.assertEqual(song_variants.upsert(), 0)
 
-        self.assertEqual(songs(), [('Adriana Stoica', 'Du te la El la cruce'), ('GABI ILUT', 'Dragoste de Tata')])
+        self.assertEqual(songs(), [('Adriana Stoica', 'Du te la El la cruce'), ('GABI ILEA', 'Dragoste de Tata')])
         self.assertEqual(StationsNowPlayingHistory.objects.get().song_id, clean.pk)
         inside.refresh_from_db()
         self.assertEqual(inside.name, 'Du te la El la cruce')
-        self.assertEqual(song_variants.find_or_create('GABI_ILUT - Dragoste_de_Tata (03:45)', '21:00'), clean)
+        self.assertEqual(song_variants.find_or_create('GABI_ILEA - Dragoste_de_Tata (03:45)', '21:00'), clean)
 
 
 @override_settings(CACHES=DUMMY_CACHE)
@@ -363,6 +364,24 @@ class ArtistTests(TestCase):
         Songs.objects.create(name='Colind', artist=written)
         song_variants.merge_artists(written, plain)
         self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Ioan Țăranu'])
+
+    def test_a_song_sent_under_an_artists_alias_is_that_artists(self):
+        kept = Artists.objects.create(name='Beniamin Buble')
+        Songs.objects.create(name='Har minunat', artist=kept)
+        alias = Artists.objects.create(name='Beni Buble', dirty_metadata=True)
+        Songs.objects.create(name='Pace', artist=alias)
+        with mock.patch.object(song_variants, '_aliases', return_value={'beni buble': 'Beniamin Buble'}):
+            Artists.objects.filter(pk=alias.pk).update(key='')     # as after a new alias: keyed again, merged
+            song_variants.upsert_artists()
+            self.assertEqual(song_variants.find_or_create('Un cantec nou', 'Beni Buble').artist, kept)
+        self.assertEqual(sorted(Songs.objects.values_list('name', 'artist__name')),
+                         [('Har minunat', 'Beniamin Buble'), ('Pace', 'Beniamin Buble'), ('Un cantec nou', 'Beniamin Buble')])
+
+    def test_an_artist_sent_without_some_letters_is_the_one_with_them(self):
+        artist = Artists.objects.create(name='Cristian Văduva și Cristiana')
+        self.assertEqual(song_variants.find_or_create('Cine canta', 'Cristian Vduva i Cristiana').artist, artist)
+        Artists.objects.create(name='Ana Pop')
+        self.assertEqual(song_variants.find_or_create('Cine canta', 'Ana Pop').artist.name, 'Ana Pop')
 
     @override_settings(CACHES=DUMMY_CACHE)
     def test_an_artist_the_old_catalogue_knew_is_known_from_its_first_song(self):
