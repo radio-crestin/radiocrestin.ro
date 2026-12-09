@@ -10,7 +10,7 @@ from superapp.apps.email.tests.helpers import (
     PUBLIC_KEY, STORAGE_PATH, FakeResponse, mailbox, signed, telnyx_api,
 )
 
-TEXT_URL = 'https://email-content.telnyxstorage.com/bodies/m1.txt'
+TEXT_URL = 'https://us-east-1.telnyxcloudstorage.com/bodies/m1.txt'
 FILE_URL = 'https://email-content.telnyxstorage.com/files/photo.png'
 PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64
 
@@ -129,3 +129,32 @@ class SignatureTests(TestCase):
         self.assertFalse(telnyx.signature_is_valid(raw + b' ', signature, timestamp, PUBLIC_KEY))
         self.assertFalse(telnyx.signature_is_valid(raw, 'not base64!', timestamp, PUBLIC_KEY))
         self.assertFalse(telnyx.signature_is_valid(raw, signature, 'soon', PUBLIC_KEY))
+
+
+@override_settings(TELNYX_API_KEY='key', SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class ReplyTests(TestCase):
+    def test_a_reply_to_received_mail_goes_out_as_a_telnyx_reply_draft(self):
+        box = mailbox()
+        received = inbound.receive(box, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Question', text='Hi', provider_id='in-1', message_id='<q1@x>'))
+        reply = outbox.create(box, to=['ana@example.com'], cc=['ion@example.com'], subject='Re: Question',
+                              text='Answer', parent=received, kind='reply')
+        patches, calls = telnyx_api({
+            'POST /email_inboxes/inbox-1/messages/in-1/drafts': FakeResponse(201, {'data': {'id': 'draft-1'}}),
+            'POST /email_inboxes/inbox-1/drafts/draft-1/send': FakeResponse(200, {'data': {'id': 'out-1'}}),
+        })
+        with patches:
+            outbox.deliver(reply)
+        draft_body = calls[0][1]['json']
+        self.assertEqual((draft_body['to'], draft_body['cc']), ([{'email': 'ana@example.com'}], [{'email': 'ion@example.com'}]))
+        self.assertNotIn('in_reply_to_message_id', draft_body)
+        reply.refresh_from_db()
+        self.assertEqual((reply.status, reply.provider_id, reply.thread_id), (Status.SENT, 'out-1', received.thread_id))
+
+    def test_a_reply_to_our_own_sent_mail_is_threaded_by_its_id(self):
+        box = mailbox()
+        sent = outbox.create(box, to=['ana@example.com'], subject='Hello', text='x')
+        Email.objects.filter(pk=sent.pk).update(status=Status.SENT, provider_id='out-0')
+        sent.refresh_from_db()
+        follow_up = outbox.create(box, to=['ana@example.com'], subject='Re: Hello', text='y', parent=sent, kind='reply')
+        self.assertEqual(telnyx.message_body(follow_up)['in_reply_to_message_id'], 'out-0')

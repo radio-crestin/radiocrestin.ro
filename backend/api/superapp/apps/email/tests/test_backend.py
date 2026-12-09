@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.core import mail
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.test import TestCase, override_settings
@@ -59,6 +61,13 @@ class PlatformEmailTests(TestCase):
         self.assertEqual((email_obj.body_text, email_obj.body_html), ('', ''))
         self.assertEqual(self._sent_body()['text_body'], 'Code: 123456')
         self.assertNotIn('X-Email-Private', self._sent_body().get('headers', {}))
+
+    def test_a_telnyx_outage_is_tried_once_more(self):
+        responses = iter([FakeResponse(503, {'errors': []}), FakeResponse(202, {'data': {'id': 'msg-2'}})])
+        with mock.patch('superapp.apps.email.connectors.telnyx.requests.request', side_effect=lambda *a, **k: next(responses)), \
+                mock.patch('superapp.apps.email.connectors.telnyx.time.sleep'):
+            mail.send_mail('Hi', 'Body', None, ['ana@example.com'])
+        self.assertEqual(Email.objects.get().provider_id, 'msg-2')
 
     def test_a_failed_send_is_kept_with_its_error(self):
         self.calls.clear()

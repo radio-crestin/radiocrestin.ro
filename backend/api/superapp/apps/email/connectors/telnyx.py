@@ -24,8 +24,10 @@ logger = logging.getLogger(__name__)
 
 API = 'https://api.telnyx.com/v2'
 TIMEOUT = 20
-CONTENT_HOSTS = ('telnyx.com', 'telnyxstorage.com')
+# Telnyx's documented hosts, and the storage that serves inbox bodies (us-east-1.telnyxcloudstorage.com).
+CONTENT_HOSTS = ('telnyx.com', 'telnyxstorage.com', 'telnyxcloudstorage.com')
 SIGNATURE_TOLERANCE_SECONDS = 300
+RETRY_AFTER_SECONDS = 2
 SYNC_OVERLAP_SECONDS = 600
 MAX_PAGES = 20
 SPAM_LABELS = {'spam', 'telnyx:spam'}
@@ -39,10 +41,15 @@ def _api_key() -> str:
 
 
 def request(method: str, path: str, *, json=None, params=None, headers=None) -> dict:
-    response = requests.request(
-        method, f'{API}{path}', json=json, params=params, timeout=TIMEOUT, allow_redirects=False,
-        headers={'Authorization': f'Bearer {_api_key()}', 'Accept': 'application/json', **(headers or {})},
-    )
+    """One Telnyx API call; a 5xx is tried once more (sends carry an Idempotency-Key, so never twice)."""
+    for attempt in range(2):
+        response = requests.request(
+            method, f'{API}{path}', json=json, params=params, timeout=TIMEOUT, allow_redirects=False,
+            headers={'Authorization': f'Bearer {_api_key()}', 'Accept': 'application/json', **(headers or {})},
+        )
+        if response.status_code < 500 or attempt:
+            break
+        time.sleep(RETRY_AFTER_SECONDS)
     if response.status_code >= 400:
         raise ConnectorError(f'Telnyx {method} {path}: {response.status_code} {response.text[:500]}')
     return response.json() if response.content else {}
@@ -97,9 +104,9 @@ def _attachments(email_obj) -> list[dict]:
     return items
 
 
-def message_body(email_obj) -> dict:
+def _content(email_obj) -> dict:
+    """Recipients, subject, bodies and files, as both a send and a reply draft take them."""
     body = {
-        'from': _address(email_obj.from_email, email_obj.from_name),
         'to': [_address(address) for address in email_obj.to_emails],
         'subject': email_obj.subject,
         'text_body': email_obj.body_text,
@@ -115,11 +122,22 @@ def message_body(email_obj) -> dict:
     attachments = _attachments(email_obj)
     if attachments:
         body['attachments'] = attachments
+    return body
+
+
+def received_through_telnyx(email_obj) -> bool:
+    return (email_obj.direction == 'incoming' and email_obj.mailbox.receiving == 'telnyx'
+            and bool(email_obj.provider_id) and not email_obj.provider_id.startswith('imap:'))
+
+
+def message_body(email_obj) -> dict:
+    """POST /email_messages: a new email, a forward, or a reply to one sent from here (threaded by Telnyx)."""
+    body = {'from': _address(email_obj.from_email, email_obj.from_name), **_content(email_obj)}
     custom = {name: value for name, value in (email_obj.headers or {}).items() if name.lower().startswith('x-')}
     if custom:
         body['headers'] = custom
     parent = email_obj.parent
-    if parent is not None and parent.provider_id:
+    if parent is not None and parent.provider_id and parent.direction == 'outgoing':
         if email_obj.kind == 'forward':
             body['forward_of_message_id'] = parent.provider_id
         else:
@@ -128,7 +146,21 @@ def message_body(email_obj) -> dict:
     return body
 
 
+def _send_reply_draft(email_obj, parent) -> SendResult:
+    """A reply to received mail: Telnyx's reply draft carries its In-Reply-To and References (headers set on a
+    plain send are replaced), with Cc, Bcc and files as written here."""
+    inbox = inbox_id(email_obj.mailbox)
+    body = {'from_name': email_obj.from_name, **_content(email_obj)} if email_obj.from_name else _content(email_obj)
+    draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
+    sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
+                   headers={'Idempotency-Key': str(email_obj.id)})
+    return SendResult(provider_id=(sent.get('data') or {}).get('id', ''))
+
+
 def send(email_obj) -> SendResult:
+    parent = email_obj.parent
+    if parent is not None and email_obj.kind != 'forward' and received_through_telnyx(parent):
+        return _send_reply_draft(email_obj, parent)
     body = message_body(email_obj)
     try:
         data = request('POST', '/email_messages', json=body, headers={'Idempotency-Key': str(email_obj.id)})

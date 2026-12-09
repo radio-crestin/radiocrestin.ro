@@ -11,8 +11,9 @@ Email for a SuperApp: mailboxes that send and receive through connectors, an inb
   reply, reply all, forward, new emails, drafts, attachments, and each recipient's delivery status.
 - **The platform's mail.** `send_mail()` and `EmailMessage(...).send()` anywhere are stored in the sender's
   mailbox (by address, else the default one), sent by its connector, and show in Sent. The header
-  `X-Email-Private: 1` marks sign-in codes and links: never shown, deleted once sent. With no mailbox,
-  mail goes to `SUPERAPP_EMAIL_FALLBACK_BACKEND` (the console by default).
+  `X-Email-Private: 1` marks sign-in codes and links: never shown, deleted once sent. With `DEBUG` on,
+  mail no mailbox can send (none, or no key) goes to `SUPERAPP_EMAIL_FALLBACK_BACKEND` (the console); in
+  production it raises, so a sign-in code never lands in a log.
 - **`email_received`** (`superapp.apps.email.signals`) fires once per email stored.
 
 ## Safety
@@ -23,8 +24,8 @@ Email for a SuperApp: mailboxes that send and receive through connectors, an inb
   a PNG, JPEG, GIF or WebP show inline; every other file downloads, with `nosniff` and a sandbox CSP.
 - Telnyx webhooks are read only with a valid Ed25519 signature less than 5 minutes old, and a received mail
   is never taken from the webhook: it only starts a sync that reads the mail from the Telnyx API.
-- Bodies and files of received mail are fetched only over https from `telnyx.com`/`telnyxstorage.com`, without
-  redirects and within size limits.
+- Bodies and files of received mail are fetched only over https from Telnyx's hosts (`telnyx.com`,
+  `telnyxstorage.com`, `telnyxcloudstorage.com`), without redirects and within size limits.
 
 ## Install
 
@@ -55,6 +56,10 @@ python manage.py sync_emails   # fetches what already arrived; Celery beat repea
 ```
 
 Celery runs the syncs, the forwarding and the retries (`tasks.py`).
+
+Give the app a key that can do only this: a Telnyx API key with a scope (IAM enabled) of `email.send`,
+`email_inbox.list`, `email_inbox_message.list`, `email_inbox_message.forward`, `email_draft.create_reply` and
+`email_draft.send`. Setting up the domain's webhook (`telnyx_email_webhook`) needs a broader key, once.
 
 ## Upgrading from 0.0.x
 

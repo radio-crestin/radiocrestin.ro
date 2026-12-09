@@ -25,8 +25,8 @@ def is_ready(mailbox) -> bool:
 
 def can_forward_as_received(email_obj) -> bool:
     """Telnyx forwards a received email itself, as it came; other mailboxes send a copy."""
-    return (email_obj.mailbox.receiving == 'telnyx' and bool(email_obj.provider_id)
-            and not email_obj.provider_id.startswith('imap:'))
+    from .telnyx import received_through_telnyx
+    return received_through_telnyx(email_obj)
 
 
 __all__ = [
