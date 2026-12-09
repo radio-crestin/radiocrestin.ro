@@ -18,9 +18,9 @@
                 {% for id in selected_ids %}<input type="hidden" name="_selected_action" value="{{ id }}">{% endfor %}
 
                 <h3 class="font-semibold text-lg text-important">
-                    {% blocktrans count total=with_address|length %}Send the request to {{ total }} station?{% plural %}Send the request to {{ total }} stations?{% endblocktrans %}
+                    {% blocktrans count total=with_address|length %}Send the request to {{ total }} recipient?{% plural %}Send the request to {{ total }} recipients?{% endblocktrans %}
                 </h3>
-                <p>{% trans "Stations that already got one receive it again as a reminder. Each station gets its own secret link." %}</p>
+                <p>{% trans "Those that already got one receive it again as a reminder. Each gets its own secret link." %}</p>
 
                 {% if with_address %}
                     <ul class="list-disc pl-6">
@@ -38,7 +38,7 @@
 
                 {% if preview %}
                     <div class="border border-base-200 rounded-default p-4 dark:border-base-700">
-                        <div class="text-xs opacity-70 mb-1">{% blocktrans with station=with_address.0 %}The email {{ station }} gets{% endblocktrans %}</div>
+                        <div class="text-xs opacity-70 mb-1">{% blocktrans with name=with_address.0 %}The email {{ name }} gets{% endblocktrans %}</div>
                         <div class="font-semibold mb-2">{{ preview.subject }}</div>
                         <pre style="white-space:pre-wrap;font-family:inherit;margin:0">{{ preview.body }}</pre>
                     </div>

@@ -8,11 +8,11 @@ A platform is left out when:
 The apps show a station only on the platforms it lists. A station that shows nowhere is left out of the
 API's station lists, so app versions that don't read `platforms` yet don't show it either.
 """
-from ..models import Decision, Platform, StationAgreement, StationPlatformSettings, Stations
+from ..models import Agreement, Decision, Platform, StationPlatformSettings, Stations
 
 
-def compute(station: Stations, agreement: StationAgreement | None, required: set[str]) -> list[str]:
-    answer = agreement.latest_submission if agreement else None
+def compute(station: Stations, agreement: Agreement | None, required: set[str]) -> list[str]:
+    answer = agreement.latest_answer if agreement else None
     if answer is not None and answer.decision == Decision.DECLINE:
         return []
     accepted = answer is not None
@@ -24,8 +24,8 @@ def _required() -> set[str]:
     return set(StationPlatformSettings.load().permission_required_platforms or [])
 
 
-def _agreement(station: Stations) -> StationAgreement | None:
-    return StationAgreement.objects.select_related('latest_submission').filter(station=station).first()
+def _agreement(station: Stations) -> Agreement | None:
+    return Agreement.objects.select_related('latest_answer').filter(station=station).first()
 
 
 def refresh(station: Stations, required: set[str] | None = None) -> bool:

@@ -1,4 +1,5 @@
-"""The station's agreement page (www.radiocrestin.ro/acord-statie/<code>/): GET what it shows, POST its answer.
+"""An agreement's page (www.radiocrestin.ro/actualizare-radio/<slug>/<code>/, /actualizare-producator/…):
+GET what it shows, POST its answer.
 
 The code is the only credential. Unknown codes answer 404 and count toward a per-IP limit, so codes
 can't be guessed; a client over it gets 429 even for a real code.
@@ -14,18 +15,18 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import get_usage
 
-from ..models import StationAgreement
-from ..services import station_agreements
-from ..tasks.station_agreement_emails import send_station_agreement_answer_emails
+from ..models import Agreement
+from ..services import agreements
+from ..tasks.agreement_emails import send_agreement_answer_emails
 from ..utils.client_request import client_country, client_ip, safe_ip
 
 logger = logging.getLogger(__name__)
 
 CODE_PATTERN = re.compile(r'^[a-z0-9]{6,32}$')
 MAX_BODY_BYTES = 64 * 1024
-REQUEST_RATE = ('station-agreement-ip', '120/h')
-MISS_RATE = ('station-agreement-miss', '20/h')
-ANSWER_RATES = (('station-agreement-answer-ip', 'ip', '30/h'), ('station-agreement-answer-code', 'code', '20/h'))
+REQUEST_RATE = ('agreement-ip', '120/h')
+MISS_RATE = ('agreement-miss', '20/h')
+ANSWER_RATES = (('agreement-answer-ip', 'ip', '30/h'), ('agreement-answer-code', 'code', '20/h'))
 
 
 def _json(data, status=200) -> JsonResponse:
@@ -47,8 +48,8 @@ def _over(usage: dict, increment: bool) -> bool:
 
 
 @method_decorator(csrf_exempt, name='dispatch')
-class StationAgreementView(View):
-    """GET /api/v1/station-agreements/<code>/ -> the page's data (services/station_agreements.page_data).
+class AgreementView(View):
+    """GET /api/v1/agreements/<code>/ -> the page's data (services/agreements.page_data).
 
     POST, as multipart/form-data or urlencoded (no preflight): the answer's fields, `decision`
     (accept | decline) and `consents` once per ticked key. 200 with the page's data, 400 with
@@ -66,7 +67,7 @@ class StationAgreementView(View):
     def _agreement(self, request, code: str):
         agreement = None
         if CODE_PATTERN.match(code):
-            agreement = (StationAgreement.objects.select_related('station', 'latest_submission')
+            agreement = (Agreement.objects.select_related('station', 'latest_answer')
                          .filter(code=code).first())
         if agreement is None:
             _usage(request, MISS_RATE[0], self.ip, MISS_RATE[1], increment=True)
@@ -76,8 +77,8 @@ class StationAgreementView(View):
         agreement = self._agreement(request, code)
         if agreement is None:
             return _json({'status': 'not_found'}, 404)
-        station_agreements.mark_opened(agreement)
-        return _json({'status': 'ok', **station_agreements.page_data(agreement)})
+        agreements.mark_opened(agreement)
+        return _json({'status': 'ok', **agreements.page_data(agreement)})
 
     def post(self, request, code):
         try:
@@ -99,22 +100,22 @@ class StationAgreementView(View):
         except (RequestDataTooBig, TooManyFieldsSent, SuspiciousOperation, MultiPartParserError):
             return _json({'status': 'invalid', 'errors': {'form': 'invalid'}}, 400)
 
-        answer = station_agreements.validate(post)
+        answer = agreements.validate(agreement, post)
         if answer.errors:
             return _json({'status': 'invalid', 'errors': answer.errors}, 400)
         for group, key, rate in ANSWER_RATES:
             _usage(request, group, keys[key], rate, increment=True)
 
-        submission = station_agreements.record(
+        stored = agreements.record(
             agreement, answer, ip=safe_ip(client_ip(request)), country_code=client_country(request) or '',
             user_agent=request.META.get('HTTP_USER_AGENT', ''),
         )
         try:
-            send_station_agreement_answer_emails.delay(submission.pk)
+            send_agreement_answer_emails.delay(stored.pk)
         except Exception as error:  # The answer is stored; the emails are a convenience.
-            logger.error('Could not queue the emails for station agreement answer %s: %s', submission.pk, error)
+            logger.error('Could not queue the emails for agreement answer %s: %s', stored.pk, error)
         agreement.refresh_from_db()
-        return _json({'status': 'ok', **station_agreements.page_data(agreement)})
+        return _json({'status': 'ok', **agreements.page_data(agreement)})
 
     def options(self, request, *args, **kwargs):
         response = _json({})

@@ -368,21 +368,21 @@ class StationsAdmin(SuperAppModelAdmin):
     @admin.display(description=_("Agreement"))
     def agreement_display(self, obj):
         """The station's permission for the apps (Station Agreements), linked to it."""
-        from .station_agreements import status_badge
+        from .agreements import status_badge
 
         agreement = getattr(obj, 'agreement', None)
         if agreement is None:
             return '-'
-        url = reverse('admin:radio_crestin_stationagreement_change', args=(agreement.pk,))
+        url = reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))
         return format_html('<a href="{}">{}</a>', url, status_badge(agreement.status, agreement.get_status_display()))
 
     @unfold.decorators.action(description=_("Agreement"), permissions=['change'])
     def open_agreement(self, request, object_id: int):
         """The station's agreement, created (addressed to the station's email) if it has none."""
-        from ..services import station_agreements
+        from ..services import agreements
 
-        agreement = station_agreements.for_station(Stations.objects.get(pk=object_id))
-        return redirect(reverse('admin:radio_crestin_stationagreement_change', args=(agreement.pk,)))
+        agreement = agreements.for_station(Stations.objects.get(pk=object_id))
+        return redirect(reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)))
 
     @unfold.decorators.action(description=_("Rebuild website now"), permissions=['change'])
     def rebuild_website(self, request):

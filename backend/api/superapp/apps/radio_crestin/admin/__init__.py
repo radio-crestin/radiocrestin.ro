@@ -7,7 +7,7 @@ from .announcements import AnnouncementAdmin
 from .forms import FormAdmin, FormSubmissionAdmin
 from .artists import ArtistsAdmin
 from .contact_messages import ContactMessageAdmin
-from .station_agreements import StationAgreementAdmin, StationAgreementSubmissionAdmin
+from .agreements import AgreementAdmin, AgreementAnswerAdmin
 from .station_platform_settings import StationPlatformSettingsAdmin
 from .listening_sessions import ListeningSessionsAdmin
 from .posts import PostsAdmin
@@ -36,8 +36,8 @@ __all__ = [
     'FormSubmissionAdmin',
     'ArtistsAdmin',
     'ContactMessageAdmin',
-    'StationAgreementAdmin',
-    'StationAgreementSubmissionAdmin',
+    'AgreementAdmin',
+    'AgreementAnswerAdmin',
     'StationPlatformSettingsAdmin',
     'ListeningSessionsAdmin',
     'PostsAdmin',

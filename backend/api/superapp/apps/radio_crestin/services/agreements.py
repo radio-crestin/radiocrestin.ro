@@ -1,7 +1,8 @@
-"""Station agreements: creating the requests, what the station's page shows, and recording its answers.
+"""Agreements: creating the requests, what the party's page shows, and recording its answers.
 
-The page is www.radiocrestin.ro/acord-statie/<code>/; it reads and writes through
-/api/v1/station-agreements/<code>/ (views/station_agreements_api.py).
+The pages are www.radiocrestin.ro/actualizare-radio/<slug>/<code>/ (stations) and
+/actualizare-producator/<slug>/<code>/ (music producers); they read and write through
+/api/v1/agreements/<code>/ (views/agreements_api.py).
 """
 import re
 from dataclasses import dataclass, field
@@ -12,28 +13,27 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..models import (
-    AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType, StationAgreement,
-    StationAgreementSubmission, Stations,
+    Agreement, AgreementAnswer, AgreementKind, AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType,
+    Stations,
 )
-from . import station_agreement_terms as terms, station_platforms
+from . import agreement_terms as terms, station_platforms
 from .contact_form import clean_text
 
 DEFAULT_COUNTRY = 'România'
 DIRECT_STREAM_TYPE = 'direct_stream'
 
 # name: (max length, kind). Kinds: text, multiline, email, url, owner_type.
-FIELDS = {
-    'station_name': (200, 'text'),
-    'station_website': (300, 'url'),
-    'station_email': (254, 'email'),
-    'stream_urls': (2000, 'multiline'),
+COMMON_FIELDS = {
+    'name': (200, 'text'),
+    'website': (300, 'url'),
+    'public_email': (254, 'email'),
     'owner_type': (16, 'owner_type'),
     'legal_name': (200, 'text'),
     'tax_id': (40, 'text'),
     'registration_number': (80, 'text'),
     'address': (300, 'text'),
     'country': (100, 'text'),
-    'music_licences': (1000, 'multiline'),
+    'rights_info': (1000, 'multiline'),
     'representative_name': (100, 'text'),
     'representative_role': (100, 'text'),
     'representative_email': (254, 'email'),
@@ -41,14 +41,17 @@ FIELDS = {
     'notes': (2000, 'multiline'),
     'decline_reason': (2000, 'multiline'),
 }
-ACCEPT_REQUIRED = (
-    'station_name', 'owner_type', 'legal_name', 'address', 'country',
-    'representative_name', 'representative_email',
-)
-# Required unless the station belongs to an individual.
+# Each kind's own fields, and which of them it must fill in to accept.
+OWN_FIELDS = {
+    AgreementKind.STATION: ({'stream_urls': (2000, 'multiline')}, ()),
+    AgreementKind.PRODUCER: ({'catalogue': (2000, 'multiline')}, ('catalogue',)),
+}
+ACCEPT_REQUIRED = ('name', 'owner_type', 'legal_name', 'address', 'country', 'representative_name',
+                   'representative_email')
+# Required unless the owner is an individual.
 ENTITY_REQUIRED = ('tax_id', 'representative_role')
 DECLINE_REQUIRED = ('representative_name', 'representative_email')
-DECLINE_FIELDS = ('station_name', 'representative_name', 'representative_role', 'representative_email',
+DECLINE_FIELDS = ('name', 'representative_name', 'representative_role', 'representative_email',
                   'representative_phone', 'decline_reason')
 
 _url_validator = URLValidator(schemes=['http', 'https'])
@@ -56,20 +59,25 @@ _url_validator = URLValidator(schemes=['http', 'https'])
 SESSION_ID = re.compile(r'^[A-Za-z0-9-]{8,64}$')
 
 
+def fields_of(kind: str) -> dict:
+    return {**COMMON_FIELDS, **OWN_FIELDS[kind][0]}
+
+
 # Creating requests ---------------------------------------------------------------------------------------
 
-def for_station(station: Stations) -> StationAgreement:
+def for_station(station: Stations) -> Agreement:
     """The station's agreement, created (addressed to the station's email) the first time."""
-    existing = StationAgreement.objects.filter(station=station).first()
+    existing = Agreement.objects.filter(station=station).first()
     if existing:
         return existing
     try:
         with transaction.atomic():
-            return StationAgreement.objects.create(
-                station=station, station_title=station.title, send_to=_first_email(station.email),
+            return Agreement.objects.create(
+                kind=AgreementKind.STATION, station=station, title=station.title,
+                send_to=_first_email(station.email),
             )
     except IntegrityError:  # created meanwhile
-        return StationAgreement.objects.get(station=station)
+        return Agreement.objects.get(station=station)
 
 
 def create_missing() -> int:
@@ -78,12 +86,12 @@ def create_missing() -> int:
     return sum(1 for station in stations if for_station(station))
 
 
-def regenerate_code(agreement: StationAgreement) -> str:
+def regenerate_code(agreement: Agreement) -> str:
     """A new secret link; the old one stops working at once."""
     for _attempt in range(5):
         try:
             with transaction.atomic():
-                agreement.code = StationAgreement._meta.get_field('code').default()
+                agreement.code = Agreement._meta.get_field('code').default()
                 agreement.save(update_fields=['code', 'updated_at'])
                 return agreement.code
         except IntegrityError:
@@ -109,27 +117,25 @@ def _is_email(value: str) -> bool:
 
 # What the page shows --------------------------------------------------------------------------------------
 
-def prefill(agreement: StationAgreement) -> dict:
-    """The form's starting values: the station's last answer, else what we know about the station."""
-    last = agreement.latest_submission
+def prefill(agreement: Agreement) -> dict:
+    """The form's starting values: the last answer, else what we know (the station, the producer's name)."""
+    names = fields_of(agreement.kind)
+    last = agreement.latest_answer
     if last is not None:
         # A reason belongs to the answer it came with.
-        return {name: '' if name == 'decline_reason' else getattr(last, name) for name in FIELDS}
+        return {name: '' if name == 'decline_reason' else getattr(last, name) for name in names}
 
+    values = {name: '' for name in names}
+    values.update(name=agreement.title, country=DEFAULT_COUNTRY, representative_email=agreement.send_to)
     station = agreement.station
-    values = {name: '' for name in FIELDS}
-    values['country'] = DEFAULT_COUNTRY
-    values['representative_email'] = agreement.send_to
     if station is not None:
         values.update(
-            station_name=station.title,
-            station_website=station.website or '',
-            station_email=_first_email(station.email),
+            name=station.title,
+            website=station.website or '',
+            public_email=_first_email(station.email),
             stream_urls='\n'.join(_stream_urls(station)),
         )
         _prefill_from_contact_message(station, values)
-    else:
-        values['station_name'] = agreement.station_title
     return values
 
 
@@ -152,28 +158,24 @@ def _prefill_from_contact_message(station: Stations, values: dict):
     values['representative_email'] = values['representative_email'] or message.email
 
 
-def page_data(agreement: StationAgreement) -> dict:
-    """What GET /api/v1/station-agreements/<code>/ returns."""
+def page_data(agreement: Agreement) -> dict:
+    """What GET /api/v1/agreements/<code>/ returns."""
     station = agreement.station
-    last = agreement.latest_submission
+    last = agreement.latest_answer
+    kind_terms = terms.terms_for(agreement)
     return {
+        'kind': agreement.kind,
         'status': agreement.status,
-        'station': {
-            'title': station.title if station else agreement.station_title,
-            'slug': station.slug if station else '',
+        'subject': {
+            'title': station.title if station else agreement.title,
             'thumbnail_url': (station.thumbnail_url or '') if station else '',
-            'website': (station.website or '') if station else '',
         },
         'values': prefill(agreement),
-        'answer': {
-            'decision': last.decision,
-            'at': last.created_at.isoformat(),
-            'terms_version': last.terms_version,
-        } if last else None,
-        'consents': terms.public_consents(),
+        'answer': {'decision': last.decision, 'at': last.created_at.isoformat()} if last else None,
+        'consents': terms.consents_shown(agreement),
         'terms': {
-            'version': terms.TERMS_VERSION,
-            'url': terms.terms_url(),
+            'version': kind_terms.version,
+            'url': terms.terms_url(agreement),
             'privacy_url': terms.privacy_url(),
             'operator': terms.OPERATOR_NAME,
             'contact_email': terms.CONTACT_EMAIL,
@@ -181,14 +183,14 @@ def page_data(agreement: StationAgreement) -> dict:
     }
 
 
-def mark_opened(agreement: StationAgreement):
+def mark_opened(agreement: Agreement):
     now = timezone.now()
     updates = {'last_opened_at': now}
     if agreement.first_opened_at is None:
         updates['first_opened_at'] = now
     if agreement.status in (AgreementStatus.NOT_SENT, AgreementStatus.SENT):
         updates['status'] = AgreementStatus.OPENED
-    StationAgreement.objects.filter(pk=agreement.pk).update(**updates)
+    Agreement.objects.filter(pk=agreement.pk).update(**updates)
     for name, value in updates.items():
         setattr(agreement, name, value)
 
@@ -204,7 +206,7 @@ class Answer:
     errors: dict = field(default_factory=dict)
 
 
-def validate(post) -> Answer:
+def validate(agreement: Agreement, post) -> Answer:
     """The page's answer (form fields, `consents` repeated per ticked key), with {field: code} errors."""
     session_id = str(post.get('session_id', ''))
     answer = Answer(decision=post.get('decision', ''), session_id=session_id if SESSION_ID.match(session_id) else '')
@@ -212,7 +214,8 @@ def validate(post) -> Answer:
         answer.errors['decision'] = 'invalid_choice'
         return answer
 
-    for name, (max_length, kind) in FIELDS.items():
+    names = fields_of(agreement.kind)
+    for name, (max_length, kind) in names.items():
         value = clean_text(post.get(name, ''))
         if kind != 'multiline':
             value = ' '.join(value.split())
@@ -229,9 +232,9 @@ def validate(post) -> Answer:
         answer.values[name] = value
 
     if answer.decision == Decision.ACCEPT:
-        _check_accept(post, answer)
+        _check_accept(agreement, post, answer)
     else:
-        answer.values = {name: answer.values[name] if name in DECLINE_FIELDS else '' for name in FIELDS}
+        answer.values = {name: answer.values[name] if name in DECLINE_FIELDS else '' for name in names}
         _require(answer, DECLINE_REQUIRED)
     return answer
 
@@ -249,23 +252,20 @@ def _check(kind: str, value: str):
     return None
 
 
-def _getlist(post, name: str) -> set:
-    return set(post.getlist(name)) if hasattr(post, 'getlist') else set(post.get(name, []))
-
-
-def _check_accept(post, answer: Answer):
-    required = list(ACCEPT_REQUIRED)
+def _check_accept(agreement: Agreement, post, answer: Answer):
+    required = [*ACCEPT_REQUIRED, *OWN_FIELDS[agreement.kind][1]]
     if answer.values['owner_type'] != OwnerType.INDIVIDUAL:
         required += ENTITY_REQUIRED
     _require(answer, required)
     answer.values['decline_reason'] = ''
 
-    ticked = _getlist(post, 'consents')
-    missing = [key for key in terms.CONSENT_KEYS if key not in ticked]
+    ticked = set(post.getlist('consents')) if hasattr(post, 'getlist') else set(post.get('consents', []))
+    shown = terms.consents_shown(agreement)
+    missing = [consent['key'] for consent in shown if consent['key'] not in ticked]
     if missing:
         answer.errors['consents'] = 'required'
         answer.errors.update({f'consent_{key}': 'required' for key in missing})
-    answer.consents = [{'key': key, 'text': terms.consent_text(key)} for key in terms.CONSENT_KEYS if key in ticked]
+    answer.consents = [consent for consent in shown if consent['key'] in ticked]
 
 
 def _require(answer: Answer, names):
@@ -274,36 +274,35 @@ def _require(answer: Answer, names):
             answer.errors[name] = 'required'
 
 
-
-def record(agreement: StationAgreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> StationAgreementSubmission:
-    """Stores the answer as a new, unchanged submission and moves the agreement to Accepted or Declined."""
+def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> AgreementAnswer:
+    """Stores the answer, unchanged from then on, and moves the agreement to Accepted or Declined."""
     with transaction.atomic():
-        submission = StationAgreementSubmission.objects.create(
+        stored = AgreementAnswer.objects.create(
             agreement=agreement,
             decision=answer.decision,
             session_id=answer.session_id,
             consents=answer.consents,
-            terms_version=terms.TERMS_VERSION if answer.decision == Decision.ACCEPT else '',
+            terms_version=terms.terms_for(agreement).version if answer.decision == Decision.ACCEPT else '',
             ip=ip,
             country_code=(country_code or '')[:2],
             user_agent=(user_agent or '')[:300],
             **answer.values,
         )
-        agreement.latest_submission = submission
-        agreement.answered_at = submission.created_at
+        agreement.latest_answer = stored
+        agreement.answered_at = stored.created_at
         agreement.status = AgreementStatus.ACCEPTED if answer.decision == Decision.ACCEPT else AgreementStatus.DECLINED
-        if agreement.station_id and agreement.station.title != agreement.station_title:
-            agreement.station_title = agreement.station.title
-        agreement.save(update_fields=['latest_submission', 'answered_at', 'status', 'station_title', 'updated_at'])
         if agreement.station_id:
-            # The answer decides where the station shows, at once (a decline: nowhere).
+            agreement.title = agreement.station.title
+        agreement.save(update_fields=['latest_answer', 'answered_at', 'status', 'title', 'updated_at'])
+        if agreement.station_id:
+            # The answer decides where the station shows, at once (a removal request: nowhere).
             station_platforms.refresh(agreement.station)
-    return submission
+    return stored
 
 
 # Sending --------------------------------------------------------------------------------------------------
 
-def mark_sent(agreement: StationAgreement):
+def mark_sent(agreement: Agreement):
     """Counts a request email; an agreement nobody answered yet moves to Sent."""
     agreement.sent_count += 1
     agreement.last_sent_at = timezone.now()

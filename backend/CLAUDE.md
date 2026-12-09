@@ -138,15 +138,18 @@ def extend_superapp_settings(main_settings):
     # Add navigation, middleware, etc.
 ```
 
-## Station agreements and platforms
-- A station's permission for the apps (App Store guideline 5.2.3): admin "Station Agreements" creates one per
-  station and emails its secret link (www.radiocrestin.ro/acord-statie/<code>/); the station's answers are kept
-  unchanged as evidence ("Evidence for the App Store" prints them in English). Models
-  `models/station_agreements.py`, API `views/station_agreements_api.py`, confirmations and terms version
-  `services/station_agreement_terms.py`.
+## Agreements and station platforms
+- Permission for what the apps carry (App Store guideline 5.2.3), from radio stations and from music producers
+  (their songs, for the music on demand). Admin "Agreements" creates one per station (or a producer by hand) and
+  emails its secret link: www.radiocrestin.ro/actualizare-radio/<slug>/<code>/ for a station,
+  /actualizare-producator/<slug>/<code>/ for a producer (the code opens it; the slug only reads well). Each answer
+  is kept unchanged as evidence (IP, browser, browser session, the confirmations' exact text); "Evidence for the
+  App Store" prints them in English. Models `models/agreements.py`, API `views/agreements_api.py`
+  (/api/v1/agreements/<code>/), each kind's confirmations, page and terms `services/agreement_terms.py`.
 - `Stations.platforms` (in /api/v1/stations and GraphQL) is where a station shows; every app filters by its own
-  key. It is computed by `services/station_platforms.py` from the admin's "Hidden on", the station's latest
-  answer and "Station Platforms" settings; a station that shows nowhere is left out of the public lists.
+  key. We choose it per station (the station's admin, "Platforms"); `services/station_platforms.py` also leaves
+  out a station that asked to be removed, and, until it accepts, the platforms in "Station Platforms" settings.
+  A station that shows nowhere is left out of the public lists.
 
 ## Environment Configuration
 

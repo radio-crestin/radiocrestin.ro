@@ -2,7 +2,7 @@
 {% if reminder %}
 Revin cu rugămintea de mai jos, în caz că v-a scăpat primul email.
 {% endif %}
-Sunt Iosif, de la Radio Creștin (radiocrestin.ro). {{ station_title }} apare în aplicațiile noastre, iar acum actualizăm datele stațiilor.
+Sunt Iosif, de la Radio Creștin (radiocrestin.ro). {{ title }} apare în aplicațiile noastre, iar acum actualizăm datele stațiilor.
 
 V-aș ruga să verificați datele stației și să alegeți unde doriți să apară: pe site, pe telefon, pe Apple TV, Android TV sau în mașină. Am completat deja ce știm, așa că durează doar două-trei minute:
 
@@ -10,7 +10,7 @@ V-aș ruga să verificați datele stației și să alegeți unde doriți să apa
 
 La final vă rog să confirmați că stația are drepturile pentru ce difuzează. Apple și Google ne cer asta pentru aplicații.
 
-Linkul este doar pentru {{ station_title }}, așa că vă rog să nu-l dați mai departe. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+Linkul este doar pentru {{ title }}, așa că vă rog să nu-l dați mai departe. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
 
 Mulțumesc frumos,
 {{ sender_name }}

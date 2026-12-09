@@ -12,7 +12,7 @@ from .delete_old_announcement_events import delete_old_announcement_events
 from .trigger_web_deploy import trigger_web_deploy
 from .notify_contact_message import notify_contact_message
 from .update_announcement_stat_buckets import update_announcement_stat_buckets
-from .station_agreement_emails import send_station_agreement_answer_emails, send_station_agreement_request
+from .agreement_emails import send_agreement_answer_emails, send_agreement_request
 
 __all__ = [
     'delete_stale_listening_sessions',
@@ -25,6 +25,6 @@ __all__ = [
     'trigger_web_deploy',
     'notify_contact_message',
     'update_announcement_stat_buckets',
-    'send_station_agreement_request',
-    'send_station_agreement_answer_emails',
+    'send_agreement_request',
+    'send_agreement_answer_emails',
 ]

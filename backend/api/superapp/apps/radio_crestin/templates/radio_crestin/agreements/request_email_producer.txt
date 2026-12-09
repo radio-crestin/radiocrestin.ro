@@ -1,0 +1,18 @@
+{% autoescape off %}Bună ziua,
+{% if reminder %}
+Revin cu rugămintea de mai jos, în caz că v-a scăpat primul email.
+{% endif %}
+Sunt Iosif, de la Radio Creștin (radiocrestin.ro). Pregătim în aplicațiile noastre o secțiune de muzică creștină la cerere și ne-ar plăcea să includem și melodiile dumneavoastră.
+
+V-aș ruga să completați câteva date și să ne spuneți unde găsim melodiile. Durează doar două-trei minute:
+
+{{ page_url }}
+
+La final vă rog să confirmați că aveți drepturile pentru melodiile pe care ni le dați. Apple și Google ne cer asta pentru aplicații.
+
+Linkul este doar pentru {{ title }}, așa că vă rog să nu-l dați mai departe. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+
+Mulțumesc frumos,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

@@ -291,7 +291,7 @@ class SidebarLinkTests(TestCase):
         self.assertFalse([link for link in links if 'posthog' in link])
         links = {link.split('?')[0] for link in links}
         # From each share link's visit count, and from each station agreement's answers.
-        linked_elsewhere = {'radio_crestin_sharelinkvisit', 'radio_crestin_stationagreementsubmission'}
+        linked_elsewhere = {'radio_crestin_sharelinkvisit', 'radio_crestin_agreementanswer'}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry
