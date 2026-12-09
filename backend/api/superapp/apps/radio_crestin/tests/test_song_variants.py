@@ -364,6 +364,20 @@ class ArtistTests(TestCase):
         song_variants.merge_artists(written, plain)
         self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Ioan Țăranu'])
 
+    @override_settings(CACHES=DUMMY_CACHE)
+    def test_a_lead_artists_song_credited_with_others_is_the_leads(self):
+        lead = Artists.objects.create(name='Adi Hentea', dirty_metadata=True)
+        kept = Songs.objects.create(name='O, vino azi Emanuel', artist=lead)
+        credited = Artists.objects.create(name='Adi Hentea, Patrick Stepan & Friends', dirty_metadata=True)
+        Songs.objects.create(name='O vino azi, Emanuel', artist=credited)
+        duo = Artists.objects.create(name='Catalin si Ramona Lup', dirty_metadata=True)
+        Songs.objects.create(name='Imparatul nostru', artist=duo)
+        Songs.objects.create(name='Imparatul nostru', artist=Artists.objects.create(name='Ramona Lup', dirty_metadata=True))
+        self.assertEqual(song_variants.merge_lead_artists(), 1)
+        self.assertEqual(Songs.objects.filter(name__icontains='vino azi').get(), kept)
+        self.assertFalse(Artists.objects.filter(pk=credited.pk).exists())
+        self.assertEqual(Songs.objects.filter(name='Imparatul nostru').count(), 2)      # Ramona leads no duo
+
     def test_a_scraped_artist_no_song_names_any_more_is_deleted(self):
         song = Songs.objects.create(name='Har', artist=Artists.objects.create(name='Elim Band', dirty_metadata=True))
         song_variants.rename(song, 'Har', 'Corul Elim', song_variants.Sent(source='worker'))
