@@ -644,6 +644,13 @@ const documentNodeQueryGetStations = DocumentNode(
                               selectionSet: null,
                             ),
                             FieldNode(
+                              name: NameNode(value: 'youtube_url'),
+                              alias: null,
+                              arguments: [],
+                              directives: [],
+                              selectionSet: null,
+                            ),
+                            FieldNode(
                               name: NameNode(value: 'artist'),
                               alias: null,
                               arguments: [],
@@ -2682,6 +2689,7 @@ class Query$GetStations$stations$now_playing$song {
     this.thumbnail_url,
     this.has_lyrics,
     this.categories,
+    this.youtube_url,
     this.artist,
     this.$__typename = 'SongType',
   });
@@ -2694,6 +2702,7 @@ class Query$GetStations$stations$now_playing$song {
     final l$thumbnail_url = json['thumbnail_url'];
     final l$has_lyrics = json['has_lyrics'];
     final l$categories = json['categories'];
+    final l$youtube_url = json['youtube_url'];
     final l$artist = json['artist'];
     final l$$__typename = json['__typename'];
     return Query$GetStations$stations$now_playing$song(
@@ -2704,6 +2713,7 @@ class Query$GetStations$stations$now_playing$song {
       categories: (l$categories as List<dynamic>?)
           ?.map((e) => (e as String))
           .toList(),
+      youtube_url: (l$youtube_url as String?),
       artist: l$artist == null
           ? null
           : Query$GetStations$stations$now_playing$song$artist.fromJson(
@@ -2723,6 +2733,8 @@ class Query$GetStations$stations$now_playing$song {
 
   final List<String>? categories;
 
+  final String? youtube_url;
+
   final Query$GetStations$stations$now_playing$song$artist? artist;
 
   final String $__typename;
@@ -2739,6 +2751,8 @@ class Query$GetStations$stations$now_playing$song {
     _resultData['has_lyrics'] = l$has_lyrics;
     final l$categories = categories;
     _resultData['categories'] = l$categories?.map((e) => e).toList();
+    final l$youtube_url = youtube_url;
+    _resultData['youtube_url'] = l$youtube_url;
     final l$artist = artist;
     _resultData['artist'] = l$artist?.toJson();
     final l$$__typename = $__typename;
@@ -2753,6 +2767,7 @@ class Query$GetStations$stations$now_playing$song {
     final l$thumbnail_url = thumbnail_url;
     final l$has_lyrics = has_lyrics;
     final l$categories = categories;
+    final l$youtube_url = youtube_url;
     final l$artist = artist;
     final l$$__typename = $__typename;
     return Object.hashAll([
@@ -2761,6 +2776,7 @@ class Query$GetStations$stations$now_playing$song {
       l$thumbnail_url,
       l$has_lyrics,
       l$categories == null ? null : Object.hashAll(l$categories.map((v) => v)),
+      l$youtube_url,
       l$artist,
       l$$__typename,
     ]);
@@ -2811,6 +2827,11 @@ class Query$GetStations$stations$now_playing$song {
     } else if (l$categories != lOther$categories) {
       return false;
     }
+    final l$youtube_url = youtube_url;
+    final lOther$youtube_url = other.youtube_url;
+    if (l$youtube_url != lOther$youtube_url) {
+      return false;
+    }
     final l$artist = artist;
     final lOther$artist = other.artist;
     if (l$artist != lOther$artist) {
@@ -2849,6 +2870,7 @@ abstract class CopyWith$Query$GetStations$stations$now_playing$song<TRes> {
     String? thumbnail_url,
     bool? has_lyrics,
     List<String>? categories,
+    String? youtube_url,
     Query$GetStations$stations$now_playing$song$artist? artist,
     String? $__typename,
   });
@@ -2874,6 +2896,7 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing$song<TRes>
     Object? thumbnail_url = _undefined,
     Object? has_lyrics = _undefined,
     Object? categories = _undefined,
+    Object? youtube_url = _undefined,
     Object? artist = _undefined,
     Object? $__typename = _undefined,
   }) => _then(
@@ -2891,6 +2914,9 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing$song<TRes>
       categories: categories == _undefined
           ? _instance.categories
           : (categories as List<String>?),
+      youtube_url: youtube_url == _undefined
+          ? _instance.youtube_url
+          : (youtube_url as String?),
       artist: artist == _undefined
           ? _instance.artist
           : (artist as Query$GetStations$stations$now_playing$song$artist?),
@@ -2925,6 +2951,7 @@ class _CopyWithStubImpl$Query$GetStations$stations$now_playing$song<TRes>
     String? thumbnail_url,
     bool? has_lyrics,
     List<String>? categories,
+    String? youtube_url,
     Query$GetStations$stations$now_playing$song$artist? artist,
     String? $__typename,
   }) => _res;

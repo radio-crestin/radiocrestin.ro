@@ -281,8 +281,35 @@ void main() {
       );
     });
 
+    /// Expects the YouTube code over the list to open the song [label]
+    /// names: its own video when it has one, under "Deschide pe YouTube",
+    /// else its search, under "Caută pe YouTube". Returns whether it is the
+    /// video.
+    bool expectSongYoutubeCode(RadioApp app, String? label) {
+      final song = label?.split(',').first ?? '';
+      final start = StationCatalog.historySongStart(song);
+      expect(start, isNotNull, reason: 'a song in focus, not "$label"');
+      final video = StationCatalog.historySongVideo(
+          start!.millisecondsSinceEpoch ~/ 1000);
+      final sheet = find.byType(TvYoutubeSearchSheet);
+      final link = app.tester.widget<TvYoutubeSearchSheet>(sheet).link.uri;
+      Finder onSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text));
+      if (video != null) {
+        expect(link.toString(), video, reason: '$song: its own video');
+        expect(onSheet('Deschide pe YouTube'), findsOneWidget);
+      } else {
+        expect(link.host, 'www.youtube.com', reason: '$song: a search');
+        expect(link.path, '/results', reason: '$song: a search');
+        expect(link.queryParameters['search_query'], '$song History artist');
+        expect(onSheet('Caută pe YouTube'), findsOneWidget);
+      }
+      return video != null;
+    }
+
     test(
-        'a song\'s YouTube search opens over the list and comes back to it; '
+        'a song\'s YouTube video, else its YouTube search, opens over the '
+        'list and comes back to it; '
         'going down, the list runs back an hour at a time to the end of the '
         'station\'s history', (app) async {
       final pressedAt = await app.pressCard(Stations.delta);
@@ -297,22 +324,30 @@ void main() {
       expect(find.text('Gata'), findsNothing,
           reason: 'the list has no "Gata": Back closes it');
 
-      // The YouTube search over the list, and back to the same song.
-      await app.pressRemote(LogicalKeyboardKey.arrowDown);
-      final chosen = app.focusedLabel;
-      await app.pressRemote(LogicalKeyboardKey.select);
-      await app.waitFor(
-          () => find.byType(TvYoutubeSearchSheet).evaluate().isNotEmpty,
-          reason: 'the song\'s YouTube search to open');
-      expect(find.byType(TvSheetPanel), findsOneWidget,
-          reason: 'the list stays open under it');
-      await app.tester.binding.handlePopRoute();
-      await app.waitFor(
-        () =>
-            find.byType(TvYoutubeSearchSheet).evaluate().isEmpty &&
-            app.focusedLabel == chosen,
-        reason: 'Back to come back to the list, on the same song',
-      );
+      // Two songs side by side, one with its own video and one without:
+      // each opens its YouTube code over the list, and Back comes back to
+      // the same song.
+      final opened = <bool>{};
+      for (var n = 0; n < 2; n++) {
+        await app.pressRemote(LogicalKeyboardKey.arrowDown);
+        final chosen = app.focusedLabel;
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(
+            () => find.byType(TvYoutubeSearchSheet).evaluate().isNotEmpty,
+            reason: 'the song\'s YouTube code to open');
+        expect(find.byType(TvSheetPanel), findsOneWidget,
+            reason: 'the list stays open under it');
+        opened.add(expectSongYoutubeCode(app, chosen));
+        await app.tester.binding.handlePopRoute();
+        await app.waitFor(
+          () =>
+              find.byType(TvYoutubeSearchSheet).evaluate().isEmpty &&
+              app.focusedLabel == chosen,
+          reason: 'Back to come back to the list, on the same song',
+        );
+      }
+      expect(opened, {true, false},
+          reason: 'a song with its own video and one without');
 
       // Down to the end: older hours come in under the last song.
       String? before;

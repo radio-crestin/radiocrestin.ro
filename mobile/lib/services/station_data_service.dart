@@ -1969,8 +1969,9 @@ class StationDataService {
 
   /// [song] with what [known], the same song from the live or listening
   /// list, says that [song] doesn't: a song heard from the playlist's tag
-  /// (B14 hint) has no `has_lyrics` or `categories`, and would otherwise
-  /// hide its lyrics button.
+  /// (B14 hint) has no `has_lyrics`, `categories` or `youtube_url`, and
+  /// would otherwise hide its lyrics button and search YouTube in place of
+  /// opening its own video.
   static Map<String, dynamic>? _withKnownDetails(
     Map<String, dynamic>? song,
     Map<String, dynamic>? known,
@@ -1982,7 +1983,14 @@ class StationDataService {
       ...song,
       'has_lyrics': song['has_lyrics'] ?? known['has_lyrics'],
       'categories': song['categories'] ?? known['categories'],
+      'youtube_url': song['youtube_url'] ?? _youtubeUrlOf(known),
     };
+  }
+
+  /// [song]'s own YouTube link, or null when it has none or it isn't text.
+  static String? _youtubeUrlOf(Map<String, dynamic> song) {
+    final url = song['youtube_url'];
+    return url is String ? url : null;
   }
 
   /// GraphQL `SongType` JSON, or null when [song] lacks an id or a name.
@@ -2004,6 +2012,8 @@ class StationDataService {
       'categories': song['categories'] is List
           ? (song['categories'] as List).whereType<String>().toList()
           : null,
+      // And its own video, which its YouTube button opens.
+      'youtube_url': _youtubeUrlOf(song),
       'artist': hasArtist
           ? {
               '__typename': 'ArtistType',

@@ -516,6 +516,15 @@ $_bipbop/v2/prog_index.m3u8
   /// a row is.
   static String historySongName(int startSeconds) => 'History $startSeconds';
 
+  /// The own YouTube video of the history song that started at
+  /// [startSeconds], or null: every other song has one, so the list shows
+  /// both kinds side by side.
+  static String? historySongVideo(int startSeconds) =>
+      (startSeconds ~/ historyStep.inSeconds).isEven
+          ? 'https://www.youtube.com/watch?v=e2e'
+              '${(startSeconds % 100000000).toString().padLeft(8, '0')}'
+          : null;
+
   /// When the song named [name] started ([historySongName]).
   static DateTime? historySongStart(String name) {
     final seconds = int.tryParse(name.split(' ').elementAtOrNull(1) ?? '');
@@ -569,6 +578,7 @@ $_bipbop/v2/prog_index.m3u8
           'id': seconds,
           'name': historySongName(seconds),
           'thumbnail_url': null,
+          'youtube_url': historySongVideo(seconds),
           'artist': {
             'id': station.id * 1000 + 1,
             'name': 'History artist',
