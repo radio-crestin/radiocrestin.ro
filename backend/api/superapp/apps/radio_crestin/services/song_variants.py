@@ -183,6 +183,7 @@ def _named_right(artist: Artists, sent: Optional[str] = None) -> Artists:
     "Traian Dorz", "Ioan Țăranu"), when no other artist has that name. A name an editor wrote stays: one not
     scraped, nor as a station sent it."""
     name = _aliases().get(_spelling_key(artist.name)) or song_names.spaced(artist.name)
+    name = name[:1].upper() + name[1:]     # "rromii din Bacesti" as "Rromii din Bacesti"
     if (sent and _spelling_key(sent) not in _aliases() and _better_written(sent, name) and artist_key(sent) == artist_key(name)
             and (artist.dirty_metadata or SongVariant.objects.filter(raw_artist=artist.name).exists())):
         name = sent

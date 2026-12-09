@@ -367,7 +367,7 @@ def name_case(name: str) -> str:
     short word without vowels ("TB Music") or one with dots ("B.B.S.O.")."""
     words = (name or '').split()
     if not words or (name != name.lower() and name != name.upper()):
-        return name
+        return name[:1].upper() + name[1:]     # "rromii din Bacesti" as "Rromii din Bacesti"
     if name == name.upper() and len(words) == 1 and len(name) <= 5:
         return name
     return ' '.join(_name_word(word, index, name == name.upper()) for index, word in enumerate(words))
@@ -748,6 +748,10 @@ def _edits(a: str, b: str, limit: int) -> int:
     return previous[-1]
 
 
+# A title's last word when a station cut it at an elision's hyphen ("El s" for "El s-a nascut").
+CUT_AT_ELISION = frozenset('snmltd')
+
+
 def one_song(a: str, b: str) -> Optional[str]:
     """When `a` and `b`, two titles of one artist, are one song, the title to keep; else None. One song: a letter
     or two apart (long titles; the better spelled kept, else the first in order), one cut short ("Când pe nori El va ve": the whole one
@@ -762,6 +766,8 @@ def one_song(a: str, b: str) -> Optional[str]:
         return None
     (short, ws), (whole, wl) = sorted(((a, wa), (b, wb)), key=lambda pair: (len(pair[1]), len(' '.join(pair[1]))))
     added = len(wl) - len(ws)
+    if len(ws) >= 2 and len(ws[-1]) == 1 and ws[-1] in CUT_AT_ELISION and wl[:len(ws)] == ws and added > 0:
+        return whole        # "El s", "Speranta s": cross-one cuts its titles at the hyphen of "s-a"
     if len(ws) >= CUT_MIN_WORDS and wl[:len(ws)] == ws and 0 < added <= MAX_ADDED_WORDS:
         return short if set(wl[len(ws):]) <= ADDED_WORDS else whole
     if (len(ws) > CUT_MIN_WORDS and 0 <= added <= MAX_ADDED_WORDS and wl[:len(ws) - 1] == ws[:-1]

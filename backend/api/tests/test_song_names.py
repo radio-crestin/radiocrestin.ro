@@ -240,7 +240,7 @@ def test_a_programmes_title_is_the_same_every_airing():
 
 
 @pytest.mark.parametrize('title, artist, expected', [
-    ('Amazing Grace (feat. Rebecca St James)', 'for KING & COUNTRY', ('Amazing Grace', 'for KING & COUNTRY')),
+    ('Amazing Grace (feat. Rebecca St James)', 'for KING & COUNTRY', ('Amazing Grace', 'For KING & COUNTRY')),
     ('Din dragoste(2011)', 'Emanuel Murariu', ('Din dragoste', 'Emanuel Murariu')),
     ('Gandurile Tale (cu intro)', 'Sunny Tranca', ('Gandurile Tale', 'Sunny Tranca')),
     ('The First Noel (Instrumental)', 'Josh Wilson', ('The First Noel (Instrumental)', 'Josh Wilson')),
@@ -382,7 +382,7 @@ def test_a_band_named_by_a_year_stays_before_it_is_known():
     ('ma pe stanca Ta - Speranta si Prietenii', 'Du', ('Du-ma pe stanca Ta', 'Speranta si Prietenii')),
     ('ai dat harul', 'Simina vol.3 -Mi', ('Mi-ai dat harul', 'Simina')),
     ('lea - Intalnirea decisiva', 'Papa Paul al VI', ('Intalnirea decisiva', 'Papa Paul al VI-lea')),
-    ('mi inima - corul de copii SCLIPIRI', 'Schimba', ('Schimba-mi inima', 'corul de copii SCLIPIRI')),
+    ('mi inima - corul de copii SCLIPIRI', 'Schimba', ('Schimba-mi inima', 'Corul de copii SCLIPIRI')),
     ('mi plec genunchi', 'Jeanina Ivascu', ('Mi plec genunchi', 'Jeanina Ivascu')),    # a name: not rejoined
     ('intr o iesle mică', 'Izvorașul', ('Intr o iesle mică', 'Izvorașul')),
     ('am o pace', 'elvis din barbulesti', ('Am o pace', 'Elvis din Barbulesti')),     # a name in small letters
@@ -471,7 +471,7 @@ def test_clitic_endings_credits_and_songs_sent_as_the_artist(title, artist, expe
 @pytest.mark.parametrize('title, artist, expected', [
     ('“Ce frumoase îți sunt picioarele (9 dec.)”', 'Traian Dorz', ('Ce frumoase îți sunt picioarele', 'Traian Dorz')),
     ('Oana Fisca', 'Iti multumesc, Isus', ('Iti multumesc, Isus', 'Oana Fisca')),       # sent the other way around
-    ('Joy To The World', 'for KING & COUNTRY', ('Joy To The World', 'for KING & COUNTRY')),
+    ('Joy To The World', 'for KING & COUNTRY', ('Joy To The World', 'For KING & COUNTRY')),
     ('Sing Your Praise To The Lord', 'Amy Grant', ('Sing Your Praise To The Lord', 'Amy Grant')),
     ('Filipeni 4:6,7', '', ('Filipeni 4:6, 7', None)),
     ('Doamne,Tu esti bun', 'Elim', ('Doamne, Tu esti bun', 'Elim')),
@@ -711,3 +711,16 @@ def test_a_title_split_inside_its_brackets_is_joined_again():
 
 def test_a_stations_signal_is_no_song():
     assert song_names.not_a_song('SEMNAL Tatal nostru', 'Unknown Artist')
+
+
+@pytest.mark.parametrize('a, b, keep', [
+    ('El s', 'El s-a nascut', 'El s-a nascut'),
+    ('Speranta s', 'Speranta s a nascut', 'Speranta s a nascut'),
+    ('El', 'El s-a nascut', None),
+])
+def test_a_title_cut_at_an_elision_is_the_whole_one(a, b, keep):
+    assert song_names.one_song(a, b) == keep
+
+
+def test_an_artist_starts_with_a_capital():
+    assert tidy('Sarbatorile au sosit', 'rromii din Bacesti') == ('Sarbatorile au sosit', 'Rromii din Bacesti')

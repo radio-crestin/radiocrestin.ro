@@ -377,6 +377,11 @@ class ArtistTests(TestCase):
         self.assertEqual(sorted(Songs.objects.values_list('name', 'artist__name')),
                          [('Har minunat', 'Beniamin Buble'), ('Pace', 'Beniamin Buble'), ('Un cantec nou', 'Beniamin Buble')])
 
+    def test_an_artist_named_in_small_letters_first_gets_a_capital(self):
+        artist = Artists.objects.create(name='rromii din Bacesti', dirty_metadata=True)
+        self.assertEqual(song_variants._named_right(artist).name, 'Rromii din Bacesti')
+        self.assertEqual(song_variants.find_or_create('Sarbatorile au sosit', 'rromii din Bacesti').artist, artist)
+
     def test_an_artist_sent_without_some_letters_is_the_one_with_them(self):
         artist = Artists.objects.create(name='Cristian Văduva și Cristiana')
         self.assertEqual(song_variants.find_or_create('Cine canta', 'Cristian Vduva i Cristiana').artist, artist)
