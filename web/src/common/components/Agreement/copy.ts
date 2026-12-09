@@ -25,6 +25,7 @@ export const KIND_COPY = {
       back: "Vreau să rămână stația, înapoi la date",
     },
     subject: { title: "Stația", hint: "Așa cum apare în Radio Creștin. Corectați ce nu este bine." },
+    artworkCaption: "Sigla stației din aplicații. Pentru altă siglă, scrieți-ne la {email}.",
     ownerHint: "Cine deține stația și răspunde pentru ce difuzează.",
     representativeHint: "Persoana care răspunde în numele stației. Aici trimitem o copie a datelor.",
     fields: {
@@ -65,6 +66,7 @@ export const KIND_COPY = {
       back: "M-am răzgândit, înapoi la date",
     },
     subject: { title: "Artistul sau producătorul", hint: "Numele sub care apar melodiile." },
+    artworkCaption: "Imaginea din aplicații. Pentru alta, scrieți-ne la {email}.",
     ownerHint: "Cine deține drepturile asupra melodiilor și răspunde pentru ele.",
     representativeHint: "Persoana care răspunde în numele producătorului. Aici trimitem o copie a datelor.",
     fields: {

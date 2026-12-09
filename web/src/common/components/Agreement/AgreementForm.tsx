@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import ContactPage from "@/components/Contact/ContactPage";
 import Field, { inputId } from "@/components/Contact/Field";
 import { fill, type FieldCopy } from "@/components/Contact/copyText";
-import { CheckIcon } from "@/components/Contact/icons";
+import { CheckIcon, MusicIcon, RadioIcon } from "@/components/Contact/icons";
 import { isRequired, withScheme, type Errors, type FieldDef, type FieldError, type Values } from "@/components/Contact/schema";
 import contactStyles from "@/components/Contact/styles.module.scss";
 import { answerAgreement, loadAgreement, type AgreementPage } from "@/services/agreement";
@@ -34,6 +34,9 @@ type Banner = keyof typeof COPY.banners;
 
 const NO_STATIONS: never[] = [];
 const NONE_TICKED: ReadonlySet<string> = new Set();
+
+// Our own logo stands in for a station without artwork: the top bar already shows it.
+const isOwnArtwork = (url: string) => Boolean(url) && !url.includes("/images/radiocrestin_logo");
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric" });
@@ -221,6 +224,7 @@ export default function AgreementForm() {
   }
 
   const name = page!.subject.title;
+  const artwork = page!.subject.thumbnail_url;
 
   if (view.kind === "sent") {
     const body = view.decision === "accept" ? COPY.success.accept : own.successDecline;
@@ -299,12 +303,10 @@ export default function AgreementForm() {
       analytics={false}
       hero={
         <>
-          <div className={styles.station}>
-            {page!.subject.thumbnail_url && (
-              <img className={styles.station_logo} src={page!.subject.thumbnail_url} alt="" width={64} height={64} />
-            )}
-            <p className={contactStyles.eyebrow}>{own.eyebrow}</p>
-          </div>
+          <p className={contactStyles.eyebrow}>{own.eyebrow}</p>
+          <span className={contactStyles.header_icon} aria-hidden="true">
+            {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
+          </span>
           <h1 className={contactStyles.hero_title}>{fill(own.title, { name })}</h1>
           <p className={contactStyles.hero_intro}>{fill(own.intro, { name })}</p>
           {page!.answer && (
@@ -340,6 +342,15 @@ export default function AgreementForm() {
         {shownSections.map((section) => (
           <section key={section.title} className={contactStyles.section} aria-labelledby={`agreement-section-${section.title}`}>
             {sectionHead(section.title)}
+            {section.title === "subject" && isOwnArtwork(artwork) && (
+              <div className={styles.artwork}>
+                <img src={artwork} alt="" width={56} height={56} loading="lazy" />
+                <div>
+                  <strong>{name}</strong>
+                  <span>{fill(own.artworkCaption, { email: COPY.contactEmail })}</span>
+                </div>
+              </div>
+            )}
             <div className={contactStyles.fields}>{section.fields.map(renderField)}</div>
           </section>
         ))}

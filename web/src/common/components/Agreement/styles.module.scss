@@ -16,28 +16,41 @@
   }
 }
 
-.station {
+// The station's artwork, as the apps show it, at the top of its section.
+.artwork {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-bottom: 22px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--text-color) 10%, transparent);
+  background: color-mix(in srgb, var(--bg-body) 50%, transparent);
 
-  > p {
-    margin: 0;
+  img {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    object-fit: cover;
+    background: rgba(128, 128, 128, 0.1);
   }
 
-  @include mixinHelper.onTablet {
-    margin-bottom: 16px;
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
-}
 
-.station_logo {
-  width: 64px;
-  height: 64px;
-  flex-shrink: 0;
-  border-radius: 16px;
-  object-fit: cover;
-  background: rgba(128, 128, 128, 0.1);
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    font-size: 14px;
+    color: var(--header-subtext-color);
+  }
 }
 
 .answered {

@@ -27,6 +27,14 @@ export const RadioIcon = () => (
   </svg>
 );
 
+export const MusicIcon = () => (
+  <svg {...svgProps}>
+    <path d="M9 18V5.5l11-2V16" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="17.5" cy="16" r="2.5" />
+  </svg>
+);
+
 export const MegaphoneIcon = () => (
   <svg {...svgProps}>
     <path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1Z" />
