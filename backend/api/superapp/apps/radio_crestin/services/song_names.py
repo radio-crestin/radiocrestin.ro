@@ -584,7 +584,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = re.sub(r'(?<![.\s])\.$', '', title)    # "Este Oare Iertare." without its period; "..." stays
     title = re.sub(r'(?<=[^\W\d_])(19|20)\d{2}$', '', title)     # "Pruncul Salvator2020"
     title = TRAILING_MARKS.sub('', title)     # "The Water Of Life %" (radio-old-christian-radio), "Te laud.mp3"
-    if (twice := re.fullmatch(r'(?P<one>.+?)\s*/\s*(?P<two>.+)', title)) and _folded(twice['one']) == _folded(twice['two']):
+    if (twice := re.fullmatch(r'(?P<one>.+?)\s*(/|\s[-–]\s)\s*(?P<two>.+)', title)) and _folded(twice['one']) == _folded(twice['two']):
         title = twice['one']      # "EU VIN CURAND / EU VIN CURAND"
     title = house_spelling(_sentence_case(title, 2 if artist and is_artist(artist) else 3))
     title = title[:1].upper() + title[1:]
@@ -598,6 +598,8 @@ def tidy(title: Optional[str], artist: Optional[str],
         title = rest
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
+    if title and not artist and ' ' in title and is_artist(title):
+        return None, None     # "10" | "Cristian Vaduva": a known artist's name, no title sent
     if (not title or re.fullmatch(r'[\d\s.:-]+', title)) and artist and is_artist(artist):
         return None, None     # "LIGIA_BODEA" | "02": a known artist's track, its title not sent
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
@@ -641,7 +643,7 @@ BOOKS = ('geneza|exod|exodul|levitic|numeri|deuteronom|iosua|judecatori|rut|samu
          'iuda|apocalipsa|genesis|exodus|psalms?|proverbs|matthew|mark|luke|john|acts|romans|hebrews|revelation')
 BOOK_CHAPTER = re.compile(rf'^(\d\s*)?({BOOKS})\s*\d+')
 # A passage with its verses anywhere in a title ("Via lui Nabot - 1 Imparati 21 v1-16"): a sermon's.
-VERSES = re.compile(rf'\b(\d\s*)?({BOOKS})\s+\d+\s*([:.,]\s*\d+\s*-\s*\d+|v\.?\s*\d+)')
+VERSES = re.compile(rf'\b(\d\s*)?({BOOKS})\s+\d+\s*([:.,]\s*\d+\s*-\s*\d+|v\.?\s*\d+|\.\d+\.\d+)')     # "matei 28.18.20"
 PSALM = re.compile(r'^psalm(ul|i|s)?\b')
 # Who reads psalms under their own name, and how a reading's artist or verse reads ("Psalmul 143:10").
 PSALM_READER = re.compile(r'\b(bogdan costea|marcel iures|citire\w*|bibliei|psalm\w*)\b')
@@ -653,12 +655,14 @@ TALK_TITLE = re.compile(
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
     r'^conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|atlasul lumii vii|^isus a spus$|'
     r'^margaritare\b.*\d|meserie fa?r?a? diploma?|mesaj biblic|biblia pas cu pas|mesajul \d+|civilizatii paralele|'
+    r'verset\w*|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
                          r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
                          r'episod\w*|john macarthur|david jeremiah|ganduri teologice|actualitatea religioasa|'
-                         r'momentele creatiei|momentele \d+|universul ?copilariei|casuta cu povesti|in tara povestilor)\b')
+                         r'momentele creatiei|momentele \d+|universul ?copilariei|casuta cu povesti|in tara povestilor|'
+                         r'verset\w*)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
