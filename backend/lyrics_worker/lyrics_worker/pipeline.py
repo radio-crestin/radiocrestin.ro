@@ -171,6 +171,8 @@ class Pipeline:
         if transcript is None:
             with self._stage('transcription', timings):
                 transcript = self.listener.transcribe(recording.audio, spoken)
+        transcript = Transcript(text.house_spelling(transcript.text), transcript.language,
+                                tuple((start, end, text.house_spelling(word)) for start, end, word in transcript.words))
         result['transcript'] = {'video_id': recording.video_id, 'model': self._hearing_model(),
                                 'language': transcript.language, 'text': transcript.text,
                                 'words': [[round(start, 2), round(end, 2), word] for start, end, word in transcript.words]}

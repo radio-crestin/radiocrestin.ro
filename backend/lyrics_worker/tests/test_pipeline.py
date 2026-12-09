@@ -466,3 +466,13 @@ def test_the_description_writes_isus():
     from lyrics_worker.song_details import checked
     details = checked({'title': 'Iisus e Domn', 'summary': 'O laudă lui Iisus.'}, [])
     assert details['title'] == 'Isus e Domn' and details['summary'] == 'O laudă lui Isus.'
+
+
+def test_the_transcript_writes_isus_before_anything_reads_it(tmp_path):
+    class Hearing(FakeListener):
+        def transcribe(self, path, language):
+            heard = super().transcribe(path, language)
+            return Transcript(heard.text + ' iisuse iisus', heard.language, heard.words + ((60.0, 60.4, 'Iisuse'),))
+
+    result, _, _ = run(tmp_path, listener=Hearing())
+    assert result['transcript']['text'].endswith('isuse isus') and result['transcript']['words'][-1][2] == 'Isuse'
