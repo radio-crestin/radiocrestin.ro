@@ -165,9 +165,20 @@ def _sent(email_obj, data: dict) -> SendResult:
 def _send_reply_draft(email_obj, parent) -> SendResult:
     """A reply to received mail: Telnyx's reply draft carries its In-Reply-To and References (headers set on a
     plain send are replaced), with Cc, Bcc and files as written here."""
-    inbox = inbox_id(email_obj.mailbox)
-    body = {'from_name': email_obj.from_name, **_content(email_obj)} if email_obj.from_name else _content(email_obj)
-    draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
+    # The inbox the parent arrived in (hello@… for catch-all mail); the reply still comes from the mailbox.
+    inbox = (parent.metadata or {}).get('provider_inbox_id') or inbox_id(email_obj.mailbox)
+    body = {'from_email': email_obj.from_email, **_content(email_obj)}
+    if email_obj.from_name:
+        body['from_name'] = email_obj.from_name
+    try:
+        draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
+    except ConnectorError as error:
+        if ' 404 ' not in str(error):
+            raise
+        # The parent's inbox is gone or isn't this mailbox's any more (an address retired): send it unthreaded.
+        logger.warning('Telnyx has no message %s in inbox %s; sending %s unthreaded', parent.provider_id, inbox, email_obj.id)
+        data = request('POST', '/email_messages', json=message_body(email_obj), headers={'Idempotency-Key': str(email_obj.id)})
+        return _sent(email_obj, data)
     sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
                    headers={'Idempotency-Key': str(email_obj.id)})
     return _sent(email_obj, sent)
@@ -215,6 +226,21 @@ def inbox_id(mailbox) -> str:
             mailbox.save(update_fields=['telnyx_inbox_id', 'updated_at'])
             return inbox['id']
     raise ConnectorError(f'Telnyx has no inbox for {mailbox.email}')
+
+
+def inboxes(mailbox) -> list[str]:
+    """The inboxes a mailbox receives: its own, and every inbox on its domain that is no other mailbox's
+    (Telnyx's catch-all makes one for each new address, hello@, info@…)."""
+    from ..models import Mailbox
+    own = inbox_id(mailbox)
+    others = set(Mailbox.objects.exclude(pk=mailbox.pk).values_list('email', flat=True))
+    others = {address.lower() for address in others}
+    found = [own]
+    for inbox in _pages('/email_inboxes', {'page_size': 250}, 'page_cursor'):
+        address = str(inbox.get('address', '')).lower()
+        if inbox.get('id') and inbox['id'] != own and address.endswith(f'@{mailbox.domain}') and address not in others:
+            found.append(str(inbox['id']))
+    return found
 
 
 def is_content_url(url: str) -> bool:
@@ -273,7 +299,7 @@ def _emails(value) -> list[str]:
     return [str(item.get('email') if isinstance(item, dict) else item) for item in items]
 
 
-def message_from_record(record: dict) -> InboundMessage:
+def message_from_record(record: dict, inbox: str = '') -> InboundMessage:
     """An inbox message of the Telnyx API as an InboundMessage, its bodies and files downloaded."""
     sender = record.get('from') or {}
     items = [(item, False) for item in record.get('attachments') or []]
@@ -305,6 +331,7 @@ def message_from_record(record: dict) -> InboundMessage:
         is_spam=bool(labels & SPAM_LABELS),
         reply_text=str(record.get('reply_text') or '') if record.get('has_quoted_text') else '',
         is_automatic=is_automatic(record.get('headers')),
+        provider_inbox_id=str(record.get('inbox_id') or inbox),
     )
 
 
@@ -314,14 +341,16 @@ def fetch_new(mailbox):
     if mailbox.last_synced_at:
         since = mailbox.last_synced_at.timestamp() - SYNC_OVERLAP_SECONDS
         params['filter[received_after]'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(since))
-    for record in _pages(f'/email_inboxes/{inbox_id(mailbox)}/messages', params, 'page[after]'):
-        if record.get('direction', 'inbound') != 'inbound' or not record.get('id'):
-            continue
-        yield Candidate(provider_id=str(record['id']), load=lambda record=record: message_from_record(record))
+    for inbox in inboxes(mailbox):
+        for record in _pages(f'/email_inboxes/{inbox}/messages', params, 'page[after]'):
+            if record.get('direction', 'inbound') != 'inbound' or not record.get('id'):
+                continue
+            yield Candidate(provider_id=str(record['id']),
+                            load=lambda record=record, inbox=inbox: message_from_record(record, inbox))
 
 
 def mailbox_for_event(payload: dict, mailboxes) -> object | None:
-    """The mailbox an email.received event is for: by its inbox, else by a recipient's address."""
+    """The mailbox an email.received event is for: by its inbox, a recipient's address, else its domain."""
     inbox = str(payload.get('inbox_id') or '')
     recipients = {address.lower() for key in ('to', 'cc') for address in _emails(payload.get(key))}
     for mailbox in mailboxes:
@@ -330,4 +359,5 @@ def mailbox_for_event(payload: dict, mailboxes) -> object | None:
     for mailbox in mailboxes:
         if mailbox.email.lower() in recipients:
             return mailbox
-    return None
+    domains = {address.rpartition('@')[2] for address in recipients}
+    return next((mailbox for mailbox in mailboxes if mailbox.domain in domains), None)

@@ -78,6 +78,7 @@ class SyncTests(TestCase):
 
     def sync(self, records, extra=None):
         patches, calls = telnyx_api({
+            'GET /email_inboxes': FakeResponse(200, {'data': [{'id': 'inbox-1', 'address': 'contact@mail.example.org'}], 'meta': {}}),
             'GET /email_inboxes/inbox-1/messages': FakeResponse(200, {'data': records, 'meta': {}}),
             TEXT_URL: FakeResponse(content='Hello, can you help?'.encode()),
             FILE_URL: FakeResponse(content=PNG),
@@ -114,6 +115,33 @@ class SyncTests(TestCase):
         Email.objects.filter(pk=sent.pk).update(status=Status.SENT)
         self.sync([inbox_record(subject='Re: Question', in_reply_to=sent.message_id, attachments=[])])
         self.assertEqual(Email.objects.get(direction=Direction.INCOMING).thread_id, sent.thread_id)
+
+    def test_catch_all_inboxes_on_the_domain_are_received_and_replied_through(self):
+        inboxes = [{'id': 'inbox-1', 'address': 'contact@mail.example.org'},
+                   {'id': 'inbox-2', 'address': 'hello@mail.example.org'},
+                   {'id': 'inbox-3', 'address': 'news@other.example'}]
+        hello = inbox_record(id='in-h', to=[{'email': 'hello@mail.example.org'}], inbox_id='inbox-2', attachments=[])
+        _count, calls, _forward = self.sync([], {
+            'GET /email_inboxes': FakeResponse(200, {'data': inboxes, 'meta': {}}),
+            'GET /email_inboxes/inbox-2/messages': FakeResponse(200, {'data': [hello], 'meta': {}}),
+        })
+        self.assertFalse([key for key, _kwargs in calls if 'inbox-3' in key])  # another domain
+        received = Email.objects.get(provider_id='in-h')
+        self.assertEqual((received.to_emails, received.metadata['provider_inbox_id']), (['hello@mail.example.org'], 'inbox-2'))
+
+        reply = outbox.create(self.mailbox, to=['ana@example.com'], subject='Re: Question', text='Hi', parent=received, kind='reply')
+        patches, calls = telnyx_api({
+            'POST /email_inboxes/inbox-2/messages/in-h/drafts': FakeResponse(201, {'data': {'id': 'draft-h'}}),
+            'POST /email_inboxes/inbox-2/drafts/draft-h/send': FakeResponse(200, {'data': {'id': 'out-h'}}),
+        })
+        with patches:
+            outbox.deliver(reply)
+        self.assertEqual(calls[0][1]['json']['from_email'], 'contact@mail.example.org')
+
+    def test_a_received_event_for_a_catch_all_address_finds_the_domains_mailbox(self):
+        payload = {'inbox_id': 'inbox-9', 'to': [{'email': 'info@mail.example.org'}]}
+        self.assertEqual(telnyx.mailbox_for_event(payload, [self.mailbox]), self.mailbox)
+        self.assertIsNone(telnyx.mailbox_for_event({'to': [{'email': 'x@other.example'}]}, [self.mailbox]))
 
     def test_spam_is_not_forwarded(self):
         _count, _calls, forward = self.sync([inbox_record(labels=['telnyx:spam'], attachments=[])])
@@ -282,3 +310,20 @@ class AutomaticMailTests(TestCase):
         self.assertTrue(is_automatic({'X-Autoreply': 'yes'}))
         self.assertFalse(is_automatic({'Auto-Submitted': 'no', 'Mime-Version': '1.0'}))
         self.assertFalse(is_automatic(None))
+
+
+@override_settings(TELNYX_API_KEY='key', SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class RetiredInboxTests(TestCase):
+    def test_a_reply_whose_parent_telnyx_no_longer_finds_goes_out_unthreaded(self):
+        box = mailbox()
+        received = inbound.receive(box, telnyx.InboundMessage(from_email='ana@example.com', subject='Q', text='Hi', provider_id='in-old'))
+        reply = outbox.create(box, to=['ana@example.com'], subject='Re: Q', text='Answer', parent=received, kind='reply')
+        patches, calls = telnyx_api({
+            'POST /email_inboxes/inbox-1/messages/in-old/drafts': FakeResponse(404, {'errors': [{'title': 'Not Found'}]}),
+            'POST /email_messages': FakeResponse(202, {'data': {'id': 'out-9'}}),
+        })
+        with patches:
+            outbox.deliver(reply)
+        reply.refresh_from_db()
+        self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-9'))
+        self.assertEqual(calls[-1][1]['json']['to'], [{'email': 'ana@example.com'}])

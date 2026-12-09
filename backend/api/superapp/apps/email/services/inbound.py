@@ -55,7 +55,8 @@ def _store(mailbox: Mailbox, message: InboundMessage) -> Email:
         subject=threads.one_line(message.subject)[:255], body_text=message.text, body_html=message.html,
         received_at=message.received_at or timezone.now(), contact=contact,
         metadata={key: value for key, value in (('skipped_attachments', message.skipped_attachments),
-                                                ('automatic', message.is_automatic)) if value},
+                                                ('automatic', message.is_automatic),
+                                                ('provider_inbox_id', message.provider_inbox_id)) if value},
     )
     for item in message.attachments:
         attachments.save(email_obj, filename=item.filename, content=item.content, content_type=item.content_type,

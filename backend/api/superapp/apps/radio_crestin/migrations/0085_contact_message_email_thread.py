@@ -1,7 +1,7 @@
 import django.db.models.deletion
 from django.db import migrations, models
 
-MAILBOX = 'contact@mail.radiocrestin.ro'
+MAILBOX = 'contact@radiocrestin.ro'
 
 
 def create_mailbox(apps, schema_editor):

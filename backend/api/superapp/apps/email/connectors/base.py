@@ -45,6 +45,7 @@ class InboundMessage:
     is_spam: bool = False
     reply_text: str = ''  # the text above the quoted message, when the provider found a quote
     is_automatic: bool = False  # an auto-reply or bulk mail, not a person writing (is_automatic())
+    provider_inbox_id: str = ''  # the provider's inbox it arrived in (Telnyx makes one per catch-all address)
 
 
 @dataclass
