@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { CONTACT_COPY } from "@/components/Contact/copy";
 import { fill } from "@/components/Contact/copyText";
+import contactStyles from "@/components/Contact/styles.module.scss";
 import { MusicIcon, RadioIcon } from "@/components/Contact/icons";
 import ArtworkEditor from "./ArtworkEditor";
 import { MIN_SIDE, fileProblem } from "./artworkFrame";
@@ -85,27 +87,32 @@ export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, 
   }
 
   const message = problem ?? error;
+  // A field of the form like the others: its label, what the apps show now, then the logo and its buttons.
   return (
-    <div className={styles.field} data-invalid={message ? "" : undefined}>
-      <button
-        type="button"
-        id={id}
-        className={styles.tile}
-        onClick={shown ? edit : () => fileRef.current?.click()}
-        aria-label={shown ? own.viewLabel : own.upload}
-      >
-        {shown ? (
-          <img src={shown} alt="" width={96} height={96} />
-        ) : (
-          <span className={styles.tile_empty} aria-hidden="true">
-            {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
-          </span>
-        )}
-      </button>
-
-      <div className={styles.about}>
-        <strong>{own.title}</strong>
-        <span id="artwork-status">{fill(status, { name })}</span>
+    <div className={contactStyles.field} data-invalid={message ? "" : undefined}>
+      <span className={contactStyles.label} id={`${id}-label`}>
+        {own.title}
+        <span className={contactStyles.optional}> {CONTACT_COPY.common.optional}</span>
+      </span>
+      <p className={contactStyles.hint} id={`${id}-hint`}>
+        {fill(status, { name })}
+      </p>
+      <div className={styles.box} role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
+        <button
+          type="button"
+          id={id}
+          className={styles.tile}
+          onClick={shown ? edit : () => fileRef.current?.click()}
+          aria-label={shown ? own.viewLabel : own.upload}
+        >
+          {shown ? (
+            <img src={shown} alt="" width={72} height={72} />
+          ) : (
+            <span className={styles.tile_empty} aria-hidden="true">
+              {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
+            </span>
+          )}
+        </button>
         <div className={styles.actions}>
           <button type="button" className={styles.action} onClick={() => fileRef.current?.click()}>
             {shown ? own.replace : own.upload}
@@ -121,19 +128,19 @@ export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, 
             </button>
           )}
         </div>
-        {message && (
-          <p className={styles.error} role="alert">
-            {message}
-          </p>
-        )}
       </div>
+      {message && (
+        <p className={contactStyles.error} role="alert">
+          {message}
+        </p>
+      )}
 
       <input
         ref={fileRef}
         type="file"
         accept="image/png,image/jpeg,image/webp"
         hidden
-        aria-describedby="artwork-status"
+        aria-labelledby={`${id}-label`}
         onChange={onFile}
       />
 

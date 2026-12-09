@@ -8,28 +8,28 @@ $fill: rgba(128, 128, 128, 0.06);
 $danger: #e5484d;
 $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
 
-.field {
+// The logo and its buttons, in a box drawn like the form's inputs.
+.box {
   display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 22px;
-  padding: 14px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--text-color) 10%, transparent);
-  background: color-mix(in srgb, var(--bg-body) 50%, transparent);
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: var(--bg-body);
 
-  &[data-invalid] {
+  [data-invalid] > & {
     border-color: $danger;
   }
 }
 
 .tile {
   flex-shrink: 0;
-  width: 96px;
-  height: 96px;
+  width: 72px;
+  height: 72px;
   padding: 0;
   border: none;
-  border-radius: 20px;
+  border-radius: 16px;
   overflow: hidden;
   background: transparent;
   cursor: pointer;
@@ -72,28 +72,10 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
   }
 }
 
-.about {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-
-  strong {
-    font-size: 1.02rem;
-  }
-
-  > span {
-    font-size: 0.95rem;
-    opacity: 0.75;
-    line-height: 1.4;
-  }
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
 }
 
 %pill {
@@ -134,13 +116,6 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
   &:hover {
     opacity: 1;
   }
-}
-
-.error {
-  margin: 6px 0 0;
-  color: $danger;
-  font-size: 0.95rem;
-  font-weight: 500;
 }
 
 // The editor ------------------------------------------------------------------------------------------
@@ -352,10 +327,6 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
 }
 
 @media (max-width: 480px) {
-  .field {
-    flex-direction: column;
-  }
-
   .dialog {
     padding: 18px;
   }

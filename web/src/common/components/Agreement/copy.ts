@@ -24,7 +24,7 @@ export const KIND_COPY = {
       intro: "Spuneți-ne cine trimite cererea. Scoatem stația de pe site și din aplicații în cel mult 7 zile.",
       back: "Reveniți la formularul de actualizare",
     },
-    subject: { title: "Stația", hint: "Verificați numele, site-ul și adresa publică de email." },
+    subject: { title: "Stația", hint: "Verificați numele, sigla, site-ul și adresa publică de email." },
     ownerHint: "Persoana sau organizația care deține stația și răspunde pentru emisia ei.",
     representativeHint: "Persoana care completează formularul în numele stației. Îi trimitem o copie a datelor.",
     fields: {

@@ -73,9 +73,10 @@ function fromServerErrors(kind: Kind, serverErrors: Record<string, string>): Err
   return errors;
 }
 
-/** The form's order: the logo, the sections, the notes, then the confirmations. */
+/** The form's order: the sections (the logo right after the name), the notes, then the confirmations. */
 function focusFirst(kind: Kind, errors: Errors, consentKeys: readonly string[]) {
-  const order = ["artwork", ...allFields(kind).map((f) => f.name), ...consentKeys.map(consentErrorKey)];
+  const fields = allFields(kind).flatMap((f) => (f.name === "name" ? ["name", "artwork"] : [f.name]));
+  const order = [...fields, ...consentKeys.map(consentErrorKey)];
   const name = order.find((n) => errors[n]);
   if (!name) return;
   const element = document.getElementById(inputId(name));
@@ -373,19 +374,26 @@ export default function AgreementForm() {
         {shownSections.map((section) => (
           <section key={section.title} className={contactStyles.section} aria-labelledby={`agreement-section-${section.title}`}>
             {sectionHead(section.title)}
-            {section.title === "subject" && isAccepting && (
-              <ArtworkField
-                id={inputId("artwork")}
-                kind={kind}
-                name={name}
-                currentUrl={isOwnArtwork(thumbnail) ? thumbnail : ""}
-                editableUrl={(which) => agreementArtworkUrl(code!, which)}
-                choice={artworkChoice}
-                onChange={changeArtwork}
-                error={errors.artwork ? errorText(errors.artwork) : undefined}
-              />
-            )}
-            <div className={contactStyles.fields}>{section.fields.map(renderField)}</div>
+            <div className={contactStyles.fields}>
+              {section.fields.map((field) => (
+                <React.Fragment key={field.name}>
+                  {renderField(field)}
+                  {/* The logo sits right under the name: changing it is part of the details. */}
+                  {field.name === "name" && section.title === "subject" && isAccepting && (
+                    <ArtworkField
+                      id={inputId("artwork")}
+                      kind={kind}
+                      name={name}
+                      currentUrl={isOwnArtwork(thumbnail) ? thumbnail : ""}
+                      editableUrl={(which) => agreementArtworkUrl(code!, which)}
+                      choice={artworkChoice}
+                      onChange={changeArtwork}
+                      error={errors.artwork ? errorText(errors.artwork) : undefined}
+                    />
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
           </section>
         ))}
 
