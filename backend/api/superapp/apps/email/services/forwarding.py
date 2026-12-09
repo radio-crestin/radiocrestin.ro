@@ -12,19 +12,31 @@ def forward_received(email_obj: Email) -> list[str]:
     to = email_obj.mailbox.forward_addresses()
     if not to or email_obj.metadata.get('forwarded_to') or email_obj.from_email.lower() in mailboxes.own_addresses():
         return []
+    note = forward_note(email_obj)
     if connectors.can_forward_as_received(email_obj):
-        telnyx.forward(email_obj, to)
+        message_id = telnyx.forward(email_obj, to, note)
     else:
         copy = outbox.create(
-            email_obj.mailbox, to=to, subject=f'Fwd: {email_obj.subject}', text=forwarded_text(email_obj),
-            kind=Kind.FORWARD, parent=email_obj, thread=email_obj.thread, reply_to=[email_obj.from_email],
+            email_obj.mailbox, to=to, subject=f'Fwd: {email_obj.subject}',
+            text=f'{note}\n\n{forwarded_text(email_obj)}', kind=Kind.FORWARD, parent=email_obj, thread=email_obj.thread,
         )
         for attachment in email_obj.attachments.all():
             attachments.copy(attachment, copy)
-        outbox.deliver(copy)
-    email_obj.metadata = {**email_obj.metadata, 'forwarded_to': to}
+        message_id = outbox.deliver(copy).message_id
+    # A reply to the forward that quotes this Message-ID is sent on to the sender (services/relay.py).
+    email_obj.metadata = {**email_obj.metadata, 'forwarded_to': to, 'forward_message_ids': [message_id]}
     email_obj.save(update_fields=['metadata', 'updated_at'])
     return to
+
+
+def forward_note(email_obj: Email) -> str:
+    """Tells whoever gets the forward that replying answers the sender in the mailbox's name."""
+    box = email_obj.mailbox
+    name = box.name or box.email
+    sender = ', '.join(email_obj.reply_to_emails or [email_obj.from_email])
+    return (f'{name} received this email at {box.email}. Reply to it to answer {sender}: your reply is sent '
+            f'from {name} <{box.email}>, not from your own address, and is kept with the conversation in the inbox. '
+            'Only what you write above the quoted message is sent, with the files you attach.')
 
 
 def header_lines(email_obj: Email) -> list[str]:

@@ -43,6 +43,7 @@ class InboundMessage:
     attachments: list[InboundAttachment] = field(default_factory=list)
     skipped_attachments: list[str] = field(default_factory=list)
     is_spam: bool = False
+    reply_text: str = ''  # the text above the quoted message, when the provider found a quote
 
 
 @dataclass

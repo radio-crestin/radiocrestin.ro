@@ -146,11 +146,16 @@ def message_body(email_obj) -> dict:
     return body
 
 
-def _sent(email_obj, data: dict) -> SendResult:
-    """Telnyx replaces Message-ID with <its id@the sender's domain>; recording it lets replies find their thread."""
+def _message_id(data: dict, sender: str) -> tuple[str, str]:
+    """Telnyx's id for a sent email and the Message-ID it gave it: <its id@the sender's domain>."""
     provider_id = str((data.get('data') or {}).get('id') or '')
-    domain = email_obj.from_email.rpartition('@')[2]
-    return SendResult(provider_id=provider_id, message_id=f'<{provider_id}@{domain}>' if provider_id else '')
+    return provider_id, f'<{provider_id}@{sender.rpartition("@")[2]}>' if provider_id else ''
+
+
+def _sent(email_obj, data: dict) -> SendResult:
+    """Recording the Message-ID Telnyx chose lets replies find their thread."""
+    provider_id, message_id = _message_id(data, email_obj.from_email)
+    return SendResult(provider_id=provider_id, message_id=message_id)
 
 
 def _send_reply_draft(email_obj, parent) -> SendResult:
@@ -182,10 +187,15 @@ def send(email_obj) -> SendResult:
     return _sent(email_obj, data)
 
 
-def forward(email_obj, to: list[str]) -> None:
-    """Forwards a received email from its inbox, as it came, attachments included."""
+def forward(email_obj, to: list[str], note: str = '') -> str:
+    """Forwards a received email from its inbox, as it came, attachments included, under a note;
+    the Message-ID of the forward."""
+    from ..services.safe_html import text_to_html
     path = f'/email_inboxes/{inbox_id(email_obj.mailbox)}/messages/{email_obj.provider_id}/actions/forward'
-    request('POST', path, json={'to': [_address(address) for address in to]})
+    body = {'to': [_address(address) for address in to]}
+    if note:
+        body.update(text=note, html=text_to_html(note))
+    return _message_id(request('POST', path, json=body), email_obj.mailbox.email)[1]
 
 
 # Receiving ---------------------------------------------------------------------------------------------
@@ -287,6 +297,7 @@ def message_from_record(record: dict) -> InboundMessage:
         attachments=attachments,
         skipped_attachments=skipped,
         is_spam=bool(labels & SPAM_LABELS),
+        reply_text=str(record.get('reply_text') or '') if record.get('has_quoted_text') else '',
     )
 
 

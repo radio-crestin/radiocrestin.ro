@@ -40,6 +40,7 @@
                 <div class="mail-message-meta">
                     <time>{{ email.received_at|default:email.sent_at|default:email.created_at|date:"j M Y, H:i" }}</time>
                     {% if not email.is_incoming %}<span class="mail-status is-{{ email.status }}">{{ email.get_status_display }}</span>{% endif %}
+                    {% if email.metadata.sent_by_email_from %}<span class="mail-muted">{% blocktrans with sender=email.metadata.sent_by_email_from %}answered by email from {{ sender }}{% endblocktrans %}</span>{% endif %}
                 </div>
             </header>
 
