@@ -7,8 +7,9 @@ Email for a SuperApp: mailboxes that send and receive through connectors, an inb
 
 - **Mailboxes with connectors.** Each mailbox sends through **Telnyx** or **SMTP** and receives through
   **Telnyx**, **IMAP** or nothing. A mailbox can forward every email it receives to other addresses.
-- **Answering from the forward**: a note on each forward says so, and replying to it sends the answer to the
-  sender in the mailbox's name (not from the replier's address), in the sender's conversation. Only a reply
+- **Answering from the forward**: each forward ends with "Your reply to this email will be sent to <sender> from
+  <mailbox>", and replying to it sends the answer to the sender in the mailbox's name (not from the replier's
+  address), in the sender's conversation. Only a reply
   from an address the email was forwarded to, quoting the forward's Message-ID, is sent on; only the text
   above the quote goes, with the attached files (`services/relay.py`).
 - **An inbox in the admin** (Email → Inbox): folders (Inbox, Drafts, Sent, Archive, Spam), conversations,
@@ -62,7 +63,7 @@ python manage.py sync_emails   # fetches what already arrived; Celery beat repea
 Celery runs the syncs, the forwarding and the retries (`tasks.py`).
 
 Give the app a key that can do only this: a Telnyx API key with a scope (IAM enabled) of `email.send`,
-`email_inbox.list`, `email_inbox_message.list`, `email_inbox_message.forward`, `email_draft.create_reply` and
+`email_inbox.list`, `email_inbox_message.list`, `email_draft.create_reply` and
 `email_draft.send`. Setting up the domain's webhook (`telnyx_email_webhook`) needs a broader key, once.
 
 ## Upgrading from 0.0.x

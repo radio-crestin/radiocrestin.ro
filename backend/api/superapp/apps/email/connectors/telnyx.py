@@ -88,8 +88,12 @@ def _address(email: str, name: str = '') -> dict:
 
 
 def _attachments(email_obj) -> list[dict]:
+    return _files(email_obj.attachments.all())
+
+
+def _files(attachments) -> list[dict]:
     items = []
-    for attachment in email_obj.attachments.all():
+    for attachment in attachments:
         with attachment.file.open('rb') as handle:
             content = base64.b64encode(handle.read()).decode()
         item = {
@@ -187,15 +191,17 @@ def send(email_obj) -> SendResult:
     return _sent(email_obj, data)
 
 
-def forward(email_obj, to: list[str], note: str = '') -> str:
-    """Forwards a received email from its inbox, as it came, attachments included, under a note;
-    the Message-ID of the forward."""
-    from ..services.safe_html import text_to_html
-    path = f'/email_inboxes/{inbox_id(email_obj.mailbox)}/messages/{email_obj.provider_id}/actions/forward'
-    body = {'to': [_address(address) for address in to]}
-    if note:
-        body.update(text=note, html=text_to_html(note))
-    return _message_id(request('POST', path, json=body), email_obj.mailbox.email)[1]
+def send_copy(copy) -> str:
+    """POST /email_messages for a message that is not kept (a forward); the Message-ID Telnyx gave it."""
+    body = {
+        'from': _address(copy.mailbox.email, copy.mailbox.name), 'to': [_address(address) for address in copy.to],
+        'subject': copy.subject, 'text_body': copy.text, 'html_body': copy.html,
+    }
+    files = _files(copy.attachments)
+    if files:
+        body['attachments'] = files
+    data = request('POST', '/email_messages', json=body, headers={'Idempotency-Key': copy.key} if copy.key else None)
+    return _message_id(data, copy.mailbox.email)[1]
 
 
 # Receiving ---------------------------------------------------------------------------------------------

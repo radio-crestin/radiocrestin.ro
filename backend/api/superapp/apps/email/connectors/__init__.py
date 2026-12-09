@@ -1,5 +1,5 @@
 """Connectors: how each mailbox sends (Telnyx or SMTP) and receives (Telnyx or IMAP)."""
-from .base import Candidate, ConnectorError, InboundAttachment, InboundMessage, SendResult
+from .base import Candidate, ConnectorError, Copy, InboundAttachment, InboundMessage, SendResult
 
 
 def send(email_obj) -> SendResult:
@@ -23,13 +23,14 @@ def is_ready(mailbox) -> bool:
     return bool(mailbox.smtp_server)
 
 
-def can_forward_as_received(email_obj) -> bool:
-    """Telnyx forwards a received email itself, as it came; other mailboxes send a copy."""
-    from .telnyx import received_through_telnyx
-    return received_through_telnyx(email_obj)
+def send_copy(copy: Copy) -> str:
+    """Sends a message that is not kept; the Message-ID it went out with."""
+    from . import smtp, telnyx
+    senders = {'telnyx': telnyx.send_copy, 'smtp': smtp.send_copy}
+    return senders[copy.mailbox.sending](copy)
 
 
 __all__ = [
-    'Candidate', 'ConnectorError', 'InboundAttachment', 'InboundMessage', 'SendResult',
-    'can_forward_as_received', 'fetch_new', 'is_ready', 'send',
+    'Candidate', 'ConnectorError', 'Copy', 'InboundAttachment', 'InboundMessage', 'SendResult',
+    'fetch_new', 'is_ready', 'send', 'send_copy',
 ]
