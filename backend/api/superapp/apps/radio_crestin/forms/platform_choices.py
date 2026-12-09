@@ -1,6 +1,6 @@
 """Admin form fields that store a list of Platform keys in a JSONField, as checkboxes."""
 from django import forms
-from unfold.widgets import UnfoldAdminCheckboxSelectMultiple
+from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 
 from ..models import Platform
 
@@ -8,7 +8,7 @@ from ..models import Platform
 class PlatformsField(forms.MultipleChoiceField):
     def __init__(self, **kwargs):
         kwargs.setdefault('required', False)
-        super().__init__(choices=Platform.choices, widget=UnfoldAdminCheckboxSelectMultiple, **kwargs)
+        super().__init__(choices=Platform.choices, widget=UnfoldAdminCheckboxSelectMultipleWidget, **kwargs)
 
     def clean(self, value):
         chosen = set(super().clean(value))
