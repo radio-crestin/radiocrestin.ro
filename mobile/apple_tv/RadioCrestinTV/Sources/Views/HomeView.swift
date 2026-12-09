@@ -271,6 +271,9 @@ struct HomeView: View {
     @State private var openedFromHeader = false
     /// Play takes the focus: the station page opened.
     @State private var chromePlayFocus: UUID?
+    /// One of the page's controls holds the focus: until then the card that
+    /// opened it keeps it (see `openStationPage`).
+    @State private var pageHoldsFocus = false
     /// What plays, over the rows, holds the focus.
     @FocusState private var nowPlayingFocused: Bool
     /// What last held the focus over the rows: it takes it back.
@@ -291,7 +294,7 @@ struct HomeView: View {
             .opacity(showsStationPage ? 0 : 1)
             // Out of the focus's reach under the page; it keeps its
             // scroll and its cards' focus memory.
-            .disabled(showsStationPage)
+            .disabled(showsStationPage && pageHoldsFocus)
             stationPage(shelves)
                 .opacity(showsStationPage ? 1 : 0)
                 .allowsHitTesting(showsStationPage)
@@ -358,6 +361,7 @@ struct HomeView: View {
                 onBack: closeStationPage,
                 refocus: showsStationPage ? refocus : nil,
                 playFocus: chromePlayFocus,
+                onTookFocus: { pageHoldsFocus = true },
                 focusScope: focusScope
             )
         }
@@ -365,11 +369,26 @@ struct HomeView: View {
 
     /// The station page opens over the list, play in focus. The card that
     /// held the focus is remembered (`HomeFocus.lastCard`).
+    ///
+    /// The list stays within the focus's reach until play takes it, so the
+    /// focus goes from the card straight to play: taken from the card at
+    /// once, it was nowhere for a moment, and an Apple TV 4K busy tuning in
+    /// gave it to "Postul anterior", the line's first button, before play
+    /// took it (the user: "i don't want to see the focus change after
+    /// rendering").
     private func openStationPage() {
         guard appState.homeHero(in: appState.homeShelves) != nil else { return }
-        if !showsStationPage { openedFromHeader = !focus.isOnCard }
+        if !showsStationPage {
+            openedFromHeader = !focus.isOnCard
+            pageHoldsFocus = false
+        }
         showsStationPage = true
         chromePlayFocus = UUID()
+        Task { @MainActor in
+            // Out of reach all the same, should play never take it.
+            try? await Task.sleep(for: .seconds(3))
+            if showsStationPage { pageHoldsFocus = true }
+        }
     }
 
     /// Back on the station page: the list, the focus back on the card it

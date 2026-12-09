@@ -47,6 +47,8 @@ struct HomeChrome: View {
     var refocus: UUID? = nil
     /// Changed when a card tuned a station in: play takes the focus.
     var playFocus: UUID? = nil
+    /// One of the controls here took the focus.
+    var onTookFocus: () -> Void = {}
     /// The page's focus scope, where play holds the default focus.
     let focusScope: Namespace.ID
 
@@ -142,10 +144,15 @@ struct HomeChrome: View {
     private func focusPlayAfterTuneIn() {
         guard !isLocked else { return }
         seatsPlayUntil = .now.addingTimeInterval(Self.settling)
+        // Asked in the update that shows the page, not a moment later: on
+        // an Apple TV 4K busy tuning the station in, that moment lasted
+        // 1.4 s. The card pressed keeps the focus until play takes it
+        // (`HomeView.openStationPage`), so it goes from the card straight
+        // to play.
+        focused = .play
         Task { @MainActor in
-            // Focusable first: the page has just come up.
             try? await Task.sleep(for: .milliseconds(60))
-            focused = .play
+            seatPlayIfSettling()
             // Once more after the fade, should the focus have slipped.
             try? await Task.sleep(for: .milliseconds(400))
             seatPlayIfSettling()
@@ -563,6 +570,7 @@ struct HomeChrome: View {
             // toate posturile button").
             focused = .back
         case .some(let control):
+            onTookFocus()
             lastControl = control
             PlayerFocus.shared.set(!control.isInCorner)
             focus.controlsTookFocus()
