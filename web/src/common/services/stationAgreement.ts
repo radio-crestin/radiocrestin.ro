@@ -1,5 +1,4 @@
 import { STATION_AGREEMENT_API_BASE } from "@/constants/constants";
-import { captureException } from "@/utils/posthog";
 
 export interface AgreementConsent {
   key: string;
@@ -52,8 +51,8 @@ export async function loadAgreement(code: string): Promise<LoadResult> {
     return { status: "network" };
   }
   if (response.ok) return { status: "ok", page: (await readJson(response)) as unknown as AgreementPage };
+  // No error reporting here: the page's URL and the API's carry the station's secret code.
   const status = failure(response.status);
-  if (status === "server") captureException(new Error(`HTTP ${response.status}`), "Station agreement load error");
   return { status: status === "too_large" ? "server" : status };
 }
 
@@ -72,8 +71,7 @@ export async function answerAgreement(
   let response: Response;
   try {
     response = await fetch(agreementUrl(code), { method: "POST", body });
-  } catch (error) {
-    captureException(error, "Station agreement network error");
+  } catch {
     return { status: "network" };
   }
   if (response.ok) return { status: "ok", page: (await readJson(response)) as unknown as AgreementPage };
@@ -81,7 +79,5 @@ export async function answerAgreement(
     const errors = (await readJson(response)).errors;
     return { status: "invalid", errors: errors && typeof errors === "object" ? (errors as Record<string, string>) : {} };
   }
-  const status = failure(response.status);
-  if (status === "server") captureException(new Error(`HTTP ${response.status}`), "Station agreement server error");
-  return { status };
+  return { status: failure(response.status) };
 }

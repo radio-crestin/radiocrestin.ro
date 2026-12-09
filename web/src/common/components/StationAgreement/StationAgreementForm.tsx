@@ -197,6 +197,7 @@ export default function StationAgreementForm() {
   if (view.kind === "loading") {
     return (
       <ContactPage
+        analytics={false}
         hero={
           <p className={styles.loading} role="status">
             <span className={contactStyles.spinner} aria-hidden="true" /> {COPY.loading}
@@ -210,6 +211,7 @@ export default function StationAgreementForm() {
     const isMissing = view.kind === "not_found";
     return (
       <ContactPage
+        analytics={false}
         hero={
           <>
             <p className={contactStyles.eyebrow}>{COPY.eyebrow}</p>
@@ -234,6 +236,7 @@ export default function StationAgreementForm() {
     const body = view.decision === "accept" ? COPY.success.accept : COPY.success.decline;
     return (
       <ContactPage
+        analytics={false}
         hero={
           <div className={contactStyles.success} role="status">
             <span className={contactStyles.success_icon}>
@@ -299,6 +302,7 @@ export default function StationAgreementForm() {
 
   return (
     <ContactPage
+        analytics={false}
       hero={
         <>
           <div className={styles.station}>
