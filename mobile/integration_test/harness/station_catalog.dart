@@ -7,6 +7,7 @@ class FakeStation {
     this.hasHls = true,
     this.hasMp3 = true,
     this.youtubePlaylistId,
+    this.platforms,
   });
 
   final int id;
@@ -22,6 +23,10 @@ class FakeStation {
   /// Set for a playlist station: its one item, a whole YouTube playlist.
   final String? youtubePlaylistId;
 
+  /// Where it may show, as the API's `platforms` keys; null sends none, as
+  /// an API from before them did, and it shows everywhere.
+  final List<String>? platforms;
+
   bool get isPlaylist => youtubePlaylistId != null;
 
   String get songTitle => 'Song of $title';
@@ -33,6 +38,8 @@ class FakeStation {
 ///
 /// The tests play the first four. The rest fill the list to the size the
 /// app trusts: it rejects a catalog of fewer than 10 stations as broken.
+/// [all] are those the phone lists; the API also sends [carOnly] and
+/// [elsewhere] ([published]), which their `platforms` keep off it.
 abstract final class Stations {
   static const alpha = FakeStation(id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha');
   static const beta = FakeStation(id: 9002, slug: 'e2e-beta', title: 'E2E Beta');
@@ -51,25 +58,54 @@ abstract final class Stations {
     youtubePlaylistId: 'PLNc6Yf0WBybl9EfntZafveKMipp8aPq9Y',
   );
 
+  /// Allowed on the phones (iPhone, Android), not in their cars.
+  static const phoneOnly = FakeStation(
+    id: 9012,
+    slug: 'e2e-phone-only',
+    title: 'E2E Phone Only',
+    platforms: ['ios', 'android'],
+  );
+
+  /// Allowed only in the car (CarPlay, Android Auto), not on the phone.
+  static const carOnly = FakeStation(
+    id: 9014,
+    slug: 'e2e-car-only',
+    title: 'E2E Car Only',
+    platforms: ['carplay', 'android_auto'],
+  );
+
+  /// Allowed only on the website and Apple TV: neither the phone nor the
+  /// car shows it.
+  static const elsewhere = FakeStation(
+    id: 9015,
+    slug: 'e2e-elsewhere',
+    title: 'E2E Elsewhere',
+    platforms: ['web', 'apple_tv'],
+  );
+
   static final all = [
     alpha,
     beta,
     gamma,
     delta,
-    for (var n = 5; n <= 12; n++)
+    for (var n = 5; n <= 11; n++)
       FakeStation(id: 9000 + n, slug: 'e2e-filler-$n', title: 'E2E Filler $n'),
+    phoneOnly,
     youtubePlaylist,
   ];
 
+  /// Every station the API sends: [all], then those the phone doesn't list.
+  static final published = [...all, carOnly, elsewhere];
+
   static FakeStation bySlug(String slug) =>
-      all.firstWhere((station) => station.slug == slug);
+      published.firstWhere((station) => station.slug == slug);
 }
 
 /// The REST API's JSON for [stations], with stream and image URLs on
 /// [baseUrl] (the fake server), shaped as `api.radiocrestin.ro` answers.
 class StationCatalog {
   StationCatalog(this.baseUrl, [List<FakeStation>? stations])
-      : stations = stations ?? Stations.all;
+      : stations = stations ?? Stations.published;
 
   final String baseUrl;
   final List<FakeStation> stations;
@@ -195,6 +231,7 @@ class StationCatalog {
         'feature_latest_post': false,
         'facebook_page_id': null,
         'station_type': station.isPlaylist ? 'playlist' : 'radio',
+        if (station.platforms case final platforms?) 'platforms': platforms,
         'station_streams': [
           if (station.hasHls) _stream(0, 'HLS', hlsUrl(station)),
           if (station.hasMp3) _stream(1, 'direct_stream', mp3Url(station)),

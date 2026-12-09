@@ -282,6 +282,7 @@ type StationType {
   reviews: [ReviewType!]!
   station_type: String
   playlist_items: [StationPlaylistItemType!]
+  platforms: [String!]
 }
 
 type StationPlaylistItemType {

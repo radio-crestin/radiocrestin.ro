@@ -27,6 +27,7 @@ import 'package:radio_crestin/graphql_rest_mappings.dart';
 import 'package:radio_crestin/services/hls_timeline.dart' show SongBoundaryHint;
 import 'package:radio_crestin/services/image_cache_service.dart';
 import 'package:radio_crestin/types/Station.dart';
+import 'package:radio_crestin/types/station_platform.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -267,7 +268,23 @@ class StationDataService {
   // Streams
   // ---------------------------------------------------------------------------
 
+  /// Every station the app knows (the API's and this device's private
+  /// ones), wherever it may show ([Station.platforms]). [stations] and
+  /// [carStations] are cut from it. The playing station is looked up here,
+  /// so it keeps its song where it isn't listed.
+  final BehaviorSubject<List<Station>> catalog =
+      BehaviorSubject.seeded(<Station>[]);
+
+  /// The stations this device's own screen may show
+  /// ([StationPlatform.screen]). The phone, TV and desktop app make every
+  /// list, search, link and widget from it, so a station left out here is
+  /// unknown to them.
   final BehaviorSubject<List<Station>> stations = BehaviorSubject.seeded(<Station>[]);
+
+  /// The stations the car may show ([StationPlatform.car]): CarPlay and
+  /// Android Auto run beside the phone app, with lists of their own.
+  final BehaviorSubject<List<Station>> carStations =
+      BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<Station>> filteredStations = BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<String>> favoriteStationSlugs = BehaviorSubject.seeded([]);
 
@@ -487,7 +504,7 @@ class StationDataService {
       // a WiFi network that came up after mobile data keeps the logos
       // until the next change in the data.
       ..add(network.isOnMobileData.stream.skip(1).listen((_) {
-        if (stations.value.isNotEmpty) _publishMerged(force: true);
+        if (catalog.value.isNotEmpty) _publishMerged(force: true);
       }));
   }
 
@@ -587,7 +604,7 @@ class StationDataService {
   /// The listening delay changed: move the listening timeline now instead
   /// of on the next tick. Before the first load the startup sync reads it.
   void onListeningDelayChanged() {
-    if (stations.value.isEmpty) return;
+    if (catalog.value.isEmpty) return;
     unawaited(enqueueSync(SyncReason.listeningDelayChanged));
   }
 
@@ -765,7 +782,7 @@ class StationDataService {
   /// overlap), at the live timestamp. A failed fetch leaves the cursor, so
   /// the next diff covers the gap.
   Future<void> _doLiveDiff() async {
-    if (stations.value.isEmpty) return;
+    if (catalog.value.isEmpty) return;
     final liveTs = _roundedNow();
     final canDiff = _liveCursor > 0 && _liveCursor <= liveTs;
     PerformanceMonitor.startOperation('periodic_sync');
@@ -982,7 +999,7 @@ class StationDataService {
   /// the song it plays.
   Station shownNow(Station station) {
     _publishMerged();
-    return stations.value.firstWhere(
+    return catalog.value.firstWhere(
       (shown) => shown.id == station.id,
       orElse: () => station,
     );
@@ -1240,17 +1257,23 @@ class StationDataService {
   }
 
   /// Publishes the merged catalog (with the listening timeline, the audible
-  /// overlay on top of it and the display sanitizer) to [stations].
+  /// overlay on top of it and the display sanitizer) to [catalog], and the
+  /// stations each surface may show to [stations] and [carStations].
   /// Change-gated by default so a no-op refresh doesn't churn downstream
   /// streams; [force] bypasses the gate for structural changes (bootstrap,
   /// full refresh, private list cleared). Returns whether it emitted.
   bool _publishMerged({bool force = false}) {
     final merged = _sanitizedForDisplay(_withAudibleOverlay(
         _withListeningTimeline(_mergePublicPrivate())));
-    if (!force && !hasStationsChanged(stations.value, merged)) return false;
-    stations.add(merged);
+    if (!force && !hasStationsChanged(catalog.value, merged)) return false;
+    catalog.add(merged);
+    carStations.add(_shownOn(StationPlatform.car, merged));
+    stations.add(_shownOn(StationPlatform.screen, merged));
     return true;
   }
+
+  static List<Station> _shownOn(StationPlatform platform, List<Station> all) =>
+      [for (final station in all) if (station.isShownOn(platform)) station];
 
   // ---------------------------------------------------------------------------
   // Favorites
@@ -1365,6 +1388,9 @@ class StationDataService {
 
   /// The catalog the listener sees: [stations] without the hidden ones.
   List<Station> get visibleStations => _withoutHidden(stations.value);
+
+  /// The catalog the car shows: [carStations] without the hidden ones.
+  List<Station> get visibleCarStations => _withoutHidden(carStations.value);
 
   /// The hidden stations still in the catalog, the last one hidden first.
   List<Station> get hiddenStations {
@@ -1488,11 +1514,13 @@ class StationDataService {
   }
 
   /// Cheap fingerprint of what a cold start renders before the network
-  /// answers: the station set, names, logos, stream URLs and groups.
+  /// answers: the station set, names, logos, stream URLs, platforms and
+  /// groups.
   static String _stationsCacheKey(Query$GetStations data) => [
         for (final s in data.stations)
           '${s.id}|${s.slug}|${s.title}|${s.thumbnail_url}|${s.station_type}|'
-              '${s.station_streams.map((e) => e.stream_url).join(',')}',
+              '${s.station_streams.map((e) => e.stream_url).join(',')}|'
+              '${s.platforms?.join(',')}',
         for (final g in data.station_groups)
           'g${g.id}:${g.station_to_station_groups.length}',
       ].join(';');
@@ -1869,13 +1897,11 @@ class StationDataService {
 
   /// Returns stations sorted by the user's saved sort preference.
   /// This is THE single source of truth for station order across
-  /// phone, CarPlay, and Android Auto.
+  /// phone, CarPlay, and Android Auto (see [getSortedCarStations]).
   ///
   /// [applyGroupFilter] narrows the result to the station group picked on
-  /// the phone's home screen. Car and media-browser callers pass `false`:
-  /// the group cannot be seen or changed from the car, so they always get
-  /// the full catalog (in the same order). Hidden stations are left out
-  /// either way.
+  /// the phone's home screen; `false` gives the full catalog (in the same
+  /// order). Hidden stations are left out either way.
   ///
   /// The sort order is cached so it stays stable during the session.
   /// It only re-sorts on manual refresh, sort option change, or when
@@ -1883,6 +1909,12 @@ class StationDataService {
   List<Station> getSortedStations({bool applyGroupFilter = true}) =>
       _sortStations(
           applyGroupFilter ? filteredStations.value : visibleStations);
+
+  /// The stations the car lists (CarPlay, Android Auto and its media
+  /// browser), in the order of [getSortedStations]: every one of
+  /// [visibleCarStations], as the phone's group can't be seen or changed
+  /// from the car.
+  List<Station> getSortedCarStations() => _sortStations(visibleCarStations);
 
   /// The chosen group's stations in the order of [getSortedStations], the
   /// hidden ones too, each in the place it would have on show; empty
@@ -1923,14 +1955,15 @@ class StationDataService {
 
     if (!cacheValid) {
       // Sort the FULL public set, not just the group being shown: the cache
-      // outlives group changes and is shared with the unfiltered car lists,
-      // so a group-only cache would leave every other station unsorted.
+      // outlives group changes and is shared with the car's lists, so a
+      // group-only cache would leave every other station unsorted. The
+      // [catalog], as the car may list stations the phone doesn't.
       // [publicOnly] is merged in because [filteredStations] can be one
-      // emission ahead of or behind [stations]; a station both have is
-      // sorted by [stations]' copy, which [filteredStations] follows, so
+      // emission ahead of or behind [catalog]; a station both have is
+      // sorted by [catalog]'s copy, which [filteredStations] follows, so
       // the order is made from the latest numbers.
       final fullPublic = <String, Station>{
-        for (final s in stations.value)
+        for (final s in catalog.value)
           if (!privateIds.contains(s.id)) s.slug: s,
       };
       for (final s in publicOnly) {
@@ -2014,7 +2047,7 @@ class StationDataService {
         source.where((s) => !privateIds.contains(s.id)).toList();
 
     if (_frozenRecommendedOrder == null) {
-      final full = stations.value
+      final full = catalog.value
           .where((s) => !privateIds.contains(s.id))
           .toList();
       if (full.isEmpty) {
@@ -2074,26 +2107,23 @@ class StationDataService {
   /// Returns the station after [currentSlug] in the navigation playlist,
   /// wrapping around to the first one at the end.
   ///
-  /// [wholeCatalog] ignores the group the phone shows, for a connected car:
-  /// its lists always show every station.
-  Station? getNextStation(String currentSlug, {bool wholeCatalog = false}) =>
-      _stepStation(currentSlug, forward: true, wholeCatalog: wholeCatalog);
+  /// [inCar], for a connected car, steps through the car's lists: every
+  /// station the car shows, whatever group the phone shows.
+  Station? getNextStation(String currentSlug, {bool inCar = false}) =>
+      _stepStation(currentSlug, forward: true, inCar: inCar);
 
   /// Returns the station before [currentSlug] in the navigation playlist,
   /// wrapping around to the last one at the beginning. See
-  /// [getNextStation] for [wholeCatalog].
-  Station? getPreviousStation(
-    String currentSlug, {
-    bool wholeCatalog = false,
-  }) =>
-      _stepStation(currentSlug, forward: false, wholeCatalog: wholeCatalog);
+  /// [getNextStation] for [inCar].
+  Station? getPreviousStation(String currentSlug, {bool inCar = false}) =>
+      _stepStation(currentSlug, forward: false, inCar: inCar);
 
   Station? _stepStation(
     String currentSlug, {
     required bool forward,
-    required bool wholeCatalog,
+    required bool inCar,
   }) {
-    final base = _navigationBase(currentSlug, wholeCatalog: wholeCatalog);
+    final base = _navigationBase(currentSlug, inCar: inCar);
     final playlist = _navigationPlaylist(base);
     if (playlist.isEmpty) return null;
     final step = forward ? 1 : -1;
@@ -2101,11 +2131,12 @@ class StationDataService {
     if (idx >= 0) return playlist[(idx + step) % playlist.length];
 
     // The current station left the playlist (e.g. it was just removed from
-    // favorites): continue from its slot in the sorted order. A hidden one
-    // is in no list, so its slot is in the whole catalog's order.
+    // favorites): continue from its slot in the sorted order. A hidden one,
+    // or one this surface doesn't show, is in no list, so its slot is in the
+    // whole catalog's order.
     final order = base.any((s) => s.slug == currentSlug)
         ? base
-        : _sortStations(stations.value);
+        : _sortStations(catalog.value);
     final orderIdx = order.indexWhere((s) => s.slug == currentSlug);
     if (orderIdx >= 0) {
       final slugs = playlist.map((s) => s.slug).toSet();
@@ -2117,18 +2148,18 @@ class StationDataService {
     return forward ? playlist.first : playlist.last;
   }
 
-  /// The sorted list [currentSlug] is navigated within: the group-filtered
-  /// list the phone shows, or the full catalog with [wholeCatalog], after a
-  /// pick from a car category (listed in the full catalog's order) or when
-  /// the station sits outside the selected group (picked from search or
-  /// from a link).
+  /// The sorted list [currentSlug] is navigated within: the car's with
+  /// [inCar]; else the group-filtered list the phone shows, or the full
+  /// catalog after a pick from a car category (listed in the full catalog's
+  /// order) or when the station sits outside the selected group (picked
+  /// from search or from a link).
   List<Station> _navigationBase(
     String currentSlug, {
-    required bool wholeCatalog,
+    required bool inCar,
   }) {
+    if (inCar) return getSortedCarStations();
     final filtered = getSortedStations();
-    if (!wholeCatalog &&
-        startedFromGroup == null &&
+    if (startedFromGroup == null &&
         filtered.any((s) => s.slug == currentSlug)) {
       return filtered;
     }
@@ -2185,7 +2216,7 @@ class StationDataService {
             },
           ),
       ],
-      knownStationIds: {for (final s in visibleStations) s.id as int},
+      knownStationIds: {for (final s in visibleCarStations) s.id as int},
     );
   }
 
@@ -2241,7 +2272,7 @@ class StationDataService {
 
   /// Whether [newStations] differs from [oldStations] in anything the UI,
   /// CarPlay or Android Auto shows (title, song, artist, artwork,
-  /// listeners, availability).
+  /// listeners, availability, where it shows).
   @visibleForTesting
   static bool hasStationsChanged(
     List<Station> oldStations,
@@ -2259,7 +2290,8 @@ class StationDataService {
           o.songArtist != n.songArtist ||
           _songThumbnailOf(o) != _songThumbnailOf(n) ||
           o.totalListeners != n.totalListeners ||
-          o.isUp != n.isUp) {
+          o.isUp != n.isUp ||
+          !listEquals(o.platforms, n.platforms)) {
         return true;
       }
     }
@@ -2286,7 +2318,7 @@ class StationDataService {
 
   void _preCacheStationThumbnails() {
     if (NetworkService.instance.isOnMobileData.value) return;
-    final urls = stations.value
+    final urls = catalog.value
         .where((s) => s.thumbnailUrl != null && s.thumbnailUrl!.isNotEmpty)
         .map((s) => s.thumbnailUrl!)
         .toList();

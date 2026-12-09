@@ -20,6 +20,7 @@ query GetStations {
     }
     station_type
     hls_dvr_stream_url
+    platforms
     playlist_items {
       id
       order

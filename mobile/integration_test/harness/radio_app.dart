@@ -6,6 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
@@ -234,16 +235,33 @@ class RadioApp {
   /// reports an infinite offset to reveal a row (inside its sticky
   /// header's group), so those jump to the end of the list.
   Future<Finder> showStation(FakeStation station) async {
+    if (!await listsStation(station)) {
+      fail('${station.title} is not in the station list; ${describe()}');
+    }
+    return find.byKey(_rowKey(station)).hitTestable();
+  }
+
+  /// Whether the station list has [station]: drags it from the top down
+  /// until its row can be tapped or the list ends (see [showStation]).
+  Future<bool> listsStation(FakeStation station) async {
     final row = find.byKey(_rowKey(station)).hitTestable();
     final position = await scrollToTop();
     for (var step = 0; step < 40 && row.evaluate().isEmpty; step++) {
       if (position.pixels >= position.maxScrollExtent) break;
       await _dragList(up: false);
     }
-    if (row.evaluate().isEmpty) {
-      fail('${station.title} is not in the station list; ${describe()}');
-    }
-    return row;
+    return row.evaluate().isNotEmpty;
+  }
+
+  /// Opens [link] in the app, as the system hands it a tapped link or an
+  /// NFC tag (app_links' event channel).
+  Future<void> openLink(String link) async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'com.llfbandit.app_links/events',
+      const StandardMethodCodec().encodeSuccessEnvelope(link),
+      null,
+    );
+    await tester.pump();
   }
 
   /// Drags the station list back to its top, where the announcement card
