@@ -62,3 +62,17 @@ class TestTitlesMatch:
     def test_short_titles_need_an_exact_match(self):
         assert not st.titles_match("Joy", "Radio Joy - ID Statie")
         assert not st.titles_match("", "x")
+
+
+def test_a_lone_double_space_separates_artist_from_title():
+    # cross-one sends "Harvest Arad  Toata inima"
+    assert st.title_from_ffmpeg_line(
+        "Metadata update for StreamTitle: Harvest Arad  Toata inima") == "Harvest Arad - Toata inima"
+    assert st.clean_title("Harvest Arad  Toata inima", whole=True) == "Harvest Arad - Toata inima"
+
+
+def test_double_spaces_are_collapsed_when_they_separate_nothing():
+    assert st.clean_title("Elim - Doamne  Te laud", whole=True) == "Elim - Doamne Te laud"
+    assert st.clean_title("Luigi Mitoi   partea 2  Vieti", whole=True) == "Luigi Mitoi partea 2 Vieti"
+    assert st.clean_title("Doamne  Te laud") == "Doamne Te laud"     # a title alone
+    assert st.clean_title("  Harvest Arad Toata inima  ", whole=True) == "Harvest Arad Toata inima"
