@@ -35,6 +35,12 @@ class StationsSendTests(TestCase):
         report('radio-pod', 'Coca Saroni-Ești pregătit să zbori', artist='')
         self.assertEqual(songs(), [('Adriana Stoica', 'Du te la El la cruce'), ('Coca Saroni', 'Ești pregătit să zbori')])
 
+    def test_a_title_writes_isus_and_both_spellings_are_one_song(self):
+        report('radio-pod', 'Iisuse, Tu ești viața mea', artist='Grupul Elim')
+        report('radio-pod', 'Isuse, Tu esti viata mea', artist='Grupul Elim')
+        self.assertEqual(songs(), [('Grupul Elim', 'Isuse, Tu ești viața mea')])
+        self.assertEqual(song_variants.key_of('IISUS E DOMN', 'Elim'), song_variants.key_of('Isus e Domn', 'Elim'))
+
     def test_a_clock_time_as_the_artist_is_dropped_and_the_song_in_the_title_found(self):
         report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='22:59')
         report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='23:04')

@@ -17,6 +17,8 @@ songs table in December 2026 (242,064 rows, one in three broken), each with the 
 - spacing around punctuation: "Sunny Tranca ,Cristina Chirigut și RPC Kid", "Razvan Reste,Dodo Danciu&Sarah Handaric";
 - the word "și" its station's server sent as "?i" ("Jeanina Iva?cu - Astazi vin ?i"); other lost letters are
   found in the names we have (song_variants.py);
+- the Name in the Orthodox spelling: we write "Isus", endings and case kept ("Iisuse, Tu ești viața mea"), in
+  titles only (an artist's name is theirs); the lyrics worker writes it the same way (its text.house_spelling);
 - text a server encoded wrong (`repaired`), as the songs played in the week to December 9, 2026 showed it:
   "PersonalitÄ?È?i", "Childrenâ€™s", "Taina inimii \x96 Naomi si George Vartej", "Canta\ufffdi",
   "Lucian &amp;Adelina", "Veniţi" (cedilla), "Noapte Sfântã", "(www.iertare.ro)", "VENITI SA NE INCHINAM".
@@ -89,6 +91,14 @@ CAPITALIZED = frozenset({'domnul', 'domnului', 'doamne', 'dumnezeu', 'dumnezeule
                          'isusului', 'hristos', 'cristos', 'mesia', 'mantuitorul', 'mântuitorul', 'emanuel', 'betleem',
                          'ierusalim', 'israel', 'romania', 'românia', 'craciun', 'crăciun', 'paste', 'paște', 'god',
                          'jesus', 'lord', 'christ', 'christmas'})
+
+
+# The Name as we write it: "Isus", not "Iisus"; its endings stay (Iisuse → Isuse, IISUSULUI → ISUSULUI).
+IISUS = re.compile(r'\b([Ii])[Ii](?=sus|SUS)')
+
+
+def house_spelling(text: str) -> str:
+    return IISUS.sub(r'\1', text or '')
 
 
 def _sentence_case(text: str) -> str:
@@ -184,7 +194,7 @@ def tidy(title: Optional[str], artist: Optional[str],
         title, artist = artist, title
     if artist:
         title, artist = _without(title, artist), _without(artist, title)
-    title = _sentence_case(title)
+    title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.

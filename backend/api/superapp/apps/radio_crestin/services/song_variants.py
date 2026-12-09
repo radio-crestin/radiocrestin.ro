@@ -59,7 +59,7 @@ class Sent:
 
 
 def _words(text: str) -> list[str]:
-    decomposed = unicodedata.normalize('NFKD', text or '')
+    decomposed = unicodedata.normalize('NFKD', song_names.house_spelling(text))
     plain = ''.join(c for c in decomposed if not unicodedata.combining(c)).casefold().replace('&', ' ')
     words = re.sub(r'[^\w]+', ' ', plain).replace('_', ' ').split()
     for index, word in enumerate(words):
