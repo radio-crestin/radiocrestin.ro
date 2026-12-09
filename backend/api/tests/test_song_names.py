@@ -344,3 +344,34 @@ def test_capital_clitics_and_genre_tags(title, artist, expected):
 
 def test_advertising_is_talk():
     assert song_names.not_a_song('PUBLICITATE', 'PUBLICITATE') == 'talk'
+
+
+def test_a_known_artist_named_in_brackets_at_a_titles_end():
+    assert song_names.tidy('What Child Is This (Barlowgirl )', '', lambda name: name == 'Barlowgirl') == (
+        'What Child Is This', 'Barlowgirl')
+    assert song_names.tidy('Isus e Domn (Live)', '', lambda name: False) == ('Isus e Domn (Live)', None)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Psalm 150 Creation', 'Scottish Festival Singers', ''),       # sung by a choir
+    ('Psalmul 8', 'Continental Kids', ''),
+    ('Psalmul 23', 'Bogdan Costea', 'bible_reading'),              # read by its reader
+    ('Psalmul 121', 'Nicoleta Lary Adascălului', ''),              # sung
+    ('Psalmul 143:10', 'Din Biblie', 'bible_reading'),
+    ('Psalmul 5', 'Citirea Bibliei', 'bible_reading'),
+    ('Psalmul 020', '', 'bible_reading'),
+    ('Jingle 5 - RADIO 2', 'Station ID', 'talk'),
+    ('ARMONIA-Liniste Spirituala', 'ID', 'talk'),
+])
+def test_psalms_sung_or_read_and_station_ids(title, artist, expected):
+    assert song_names.not_a_song(title, artist) == expected
+
+
+@pytest.mark.parametrize('artist', ['PUBLICITATE', 'Station ID', 'BG1 STATION ID', '2013 DEC', 'ID'])
+def test_placeholders_are_no_artists(artist):
+    assert song_names.not_an_artist(artist)
+
+
+def test_a_band_named_by_a_year_stays_before_it_is_known():
+    assert song_names.tidy('Intr-o iesle', '1907') == ('Intr-o iesle', '1907')
+    assert song_names.tidy('Promo RadioSOS', '2024') == ('Promo RadioSOS', None)

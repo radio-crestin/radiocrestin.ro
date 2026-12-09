@@ -71,6 +71,8 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați|aceea|acum)\b))|'
                            r'(\b(?i:intr|într|dintr|printr) [-–] (?=(un|una)\b))|'
                            r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le|L|I)\b|n[^aeiouăâî\W\d]))')
+# A title that names its artist in brackets at its end: "What Child Is This (Barlowgirl )".
+TRAILING_NAME = re.compile(r'^(?P<title>.+?)\s*\(\s*(?P<name>[^()]{3,40}?)\s*\)$')
 # A genre tagged at a title's end ("Într-o iesle ne-nsemnata | Colind"); "- Instrumental" is the recording's.
 GENRE_TAG = re.compile(r'\s*[-–|]\s*(colinde?|christmas|worship|craciun)\s*$', re.IGNORECASE)
 INSTRUMENTAL_TAG = re.compile(r'\s*[-–|]\s*instrumental\s*$', re.IGNORECASE)
@@ -100,6 +102,8 @@ GLUED = re.compile(rf'^({NAME}(?:\s+{NAME}){{1,4}})-(?=[A-ZĂÂÎȘȚŞŢ])(.+)$
 # by a number ("1907", "477") stay.
 NOT_AN_ARTIST = re.compile(r'\d{1,2}|\d{5,}|[\d\s]*[.:][\d\s.:]*')     # "477" is a band
 YEAR = re.compile(r'(19|20)\d{2}')
+# Bands named by a year: a year's rule would drop them before they could become known (song_variants.known_artist).
+YEAR_BANDS = frozenset({'1907'})
 JOINED_ARTIST = re.compile(r'^(&|și|si|and|feat\.?|ft\.?)\s', re.IGNORECASE)
 NOT_A_NAME = {'', 'unknown', 'unknown artist', 'artist necunoscut', 'necunoscut', 'various', 'various artists'}
 MAX_ARTIST_WORDS = 6
@@ -184,7 +188,27 @@ def _artist_or_none(text: str, is_artist: Callable[[str], bool]) -> Optional[str
             or not_an_artist(text)):
         return None
     # A year ("2024 - Promo RadioSOS"), unless it is a band's name ("1907").
-    return None if YEAR.fullmatch(text) and not is_artist(text) else text
+    return None if YEAR.fullmatch(text) and text not in YEAR_BANDS and not is_artist(text) else text
+
+
+def _sung_psalm(plain_title: str, artist: str, is_artist: Callable[[str], bool]) -> bool:
+    """Whether a psalm is sung: a known artist's ("Frații Groza" | "Psalmul 103"), or a name's that is no reader's
+    ("Continental Kids" | "Psalmul 8"); a reading names a verse, a translation or its reader."""
+    if not (PSALM.search(plain_title) and artist):
+        return False
+    if is_artist(artist):
+        return True
+    plain_artist = _folded(artist)
+    return bool(_artist_or_none(_tidy_text(artist), is_artist)) and not (
+        PSALM_READER.search(plain_artist) or TALK_ARTIST.search(plain_artist) or PSALM_VERSE.search(plain_title))
+
+
+def _known_artist_in_brackets(title: str, is_artist: Callable[[str], bool]) -> Optional[tuple[str, str]]:
+    """(artist, title) when a title sent without its artist names a known artist in brackets at its end ("What
+    Child Is This (Barlowgirl)")."""
+    if (bracketed := TRAILING_NAME.match(title)) and is_artist(bracketed.group('name')):
+        return bracketed.group('name'), _tidy_text(bracketed.group('title'))
+    return None
 
 
 def _split(title: str) -> Optional[tuple[str, str]]:
@@ -258,6 +282,8 @@ def tidy(title: Optional[str], artist: Optional[str],
         # "Adi Kovaci - & Dodo Danciu - Puterea Crucii": the title starts with the artist's partner.
         if artist and JOINED_ARTIST.match(title) and (more := _split(title)):
             artist, title = f'{artist} {more[0]}', _tidy_text(more[1])
+    if not artist and (bracketed := _known_artist_in_brackets(title, is_artist)):
+        artist, title = bracketed
     if not artist:
         words = title.split()
         for count in range(min(4, len(words) - 1), 1, -1):
@@ -327,6 +353,9 @@ BOOK_CHAPTER = re.compile(rf'^(\d\s*)?({BOOKS})\s*\d+')
 # A passage with its verses anywhere in a title ("Via lui Nabot - 1 Imparati 21 v1-16"): a sermon's.
 VERSES = re.compile(rf'\b(\d\s*)?({BOOKS})\s+\d+\s*([:.,]\s*\d+\s*-\s*\d+|v\.?\s*\d+)')
 PSALM = re.compile(r'^psalm(ul|i|s)?\b')
+# Who reads psalms under their own name, and how a reading's artist or verse reads ("Psalmul 143:10").
+PSALM_READER = re.compile(r'\b(bogdan costea|marcel iures|citire\w*|bibliei|psalm\w*)\b')
+PSALM_VERSE = re.compile(r'\d\s*[:.]\s*\d|\bv\.?\s*\d')
 TALK_TITLE = re.compile(
     r'\b(ep(isod(ul)?)?\.?\s*\d+|predic(a|i)|sermon|studiu(l)? biblic|minutul de|meditati[aei]?|devotional|stiri|'
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
@@ -334,7 +363,7 @@ TALK_TITLE = re.compile(
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
-                         r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson)\b')
+                         r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
@@ -373,8 +402,7 @@ def not_a_song(title: Optional[str], artist: Optional[str],
     if plain_title.startswith('fcbh ') or BOOK_CHAPTER.search(plain_title) or READING.search(plain_title) or (
             READING_ARTIST.search(plain_artist)) or (
             BOOK_CHAPTER.search(plain_artist) and re.search(r'\d', plain_title)):
-        sung = PSALM.search(plain_title) and artist and is_artist(artist)
-        return '' if sung else BIBLE_READING
+        return '' if _sung_psalm(plain_title, artist, is_artist) else BIBLE_READING
     if TALK_TITLE.search(plain_title) or TALK_ARTIST.search(plain_artist) or VERSES.search(plain_title):
         return TALK
     if plain_title.startswith('radio ') and not artist:
@@ -455,6 +483,8 @@ NOT_AN_ARTIST_TEXT = re.compile(
     rf'|^(\d\s*)?({BOOKS})\s*\d+|^(\d\s*)?({BOOKS_NOT_NAMES})$|\bbibli(a|e)\b|\btestament(ul)?\b|\btext biblic\b'
     r'|www\.|https?://|\.(ro|com|org|net)\b'                                                  # web addresses
     r'|\bradio\b|\bstatie\b|\bjingle\b|\bspot\b|\bpromo\b|\breclama\b|\bstiri\b'                      # stations, spots
+    r'|\bpublicitate\b|\bstation id\b|^id$'
+    rf'|^\d{{4}}\s+({MONTHS})$'                                                                    # "2013 DEC"
     r'|^(unknown|various|necunoscut|artist|track|audio track|mp3|untitled|anonim|autor necunoscut|diverse)'
     r'(\s+artists?|\s+\d+)?$'                                                                    # placeholders
     r'|^(colinde?|cantari( crestine)?|muzica( crestina)?|instrumental|worship|christmas( songs)?)$'  # genres
