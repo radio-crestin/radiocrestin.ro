@@ -466,8 +466,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _pruneImageDiskCache() {
-    // Every station's logo, the car's too.
-    final stations = _stationDataService.catalog.value;
+    final stations = _stationDataService.stations.value;
     // Without the station list, logos cannot be told apart from song art;
     // skip and try again next launch rather than risk deleting them.
     if (stations.isEmpty) return;

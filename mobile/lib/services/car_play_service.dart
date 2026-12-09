@@ -82,7 +82,7 @@ class CarPlayService {
   CPListTemplate? _favoritesTemplate;
   String? _categoriesSignature;
   StreamSubscription? _carPlayGroupsSubscription;
-  StreamSubscription? _carPlayListedSubscription;
+  StreamSubscription? _carPlayHiddenSubscription;
 
   // The Favorites tab's rows, kept for live updates.
   late final _favoritesTabRows =
@@ -253,7 +253,7 @@ class CarPlayService {
       }
 
       // Wait for stations to load if they haven't yet (cold start scenario).
-      var station = await _audioHandler.getLastPlayedStation(inCar: true);
+      var station = await _audioHandler.getLastPlayedStation();
       if (station == null) {
         _log("Stations not loaded yet, waiting for them...");
         station = await _waitForLastPlayedStation();
@@ -293,11 +293,11 @@ class CarPlayService {
       }
     });
 
-    sub = _stationDataService.carStations.stream.listen((stations) async {
+    sub = _stationDataService.stations.stream.listen((stations) async {
       if (stations.isNotEmpty) {
         sub?.cancel();
         timeout?.cancel();
-        final station = await _audioHandler.getLastPlayedStation(inCar: true);
+        final station = await _audioHandler.getLastPlayedStation();
         if (!completer.isCompleted) {
           completer.complete(station);
         }
@@ -705,10 +705,10 @@ class CarPlayService {
   // CarPlay Favorites and Categories tabs
   // ---------------------------------------------------------------------------
 
-  /// Every station the car shows, in the app's order: the phone's group
-  /// filter can't be seen or changed from the car.
+  /// The full catalog in the app's order: the phone's group filter can't be
+  /// seen or changed from the car.
   List<Station> _carSortedStations() =>
-      _stationDataService.getSortedCarStations();
+      _stationDataService.getSortedStations(applyGroupFilter: false);
 
   /// The Favorites tab: every favorite in the listener's order, or how to
   /// add one while there are none.
@@ -746,7 +746,7 @@ class CarPlayService {
       await _audioHandler.play();
       return;
     }
-    final station = await _audioHandler.getLastPlayedStation(inCar: true);
+    final station = await _audioHandler.getLastPlayedStation();
     if (station != null) await _playFromCar(station, fromFavorites: false);
   }
 
@@ -786,7 +786,7 @@ class CarPlayService {
     required bool fromFavorites,
     String? fromGroup,
   }) async {
-    final latest = _stationDataService.carStations.value
+    final latest = _stationDataService.stations.value
             .where((s) => s.slug == station.slug)
             .firstOrNull ??
         station;
@@ -1095,10 +1095,10 @@ class CarPlayService {
       return;
     }
 
-    // Readiness gate only: the lists are built from getSortedCarStations().
-    // The car's, not narrowed to the phone's group, so a group matching
-    // nothing can't keep the car on the loading template.
-    final stations = _stationDataService.carStations.value;
+    // Readiness gate only: the lists are built from getSortedStations().
+    // Unfiltered, so a phone group filter matching nothing can't keep the
+    // car on the loading template.
+    final stations = _stationDataService.stations.value;
     if (stations.isEmpty) {
       _log("Stations not loaded yet, setting up listener");
       _setLoadingTemplate();
@@ -1140,7 +1140,7 @@ class CarPlayService {
         return;
       }
 
-      final stations = _stationDataService.carStations.value;
+      final stations = _stationDataService.stations.value;
       if (stations.isNotEmpty) {
         timer.cancel();
         _setupCarPlayWithStations(stations);
@@ -1188,7 +1188,7 @@ class CarPlayService {
 
       // Listen for station metadata changes (song title, artist from 10s polls)
       // and update CarPlay list item detail text accordingly.
-      _carPlayStationsSubscription = _stationDataService.carStations.stream.listen((updatedStations) {
+      _carPlayStationsSubscription = _stationDataService.stations.stream.listen((updatedStations) {
         _updateCarPlayStationMetadata(updatedStations);
       });
 
@@ -1203,16 +1203,12 @@ class CarPlayService {
           .skip(1)
           .listen((_) => _refreshCarPlayCategories());
 
-      // A station hidden or shown again on the phone, or one the car may
-      // now show or no longer show (the API's list, its platforms), leaves
-      // or joins every list, and the categories' station counts.
-      _carPlayListedSubscription = Rx.merge([
-        _stationDataService.hiddenStationSlugs.stream.skip(1),
-        _stationDataService.carStations.stream
-            .map((stations) => [for (final s in stations) s.id as int])
-            .distinct(listEquals)
-            .skip(1),
-      ]).listen((_) {
+      // A station hidden or shown again on the phone leaves or joins every
+      // list, and the categories' station counts.
+      _carPlayHiddenSubscription = _stationDataService.hiddenStationSlugs
+          .stream
+          .skip(1)
+          .listen((_) {
         _refreshCarPlayLists();
         _refreshCarPlayCategories();
       });
@@ -1468,7 +1464,7 @@ class CarPlayService {
           _audioHandler.play();
         }
       } else {
-        final lastStation = await _audioHandler.getLastPlayedStation(inCar: true);
+        final lastStation = await _audioHandler.getLastPlayedStation();
         if (lastStation != null) {
           _pushAndroidAutoPlayer(lastStation);
           _audioHandler.playStation(lastStation);
@@ -1610,10 +1606,10 @@ class CarPlayService {
       return;
     }
 
-    // Readiness gate only: the lists are built from getSortedCarStations().
-    // The car's, not narrowed to the phone's group, so a group matching
-    // nothing can't keep the car on the loading template.
-    final stations = _stationDataService.carStations.value;
+    // Readiness gate only: the lists are built from getSortedStations().
+    // Unfiltered, so a phone group filter matching nothing can't keep the
+    // car on the loading template.
+    final stations = _stationDataService.stations.value;
     if (stations.isEmpty) {
       _log("Stations not loaded yet for Android Auto");
       _setAndroidAutoLoadingTemplate();
@@ -1656,7 +1652,7 @@ class CarPlayService {
         return;
       }
 
-      final stations = _stationDataService.carStations.value;
+      final stations = _stationDataService.stations.value;
       if (stations.isNotEmpty) {
         timer.cancel();
         _setupAndroidAutoWithStations(stations);
@@ -1690,7 +1686,7 @@ class CarPlayService {
         _stationDataService.hiddenStationSlugs.stream.map((_) => 'hidden'),
         _audioHandler.currentStation.stream.map((_) => 'station'),
         _audioHandler.playbackState.stream.map((_) => 'playback'),
-        _stationDataService.carStations.stream.map((_) => 'metadata'),
+        _stationDataService.stations.stream.map((_) => 'metadata'),
         _stationDataService.sortOrderChanged.stream.map((_) => 'sort'),
         // Playlist item advances change the broadcast mediaItem (not the
         // station), so the player screen must refresh off it too. Only updates
@@ -1730,9 +1726,9 @@ class CarPlayService {
   }
 
   void _updateSortedAndroidAutoStations() {
-    // Every station the car shows: the phone's group filter can't be
-    // changed from the car.
-    _sortedAndroidAutoStations = _stationDataService.getSortedCarStations();
+    // Full catalog: the phone's group filter can't be changed from the car.
+    _sortedAndroidAutoStations =
+        _stationDataService.getSortedStations(applyGroupFilter: false);
   }
 
   // Android Auto hard limit: max 100 items per GridTemplate/ListTemplate
@@ -1883,7 +1879,7 @@ class CarPlayService {
     _carPlayStationsSubscription?.cancel();
     _carPlaySortOrderSubscription?.cancel();
     _carPlayGroupsSubscription?.cancel();
-    _carPlayListedSubscription?.cancel();
+    _carPlayHiddenSubscription?.cancel();
     _mediaItemSubscription?.cancel();
     _imageRetrySubscription?.cancel();
     _connectionErrorSubscription?.cancel();

@@ -157,8 +157,7 @@ class HomeWidgetService {
       playCounts: _playCountService.playCounts,
       slots: favoriteSlots,
     );
-    // Where the skip buttons go, as [AppAudioHandler.skipToNext] steps.
-    final inCar = _audioHandler.isCarConnected;
+    final wholeCatalog = _audioHandler.isCarConnected;
     return HomeWidgetPayload(
       isPlaying: playing,
       station: station == null ? null : _widgetStation(station),
@@ -170,12 +169,12 @@ class HomeWidgetService {
       previousSlug: station == null
           ? null
           : _stationDataService
-              .getPreviousStation(station.slug, inCar: inCar)
+              .getPreviousStation(station.slug, wholeCatalog: wholeCatalog)
               ?.slug,
       nextSlug: station == null
           ? null
           : _stationDataService
-              .getNextStation(station.slug, inCar: inCar)
+              .getNextStation(station.slug, wholeCatalog: wholeCatalog)
               ?.slug,
       favorites: shown.map(_widgetStation).toList(),
       favoriteCount: favorites.length.clamp(0, favoriteSlots),

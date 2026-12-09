@@ -2980,7 +2980,7 @@ class AppAudioHandler extends BaseAudioHandler {
     final current = currentStation.value!.slug;
     final next = stationDataService.getNextStation(
       current,
-      inCar: isCarConnected,
+      wholeCatalog: isCarConnected,
     );
     _trace('skipToNext: current=$current, next=${next?.slug}');
     if (next == null) return super.skipToNext();
@@ -3002,7 +3002,7 @@ class AppAudioHandler extends BaseAudioHandler {
     final current = currentStation.value!.slug;
     final prev = stationDataService.getPreviousStation(
       current,
-      inCar: isCarConnected,
+      wholeCatalog: isCarConnected,
     );
     _trace('skipToPrevious: current=$current, prev=${prev?.slug}');
     if (prev == null) return super.skipToPrevious();
@@ -5548,10 +5548,7 @@ class AppAudioHandler extends BaseAudioHandler {
   Future<void> playFromSearch(String query, [Map<String, dynamic>? extras]) {
     _log('playFromSearch($query, $extras)');
 
-    // Asked from the car while one is connected: its stations.
-    final stations = isCarConnected
-        ? stationDataService.visibleCarStations
-        : stationDataService.visibleStations;
+    final stations = stationDataService.visibleStations;
     if (stations.isEmpty) return super.playFromSearch(query, extras);
 
     var maxR = 0;
@@ -5572,10 +5569,7 @@ class AppAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> playFromUri(Uri uri, [Map<String, dynamic>? extras]) {
-    final stations = isCarConnected
-        ? stationDataService.carStations
-        : stationDataService.stations;
-    for (var v in stations.value) {
+    for (var v in stationDataService.stations.value) {
       if (v.stationStreams.toString().contains(uri.toString())) {
         return playStation(v, fromFavorites: false);
       }
@@ -5589,20 +5583,18 @@ class AppAudioHandler extends BaseAudioHandler {
     // History items: tapping keeps the current station playing
     if (mediaItem.id.startsWith('history_')) return;
     final stationId = mediaItem.extras?["station_id"];
-    // The items come from [stationsMediaItems], the car's stations.
-    final stations = stationDataService.carStations;
-    var station = stations.value.cast<Station?>()
+    var station = stationDataService.stations.value.cast<Station?>()
         .firstWhere((element) => element!.id == stationId, orElse: () => null);
 
     // In release mode, Android Auto can call playMediaItem before stations
     // have loaded from the API. Wait for the first non-empty emission.
-    if (station == null && stations.value.isEmpty) {
+    if (station == null && stationDataService.stations.value.isEmpty) {
       _trace('playMediaItem: stations not loaded yet, waiting...');
       try {
-        await stations.stream
+        await stationDataService.stations.stream
             .firstWhere((stations) => stations.isNotEmpty)
             .timeout(const Duration(seconds: 10));
-        station = stations.value.cast<Station?>()
+        station = stationDataService.stations.value.cast<Station?>()
             .firstWhere((element) => element!.id == stationId, orElse: () => null);
       } catch (e) {
         _trace('playMediaItem: timeout waiting for stations: $e');
@@ -6017,26 +6009,22 @@ class AppAudioHandler extends BaseAudioHandler {
     // play asks for it.
     if (_isConnecting) return;
     final switchId = _stationSwitchId;
-    if (stationDataService.catalog.value.isEmpty) {
-      await stationDataService.catalog.stream
+    if (stationDataService.stations.value.isEmpty) {
+      await stationDataService.stations.stream
           .firstWhere((stations) => stations.isNotEmpty)
           .timeout(const Duration(seconds: 10), onTimeout: () => <Station>[]);
     }
     if (switchId != _stationSwitchId) return;
-    final station = await getLastPlayedStation(inCar: isCarConnected);
+    final station = await getLastPlayedStation();
     if (station == null) return;
     _trace('play: no station chosen yet, playing the last one '
         '(${station.slug})');
     await playStation(station);
   }
 
-  /// The station last played when the screen (the car's, with [inCar])
-  /// lists it, else the first one it lists; null before the stations load.
-  Future<Station?> getLastPlayedStation({bool inCar = false}) async {
+  Future<Station?> getLastPlayedStation() async {
     // A hidden station left the lists, so a launch doesn't start it again.
-    final stations = inCar
-        ? stationDataService.visibleCarStations
-        : stationDataService.visibleStations;
+    final stations = stationDataService.visibleStations;
     if (stations.isEmpty) return null;
     var stationSlug = _prefs.getString(LAST_PLAYED_MEDIA_ITEM);
     return stations.firstWhere(
@@ -6215,9 +6203,8 @@ class AppAudioHandler extends BaseAudioHandler {
         isCasting ||
         isCarConnected;
 
-    // Station data poll: update metadata when stations change. The whole
-    // catalog: the station playing may be one only the car lists.
-    stationDataService.catalog.stream.listen((stations) {
+    // Station data poll: update metadata when stations change.
+    stationDataService.stations.stream.listen((stations) {
       _log("updateCurrentStationMetadata");
 
       Station? updatedCurrentStation;
@@ -6281,10 +6268,11 @@ class AppAudioHandler extends BaseAudioHandler {
     // Auto's built-in media browser matches the custom UI order.
     // Always use HTTPS artUri (not file:// cached paths) because Android
     // Auto's system player runs in a separate process.
-    // The car's stations: the phone's station-group filter cannot be seen
-    // or changed from the car, so browse, search, and playFromMediaId must
-    // cover every station the car may show (hidden stations aside).
-    final sortedStations = stationDataService.getSortedCarStations();
+    // Unfiltered: the phone's station-group filter cannot be seen or
+    // changed from the car, so browse, search, and playFromMediaId must
+    // cover the whole catalog (hidden stations aside).
+    final sortedStations =
+        stationDataService.getSortedStations(applyGroupFilter: false);
     final newStationsMediaItems = sortedStations.map((station) {
       final thumbnailUrl = station.rawStationData.thumbnail_url;
       final artUri = (thumbnailUrl != null && thumbnailUrl.isNotEmpty)

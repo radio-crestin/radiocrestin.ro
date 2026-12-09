@@ -2183,7 +2183,7 @@ void main() {
     });
   });
 
-  // Each station's `platforms`: the phone and its car decide apart.
+  // Each station's `platforms`; the car shows the phone's stations.
   group('Platforms', () {
     test('the list shows only the stations allowed on this phone',
         (app) async {
@@ -2191,10 +2191,8 @@ void main() {
           reason: 'a station without platforms shows everywhere');
       expect(await app.listsStation(Stations.phoneOnly), isTrue,
           reason: app.describe());
-      expect(await app.listsStation(Stations.carOnly), isFalse,
-          reason: 'only the car may show it');
       expect(await app.listsStation(Stations.elsewhere), isFalse,
-          reason: 'neither the phone nor its car may show it');
+          reason: 'only the website and Apple TV may show it');
     });
 
     test('a link to a station not allowed on this phone plays nothing',
@@ -2209,20 +2207,13 @@ void main() {
       await app.expectPlaying(Stations.phoneOnly, since: openedAt);
     });
 
-    test('the car lists and plays the stations allowed in the car',
-        (app) async {
+    test("the car's media browser lists the phone's stations", (app) async {
       final carList =
           await app.audio.getChildren(AndroidAutoBrowseIds.allStations);
-      final titles = [for (final item in carList) item.title];
-      expect(titles, contains(Stations.carOnly.title));
-      expect(titles, contains(Stations.alpha.title));
-      expect(titles, isNot(contains(Stations.phoneOnly.title)));
-      expect(titles, isNot(contains(Stations.elsewhere.title)));
-
-      final found = await app.audio.search(Stations.carOnly.title);
-      final pickedAt = DateTime.now();
-      await app.audio.playFromMediaId(found.single.id);
-      await app.expectPlaying(Stations.carOnly, since: pickedAt);
+      expect([for (final item in carList) item.extras?['station_slug']],
+          unorderedEquals([for (final station in Stations.all) station.slug]));
+      expect(await app.audio.search(Stations.elsewhere.title), isEmpty,
+          reason: 'the car finds no station the phone does not show');
     });
   });
 }

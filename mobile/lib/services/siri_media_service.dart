@@ -99,8 +99,7 @@ class SiriMediaService {
             ? _stationDataService.favoritesIn(stations).firstOrNull
             : query.trim().isEmpty
                 ? _audioHandler.currentStation.valueOrNull ??
-                    await _audioHandler.getLastPlayedStation(
-                        inCar: _audioHandler.isCarConnected)
+                    await _audioHandler.getLastPlayedStation()
                 : _named(stations, query));
     debugPrint('SiriMediaService: "$query" ($id) -> ${station?.slug}');
     // Without the words said: a request may hold more than a name.
@@ -146,14 +145,10 @@ class SiriMediaService {
     return true;
   }
 
-  /// The stations a request may name, once loaded (a request can launch
-  /// the app): CarPlay's while a car is connected, as Siri is asked there,
-  /// else every station the iPhone lists.
+  /// The stations as CarPlay lists them, once loaded: a request can
+  /// launch the app.
   Future<List<Station>> _loadedStations() async {
-    final inCar = _audioHandler.isCarConnected;
-    final stations = inCar
-        ? _stationDataService.carStations
-        : _stationDataService.stations;
+    final stations = _stationDataService.stations;
     if (stations.value.isEmpty) {
       try {
         await stations.stream
@@ -163,9 +158,7 @@ class SiriMediaService {
         // Answered with what there is: nothing found.
       }
     }
-    return inCar
-        ? _stationDataService.getSortedCarStations()
-        : _stationDataService.getSortedStations(applyGroupFilter: false);
+    return _stationDataService.getSortedStations(applyGroupFilter: false);
   }
 
   // ---------------------------------------------------------------------------

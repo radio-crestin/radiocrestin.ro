@@ -38,8 +38,8 @@ class FakeStation {
 ///
 /// The tests play the first four. The rest fill the list to the size the
 /// app trusts: it rejects a catalog of fewer than 10 stations as broken.
-/// [all] are those the phone lists; the API also sends [carOnly] and
-/// [elsewhere] ([published]), which their `platforms` keep off it.
+/// [all] are those the phone lists; the API also sends [elsewhere]
+/// ([published]), which its `platforms` keep off it.
 abstract final class Stations {
   static const alpha = FakeStation(id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha');
   static const beta = FakeStation(id: 9002, slug: 'e2e-beta', title: 'E2E Beta');
@@ -58,7 +58,7 @@ abstract final class Stations {
     youtubePlaylistId: 'PLNc6Yf0WBybl9EfntZafveKMipp8aPq9Y',
   );
 
-  /// Allowed on the phones (iPhone, Android), not in their cars.
+  /// Allowed on the phones (iPhone, Android) only.
   static const phoneOnly = FakeStation(
     id: 9012,
     slug: 'e2e-phone-only',
@@ -66,18 +66,10 @@ abstract final class Stations {
     platforms: ['ios', 'android'],
   );
 
-  /// Allowed only in the car (CarPlay, Android Auto), not on the phone.
-  static const carOnly = FakeStation(
-    id: 9014,
-    slug: 'e2e-car-only',
-    title: 'E2E Car Only',
-    platforms: ['carplay', 'android_auto'],
-  );
-
-  /// Allowed only on the website and Apple TV: neither the phone nor the
-  /// car shows it.
+  /// Allowed only on the website and Apple TV: the phone, and so its car,
+  /// don't show it.
   static const elsewhere = FakeStation(
-    id: 9015,
+    id: 9014,
     slug: 'e2e-elsewhere',
     title: 'E2E Elsewhere',
     platforms: ['web', 'apple_tv'],
@@ -95,7 +87,7 @@ abstract final class Stations {
   ];
 
   /// Every station the API sends: [all], then those the phone doesn't list.
-  static final published = [...all, carOnly, elsewhere];
+  static final published = [...all, elsewhere];
 
   static FakeStation bySlug(String slug) =>
       published.firstWhere((station) => station.slug == slug);

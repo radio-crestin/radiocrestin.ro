@@ -46,9 +46,9 @@ app back on its home screen, silent, on a healthy network.
   - `expectSilent`: nothing plays, and the mini player offers to play.
 - **`harness/station_catalog.dart`** lists the stations: three with HLS and an MP3 fallback, as most real
   stations have, one with only MP3, and a playlist station whose only item is a real, public YouTube
-  playlist (its test needs the internet, as the YouTube player can't be faked). Three have `platforms`:
-  one for the phones only, one for the car only (CarPlay, Android Auto) and one for neither; the phone
-  lists `Stations.all`, the API sends `Stations.published`.
+  playlist (its test needs the internet, as the YouTube player can't be faked). Two have `platforms`:
+  one for the phones only and one for the website and Apple TV only; the phone (and its car) lists
+  `Stations.all`, the API sends `Stations.published`.
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
 
