@@ -13,6 +13,7 @@ import 'package:radio_crestin/appAudioHandler.dart';
 
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/components/StationsList.dart';
+import 'package:radio_crestin/services/android_auto_browse.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
@@ -2179,6 +2180,49 @@ void main() {
           reason: 'the stream kept coming in the background');
       expect(app.lifecycle, AppLifecycleState.paused,
           reason: 'the app waits in the background, not closed');
+    });
+  });
+
+  // Each station's `platforms`: the phone and its car decide apart.
+  group('Platforms', () {
+    test('the list shows only the stations allowed on this phone',
+        (app) async {
+      expect(await app.listsStation(Stations.alpha), isTrue,
+          reason: 'a station without platforms shows everywhere');
+      expect(await app.listsStation(Stations.phoneOnly), isTrue,
+          reason: app.describe());
+      expect(await app.listsStation(Stations.carOnly), isFalse,
+          reason: 'only the car may show it');
+      expect(await app.listsStation(Stations.elsewhere), isFalse,
+          reason: 'neither the phone nor its car may show it');
+    });
+
+    test('a link to a station not allowed on this phone plays nothing',
+        (app) async {
+      await app.openLink(
+          'https://www.radiocrestin.ro/${Stations.elsewhere.slug}');
+      await app.expectSilent(duration: const Duration(seconds: 5));
+
+      final openedAt = DateTime.now();
+      await app.openLink(
+          'https://www.radiocrestin.ro/${Stations.phoneOnly.slug}');
+      await app.expectPlaying(Stations.phoneOnly, since: openedAt);
+    });
+
+    test('the car lists and plays the stations allowed in the car',
+        (app) async {
+      final carList =
+          await app.audio.getChildren(AndroidAutoBrowseIds.allStations);
+      final titles = [for (final item in carList) item.title];
+      expect(titles, contains(Stations.carOnly.title));
+      expect(titles, contains(Stations.alpha.title));
+      expect(titles, isNot(contains(Stations.phoneOnly.title)));
+      expect(titles, isNot(contains(Stations.elsewhere.title)));
+
+      final found = await app.audio.search(Stations.carOnly.title);
+      final pickedAt = DateTime.now();
+      await app.audio.playFromMediaId(found.single.id);
+      await app.expectPlaying(Stations.carOnly, since: pickedAt);
     });
   });
 }
