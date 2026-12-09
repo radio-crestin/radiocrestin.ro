@@ -192,7 +192,7 @@ class AnswerByEmailTests(TestCase):
             from_email='ana@example.com', subject='Question', text='Can you help?', provider_id='in-1',
             message_id='<q1@example.com>'))
         patches, self.forward_calls = telnyx_api({
-            'POST /email_inboxes/inbox-1/messages/in-1/actions/forward': FakeResponse(200, {'data': {'id': 'fwd-1'}}),
+            'POST /email_messages': FakeResponse(202, {'data': {'id': 'fwd-1'}}),
         })
         with patches:
             forwarding.forward_received(self.original)
@@ -212,11 +212,17 @@ class AnswerByEmailTests(TestCase):
                 inbound.receive(self.mailbox, telnyx.InboundMessage(**values))
         return calls, forward
 
-    def test_the_forward_says_replies_go_out_in_the_mailboxs_name_and_keeps_its_message_id(self):
-        note = self.forward_calls[0][1]['json']['text']
-        self.assertIn('Reply to it to answer ana@example.com', note)
-        self.assertIn('your reply is sent from Radio <contact@mail.example.org>, not from your own address', note)
+    def test_the_forward_ends_with_where_a_reply_goes_and_keeps_its_message_id(self):
+        path, call = self.forward_calls[0]
+        line = 'Your reply to this email will be sent to ana@example.com from Radio <contact@mail.example.org>.'
+        self.assertTrue(call['json']['text_body'].endswith(line))
+        self.assertTrue(call['json']['html_body'].endswith(f'<p>{line.replace("<", "&lt;").replace(">", "&gt;")}</p>'))
+        self.assertEqual((call['json']['from'], call['json']['subject']),
+                         ({'email': 'contact@mail.example.org', 'name': 'Radio'}, 'Fwd: Question'))
+        self.assertEqual(call['headers']['Idempotency-Key'], f'forward-{self.original.pk}')
+        self.assertNotIn('reply_to', call['json'])
         self.assertEqual(self.original.metadata['forward_message_ids'], ['<fwd-1@mail.example.org>'])
+        self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())  # the copy isn't kept
 
     def test_a_reply_to_the_forward_goes_to_the_sender_from_the_mailbox(self):
         calls, forward = self.answer()
@@ -258,7 +264,7 @@ class AnswerByEmailTests(TestCase):
         self.assertFalse(Email.objects.filter(direction=Direction.OUTGOING).exists())
 
     def test_a_reply_still_holding_the_forward_is_kept_as_a_draft_to_check(self):
-        calls, _forward = self.answer(text='Yes.\nRadio received this email at contact@mail.example.org. Reply to it')
+        calls, _forward = self.answer(text='Yes.\nYour reply to this email will be sent to ana@example.com from Radio')
         self.assertEqual(Email.objects.get(direction=Direction.OUTGOING).status, Status.DRAFT)
         self.assertEqual(calls, [])
 

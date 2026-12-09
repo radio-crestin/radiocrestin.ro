@@ -13,7 +13,7 @@ from ..models import Direction, Email, Kind, Status
 from . import attachments, compose, outbox, safe_html, threads
 
 # Left in a reply when the quote wasn't recognised: such a reply is kept as a draft to check, never sent.
-FORWARD_MARKERS = ('received this email at', 'Forwarded message')
+FORWARD_MARKERS = ('Your reply to this email will be sent to', 'Forwarded message')
 
 QUOTE_START = re.compile(
     r'^\s*(>|(On|Pe|În) .+ (wrote|a scris):\s*$|-{2,}\s*(Original Message|Forwarded message|Mesaj original)'

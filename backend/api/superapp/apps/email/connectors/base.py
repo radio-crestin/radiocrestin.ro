@@ -61,6 +61,19 @@ class SendResult:
     message_id: str = ''
 
 
+@dataclass
+class Copy:
+    """A message sent straight from a mailbox and not kept (a forward): what send_copy takes."""
+
+    mailbox: object
+    to: list[str]
+    subject: str
+    text: str
+    html: str
+    attachments: list = field(default_factory=list)  # stored Attachment objects to send along
+    key: str = ''  # the same key sends it once, however often it is retried
+
+
 AUTOMATIC_PRECEDENCE = {'bulk', 'junk', 'list', 'auto_reply'}
 AUTOREPLY_HEADERS = {'x-autoreply', 'x-autorespond', 'x-autoresponse'}
 
