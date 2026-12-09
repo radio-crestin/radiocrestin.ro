@@ -300,7 +300,7 @@ def test_a_month_alone_is_a_title_a_date_is_not():
     ('07-Intr-o noapte linistita', '07', ('Intr-o noapte linistita', None)),
     ('GRUP ELAH', 'Tu vorbesti cu inima mea', ('Tu vorbesti cu inima mea', 'Grup Elah')),
     ('AVA - Ziua Ta', 'colinde', ('Ziua Ta', 'AVA')),
-    ('Cantari Vechi Speranta vol.02 Canta floare minunata', '', ('Canta floare minunata', None)),
+    ('Cantari Vechi Speranta vol.02 Canta floare minunata', '', ('Canta floare minunata', 'Speranta')),
     ('Corul ingerilor', 'Elim', ('Corul ingerilor', 'Elim')),
 ])
 def test_albums_groups_and_genres_sent_in_the_wrong_place(title, artist, expected):
@@ -534,3 +534,45 @@ def test_album_words_numbers_and_glued_years(title, artist, expected):
 def test_the_news_by_any_name_is_talk():
     assert song_names.not_a_song('Stirile orei 08', 'IN DIRECT') == 'talk'
     assert song_names.not_an_artist('MIX')
+
+
+KNOWN = {'Speranta', 'Betania Kids Choir', 'Grupul Eldad'}.__contains__
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Misiunea Eldad', "''Glorie LUI'' | Grupul Eldad | LIVE | Eldad Music", ("Glorie LUI", 'Grupul Eldad')),
+    ('Bethesda Choir - Night of Carols 2024', 'Ce minune Mare!', ('Ce minune Mare!', 'Bethesda Choir')),
+    ('Speranta vol.04 La ce folos', '', ('La ce folos', 'Speranta')),
+    ('Cantari Vechi Speranta vol.02 Canta floare minunata', '', ('Canta floare minunata', 'Speranta')),
+    ('Unknown Album vol.3 Pace', '', ('Pace', None)),
+    ("12 How Deep The Father's Love For Us", 'Various Artists', ("How Deep The Father's Love For Us", None)),
+    ('2 Timotei 03', 'www.rvesv.ro', ('2 Timotei 03', None)),
+    ('Betania Kids Choir', 'PUTEREA DRAGOSTEI', ('Puterea dragostei', 'Betania Kids Choir')),
+    ('NARCISA GROZE', '', ('NARCISA GROZE', None)),
+    ('1 Cronici cap 16', '1 Cronici', ('1 Cronici cap 16', None)),
+    ('Grup Elah | COLIND | Official Video', 'Oare ti-ai deschis inima', ('Oare ti-ai deschis inima', 'Grup Elah')),
+    ('UniSong – Domn al Domnilor | Cântare de laudă | Live', 'Speranța TV', ('Domn al Domnilor', 'UniSong')),
+    ('Unknown Artist - Bunatatea Ta | Grupul Eldad | LIVE', '08:31', ('Bunatatea Ta', 'Grupul Eldad')),
+    ('Eurovision 2026 - Nebunie si extaz - Eurovision', 'Nebunie si extaz', None),
+    ('Aprinde - Aprinde-ma ISUSE" | Grupul Eldad | LIVE', '16:28', ('Aprinde-ma ISUSE', 'Grupul Eldad')),
+    ('Am cunoscut iubirea - Corneliu Secrieri', '', ('Am cunoscut iubirea', 'Corneliu Secrieri')),
+    ('Ce bun ai fost o, Domnul meu cu mine -Familia Mocanu | LIVE | Kapfenberg', '',
+     ('Ce bun ai fost o, Domnul meu cu mine', 'Familia Mocanu')),
+    ('NOU!!! Fratii Lihoni - Zi de zi, clipita de clipita 2019', 'fratii lihoni', None),
+])
+def test_videos_concerts_albums_and_tracks_sent_by_stations(title, artist, expected):
+    result = song_names.tidy(title, artist, is_artist=KNOWN)
+    assert result == expected if expected else result[1] not in ('Eurovision 2026', 'NOU!!! Fratii Lihoni')
+
+
+def test_a_cds_track_named_in_romanian_is_no_title():
+    assert tidy('Pista 8', 'Unknown Artist') == (None, None)
+
+
+@pytest.mark.parametrize('title, artist', [
+    ('Uneori, Dumnezeu nu indeparteaza slabiciunea', 'Gânduri teologice'),
+    ('09 Decembrie 2026', 'Actualitatea religioasa'),
+    ('Momentele creatiei 350 Cum se vindeca ranile', ''),
+])
+def test_placeholders_and_programmes_are_no_songs(title, artist):
+    assert song_names.not_a_song(title, artist)
