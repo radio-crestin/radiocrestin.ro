@@ -1,5 +1,7 @@
 """The station agreement's emails: the request (and reminders), the signer's copy, the team's notice.
 
+Plain text, written as a personal note from the sender: no HTML, just the link.
+
 Replies go to CONTACT_EMAIL. Mail goes out through Resend when RESEND_API_KEY is set (authentication/settings.py).
 """
 import logging
@@ -7,7 +9,7 @@ import os
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.core.mail import EmailMessage, EmailMultiAlternatives
+from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -19,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 TEMPLATES = 'radio_crestin/station_agreements/'
 ROMANIA = ZoneInfo('Europe/Bucharest')
+SENDER_NAME = 'Iosif Nicolae'
 SIGNER_COPIES_PER_DAY = 5
 
 # Labels of the signer's copy, in the form's order.
@@ -56,13 +59,13 @@ def _station_title(agreement: StationAgreement) -> str:
     return agreement.station.title if agreement.station_id else agreement.station_title
 
 
-def _rendered(name: str, context: dict) -> tuple[str, str]:
-    return render_to_string(f'{TEMPLATES}{name}.txt', context), render_to_string(f'{TEMPLATES}{name}.html', context)
+def _text(name: str, context: dict) -> str:
+    return render_to_string(f'{TEMPLATES}{name}.txt', {**context, 'sender_name': SENDER_NAME})
 
 
 # The request ----------------------------------------------------------------------------------------------
 
-def request_email(agreement: StationAgreement) -> EmailMultiAlternatives:
+def request_email(agreement: StationAgreement) -> EmailMessage:
     title = _station_title(agreement)
     reminder = agreement.sent_count > 0
     context = {
@@ -72,13 +75,11 @@ def request_email(agreement: StationAgreement) -> EmailMultiAlternatives:
         'site_url': terms.site_url(),
         'reminder': reminder,
     }
-    text, html = _rendered('request_email', context)
-    subject = ('Reamintire: ' if reminder else '') + f'Actualizați datele stației {title} în Radio Creștin'
-    email = EmailMultiAlternatives(
-        subject=_one_line(subject)[:180], body=text, to=[agreement.send_to], reply_to=[terms.CONTACT_EMAIL],
+    subject = ('Reamintire: ' if reminder else '') + f'{title} în Radio Creștin'
+    return EmailMessage(
+        subject=_one_line(subject)[:180], body=_text('request_email', context), to=[agreement.send_to],
+        reply_to=[terms.CONTACT_EMAIL],
     )
-    email.attach_alternative(html, 'text/html')
-    return email
 
 
 def send_request(agreement: StationAgreement) -> bool:
@@ -122,20 +123,18 @@ def _answer_context(submission: StationAgreementSubmission) -> dict:
     }
 
 
-def confirmation_email(submission: StationAgreementSubmission) -> EmailMultiAlternatives:
+def confirmation_email(submission: StationAgreementSubmission) -> EmailMessage:
     """The signer's copy of what they sent, with the link to change it."""
     context = _answer_context(submission)
-    text, html = _rendered('confirmation_email', context)
     what = 'datele' if context['accepted'] else 'cererea'
     # The station's own address sees every answer given in its name, whoever filled in the form.
     station_address = submission.agreement.send_to
     cc = [station_address] if station_address and station_address != submission.representative_email else []
-    email = EmailMultiAlternatives(
+    return EmailMessage(
         subject=_one_line(f"Am primit {what} pentru {context['station_title']}")[:180],
-        body=text, to=[submission.representative_email], cc=cc, reply_to=[terms.CONTACT_EMAIL],
+        body=_text('confirmation_email', context), to=[submission.representative_email], cc=cc,
+        reply_to=[terms.CONTACT_EMAIL],
     )
-    email.attach_alternative(html, 'text/html')
-    return email
 
 
 def team_email(submission: StationAgreementSubmission) -> EmailMessage:

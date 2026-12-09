@@ -271,7 +271,7 @@ class EmailTests(AgreementTestCase):
         self.assertEqual(email.to, ['contact@radiosperanta.ro'])
         self.assertEqual(email.reply_to, [terms.CONTACT_EMAIL])
         self.assertIn(terms.page_url(self.agreement.code), email.body)
-        self.assertIn(terms.page_url(self.agreement.code), email.alternatives[0][0])
+        self.assertFalse(getattr(email, 'alternatives', None))  # plain text only
         self.assertNotIn('Reamintire', email.subject)
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.status, AgreementStatus.SENT)
@@ -281,7 +281,7 @@ class EmailTests(AgreementTestCase):
         station_agreement_emails.send_request(self.agreement)
         station_agreement_emails.send_request(self.agreement)
         self.assertTrue(mail.outbox[1].subject.startswith('Reamintire: '))
-        self.assertIn('Revenim', mail.outbox[1].body)
+        self.assertIn('Revin', mail.outbox[1].body)
 
     def test_no_address_no_email(self):
         self.agreement.send_to = ''
@@ -308,7 +308,7 @@ class EmailTests(AgreementTestCase):
         submission = self.answer(decline())
         with patch.dict(os.environ, {contact_notify.RECIPIENTS_ENV: ''}):
             self.assertEqual(station_agreement_emails.send_answer_emails(submission), {'signer': True})
-        self.assertIn('vom scoate stația', mail.outbox[0].body.lower())
+        self.assertIn('o scoatem de pe site', mail.outbox[0].body.lower())
 
     def test_the_stations_own_address_gets_a_copy_of_answers_from_another_address(self):
         station_agreement_emails.send_answer_emails(self.answer(accept()))
@@ -349,7 +349,7 @@ class AdminTests(AgreementTestCase):
         with patch(REQUEST_TASK) as task:
             page = self.client.post(self.changelist, data)
             self.assertContains(page, 'contact@radiosperanta.ro')
-            self.assertContains(page, 'Actualizați datele stației Radio Speranța în Radio Creștin')
+            self.assertContains(page, 'Radio Speranța în Radio Creștin')
             task.assert_not_called()
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)

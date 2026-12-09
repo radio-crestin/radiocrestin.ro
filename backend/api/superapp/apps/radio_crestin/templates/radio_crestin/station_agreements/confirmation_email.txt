@@ -1,8 +1,8 @@
 {% autoescape off %}Bună ziua,
 
-{% if accepted %}Am salvat datele pentru {{ station_title }}. Vă mulțumim!{% else %}Am primit cererea dumneavoastră: {{ station_title }} nu mai dorește să apară în Radio Creștin. Vom scoate stația de pe site și din aplicații în cel mult 7 zile.{% endif %}
+{% if accepted %}Mulțumesc! Am salvat datele pentru {{ station_title }}.{% else %}Am primit cererea dumneavoastră: {{ station_title }} nu va mai apărea în Radio Creștin. O scoatem de pe site și din aplicații în cel mult 7 zile.{% endif %}
 
-Mai jos este o copie a ce ne-ați trimis pe {{ answered_at }}.
+Mai jos este o copie a ce ne-ați trimis pe {{ answered_at }}:
 
 {% for label, value in rows %}{{ label }}: {{ value }}
 {% endfor %}{% if accepted %}
@@ -15,7 +15,7 @@ Semnat electronic de {{ submission.signature }}, din adresa IP {{ submission.ip|
 Puteți actualiza datele oricând, din același link:
 {{ page_url }}
 
-Pentru orice întrebare, scrieți-ne la {{ contact_email }}.
-
-Echipa Radio Creștin
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
 {% endautoescape %}

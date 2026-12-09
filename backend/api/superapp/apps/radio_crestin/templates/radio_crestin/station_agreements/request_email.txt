@@ -1,18 +1,18 @@
 {% autoescape off %}Bună ziua,
 {% if reminder %}
-Revenim cu rugămintea de mai jos, la care nu am primit încă răspuns.
+Revin cu rugămintea de mai jos, în caz că v-a scăpat primul email.
 {% endif %}
-Vă scriem de la Radio Creștin (radiocrestin.ro), platforma gratuită prin care ascultătorii găsesc posturile de radio creștine într-un singur loc: pe site, în aplicațiile de telefon, pe Apple TV, Android TV și în mașină.
+Sunt Iosif, de la Radio Creștin (radiocrestin.ro). {{ station_title }} apare în aplicațiile noastre, iar acum actualizăm datele stațiilor.
 
-{{ station_title }} apare în Radio Creștin, iar acum actualizăm datele stațiilor. Vă rugăm să verificați datele stației și să alegeți unde doriți să apară. La final, confirmați că stația are drepturile pentru ce difuzează: Apple și Google ne cer această confirmare. Durează 2-3 minute:
+V-aș ruga să verificați datele stației și să alegeți unde doriți să apară: pe site, pe telefon, pe Apple TV, Android TV sau în mașină. Am completat deja ce știm, așa că durează doar două-trei minute:
 
 {{ page_url }}
 
-Am completat deja ce știm despre stație. Linkul este doar pentru {{ station_title }} și îl puteți folosi oricând ca să actualizați datele; vă rugăm să nu îl dați mai departe.
+La final vă rog să confirmați că stația are drepturile pentru ce difuzează. Apple și Google ne cer asta pentru aplicații.
 
-Pentru orice întrebare, răspundeți la acest email.
+Linkul este doar pentru {{ station_title }}, așa că vă rog să nu-l dați mai departe. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
 
-Vă mulțumim,
-Echipa Radio Creștin
-{{ site_url }}
+Mulțumesc frumos,
+{{ sender_name }}
+Radio Creștin
 {% endautoescape %}
