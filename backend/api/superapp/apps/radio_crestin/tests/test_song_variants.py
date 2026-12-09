@@ -237,6 +237,23 @@ class NearDuplicatesMadeBeforeTests(TestCase):
             pass
         self.assertEqual(songs(), [('Alin si Emima Timofte', 'Azi vin la tine')])
 
+    def test_a_song_that_cannot_be_put_right_is_left_as_it_is_and_the_backlog_goes_on(self):
+        from unittest.mock import patch
+        broken = Songs.objects.create(name='Har', artist=Artists.objects.create(name='Elim'))
+        Songs.objects.create(name='Pace (Official Video)', artist=Artists.objects.create(name='Betel'))
+        real = song_variants._put_right
+
+        def put_right(song):
+            if song.pk == broken.pk:
+                raise RuntimeError('a database error')
+            real(song)
+
+        with patch.object(song_variants, '_put_right', put_right), self.assertLogs(song_variants.logger, 'ERROR'):
+            while song_variants.upsert():
+                pass
+        self.assertEqual(songs(), [('Betel', 'Pace'), ('Elim', 'Har')])
+        self.assertTrue(SongVariant.objects.filter(key=f'#{broken.pk}').exists())
+
     def test_rows_made_before_that_are_not_songs_are_flagged(self):
         song = Songs.objects.create(name='Neemia 12', artist=Artists.objects.create(name='www.rvesv.ro'))
         while song_variants.upsert():

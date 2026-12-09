@@ -447,7 +447,11 @@ def upsert(limit: int = BATCH) -> int:
     for song in songs:
         if not Songs.objects.filter(pk=song.pk).exists():
             continue    # merged into an earlier one of this batch
-        _put_right(song)
+        try:
+            _put_right(song)
+        except Exception:  # noqa: BLE001 - one song's trouble must not stop the backlog for good
+            logger.exception('Song %s %r could not be put right: left as it is', song.pk, str(song))
+            _seen(song)
     if artists or songs:
         return artists + len(songs)
     # The backlog done: a batch of artists' near-duplicates, and once a day artists written two ways (how many
@@ -461,7 +465,13 @@ def merge_near_duplicates(limit: int = NEAR_ARTISTS) -> int:
     after = cache.get(NEAR_CURSOR) or 0
     artists = list(Artists.objects.filter(pk__gt=after).order_by('pk').values_list('pk', flat=True)[:limit])
     cache.set(NEAR_CURSOR, artists[-1] if len(artists) == limit else 0, None)
-    return sum(_merge_near(artist_id) for artist_id in artists)
+    merged = 0
+    for artist_id in artists:
+        try:
+            merged += _merge_near(artist_id)
+        except Exception:  # noqa: BLE001 - one artist's trouble must not stop the pass
+            logger.exception("Artist %s's near-duplicate titles could not be merged", artist_id)
+    return merged
 
 
 def _merge_near(artist_id: int) -> int:
@@ -514,6 +524,16 @@ def merge_artist_spellings() -> int:
     return merged
 
 
+def _seen(song: Songs) -> None:
+    """A variant of its own for a song the backlog cannot key (no title a key can hold: a date, a time; or its
+    putting right failed), so it is not seen again."""
+    if not SongVariant.objects.filter(song=song).exists():
+        artist = _artist_name(song) or ''
+        SongVariant.objects.get_or_create(key=f'#{song.pk}', defaults={
+            'song': song, 'name': song.name, 'artist_name': artist, 'raw_name': song.name, 'raw_artist': artist,
+            'source': SongVariantSource.EXISTING})
+
+
 @transaction.atomic
 def _put_right(song: Songs) -> None:
     artist = _artist_name(song)
@@ -523,10 +543,7 @@ def _put_right(song: Songs) -> None:
         title, tidy_artist = _restored(title, tidy_artist)
     if not title:
         remember(song, song.name, artist, existing)
-        if not SongVariant.objects.filter(song=song).exists():
-            # No title a key can hold (a date, a time): a variant of its own, so it is not seen again.
-            SongVariant.objects.create(key=f'#{song.pk}', song=song, name=song.name, artist_name=artist or '',
-                                       raw_name=song.name, raw_artist=artist or '', source=SongVariantSource.EXISTING)
+        _seen(song)
         return
     original = song.pk
     for key in (key_of(title, tidy_artist), key_of(song.name, artist)):
