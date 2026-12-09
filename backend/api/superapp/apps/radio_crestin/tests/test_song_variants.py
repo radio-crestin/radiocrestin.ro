@@ -412,6 +412,12 @@ class NamedAgainTests(TestCase):
         self.assertEqual(song_variants.name_again(Songs.objects.all()), {'artist written better': 1})
         self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Aurica Murasan'])
 
+    def test_an_artist_a_clean_station_wrote_in_capitals_takes_a_names_capitals(self):
+        song = self.made_by_older_rules('Fara Tine', 'SARON GRUP', 'Fara Tine', 'SARON GRUP')
+        Artists.objects.filter(pk=song.artist_id).update(dirty_metadata=False)     # a station with clean metadata
+        self.assertEqual(song_variants.name_again(Songs.objects.all()), {'artist written better': 1})
+        self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Saron Grup'])
+
     def test_a_placeholder_is_deleted_its_review_keeps_its_name(self):
         song = self.made_by_older_rules('Track 03', 'The Messengers', 'Track 03', 'The Messengers')
         Reviews.objects.create(station=self.station, song=song, ip_address='10.0.0.1', stars=5)

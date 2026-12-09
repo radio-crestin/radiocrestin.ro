@@ -447,3 +447,21 @@ def test_more_programmes_and_talk(title, artist, expected):
 ])
 def test_a_name_in_one_case_takes_a_names_capitals(name, expected):
     assert song_names.name_case(name) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('a chemat - Tinerii Betel Tg. Mures', 'Domnul ne', ('Domnul ne-a chemat', 'Tinerii Betel Tg. Mures')),
+    ('el totul mi - e mie', 'daniel negrea', ('El totul mi-e mie', 'Daniel Negrea')),
+    ('Kate, Tessa & Emma Repede - A venit Isus', 'Emma Repede', ('A venit Isus', 'Emma Repede')),
+    ('Beni Buble - Cântări Vechi', 'Un drum, o cale', ('Un drum, o cale', 'Beni Buble')),
+    ('Gabriel Gorcea - Gabriel Gorcea si Prietenii', 'Cand te opresti si bati la',
+     ('Cand te opresti si bati la', 'Gabriel Gorcea')),
+    ('Adi Kovaci - Puterea Crucii', 'Elim Harmony', ('Adi Kovaci - Puterea Crucii', 'Elim Harmony')),   # a name
+    # "o" starts too many titles to rejoin; the words before " - " are no credit to drop
+    ('o zi, vine-o zi - Alin si Emima Timofte', 'Vine', ('O zi, vine-o zi - Alin si Emima Timofte', 'Vine')),
+    ('e vindecare - Andreas Magda', 'Isus mi', ('Isus mi-e vindecare', 'Andreas Magda')),
+    ('om inalta - Catalin si Ramona Lup', 'Ce minunat ne', ('Ce minunat ne-om inalta', 'Catalin si Ramona Lup')),
+    ('fiecare strop de rouä', 'aurica mura\u0308san', ('Fiecare strop de rouă', 'Aurica Murăsan')),
+])
+def test_clitic_endings_credits_and_songs_sent_as_the_artist(title, artist, expected):
+    assert tidy(title, artist) == expected

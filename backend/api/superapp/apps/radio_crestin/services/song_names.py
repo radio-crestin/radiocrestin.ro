@@ -70,6 +70,7 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 # of their own ("Cunoasterea lui Dumnezeu - o prioritate").
 SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați|aceea|acum)\b))|'
                            r'(\b(?i:intr|într|dintr|printr|pe|de) [-–] (?=(un|una)\b))|'
+                           r'(\b(?i:mi|ti|ți|ni|vi|li|i) [-–] (?=e\b))|'
                            r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le|L|I)\b|n[^aeiouăâî\W\d]))')
 # A title that names its artist in brackets at its end: "What Child Is This (Barlowgirl )".
 TRAILING_NAME = re.compile(r'^(?P<title>.+?)\s*\(\s*(?P<name>[^()]{3,40}?)\s*\)$')
@@ -262,20 +263,26 @@ GERMAN = re.compile(r'[öüßÖÜ]|\b(und|der|die|das|ich|ist|für|nacht|bist|go
 # the rest of a title a station split at that hyphen; inside a name it is no name's ("Schimbă-mi inima").
 CLITICS = ('mi|ti|ți|ma|mă|ne|va|vă|se|te|le|ai|am|ar|au|i|l|n|lea')
 HYPHEN_PIECE = re.compile(rf'^({CLITICS})(?=\s|$)')
-CLITIC_HYPHEN = re.compile(rf'[^\W\d_]-({CLITICS}|o|a)\b')
+CLITIC_HYPHEN = re.compile(rf'[^\W\d_]-({CLITICS}|o|a|e|om)\b')
 ROMAN = re.compile(r'\b[IVXLC]+$')
+# A word's piece before its hyphen, ending what a station sent as the artist: "Domnul ne" | "a chemat".
+ARTIST_ENDING_PIECES = frozenset({'ne', 'mi', 'ti', 'ți', 'te', 'se', 'le', 'ni', 'vi', 'si', 'și'})
 # An album's name and a piece of the title before the hyphen: "Simina vol.3 -Mi" | "ai dat harul".
 ARTIST_THEN_PIECE = re.compile(r'^(?P<artist>.+?)\s+-(?P<piece>[^\W\d_]{1,3})$')
 # A title sent as a file's name: "esti-necuprins-in-bunatate-master".
 FILE_SUFFIX = re.compile(r'\s+(master|mastered|final|mix|v\d+)$', re.IGNORECASE)
 # A genre sent as the title, the song as the artist: "O stea răsare în depărtare" | "colind nou".
 GENRE_TITLE = re.compile(r'^(colinde?|colind nou|cantare|cantec|imn|worship)$')
+# A name leading a title, before " - ": two to four capitalized words ("Beni Buble - Cântări Vechi").
+NAME_THEN_REST = re.compile(r'^(?P<name>[A-ZĂÂÎȘȚ][^\W\d_]+(?: (?:si|și|&) )?(?: [A-ZĂÂÎȘȚ][^\W\d_]+){1,3}) - .+$')
 SMALL_WORDS = frozenset({'si', 'și', 'de', 'din', 'cu', 'la', 'in', 'în', 'and', 'of', 'the', '&'})
 
 
 def _romanian_letters(title: str, artist: str) -> tuple[str, str]:
     """`title` and `artist` with the letters stations type for "ă" as "ă", unless they are German."""
-    title, artist = title.translate(TONED_BREVES), artist.translate(TONED_BREVES)
+    # NFC first: a station may send "ä" as "a" and a combining diaeresis ("muräsan").
+    title = unicodedata.normalize('NFC', title).translate(TONED_BREVES)
+    artist = unicodedata.normalize('NFC', artist).translate(TONED_BREVES)
     if GERMAN.search(f'{title} {artist}'):
         return title, artist
     return BREVE_STANDIN.sub(_breve, title), BREVE_STANDIN.sub(_breve, artist)
@@ -293,7 +300,9 @@ def _rejoined(title: str, artist: str, is_artist: Callable[[str], bool]) -> tupl
     "Papa Paul al VI" | "lea - Intalnirea" as "Intalnirea" by "Papa Paul al VI-lea"."""
     if artist and _folded(artist).endswith(f'-{_folded(title)}'):
         return artist, ''       # "Nu te pierde-n deznadejde" | "n deznadejde": the whole title, then its piece
-    if artist and len(artist.split()) > 1 and len(artist.split()[-1]) == 1 and re.match(r'[^\W\d_A-Z]{1,3}\b', title):
+    last = artist.split()[-1] if artist else ''
+    if (artist and len(artist.split()) > 1 and (len(last) == 1 or last in ARTIST_ENDING_PIECES)
+            and re.match(r'[^\W\d_A-Z]{1,3}\b', title)):
         return f'{artist}-{title}', ''      # "Un Rege S" | "a Nascut", a station's "S - a" for "S-a"
     if not artist or not (piece := HYPHEN_PIECE.match(title)):
         return title, artist
@@ -346,6 +355,13 @@ def _name_word(word: str, index: int, in_capitals: bool) -> str:
     return lower[:1].upper() + lower[1:]
 
 
+def _names_only(text: str) -> bool:
+    """Whether `text` is only names ("Kate, Tessa & Emma Repede", "Sofia, Alin si Emima Timofte & TB Music"):
+    capitalized words, and "si", "&", "feat" between them; "o zi, vine-o zi" is a title."""
+    words = re.findall(r'[^\W\d_]+', text)
+    return bool(words) and all(word[:1].isupper() or word.lower() in SMALL_WORDS | FEATURING for word in words)
+
+
 def _a_phrase(text: str) -> bool:
     """Whether `text` reads as a title, not a name: capitalized, with two or more small words of three letters."""
     words = text.split()
@@ -363,6 +379,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     title, artist = _rejoined(title, artist, is_artist)
     if GENRE_TITLE.fullmatch(_folded(title)) and _a_phrase(artist):
         title, artist = artist, ''
+    elif (swapped := NAME_THEN_REST.match(title)) and _a_phrase(artist) and not GROUP_FIRST.match(_folded(artist)):
+        title, artist = artist, swapped.group('name')     # "Un drum, o cale" | "Beni Buble - Cântări Vechi"
     if _folded(artist) in HYPHENED_WORDS and SPLIT_REST.match(title):
         # The title a station split at its hyphen ("Mi" | "e dor" for "Mi-e dor"): one title again.
         title, artist = f'{artist}-{title}', ''
@@ -405,8 +423,11 @@ def tidy(title: Optional[str], artist: Optional[str],
     if artist:
         title, artist = _without(title, artist), _without(artist, title)
         song, _, credit = title.rpartition(' - ')
-        if len(song) >= 3 and _folded(artist) in _folded(credit):
+        if len(song) >= 3 and _names_only(credit) and _folded(artist) in _folded(credit):
             title = song        # "Un Mantuitor ni s-a dat - Sofia, Alin si Emima Timofte & TB Music"
+        credit, _, song = title.partition(' - ')
+        if len(song) >= 3 and _names_only(credit) and _folded(artist) in _folded(credit):
+            title = song        # "Kate, Tessa & Emma Repede - A venit Isus" by Emma Repede
         if _plain(title) == _plain(artist):
             artist = ''             # a programme named in both ("Cuvântul lui Dumnezeu pentru astăzi")
     # After the split: before it, "Messis - a venit" may be an artist and a title.
