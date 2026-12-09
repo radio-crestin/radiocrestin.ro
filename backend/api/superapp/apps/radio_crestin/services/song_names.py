@@ -459,7 +459,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     elif len(title.split()) <= MAX_ARTIST_WORDS and is_artist(title) and not is_artist(artist):
         title, artist = artist, title
     if sent_artist and sent_artist != artist:
-        title = _without(title, sent_artist)    # "Psalmul 115 - Psalmii" by "Psalmii", "Speranta vol - ..." by "Speranta"    # "Psalmul 115 - Psalmii" sent by "Psalmii"
+        title = _without(title, sent_artist)    # "Psalmul 115 - Psalmii" by "Psalmii", "Speranta vol - ..." by "Speranta"
     if artist:
         title, artist = _without(title, artist), _without(artist, title)
         song, _, credit = title.rpartition(' - ')
