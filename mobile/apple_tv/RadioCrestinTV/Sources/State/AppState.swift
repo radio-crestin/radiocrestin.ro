@@ -844,6 +844,7 @@ final class AppState: ObservableObject {
                 thumbnailUrl: station.songThumbnailUrl,
                 hasLyrics: station.songHasLyrics,
                 categories: station.songCategories,
+                youtubeUrl: station.songYoutubeUrl,
                 for: station.slug
             )
         }
@@ -872,6 +873,7 @@ final class AppState: ObservableObject {
             thumbnailUrl: station.songThumbnailUrl,
             hasLyrics: station.songHasLyrics,
             categories: station.songCategories,
+            youtubeUrl: station.songYoutubeUrl,
             heardAt: songClock(for: station).heardAt,
             for: station.slug
         )
@@ -1181,6 +1183,9 @@ final class AppState: ObservableObject {
                 // The lyrics button: a payload can bring the lyrics of a
                 // song shown from the history, or ones added meanwhile.
                 o.songHasLyrics != n.songHasLyrics ||
+                // The song's YouTube video, which its row in "Melodii
+                // recente" opens: the API can add it while the song plays.
+                o.songYoutubeUrl != n.songYoutubeUrl ||
                 o.totalListeners != n.totalListeners ||
                 o.isUp != n.isUp ||
                 // Private stations refresh wholesale from the private
@@ -1385,7 +1390,8 @@ final class AppState: ObservableObject {
                 timestamp: item.date,
                 thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl,
                 hasLyrics: song.hasLyrics,
-                categories: song.categories
+                categories: song.categories,
+                youtubeUrl: song.youtubeUrl
             )
         }
     }
@@ -1898,7 +1904,8 @@ private extension NowPlaying {
                     ? nil
                     : Artist(id: 0, name: play.artist, thumbnailUrl: nil),
                 hasLyrics: play.hasLyrics,
-                categories: play.categories
+                categories: play.categories,
+                youtubeUrl: play.youtubeUrl
             )
         )
     }
