@@ -58,6 +58,12 @@ class StationsCeleryScrapesTests(TestCase):
         scraped = StationService.get_stations_with_metadata_fetchers().values_list('id', flat=True)
         self.assertEqual(set(scraped), {id3.id, polled.id})
 
+    def test_a_private_station_has_no_pod_so_celery_scrapes_it(self):
+        private = make_station('rve-radauti', transcode_enabled=True, is_public=False)
+        make_station('rve-suceava', transcode_enabled=True)
+        scraped = StationService.get_stations_with_metadata_fetchers().values_list('id', flat=True)
+        self.assertEqual(set(scraped), {private.id})
+
     def test_the_periodic_task_queues_a_station_without_transcoding_on_id3_metadata(self):
         station = make_ekklesia()
         with patch(QUEUE) as queue:

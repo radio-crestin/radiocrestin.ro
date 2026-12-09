@@ -4,6 +4,7 @@ from typing import List, Optional, Dict, Any
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import (
@@ -33,9 +34,12 @@ class StationService:
     @staticmethod
     def get_stations_with_metadata_fetchers():
         """Stations Celery scrapes every 30 seconds: every enabled station
-        without Live Transcoding.
+        without a streaming pod, that is without Live Transcoding or not public.
 
-        A transcoded station's streaming pod scrapes it. The timestamp source
+        A transcoded public station's streaming pod scrapes it; the stream
+        controller starts pods only for the public stations the API lists, so a
+        private one has none (RVE Rădăuți, Sovata, Făgăraș and Câmpulung
+        Moldovenesc had no song for a week, found on 2026-12-09). The timestamp source
         ('id3_metadata' or 'scraper') only chooses how that pod notices a new
         song, so it is not a filter here: a station without a pod has nothing
         else watching it. Filtering on it froze Radio Ekklesia, RVE Sibiu and
@@ -44,7 +48,7 @@ class StationService:
         """
         return Stations.objects.select_related().prefetch_related(
             'station_metadata_fetches__station_metadata_fetch_category'
-        ).filter(disabled=False, transcode_enabled=False)
+        ).filter(disabled=False).filter(Q(transcode_enabled=False) | Q(is_public=False))
 
     @staticmethod
     def get_stations_with_rss_feeds():
