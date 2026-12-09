@@ -7,7 +7,7 @@ evidence: what was filled in, the exact confirmations shown, the terms version, 
 browser and browser session. Ticking the confirmations and sending the form in the representative's name
 is the electronic signature.
 
-Nothing an answer changes (name, site, email, logo) reaches the station on its own: an admin reviews the
+Nothing an answer changes (name, site, email, phones, Facebook page, logo) reaches the station on its own: an admin reviews the
 changes and applies the ones it wants (`services/agreement_changes.py`).
 """
 import secrets
@@ -87,7 +87,8 @@ class Agreement(models.Model):
     )
     to_review = models.BooleanField(
         _("Changes to review"), default=False, db_index=True,
-        help_text=_("Its latest answer changes something (name, site, email, logo) nobody reviewed yet."),
+        help_text=_("Its latest answer changes something (name, site, email, phones, Facebook page, logo) "
+                    "nobody reviewed yet."),
     )
     admin_notes = models.TextField(_("Admin notes"), blank=True, default='')
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
@@ -115,6 +116,9 @@ class AgreementAnswer(models.Model):
     name = models.CharField(_("Name"), max_length=200, blank=True, default='')
     website = models.CharField(_("Website"), max_length=300, blank=True, default='')
     public_email = models.CharField(_("Public email"), max_length=254, blank=True, default='')
+    phone = models.CharField(_("Public phone"), max_length=40, blank=True, default='')
+    whatsapp = models.CharField(_("WhatsApp"), max_length=40, blank=True, default='')
+    facebook = models.CharField(_("Facebook page"), max_length=300, blank=True, default='')
     stream_url = models.CharField(
         _("Stream URL"), max_length=500, blank=True, default='', help_text=_("Radio stations: the live stream."),
     )
@@ -169,7 +173,8 @@ class AgreementAnswer(models.Model):
     )
     applied_fields = models.JSONField(
         _("Applied to the station"), default=list, blank=True,
-        help_text=_("The changes the admin applied: name, website, public_email, artwork."),
+        help_text=_("The changes the admin applied: name, website, public_email, phone, whatsapp, facebook, "
+                    "artwork."),
     )
 
     class Meta:

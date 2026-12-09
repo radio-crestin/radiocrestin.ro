@@ -109,7 +109,7 @@ class StationsAdmin(SuperAppModelAdmin):
                 'title', 'slug', 'station_type', 'station_order', 'disabled',
                 # Grouped together: the allowlist only applies when not public
                 'is_public', 'visible_to_devices',
-                'website', 'email',
+                'website', 'email', 'phone', 'whatsapp',
                 'allowed_platforms', 'platforms_display',
             ),
         }),

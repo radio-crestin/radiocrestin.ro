@@ -20,7 +20,10 @@ FIELDS = (
     ('name', _('Name'), 'title'),
     ('website', _('Website'), 'website'),
     ('public_email', _('Public email'), 'email'),
+    ('phone', _('Public phone'), 'phone'),
+    ('whatsapp', _('WhatsApp'), 'whatsapp'),
 )
+FACEBOOK = 'facebook'
 STATION_FIELD = {key: station_field for key, _label, station_field in FIELDS}
 ARTWORK = 'artwork'
 STREAM = 'stream_url'
@@ -57,6 +60,10 @@ def changes(answer: AgreementAnswer) -> list[Change]:
         current = (getattr(station, station_field) or '').strip()
         if proposed and not _same(key, current, proposed):
             found.append(Change(key, str(label), current, proposed))
+    proposed_page = agreements.facebook_page_id(answer.facebook) if answer.facebook.strip() else ''
+    if proposed_page and proposed_page.casefold() != (station.facebook_page_id or '').strip().strip('/').casefold():
+        found.append(Change(FACEBOOK, str(_('Facebook page')), agreements.facebook_url(station.facebook_page_id),
+                            agreements.facebook_url(proposed_page)))
     if answer.artwork:
         found.append(Change(ARTWORK, str(_('Logo')), station.thumbnail_url or '', answer.artwork.name))
     proposed_stream = answer.stream_url.strip()
@@ -94,6 +101,8 @@ def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
                 _apply_artwork(station, answer)
             elif change.key == 'website':
                 station.website = _website(change.proposed)
+            elif change.key == FACEBOOK:
+                station.facebook_page_id = agreements.facebook_page_id(change.proposed)
             else:
                 setattr(station, STATION_FIELD[change.key], change.proposed)
             applied.append(change.key)

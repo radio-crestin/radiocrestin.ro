@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   allFields,
   codeFromLocation,
+  isFacebookPage,
+  isPhone,
   isShown,
   newSessionId,
   touchedErrors,
@@ -45,6 +47,17 @@ describe("validateAgreement", () => {
     );
     expect(wrong).toEqual({ stream_url: { code: "invalid_url" }, public_email: { code: "invalid_email" } });
     expect(allFields("producer").map((f) => f.name)).not.toContain("stream_url");
+  });
+
+  it("checks a station's public phones and Facebook page; WhatsApp on the phone is checked as the phone", () => {
+    const bad = accept({ phone: "call me", whatsapp: "12", facebook: "example.com/radio" });
+    expect(validateAgreement("station", bad, ALL_TICKED, CONSENTS)).toEqual({
+      phone: { code: "invalid_phone" },
+      whatsapp: { code: "invalid_phone" },
+      facebook: { code: "invalid_facebook" },
+    });
+    const same = accept({ phone: "0264 123 456", whatsapp: "12", whatsapp_same: "1", facebook: "fb.com/rs" });
+    expect(validateAgreement("station", same, ALL_TICKED, CONSENTS)).toEqual({});
   });
 
   it("before the first save, shows only the errors of fields the user has left", () => {
@@ -131,5 +144,15 @@ describe("newSessionId", () => {
     const first = newSessionId();
     expect(first).toMatch(/^[A-Za-z0-9-]{8,64}$/);
     expect(newSessionId()).not.toBe(first);
+  });
+});
+
+describe("isPhone and isFacebookPage", () => {
+  it("take numbers and pages as people write them", () => {
+    expect(["0712 345 678", "+40 (264) 123-456", "0264.123.456"].every(isPhone)).toBe(true);
+    expect(["12345", "0712 abc", "+40 712 345 678 901 234"].some(isPhone)).toBe(false);
+    expect(["facebook.com/rs", "https://www.facebook.com/rs/", "m.facebook.com/rs", "fb.me/rs"].every(isFacebookPage))
+      .toBe(true);
+    expect(["facebook.com", "facebook.com/", "example.com/rs", "notfacebook.com/rs"].some(isFacebookPage)).toBe(false);
   });
 });

@@ -5,8 +5,10 @@ import {
   checkField,
   isRequired,
   isVisible,
+  withScheme,
   type Errors,
   type FieldDef,
+  type FieldError,
   type Values,
 } from "@/components/Contact/schema";
 
@@ -25,10 +27,17 @@ export interface AgreementSection {
   fields: FieldDef[];
 }
 
-/** What only one kind fills in (required): a station's stream address, a producer's songs. */
+/** What only one kind fills in: a station's public phones, Facebook page and stream address (required), a
+ * producer's songs (required). */
 export const STREAM_FIELD: FieldDef = { name: "stream_url", type: "url", required: true, maxLength: 500 };
+export const WHATSAPP_FIELD: FieldDef = { name: "whatsapp", type: "tel", maxLength: 40, half: true };
 const OWN_FIELDS: Record<Kind, FieldDef[]> = {
-  station: [STREAM_FIELD],
+  station: [
+    { name: "phone", type: "tel", maxLength: 40, half: true },
+    WHATSAPP_FIELD,
+    { name: "facebook", type: "url", maxLength: 300 },
+    STREAM_FIELD,
+  ],
   producer: [{ name: "catalogue", type: "textarea", required: true, maxLength: 2000, rows: 4 }],
 };
 
@@ -94,6 +103,36 @@ export function isShown(kind: Kind, field: FieldDef, values: Values): boolean {
 
 export const consentErrorKey = (key: string) => `consent_${key}`;
 
+/** The form's own value (never sent): WhatsApp is on the station's phone number. */
+export const WHATSAPP_SAME = "whatsapp_same";
+export const whatsappIsPhone = (values: Values) => values[WHATSAPP_SAME] === "1";
+
+const PHONE = /^\+?[\d\s().\-/]+$/;
+const FACEBOOK_HOSTS = ["facebook.com", "fb.com", "fb.me"];
+
+/** A phone number as people write it: digits, spaces, + - . ( ) /, with 6 to 15 digits (as the API checks). */
+export function isPhone(value: string): boolean {
+  const digits = value.replace(/\D/g, "").length;
+  return PHONE.test(value) && digits >= 6 && digits <= 15;
+}
+
+/** A Facebook page's address: facebook.com/<page>, with or without https:// and www. or m. */
+export function isFacebookPage(value: string): boolean {
+  try {
+    const url = new URL(withScheme(value));
+    const host = url.hostname.replace(/^(www|m|web)\./, "");
+    return FACEBOOK_HOSTS.includes(host) && url.pathname.replace(/\//g, "") !== "";
+  } catch {
+    return false;
+  }
+}
+
+const OWN_CHECKS: Record<string, (value: string) => FieldError | null> = {
+  phone: (value) => (isPhone(value) ? null : { code: "invalid_phone" }),
+  whatsapp: (value) => (isPhone(value) ? null : { code: "invalid_phone" }),
+  facebook: (value) => (isFacebookPage(value) ? null : { code: "invalid_facebook" }),
+};
+
 /** Errors for the shown fields and the confirmations (every one must be ticked to accept). */
 export function validateAgreement(
   kind: Kind,
@@ -104,12 +143,14 @@ export function validateAgreement(
   const errors: Errors = {};
   for (const field of allFields(kind)) {
     if (!isShown(kind, field, values)) continue;
+    // On the phone's number, WhatsApp is checked as the phone.
+    if (field === WHATSAPP_FIELD && whatsappIsPhone(values)) continue;
     const value = (values[field.name] ?? "").trim();
     if (!value) {
       if (isRequired(field, values)) errors[field.name] = { code: "required" };
       continue;
     }
-    const error = checkField(field, value);
+    const error = checkField(field, value) ?? OWN_CHECKS[field.name]?.(value) ?? null;
     if (error) errors[field.name] = error;
   }
   if (!accepting(values)) return errors;

@@ -6,6 +6,7 @@ The pages are www.radiocrestin.ro/actualizare-radio/<slug>/<code>/ (stations) an
 """
 import re
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -14,7 +15,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..models import (
-    Agreement, AgreementAnswer, AgreementKind, AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType,
+    Agreement, AgreementAnswer, AgreementKind, AgreementStatus, Decision, OwnerType,
     Stations,
 )
 from . import agreement_artwork, agreement_changes, agreement_terms as terms, station_platforms
@@ -23,7 +24,7 @@ from .contact_form import clean_text
 DEFAULT_COUNTRY = 'România'
 DIRECT_STREAM_TYPE = 'direct_stream'
 
-# name: (max length, kind). Kinds: text, multiline, email, url, owner_type.
+# name: (max length, kind). Kinds: text, multiline, email, url, phone, facebook, owner_type.
 COMMON_FIELDS = {
     'name': (200, 'text'),
     'website': (300, 'url'),
@@ -44,7 +45,11 @@ COMMON_FIELDS = {
 }
 # Each kind's own fields, and which of them it must fill in to accept.
 OWN_FIELDS = {
-    AgreementKind.STATION: ({'stream_url': (500, 'url')}, ('stream_url',)),
+    AgreementKind.STATION: (
+        {'phone': (40, 'phone'), 'whatsapp': (40, 'phone'), 'facebook': (300, 'facebook'),
+         'stream_url': (500, 'url')},
+        ('stream_url',),
+    ),
     AgreementKind.PRODUCER: ({'catalogue': (2000, 'multiline')}, ('catalogue',)),
 }
 ACCEPT_REQUIRED = ('name', 'owner_type', 'legal_name', 'address', 'country', 'representative_name',
@@ -52,10 +57,17 @@ ACCEPT_REQUIRED = ('name', 'owner_type', 'legal_name', 'address', 'country', 're
 # Required unless the owner is an individual.
 ENTITY_REQUIRED = ('tax_id', 'representative_role')
 DECLINE_REQUIRED = ('representative_name', 'representative_email')
+# What the apps show of a station or producer: the only answers the page gets back (see prefill).
+PUBLIC_FIELDS = ('name', 'website', 'public_email', 'phone', 'whatsapp', 'facebook', 'stream_url', 'catalogue')
 DECLINE_FIELDS = ('name', 'representative_name', 'representative_role', 'representative_email',
                   'representative_phone', 'decline_reason')
 
 _url_validator = URLValidator(schemes=['http', 'https'])
+# A phone number as people write it: digits, spaces, + - . ( ) /, with 6 to 15 digits.
+PHONE = re.compile(r'^\+?[\d\s().\-/]+$')
+FACEBOOK_HOSTS = ('facebook.com', 'fb.com', 'fb.me')
+FACEBOOK_PAGE = 'https://www.facebook.com/'
+
 # The page's random browser session id (crypto.randomUUID()); anything else is dropped.
 SESSION_ID = re.compile(r'^[A-Za-z0-9-]{8,64}$')
 
@@ -119,25 +131,41 @@ def _is_email(value: str) -> bool:
 # What the page shows --------------------------------------------------------------------------------------
 
 def prefill(agreement: Agreement) -> dict:
-    """The form's starting values: the last answer, else what we know (the station, the producer's name)."""
+    """The form's starting values: only the public details (PUBLIC_FIELDS), from the last answer, else from
+    what we know. Anyone holding the link sees them, so who owns the station and who answered (names,
+    addresses, emails, phones) is never sent back: those fields start empty every time."""
     names = fields_of(agreement.kind)
+    values = {name: '' for name in names}
+    values['country'] = DEFAULT_COUNTRY
     last = agreement.latest_answer
     if last is not None:
-        # A reason belongs to the answer it came with.
-        return {name: '' if name == 'decline_reason' else getattr(last, name) for name in names}
+        values.update({name: getattr(last, name) for name in PUBLIC_FIELDS if name in names})
+        return values
 
-    values = {name: '' for name in names}
-    values.update(name=agreement.title, country=DEFAULT_COUNTRY, representative_email=agreement.send_to)
+    values['name'] = agreement.title
     station = agreement.station
     if station is not None:
         values.update(
             name=station.title,
             website=station.website or '',
             public_email=_first_email(station.email),
+            phone=station.phone,
+            whatsapp=station.whatsapp,
+            facebook=facebook_url(station.facebook_page_id),
             stream_url=next(iter(station_stream_urls(station)), ''),
         )
-        _prefill_from_contact_message(station, values)
     return values
+
+
+def facebook_url(page_id: str | None) -> str:
+    """The page's address from the station's Facebook page id (what follows facebook.com/)."""
+    return FACEBOOK_PAGE + page_id.strip().strip('/') if page_id and page_id.strip() else ''
+
+
+def facebook_page_id(url: str) -> str:
+    """What follows facebook.com/ in a page's address: the station's Facebook page id."""
+    parsed = urlsplit(url if '://' in url else f'https://{url}')
+    return parsed.path.strip('/') + (f'?{parsed.query}' if parsed.query else '')
 
 
 def station_stream_urls(station: Stations) -> list[str]:
@@ -146,17 +174,6 @@ def station_stream_urls(station: Stations) -> list[str]:
         station.station_streams.filter(type=DIRECT_STREAM_TYPE, enabled=True).values_list('stream_url', flat=True)
     )
     return list(dict.fromkeys(url.strip() for url in urls if url and url.strip()))
-
-
-def _prefill_from_contact_message(station: Stations, values: dict):
-    """Whoever proposed the station through the contact form is likely its representative."""
-    message = (ContactMessage.objects.filter(kind=ContactKind.STATION, created_station=station)
-               .order_by('-created_at').first())
-    if message is None:
-        return
-    values['representative_name'] = message.name
-    values['representative_phone'] = message.phone
-    values['representative_email'] = values['representative_email'] or message.email
 
 
 def page_data(agreement: Agreement) -> dict:
@@ -234,7 +251,7 @@ def validate(agreement: Agreement, post, files=None) -> Answer:
                 answer.errors[name] = error
         if kind == 'email':
             value = value.lower()
-        if kind == 'url' and value and '://' not in value:
+        if kind in ('url', 'facebook') and value and '://' not in value:
             value = f'https://{value}'
         answer.values[name] = value
 
@@ -255,9 +272,28 @@ def _check(kind: str, value: str):
             _url_validator(value if '://' in value else f'https://{value}')
         except ValidationError:
             return 'invalid_url'
+    if kind == 'phone' and not _is_phone(value):
+        return 'invalid_phone'
+    if kind == 'facebook' and not _is_facebook_page(value):
+        return 'invalid_facebook'
     if kind == 'owner_type' and value not in OwnerType.values:
         return 'invalid_choice'
     return None
+
+
+def _is_phone(value: str) -> bool:
+    return bool(PHONE.match(value)) and 6 <= sum(char.isdigit() for char in value) <= 15
+
+
+def _is_facebook_page(value: str) -> bool:
+    url = value if '://' in value else f'https://{value}'
+    try:
+        _url_validator(url)
+    except ValidationError:
+        return False
+    parsed = urlsplit(url)
+    host = (parsed.hostname or '').removeprefix('www.').removeprefix('m.').removeprefix('web.')
+    return host in FACEBOOK_HOSTS and bool(parsed.path.strip('/'))
 
 
 def _check_accept(agreement: Agreement, post, answer: Answer):

@@ -75,6 +75,10 @@ class Stations(models.Model):
     )
     website = models.URLField(_("Website"))
     email = models.TextField(_("Email"), blank=True, null=False, default="")
+    phone = models.CharField(_("Public phone"), max_length=40, blank=True, default="",
+                             help_text=_("The number listeners can call."))
+    whatsapp = models.CharField(_("WhatsApp"), max_length=40, blank=True, default="",
+                                help_text=_("The number listeners can write to on WhatsApp."))
     transcode_enabled = models.BooleanField(_("Live Transcoding"), default=True)
     stream_url = models.URLField(_("Stream URL"))
     audio_gain_db = models.FloatField(

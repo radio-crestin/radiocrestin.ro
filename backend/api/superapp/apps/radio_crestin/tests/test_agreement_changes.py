@@ -182,6 +182,28 @@ class ChangesTests(StoredFilesTestCase):
         self.assertEqual(self.agreement.title, 'Radio Speranța FM')
 
 
+    def test_public_phones_and_the_facebook_page_go_to_the_station(self):
+        stored = self.answer(website='example.com', stream_url=self.station.stream_url, phone='0264 123 456',
+                             whatsapp='0712 345 678', facebook='https://www.facebook.com/radiosperanta/')
+        changes = {change.key: change for change in agreement_changes.changes(stored)}
+        self.assertEqual(set(changes), {'phone', 'whatsapp', 'facebook'})
+        self.assertEqual(changes['facebook'].proposed, 'https://www.facebook.com/radiosperanta')
+
+        agreement_changes.apply(stored, {'phone', 'whatsapp', 'facebook'}, None)
+
+        self.station.refresh_from_db()
+        self.assertEqual((self.station.phone, self.station.whatsapp, self.station.facebook_page_id),
+                         ('0264 123 456', '0712 345 678', 'radiosperanta'))
+        self.assertEqual(agreement_changes.changes(stored), [])
+
+    def test_the_same_facebook_page_is_no_change(self):
+        self.station.facebook_page_id = 'RadioSperanta'
+        self.station.save()
+        self.answer(website='example.com', stream_url=self.station.stream_url,
+                    facebook='facebook.com/radiosperanta')
+        self.assertFalse(self.agreement.to_review)
+
+
 class ReviewAdminTests(StoredFilesTestCase):
     def setUp(self):
         super().setUp()

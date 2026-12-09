@@ -103,26 +103,49 @@ class CreatingTests(AgreementTestCase):
         self.assertFalse(Agreement.objects.filter(code=old).exists())
 
 
+PERSONAL = ('owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'rights_info',
+            'representative_name', 'representative_role', 'representative_email', 'representative_phone', 'notes')
+
+
 class PrefillTests(AgreementTestCase):
-    def test_from_the_station_its_own_streams_and_the_contact_message(self):
+    def test_from_the_station_its_own_streams_and_public_contacts(self):
         StationStreams.objects.create(station=self.station, stream_url='https://direct.example.com/a', type='direct_stream')
         StationStreams.objects.create(station=self.station, stream_url='https://hls.radiocrestin.ro/x', type='HLS')
-        ContactMessage.objects.create(kind=ContactKind.STATION, email='ana@example.com', name='Ana Pop',
-                                      phone='0712', created_station=self.station)
+        Stations.objects.filter(pk=self.station.pk).update(phone='0264 123 456', whatsapp='0712 345 678',
+                                                           facebook_page_id='radiosperanta')
+        self.agreement.refresh_from_db()
         values = agreements.prefill(self.agreement)
         self.assertEqual(values['name'], 'Radio Speranța')
         self.assertEqual(values['stream_url'], 'https://example.com/radio-speranta')
-        self.assertEqual(values['representative_name'], 'Ana Pop')
-        self.assertEqual(values['representative_phone'], '0712')
-        self.assertEqual(values['representative_email'], 'contact@radiosperanta.ro')
+        self.assertEqual((values['phone'], values['whatsapp']), ('0264 123 456', '0712 345 678'))
+        self.assertEqual(values['facebook'], 'https://www.facebook.com/radiosperanta')
         self.assertEqual(values['country'], 'România')
 
-    def test_from_the_last_answer_once_there_is_one(self):
-        answer = agreements.validate(self.agreement, _post(accept()))
+    def test_never_the_people_behind_the_station(self):
+        # Whoever proposed the station, and the address the request went to, are not shown to the link's holder.
+        ContactMessage.objects.create(kind=ContactKind.STATION, email='ana@example.com', name='Ana Pop',
+                                      phone='0712', created_station=self.station)
+        values = agreements.prefill(self.agreement)
+        self.assertEqual({name: values[name] for name in PERSONAL}, {name: '' for name in PERSONAL})
+
+    def test_after_an_answer_only_its_public_details(self):
+        answer = agreements.validate(self.agreement, _post(accept(phone='0264 123 456', facebook='facebook.com/rs',
+                                                                  notes='Sunați-mă la 0799')))
         agreements.record(self.agreement, answer)
         values = agreements.prefill(self.agreement)
-        self.assertEqual(values['legal_name'], 'Asociația Speranța')
+        self.assertEqual((values['name'], values['phone'], values['facebook']),
+                         ('Radio Speranța', '0264 123 456', 'https://facebook.com/rs'))
+        self.assertEqual({name: values[name] for name in PERSONAL}, {name: '' for name in PERSONAL})
         self.assertEqual(values['decline_reason'], '')
+
+    @override_settings(CACHES=LOCMEM_CACHE)
+    def test_the_page_api_sends_back_nothing_personal(self):
+        with patch(ANSWER_EMAILS):
+            self.client.post(url(self.agreement.code), accept(representative_phone='0799 000 111'))
+        body = self.client.get(url(self.agreement.code)).content.decode()
+        for secret in ('Asociația Speranța', 'RO123456', 'Florilor', 'Ion Popescu', 'Președinte',
+                       'ion@radiosperanta.ro', '0799 000 111', 'UCMR-ADA'):
+            self.assertNotIn(secret, body)
 
 
 def _post(data):
@@ -226,6 +249,16 @@ class ApiTests(AgreementTestCase):
         self.assertEqual(errors['website'], 'invalid_url')
         self.assertEqual(errors['legal_name'], 'too_long')
         self.assertEqual(self.post({'decision': 'maybe'}).json()['errors'], {'decision': 'invalid_choice'})
+
+    def test_public_phones_and_the_facebook_page_are_checked(self):
+        errors = self.post(accept(phone='call me', whatsapp='12', facebook='https://example.com/radio')).json()['errors']
+        self.assertEqual(errors, {'phone': 'invalid_phone', 'whatsapp': 'invalid_phone',
+                                  'facebook': 'invalid_facebook'})
+        with patch(ANSWER_EMAILS):
+            self.assertEqual(self.post(accept(phone='+40 (264) 123-456', whatsapp='0712345678',
+                                              facebook='m.facebook.com/radiosperanta')).status_code, 200)
+        stored = self.agreement.answers.get()
+        self.assertEqual(stored.facebook, 'https://m.facebook.com/radiosperanta')
 
     def test_a_station_needs_one_stream_address_that_is_a_web_address(self):
         self.assertEqual(self.post(accept(stream_url='')).json()['errors'], {'stream_url': 'required'})

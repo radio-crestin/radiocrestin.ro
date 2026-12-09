@@ -24,7 +24,7 @@ export const KIND_COPY = {
       intro: "Spuneți-ne cine trimite cererea. Scoatem stația de pe site și din aplicații în cel mult 7 zile.",
       back: "Reveniți la formularul de actualizare",
     },
-    subject: { title: "Stația", hint: "Verificați numele, sigla, site-ul și adresa publică de email." },
+    subject: { title: "Stația", hint: "Verificați numele, sigla, datele de contact publice și adresa fluxului." },
     ownerHint: "Persoana sau organizația care deține stația și răspunde pentru emisia ei.",
     representativeHint: "Persoana care completează formularul în numele stației. Îi trimitem o copie a datelor.",
     fields: {
@@ -91,7 +91,9 @@ export const KIND_COPY = {
 } satisfies Record<Kind, unknown>;
 
 export const AGREEMENT_COPY = {
-  answeredAccept: "Date actualizate la {date}. Le puteți schimba oricând aici.",
+  answeredAccept:
+    "Date actualizate la {date}. Le puteți schimba oricând aici. Din motive de confidențialitate, nu mai " +
+    "afișăm datele titularului și ale reprezentantului: completați-le din nou când actualizați.",
   sections: {
     owner: { title: "Titularul" },
     representative: { title: "Reprezentantul" },
@@ -99,6 +101,17 @@ export const AGREEMENT_COPY = {
     confirm: { title: "Confirmări", hint: "Bifați confirmările. Mai multe detalii găsiți în {terms}." },
   },
   fields: {
+    phone: {
+      label: "Telefonul stației",
+      hint: "Numărul la care vă pot suna ascultătorii.",
+      placeholder: "0264 123 456",
+    },
+    whatsapp: {
+      label: "WhatsApp",
+      hint: "Numărul la care vă pot scrie ascultătorii pe WhatsApp.",
+      placeholder: "0712 345 678",
+    },
+    facebook: { label: "Pagina de Facebook", placeholder: "facebook.com/radio-exemplu" },
     stream_url: {
       label: "Adresa fluxului live",
       hint: "Adresa de la care redăm stația. Apăsați butonul de redare ca s-o ascultați.",
@@ -140,6 +153,7 @@ export const AGREEMENT_COPY = {
       individual: "Adresa de domiciliu",
     },
   } as Record<string, Record<OwnerType, string>>,
+  whatsappSame: "Același număr ca telefonul stației",
   submit: { accept: "Salvați datele", sending: "Se trimit…" },
   afterSubmit: "Vă trimitem o copie pe email. Puteți reveni oricând la acest link pentru a actualiza datele.",
   privacy: { policy: "Politica de confidențialitate" },
@@ -174,6 +188,8 @@ export const AGREEMENT_COPY = {
     too_long: "Scrieți cel mult {max} de caractere.",
     invalid_email: "Verificați adresa de email.",
     invalid_url: "Verificați adresa, de exemplu: exemplu.ro",
+    invalid_phone: "Verificați numărul de telefon, de exemplu: 0712 345 678",
+    invalid_facebook: "Scrieți adresa paginii de Facebook, de exemplu: facebook.com/radio-exemplu",
     invalid_stream_url: "Scrieți adresa web a fluxului, de exemplu: https://stream.radio-exemplu.ro/live",
     invalid_choice: "Alegeți una dintre variante.",
     consent_required: "Bifați această căsuță.",

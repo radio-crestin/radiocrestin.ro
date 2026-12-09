@@ -14,6 +14,7 @@ import {
 } from "@/services/agreement";
 import ArtworkField, { type ArtworkChoice } from "./ArtworkField";
 import StreamField from "./StreamField";
+import WhatsAppField from "./WhatsAppField";
 import { AGREEMENT_COPY as COPY, KIND_COPY, PRIVACY_PATH, fieldCopyFor } from "./copy";
 import {
   NOTES_FIELD,
@@ -27,6 +28,9 @@ import {
   STREAM_FIELD,
   touchedErrors,
   validateAgreement,
+  WHATSAPP_FIELD,
+  WHATSAPP_SAME,
+  whatsappIsPhone,
   type Decision,
   type Kind,
   type OwnerType,
@@ -101,6 +105,7 @@ function answerFields(kind: Kind, values: Values): Record<string, string> {
     const value = (values[field.name] ?? "").trim();
     fields[field.name] = field.type === "url" && value ? withScheme(value) : value;
   }
+  if (WHATSAPP_FIELD.name in fields && whatsappIsPhone(values)) fields.whatsapp = fields.phone ?? "";
   return fields;
 }
 
@@ -127,7 +132,12 @@ export default function AgreementForm() {
   function start(loaded: AgreementPage) {
     setPage(loaded);
     // A returning party starts from its last answer, but ticks the confirmations again.
-    setValues({ ...loaded.values, decision: loaded.answer?.decision ?? "accept" });
+    const { phone, whatsapp } = loaded.values;
+    setValues({
+      ...loaded.values,
+      decision: loaded.answer?.decision ?? "accept",
+      [WHATSAPP_SAME]: whatsapp && whatsapp === phone ? "1" : "",
+    });
     setTicked(NONE_TICKED);
     setArtworkChoice(loaded.artwork?.pending ? { kind: "pending" } : KEEP_CURRENT);
     setErrors({});
@@ -325,6 +335,17 @@ export default function AgreementForm() {
       onChange: (value: string) => setValue(field.name, value),
     };
     if (field === STREAM_FIELD) return <StreamField key={field.name} {...props} />;
+    if (field === WHATSAPP_FIELD) {
+      return (
+        <WhatsAppField
+          key={field.name}
+          {...props}
+          phone={values.phone ?? ""}
+          sameAsPhone={whatsappIsPhone(values)}
+          onSameAsPhoneChange={(same) => setValue(WHATSAPP_SAME, same ? "1" : "")}
+        />
+      );
+    }
     return <Field key={field.name} {...props} stations={NO_STATIONS} />;
   }
 
