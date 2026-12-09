@@ -87,8 +87,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin: -2px 0 2px;
   font-size: 0.95rem;
+  color: var(--subtext-metadata-color);
   cursor: pointer;
 
   input {

@@ -106,11 +106,8 @@ export const AGREEMENT_COPY = {
       hint: "Numărul la care vă pot suna ascultătorii.",
       placeholder: "0264 123 456",
     },
-    whatsapp: {
-      label: "WhatsApp",
-      hint: "Numărul la care vă pot scrie ascultătorii pe WhatsApp.",
-      placeholder: "0712 345 678",
-    },
+    // Its "same as the phone" box stands where a hint would (WhatsAppField).
+    whatsapp: { label: "WhatsApp", placeholder: "0712 345 678" },
     facebook: { label: "Pagina de Facebook", placeholder: "facebook.com/radio-exemplu" },
     stream_url: {
       label: "Adresa fluxului live",

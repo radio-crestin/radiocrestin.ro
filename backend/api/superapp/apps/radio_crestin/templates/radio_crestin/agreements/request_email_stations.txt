@@ -1,0 +1,17 @@
+{% autoescape off %}Bună ziua,
+{% if reminder %}
+Revin cu un mesaj scurt, în caz că nu ați apucat să-l vedeți pe primul.
+{% endif %}
+Sunt Iosif Nicolae, de la Radio Creștin. Redăm gratuit fluxurile live ale stațiilor de mai jos pe site și în aplicațiile noastre. Actualizăm acum datele stațiilor.
+
+Vă rog să verificați datele fiecărei stații și să le actualizați dacă este nevoie. Am completat deja ce știm. Fiecare stație are formularul ei, care durează două-trei minute:
+{% for station in stations %}
+{{ station.title }}
+{{ station.page_url }}
+{% endfor %}
+Linkurile sunt destinate doar acestor stații. Vă rog să nu le redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

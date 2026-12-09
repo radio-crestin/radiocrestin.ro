@@ -18,13 +18,23 @@ interface Props {
   onSameAsPhoneChange: (same: boolean) => void;
 }
 
-/** The WhatsApp number, or a tick for "the same as the station's phone". */
+/** The WhatsApp number, or a tick for "the same as the station's phone" (above the input, where a hint
+ * would be, so the input lines up with the phone's beside it). */
 export default function WhatsAppField(props: Props) {
   const { field, copy, value, phone, sameAsPhone, error, required, onChange, onSameAsPhoneChange } = props;
   const id = inputId(field.name);
   const describedBy = [copy.hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <FieldShell field={field} copy={copy} error={sameAsPhone ? undefined : error} required={required}>
+      <label className={styles.same_as_phone}>
+        <input
+          type="checkbox"
+          name={`${field.name}_same`}
+          checked={sameAsPhone}
+          onChange={(event) => onSameAsPhoneChange(event.target.checked)}
+        />
+        {AGREEMENT_COPY.whatsappSame}
+      </label>
       <input
         id={id}
         name={field.name}
@@ -40,15 +50,6 @@ export default function WhatsAppField(props: Props) {
         aria-describedby={describedBy || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <label className={styles.same_as_phone}>
-        <input
-          type="checkbox"
-          name={`${field.name}_same`}
-          checked={sameAsPhone}
-          onChange={(event) => onSameAsPhoneChange(event.target.checked)}
-        />
-        {AGREEMENT_COPY.whatsappSame}
-      </label>
     </FieldShell>
   );
 }

@@ -67,16 +67,46 @@ def _text(name: str, context: dict) -> str:
 
 # The request ----------------------------------------------------------------------------------------------
 
-def request_email(agreement: Agreement) -> EmailMessage:
+def request_email(agreement: Agreement, to: str = '') -> EmailMessage:
     title = _title(agreement)
     reminder = agreement.sent_count > 0
     context = {'title': title, 'page_url': terms.page_url(agreement), 'reminder': reminder}
-    subject = f'Actualizare date {title}'
     return EmailMessage(
-        subject=_one_line(('Reamintire: ' if reminder else '') + subject)[:180],
-        body=_text(f'request_email_{agreement.kind}', context), to=[agreement.send_to],
+        subject=_subject(f'Actualizare date {title}', reminder),
+        body=_text(f'request_email_{agreement.kind}', context), to=[to or agreement.send_to],
         reply_to=[terms.CONTACT_EMAIL],
     )
+
+
+def joint_request_email(chosen: list[Agreement], to: str) -> EmailMessage:
+    """One email with several stations' links (stations with one owner), each to its own page."""
+    if len(chosen) == 1:
+        return request_email(chosen[0], to)
+    titles = [_title(agreement) for agreement in chosen]
+    reminder = all(agreement.sent_count > 0 for agreement in chosen)
+    named = _and_list(titles) if len(titles) <= 3 else f'pentru {_stations(len(titles))}'
+    context = {
+        'stations': [{'title': title, 'page_url': terms.page_url(agreement)}
+                     for title, agreement in zip(titles, chosen)],
+        'reminder': reminder,
+    }
+    return EmailMessage(
+        subject=_subject(f'Actualizare date {named}', reminder),
+        body=_text('request_email_stations', context), to=[to], reply_to=[terms.CONTACT_EMAIL],
+    )
+
+
+def _subject(text: str, reminder: bool) -> str:
+    return _one_line(('Reamintire: ' if reminder else '') + text)[:180]
+
+
+def _and_list(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} și {names[-1]}"
+
+
+def _stations(count: int) -> str:
+    """"5 stații", "20 de stații": Romanian adds "de" when the last two digits are 00 or 20 and up."""
+    return f'{count} de stații' if count % 100 == 0 or count % 100 >= 20 else f'{count} stații'
 
 
 def send_request(agreement: Agreement) -> bool:
@@ -86,6 +116,13 @@ def send_request(agreement: Agreement) -> bool:
     request_email(agreement).send(fail_silently=False)
     agreements.mark_sent(agreement)
     return True
+
+
+def send_joint_request(chosen: list[Agreement], to: str):
+    """Emails several stations' links to one address; each counts as sent."""
+    joint_request_email(chosen, to).send(fail_silently=False)
+    for agreement in chosen:
+        agreements.mark_sent(agreement)
 
 
 # After an answer ------------------------------------------------------------------------------------------

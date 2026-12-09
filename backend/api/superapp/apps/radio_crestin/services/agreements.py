@@ -99,6 +99,17 @@ def create_missing() -> int:
     return sum(1 for station in stations if for_station(station))
 
 
+def address_to(chosen: list[Agreement], to: str):
+    """Where the request emails go from now on (the signer's copy also goes there)."""
+    Agreement.objects.filter(pk__in=[agreement.pk for agreement in chosen]).update(send_to=to)
+    for agreement in chosen:
+        agreement.send_to = to
+
+
+def is_email(value: str) -> bool:
+    return _is_email(value)
+
+
 def regenerate_code(agreement: Agreement) -> str:
     """A new secret link; the old one stops working at once."""
     for _attempt in range(5):

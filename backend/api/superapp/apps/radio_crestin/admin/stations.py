@@ -24,6 +24,7 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabular
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.platform_choices import StationPlatformsForm
 from ..models import Platform, Stations, StationKind, StationToStationGroup, StationStreams, StationsMetadataFetch, StationPlaylistItems
+from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
 
 
 class StationResource(resources.ModelResource):
@@ -84,11 +85,11 @@ class StationsMetadataFetchInline(SuperAppStackedInline):
 
 
 @admin.register(Stations, site=superapp_admin_site)
-class StationsAdmin(SuperAppModelAdmin):
+class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
     resource_class = StationResource
     form = StationPlatformsForm
-    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status', 'agreement_display']
-    list_filter = ['disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
+    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status', 'update_email_display']
+    list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
     list_per_page = 100  # every station (~75) on one page
     search_fields = ['title', 'slug', 'website', 'email']
     prepopulated_fields = {'slug': ('title',)}
@@ -100,6 +101,7 @@ class StationsAdmin(SuperAppModelAdmin):
         'config_version',
         'playlist_api_usage',
         'platforms_display',
+        'update_page_display',
     ]
 
     fieldsets = (
@@ -109,7 +111,7 @@ class StationsAdmin(SuperAppModelAdmin):
                 'title', 'slug', 'station_type', 'station_order', 'disabled',
                 # Grouped together: the allowlist only applies when not public
                 'is_public', 'visible_to_devices',
-                'website', 'email', 'phone', 'whatsapp',
+                'website', 'email', 'phone', 'whatsapp', 'update_page_display',
                 'allowed_platforms', 'platforms_display',
             ),
         }),
@@ -330,7 +332,8 @@ class StationsAdmin(SuperAppModelAdmin):
         ).prefetch_related('groups')
 
     # Admin actions for manual scraping + playlist API key management
-    actions = ['scrape_metadata_rss_sync', 'scrape_metadata_rss_async', 'regenerate_playlist_api_key']
+    actions = ['send_update_emails', 'send_update_emails_together',
+               'scrape_metadata_rss_sync', 'scrape_metadata_rss_async', 'regenerate_playlist_api_key']
 
     def regenerate_playlist_api_key(self, request, queryset):
         """Rotate the playlist update API key on selected playlist stations."""
@@ -351,6 +354,7 @@ class StationsAdmin(SuperAppModelAdmin):
     actions_detail = [
         'scrape_single_station_sync',
         'scrape_single_station_async',
+        'update_email',
         'open_agreement',
     ]
     actions_list = ['rebuild_website']
@@ -364,17 +368,6 @@ class StationsAdmin(SuperAppModelAdmin):
             return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
         labels = dict(Platform.choices)
         return ', '.join(str(labels.get(key, key)) for key in obj.platforms)
-
-    @admin.display(description=_("Agreement"))
-    def agreement_display(self, obj):
-        """The station's permission for the apps (Station Agreements), linked to it."""
-        from .agreements import status_badge
-
-        agreement = getattr(obj, 'agreement', None)
-        if agreement is None:
-            return '-'
-        url = reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))
-        return format_html('<a href="{}">{}</a>', url, status_badge(agreement.status, agreement.get_status_display()))
 
     @unfold.decorators.action(description=_("Agreement"), permissions=['change'])
     def open_agreement(self, request, object_id: int):
