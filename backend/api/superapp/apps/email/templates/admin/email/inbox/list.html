@@ -1,55 +1,98 @@
 {% extends "admin/email/inbox/base.html" %}
-{% load i18n %}
+{% load i18n email_inbox %}
 
 {% block content %}
 <div class="mail">
-    <nav class="mail-folders" aria-label="{% trans 'Folders' %}">
-        {% if can_compose %}
-            <a class="mail-button mail-primary" href="{% url 'admin:email_thread_compose' %}">{% trans "New email" %}</a>
-        {% endif %}
-        {% for key, label, count in folders %}
-            <a class="mail-folder{% if key == folder %} is-current{% endif %}"
-               href="?folder={{ key }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}">
-                <span>{{ label }}</span>{% if count %}<span class="mail-count">{{ count }}</span>{% endif %}
-            </a>
-        {% endfor %}
-        {% if mailboxes|length > 1 %}
-            <p class="mail-folders-title">{% trans "Mailboxes" %}</p>
-            <a class="mail-folder{% if not mailbox %} is-current{% endif %}" href="?folder={{ folder }}">{% trans "All" %}</a>
-            {% for item in mailboxes %}
-                <a class="mail-folder{% if item == mailbox %} is-current{% endif %}"
-                   href="?folder={{ folder }}&amp;mailbox={{ item.pk }}">{{ item.email }}</a>
-            {% endfor %}
-        {% endif %}
-    </nav>
+    {% include "admin/email/inbox/rail.html" %}
 
-    <section class="mail-list">
+    <section class="mail-main">
         <form method="get" class="mail-search" role="search">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
             <input type="hidden" name="folder" value="{{ folder }}">
             {% if mailbox %}<input type="hidden" name="mailbox" value="{{ mailbox.pk }}">{% endif %}
             <input type="search" name="q" value="{{ search }}" placeholder="{% trans 'Search mail' %}" aria-label="{% trans 'Search mail' %}">
         </form>
 
-        {% for thread in page %}
-            <a class="mail-row{% if thread.unread_count %} is-unread{% endif %}" href="{% url 'admin:email_thread_change' thread.pk %}">
-                <span class="mail-who">{{ thread.people|default:thread.mailbox.email }}</span>
-                <span class="mail-what">
-                    <span class="mail-subject">{{ thread.subject|default:_("(no subject)") }}</span>
-                    {% if thread.snippet %}<span class="mail-snippet"> · {{ thread.snippet }}</span>{% endif %}
-                </span>
-                <time class="mail-when" datetime="{{ thread.last_message_at|date:'c' }}">{{ thread.last_message_at|date:"j M, H:i" }}</time>
-            </a>
-        {% empty %}
-            <p class="mail-empty">{% trans "No conversations here." %}</p>
-        {% endfor %}
+        <form method="post" class="mail-list" data-mail-list>
+            {% csrf_token %}
+            <div class="mail-toolbar" role="toolbar" aria-label="{% trans 'Conversations' %}">
+                {% if can_change and page.object_list %}
+                    <label class="mail-check" title="{% trans 'Select all' %}">
+                        <input type="checkbox" data-mail-select-all aria-label="{% trans 'Select all' %}">
+                    </label>
+                    <div class="mail-bulk" data-mail-bulk>
+                        {% if folder == 'spam' %}
+                            <button class="mail-icon-button" name="action" value="not_spam" title="{% trans 'Not spam' %}" aria-label="{% trans 'Not spam' %}"><span class="material-symbols-outlined" aria-hidden="true">move_to_inbox</span></button>
+                        {% elif folder == 'archive' %}
+                            <button class="mail-icon-button" name="action" value="unarchive" title="{% trans 'Move to Inbox' %}" aria-label="{% trans 'Move to Inbox' %}"><span class="material-symbols-outlined" aria-hidden="true">move_to_inbox</span></button>
+                        {% else %}
+                            <button class="mail-icon-button" name="action" value="archive" title="{% trans 'Archive' %}" aria-label="{% trans 'Archive' %}"><span class="material-symbols-outlined" aria-hidden="true">archive</span></button>
+                        {% endif %}
+                        {% if folder != 'spam' %}
+                            <button class="mail-icon-button" name="action" value="spam" title="{% trans 'Report spam' %}" aria-label="{% trans 'Report spam' %}"><span class="material-symbols-outlined" aria-hidden="true">report</span></button>
+                        {% endif %}
+                        <span class="mail-divider" aria-hidden="true"></span>
+                        <button class="mail-icon-button" name="action" value="read" title="{% trans 'Mark as read' %}" aria-label="{% trans 'Mark as read' %}"><span class="material-symbols-outlined" aria-hidden="true">drafts</span></button>
+                        <button class="mail-icon-button" name="action" value="unread" title="{% trans 'Mark as unread' %}" aria-label="{% trans 'Mark as unread' %}"><span class="material-symbols-outlined" aria-hidden="true">mark_email_unread</span></button>
+                    </div>
+                {% endif %}
+                {% if page.paginator.count %}
+                    <div class="mail-range">
+                        <span>{% blocktrans with first=page.start_index last=page.end_index total=page.paginator.count %}{{ first }}–{{ last }} of {{ total }}{% endblocktrans %}</span>
+                        {% if page.has_previous %}
+                            <a class="mail-icon-button" title="{% trans 'Newer' %}" aria-label="{% trans 'Newer' %}" href="?folder={{ folder }}&amp;q={{ search|urlencode }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}&amp;page={{ page.previous_page_number }}"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></a>
+                        {% else %}<span class="mail-icon-button is-disabled" aria-hidden="true"><span class="material-symbols-outlined">chevron_left</span></span>{% endif %}
+                        {% if page.has_next %}
+                            <a class="mail-icon-button" title="{% trans 'Older' %}" aria-label="{% trans 'Older' %}" href="?folder={{ folder }}&amp;q={{ search|urlencode }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}&amp;page={{ page.next_page_number }}"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                        {% else %}<span class="mail-icon-button is-disabled" aria-hidden="true"><span class="material-symbols-outlined">chevron_right</span></span>{% endif %}
+                    </div>
+                {% endif %}
+            </div>
 
-        {% if page.has_other_pages %}
-            <nav class="mail-pages">
-                {% if page.has_previous %}<a href="?folder={{ folder }}&amp;q={{ search|urlencode }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}&amp;page={{ page.previous_page_number }}">{% trans "Newer" %}</a>{% endif %}
-                <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
-                {% if page.has_next %}<a href="?folder={{ folder }}&amp;q={{ search|urlencode }}{% if mailbox %}&amp;mailbox={{ mailbox.pk }}{% endif %}&amp;page={{ page.next_page_number }}">{% trans "Older" %}</a>{% endif %}
-            </nav>
-        {% endif %}
+            {% for thread in page %}
+                <div class="mail-row{% if thread.unread_count %} is-unread{% endif %}">
+                    {% if can_change %}
+                        <label class="mail-check"><input type="checkbox" name="thread" value="{{ thread.pk }}" aria-label="{% blocktrans with subject=thread.subject %}Select “{{ subject }}”{% endblocktrans %}"></label>
+                    {% endif %}
+                    <a class="mail-row-link" href="{% url 'admin:email_thread_change' thread.pk %}?folder={{ folder }}">
+                        <span class="mail-who">
+                            <span class="mail-who-names" title="{{ thread.participants|join:', ' }}">{{ thread.senders }}</span>
+                            {% if thread.count > 1 %}<span class="mail-n">{{ thread.count }}</span>{% endif %}
+                            {% if thread.has_draft %}<span class="mail-draft-tag">{% trans "Draft" %}</span>{% endif %}
+                        </span>
+                        <span class="mail-what">
+                            <span class="mail-subject">{{ thread.subject|default:_("(no subject)") }}</span>
+                            {% if thread.snippet %}<span class="mail-snippet">– {{ thread.snippet }}</span>{% endif %}
+                        </span>
+                        <span class="mail-files-flag">{% if thread.has_files %}<span class="material-symbols-outlined mail-clip" title="{% trans 'Has attachments' %}" aria-label="{% trans 'Has attachments' %}">attach_file</span>{% endif %}</span>
+                        <time class="mail-when" datetime="{{ thread.last_message_at|date:'c' }}" title="{{ thread.last_message_at|date:'j M Y, H:i' }}">{{ thread.last_message_at|mail_date }}</time>
+                    </a>
+                    {% if can_change %}
+                        <div class="mail-quick">
+                            {% if folder == 'archive' or folder == 'spam' %}
+                                <button class="mail-icon-button" name="quick" value="{% if folder == 'spam' %}not_spam{% else %}unarchive{% endif %}:{{ thread.pk }}" title="{% trans 'Move to Inbox' %}" aria-label="{% trans 'Move to Inbox' %}"><span class="material-symbols-outlined" aria-hidden="true">move_to_inbox</span></button>
+                            {% else %}
+                                <button class="mail-icon-button" name="quick" value="archive:{{ thread.pk }}" title="{% trans 'Archive' %}" aria-label="{% trans 'Archive' %}"><span class="material-symbols-outlined" aria-hidden="true">archive</span></button>
+                            {% endif %}
+                            {% if thread.unread_count %}
+                                <button class="mail-icon-button" name="quick" value="read:{{ thread.pk }}" title="{% trans 'Mark as read' %}" aria-label="{% trans 'Mark as read' %}"><span class="material-symbols-outlined" aria-hidden="true">drafts</span></button>
+                            {% else %}
+                                <button class="mail-icon-button" name="quick" value="unread:{{ thread.pk }}" title="{% trans 'Mark as unread' %}" aria-label="{% trans 'Mark as unread' %}"><span class="material-symbols-outlined" aria-hidden="true">mark_email_unread</span></button>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <div class="mail-empty">
+                    <span class="material-symbols-outlined" aria-hidden="true">{% if search %}search_off{% else %}inbox{% endif %}</span>
+                    {% if search %}
+                        <p>{% blocktrans %}No conversations match “{{ search }}”.{% endblocktrans %}</p>
+                    {% else %}
+                        <p>{% blocktrans with name=title %}Nothing in {{ name }}.{% endblocktrans %}</p>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </form>
     </section>
 </div>
 {% endblock %}
