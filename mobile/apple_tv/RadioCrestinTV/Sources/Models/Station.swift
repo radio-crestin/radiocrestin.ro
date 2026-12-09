@@ -141,6 +141,7 @@ struct Station: Codable, Identifiable, Hashable {
     /// lyrics to open.
     var songHasLyrics: Bool { nowPlaying?.song?.hasLyrics ?? false }
     var songCategories: [String] { nowPlaying?.song?.categories ?? [] }
+    var songYoutubeUrl: String? { nowPlaying?.song?.youtubeUrl }
     var songThumbnailUrl: String? {
         nowPlaying?.song?.thumbnailUrl ?? nowPlaying?.song?.artist?.thumbnailUrl
     }
@@ -313,11 +314,17 @@ struct Song: Codable, Hashable {
     /// sharing one show more often while it is heard. Empty before the
     /// API sent them.
     var categories: [String] = []
+    /// Its own video on YouTube (`https://www.youtube.com/watch?v=<id>`),
+    /// which "Melodii recente" opens instead of a search for it
+    /// (`YouTubeLink.song(title:artist:youtubeUrl:)`). Nil for most songs,
+    /// and before the API sent it.
+    var youtubeUrl: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, artist, categories
         case thumbnailUrl = "thumbnail_url"
         case hasLyrics = "has_lyrics"
+        case youtubeUrl = "youtube_url"
     }
 }
 
@@ -341,7 +348,10 @@ extension Song {
             ) ?? false,
             categories: try container.decodeIfPresent(
                 [String].self, forKey: .categories
-            ) ?? []
+            ) ?? [],
+            youtubeUrl: try container.decodeIfPresent(
+                String.self, forKey: .youtubeUrl
+            )
         )
     }
 

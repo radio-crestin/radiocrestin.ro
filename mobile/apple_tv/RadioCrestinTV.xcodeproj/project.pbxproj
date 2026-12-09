@@ -42,6 +42,7 @@
 		310B8F64C84C4D2F5E1A1826 /* SongHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269B67C8908EFAF83BE1CE01 /* SongHistory.swift */; };
 		33C13BB0774DB1507F930A7B /* BackgroundGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE9F403BDF2F8227B49145B /* BackgroundGallery.swift */; };
 		35E8931891AF9B897923B2DB /* RemoteScrub.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80D72D139DEF6F88057CA19 /* RemoteScrub.swift */; };
+		364BDBF2238A2D3F435785EC /* SongOnYouTubeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905605BA77937336F85AF602 /* SongOnYouTubeTests.swift */; };
 		36834BBEAAE4B18ECC1F5940 /* RadioCrestinTVTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A3D3D8B5836F46D8AE9EE0DC /* RadioCrestinTVTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		36E14FEE5A16C5FD5AFBBC9C /* BackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8192FA0F7D1921D9E2A4E595 /* BackButton.swift */; };
 		383FE3F7B1D8E7829B21C92D /* HomeShelves.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB5CC991B4DCE703B60E937 /* HomeShelves.swift */; };
@@ -326,6 +327,7 @@
 		897F5FA3EAF65D4BBACA9ED7 /* VideoSurfaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSurfaceView.swift; sourceTree = "<group>"; };
 		8DF22B323DF7834F685ADE3A /* SubtitleMemoryStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleMemoryStreamTests.swift; sourceTree = "<group>"; };
 		8F36F35C9BE825EC580CFA91 /* ArtworkURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkURLTests.swift; sourceTree = "<group>"; };
+		905605BA77937336F85AF602 /* SongOnYouTubeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongOnYouTubeTests.swift; sourceTree = "<group>"; };
 		91CB5D5C822ED753150F891A /* RatingStars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingStars.swift; sourceTree = "<group>"; };
 		94F6BCA8564750C6C862F95D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		97472C0CBC4BC2BBE0270016 /* HomeChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeChrome.swift; sourceTree = "<group>"; };
@@ -560,6 +562,7 @@
 				AF79E6B6ABE1E86B8C273EFF /* SongHistoryPagingTests.swift */,
 				6A3E0F46A70C1F84A878B981 /* SongHistoryStoreTests.swift */,
 				A81B5459277556EEDF39A2BD /* SongLyricsTests.swift */,
+				905605BA77937336F85AF602 /* SongOnYouTubeTests.swift */,
 				E4F7C294E99C89E385469EB0 /* SongRatingsTests.swift */,
 				375805DDF05C7D24A5D52CC1 /* SongTimelineTests.swift */,
 				460E5E5C5E7260957E023386 /* StationCatalogCacheTests.swift */,
@@ -1004,6 +1007,7 @@
 				A1B6F45FDB8CF63A7AF16AE3 /* SongHistoryPagingTests.swift in Sources */,
 				79C4E22D3E36076AA18128BC /* SongHistoryStoreTests.swift in Sources */,
 				CE3446EE47639489E23EB4E2 /* SongLyricsTests.swift in Sources */,
+				364BDBF2238A2D3F435785EC /* SongOnYouTubeTests.swift in Sources */,
 				3F7607B4ED804C3AD38FB7A0 /* SongRatingsTests.swift in Sources */,
 				60F9E877550252094CC43D8F /* SongTimelineTests.swift in Sources */,
 				CF07A73C28AC0734D5A22C6C /* StationCatalogCacheTests.swift in Sources */,
