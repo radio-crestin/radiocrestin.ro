@@ -110,6 +110,10 @@ class StationAgreementSubmission(models.Model):
     notes = models.TextField(_("Notes"), blank=True, default='')
     decline_reason = models.TextField(_("Reason for declining"), blank=True, default='')
 
+    platforms = models.JSONField(
+        _("Platforms allowed"), default=list, blank=True,
+        help_text=_("Where the station agreed to show (platform keys)."),
+    )
     consents = models.JSONField(
         _("Consents"), default=list, blank=True,
         help_text=_("Each confirmation ticked, with the exact text shown: [{key, text}]."),

@@ -20,6 +20,22 @@ class StationKind(models.TextChoices):
     PLAYLIST = 'playlist', _('Playlist')
 
 
+class Platform(models.TextChoices):
+    """Where Radio Creștin shows stations. The apps each know their own key."""
+    WEB = 'web', _('Website')
+    IOS = 'ios', _('iPhone and iPad')
+    CARPLAY = 'carplay', _('CarPlay')
+    ANDROID = 'android', _('Android')
+    ANDROID_AUTO = 'android_auto', _('Android Auto')
+    APPLE_TV = 'apple_tv', _('Apple TV')
+    ANDROID_TV = 'android_tv', _('Android TV')
+    DESKTOP = 'desktop', _('Mac, Windows and Linux')
+
+
+def all_platforms() -> list[str]:
+    return list(Platform.values)
+
+
 class Stations(models.Model):
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -47,6 +63,16 @@ class Stations(models.Model):
         default="",
         db_index=True,
         help_text=_("Authorizes external playlist updates for this station only (X-Api-Key header on POST /api/v1/station-playlist/update). Auto-generated for playlist stations."),
+    )
+    hidden_platforms = models.JSONField(
+        _("Hidden on"), default=list, blank=True,
+        help_text=_("Platforms where the station never shows, whatever its agreement says."),
+    )
+    platforms = models.JSONField(
+        _("Shows on"), default=all_platforms, blank=True, editable=False,
+        help_text=_("Computed (services/station_platforms.py) from \"Hidden on\", the station's agreement and the "
+                    "Station Platform Settings. The apps show the station only on these; with none, the API leaves "
+                    "it out."),
     )
     website = models.URLField(_("Website"))
     email = models.TextField(_("Email"), blank=True, null=False, default="")

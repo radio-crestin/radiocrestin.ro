@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..models import AgreementStatus, Decision, StationAgreement, StationAgreementSubmission, Stations
+from ..models import AgreementStatus, Platform, StationAgreement, StationAgreementSubmission, Stations
 from ..services import station_agreement_emails, station_agreement_terms as terms, station_agreements
 from ..tasks.station_agreement_emails import send_station_agreement_request
 
@@ -44,12 +44,16 @@ CSV_COLUMNS = (
     ('Email', lambda a, s: s.representative_email if s else ''),
     ('Phone', lambda a, s: s.representative_phone if s else ''),
     ('Music licences', lambda a, s: s.music_licences if s else ''),
+    ('Platforms allowed', lambda a, s: ' | '.join(s.platforms) if s else ''),
     ('Signature', lambda a, s: s.signature if s else ''),
     ('Terms version', lambda a, s: s.terms_version if s else ''),
     ('Consents', lambda a, s: ' | '.join(c['key'] for c in s.consents) if s else ''),
     ('IP', lambda a, s: s.ip or '' if s else ''),
     ('User agent', lambda a, s: s.user_agent if s else ''),
 )
+
+
+PLATFORM_NAMES = dict(Platform.choices)
 
 
 def _csv_cell(value):
@@ -225,6 +229,8 @@ class StationAgreementAdmin(SuperAppModelAdmin):
         accepted = [a for a in agreements if a.status == AgreementStatus.ACCEPTED and a.latest_submission]
         for agreement in accepted:
             submission = agreement.latest_submission
+            agreement.platform_names = ', '.join(
+                str(PLATFORM_NAMES.get(key, key)) for key in submission.platforms)
             agreement.consent_rows = [
                 (item['text'], terms.english_text(item['key'], item['text'], submission.terms_version))
                 for item in submission.consents

@@ -100,6 +100,9 @@ def answer_rows(submission: StationAgreementSubmission) -> list[tuple[str, str]]
             value = OWNER_LABELS.get(value, value)
         if value:
             rows.append((label, value))
+    if submission.platforms:
+        names = ', '.join(terms.PLATFORM_LABELS_RO.get(key, key) for key in submission.platforms)
+        rows.append(('Unde apare', names))
     return rows
 
 

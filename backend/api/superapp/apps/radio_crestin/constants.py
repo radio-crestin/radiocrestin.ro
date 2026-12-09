@@ -25,6 +25,7 @@ STATION_FIELDS_BLOCK = '''    __typename
     feature_latest_post
     facebook_page_id
     station_type
+    platforms
     station_streams {
       __typename
       order

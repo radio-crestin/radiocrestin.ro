@@ -22,7 +22,8 @@ STREAMING_BASE_URL = os.environ.get('STREAMING_BASE_URL', 'http://localhost:8085
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline, SuperAppStackedInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..models import Stations, StationKind, StationToStationGroup, StationStreams, StationsMetadataFetch, StationPlaylistItems
+from ..forms.platform_choices import StationPlatformsForm
+from ..models import Platform, Stations, StationKind, StationToStationGroup, StationStreams, StationsMetadataFetch, StationPlaylistItems
 
 
 class StationResource(resources.ModelResource):
@@ -85,6 +86,7 @@ class StationsMetadataFetchInline(SuperAppStackedInline):
 @admin.register(Stations, site=superapp_admin_site)
 class StationsAdmin(SuperAppModelAdmin):
     resource_class = StationResource
+    form = StationPlatformsForm
     list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status', 'agreement_display']
     list_filter = ['disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
     list_per_page = 100  # every station (~75) on one page
@@ -97,6 +99,7 @@ class StationsAdmin(SuperAppModelAdmin):
         'hls_data_links',
         'config_version',
         'playlist_api_usage',
+        'platforms_display',
     ]
 
     fieldsets = (
@@ -107,6 +110,7 @@ class StationsAdmin(SuperAppModelAdmin):
                 # Grouped together: the allowlist only applies when not public
                 'is_public', 'visible_to_devices',
                 'website', 'email',
+                'hidden_platforms', 'platforms_display',
             ),
         }),
         (_("Streaming"), {
@@ -350,6 +354,16 @@ class StationsAdmin(SuperAppModelAdmin):
         'open_agreement',
     ]
     actions_list = ['rebuild_website']
+
+    @admin.display(description=_("Shows on"))
+    def platforms_display(self, obj):
+        """Where the station shows now: "Hidden on", its agreement and the Station Platform Settings."""
+        if not obj or not obj.pk:
+            return '-'
+        if not obj.platforms:
+            return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
+        labels = dict(Platform.choices)
+        return ', '.join(str(labels.get(key, key)) for key in obj.platforms)
 
     @admin.display(description=_("Agreement"))
     def agreement_display(self, obj):

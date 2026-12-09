@@ -42,68 +42,32 @@ class Consent:
     en: str
 
 
+# Kept to two: everything else is spelled out in the Station Terms the second one accepts.
 CONSENTS = (
     Consent(
-        'authority',
-        'Sunt reprezentantul legal al stației sau sunt împuternicit de aceasta să accept acest acord în numele ei.',
-        "I am the station's legal representative, or I am authorised by it to accept this agreement on its behalf.",
-    ),
-    Consent(
         'rights',
-        'Stația deține sau are licențe pentru tot ce difuzează (muzică, emisiuni, nume, siglă, imagini), inclusiv '
-        'licențele organismelor de gestiune colectivă (de ex. UCMR-ADA, CREDIDAM, UPFR sau echivalentele lor din alte '
-        'țări), pentru toate țările în care fluxul ei este disponibil public.',
-        'The station owns or holds licences for everything it broadcasts (music, programmes, name, logo, images), '
-        'including the licences of collective management organisations (e.g. UCMR-ADA, CREDIDAM, UPFR or their '
-        'equivalents in other countries), for every country where its stream is publicly available.',
-    ),
-    Consent(
-        'stream',
-        'Permitem Radio Creștin să includă stația, gratuit, pe site și în aplicațiile sale (telefon, tabletă, Apple TV, '
-        'Android TV, CarPlay, Android Auto, calculator și altele) și să redea fluxul ei live ascultătorilor, inclusiv '
-        'retransmis prin serverele Radio Creștin.',
-        "We allow Radio Creștin to include the station, free of charge, on its website and in its apps (phone, "
-        "tablet, Apple TV, Android TV, CarPlay, Android Auto, desktop and others) and to play its live stream to "
-        "listeners, including relayed through Radio Creștin's servers.",
-    ),
-    Consent(
-        'processing',
-        'Permitem prelucrările tehnice necesare redării, fără a schimba programul: memorarea temporară, conversia în '
-        'alte formate (de ex. HLS), egalizarea volumului și identificarea melodiei difuzate (din informațiile '
-        'fluxului sau după sunet).',
-        'We allow the technical processing needed for playback, without changing the programme: temporary caching, '
-        'conversion to other formats (e.g. HLS), volume levelling and identifying the song being played (from the '
-        "stream's information or by its sound).",
-    ),
-    Consent(
-        'materials',
-        'Permitem folosirea numelui, siglei, descrierii și imaginilor stației pe site, în aplicații și în prezentarea '
-        'lor, precum și păstrarea de copii ale acestora (sigle, miniaturi, imagini), redimensionate sau comprimate, '
-        'pe serverele Radio Creștin și în rețeaua sa de distribuție (CDN).',
-        "We allow the station's name, logo, description and images to be used on the website, in the apps and in "
-        "their promotion, and copies of them (logos, thumbnails, images), resized or compressed, to be stored on "
-        "Radio Creștin's servers and content delivery network (CDN).",
-    ),
-    Consent(
-        'responsibility',
-        'Stația răspunde singură pentru conținutul pe care îl difuzează și despăgubește Radio Creștin pentru orice '
-        'pretenție a unui terț legată de acest conținut sau de încălcarea acestor confirmări.',
-        'The station alone is responsible for the content it broadcasts and will indemnify Radio Creștin against '
-        'any third-party claim related to that content or to a breach of these confirmations.',
-    ),
-    Consent(
-        'stores',
-        'Suntem de acord ca acest acord și datele din el să fie arătate Apple, Google și altor platforme de aplicații, '
-        'ca dovadă a permisiunii.',
-        'We agree that this agreement and its details may be shown to Apple, Google and other app platforms as '
-        'proof of permission.',
+        'Reprezint stația și confirm că are drepturile și licențele pentru ce difuzează (muzică, emisiuni, siglă).',
+        'I represent the station and confirm that it holds the rights and licences for what it broadcasts '
+        '(music, programmes, logo).',
     ),
     Consent(
         'terms',
-        'Am citit și accept Termenii pentru stații (versiunea {version}) și Politica de confidențialitate.',
-        'I have read and accept the Station Terms (version {version}) and the Privacy Policy.',
+        'Accept Termenii pentru stații (versiunea {version}) și Politica de confidențialitate.',
+        'I accept the Station Terms (version {version}) and the Privacy Policy.',
     ),
 )
+
+# The platforms' names in the signer's copy (the website's form has its own copy of them).
+PLATFORM_LABELS_RO = {
+    'web': 'Site-ul radiocrestin.ro',
+    'ios': 'iPhone și iPad',
+    'carplay': 'CarPlay',
+    'android': 'Android (telefon și tabletă)',
+    'android_auto': 'Android Auto',
+    'apple_tv': 'Apple TV',
+    'android_tv': 'Android TV',
+    'desktop': 'Calculator (Mac, Windows, Linux)',
+}
 CONSENT_KEYS = tuple(consent.key for consent in CONSENTS)
 _BY_KEY = {consent.key: consent for consent in CONSENTS}
 

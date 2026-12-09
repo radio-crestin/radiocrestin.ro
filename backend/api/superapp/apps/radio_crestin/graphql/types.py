@@ -125,9 +125,12 @@ class StationToStationGroupType:
 # Excluded (never expose via public GraphQL): playlist_api_key is a secret
 # authorizing external playlist updates; visible_to_devices is the private
 # station allowlist, an admin-only concern.
-@strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices"])
+@strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices", "hidden_platforms"])
 class StationType:
     id: int = strawberry_django.field()
+    # Where the station shows (Platform keys: web, ios, carplay, android, android_auto, apple_tv,
+    # android_tv, desktop); each app shows it only on its own (services/station_platforms.py).
+    platforms: List[str] = strawberry_django.field()
     latest_station_uptime_id: Optional[int] = strawberry_django.field()
     latest_station_now_playing_id: Optional[int] = strawberry_django.field()
     # Related fields optimized for the Hasura query

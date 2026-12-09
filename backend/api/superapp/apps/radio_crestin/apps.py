@@ -12,3 +12,4 @@ class RadioCrestinConfig(AppConfig):
         import superapp.apps.radio_crestin.signals.auto_create_id3_fetcher  # noqa: F401
         import superapp.apps.radio_crestin.signals.announcements  # noqa: F401
         import superapp.apps.radio_crestin.signals.website_rebuild  # noqa: F401
+        import superapp.apps.radio_crestin.signals.station_platforms  # noqa: F401

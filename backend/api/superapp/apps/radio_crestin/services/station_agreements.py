@@ -12,10 +12,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..models import (
-    AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType, StationAgreement,
+    AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType, Platform, StationAgreement,
     StationAgreementSubmission, Stations,
 )
-from . import station_agreement_terms as terms
+from . import station_agreement_terms as terms, station_platforms
 from .contact_form import clean_text
 
 DEFAULT_COUNTRY = 'România'
@@ -170,6 +170,11 @@ def page_data(agreement: StationAgreement) -> dict:
             'at': last.created_at.isoformat(),
             'terms_version': last.terms_version,
         } if last else None,
+        # Every platform, in order; ticked: what the station allowed last time, else all of them.
+        'platforms': {
+            'options': list(Platform.values),
+            'selected': list(last.platforms) if last and last.decision == Decision.ACCEPT else list(Platform.values),
+        },
         'consents': terms.public_consents(),
         'terms': {
             'version': terms.TERMS_VERSION,
@@ -199,6 +204,7 @@ def mark_opened(agreement: StationAgreement):
 class Answer:
     decision: str = ''
     values: dict = field(default_factory=dict)
+    platforms: list = field(default_factory=list)
     consents: list = field(default_factory=list)
     errors: dict = field(default_factory=dict)
 
@@ -247,6 +253,10 @@ def _check(kind: str, value: str):
     return None
 
 
+def _getlist(post, name: str) -> set:
+    return set(post.getlist(name)) if hasattr(post, 'getlist') else set(post.get(name, []))
+
+
 def _check_accept(post, answer: Answer):
     required = list(ACCEPT_REQUIRED)
     if answer.values['owner_type'] != OwnerType.INDIVIDUAL:
@@ -259,7 +269,12 @@ def _check_accept(post, answer: Answer):
             _normalized_name(signature) != _normalized_name(answer.values['representative_name']):
         answer.errors['signature'] = 'signature_mismatch'
 
-    ticked = set(post.getlist('consents')) if hasattr(post, 'getlist') else set(post.get('consents', []))
+    chosen = _getlist(post, 'platforms')
+    answer.platforms = [key for key in Platform.values if key in chosen]
+    if not answer.platforms:
+        answer.errors['platforms'] = 'required'
+
+    ticked = _getlist(post, 'consents')
     missing = [key for key in terms.CONSENT_KEYS if key not in ticked]
     if missing:
         answer.errors['consents'] = 'required'
@@ -286,6 +301,7 @@ def record(agreement: StationAgreement, answer: Answer, *, ip=None, country_code
         submission = StationAgreementSubmission.objects.create(
             agreement=agreement,
             decision=answer.decision,
+            platforms=answer.platforms,
             consents=answer.consents,
             terms_version=terms.TERMS_VERSION if answer.decision == Decision.ACCEPT else '',
             ip=ip,
@@ -299,6 +315,9 @@ def record(agreement: StationAgreement, answer: Answer, *, ip=None, country_code
         if agreement.station_id and agreement.station.title != agreement.station_title:
             agreement.station_title = agreement.station.title
         agreement.save(update_fields=['latest_submission', 'answered_at', 'status', 'station_title', 'updated_at'])
+        if agreement.station_id:
+            # The answer decides where the station shows, at once (a decline: nowhere).
+            station_platforms.refresh(agreement.station)
     return submission
 
 

@@ -4,7 +4,8 @@ from .song_thumbnail_checks import SongThumbnailChecks
 from .station_groups import StationGroups
 from .station_metadata_fetch_categories import StationMetadataFetchCategories
 from .station_to_station_group import StationToStationGroup
-from .stations import Stations, MetadataTimestampSource, StationKind
+from .stations import Stations, MetadataTimestampSource, Platform, StationKind
+from .station_platform_settings import StationPlatformSettings
 from .station_streams import StationStreams
 from .station_playlist_items import StationPlaylistItems, PlaylistItemType
 from .stations_metadata_fetch import StationsMetadataFetch
@@ -42,6 +43,8 @@ __all__ = [
     'Stations',
     'MetadataTimestampSource',
     'StationKind',
+    'Platform',
+    'StationPlatformSettings',
     'StationStreams',
     'StationPlaylistItems',
     'PlaylistItemType',

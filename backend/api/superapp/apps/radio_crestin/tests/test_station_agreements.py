@@ -8,8 +8,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ..models import (
-    AgreementStatus, ContactKind, ContactMessage, Decision, StationAgreement, StationAgreementSubmission,
-    StationStreams,
+    AgreementStatus, ContactKind, ContactMessage, Decision, Platform, StationAgreement, StationAgreementSubmission,
+    StationPlatformSettings, Stations, StationStreams,
 )
 from ..models.station_agreements import CODE_ALPHABET, CODE_LENGTH
 from ..services import contact_notify, station_agreement_emails, station_agreement_terms as terms
@@ -42,6 +42,7 @@ def accept(**overrides):
         'representative_role': 'Președinte',
         'representative_email': 'ion@radiosperanta.ro',
         'signature': 'ion  popescu',
+        'platforms': list(Platform.values),
         'consents': list(terms.CONSENT_KEYS),
     }
     data.update(overrides)
@@ -188,7 +189,8 @@ class ApiTests(AgreementTestCase):
         self.assertEqual(submission.signature, 'ion popescu')
         self.assertEqual(submission.terms_version, terms.TERMS_VERSION)
         self.assertEqual([c['key'] for c in submission.consents], list(terms.CONSENT_KEYS))
-        self.assertEqual(submission.consents[0]['text'], terms.consent_text('authority'))
+        self.assertEqual(submission.consents[0]['text'], terms.consent_text('rights'))
+        self.assertEqual(submission.platforms, list(Platform.values))
         self.assertEqual(submission.ip, '203.0.113.9')
         self.assertEqual(submission.user_agent, 'Test Browser')
         self.agreement.refresh_from_db()
@@ -197,11 +199,11 @@ class ApiTests(AgreementTestCase):
         self.answer_emails.assert_called_once_with(submission.pk)
 
     def test_every_confirmation_must_be_ticked(self):
-        response = self.post(accept(consents=['authority', 'rights']))
+        response = self.post(accept(consents=['rights']))
         self.assertEqual(response.status_code, 400)
         errors = response.json()['errors']
         self.assertEqual(errors['consents'], 'required')
-        self.assertIn('consent_stores', errors)
+        self.assertIn('consent_terms', errors)
         self.assertNotIn('consent_rights', errors)
         self.assertFalse(StationAgreementSubmission.objects.exists())
 
@@ -295,7 +297,7 @@ class EmailTests(AgreementTestCase):
         self.assertEqual(copy.to, ['ion@radiosperanta.ro'])
         self.assertIn('Am primit acordul', copy.subject)
         self.assertIn('Asociația Speranța', copy.body)
-        self.assertIn(terms.consent_text('responsibility'), copy.body)
+        self.assertIn(terms.consent_text('rights'), copy.body)
         self.assertIn('203.0.113.9', copy.body)
         self.assertIn(terms.page_url(self.agreement.code), copy.body)
         self.assertEqual(notice.to, ['team@example.com'])
@@ -364,8 +366,8 @@ class AdminTests(AgreementTestCase):
         station_agreements.for_station(make_station('waiting'))
         report = self.client.get(reverse('admin:radio_crestin_stationagreement_evidence_report'))
         self.assertContains(report, 'Asociația Speranța')
-        self.assertContains(report, terms.consent_text('responsibility'))
-        self.assertContains(report, terms.consent_text('responsibility', 'en'))
+        self.assertContains(report, terms.consent_text('rights'))
+        self.assertContains(report, terms.consent_text('rights', 'en'))
         self.assertContains(report, '203.0.113.9')
         self.assertContains(report, 'Stations without an accepted permission yet')
         csv = self.client.get(reverse('admin:radio_crestin_stationagreement_export_csv')).content.decode()
@@ -387,3 +389,57 @@ class AdminTests(AgreementTestCase):
         self.assertTrue(StationAgreement.objects.filter(pk=self.agreement.pk).exists())
         self.assertEqual(admin.post(reverse('admin:radio_crestin_stationagreementsubmission_delete',
                                             args=(submission.pk,)), {'post': 'yes'}).status_code, 403)
+
+
+class PlatformTests(AgreementTestCase):
+    def answer(self, data):
+        return station_agreements.record(self.agreement, station_agreements.validate(_post(data)))
+
+    def shows_on(self):
+        self.station.refresh_from_db()
+        return self.station.platforms
+
+    def test_a_new_station_shows_everywhere(self):
+        self.assertEqual(self.shows_on(), list(Platform.values))
+
+    def test_the_answer_decides_at_once(self):
+        self.answer(accept(platforms=['web', 'apple_tv']))
+        self.assertEqual(self.shows_on(), ['web', 'apple_tv'])
+        self.answer(decline())
+        self.assertEqual(self.shows_on(), [])
+
+    def test_accepting_needs_at_least_one_platform(self):
+        answer = station_agreements.validate(_post(accept(platforms=['not-a-platform'])))
+        self.assertEqual(answer.errors, {'platforms': 'required'})
+
+    def test_hidden_by_the_admin_wins_over_the_answer(self):
+        self.answer(accept())
+        self.station.hidden_platforms = ['carplay']
+        self.station.save()
+        self.assertNotIn('carplay', self.shows_on())
+        self.assertIn('ios', self.shows_on())
+
+    def test_permission_platforms_wait_for_the_answer(self):
+        settings = StationPlatformSettings.load()
+        settings.permission_required_platforms = ['apple_tv']
+        settings.save()
+        self.assertNotIn('apple_tv', self.shows_on())
+        self.assertIn('android_tv', self.shows_on())
+        self.answer(accept(platforms=['apple_tv', 'web']))
+        self.assertEqual(self.shows_on(), ['web', 'apple_tv'])
+
+    def test_page_ticks_what_the_station_allowed_last_time(self):
+        self.assertEqual(station_agreements.page_data(self.agreement)['platforms']['selected'], list(Platform.values))
+        self.answer(accept(platforms=['android']))
+        self.agreement.refresh_from_db()
+        self.assertEqual(station_agreements.page_data(self.agreement)['platforms']['selected'], ['android'])
+
+    def test_the_api_sends_platforms_and_leaves_out_a_station_shown_nowhere(self):
+        self.answer(accept(platforms=['web', 'ios']))
+        query = '{ stations { slug platforms } }'
+        stations = self.client.get('/graphql', {'query': query}).json()['data']['stations']
+        self.assertIn({'slug': 'radio-speranta', 'platforms': ['web', 'ios']}, stations)
+        self.answer(decline())
+        stations = self.client.get('/graphql', {'query': query}).json()['data']['stations']
+        self.assertNotIn('radio-speranta', [s['slug'] for s in stations])
+        self.assertTrue(Stations.objects.filter(slug='radio-speranta', disabled=False).exists())
