@@ -62,6 +62,9 @@ KNOWN_ARTIST_SONGS = 5
 KNOWN_ARTIST_SECONDS = 24 * 3600
 # Artists the catalogue knew before its rebuild: known from their first song, not their fifth.
 SEEDED_ARTISTS = settings.BASE_DIR / 'assets' / 'known_artists.txt'
+ARTIST_ALIASES = settings.BASE_DIR / 'assets' / 'artist_aliases.txt'
+# Letters some stations cannot send (rve-hunedoara: "Cristian Vduva i Cristiana").
+DROPPABLE_LETTERS = '[ăĂșȘțȚşŞţŢ]'
 BATCH = 2000
 
 
@@ -79,10 +82,26 @@ _words = song_names.words
 
 
 def artist_key(name: Optional[str]) -> str:
-    """The key every spelling of one artist shares: its words in order, without "și", "&" or a group word
-    ("Grupul Saron" is "Saron"; song_names.GROUP_WORDS) unless nothing else is left."""
+    """The key every spelling of one artist shares (_spelling_key); an alias an editor confirmed has its
+    artist's (ARTIST_ALIASES: "Beni Buble" is "Beniamin Buble")."""
+    key = _spelling_key(name)
+    kept = _aliases().get(key)
+    return _spelling_key(kept) if kept else key
+
+
+def _spelling_key(name: Optional[str]) -> str:
+    """An artist's words in order, without "și", "&" or a group word ("Grupul Saron" is "Saron";
+    song_names.GROUP_WORDS) unless nothing else is left."""
     named = [w for w in _words(name) if w not in CONNECTORS]
     return ' '.join(sorted([w for w in named if w not in song_names.GROUP_WORDS] or named))[:300]
+
+
+@functools.cache
+def _aliases() -> dict[str, str]:
+    """Each alias's key, and the name kept for it."""
+    lines = ARTIST_ALIASES.read_text(encoding='utf-8').splitlines()
+    return {_spelling_key(alias): kept.strip() for line in lines if not line.startswith('#')
+            for alias, separator, kept in [line.partition(' = ')] if separator}
 
 
 @functools.cache
@@ -162,8 +181,8 @@ def _named_right(artist: Artists, sent: Optional[str] = None) -> Artists:
     better written (_better_written: "AURICA MURASAN", "Traian DORZ", "Ioan Taranu" as "Aurica Murasan",
     "Traian Dorz", "Ioan Țăranu"), when no other artist has that name. A name an editor wrote stays: one not
     scraped, nor as a station sent it."""
-    name = song_names.spaced(artist.name)
-    if (sent and _better_written(sent, name) and artist_key(sent) == artist_key(name)
+    name = _aliases().get(_spelling_key(artist.name)) or song_names.spaced(artist.name)
+    if (sent and _spelling_key(sent) not in _aliases() and _better_written(sent, name) and artist_key(sent) == artist_key(name)
             and (artist.dirty_metadata or SongVariant.objects.filter(raw_artist=artist.name).exists())):
         name = sent
     if name and name != artist.name and not Artists.objects.filter(name=name).exists():
@@ -208,12 +227,24 @@ def _artist(name: Optional[str], dirty_metadata: bool = True, spelled_right: boo
             artist.save(update_fields=['name', 'updated_at'])
             return artist
         return _named_right(artist, name)
+    if lettered := _with_letters_back(name):
+        return lettered
     try:
         with transaction.atomic():
             artist, _ = Artists.objects.get_or_create(name=name, defaults={'dirty_metadata': dirty_metadata})
     except IntegrityError:
         artist = Artists.objects.get(name=name)
     return artist
+
+
+def _with_letters_back(name: str) -> Optional[Artists]:
+    """The one artist `name` is with some of ă, ș, ț left out ("Cristian Vduva i Cristiana" is "Cristian Văduva
+    și Cristiana"); None when there is none, or more than one."""
+    if re.search(DROPPABLE_LETTERS, name) or len(name) < 6:
+        return None
+    pattern = '^' + DROPPABLE_LETTERS + '?' + ''.join(re.escape(c) + DROPPABLE_LETTERS + '?' for c in name) + '$'
+    found = list(Artists.objects.filter(name__regex=pattern).exclude(name=name)[:2])
+    return found[0] if len(found) == 1 else None
 
 
 def _drop_if_unused(artist: Optional[Artists]) -> None:

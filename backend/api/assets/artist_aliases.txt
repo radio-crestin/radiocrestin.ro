@@ -1,0 +1,2 @@
+# Artist aliases an editor confirmed, one a line: "other spelling = the name kept". The two artists are one, and a song
+# sent under the other spelling goes to the kept name (song_variants.artist_key). grep -i '<name>' to find one.
