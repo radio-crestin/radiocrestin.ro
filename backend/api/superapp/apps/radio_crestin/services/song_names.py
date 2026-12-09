@@ -83,7 +83,7 @@ INSTRUMENTAL_TAG = re.compile(r'\s*[-–|]\s*instrumental\s*$', re.IGNORECASE)
 # YouTube's "Artist - Topic" channels, sent as a title's part.
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
 # A title that names no song: a CD's track ("Track 03"), a player's placeholder.
-SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|publicitate|topic)([\W\d_]|$)')
+SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|publicitate|topic|semnal)([\W\d_]|$)')
 PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|pista|piesa|melodia|melodie|audio|titlu|untitled( project)?|unknown|'
                                r'necunoscut|muzica( crestina)?|cantari( crestine)?)(\s*[-–]?\s*\d*)', re.IGNORECASE)
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
@@ -492,6 +492,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     `is_artist(name)`: whether `name` is a known artist's (song_variants.known_artist): one that many songs
     name as their artist and few as their title, so a station that swaps the two does not make one."""
     title, artist = ' '.join(str(title or '').split()), ' '.join(str(artist or '').split())
+    if (artist or '').count('(') > (artist or '').count(')') and (title or '').count(')') > (title or '').count('('):
+        title, artist = f'{artist}-{title}', ''      # "DZPC - 079 (ASCULTA SI ADU" | "TI AMINTE)": split inside its brackets
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
     title, artist = COMPOSER_BEFORE_TITLE.sub('', title), TRADITIONAL_FIRST.sub('', artist)
     # "Traditional, Choir of King's College" | "Traditional / Arr. Davies: The Holly and the Ivy"
@@ -657,7 +659,7 @@ TALK_TITLE = re.compile(
     r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|momentele creatiei|'
     r'^conferint[aei]|universul ?copilariei|casuta cu povesti|in tara povestilor|atlasul lumii vii|^isus a spus$|'
     r'^margaritare\b.*\d|meserie fa?r?a? diploma?|mesaj biblic|biblia pas cu pas|mesajul \d+|civilizatii paralele|'
-    r'verset\w*|^pcp \d+|lumina pe cararea vietii|cuvantul la vremea potrivita|'
+    r'verset\w*|^pcp \d+|lumina pe cararea vietii|cuvantul la vremea potrivita|^semnal\b|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'

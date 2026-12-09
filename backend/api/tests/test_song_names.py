@@ -703,3 +703,11 @@ def test_verses_and_verse_programmes_are_talk():
 ])
 def test_the_watchs_seventh_batch_is_talk(title, artist):
     assert song_names.not_a_song(title, artist) == 'talk'
+
+
+def test_a_title_split_inside_its_brackets_is_joined_again():
+    assert tidy('TI AMINTE)', 'DZPC - 079 (ASCULTA SI ADU') == ('Asculta si adu-ti aminte', 'DZPC')
+
+
+def test_a_stations_signal_is_no_song():
+    assert song_names.not_a_song('SEMNAL Tatal nostru', 'Unknown Artist')
