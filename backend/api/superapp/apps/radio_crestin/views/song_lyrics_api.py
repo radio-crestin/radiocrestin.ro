@@ -2,7 +2,7 @@ from django.http import JsonResponse
 from django.views import View
 
 from ..models import Songs
-from ..services import song_lyrics
+from ..services import song_lyrics, song_variants
 
 # Lyrics rarely change: an hour in every cache (an edit in the admin shows within it), and a
 # stale copy rather than an error while the API is down.
@@ -19,7 +19,7 @@ class SongLyricsView(View):
     """
 
     def get(self, request, song_id):
-        song = Songs.objects.filter(id=song_id).only(
+        song = Songs.objects.filter(id=song_variants.current_id(song_id)).only(
             'id', 'lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'lyrics_sections').first()
         if song is None:
             response = JsonResponse({'error': 'Song not found'}, status=404)

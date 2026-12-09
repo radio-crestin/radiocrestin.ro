@@ -3,6 +3,7 @@ from django.db import transaction
 import logging
 
 from ..models import Reviews, Stations, Songs
+from . import song_variants
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ class ReviewService:
         song = None
         if song_id:
             try:
-                song = Songs.objects.get(id=song_id)
+                song = Songs.objects.get(id=song_variants.current_id(song_id))
             except Songs.DoesNotExist:
                 raise ValueError(f"Song with ID {song_id} not found")
 

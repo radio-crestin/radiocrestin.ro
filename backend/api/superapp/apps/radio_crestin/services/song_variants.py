@@ -310,6 +310,14 @@ def _flag_not_a_song(song: Songs, title: Optional[str], artist: Optional[str]) -
         Songs.objects.filter(pk=song.pk).update(not_a_song=reason, lyrics_not_needed=True)
 
 
+def current_id(song_id: int) -> int:
+    """The song `song_id` is now: itself, or the song it was merged into (SongVariant.merged_song_id), so the
+    ids apps, shared links and reviews hold keep working after a merge."""
+    if Songs.objects.filter(pk=song_id).exists():
+        return song_id
+    return SongVariant.objects.filter(merged_song_id=song_id).values_list('song_id', flat=True).first() or song_id
+
+
 def _recording_rank(recording: Optional[SongRecording]) -> tuple:
     if recording is None:
         return (0,)

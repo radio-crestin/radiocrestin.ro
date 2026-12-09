@@ -16,7 +16,7 @@ from .types import (
 )
 from ..models import Stations, StationGroups, StationStreams, StationPlaylistItems, Posts, StationToStationGroup, Artists, Songs
 from ..models import StationsNowPlaying, StationsNowPlayingHistory
-from ..services import AutocompleteService, content_categories
+from ..services import AutocompleteService, content_categories, song_variants
 from ..utils.streaming_pod_auth import is_streaming_pod
 from ..utils.cdn_proxy import metadata_song_thumbnail_url, proxy_image_url
 from .rest_endpoints import METADATA_SETTLE_SECONDS
@@ -499,7 +499,7 @@ class Query:
     def songs_by_pk(self, id: int) -> Optional[SongType]:
         """Get song by primary key"""
         try:
-            return Songs.objects.select_related('artist').get(id=id)
+            return Songs.objects.select_related('artist').get(id=song_variants.current_id(id))
         except Songs.DoesNotExist:
             return None
 

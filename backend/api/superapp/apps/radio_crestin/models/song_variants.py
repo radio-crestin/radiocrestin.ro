@@ -36,7 +36,7 @@ class SongVariant(models.Model):
                               default=SongVariantSource.SCRAPER)
     created_at = models.DateTimeField(_("First seen"), auto_now_add=True)
     merged_song_id = models.PositiveIntegerField(
-        _("Merged from song"), null=True, blank=True, editable=False,
+        _("Merged from song"), null=True, blank=True, editable=False, db_index=True,
         help_text=_("The id of the duplicate song this spelling was, before it was merged into this one."),
     )
 

@@ -111,6 +111,18 @@ class MergeTests(TestCase):
         self.duplicate = Songs.objects.create(name='Har (Live)', artist=artist, thumbnail_url='https://c/x.jpg')
         song_variants.remember(self.duplicate, 'Har (Live)', 'Elim')
 
+    def test_a_merged_songs_id_still_finds_the_song_it_was_merged_into(self):
+        from django.urls import reverse
+        from ..services.review_service import ReviewService
+        duplicate_id = self.duplicate.pk
+        song_variants.merge(self.duplicate, self.kept)
+        self.assertEqual(song_variants.current_id(duplicate_id), self.kept.pk)
+        self.assertEqual(song_variants.current_id(self.kept.pk), self.kept.pk)
+        lyrics = self.client.get(reverse('api_v1_song_lyrics', args=[duplicate_id]))
+        self.assertEqual((lyrics.status_code, lyrics.json()['id']), (200, self.kept.pk))
+        ReviewService.upsert(station_id=self.station.pk, ip_address='1.2.3.4', stars=5, song_id=duplicate_id)
+        self.assertEqual(Reviews.objects.get().song_id, self.kept.pk)
+
     def test_a_duplicates_plays_reviews_lyrics_recording_categories_and_spellings_go_to_the_song_kept(self):
         StationsNowPlayingHistory.objects.create(station=self.station, song=self.duplicate, timestamp='2026-12-09T10:00Z')
         Reviews.objects.create(station=self.station, song=self.duplicate, stars=5, ip_address='1.2.3.4')
