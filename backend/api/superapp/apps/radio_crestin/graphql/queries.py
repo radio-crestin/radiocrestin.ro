@@ -122,8 +122,8 @@ _METADATA_STATION_FIELDS = (
 _SONG_FIELDS = (
     'song__id', 'song__name', 'song__thumbnail_url', 'song__has_lyrics',
     'song__artist__id', 'song__artist__name', 'song__artist__thumbnail_url',
-    # Its own recording on YouTube (song_recordings.youtube_url).
-    'song__recording__id', 'song__recording__status', 'song__recording__youtube_video_id',
+    # Its own video on YouTube: an editor's, else its recording's (song_recordings.youtube_url).
+    'song__youtube_url', 'song__recording__id', 'song__recording__status', 'song__recording__youtube_video_id',
 )
 _HISTORY_ROW_FIELDS = (
     'id', 'station_id', 'timestamp', 'song_started_at', 'recording_started_at', 'recording_rate', 'listeners', 'song', *_SONG_FIELDS,

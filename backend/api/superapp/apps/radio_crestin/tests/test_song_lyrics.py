@@ -158,7 +158,14 @@ class HasLyricsInPayloadsTests(TestCase):
         self.assertIs(songs['cu']['has_lyrics'], True)
         self.assertIs(songs['fara']['has_lyrics'], False)
         self.assertNotIn('lyrics', songs['cu'])
+        self.assertNotIn('audio', songs['cu'])      # the makers' audio file is private
         self.assertEqual((songs['cu']['youtube_url'], songs['fara']['youtube_url']), (YOUTUBE_URL, None))
+
+    def test_a_youtube_link_set_on_the_song_goes_before_its_recordings(self):
+        Songs.objects.filter(pk=self.without.pk).update(youtube_url='https://www.youtube.com/watch?v=abcdefghijk')
+        response = self.client.get('/api/v1/stations', {'timestamp': int(timezone.now().timestamp())})
+        songs = {s['slug']: s['now_playing']['song'] for s in response.json()['data']['stations']}
+        self.assertEqual(songs['fara']['youtube_url'], 'https://www.youtube.com/watch?v=abcdefghijk')
 
     def test_the_lyrics_endpoint_says_the_songs_youtube_recording(self):
         response = self.client.get(reverse('api_v1_song_lyrics', args=[self.with_lyrics.pk]))

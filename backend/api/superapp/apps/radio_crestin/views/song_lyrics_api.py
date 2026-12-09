@@ -22,7 +22,7 @@ class SongLyricsView(View):
     def get(self, request, song_id):
         song = Songs.objects.filter(id=song_variants.current_id(song_id)).select_related('recording').only(
             'id', 'lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'lyrics_sections',
-            'recording__id', 'recording__status', 'recording__youtube_video_id').first()
+            'youtube_url', 'recording__id', 'recording__status', 'recording__youtube_video_id').first()
         if song is None:
             response = JsonResponse({'error': 'Song not found'}, status=404)
         else:
