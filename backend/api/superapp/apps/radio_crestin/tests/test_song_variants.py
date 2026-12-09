@@ -65,7 +65,7 @@ class StationsSendTests(TestCase):
     def test_a_clock_time_as_the_artist_is_dropped_and_the_song_in_the_title_found(self):
         report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='22:59')
         report('radio-pod', 'GABI_ILUT - Dragoste_de_Tata (03:45)', artist='23:04')
-        self.assertEqual(songs(), [('GABI ILUT', 'Dragoste de Tata')])
+        self.assertEqual(songs(), [('Gabi Ilut', 'Dragoste de Tata')])
 
     def test_every_spelling_of_a_song_is_the_same_song_and_keeps_what_was_sent_and_by_whom(self):
         scrape(self.station, name='Slava pentru imparat', artist='Alin si Emima Timofte',
@@ -330,6 +330,19 @@ class ArtistTests(TestCase):
         artist = Artists.objects.create(name='Alin si Emima Timofte')
         song = song_variants.find_or_create('Un cantec nou', 'Alin & Emima Timofte')
         self.assertEqual(song.artist, artist)
+
+    def test_an_artist_written_all_in_capitals_takes_a_names_capitals(self):
+        shouted = Artists.objects.create(name='AURICA MURASAN', dirty_metadata=True)
+        song = song_variants.find_or_create('Anii vietii', 'Aurica Murasan')
+        self.assertEqual(song.artist, shouted)
+        self.assertEqual(Artists.objects.get(pk=shouted.pk).name, 'Aurica Murasan')
+        song_variants.find_or_create('Amintiri', 'AURICA MURASAN')      # a station that sends it in capitals
+        self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Aurica Murasan'])
+
+    def test_an_editors_artist_keeps_its_capitals(self):
+        editors = Artists.objects.create(name='ELIM HARMONY', dirty_metadata=False)
+        song_variants.find_or_create('Har', 'Elim Harmony')
+        self.assertEqual(Artists.objects.get(pk=editors.pk).name, 'ELIM HARMONY')
 
     def test_a_scraped_artist_no_song_names_any_more_is_deleted(self):
         song = Songs.objects.create(name='Har', artist=Artists.objects.create(name='Elim Band', dirty_metadata=True))

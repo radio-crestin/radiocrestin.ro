@@ -325,12 +325,25 @@ def _unhyphened(title: str) -> str:
     return FILE_SUFFIX.sub('', text)
 
 
-def _name_case(name: str) -> str:
-    """A name sent all in small letters with capitals: "aurica murasan" as "Aurica Murasan"."""
-    if not name or name != name.lower():
+def name_case(name: str) -> str:
+    """A name sent all in small letters or all in capitals with a name's capitals: "aurica murasan" and "AURICA
+    MURASAN" as "Aurica Murasan". An acronym stays: a single word of five letters or fewer ("BBSO", "ELIM"), a
+    short word without vowels ("TB Music") or one with dots ("B.B.S.O.")."""
+    words = (name or '').split()
+    if not words or (name != name.lower() and name != name.upper()):
         return name
-    return ' '.join(word if index and word in SMALL_WORDS else word[:1].upper() + word[1:]
-                    for index, word in enumerate(name.split()))
+    if name == name.upper() and len(words) == 1 and len(name) <= 5:
+        return name
+    return ' '.join(_name_word(word, index, name == name.upper()) for index, word in enumerate(words))
+
+
+def _name_word(word: str, index: int, in_capitals: bool) -> str:
+    lower = word.lower()
+    if index and lower in SMALL_WORDS:
+        return lower
+    if in_capitals and ('.' in word or (len(word) <= 3 and not re.search(r'[aeiouyăâî]', lower))):
+        return word     # an acronym: "B.B.S.O.", "TB", "DJ" ("UN", "PE", "LA" are words)
+    return lower[:1].upper() + lower[1:]
 
 
 def _a_phrase(text: str) -> bool:
@@ -413,7 +426,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.
         return (artist[:1].upper() + artist[1:], None) if artist else (None, None)
-    return title, _name_case(artist) or None
+    return title, name_case(artist) or None
 
 
 # How a song's key reads a title or a name (services/song_variants.py key_of, artist_key): plain lowercase words,
