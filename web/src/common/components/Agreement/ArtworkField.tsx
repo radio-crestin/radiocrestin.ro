@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { CONTACT_COPY } from "@/components/Contact/copy";
 import { fill } from "@/components/Contact/copyText";
 import contactStyles from "@/components/Contact/styles.module.scss";
-import { MusicIcon, RadioIcon } from "@/components/Contact/icons";
+import { MusicIcon, PencilIcon, RadioIcon } from "@/components/Contact/icons";
 import ArtworkEditor from "./ArtworkEditor";
 import { MIN_SIDE, fileProblem } from "./artworkFrame";
 import { ARTWORK_COPY as COPY } from "./copy";
@@ -98,30 +98,33 @@ export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, 
         {fill(status, { name })}
       </p>
       <div className={styles.box} role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
-        <button
-          type="button"
-          id={id}
-          className={styles.tile}
-          onClick={shown ? edit : () => fileRef.current?.click()}
-          aria-label={shown ? own.viewLabel : own.upload}
-        >
-          {shown ? (
-            <img src={shown} alt="" width={72} height={72} />
-          ) : (
-            <span className={styles.tile_empty} aria-hidden="true">
-              {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
-            </span>
+        {/* The logo opens the editor; the pencil on its corner says so. */}
+        <div className={styles.logo}>
+          <button
+            type="button"
+            id={id}
+            className={styles.tile}
+            onClick={shown ? edit : () => fileRef.current?.click()}
+            aria-label={shown ? own.viewLabel : own.upload}
+          >
+            {shown ? (
+              <img src={shown} alt="" width={112} height={112} />
+            ) : (
+              <span className={styles.tile_empty} aria-hidden="true">
+                {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
+              </span>
+            )}
+          </button>
+          {shown && (
+            <button type="button" className={styles.edit_badge} onClick={edit} aria-label={own.viewLabel} title={COPY.edit}>
+              <PencilIcon />
+            </button>
           )}
-        </button>
+        </div>
         <div className={styles.actions}>
           <button type="button" className={styles.action} onClick={() => fileRef.current?.click()}>
             {shown ? own.replace : own.upload}
           </button>
-          {shown && (
-            <button type="button" className={styles.action} onClick={edit}>
-              {COPY.edit}
-            </button>
-          )}
           {choice.kind !== "current" && (
             <button type="button" className={styles.action_quiet} onClick={() => onChange({ kind: "current" })}>
               {own.discard}

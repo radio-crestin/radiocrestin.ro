@@ -43,9 +43,6 @@ export const KIND_COPY = {
     submitDecline: "Trimiteți cererea",
     successDecline:
       "Am primit cererea. Scoatem stația {name} de pe site și din aplicații în cel mult 7 zile. V-am trimis confirmarea la {email}.",
-    privacyBefore:
-      "Folosim datele pentru afișarea stației și pentru a dovedi că avem permisiunea necesară. Le putem transmite " +
-      "platformelor de aplicații (Apple, Google). Citiți ",
   },
   producer: {
     termsPath: "/termeni-producatori/",
@@ -90,9 +87,6 @@ export const KIND_COPY = {
     successDecline:
       "Am primit răspunsul. Nu vom include melodiile {name}; pe cele disponibile deja le scoatem în cel mult 7 zile. " +
       "V-am trimis confirmarea la {email}.",
-    privacyBefore:
-      "Folosim datele pentru includerea melodiilor și pentru a dovedi că avem permisiunea necesară. Le putem transmite " +
-      "platformelor de aplicații (Apple, Google). Citiți ",
   },
 } satisfies Record<Kind, unknown>;
 
@@ -147,7 +141,7 @@ export const AGREEMENT_COPY = {
   } as Record<string, Record<OwnerType, string>>,
   submit: { accept: "Salvați datele", sending: "Se trimit…" },
   afterSubmit: "Vă trimitem o copie pe email. Puteți reveni oricând la acest link pentru a actualiza datele.",
-  privacy: { and: " și ", policy: "Politica de confidențialitate", after: "." },
+  privacy: { policy: "Politica de confidențialitate" },
   success: {
     title: "Vă mulțumim!",
     accept:

@@ -12,8 +12,8 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
 .box {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px;
+  gap: 20px;
+  padding: 14px 18px 14px 14px;
   border: 1px solid $line;
   border-radius: 12px;
   background: var(--bg-body);
@@ -23,13 +23,47 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
   }
 }
 
-.tile {
+// The logo and the pencil on its lower right corner.
+.logo {
+  position: relative;
   flex-shrink: 0;
-  width: 72px;
-  height: 72px;
+}
+
+.edit_badge {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 3px solid var(--bg-body);
+  border-radius: 50%;
+  background: $accent;
+  color: #1a1a1a;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: background-color 0.15s, transform 0.15s;
+
+  &:hover {
+    background: $accent-hover;
+    transform: scale(1.06);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px $focus-ring;
+  }
+}
+
+.tile {
+  display: block;
+  width: 112px;
+  height: 112px;
   padding: 0;
   border: none;
-  border-radius: 16px;
+  border-radius: 24px;
   overflow: hidden;
   background: transparent;
   cursor: pointer;
@@ -81,6 +115,7 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
 %pill {
   min-height: 38px;
   padding: 0 16px;
+  white-space: nowrap;
   border-radius: 999px;
   font-size: 0.95rem;
   font-weight: 600;
@@ -327,6 +362,11 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
 }
 
 @media (max-width: 480px) {
+  .box {
+    gap: 16px;
+    padding: 12px;
+  }
+
   .dialog {
     padding: 18px;
   }

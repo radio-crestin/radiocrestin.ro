@@ -444,13 +444,17 @@ export default function AgreementForm() {
           {sending ? COPY.submit.sending : isAccepting ? COPY.submit.accept : own.submitDecline}
         </button>
         {isAccepting && <p className={contactStyles.privacy}>{COPY.afterSubmit}</p>}
-        <p className={contactStyles.privacy}>
-          {own.privacyBefore}
-          <a href={own.termsPath}>{own.termsName}</a>
-          {COPY.privacy.and}
-          <a href={PRIVACY_PATH}>{COPY.privacy.policy}</a>
-          {COPY.privacy.after}
-        </p>
+        {!isAccepting && (
+          <p className={styles.terms_links}>
+            <a href={own.termsPath} target="_blank" rel="noopener">
+              {own.termsName}
+            </a>
+            {" · "}
+            <a href={PRIVACY_PATH} target="_blank" rel="noopener">
+              {COPY.privacy.policy}
+            </a>
+          </p>
+        )}
         {isAccepting && (
           <p className={`${contactStyles.privacy} ${styles.removal_ask}`}>
             {fill(own.removal.ask, { name })}{" "}
