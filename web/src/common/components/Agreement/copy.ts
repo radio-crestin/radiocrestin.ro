@@ -99,9 +99,10 @@ export const AGREEMENT_COPY = {
     confirm: { title: "Confirmări", hint: "Bifați confirmările. Mai multe detalii găsiți în {terms}." },
   },
   fields: {
-    stream_urls: {
-      label: "Adresele fluxului live",
-      hint: "Scrieți câte o adresă pe rând. Am trecut adresele pe care le folosim acum.",
+    stream_url: {
+      label: "Adresa fluxului live",
+      hint: "Adresa de la care redăm stația. Apăsați butonul de redare ca s-o ascultați.",
+      placeholder: "https://stream.radio-exemplu.ro/live",
     },
     owner_type: {
       label: "Tipul titularului",
@@ -173,6 +174,7 @@ export const AGREEMENT_COPY = {
     too_long: "Scrieți cel mult {max} de caractere.",
     invalid_email: "Verificați adresa de email.",
     invalid_url: "Verificați adresa, de exemplu: exemplu.ro",
+    invalid_stream_url: "Scrieți adresa web a fluxului, de exemplu: https://stream.radio-exemplu.ro/live",
     invalid_choice: "Alegeți una dintre variante.",
     consent_required: "Bifați această căsuță.",
     invalid_image: "Alegeți un fișier imagine, de exemplu PNG, JPG sau WebP.",
@@ -180,6 +182,20 @@ export const AGREEMENT_COPY = {
     too_large: "Imaginea depășește limita de 10 MB. Alegeți un fișier mai mic.",
   } as Record<string, string>,
   contactEmail: "contact@radiocrestin.ro",
+};
+
+/** The stream address's play button and the check that runs 3 s after the typing stops. */
+export const STREAM_COPY = {
+  play: "Ascultați fluxul",
+  stop: "Opriți",
+  status: {
+    checking: "Verificăm adresa…",
+    ok: "Fluxul funcționează.",
+    failed: "Nu am putut reda fluxul de la această adresă. Verificați adresa.",
+    insecure: "Adresa începe cu http://, iar browserul nu o poate reda pe această pagină. O verificăm noi după salvare.",
+    loading: "Se încarcă fluxul…",
+    playing: "Se aude fluxul.",
+  },
 };
 
 /** The logo (a station) or the picture (a producer) at the top of the first section, and its editor. */

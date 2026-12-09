@@ -148,13 +148,13 @@ class ChangesTests(StoredFilesTestCase):
         stored = self.answer(name='Radio Speranța FM', website='https://example.com/')
         keys = {change.key: change for change in agreement_changes.changes(stored)}
         # The website is the same up to the scheme and slash; the email up to its case.
-        self.assertEqual(set(keys), {'name', 'stream_urls'})
+        self.assertEqual(set(keys), {'name', 'stream_url'})
         self.assertEqual((keys['name'].current, keys['name'].proposed), ('Radio Speranța', 'Radio Speranța FM'))
-        self.assertFalse(keys['stream_urls'].can_apply)
+        self.assertFalse(keys['stream_url'].can_apply)
         self.assertTrue(self.agreement.to_review)
 
     def test_an_answer_that_changes_nothing_needs_no_review(self):
-        self.answer(website='example.com', stream_urls=self.station.stream_url)
+        self.answer(website='example.com', stream_url=self.station.stream_url)
         self.assertFalse(self.agreement.to_review)
 
     def test_a_removal_request_changes_nothing(self):
@@ -164,10 +164,10 @@ class ChangesTests(StoredFilesTestCase):
     def test_applies_only_the_ticked_changes(self):
         logo = agreement_artwork.clean_upload(upload())
         stored = self.answer({'artwork': SimpleUploadedFile('a.png', logo.read(), 'image/png')},
-                             name='Radio Speranța FM', website='radiosperanta.ro', stream_urls=self.station.stream_url)
+                             name='Radio Speranța FM', website='radiosperanta.ro', stream_url=self.station.stream_url)
         admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
 
-        applied = agreement_changes.apply(stored, {'name', 'artwork', 'stream_urls'}, admin)
+        applied = agreement_changes.apply(stored, {'name', 'artwork', 'stream_url'}, admin)
 
         self.assertEqual(applied, ['name', 'artwork'])
         self.station.refresh_from_db()

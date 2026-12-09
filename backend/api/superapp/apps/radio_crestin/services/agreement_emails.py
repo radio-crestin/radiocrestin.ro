@@ -27,7 +27,7 @@ FIELD_LABELS = (
     ('name', 'Nume'),
     ('website', 'Site'),
     ('public_email', 'Email public'),
-    ('stream_urls', 'Adresele fluxului live'),
+    ('stream_url', 'Adresa fluxului live'),
     ('catalogue', 'Melodiile'),
     ('owner_type', 'Titular'),
     ('legal_name', 'Denumire / nume'),

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { allFields, codeFromLocation, isShown, newSessionId, validateAgreement, type Kind } from "./fields";
+import {
+  allFields,
+  codeFromLocation,
+  isShown,
+  newSessionId,
+  touchedErrors,
+  validateAgreement,
+  type Kind,
+} from "./fields";
 
 const CONSENTS = ["rights", "terms"];
 const ALL_TICKED = new Set(CONSENTS);
@@ -7,6 +15,7 @@ const ALL_TICKED = new Set(CONSENTS);
 const accept = (overrides: Record<string, string> = {}) => ({
   decision: "accept",
   name: "Radio Speranța",
+  stream_url: "https://stream.radiosperanta.ro/live",
   owner_type: "organization",
   legal_name: "Asociația Speranța",
   tax_id: "RO123",
@@ -23,6 +32,25 @@ const field = (kind: Kind, name: string) => allFields(kind).find((f) => f.name =
 describe("validateAgreement", () => {
   it("accepts a complete answer", () => {
     expect(validateAgreement("station", accept(), ALL_TICKED, CONSENTS)).toEqual({});
+  });
+
+  it("asks a station for one stream address, a web address, and checks the public email", () => {
+    const missing = validateAgreement("station", accept({ stream_url: "" }), ALL_TICKED, CONSENTS);
+    expect(missing).toEqual({ stream_url: { code: "required" } });
+    const wrong = validateAgreement(
+      "station",
+      accept({ stream_url: "rtmp://stream.radiosperanta.ro/live", public_email: "contact@" }),
+      ALL_TICKED,
+      CONSENTS,
+    );
+    expect(wrong).toEqual({ stream_url: { code: "invalid_url" }, public_email: { code: "invalid_email" } });
+    expect(allFields("producer").map((f) => f.name)).not.toContain("stream_url");
+  });
+
+  it("before the first save, shows only the errors of fields the user has left", () => {
+    const errors = validateAgreement("station", accept({ stream_url: "", public_email: "x" }), ALL_TICKED, CONSENTS);
+    expect(touchedErrors(errors, new Set(["public_email"]))).toEqual({ public_email: { code: "invalid_email" } });
+    expect(touchedErrors(errors, new Set())).toEqual({});
   });
 
   it("asks for every confirmation", () => {
@@ -64,7 +92,7 @@ describe("validateAgreement", () => {
     expect(validateAgreement("producer", accept(), ALL_TICKED, CONSENTS)).toEqual({ catalogue: { code: "required" } });
     expect(validateAgreement("producer", accept({ catalogue: "https://youtube.com/@cor" }), ALL_TICKED, CONSENTS)).toEqual({});
     expect(allFields("station").map((f) => f.name)).not.toContain("catalogue");
-    expect(allFields("producer").map((f) => f.name)).not.toContain("stream_urls");
+    expect(allFields("producer").map((f) => f.name)).not.toContain("stream_url");
   });
 });
 

@@ -148,7 +148,7 @@ def extend_superapp_settings(main_settings):
   (/api/v1/agreements/<code>/), each kind's confirmations, page and terms `services/agreement_terms.py`.
 - An answer never changes the station by itself. One that changes its name, site, email or logo flags the
   agreement "Changes to review"; the agreement's "Review changes" applies the ticked ones
-  (`services/agreement_changes.py`; stream addresses are only shown, changed by hand). A new logo comes from the
+  (`services/agreement_changes.py`; a station's one stream address, required, is only shown: changed by hand). A new logo comes from the
   page's editor as a square PNG, is decoded and saved again by Pillow (`services/agreement_artwork.py`), and is
   kept in private storage with the answer; `/api/v1/agreements/<code>/artwork/?v=current|pending` serves the
   current or the pending logo to the editor (with CORS, for its canvas).

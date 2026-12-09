@@ -25,9 +25,10 @@ export interface AgreementSection {
   fields: FieldDef[];
 }
 
-/** What only one kind fills in: a station's stream addresses, a producer's songs (required). */
+/** What only one kind fills in (required): a station's stream address, a producer's songs. */
+export const STREAM_FIELD: FieldDef = { name: "stream_url", type: "url", required: true, maxLength: 500 };
 const OWN_FIELDS: Record<Kind, FieldDef[]> = {
-  station: [{ name: "stream_urls", type: "textarea", maxLength: 2000, rows: 3 }],
+  station: [STREAM_FIELD],
   producer: [{ name: "catalogue", type: "textarea", required: true, maxLength: 2000, rows: 4 }],
 };
 
@@ -116,6 +117,11 @@ export function validateAgreement(
     if (!ticked.has(key)) errors[consentErrorKey(key)] = { code: "consent_required" };
   }
   return errors;
+}
+
+/** Before the first save, only the fields the user has left show their errors (live from then on). */
+export function touchedErrors(errors: Errors, touched: ReadonlySet<string>): Errors {
+  return Object.fromEntries(Object.entries(errors).filter(([name]) => touched.has(name)));
 }
 
 const CODE = /^[a-z0-9]{6,32}$/;

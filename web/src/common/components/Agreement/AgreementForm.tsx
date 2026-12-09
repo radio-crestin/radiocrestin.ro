@@ -13,6 +13,7 @@ import {
   type ArtworkAnswer,
 } from "@/services/agreement";
 import ArtworkField, { type ArtworkChoice } from "./ArtworkField";
+import StreamField from "./StreamField";
 import { AGREEMENT_COPY as COPY, KIND_COPY, PRIVACY_PATH, fieldCopyFor } from "./copy";
 import {
   NOTES_FIELD,
@@ -23,6 +24,8 @@ import {
   isShown,
   newSessionId,
   sectionsFor,
+  STREAM_FIELD,
+  touchedErrors,
   validateAgreement,
   type Decision,
   type Kind,
@@ -109,6 +112,7 @@ export default function AgreementForm() {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(NONE_TICKED);
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(NONE_TICKED);
   const [sending, setSending] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [artworkChoice, setArtworkChoice] = useState<ArtworkChoice>(KEEP_CURRENT);
@@ -127,6 +131,7 @@ export default function AgreementForm() {
     setTicked(NONE_TICKED);
     setArtworkChoice(loaded.artwork?.pending ? { kind: "pending" } : KEEP_CURRENT);
     setErrors({});
+    setTouched(NONE_TICKED);
     setSubmitted(false);
     setBanner(null);
     setView({ kind: "form" });
@@ -156,6 +161,13 @@ export default function AgreementForm() {
   }
 
   const setValue = (name: string, value: string) => update({ ...values, [name]: value }, ticked);
+
+  /** A field the user leaves shows its error from then on, as it changes (before the first save). */
+  function markTouched(event: React.FocusEvent<HTMLFormElement>) {
+    const target = event.target as EventTarget;
+    const name = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target.name : "";
+    if (name && !touched.has(name)) setTouched(new Set(touched).add(name));
+  }
 
   function changeArtwork(choice: ArtworkChoice) {
     setArtworkChoice(choice);
@@ -297,20 +309,23 @@ export default function AgreementForm() {
     confirm: { ...COPY.sections.confirm, hint: fill(COPY.sections.confirm.hint, { terms: own.termsName }) },
   };
 
+  // After the first save every error shows; before it, those of the fields the user has left, live.
+  const shownErrors = submitted ? errors : touchedErrors(validateAgreement(kind, values, ticked, consentKeys), touched);
+
   function renderField(field: FieldDef) {
     if (!isShown(kind, field, values)) return null;
-    return (
-      <Field
-        key={field.name}
-        field={field}
-        copy={fieldCopy(kind, field.name, values)}
-        value={values[field.name] ?? ""}
-        error={errors[field.name] ? errorText(errors[field.name]) : undefined}
-        required={isRequired(field, values)}
-        stations={NO_STATIONS}
-        onChange={(value) => setValue(field.name, value)}
-      />
-    );
+    let error = shownErrors[field.name];
+    if (field === STREAM_FIELD && error?.code === "invalid_url") error = { code: "invalid_stream_url" };
+    const props = {
+      field,
+      copy: fieldCopy(kind, field.name, values),
+      value: values[field.name] ?? "",
+      error: error ? errorText(error) : undefined,
+      required: isRequired(field, values),
+      onChange: (value: string) => setValue(field.name, value),
+    };
+    if (field === STREAM_FIELD) return <StreamField key={field.name} {...props} />;
+    return <Field key={field.name} {...props} stations={NO_STATIONS} />;
   }
 
   function sectionHead(title: keyof typeof sectionCopy) {
@@ -358,7 +373,7 @@ export default function AgreementForm() {
         </div>
       )}
 
-      <form className={contactStyles.form} onSubmit={onSubmit} noValidate>
+      <form className={contactStyles.form} onSubmit={onSubmit} onBlur={markTouched} noValidate>
         {!isAccepting && (
           <section className={`${contactStyles.section} ${styles.removal}`} aria-labelledby="agreement-removal">
             <h2 className={contactStyles.section_title} id="agreement-removal">
@@ -388,7 +403,7 @@ export default function AgreementForm() {
                       editableUrl={(which) => agreementArtworkUrl(code!, which)}
                       choice={artworkChoice}
                       onChange={changeArtwork}
-                      error={errors.artwork ? errorText(errors.artwork) : undefined}
+                      error={shownErrors.artwork ? errorText(shownErrors.artwork) : undefined}
                     />
                   )}
                 </React.Fragment>
@@ -404,7 +419,7 @@ export default function AgreementForm() {
             <div className={`${styles.consents} ${styles.after_notes}`}>
               {page!.consents.map((consent) => {
                 const errorKey = consentErrorKey(consent.key);
-                const error = errors[errorKey];
+                const error = shownErrors[errorKey];
                 return (
                   <div key={consent.key} className={contactStyles.field} data-invalid={error ? "" : undefined}>
                     <label className={`${contactStyles.choice} ${styles.consent}`}>

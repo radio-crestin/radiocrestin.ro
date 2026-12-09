@@ -50,7 +50,7 @@
   <h3>{{ s.name }}</h3>
   <table>
     <tr><th>Website</th><td>{{ s.website|default:"-" }}</td></tr>
-    {% if s.stream_urls %}<tr><th>Stream</th><td style="white-space:pre-wrap">{{ s.stream_urls }}</td></tr>{% endif %}
+    {% if s.stream_url %}<tr><th>Stream</th><td>{{ s.stream_url }}</td></tr>{% endif %}
     {% if s.catalogue %}<tr><th>Songs</th><td style="white-space:pre-wrap">{{ s.catalogue }}</td></tr>{% endif %}
     <tr><th>Owner</th><td>{{ s.legal_name }} · {{ s.get_owner_type_display }}</td></tr>
     {% if s.tax_id %}<tr><th>Tax ID</th><td>{{ s.tax_id }}</td></tr>{% endif %}

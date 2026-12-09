@@ -44,7 +44,7 @@ COMMON_FIELDS = {
 }
 # Each kind's own fields, and which of them it must fill in to accept.
 OWN_FIELDS = {
-    AgreementKind.STATION: ({'stream_urls': (2000, 'multiline')}, ()),
+    AgreementKind.STATION: ({'stream_url': (500, 'url')}, ('stream_url',)),
     AgreementKind.PRODUCER: ({'catalogue': (2000, 'multiline')}, ('catalogue',)),
 }
 ACCEPT_REQUIRED = ('name', 'owner_type', 'legal_name', 'address', 'country', 'representative_name',
@@ -134,7 +134,7 @@ def prefill(agreement: Agreement) -> dict:
             name=station.title,
             website=station.website or '',
             public_email=_first_email(station.email),
-            stream_urls='\n'.join(station_stream_urls(station)),
+            stream_url=next(iter(station_stream_urls(station)), ''),
         )
         _prefill_from_contact_message(station, values)
     return values

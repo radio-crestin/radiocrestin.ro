@@ -34,7 +34,7 @@ def accept(**overrides):
         'name': 'Radio Speranța',
         'website': 'radiosperanta.ro',
         'public_email': 'Contact@RadioSperanta.ro',
-        'stream_urls': 'https://stream.radiosperanta.ro/live',
+        'stream_url': 'https://stream.radiosperanta.ro/live',
         'owner_type': 'organization',
         'legal_name': 'Asociația Speranța',
         'tax_id': 'RO123456',
@@ -111,7 +111,7 @@ class PrefillTests(AgreementTestCase):
                                       phone='0712', created_station=self.station)
         values = agreements.prefill(self.agreement)
         self.assertEqual(values['name'], 'Radio Speranța')
-        self.assertEqual(values['stream_urls'], 'https://example.com/radio-speranta\nhttps://direct.example.com/a')
+        self.assertEqual(values['stream_url'], 'https://example.com/radio-speranta')
         self.assertEqual(values['representative_name'], 'Ana Pop')
         self.assertEqual(values['representative_phone'], '0712')
         self.assertEqual(values['representative_email'], 'contact@radiosperanta.ro')
@@ -226,6 +226,14 @@ class ApiTests(AgreementTestCase):
         self.assertEqual(errors['website'], 'invalid_url')
         self.assertEqual(errors['legal_name'], 'too_long')
         self.assertEqual(self.post({'decision': 'maybe'}).json()['errors'], {'decision': 'invalid_choice'})
+
+    def test_a_station_needs_one_stream_address_that_is_a_web_address(self):
+        self.assertEqual(self.post(accept(stream_url='')).json()['errors'], {'stream_url': 'required'})
+        for wrong in ('rtmp://stream.radiosperanta.ro/live', 'not an address', 'https://a\nhttps://b'):
+            with self.subTest(wrong):
+                errors = self.post(accept(stream_url=wrong)).json()['errors']
+                self.assertEqual(errors, {'stream_url': 'invalid_url'})
+        self.assertEqual(self.post(accept(public_email='contact@')).json()['errors'], {'public_email': 'invalid_email'})
 
     def test_decline_needs_only_a_name_and_email_and_keeps_nothing_else(self):
         self.assertEqual(self.post(decline(representative_email='')).json()['errors'],
@@ -477,7 +485,7 @@ class ProducerTests(TestCase):
         self.assertEqual(body['subject']['title'], 'Grupul Speranța')
         self.assertEqual(body['values']['name'], 'Grupul Speranța')
         self.assertIn('catalogue', body['values'])
-        self.assertNotIn('stream_urls', body['values'])
+        self.assertNotIn('stream_url', body['values'])
         self.assertEqual([c['text'] for c in body['consents']], [c.ro for c in PRODUCER.consents])
         self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/'))
 

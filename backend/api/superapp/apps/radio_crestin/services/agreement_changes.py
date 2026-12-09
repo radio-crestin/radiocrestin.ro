@@ -23,7 +23,7 @@ FIELDS = (
 )
 STATION_FIELD = {key: station_field for key, _label, station_field in FIELDS}
 ARTWORK = 'artwork'
-STREAMS = 'stream_urls'
+STREAM = 'stream_url'
 
 
 @dataclass(frozen=True)
@@ -59,11 +59,11 @@ def changes(answer: AgreementAnswer) -> list[Change]:
             found.append(Change(key, str(label), current, proposed))
     if answer.artwork:
         found.append(Change(ARTWORK, str(_('Logo')), station.thumbnail_url or '', answer.artwork.name))
-    proposed_streams = [url.strip() for url in answer.stream_urls.splitlines() if url.strip()]
+    proposed_stream = answer.stream_url.strip()
     current_streams = agreements.station_stream_urls(station)
-    if proposed_streams and proposed_streams != current_streams:
-        found.append(Change(STREAMS, str(_('Stream URLs')), '\n'.join(current_streams),
-                            '\n'.join(proposed_streams), can_apply=False))
+    if proposed_stream and proposed_stream not in current_streams:
+        found.append(Change(STREAM, str(_('Stream URL')), '\n'.join(current_streams), proposed_stream,
+                            can_apply=False))
     return found
 
 

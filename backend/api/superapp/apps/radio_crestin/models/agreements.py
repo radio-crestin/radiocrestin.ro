@@ -115,7 +115,9 @@ class AgreementAnswer(models.Model):
     name = models.CharField(_("Name"), max_length=200, blank=True, default='')
     website = models.CharField(_("Website"), max_length=300, blank=True, default='')
     public_email = models.CharField(_("Public email"), max_length=254, blank=True, default='')
-    stream_urls = models.TextField(_("Stream URLs"), blank=True, default='', help_text=_("Radio stations."))
+    stream_url = models.CharField(
+        _("Stream URL"), max_length=500, blank=True, default='', help_text=_("Radio stations: the live stream."),
+    )
     catalogue = models.TextField(
         _("Songs"), blank=True, default='', help_text=_("Music producers: where we find the songs."),
     )

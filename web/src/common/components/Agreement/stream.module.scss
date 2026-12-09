@@ -1,0 +1,120 @@
+// The stream address with its play button, and the check's result under it. Colours follow the contact pages.
+
+$accent: #fdae1c;
+$accent-hover: #f3a30f;
+$focus-ring: rgba(237, 138, 25, 0.35);
+$danger: #e5484d;
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.play {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: $accent;
+  color: #1a1a1a;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.15s;
+
+  svg {
+    margin-left: 2px; // the triangle's weight sits left of its box
+  }
+
+  &[data-playing] svg {
+    margin-left: 0;
+  }
+
+  &:hover:not(:disabled) {
+    background: $accent-hover;
+    transform: scale(1.05);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px $focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(26, 26, 26, 0.3);
+  border-top-color: #1a1a1a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  font-size: 0.95rem;
+  color: var(--subtext-metadata-color);
+
+  &::before {
+    content: "";
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &[data-status="ok"],
+  &[data-status="playing"] {
+    color: #2f9e5b;
+
+    :global([data-theme="dark"]) & {
+      color: #4cc782;
+    }
+  }
+
+  &[data-status="failed"] {
+    color: $danger;
+  }
+
+  &[data-status="insecure"] {
+    color: #c77d00;
+
+    :global([data-theme="dark"]) & {
+      color: $accent;
+    }
+  }
+
+  &[data-status="checking"]::before,
+  &[data-status="loading"]::before {
+    animation: pulse 1s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
