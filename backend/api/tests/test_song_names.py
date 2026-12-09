@@ -386,6 +386,10 @@ def test_a_band_named_by_a_year_stays_before_it_is_known():
     ('intr o iesle mică', 'Izvorașul', ('Intr o iesle mică', 'Izvorașul')),
     ('am o pace', 'elvis din barbulesti', ('Am o pace', 'Elvis din Barbulesti')),     # a name in small letters
     ('ai uitat ca', 'De ce', ('De ce-ai uitat ca', None)),
+    ('a Nascut', 'Un Rege S', ('Un Rege S-a Nascut', None)),     # rve-viena-muzica's "Un Rege S - a Nascut"
+    ("video clip maslinu", 'Dumnezeu a', ("Video clip maslinu", 'Dumnezeu a')),
+    ('Un Mantuitor ni s-a dat - Sofia, Alin si Emima Timofte & TB Music | Colind', 'Alin si Emima Timofte',
+     ('Un Mantuitor ni s-a dat', 'Alin si Emima Timofte')),
 ])
 def test_a_title_split_at_its_hyphen_is_rejoined(title, artist, expected):
     assert tidy(title, artist) == expected

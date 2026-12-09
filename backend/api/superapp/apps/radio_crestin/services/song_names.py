@@ -290,6 +290,8 @@ def _rejoined(title: str, artist: str, is_artist: Callable[[str], bool]) -> tupl
     """(title, artist) of a title a station split at a hyphen, put back together: "Du" | "ma pe stanca Ta" as
     "Du-ma pe stanca Ta", "Simina vol.3 -Mi" | "ai dat harul" as "Mi-ai dat harul" by "Simina vol.3",
     "Papa Paul al VI" | "lea - Intalnirea" as "Intalnirea" by "Papa Paul al VI-lea"."""
+    if artist and len(artist.split()) > 1 and len(artist.split()[-1]) == 1 and re.match(r'[^\W\d_A-Z]{1,3}\b', title):
+        return f'{artist}-{title}', ''      # "Un Rege S" | "a Nascut", a station's "S - a" for "S-a"
     if not artist or not (piece := HYPHEN_PIECE.match(title)):
         return title, artist
     if piece.group(1) == 'lea' and ROMAN.search(artist):
@@ -386,6 +388,9 @@ def tidy(title: Optional[str], artist: Optional[str],
         title = _without(title, sent_artist)    # "Psalmul 115 - Psalmii" sent by "Psalmii"
     if artist:
         title, artist = _without(title, artist), _without(artist, title)
+        song, _, credit = title.rpartition(' - ')
+        if len(song) >= 3 and _folded(artist) in _folded(credit):
+            title = song        # "Un Mantuitor ni s-a dat - Sofia, Alin si Emima Timofte & TB Music"
         if _plain(title) == _plain(artist):
             artist = ''             # a programme named in both ("Cuvântul lui Dumnezeu pentru astăzi")
     # After the split: before it, "Messis - a venit" may be an artist and a title.
