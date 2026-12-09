@@ -50,7 +50,7 @@ CLOCK = re.compile(r'\d{1,2}[:.]\d{2}')
 DURATION = re.compile(r'\s*\(\d{1,2}:\d{2}\)\s*$')
 LEADING_CLOCK = re.compile(r'^\d{1,2}:\d{2}\s+')
 # "17. ", "7.Dorin", "03 ", "11 - ", "@ ": a track number (not "10.000 motive", "12 Apostoli", "1907").
-TRACK_NUMBER = re.compile(r'^(\(\d{1,3}\)\s*|\d{1,3}\s*[.)]\s*(?=\D)|0\d\s+|\d{1,3}\s+-\s+|@\s*)')
+TRACK_NUMBER = re.compile(r'^(\(\d{1,3}\)\s*|\d{1,3}\s*[.)]\s*(?=\D)|0\d\s+|\d{1,3}\s+-\s+|\d{1,3}-(?=[A-ZĂÂÎȘȚ])|@\s*)')
 # Words Romanian writes with a hyphen before the next ("Mi-e", "Nu-i", "S-a", "Ți-am", "Mă-ncred"): sent as the
 # artist, with the rest of the title starting small, the title was split there.
 HYPHENED_WORDS = frozenset({'m', 's', 'n', 'l', 'v', 'mi', 'ti', 'te', 'ne', 'ma', 'nu', 'ce', 'tu', 'sa', 'da',
@@ -69,6 +69,7 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 # "a", "o" and the like join only a short word ("S - a", "Într - o", "ne - a"): after a long one they are words
 # of their own ("Cunoasterea lui Dumnezeu - o prioritate").
 SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați)\b))|'
+                           r'(\b(?i:intr|într|dintr|printr) [-–] (?=(un|una)\b))|'
                            r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le)\b|n[^aeiouăâî\W\d]))')
 # YouTube's "Artist - Topic" channels, sent as a title's part.
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
@@ -79,6 +80,10 @@ PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|piesa|melodia|melo
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
 # "Violeta vol.2 - Sunt mantuit": the album, then the song.
 ALBUM_THEN_TITLE = re.compile(r'^.+?\b(vol(ume)?\.?\s*\d+|cd\s*\d+)\b\s*[-–|]\s*(?P<title>.+)$', re.IGNORECASE)
+# "Cantari Vechi Speranta vol.02 Canta floare minunata": an album named before the song, no separator.
+ALBUM_BEFORE_TITLE = re.compile(r'^.+?\bvol(ume)?\.?\s*\d+\s+(?P<title>[A-ZĂÂÎȘȚ].+)$', re.IGNORECASE)
+# A group's name sent as the title, the song as the artist ("Tu vorbesti cu inima mea" | "GRUP ELAH").
+GROUP_FIRST = re.compile(r'^(grup(ul)?|formatia|trupa)\b', re.IGNORECASE)
 ALBUM_MARKS = re.compile(r'\s*[-–,(]?\s*\b(vol(ume)?\.?\s*\d+|nr\.?\s*\d+|cd\s*\d+)\b.*$', re.IGNORECASE)
 NOISE = re.compile(r'\s*[(\[|]?\s*\b(official\s+(music\s+|lyric\s+)?(video|audio)|lyric\s+video|lyrics?|'
                    r'videoclip(\s+oficial)?|audio\s+oficial|remaster(ed)?)\b\s*[)\]]?', re.IGNORECASE)
@@ -232,6 +237,11 @@ def tidy(title: Optional[str], artist: Optional[str],
         artist = ''
     if artist and (album := ALBUM_THEN_TITLE.match(title)):
         title = album.group('title')
+    elif not artist and (album := ALBUM_BEFORE_TITLE.match(title)):
+        title = album.group('title')
+    elif (artist and GROUP_FIRST.match(_folded(title)) and not GROUP_FIRST.match(_folded(artist))
+          and not re.search(r'\b(feat|ft)\b', _folded(artist))):
+        title, artist = artist, title
     elif ALBUM_MARKS.search(title) and artist and not ALBUM_MARKS.search(artist):
         title, artist = artist, title
     title = _without_dates(_tidy_text(_without_dates(title)))
@@ -265,6 +275,9 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = SPACED_HYPHEN.sub(lambda m: m.group(0).replace(' - ', '-').replace(' – ', '-'), title)
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
+    artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
+    if artist and GROUP_FIRST.match(artist):
+        artist = artist[:1].upper() + artist[1:]     # "grupul ELDAD" as "Grupul ELDAD"
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
@@ -317,7 +330,7 @@ TALK_TITLE = re.compile(
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
-                         r'radio|emisiun\w*|stiri|reclama|jingle|spot|promo)\b')
+                         r'radio|emisiun\w*|stiri|reclama|jingle|spot|promo|joni eareckson)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
@@ -329,8 +342,12 @@ DATE_TEXT = re.compile(rf'\b\d{{1,2}}\s+({MONTHS})\b\.?(\s+\d{{4}})?|\b\d{{1,2}}
                        r'\b\d{4}[.\-/]\d{2}[.\-/]\d{2}\b', re.IGNORECASE)
 EPISODE = re.compile(r'\s*[(-]?\s*\b(ep|episodul|episod|editia|ed)\.?\s*\d+\)?', re.IGNORECASE)
 DEVOTIONAL = re.compile(r'(pentru astazi|calendar de rugaciune|samanta buna|un gand pentru|painea zilnica|'
-                        r'meditatia zilei|versetul zilei|gandul zilei)')
+                        r'meditatia zilei|versetul zilei|gandul zilei|ganduri devotionale)')
 SONG_INSIDE = re.compile(r' - .+\(\d{2}:\d{2}\)\s*$')
+# A reading named by its translation or gospel: "Cap - Biblia NTR", "Evanghelia dupa Ioan".
+READING = re.compile(r'\b(biblia (ntr|cornilescu|fidela|bva|dumitru cornilescu)|evanghelia dupa \w+ (\d+|cap))\b')
+# A gospel named as the artist is its reading ("Evanghelia dupa Ioan" | "Cap 3"); as a title it may be a song.
+READING_ARTIST = re.compile(r'^(evanghelia dupa \w+|noul testament|vechiul testament)\b')
 
 
 def _folded(text: str) -> str:
@@ -349,7 +366,8 @@ def not_a_song(title: Optional[str], artist: Optional[str],
         return PROGRAMME
     if CLOCK.fullmatch(artist):
         return '' if SONG_INSIDE.search(title) else PROGRAMME
-    if plain_title.startswith('fcbh ') or BOOK_CHAPTER.search(plain_title) or (
+    if plain_title.startswith('fcbh ') or BOOK_CHAPTER.search(plain_title) or READING.search(plain_title) or (
+            READING_ARTIST.search(plain_artist)) or (
             BOOK_CHAPTER.search(plain_artist) and re.search(r'\d', plain_title)):
         sung = PSALM.search(plain_title) and artist and is_artist(artist)
         return '' if sung else BIBLE_READING
@@ -435,6 +453,7 @@ NOT_AN_ARTIST_TEXT = re.compile(
     r'|\bradio\b|\bstatie\b|\bjingle\b|\bspot\b|\bpromo\b|\breclama\b|\bstiri\b'                      # stations, spots
     r'|^(unknown|various|necunoscut|artist|track|audio track|mp3|untitled|anonim|autor necunoscut|diverse)'
     r'(\s+artists?|\s+\d+)?$'                                                                    # placeholders
+    r'|^(colinde?|cantari( crestine)?|muzica( crestina)?|instrumental|worship|christmas( songs)?)$'  # genres
     r'|^[^\W\d_]{1,2}$')         # a word's piece ("Mi" of "Mi-e dor"); numbers: NOT_AN_ARTIST, YEAR (a band "1907")
 
 
