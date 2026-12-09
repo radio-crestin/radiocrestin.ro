@@ -226,6 +226,17 @@ class NearDuplicatesMadeBeforeTests(TestCase):
         self.assertEqual([title for artist, title in songs() if artist == 'Mihaela Smalberger'],
                          ['Har minunat', 'Isus e Domn', 'Pace'])
 
+    def test_a_song_put_right_whose_artist_is_written_like_another_takes_that_artists_song(self):
+        # Its artist tidied ("Alin & Emima Timofte,") is, by its key, the editors' "Alin si Emima Timofte",
+        # who already has the song: one song, not a second row with the same title and artist.
+        scraped = Artists.objects.create(name='Alin & Emima Timofte,', dirty_metadata=True)
+        Songs.objects.create(name='Azi vin la tine', artist=scraped)
+        editors = Artists.objects.create(name='Alin si Emima Timofte', dirty_metadata=False)
+        Songs.objects.create(name='Azi vin la tine', artist=editors)
+        while song_variants.upsert():
+            pass
+        self.assertEqual(songs(), [('Alin si Emima Timofte', 'Azi vin la tine')])
+
     def test_rows_made_before_that_are_not_songs_are_flagged(self):
         song = Songs.objects.create(name='Neemia 12', artist=Artists.objects.create(name='www.rvesv.ro'))
         while song_variants.upsert():

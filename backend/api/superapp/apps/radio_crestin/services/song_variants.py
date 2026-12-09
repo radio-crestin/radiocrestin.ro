@@ -411,21 +411,30 @@ def rename(song: Songs, title: str, artist_name: Optional[str], sent: Sent) -> S
     """The song's real title and artist; a song already called that, or written so, is merged with it
     (keeper). Returns the song kept."""
     remember(song, song.name, _artist_name(song), Sent(source=SongVariantSource.EXISTING))
-    named = _named(title, artist_name)
+    # The artist as it will be saved: written another way ("&" for "și"), it is an artist we have (its key).
+    artist = _artist(artist_name, dirty_metadata=False, spelled_right=sent.source == SongVariantSource.WORKER)
+    named = _titled(title, artist)
     other = named if named is not None and named.pk != song.pk else _variant_song(key_of(title, artist_name))
     if other is not None and other.pk != song.pk:
         kept, merged = keeper(song, other)
         song = merge(merged, kept)
-    named = _named(title, artist_name)
-    if (song.name, _artist_name(song)) != (title, artist_name or None) and (named is None or named.pk == song.pk):
+    named = _titled(title, artist)
+    if (song.name, song.artist_id) != (title, artist.pk if artist else None) and (named is None or named.pk == song.pk):
         before = song.artist
-        song.name, song.artist = title, _artist(artist_name, dirty_metadata=False,
-                                                spelled_right=sent.source == SongVariantSource.WORKER)
+        song.name, song.artist = title, artist
         song.save(update_fields=['name', 'artist', 'updated_at'])
         if before is not None and before.pk != (song.artist_id or 0):
             _drop_if_unused(before)
+    elif artist is not None and artist.pk != song.artist_id:
+        _drop_if_unused(artist)     # made for a name the song did not take
     remember(song, title, artist_name, sent)
     return song
+
+
+def _titled(title: str, artist: Optional[Artists]) -> Optional[Songs]:
+    """The song of this artist (the row, not its name) with this title."""
+    songs = Songs.objects.filter(name=title)
+    return (songs.filter(artist=artist) if artist else songs.filter(artist__isnull=True)).first()
 
 
 def upsert(limit: int = BATCH) -> int:
