@@ -46,7 +46,8 @@ class StationsSendTests(TestCase):
         report('radio-pod', 'Predica Richard Wurmbrand', artist='Sa ai cele mai multe')
         report('radio-pod', 'Domnul mi-e păstor', artist='Fratii Groza')
         flagged = {song.name: (song.not_a_song, song.lyrics_not_needed) for song in Songs.objects.all()}
-        self.assertEqual(flagged, {'Predica Richard Wurmbrand': ('talk', True), 'Domnul mi-e păstor': ('', False)})
+        # the sermon's title was sent as the artist: swapped, and still talk
+        self.assertEqual(flagged, {'Sa ai cele mai multe': ('talk', True), 'Domnul mi-e păstor': ('', False)})
 
     def test_one_artist_written_with_a_group_word_is_one_artist_and_its_song_one_song(self):
         report('radio-pod', 'Ce mare esti', artist='Grupul Saron')
@@ -75,7 +76,8 @@ class StationsSendTests(TestCase):
                               ('17. Slava pentru imparat', 'Emima si Alin Timofte'),
                               ('Slava pentru imparat (feat. TB Music)', 'Alin si Emima Timofte')]:
             report('radio-pod', title, artist=artist)
-        self.assertEqual(songs(), [('Alin si Emima Timofte', 'Slava pentru imparat')])
+        # named as the spelling with diacritics writes it
+        self.assertEqual(songs(), [('Alin și Emima Timofte', 'Slavă pentru Împărat')])
         first = SongVariant.objects.order_by('id').first()
         self.assertEqual((first.station_id, first.source, first.raw_title),
                          (self.station.id, 'scraper', 'Alin si Emima Timofte - Slava pentru imparat'))
@@ -312,10 +314,11 @@ class ArtistTests(TestCase):
 
         song_variants.upsert()
 
+        # spelled with diacritics, as the user wants a name written with and without them
         self.assertEqual(list(Artists.objects.values_list('name', flat=True)),
-                         ['Sunny Tranca, Cristina Chirigut si RPC Kid'])
-        self.assertEqual(songs(), [('Sunny Tranca, Cristina Chirigut si RPC Kid', 'Colind'),
-                                   ('Sunny Tranca, Cristina Chirigut si RPC Kid', 'E sărbătoare')])
+                         ['Sunny Tranca, Cristina Chirigut și RPC Kid'])
+        self.assertEqual(songs(), [('Sunny Tranca, Cristina Chirigut și RPC Kid', 'Colind'),
+                                   ('Sunny Tranca, Cristina Chirigut și RPC Kid', 'E sărbătoare')])
 
     def test_an_artist_an_editor_touched_is_the_one_kept(self):
         editors = Artists.objects.create(name='Alin si Emima Timofte', dirty_metadata=False, on_demand='approved')
@@ -343,6 +346,23 @@ class ArtistTests(TestCase):
         editors = Artists.objects.create(name='ELIM HARMONY', dirty_metadata=False)
         song_variants.find_or_create('Har', 'Elim Harmony')
         self.assertEqual(Artists.objects.get(pk=editors.pk).name, 'ELIM HARMONY')
+
+    def test_a_spelling_with_diacritics_names_the_song_and_its_artist(self):
+        song = song_variants.find_or_create('E sarbatoare', 'Ioan Taranu')
+        again = song_variants.find_or_create('E sărbătoare', 'Ioan Țăranu')
+        self.assertEqual(again.pk, song.pk)
+        self.assertEqual(songs(), [('Ioan Țăranu', 'E sărbătoare')])
+        song_variants.find_or_create('E sarbatoare', 'Ioan Taranu')       # the spelling without stays out
+        self.assertEqual(songs(), [('Ioan Țăranu', 'E sărbătoare')])
+
+    def test_artists_merged_keep_the_name_with_diacritics(self):
+        plain = Artists.objects.create(name='Ioan Taranu', dirty_metadata=True)
+        Songs.objects.create(name='Har', artist=plain)
+        Songs.objects.create(name='Pace', artist=plain)
+        written = Artists.objects.create(name='Ioan Țăranu', dirty_metadata=True)
+        Songs.objects.create(name='Colind', artist=written)
+        song_variants.merge_artists(written, plain)
+        self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Ioan Țăranu'])
 
     def test_a_scraped_artist_no_song_names_any_more_is_deleted(self):
         song = Songs.objects.create(name='Har', artist=Artists.objects.create(name='Elim Band', dirty_metadata=True))
@@ -417,6 +437,12 @@ class NamedAgainTests(TestCase):
         Artists.objects.filter(pk=song.artist_id).update(dirty_metadata=False)     # a station with clean metadata
         self.assertEqual(song_variants.name_again(Songs.objects.all()), {'artist written better': 1})
         self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Saron Grup'])
+
+    def test_a_pictures_file_name_is_no_picture(self):
+        song = self.made_by_older_rules('Gandurile Tale', 'Sunny Tranca', 'Gandurile Tale', 'Sunny Tranca')
+        Songs.objects.filter(pk=song.pk).update(thumbnail_url='Sunny Tranca - Gandurile Tale (cu intro).jpg')
+        self.assertEqual(song_variants.name_again(Songs.objects.all()), {'broken picture dropped': 1})
+        self.assertEqual(Songs.objects.get(pk=song.pk).thumbnail_url, '')
 
     def test_a_placeholder_is_deleted_its_review_keeps_its_name(self):
         song = self.made_by_older_rules('Track 03', 'The Messengers', 'Track 03', 'The Messengers')

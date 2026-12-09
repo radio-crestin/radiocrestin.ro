@@ -232,6 +232,7 @@ def _filler(text: str) -> bool:
 
 def _without_dates(title: str) -> str:
     """The title without a part that is only a date ("... Ep.343 - 09 decembrie 2026"), when more is left."""
+    title = DATED_IN_BRACKETS.sub('', title).strip() or title       # "Ce frumoase îți sunt picioarele (9 dec.)"
     parts = [part.strip() for part in SEPARATOR.split(title)]
     kept = [part for part in parts if not DATE_TEXT.fullmatch(part)]
     return ' - '.join(kept) if kept and len(kept) < len(parts) else title
@@ -263,7 +264,7 @@ GERMAN = re.compile(r'[öüßÖÜ]|\b(und|der|die|das|ich|ist|für|nacht|bist|go
 # the rest of a title a station split at that hyphen; inside a name it is no name's ("Schimbă-mi inima").
 CLITICS = ('mi|ti|ți|ma|mă|ne|va|vă|se|te|le|ai|am|ar|au|i|l|n|lea')
 HYPHEN_PIECE = re.compile(rf'^({CLITICS})(?=\s|$)')
-CLITIC_HYPHEN = re.compile(rf'[^\W\d_]-({CLITICS}|o|a|e|om)\b')
+CLITIC_HYPHEN = re.compile(rf'[^\W\d_]-(?i:{CLITICS}|o|a|e|om)\b')     # "sa-L", "m-I": God's, in capitals
 ROMAN = re.compile(r'\b[IVXLC]+$')
 # A word's piece before its hyphen, ending what a station sent as the artist: "Domnul ne" | "a chemat".
 ARTIST_ENDING_PIECES = frozenset({'ne', 'mi', 'ti', 'ți', 'te', 'se', 'le', 'ni', 'vi', 'si', 'și'})
@@ -275,6 +276,11 @@ FILE_SUFFIX = re.compile(r'\s+(master|mastered|final|mix|v\d+)$', re.IGNORECASE)
 GENRE_TITLE = re.compile(r'^(colinde?|colind nou|cantare|cantec|imn|worship)$')
 # A name leading a title, before " - ": two to four capitalized words ("Beni Buble - Cântări Vechi").
 NAME_THEN_REST = re.compile(r'^(?P<name>[A-ZĂÂÎȘȚ][^\W\d_]+(?: (?:si|și|&) )?(?: [A-ZĂÂÎȘȚ][^\W\d_]+){1,3}) - .+$')
+# A comma with no space after it: before a word, or between a verse's numbers ("4:6,7"); not a number's
+# ("10,000", "101,7 FM").
+COMMA_GLUED = re.compile(r',(?=[^\s\d])|(?<=:\d),(?=\d)|(?<=:\d\d),(?=\d)|(?<=:\d\d\d),(?=\d)')
+# Quotes around a whole title: “Ce frumoase îți sunt picioarele”.
+QUOTED = re.compile(r'[“”„"«»]\s*(?P<inner>[^“”„"«»]+?)\s*[“”„"«»]')
 SMALL_WORDS = frozenset({'si', 'și', 'de', 'din', 'cu', 'la', 'in', 'în', 'and', 'of', 'the', '&'})
 
 
@@ -300,6 +306,8 @@ def _rejoined(title: str, artist: str, is_artist: Callable[[str], bool]) -> tupl
     "Papa Paul al VI" | "lea - Intalnirea" as "Intalnirea" by "Papa Paul al VI-lea"."""
     if artist and _folded(artist).endswith(f'-{_folded(title)}'):
         return artist, ''       # "Nu te pierde-n deznadejde" | "n deznadejde": the whole title, then its piece
+    if artist and re.match(r'[LIlin](?= )', title) and re.search(r'(^|\s)[^\W\d_A-ZĂÂÎȘȚ]{1,4}$', artist):
+        return f'{artist}-{title}', ''      # "Haideti sa" | "L Laudam", a station's "sa - L" for "să-L"
     last = artist.split()[-1] if artist else ''
     if (artist and len(artist.split()) > 1 and (len(last) == 1 or last in ARTIST_ENDING_PIECES)
             and re.match(r'[^\W\d_A-Z]{1,3}\b', title)):
@@ -355,11 +363,31 @@ def _name_word(word: str, index: int, in_capitals: bool) -> str:
     return lower[:1].upper() + lower[1:]
 
 
+def _unquoted(text: str) -> str:
+    """`text` without the quotes around all of it."""
+    return quoted.group('inner') if (quoted := QUOTED.fullmatch(text)) else text
+
+
 def _names_only(text: str) -> bool:
     """Whether `text` is only names ("Kate, Tessa & Emma Repede", "Sofia, Alin si Emima Timofte & TB Music"):
     capitalized words, and "si", "&", "feat" between them; "o zi, vine-o zi" is a title."""
     words = re.findall(r'[^\W\d_]+', text)
     return bool(words) and all(word[:1].isupper() or word.lower() in SMALL_WORDS | FEATURING for word in words)
+
+
+def _a_sentence(text: str) -> bool:
+    """Whether `text` reads as a title's words: a comma, or two small words of three letters or more ("for KING &
+    COUNTRY" is a band's name)."""
+    words = re.findall(r'[^\W\d_]+', text)
+    return bool(words) and not not_an_artist(text) and not _names_only(text) and (',' in text or sum(
+        1 for word in words if word.islower() and len(word) >= 3 and word not in SMALL_WORDS) >= 2)
+
+
+def _a_name(text: str) -> bool:
+    """Whether `text` is a name: two to four capitalized words ("Oana Fisca"), "si" or "&" between them."""
+    words = text.split()
+    return (2 <= len([w for w in words if w.lower() not in SMALL_WORDS]) <= 4 and _names_only(text)
+            and not re.search(r'[\d,]', text))
 
 
 def _a_phrase(text: str) -> bool:
@@ -375,12 +403,15 @@ def tidy(title: Optional[str], artist: Optional[str],
     `is_artist(name)`: whether `name` is a known artist's (song_variants.known_artist): one that many songs
     name as their artist and few as their title, so a station that swaps the two does not make one."""
     title, artist = ' '.join(str(title or '').split()), ' '.join(str(artist or '').split())
+    title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
     title, artist = _romanian_letters(_unhyphened(title), artist)
     title, artist = _rejoined(title, artist, is_artist)
     if GENRE_TITLE.fullmatch(_folded(title)) and _a_phrase(artist):
         title, artist = artist, ''
     elif (swapped := NAME_THEN_REST.match(title)) and _a_phrase(artist) and not GROUP_FIRST.match(_folded(artist)):
         title, artist = artist, swapped.group('name')     # "Un drum, o cale" | "Beni Buble - Cântări Vechi"
+    elif _a_sentence(artist) and _a_name(title) and not GROUP_FIRST.match(_folded(artist)):
+        title, artist = artist, title       # "Iti multumesc, Isus" | "Oana Fisca": sent the other way around
     if _folded(artist) in HYPHENED_WORDS and SPLIT_REST.match(title):
         # The title a station split at its hyphen ("Mi" | "e dor" for "Mi-e dor"): one title again.
         title, artist = f'{artist}-{title}', ''
@@ -437,6 +468,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = GENRE_TAG.sub('', INSTRUMENTAL_TAG.sub(' (Instrumental)', title)) or title
     if re.fullmatch(r'\([^()]+\)', title):
         title = title[1:-1].strip()     # "054 (HAINE SPECIALE)" without its track number: the title is in brackets
+    title = COMMA_GLUED.sub(', ', title)      # "Filipeni 4:6,7" as "Filipeni 4:6, 7"; "10,000" stays
+    title = re.sub(r'(?<![.\s])\.$', '', title)    # "Este Oare Iertare." without its period; "..." stays
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
@@ -494,18 +527,20 @@ TALK_TITLE = re.compile(
     r'\b(ep(isod(ul)?)?\.?\s*\d+|predic(a|i)|sermon|studiu(l)? biblic|minutul de|meditati[aei]?|devotional|stiri|'
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
-    r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|'
+    r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
                          r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
-                         r'episod\w*|john macarthur)\b')
+                         r'episod\w*|john macarthur|david jeremiah)\b')
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
 # A month alone is no date ("March", the Nutcracker's): it takes a day or a year.
 MONTH_DATE = re.compile(rf'^(\d{{1,2}}\s+({MONTHS})\b(\s+\d{{4}})?|({MONTHS})\s+\d{{4}})\s*$|^\d{{1,2}}\s+({MONTHS})\b|'
                         r'\b\d{1,2}[.]\d{2}[.]\d{4}\b|^\d{6}$')
+# A day and month in brackets: the day a reading or a meditation is for ("(9 dec.)").
+DATED_IN_BRACKETS = re.compile(rf'\s*\(\s*\d{{1,2}}\s+({MONTHS})\b\.?(\s+\d{{4}})?\s*\)', re.IGNORECASE)
 # A date in a title or a programme's name: "09 decembrie 2026", "9 dec", "09.12.2026", "2026-12-09".
 DATE_TEXT = re.compile(rf'\b\d{{1,2}}\s+({MONTHS})\b\.?(\s+\d{{4}})?|\b\d{{1,2}}[./-]\d{{1,2}}[./-]\d{{2,4}}\b|'
                        r'\b\d{4}[.\-/]\d{2}[.\-/]\d{2}\b', re.IGNORECASE)
@@ -529,12 +564,14 @@ def not_a_song(title: Optional[str], artist: Optional[str],
     devotional, a programme's time slot), BIBLE_READING or TALK (a sermon, talk, news, ad, spot or station id);
     '' for a song. A psalm a known artist sings ("Frații Groza" | "Psalmul 103") is a song."""
     title, artist = (title or '').strip(), (artist or '').strip()
-    plain_title, plain_artist = _folded(title), _folded(artist)
+    plain_title, plain_artist = _folded(title).replace('_', ' '), _folded(artist).replace('_', ' ')
     if (DATED.search(title) or MONTH_DATE.search(plain_artist) or MONTH_DATE.search(plain_title)
             or DEVOTIONAL.search(plain_title) or DEVOTIONAL.search(plain_artist)):
         return PROGRAMME
     if CLOCK.fullmatch(artist):
         return '' if SONG_INSIDE.search(title) else PROGRAMME
+    if DATED_IN_BRACKETS.search(plain_title):
+        return TALK         # a day's reading or meditation: Traian Dorz's "Ce frumoase îți sunt picioarele (9 dec.)"
     if plain_title.startswith('fcbh ') or BOOK_CHAPTER.search(plain_title) or READING.search(plain_title) or (
             READING_ARTIST.search(plain_artist)) or (
             BOOK_CHAPTER.search(plain_artist) and re.search(r'\d', plain_title)):

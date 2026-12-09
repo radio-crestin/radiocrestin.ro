@@ -34,6 +34,7 @@ from typing import Optional
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef
+from django.utils import timezone
 
 from ..models import (
     Artists, RecordingStatus, Reviews, SongLyricsVersion, SongRecording, Songs, SongVariant, SongVariantSource,
@@ -142,11 +143,12 @@ def _artist_rank(artist: Artists) -> tuple:
 
 
 def _named_right(artist: Artists, sent: Optional[str] = None) -> Artists:
-    """The artist with its name spaced as the rules write it, and with a name's capitals when it is written all
-    in capitals or all in small letters ("AURICA MURASAN") and `sent` writes it so ("Aurica Murasan"), when no
-    other artist has that name. A name an editor wrote stays: one not scraped, nor as a station sent it."""
+    """The artist with its name spaced as the rules write it, and written as `sent` writes it when that is
+    better written (_better_written: "AURICA MURASAN", "Traian DORZ", "Ioan Taranu" as "Aurica Murasan",
+    "Traian Dorz", "Ioan Țăranu"), when no other artist has that name. A name an editor wrote stays: one not
+    scraped, nor as a station sent it."""
     name = song_names.spaced(artist.name)
-    if (sent and _in_one_case(name) and not _in_one_case(sent) and _diacritics(sent) >= _diacritics(name)
+    if (sent and _better_written(sent, name) and artist_key(sent) == artist_key(name)
             and (artist.dirty_metadata or SongVariant.objects.filter(raw_artist=artist.name).exists())):
         name = sent
     if name and name != artist.name and not Artists.objects.filter(name=name).exists():
@@ -155,10 +157,22 @@ def _named_right(artist: Artists, sent: Optional[str] = None) -> Artists:
     return artist
 
 
-def _in_one_case(name: str) -> bool:
-    """Whether a name is written all in capitals or all in small letters."""
-    letters = [c for c in name or '' if c.isalpha()]
-    return len(letters) > 1 and (all(c.isupper() for c in letters) or all(c.islower() for c in letters))
+def _case_faults(name: str) -> int:
+    """How far a name is from a name's capitals: its words in capitals ("Traian DORZ": 1), or all of its words
+    when it is written in small letters. A word of two letters may be an acronym's ("TB Music")."""
+    words = re.findall(r'[^\W\d_]+', name or '')
+    if words and all(word.islower() for word in words):
+        return len(words)
+    return sum(1 for word in words if len(word) > 2 and word.isupper())
+
+
+def _better_written(one: str, other: str) -> bool:
+    """Whether `one` writes a name better than `other`: fewer words in capitals or small letters without losing
+    diacritics, or more diacritics without more such words (user: diacritics win)."""
+    faults, other_faults = _case_faults(one), _case_faults(other)
+    diacritics, other_diacritics = _diacritics(one), _diacritics(other)
+    return ((faults < other_faults and diacritics >= other_diacritics)
+            or (faults <= other_faults and diacritics > other_diacritics))
 
 
 def _diacritics(text: str) -> int:
@@ -218,7 +232,9 @@ def merge_artists(duplicate: Artists, into: Artists) -> Artists:
         changed.append('thumbnail_url')
     if changed:
         into.save(update_fields=[*changed, 'updated_at'])
+    better_name = duplicate.name
     duplicate.delete()
+    _named_right(into, better_name)      # "Ioan Taranu" merged with "Ioan Țăranu" keeps "Ioan Țăranu"
     if 'on_demand' in changed:
         on_demand.upsert(Songs.objects.filter(artist=into))
     return into
@@ -295,6 +311,7 @@ def name_again(songs) -> Counter:
     no longer flagged as not a song, or deleted when it names no song now (a placeholder title: its plays lose
     it, its reviews keep its name). Run after the rules change: manage.py name_songs_again. Counts what changed."""
     from .song_text import clean_song_text
+    from .song_thumbnail import clean_song_thumbnail_url
     done = Counter()
     for song_id in list(songs.values_list('pk', flat=True)):
         song = Songs.objects.select_related('artist').filter(pk=song_id).first()
@@ -319,6 +336,17 @@ def name_again(songs) -> Counter:
             done['renamed'] += 1
         elif song.artist and new_artist and (before := song.artist.name) != _named_right(song.artist, new_artist).name:
             done['artist written better'] += 1      # "AURICA MURASAN" as "Aurica Murasan"
+        song = Songs.objects.select_related('artist').filter(pk=song_id).first()
+        names = (song.name, _artist_name(song)) if song else None
+        for raw_name, raw_artist in (SongVariant.objects.filter(song_id=song_id, source__in=(
+                SongVariantSource.SCRAPER, SongVariantSource.POD)).values_list('raw_name', 'raw_artist')):
+            if song:
+                _spelled_better(song, clean_song_text(raw_name), clean_song_text(raw_artist))
+        if song and names != (song.name, _artist_name(song)):
+            done['written with diacritics'] += 1
+        if song and song.thumbnail_url and not clean_song_thumbnail_url(song.thumbnail_url):
+            Songs.objects.filter(pk=song.pk).update(thumbnail_url='')     # a file's name, no web address
+            done['broken picture dropped'] += 1
     return done
 
 
@@ -334,6 +362,7 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
                    thumbnail_url: Optional[str] = None, dirty_metadata: bool = True) -> Optional[Songs]:
     """The song a station's title and artist name (made when none does), or None when they name none."""
     if song := _variant_song(key_of(title, artist)):
+        _spelled_better(song, title, artist)
         return _with_thumbnail(song, thumbnail_url)
     tidy_title, tidy_artist = named(title, artist)
     if not tidy_title:
@@ -352,6 +381,29 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
     remember(song, tidy_title, tidy_artist, sent)
     remember(song, title, artist, sent)
     return _with_thumbnail(song, thumbnail_url)
+
+
+def _spelled_better(song: Songs, title: Optional[str], artist: Optional[str]) -> None:
+    """`song` and its artist written as a station writes them with more diacritics ("E sărbătoare" for "E
+    sarbatoare"): keys drop diacritics, so that spelling finds the song by its key. Counted first, so the usual
+    play of a song costs nothing. A name an editor wrote stays."""
+    better_title = _diacritics(title) > _diacritics(song.name)
+    better_artist = bool(artist and song.artist and _diacritics(artist) > _diacritics(song.artist.name))
+    if not (better_title or better_artist):
+        return
+    tidy_title, tidy_artist = named(title, artist)
+    if (better_title and tidy_title and _diacritics(tidy_title) > _diacritics(song.name)
+            and key_of(tidy_title, None) == key_of(song.name, None) and _stations_spelling(song)
+            and not Songs.objects.filter(name=tidy_title, artist_id=song.artist_id).exclude(pk=song.pk).exists()):
+        Songs.objects.filter(pk=song.pk).update(name=tidy_title, updated_at=timezone.now())
+        song.name = tidy_title
+    if better_artist and tidy_artist:
+        _named_right(song.artist, tidy_artist)
+
+
+def _stations_spelling(song: Songs) -> bool:
+    """Whether `song` is named as stations named it, not by an editor."""
+    return song.dirty_metadata or SongVariant.objects.filter(song=song, name=song.name).exists()
 
 
 def _near(title: str, artist_name: Optional[str]) -> Optional[tuple[Songs, str]]:

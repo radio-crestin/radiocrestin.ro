@@ -107,8 +107,9 @@ def test_a_stations_title_and_artist_are_put_right(title, artist, expected):
     assert tidy(title, artist) == expected
 
 
-def test_without_known_artists_a_swap_is_left_for_the_lyrics_worker():
-    assert song_names.tidy('Betel Worship Cluj', 'Tu esti bun') == ('Betel Worship Cluj', 'Tu esti bun')
+def test_a_title_sent_as_the_artist_and_a_name_as_the_title_are_swapped():
+    # A title's words as the artist and only a name as the title: sent the other way around (user, 2026-12-09).
+    assert song_names.tidy('Betel Worship Cluj', 'Tu esti bun') == ('Tu esti bun', 'Betel Worship Cluj')
     # "artist - title" is assumed, as most titles with a separator are.
     assert song_names.tidy('Ce frumos - Grup Nou (03:10)', '07:42') == ('Grup Nou', 'Ce frumos')
 
@@ -464,4 +465,39 @@ def test_a_name_in_one_case_takes_a_names_capitals(name, expected):
     ('fiecare strop de rouä', 'aurica mura\u0308san', ('Fiecare strop de rouă', 'Aurica Murăsan')),
 ])
 def test_clitic_endings_credits_and_songs_sent_as_the_artist(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('“Ce frumoase îți sunt picioarele (9 dec.)”', 'Traian Dorz', ('Ce frumoase îți sunt picioarele', 'Traian Dorz')),
+    ('Oana Fisca', 'Iti multumesc, Isus', ('Iti multumesc, Isus', 'Oana Fisca')),       # sent the other way around
+    ('Joy To The World', 'for KING & COUNTRY', ('Joy To The World', 'for KING & COUNTRY')),
+    ('Sing Your Praise To The Lord', 'Amy Grant', ('Sing Your Praise To The Lord', 'Amy Grant')),
+    ('Filipeni 4:6,7', '', ('Filipeni 4:6, 7', None)),
+    ('Doamne,Tu esti bun', 'Elim', ('Doamne, Tu esti bun', 'Elim')),
+    ('10,000 Reasons', 'Matt Redman', ('10,000 Reasons', 'Matt Redman')),
+    ('Dream On', 'Larnelle Harris, Jon Mohr, Bill Gaither', ('Dream On', 'Larnelle Harris, Jon Mohr, Bill Gaither')),
+    ('Ramai pe 101,7 FM', 'Radio SOS', ('Ramai pe 101,7 FM', None)),
+    ('L laudam - Grupul Eldad', 'Veniti sa', ('Veniti sa-L laudam', 'Grupul Eldad')),
+])
+def test_quotes_commas_and_titles_sent_as_the_artist(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('“Ce frumoase îți sunt picioarele (9 dec.)”', 'Traian Dorz', 'talk'),     # a day's meditation
+    ('Avanpremiera_03_1', '', 'talk'),
+    ('Cadouri fara Hristos = 0', 'David Jeremiah', 'talk'),
+])
+def test_dated_readings_previews_and_sermons(title, artist, expected):
+    assert song_names.not_a_song(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('L Laudam', 'Haideti sa', ('Haideti sa-L Laudam', None)),          # rve-viena-muzica's "sa - L"
+    ('I Can Only Imagine', 'Amy Grant', ('I Can Only Imagine', 'Amy Grant')),
+    ('Este Oare Iertare.', '', ('Este Oare Iertare', None)),
+    ('Iertat...', 'Saron', ('Iertat...', 'Saron')),
+])
+def test_a_capital_piece_rejoins_and_a_trailing_period_goes(title, artist, expected):
     assert tidy(title, artist) == expected
