@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from superapp.apps.email.connectors import SendResult
 from superapp.apps.email.models import Direction, Email, Kind, Status
-from superapp.apps.email.services import attachments, inbound
+from superapp.apps.email.services import attachments, inbound, outbox
 from superapp.apps.email.tests.helpers import STORAGE_PATH, admin_user, mailbox
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64
@@ -52,6 +52,34 @@ class InboxTests(TestCase):
         self.assertTrue(self.thread.is_spam)
         listing = self.client.get(reverse('admin:email_thread_changelist'))
         self.assertNotContains(listing, 'ana@example.com')
+
+    def test_a_rows_archive_button_archives_it_and_stays_on_the_page(self):
+        listing = reverse('admin:email_thread_changelist') + '?folder=inbox&q=Hello'
+        response = self.client.post(listing, {'quick': f'archive:{self.thread.pk}'})
+        self.assertRedirects(response, listing, fetch_redirect_response=False)
+        self.thread.refresh_from_db()
+        self.assertTrue(self.thread.is_archived)
+        self.client.post(listing, {'quick': f'unarchive:{self.thread.pk}'})
+        self.thread.refresh_from_db()
+        self.assertFalse(self.thread.is_archived)
+
+    def test_checked_conversations_are_marked_read_then_unread(self):
+        other = inbound.record(self.mailbox, from_email='ion@example.com', subject='Other', text='Hi').thread
+        listing = reverse('admin:email_thread_changelist')
+        self.client.post(listing, {'action': 'read', 'thread': [self.thread.pk, other.pk]})
+        self.thread.refresh_from_db(); other.refresh_from_db()
+        self.assertEqual((self.thread.unread_count, other.unread_count), (0, 0))
+        self.client.post(listing, {'action': 'unread', 'thread': [other.pk]})
+        self.thread.refresh_from_db(); other.refresh_from_db()
+        self.assertEqual((self.thread.unread_count, other.unread_count), (0, 1))
+
+    def test_the_list_names_who_wrote_and_how_many_emails(self):
+        reply = outbox.create(self.mailbox, to=['ana@example.com'], subject='Re: Hello', text='Hi Ana',
+                              parent=self.received, kind=Kind.REPLY)
+        Email.objects.filter(pk=reply.pk).update(status=Status.SENT)
+        response = self.client.get(reverse('admin:email_thread_changelist'))
+        self.assertContains(response, '>Ana, me</span>')
+        self.assertContains(response, '<span class="mail-n">2</span>')
 
     def test_reply_is_sent_in_the_conversation(self):
         url = reverse('admin:email_thread_compose') + f'?reply={self.received.pk}'
@@ -113,3 +141,6 @@ class InboxTests(TestCase):
         self.client.force_login(staff)
         response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
         self.assertIn(response.status_code, (302, 403))
+        self.client.post(reverse('admin:email_thread_changelist'), {'quick': f'archive:{self.thread.pk}'})
+        self.thread.refresh_from_db()
+        self.assertFalse(self.thread.is_archived)

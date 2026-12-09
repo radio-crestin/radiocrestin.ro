@@ -2,4 +2,5 @@
 {% load static %}
 
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'email/inbox.css' %}">{% endblock %}
+{% block extrahead %}{{ block.super }}<script src="{% static 'email/inbox.js' %}" defer></script>{% endblock %}
 {% block breadcrumbs %}{% endblock %}

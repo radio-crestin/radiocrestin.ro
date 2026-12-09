@@ -36,9 +36,12 @@ def parse_addresses(value: str) -> list[str]:
 
 class ComposeForm(forms.Form):
     mailbox = forms.ModelChoiceField(label=_('From'), queryset=Mailbox.objects.filter(is_active=True), empty_label=None)
-    to = forms.CharField(label=_('To'), required=False, max_length=5000)
-    cc = forms.CharField(label=_('Cc'), required=False, max_length=5000)
-    bcc = forms.CharField(label=_('Bcc'), required=False, max_length=5000)
+    to = forms.CharField(label=_('To'), required=False, max_length=5000,
+                         widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))
+    cc = forms.CharField(label=_('Cc'), required=False, max_length=5000,
+                         widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))
+    bcc = forms.CharField(label=_('Bcc'), required=False, max_length=5000,
+                          widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))
     subject = forms.CharField(label=_('Subject'), required=False, max_length=255)
     body = forms.CharField(required=False, widget=forms.HiddenInput, max_length=500_000)
     kind = forms.ChoiceField(choices=Kind.choices, required=False, widget=forms.HiddenInput)

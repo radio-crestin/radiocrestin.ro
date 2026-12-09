@@ -15,7 +15,8 @@ Email for a SuperApp: mailboxes that send and receive through connectors, an inb
   from an address the email was forwarded to, quoting the forward's Message-ID, is sent on; only the text
   above the quote goes, with the attached files (`services/relay.py`).
 - **An inbox in the admin** (Email → Inbox): folders (Inbox, Drafts, Sent, Archive, Spam), conversations,
-  reply, reply all, forward, new emails, drafts, attachments, and each recipient's delivery status.
+  reply, reply all, forward, new emails, drafts, attachments, and each recipient's delivery status. Laid out
+  like Gmail: archive or mark read/unread from a row or for the checked rows; opening a conversation reads it.
 - **The platform's mail.** `send_mail()` and `EmailMessage(...).send()` anywhere are stored in the sender's
   mailbox (by address, else the default one), sent by its connector, and show in Sent. The header
   `X-Email-Private: 1` marks sign-in codes and links: never shown, deleted once sent. With `DEBUG` on,

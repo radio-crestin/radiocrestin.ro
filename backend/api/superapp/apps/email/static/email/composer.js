@@ -21,7 +21,10 @@
   editor.addEventListener('dragover', (event) => event.preventDefault());
   editor.addEventListener('drop', (event) => {
     event.preventDefault();
-    if (files && event.dataTransfer.files.length) files.files = event.dataTransfer.files;
+    if (files && event.dataTransfer.files.length) {
+      files.files = event.dataTransfer.files;
+      files.dispatchEvent(new Event('change'));
+    }
   });
 
   form.addEventListener('submit', () => {
