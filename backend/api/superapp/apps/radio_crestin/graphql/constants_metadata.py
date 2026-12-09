@@ -19,6 +19,7 @@ query GetStationsMetadata($timestamp: Int, $changes_from_timestamp: Int, $statio
         name
         thumbnail_url
         has_lyrics
+        youtube_url
         categories
         artist {
           id
@@ -50,6 +51,7 @@ query GetStationsMetadataHistory($station_slug: String!, $from_timestamp: Int, $
         name
         thumbnail_url
         has_lyrics
+        youtube_url
         categories
         artist {
           id

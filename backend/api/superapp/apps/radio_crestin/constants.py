@@ -68,6 +68,7 @@ STATION_FIELDS_BLOCK = '''    __typename
         name
         thumbnail_url
         has_lyrics
+        youtube_url
         categories
         artist {
           __typename

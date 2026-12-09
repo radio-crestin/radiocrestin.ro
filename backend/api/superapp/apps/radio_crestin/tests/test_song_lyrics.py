@@ -11,7 +11,9 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Artists, LyricsSource, Songs, StationsNowPlaying, StationsNowPlayingHistory
+from ..models import (
+    Artists, LyricsSource, RecordingStatus, SongRecording, Songs, StationsNowPlaying, StationsNowPlayingHistory,
+)
 from ..services import lrclib
 from ..services.song_lyrics import parse_lrc, plain_text
 from .helpers import DUMMY_CACHE, make_station
@@ -97,7 +99,7 @@ class SongLyricsApiTests(TestCase):
     def test_a_song_without_lyrics_has_nulls(self):
         body = self.get(self.song().id).json()
         self.assertEqual(body, {'id': body['id'], 'lyrics': None, 'synced': None, 'source': None,
-                                'sections': None, 'synced_to_recording': False})
+                                'sections': None, 'synced_to_recording': False, 'youtube_url': None})
 
     def test_an_unknown_song_is_404(self):
         self.assertEqual(self.get(999999).status_code, 404)
@@ -120,6 +122,9 @@ class SongLyricsApiTests(TestCase):
             song.clean()
 
 
+YOUTUBE_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+
+
 @override_settings(CACHES=DUMMY_CACHE, DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR)
 class HasLyricsInPayloadsTests(TestCase):
     """Additive: the song objects the apps already read say whether it has lyrics."""
@@ -130,6 +135,8 @@ class HasLyricsInPayloadsTests(TestCase):
         artist = Artists.objects.create(name='Corul Elim')
         cls.with_lyrics = Songs.objects.create(name='Cu versuri', artist=artist, lyrics='Aleluia')
         cls.without = Songs.objects.create(name='Fără versuri', artist=artist)
+        SongRecording.objects.create(song=cls.with_lyrics, status=RecordingStatus.DONE, youtube_video_id='dQw4w9WgXcQ')
+        SongRecording.objects.create(song=cls.without, status=RecordingStatus.FAILED, youtube_video_id='aaaaaaaaaaa')
         for slug, song in (('cu', cls.with_lyrics), ('fara', cls.without)):
             station = make_station(slug)
             station.latest_station_now_playing = StationsNowPlaying.objects.create(
@@ -143,6 +150,7 @@ class HasLyricsInPayloadsTests(TestCase):
         songs = {s['slug']: s['now_playing']['song'] for s in response.json()['data']['stations_metadata']}
         self.assertIs(songs['cu']['has_lyrics'], True)
         self.assertIs(songs['fara']['has_lyrics'], False)
+        self.assertEqual((songs['cu']['youtube_url'], songs['fara']['youtube_url']), (YOUTUBE_URL, None))
 
     def test_stations(self):
         response = self.client.get('/api/v1/stations', {'timestamp': int(timezone.now().timestamp())})
@@ -150,6 +158,11 @@ class HasLyricsInPayloadsTests(TestCase):
         self.assertIs(songs['cu']['has_lyrics'], True)
         self.assertIs(songs['fara']['has_lyrics'], False)
         self.assertNotIn('lyrics', songs['cu'])
+        self.assertEqual((songs['cu']['youtube_url'], songs['fara']['youtube_url']), (YOUTUBE_URL, None))
+
+    def test_the_lyrics_endpoint_says_the_songs_youtube_recording(self):
+        response = self.client.get(reverse('api_v1_song_lyrics', args=[self.with_lyrics.pk]))
+        self.assertEqual(response.json()['youtube_url'], YOUTUBE_URL)
 
     def test_metadata_history(self):
         now = int(timezone.now().timestamp())
@@ -157,6 +170,7 @@ class HasLyricsInPayloadsTests(TestCase):
             'station_slug': 'cu', 'from_timestamp': now - 3600, 'to_timestamp': now})
         history = response.json()['data']['stations_metadata_history']['history']
         self.assertIs(history[0]['song']['has_lyrics'], True)
+        self.assertEqual(history[0]['song']['youtube_url'], YOUTUBE_URL)
 
 
 @override_settings(DEBUG_TOOLBAR_CONFIG=NO_TOOLBAR,

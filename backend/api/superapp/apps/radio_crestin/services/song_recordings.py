@@ -396,6 +396,22 @@ def _refused(recording: SongRecording, error: str) -> SongRecording:
     return recording
 
 
+YOUTUBE_VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}')
+
+
+def youtube_url(song) -> Optional[str]:
+    """The song's own recording on YouTube, once the lyrics worker found and processed it; None before. Reads
+    the song's recording as loaded with it (select_related('recording')): no query when it was."""
+    try:
+        recording = song.recording
+    except SongRecording.DoesNotExist:
+        return None
+    video_id = recording.youtube_video_id or ''
+    if recording.status != RecordingStatus.DONE or not YOUTUBE_VIDEO_ID.fullmatch(video_id):
+        return None
+    return f'https://www.youtube.com/watch?v={video_id}'
+
+
 def worker_task(recording: SongRecording, audio_url: str = '', categories: list[dict] = ()) -> dict:
     """What a worker gets for a claimed song; `categories`: worker_categories()."""
     song = recording.song

@@ -8,7 +8,7 @@ from django.conf import settings
 
 from .scalars import timestamptz, jsonb
 from ..utils.cdn_proxy import proxy_image_url
-from ..services import content_categories
+from ..services import content_categories, song_recordings
 
 class OrderDirection(Enum):
     asc = "asc"
@@ -75,6 +75,12 @@ class SongType:
     @strawberry_django.field(prefetch_related=["categories"])
     def categories(self) -> List[str]:
         return content_categories.slugs(self)
+
+    # Its own recording on YouTube (https://www.youtube.com/watch?v=...), once the lyrics worker found it: the
+    # apps play it instead of searching YouTube. Null until then.
+    @strawberry_django.field(select_related=["recording"])
+    def youtube_url(self) -> Optional[str]:
+        return song_recordings.youtube_url(self)
 
     @strawberry.field(name="thumbnail_url")
     def proxied_thumbnail_url(self) -> Optional[str]:
@@ -489,6 +495,8 @@ class StationMetadataSongType:
     artist: Optional["StationMetadataArtistType"]
     # Whether /api/v1/songs/<id>/lyrics/ has words for it.
     has_lyrics: bool = False
+    # Its own recording on YouTube, once the lyrics worker found it; null until then (SongType.youtube_url).
+    youtube_url: Optional[str] = None
     # Its moods as slugs (e.g. ["craciun"]): the TV apps show pictures of the same ones more often.
     categories: List[str] = strawberry.field(default_factory=list)
 
