@@ -1488,11 +1488,13 @@ class StationDataService {
   }
 
   /// Cheap fingerprint of what a cold start renders before the network
-  /// answers: the station set, names, logos, stream URLs and groups.
+  /// answers: the station set, names, logos, stream URLs, platforms and
+  /// groups.
   static String _stationsCacheKey(Query$GetStations data) => [
         for (final s in data.stations)
           '${s.id}|${s.slug}|${s.title}|${s.thumbnail_url}|${s.station_type}|'
-              '${s.station_streams.map((e) => e.stream_url).join(',')}',
+              '${s.station_streams.map((e) => e.stream_url).join(',')}|'
+              '${s.platforms?.join(',')}',
         for (final g in data.station_groups)
           'g${g.id}:${g.station_to_station_groups.length}',
       ].join(';');
