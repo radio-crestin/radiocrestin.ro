@@ -15,6 +15,11 @@ const getTimestamp = () => Math.floor(Date.now() / 10000) * 10;
 
 export type IStationMetadata = Partial<IStation> & { id: number };
 
+/** A station shows on the website when its `platforms` include "web"; without the field (an older API or
+ * the fallback data) it shows. */
+export const isShownOnWeb = (station: Pick<IStation, "platforms">) =>
+  !Array.isArray(station.platforms) || station.platforms.includes("web");
+
 // Imported on demand so the ~120KB backup dataset stays out of the eager client
 // bundle — it's only needed when the API is unreachable. If the chunk itself
 // can't load either (fully offline), degrade to empty data instead of throwing,
@@ -55,7 +60,7 @@ export const getStations = async () => {
 
     const data = await parseJsonOrThrowTransient(response);
 
-    const stations = data?.data?.stations || [];
+    const stations = (data?.data?.stations || []).filter(isShownOnWeb);
     if (stations.length === 0) {
       return getFallbackStations();
     }

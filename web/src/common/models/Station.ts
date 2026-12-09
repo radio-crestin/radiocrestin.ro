@@ -31,6 +31,8 @@ export interface IStationGroup {
 export interface IStation {
   id: number;
   slug: string;
+  /** Where the station shows (web, ios, android, apple_tv…); the website shows it only with "web". */
+  platforms?: string[];
   order: number;
   title: string;
   website: string;

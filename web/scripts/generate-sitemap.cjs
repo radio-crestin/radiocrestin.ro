@@ -18,6 +18,7 @@ const STATIC_PAGES = [
   { path: "/church-hub/", priority: "0.7", changefreq: "monthly" },
   { path: "/privacy-policy/", priority: "0.3", changefreq: "yearly" },
   { path: "/terms-of-service/", priority: "0.3", changefreq: "yearly" },
+  { path: "/termeni-statii/", priority: "0.3", changefreq: "yearly" },
   { path: "/statistici/", priority: "0.5", changefreq: "daily" },
   { path: "/contact/", priority: "0.5", changefreq: "yearly" },
   { path: "/contact/mesaj/", priority: "0.4", changefreq: "yearly" },

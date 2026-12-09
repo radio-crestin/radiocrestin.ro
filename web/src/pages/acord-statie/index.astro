@@ -1,0 +1,12 @@
+---
+// A station's secret agreement page. Cloudflare serves this one page for every /acord-statie/<code>/
+// (a proxy rule in scripts/generate-trailing-slash-redirects.cjs); the form reads the code from the URL.
+// `astro dev` has no such rule: open /acord-statie/?cod=<code> there.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import StationAgreementForm from "@/components/StationAgreement/StationAgreementForm";
+import { SEO_STATION_AGREEMENT } from "@/utils/seo";
+---
+
+<BaseLayout {...SEO_STATION_AGREEMENT}>
+  <StationAgreementForm client:load />
+</BaseLayout>

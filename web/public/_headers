@@ -45,3 +45,10 @@
 # Universal links (iOS): Apple reads this file without an extension and wants JSON.
 /.well-known/apple-app-site-association
   Content-Type: application/json
+
+# A station's secret agreement page (/acord-statie/<code>/): kept out of search engines, and its
+# address (the code) is never sent to other sites as a referrer.
+/acord-statie/*
+  X-Robots-Tag: noindex, nofollow
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer

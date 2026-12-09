@@ -27,6 +27,11 @@ export const CONSTANTS = {
   REVIEWS_API_URL: "https://api.radiocrestin.ro/api/v1/reviews/",
 };
 
+// A station's agreement page (/acord-statie/<code>/) reads and answers here, `${base}${code}/`.
+// PUBLIC_STATION_AGREEMENT_API_BASE points it at a local backend while testing.
+export const STATION_AGREEMENT_API_BASE: string =
+  import.meta.env.PUBLIC_STATION_AGREEMENT_API_BASE || "https://api.radiocrestin.ro/api/v1/station-agreements/";
+
 // PUBLIC_CONTACT_API_URL points the contact forms at a local backend while testing.
 export const CONTACT_API_URL: string =
   import.meta.env.PUBLIC_CONTACT_API_URL || "https://api.radiocrestin.ro/api/v1/contact/";
