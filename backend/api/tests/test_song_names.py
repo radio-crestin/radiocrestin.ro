@@ -258,3 +258,24 @@ def test_credits_years_and_placeholders(title, artist, expected):
 ])
 def test_promos_and_a_stations_own_are_not_songs(title, artist, expected):
     assert song_names.not_a_song(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Track No03', '', (None, None)),
+    ('AudioTrack 02', 'Episodul 97', (None, None)),
+    ('I Call Him Lord ft. Jonathan Zagrean', 'The Beuca Family', ('I Call Him Lord', 'The Beuca Family')),
+    ('Darius Pasca feat Adriana Delia Noi te chemam', '', ('Darius Pasca feat Adriana Delia Noi te chemam', None)),
+    ('The Ineloquent - Lord, I Need You (Cover feat. Alina Biro)', '08:40',
+     ('Lord, I Need You (Cover feat. Alina Biro)', 'The Ineloquent')),
+    ('Vrem sa Te serbam ()', 'Andrei Ciurdas', ('Vrem sa Te serbam', 'Andrei Ciurdas')),
+    # A Romanian hyphen sent with spaces is one again; a dash between words stays.
+    ('El ne - a iubit', 'Grupl Amos vol.1', ('El ne-a iubit', 'Grupl Amos')),
+    ('Pregateste - te', 'Grupul Amos', ('Pregateste-te', 'Grupul Amos')),
+    ('Într - o iesle doarme Isus', 'Dan Dumitrana', ('Într-o iesle doarme Isus', 'Dan Dumitrana')),
+    ('Messis - a venit Craciunul', '', ('A venit Craciunul', 'Messis')),
+    ('Cunoasterea lui Dumnezeu - o prioritate', 'Sorin Covaci', ('Cunoasterea lui Dumnezeu - o prioritate', 'Sorin Covaci')),
+    ('Speranta / Veniti la Betlleem', 'Speranta vol.27', ('Veniti la Betlleem', 'Speranta')),
+    ('untdelemn si apa vie, audio postat de mesagerul', 'daniel hirtie', ('Untdelemn si apa vie', 'daniel hirtie')),
+])
+def test_hyphens_credits_and_uploads(title, artist, expected):
+    assert tidy(title, artist) == expected

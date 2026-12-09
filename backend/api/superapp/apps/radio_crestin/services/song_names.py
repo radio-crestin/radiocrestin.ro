@@ -61,11 +61,20 @@ HASHTAG = re.compile(r'\s*#[^\W\d_][\w-]*')
 # "(cu Roxana Rus, Emanuel Coman)": who sings with, Romanian for "feat."; "(cu text)", "(cu versuri)".
 WITH_CREDIT = re.compile(r"\s*\(\s*(cu\s+([A-ZĂÂÎȘȚ][\w'.-]+\s+[A-ZĂÂÎȘȚ][^)]*|text|versuri|intro)|"
                          r"(feat|ft|featuring)\b\.?[^)]*|(19|20)\d{2})\s*\)\s*$", re.IGNORECASE)
+# "I Call Him Lord ft. Jonathan Zagrean": who sings with, at a title's end without brackets.
+TRAILING_FEATURING = re.compile(r'\s+(feat|ft|featuring)\.?\s+\S.*$', re.IGNORECASE)
+# What an upload's description adds: "..., audio postat de mesagerul.ro".
+POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.IGNORECASE)
+# A Romanian hyphen sent with spaces ("El ne - a iubit", "Pregateste - te"): the word goes on after it.
+# "a", "o" and the like join only a short word ("S - a", "Într - o", "ne - a"): after a long one they are words
+# of their own ("Cunoasterea lui Dumnezeu - o prioritate").
+SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați)\b))|'
+                           r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le)\b))')
 # YouTube's "Artist - Topic" channels, sent as a title's part.
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
 # A title that names no song: a CD's track ("Track 03"), a player's placeholder.
 SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|topic)([\W\d_]|$)')
-PLACEHOLDER_TITLE = re.compile(r'(track|piesa|melodia|melodie|audio( track)?|titlu|untitled( project)?|unknown|'
+PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|piesa|melodia|melodie|audio|titlu|untitled( project)?|unknown|'
                                r'necunoscut|muzica( crestina)?|cantari( crestine)?)(\s*[-–]?\s*\d*)', re.IGNORECASE)
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
 # "Violeta vol.2 - Sunt mantuit": the album, then the song.
@@ -156,6 +165,7 @@ def _tidy_text(text: Optional[str]) -> str:
     text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', repaired(str(text or '')).strip())
     text = spaced(' '.join(text.replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
+    text = POSTED_BY.sub('', re.sub(r'\s*\(\s*\)', '', text))
     text = TRACK_NUMBER.sub('', NOISE.sub(' ', HASHTAG.sub(' ', WITH_CREDIT.sub('', TOPIC.sub('', text)))))
     return ' '.join(text.split()).strip(' -–|')
 
@@ -204,7 +214,7 @@ def programme_title(title: str) -> str:
 def _without(text: str, other: str) -> str:
     """`text` without `other` repeated in it after a separator: the artist in the title ("Puiu Chibici &
     Grupul Mesia - Israel"), or the title in the artist ("FBCP Worship – Joy To the World")."""
-    parts = [part.strip() for part in SEPARATOR.split(text)]
+    parts = [part.strip() for part in re.split(rf'{SEPARATOR.pattern}|\s+/\s+', text)]
     kept = [part for part in parts if _plain(part) != _plain(other)]
     return ' - '.join(kept) if kept and len(kept) < len(parts) else text
 
@@ -249,6 +259,10 @@ def tidy(title: Optional[str], artist: Optional[str],
         title, artist = _without(title, artist), _without(artist, title)
         if _plain(title) == _plain(artist):
             artist = ''             # a programme named in both ("Cuvântul lui Dumnezeu pentru astăzi")
+    # After the split: before it, "Messis - a venit" may be an artist and a title.
+    if artist and (cut := TRAILING_FEATURING.sub('', title)) and cut.count('(') == cut.count(')'):
+        title = cut         # with the artist known, what follows "ft." is who sings with: not the title
+    title = SPACED_HYPHEN.sub(lambda m: m.group(0).replace(' - ', '-').replace(' – ', '-'), title)
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
@@ -400,7 +414,7 @@ def _diacritics(text: str) -> int:
 
 # Words that name what kind of group an artist is, not who ("Grupul Elim" is "Elim"); "Frații", "Familia"
 # stay: a family's group is not one of them.
-GROUP_WORDS = frozenset({'grupul', 'grup', 'formatia', 'formatiei', 'trupa', 'band', 'corul', 'cor'})
+GROUP_WORDS = frozenset({'grupul', 'grupl', 'grup', 'formatia', 'formatiei', 'trupa', 'band', 'corul', 'cor'})
 
 
 # --- What is not an artist's name: the artists table holds people and groups only. ----------------------------
