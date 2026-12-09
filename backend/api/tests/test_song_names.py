@@ -80,7 +80,7 @@ def tidy(title, artist):
     ('?i totu?i', 'Grup', ('Și totu?i', 'Grup')),
     ('Cine e ?', 'Grup', ('Cine e?', 'Grup')),
     # Text a server encoded wrong (songs played in the week to December 9, 2026).
-    ('PersonalitÄ?È?i remarcabile', 'Radio', ('Personalită?i remarcabile', 'Radio')),
+    ('PersonalitÄ?È?i remarcabile', 'Radio', ('Personalită?i remarcabile', None)),   # "Radio" is no artist
     ('GÃ¢ndiÈ\x9bi-vÄ\x83 la lucrurile de sus', 'RVE', ('Gândiți-vă la lucrurile de sus', 'RVE')),
     ("Childrenâ€™s Song of the Nativity", 'Alexandra Kidgell', ('Children’s Song of the Nativity', 'Alexandra Kidgell')),
     ('Taina inimii \x96 Naomi si George Vartej', None, ('Naomi si George Vartej', 'Taina inimii')),
@@ -163,3 +163,36 @@ def test_what_is_not_a_song(title, artist, expected):
 def test_two_titles_of_one_artist_that_are_one_song(a, b, kept):
     assert song_names.one_song(a, b) == kept
     assert song_names.one_song(b, a) == kept
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    # Not an artist's name: the song keeps its title, without an artist.
+    ('SUPRAVIEȚUIND CU ADOLESCENȚII cu IOANA TODORAN', '#102 PODCAST', ('SUPRAVIEȚUIND CU ADOLESCENȚII cu IOANA TODORAN', None)),
+    ('Ep 0168', '1.LUNI SARBA ITINERAR 168', ('Ep 0168', None)),
+    ('SAMANTA BUNA', '10 IULIE', ('SAMANTA BUNA', None)),
+    ('Psalm 058', 'www.rvesv.ro', ('Psalm 058', None)),
+    ('Osea', 'Itinerar Biblic Ep.0856', ('Osea', None)),
+    ('Te laud', 'Psalmul', ('Te laud', None)),
+    ('Sustine lucrarea', 'RADIO FILADELFIA', ('Sustine lucrarea', None)),
+    ('Spre Tine', 'Unknown Artist', ('Spre Tine', None)),
+    ('La Ierusalim', 'Fm', ('La Ierusalim', None)),
+    # An artist's name under a track number, an album mark or with a hashtag'd title: the artist kept.
+    ('IOSUA | #muzicacrestina', '(29) Biji din Barbulesti', ('IOSUA', 'Biji din Barbulesti')),
+    ('El te ține', 'Grupul Continental vol.5', ('El te ține', 'Grupul Continental')),
+    ('Du te la El la cruce', '7.Dorin Cazacu', ('Du te la El la cruce', 'Dorin Cazacu')),
+    # A person named like a book of the Bible, and band names with a number, stay artists.
+    ('Har', 'Daniel', ('Har', 'Daniel')),
+    ('Stanca', '4Him', ('Stanca', '4Him')),
+    # A title split at its hyphen ("Mi" | "e dor"): one title again.
+    ('e dor de Tine', 'Mi', ('Mi-e dor de Tine', None)),
+    ('ncred in Tine', 'Mă', ('Mă-ncred in Tine', None)),
+    ('a nascut Mantuitorul', 'S', ('S-a nascut Mantuitorul', None)),
+])
+def test_names_that_are_not_an_artists(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('name', ['Alin si Emima Timofte', 'Fratii Groza', 'Teo Family', 'Daniel', 'Samuel',
+                                  'Corul Madrigal', 'Hillsong Worship', '4Him', 'Betel Worship Cluj'])
+def test_artists_names_are_not_taken_for_anything_else(name):
+    assert not song_names.not_an_artist(name)

@@ -50,7 +50,14 @@ CLOCK = re.compile(r'\d{1,2}[:.]\d{2}')
 DURATION = re.compile(r'\s*\(\d{1,2}:\d{2}\)\s*$')
 LEADING_CLOCK = re.compile(r'^\d{1,2}:\d{2}\s+')
 # "17. ", "7.Dorin", "03 ", "11 - ", "@ ": a track number (not "10.000 motive", "12 Apostoli", "1907").
-TRACK_NUMBER = re.compile(r'^(\d{1,3}\s*[.)]\s*(?=\D)|0\d\s+|\d{1,3}\s+-\s+|@\s*)')
+TRACK_NUMBER = re.compile(r'^(\(\d{1,3}\)\s*|\d{1,3}\s*[.)]\s*(?=\D)|0\d\s+|\d{1,3}\s+-\s+|@\s*)')
+# Words Romanian writes with a hyphen before the next ("Mi-e", "Nu-i", "S-a", "Ți-am", "Mă-ncred"): sent as the
+# artist, with the rest of the title starting small, the title was split there.
+HYPHENED_WORDS = frozenset({'m', 's', 'n', 'l', 'v', 'mi', 'ti', 'te', 'ne', 'ma', 'nu', 'ce', 'tu', 'sa', 'da',
+                            'ca', 'va', 'le', 'li', 'de', 'si'})
+SPLIT_REST = re.compile(r'(e|i|a|o|ai|am|ar|au|as|aș|ati|ați|ii|mi|ti|ți|l|n[^aeiouăâî\W\d]\w*)\b')
+# A hashtag sent with a title ("IOSUA | #muzicacrestina").
+HASHTAG = re.compile(r'\s*#[^\W\d_][\w-]*')
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
 ALBUM_MARKS = re.compile(r'\s*[-–,(]?\s*\b(vol(ume)?\.?\s*\d+|nr\.?\s*\d+|cd\s*\d+)\b.*$', re.IGNORECASE)
 NOISE = re.compile(r'\s*[(\[|]?\s*\b(official\s+(music\s+|lyric\s+)?(video|audio)|lyric\s+video|lyrics?|'
@@ -138,13 +145,14 @@ def _tidy_text(text: Optional[str]) -> str:
     text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', repaired(str(text or '')).strip())
     text = spaced(' '.join(text.replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
-    text = TRACK_NUMBER.sub('', NOISE.sub(' ', text))
+    text = TRACK_NUMBER.sub('', NOISE.sub(' ', HASHTAG.sub(' ', text)))
     return ' '.join(text.split()).strip(' -–|')
 
 
 def _artist_or_none(text: str, is_artist: Callable[[str], bool]) -> Optional[str]:
     text = ALBUM_MARKS.sub('', text).strip(' -–|,')
-    if not text or _plain(text) in NOT_A_NAME or ALBUM_ONLY.fullmatch(text) or NOT_AN_ARTIST.fullmatch(text):
+    if (not text or _plain(text) in NOT_A_NAME or ALBUM_ONLY.fullmatch(text) or NOT_AN_ARTIST.fullmatch(text)
+            or not_an_artist(text)):
         return None
     # A year ("2024 - Promo RadioSOS"), unless it is a band's name ("1907").
     return None if YEAR.fullmatch(text) and not is_artist(text) else text
@@ -173,6 +181,9 @@ def tidy(title: Optional[str], artist: Optional[str],
     `is_artist(name)`: whether `name` is a known artist's (song_variants.known_artist): one that many songs
     name as their artist and few as their title, so a station that swaps the two does not make one."""
     title, artist = ' '.join(str(title or '').split()), ' '.join(str(artist or '').split())
+    if _folded(artist) in HYPHENED_WORDS and SPLIT_REST.match(title):
+        # The title a station split at its hyphen ("Mi" | "e dor" for "Mi-e dor"): one title again.
+        title, artist = f'{artist}-{title}', ''
     if CLOCK.fullmatch(artist):
         artist = ''
     if ALBUM_MARKS.search(title) and artist and not ALBUM_MARKS.search(artist):
@@ -208,7 +219,6 @@ FEATURING = frozenset({'feat', 'ft', 'featuring'})
 # Words that do not tell one recording of a song from another.
 NOISE_WORDS = frozenset({'official', 'video', 'audio', 'lyric', 'lyrics', 'videoclip', 'oficial', 'remastered',
                          'remaster', 'live', 'hd', 'hq'})
-YEAR = re.compile(r'(19|20)\d{2}')
 
 
 def words(text: Optional[str]) -> list[str]:
@@ -336,3 +346,30 @@ def _diacritics(text: str) -> int:
 # Words that name what kind of group an artist is, not who ("Grupul Elim" is "Elim"); "Frații", "Familia"
 # stay: a family's group is not one of them.
 GROUP_WORDS = frozenset({'grupul', 'grup', 'formatia', 'formatiei', 'trupa', 'band', 'corul', 'cor'})
+
+
+# --- What is not an artist's name: the artists table holds people and groups only. ----------------------------
+# From the census of December 2026 (46,107 artist names; 9,472 of them not an artist's, 60,852 songs).
+DAYS = 'luni|marti|miercuri|joi|vineri|sambata|duminica|monday|tuesday|wednesday|thursday|friday|saturday|sunday'
+# Books of the Bible that are not also a person's name: alone, they are a reading's ("Psalmul", "Geneza");
+# "Daniel", "Samuel" or "Luca" alone may be someone.
+BOOKS_NOT_NAMES = ('geneza|exod(ul)?|levitic(ul)?|numeri|deuteronom(ul)?|judecatori|regi|cronici|psalm(ul|ii|i|s)?|'
+                   'proverbe(le)?|eclesiast(ul)?|cantarea cantarilor|plangeri(le)?|faptele apostolilor|fapte(le)?|'
+                   'corinteni|galateni|efeseni|filipeni|coloseni|tesaloniceni|evrei|apocalipsa')
+NOT_AN_ARTIST_TEXT = re.compile(
+    r'#\s*\d|\bpodcast\b|\bep(isod(ul)?)?\.?\s*\d|\bepisod(ul)?\b|\bemisiune(a)?\b'          # episodes, podcasts
+    rf'|^\d{{1,2}}\s+({MONTHS})\b|^({MONTHS})(\s+\d{{4}})?$|\d{{4}}[.\-/]\d{{2}}[.\-/]\d{{2}}'     # dates
+    rf'|^({DAYS})\b|^\d{{1,2}}\s*[.-]?\s*({DAYS})\b'                                           # weekday slots
+    rf'|^(\d\s*)?({BOOKS})\s*\d+|^(\d\s*)?({BOOKS_NOT_NAMES})$|\bbibli(a|e)\b|\btestament(ul)?\b|\btext biblic\b'
+    r'|www\.|https?://|\.(ro|com|org|net)\b'                                                  # web addresses
+    r'|\bradio\b|\bstatie\b|\bjingle\b|\bspot\b|\breclama\b|\bstiri\b'                      # stations, spots
+    r'|^(unknown|various|necunoscut|artist|track|audio track|mp3|untitled|anonim|autor necunoscut|diverse)'
+    r'(\s+artists?|\s+\d+)?$'                                                                    # placeholders
+    r'|^[^\W\d_]{1,2}$')         # a word's piece ("Mi" of "Mi-e dor"); numbers: NOT_AN_ARTIST, YEAR (a band "1907")
+
+
+def not_an_artist(name: Optional[str]) -> bool:
+    """Whether a name sent as the artist is not a person's or a group's: an episode or podcast, a date or a
+    weekday's programme slot, a Bible reading, a web address, a station, spot or jingle, a placeholder ("Unknown
+    Artist") or a word's piece."""
+    return bool(NOT_AN_ARTIST_TEXT.search(_folded(name or '')))
