@@ -45,6 +45,7 @@ def clean_song_text(value: Optional[str]) -> Optional[str]:
     """
     if value is None:
         return None
-    text = undo_double_utf8(str(value)).replace("\ufeff", "").replace("_", " ")
+    # " _ " is a separator ("Surorile Gorgan _ Doamne sub a Ta aripa"); other underscores are spaces.
+    text = undo_double_utf8(str(value)).replace("\ufeff", "").replace(" _ ", " - ").replace("_", " ")
     text = _EDGE_SEPARATORS.sub("", _AUDIO_FILE_EXTENSION.sub("", " ".join(text.split())))
     return None if is_garbage_song_text(text) else text

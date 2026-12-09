@@ -69,7 +69,7 @@ POSTED_BY = re.compile(r'[\s.,;-]*\b(audio|video|clip)\s+postat\s+de\b.*$', re.I
 # "a", "o" and the like join only a short word ("S - a", "Într - o", "ne - a"): after a long one they are words
 # of their own ("Cunoasterea lui Dumnezeu - o prioritate").
 SPACED_HYPHEN = re.compile(r'(\b[^\W\d_]{1,5} [-–] (?=(a|o|ai|am|ar|au|as|aș|ati|ați)\b))|'
-                           r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le)\b))')
+                           r'([^\W\d_] [-–] (?=(i|l|n|ii|mi|ti|ți|te|ma|mă|ne|va|vă|se|si|și|le)\b|n[^aeiouăâî\W\d]))')
 # YouTube's "Artist - Topic" channels, sent as a title's part.
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
 # A title that names no song: a CD's track ("Track 03"), a player's placeholder.
@@ -163,7 +163,7 @@ LOST_SI = re.compile(r'(?<![\w?])\?([iI])(?![\w?])')
 
 def _tidy_text(text: Optional[str]) -> str:
     text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', repaired(str(text or '')).strip())
-    text = spaced(' '.join(text.replace('_', ' ').split()))
+    text = spaced(' '.join(text.replace(' _ ', ' - ').replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
     text = POSTED_BY.sub('', re.sub(r'\s*\(\s*\)', '', text))
     text = TRACK_NUMBER.sub('', NOISE.sub(' ', HASHTAG.sub(' ', WITH_CREDIT.sub('', TOPIC.sub('', text)))))
@@ -321,11 +321,12 @@ TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghit
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
-MONTH_DATE = re.compile(rf'^(\d{{1,2}}\s+)?({MONTHS})\b(\s+\d{{4}})?\s*$|^\d{{1,2}}\s+({MONTHS})\b|'
+# A month alone is no date ("March", the Nutcracker's): it takes a day or a year.
+MONTH_DATE = re.compile(rf'^(\d{{1,2}}\s+({MONTHS})\b(\s+\d{{4}})?|({MONTHS})\s+\d{{4}})\s*$|^\d{{1,2}}\s+({MONTHS})\b|'
                         r'\b\d{1,2}[.]\d{2}[.]\d{4}\b|^\d{6}$')
 # A date in a title or a programme's name: "09 decembrie 2026", "9 dec", "09.12.2026", "2026-12-09".
 DATE_TEXT = re.compile(rf'\b\d{{1,2}}\s+({MONTHS})\b\.?(\s+\d{{4}})?|\b\d{{1,2}}[./-]\d{{1,2}}[./-]\d{{2,4}}\b|'
-                       r'\b\d{4}-\d{2}-\d{2}\b', re.IGNORECASE)
+                       r'\b\d{4}[.\-/]\d{2}[.\-/]\d{2}\b', re.IGNORECASE)
 EPISODE = re.compile(r'\s*[(-]?\s*\b(ep|episodul|episod|editia|ed)\.?\s*\d+\)?', re.IGNORECASE)
 DEVOTIONAL = re.compile(r'(pentru astazi|calendar de rugaciune|samanta buna|un gand pentru|painea zilnica|'
                         r'meditatia zilei|versetul zilei|gandul zilei)')
