@@ -61,10 +61,11 @@ struct AmbientLyrics: View {
 
     /// Three lines at the largest size, and the window's faded edges.
     static let height: CGFloat = LyricsColumn.height(for: LyricLineFit.size)
-    /// The lines' room: wide, clear of the right edge.
-    static let width: CGFloat = 1600
-    /// Above what plays, under the window's faded edge.
-    static let gap: CGFloat = 20
+    /// The lines' room: wide, from the song's name (`AmbientLayout`), and
+    /// clear of the right edge.
+    static let width: CGFloat = 1440
+    /// Above what plays, the middle line about the screen's middle.
+    static let gap: CGFloat = 72
     /// From one line, or one page, to the next: a slow, soft scroll.
     static let move: Animation = .easeInOut(duration: 0.75)
 
