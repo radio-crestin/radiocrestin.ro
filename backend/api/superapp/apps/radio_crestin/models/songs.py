@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from .artists import Artists
 from .content_categories import ContentCategory
 from .on_demand import on_demand_field
-from ...storage.config import get_public_storage
+from ...storage.config import get_private_storage, get_public_storage
 
 
 class LyricsSource(models.TextChoices):
@@ -81,6 +81,14 @@ class Songs(models.Model):
         help_text=_("Their times count from 0:00 of the song's recording, which the stations' audio is matched to."),
     )
     # Kept with the song so the now-playing payloads can say so without loading the lyrics.
+    # The song as its makers publish it: their audio file, and where it is listened to. Filled by editors (later
+    # from the artists themselves); the apps' YouTube link prefers youtube_url to the recording the worker found.
+    audio = models.FileField(_("Audio"), storage=get_private_storage, upload_to='songs/audio/', blank=True,
+                             help_text=_("The song's audio file, as its makers give it."))
+    duration_seconds = models.FloatField(_("Duration (s)"), null=True, blank=True)
+    youtube_url = models.URLField(_("YouTube"), blank=True, default='', max_length=500)
+    spotify_url = models.URLField(_("Spotify"), blank=True, default='', max_length=500)
+    apple_music_url = models.URLField(_("Apple Music"), blank=True, default='', max_length=500)
     has_lyrics = models.BooleanField(_("Has lyrics"), default=False, editable=False)
     on_demand = on_demand_field()
     # Kept by services/on_demand.py from this song's, its artist's and its YouTube channel's decisions.

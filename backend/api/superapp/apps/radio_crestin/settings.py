@@ -19,11 +19,12 @@ def extend_superapp_settings(main_settings):
             # If SecurityMiddleware not found, add at the beginning
             main_settings['MIDDLEWARE'].insert(0, middleware_class)
 
-    # Add app-specific navigation to the admin sidebar
+    # The admin sidebar: Radio Crestin's pages in four groups, by what an editor looks for.
     main_settings['UNFOLD']['SIDEBAR']['navigation'] += [
         {
-            "title": _("Radio Crestin"),
+            "title": _("Stations"),
             "icon": "radio",
+            "collapsible": True,
             "items": [
                 {
                     "title": lambda request: _("Radio Stations"),
@@ -38,16 +39,71 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_stationgroups"),
                 },
                 {
-                    "title": lambda request: _("Artists"),
-                    "icon": "person",
-                    "link": reverse_lazy("admin:radio_crestin_artists_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_artists"),
+                    "title": lambda request: _("Station to Group"),
+                    "icon": "link",
+                    "link": reverse_lazy("admin:radio_crestin_stationtostationgroup_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationtostationgroup"),
                 },
+                {
+                    "title": lambda request: _("Station Streams"),
+                    "icon": "stream",
+                    "link": reverse_lazy("admin:radio_crestin_stationstreams_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationstreams"),
+                },
+                {
+                    "title": lambda request: _("Metadata Fetch"),
+                    "icon": "sync",
+                    "link": reverse_lazy("admin:radio_crestin_stationsmetadatafetch_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsmetadatafetch"),
+                },
+                {
+                    "title": lambda request: _("Metadata Categories"),
+                    "icon": "category",
+                    "link": reverse_lazy("admin:radio_crestin_stationmetadatafetchcategories_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationmetadatafetchcategories"),
+                },
+                {
+                    "title": lambda request: _("Now Playing"),
+                    "icon": "play_circle",
+                    "link": reverse_lazy("admin:radio_crestin_stationsnowplaying_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsnowplaying"),
+                },
+                {
+                    "title": lambda request: _("Now Playing History"),
+                    "icon": "history",
+                    "link": reverse_lazy("admin:radio_crestin_stationsnowplayinghistory_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsnowplayinghistory"),
+                },
+                {
+                    "title": lambda request: _("Station Uptime"),
+                    "icon": "trending_up",
+                    "link": reverse_lazy("admin:radio_crestin_stationsuptime_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsuptime"),
+                },
+                {
+                    "title": lambda request: _("Playlist Items"),
+                    "icon": "playlist_play",
+                    "link": reverse_lazy("admin:radio_crestin_stationplaylistitems_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationplaylistitems"),
+                },
+            ]
+        },
+        {
+            "title": _("Songs and artists"),
+            "icon": "music_note",
+            "collapsible": True,
+            "items": [
                 {
                     "title": lambda request: _("Songs"),
                     "icon": "music_note",
                     "link": reverse_lazy("admin:radio_crestin_songs_changelist"),
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
+                },
+                {
+                    "title": lambda request: _("Artists"),
+                    "icon": "person",
+                    "link": reverse_lazy("admin:radio_crestin_artists_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_artists"),
                 },
                 {
                     "title": lambda request: _("Songs without lyrics"),
@@ -91,85 +147,18 @@ def extend_superapp_settings(main_settings):
                     "link": reverse_lazy("admin:radio_crestin_songthumbnailchecks_changelist"),
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songthumbnailchecks"),
                 },
-                {
-                    "title": lambda request: _("Now Playing"),
-                    "icon": "play_circle",
-                    "link": reverse_lazy("admin:radio_crestin_stationsnowplaying_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsnowplaying"),
-                },
-                {
-                    "title": lambda request: _("Now Playing History"),
-                    "icon": "history",
-                    "link": reverse_lazy("admin:radio_crestin_stationsnowplayinghistory_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsnowplayinghistory"),
-                },
-                {
-                    "title": lambda request: _("Station Uptime"),
-                    "icon": "trending_up",
-                    "link": reverse_lazy("admin:radio_crestin_stationsuptime_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsuptime"),
-                },
+            ]
+        },
+        {
+            "title": _("App content"),
+            "icon": "campaign",
+            "collapsible": True,
+            "items": [
                 {
                     "title": lambda request: _("Posts"),
                     "icon": "article",
                     "link": reverse_lazy("admin:radio_crestin_posts_changelist"),
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_posts"),
-                },
-                {
-                    "title": lambda request: _("Station Streams"),
-                    "icon": "stream",
-                    "link": reverse_lazy("admin:radio_crestin_stationstreams_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationstreams"),
-                },
-                {
-                    "title": lambda request: _("Playlist Items"),
-                    "icon": "playlist_play",
-                    "link": reverse_lazy("admin:radio_crestin_stationplaylistitems_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationplaylistitems"),
-                },
-                {
-                    "title": lambda request: _("Metadata Categories"),
-                    "icon": "category",
-                    "link": reverse_lazy("admin:radio_crestin_stationmetadatafetchcategories_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationmetadatafetchcategories"),
-                },
-                {
-                    "title": lambda request: _("Station to Group"),
-                    "icon": "link",
-                    "link": reverse_lazy("admin:radio_crestin_stationtostationgroup_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationtostationgroup"),
-                },
-                {
-                    "title": lambda request: _("Metadata Fetch"),
-                    "icon": "sync",
-                    "link": reverse_lazy("admin:radio_crestin_stationsmetadatafetch_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsmetadatafetch"),
-                },
-                {
-                    "title": lambda request: _("Listening Sessions"),
-                    "icon": "headphones",
-                    "link": reverse_lazy("admin:radio_crestin_listeningsessions_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_listeningsessions"),
-                },
-                {
-                    "title": lambda request: _("Reviews"),
-                    "icon": "star",
-                    "link": reverse_lazy("admin:radio_crestin_reviews_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_reviews"),
-                },
-                {
-                    "title": lambda request: _("Share Links"),
-                    "icon": "share",
-                    "link": reverse_lazy("admin:radio_crestin_sharelink_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_sharelink"),
-                },
-                {
-                    "title": lambda request: _("Contact Messages"),
-                    "icon": "mail",
-                    "link": reverse_lazy("admin:radio_crestin_contactmessage_changelist"),
-                    "badge": "superapp.apps.radio_crestin.admin.contact_messages.new_messages_badge",
-                    "badge_variant": "danger",
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_contactmessage"),
                 },
                 {
                     "title": lambda request: _("Announcements"),
@@ -207,6 +196,45 @@ def extend_superapp_settings(main_settings):
                     "link": reverse_lazy("admin:radio_crestin_backgroundvideo_changelist"),
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_backgroundvideo"),
                 },
+            ]
+        },
+        {
+            "title": _("Listeners"),
+            "icon": "people",
+            "collapsible": True,
+            "items": [
+                {
+                    "title": lambda request: _("App Users"),
+                    "icon": "people",
+                    "link": reverse_lazy("admin:radio_crestin_appusers_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_appusers"),
+                },
+                {
+                    "title": lambda request: _("Listening Sessions"),
+                    "icon": "headphones",
+                    "link": reverse_lazy("admin:radio_crestin_listeningsessions_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_listeningsessions"),
+                },
+                {
+                    "title": lambda request: _("Reviews"),
+                    "icon": "star",
+                    "link": reverse_lazy("admin:radio_crestin_reviews_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_reviews"),
+                },
+                {
+                    "title": lambda request: _("Share Links"),
+                    "icon": "share",
+                    "link": reverse_lazy("admin:radio_crestin_sharelink_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_sharelink"),
+                },
+                {
+                    "title": lambda request: _("Contact Messages"),
+                    "icon": "mail",
+                    "link": reverse_lazy("admin:radio_crestin_contactmessage_changelist"),
+                    "badge": "superapp.apps.radio_crestin.admin.contact_messages.new_messages_badge",
+                    "badge_variant": "danger",
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_contactmessage"),
+                },
                 {
                     "title": lambda request: _("Forms"),
                     "icon": "ballot",
@@ -230,12 +258,6 @@ def extend_superapp_settings(main_settings):
                     "icon": "video_settings",
                     "link": reverse_lazy("admin:radio_crestin_sessionrecordingoverride_changelist"),
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_sessionrecordingoverride"),
-                },
-                {
-                    "title": lambda request: _("App Users"),
-                    "icon": "people",
-                    "link": reverse_lazy("admin:radio_crestin_appusers_changelist"),
-                    "permission": lambda request: request.user.has_perm("radio_crestin.view_appusers"),
                 },
             ]
         },

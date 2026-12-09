@@ -400,8 +400,11 @@ YOUTUBE_VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}')
 
 
 def youtube_url(song) -> Optional[str]:
-    """The song's own recording on YouTube, once the lyrics worker found and processed it; None before. Reads
-    the song's recording as loaded with it (select_related('recording')): no query when it was."""
+    """The song's own video on YouTube: the one an editor set on the song, else its recording's once the lyrics
+    worker found and processed it; None before. Reads the song's recording as loaded with it
+    (select_related('recording')): no query when it was."""
+    if getattr(song, 'youtube_url', ''):
+        return song.youtube_url
     try:
         recording = song.recording
     except SongRecording.DoesNotExist:
