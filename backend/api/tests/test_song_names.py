@@ -90,7 +90,7 @@ def tidy(title, artist):
     ('Joy To the World', 'FBCP Worship \ufffd Joy To the World', ('Joy To the World', 'FBCP Worship')),
     ('te laudam', 'Lucian &amp;Adelina', ('Te laudam', 'Lucian & Adelina')),
     ('EU STRIG LAUDAT SA FIE DOMNUL', 'Luana Ady', ('Eu strig laudat sa fie Domnul', 'Luana Ady')),
-    ('fr.alba - glorii din cer', 'fr.alba', ('Glorii din cer', 'fr.alba')),
+    ('fr.alba - glorii din cer', 'fr.alba', ('Glorii din cer', 'Fr.alba')),
     ('Veniţi cu credinţă', 'Dan Dumitrana', ('Veniți cu credință', 'Dan Dumitrana')),
     ('Noapte Sfântã', 'Adi Gliga', ('Noapte Sfântă', 'Adi Gliga')),
     ('05 - Nicidecum Eu Nu Am Sa Te Las(www.iertare.ro)', 'Biji Din Barbulesti',
@@ -275,7 +275,7 @@ def test_promos_and_a_stations_own_are_not_songs(title, artist, expected):
     ('Messis - a venit Craciunul', '', ('A venit Craciunul', 'Messis')),
     ('Cunoasterea lui Dumnezeu - o prioritate', 'Sorin Covaci', ('Cunoasterea lui Dumnezeu - o prioritate', 'Sorin Covaci')),
     ('Speranta / Veniti la Betlleem', 'Speranta vol.27', ('Veniti la Betlleem', 'Speranta')),
-    ('untdelemn si apa vie, audio postat de mesagerul', 'daniel hirtie', ('Untdelemn si apa vie', 'daniel hirtie')),
+    ('untdelemn si apa vie, audio postat de mesagerul', 'daniel hirtie', ('Untdelemn si apa vie', 'Daniel Hirtie')),
 ])
 def test_hyphens_credits_and_uploads(title, artist, expected):
     assert tidy(title, artist) == expected
@@ -375,3 +375,32 @@ def test_placeholders_are_no_artists(artist):
 def test_a_band_named_by_a_year_stays_before_it_is_known():
     assert song_names.tidy('Intr-o iesle', '1907') == ('Intr-o iesle', '1907')
     assert song_names.tidy('Promo RadioSOS', '2024') == ('Promo RadioSOS', None)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('ma pe stanca Ta - Speranta si Prietenii', 'Du', ('Du-ma pe stanca Ta', 'Speranta si Prietenii')),
+    ('ai dat harul', 'Simina vol.3 -Mi', ('Mi-ai dat harul', 'Simina')),
+    ('lea - Intalnirea decisiva', 'Papa Paul al VI', ('Intalnirea decisiva', 'Papa Paul al VI-lea')),
+    ('mi inima - corul de copii SCLIPIRI', 'Schimba', ('Schimba-mi inima', 'corul de copii SCLIPIRI')),
+    ('mi plec genunchi', 'Jeanina Ivascu', ('Mi plec genunchi', 'Jeanina Ivascu')),    # a name: not rejoined
+    ('intr o iesle mică', 'Izvorașul', ('Intr o iesle mică', 'Izvorașul')),
+    ('am o pace', 'elvis din barbulesti', ('Am o pace', 'Elvis din Barbulesti')),     # a name in small letters
+    ('ai uitat ca', 'De ce', ('De ce-ai uitat ca', None)),
+])
+def test_a_title_split_at_its_hyphen_is_rejoined(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('esti-necuprins-in-bunatate-master', '085', ('Esti necuprins in bunatate', None)),
+    ('Nu-i-singur-iuda-vinovat', '', ('Nu-i singur iuda vinovat', None)),
+    ('J-E-S-U-S', 'Elim', ('J-E-S-U-S', 'Elim')),
+    ('A-scul-ta-rea', 'Amalia Decean', ('A-scul-ta-rea', 'Amalia Decean')),
+    ('colind nou', 'O stea rắsare în depărtare', ('O stea răsare în depărtare', None)),
+    ('un dor adinc mä arde', 'dobric', ('Un dor adinc mă arde', 'Dobric')),
+    ('DE CINE SÄ MÄ TEM', 'Speranta', ('De cine să mă tem', 'Speranta')),
+    ('Nacht und Träume', 'Franz Schubert', ('Nacht und Träume', 'Franz Schubert')),
+    ('Isus e Domn', 'speranta si prietenii', ('Isus e Domn', 'Speranta si Prietenii')),
+])
+def test_file_names_stand_in_letters_genres_and_small_names(title, artist, expected):
+    assert tidy(title, artist) == expected

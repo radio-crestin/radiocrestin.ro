@@ -100,7 +100,7 @@ NAME = r"(?:[A-ZĂÂÎȘȚŞŢ][\w'.]*|și|si|&|and)"
 GLUED = re.compile(rf'^({NAME}(?:\s+{NAME}){{1,4}})-(?=[A-ZĂÂÎȘȚŞŢ])(.+)$')
 # A track number, a date or a time where the artist should be ("07", "081226", "12.00 003"); bands named
 # by a number ("1907", "477") stay.
-NOT_AN_ARTIST = re.compile(r'\d{1,2}|\d{5,}|[\d\s]*[.:][\d\s.:]*')     # "477" is a band
+NOT_AN_ARTIST = re.compile(r'\d{1,2}|0\d{2}|\d{5,}|[\d\s]*[.:][\d\s.:]*')     # "477" is a band, "085" a track
 YEAR = re.compile(r'(19|20)\d{2}')
 # Bands named by a year: a year's rule would drop them before they could become known (song_variants.known_artist).
 YEAR_BANDS = frozenset({'1907'})
@@ -251,12 +251,100 @@ def _without(text: str, other: str) -> str:
     return ' - '.join(kept) if kept and len(kept) < len(parts) else text
 
 
+# Letters a station typed for "ă": "ä" outside German ("DE CINE SÄ MÄ TEM"), and "ă" with a tone mark ("rắsare").
+# "Ä" before a stray byte is double-encoded UTF-8's ("PersonalitÄ\x83i"): song_text repairs it.
+BREVE_STANDIN = re.compile(r'[äÄ](?![\x80-\xbf?])')
+TONED_BREVES = str.maketrans({'ắ': 'ă', 'ằ': 'ă', 'ẳ': 'ă', 'ẵ': 'ă', 'ặ': 'ă',
+                              'Ắ': 'Ă', 'Ằ': 'Ă', 'Ẳ': 'Ă', 'Ẵ': 'Ă', 'Ặ': 'Ă'})
+GERMAN = re.compile(r'[öüßÖÜ]|\b(und|der|die|das|ich|ist|für|nacht|bist|gott|herr|lied)\b', re.IGNORECASE)
+# A word's lowercase piece after its hyphen: "Du-mă", "Mi-ai", "VI-lea". Sent alone at a title's start it is
+# the rest of a title a station split at that hyphen; inside a name it is no name's ("Schimbă-mi inima").
+CLITICS = ('mi|ti|ți|ma|mă|ne|va|vă|se|te|le|ai|am|ar|au|i|l|n|lea')
+HYPHEN_PIECE = re.compile(rf'^({CLITICS})(?=\s|$)')
+CLITIC_HYPHEN = re.compile(rf'[^\W\d_]-({CLITICS}|o|a)\b')
+ROMAN = re.compile(r'\b[IVXLC]+$')
+# An album's name and a piece of the title before the hyphen: "Simina vol.3 -Mi" | "ai dat harul".
+ARTIST_THEN_PIECE = re.compile(r'^(?P<artist>.+?)\s+-(?P<piece>[^\W\d_]{1,3})$')
+# A title sent as a file's name: "esti-necuprins-in-bunatate-master".
+FILE_SUFFIX = re.compile(r'\s+(master|mastered|final|mix|v\d+)$', re.IGNORECASE)
+# A genre sent as the title, the song as the artist: "O stea răsare în depărtare" | "colind nou".
+GENRE_TITLE = re.compile(r'^(colinde?|colind nou|cantare|cantec|imn|worship)$')
+SMALL_WORDS = frozenset({'si', 'și', 'de', 'din', 'cu', 'la', 'in', 'în', 'and', 'of', 'the', '&'})
+
+
+def _romanian_letters(title: str, artist: str) -> tuple[str, str]:
+    """`title` and `artist` with the letters stations type for "ă" as "ă", unless they are German."""
+    title, artist = title.translate(TONED_BREVES), artist.translate(TONED_BREVES)
+    if GERMAN.search(f'{title} {artist}'):
+        return title, artist
+    return BREVE_STANDIN.sub(_breve, title), BREVE_STANDIN.sub(_breve, artist)
+
+
+def _breve(letter: re.Match) -> str:
+    """"ă" in a word in small letters ("NÄscut", "mä"), "Ă" in capitals ("MÄNA")."""
+    before = letter.string[letter.start() - 1:letter.start()]
+    return 'ă' if letter.group() == 'ä' or before.islower() else 'Ă'
+
+
+def _rejoined(title: str, artist: str, is_artist: Callable[[str], bool]) -> tuple[str, str]:
+    """(title, artist) of a title a station split at a hyphen, put back together: "Du" | "ma pe stanca Ta" as
+    "Du-ma pe stanca Ta", "Simina vol.3 -Mi" | "ai dat harul" as "Mi-ai dat harul" by "Simina vol.3",
+    "Papa Paul al VI" | "lea - Intalnirea" as "Intalnirea" by "Papa Paul al VI-lea"."""
+    if not artist or not (piece := HYPHEN_PIECE.match(title)):
+        return title, artist
+    if piece.group(1) == 'lea' and ROMAN.search(artist):
+        return title[3:].strip(' -–'), f'{artist}-lea'
+    if piece.group(1) == 'lea':
+        return title, artist
+    if album := ARTIST_THEN_PIECE.match(artist):
+        return f"{album.group('piece')}-{title}", album.group('artist')
+    # One word ("Du", "Schimba"), or words in small letters after a capital ("Nu ai motive sa"); a name sent all
+    # in small letters ("elvis din barbulesti") is a name.
+    no_name = len(artist.split()) == 1 or (artist != artist.lower() and any(
+        word[:1].islower() and word not in SMALL_WORDS for word in artist.split()[1:]))
+    if no_name and not is_artist(artist) and not GROUP_FIRST.match(_folded(artist)):
+        return f'{artist}-{title}', ''
+    return title, artist
+
+
+def _unhyphened(title: str) -> str:
+    """A title sent as a file's name with spaces again: "esti-necuprins-in-bunatate-master" as "esti necuprins in
+    bunatate"; a word's own hyphen stays ("Nu-i"), and so does a name spelled out ("J-E-S-U-S")."""
+    pieces = title.split('-')
+    # Two words of four letters or more: not a word spelled out ("J-E-S-U-S", "A-scul-ta-rea").
+    if ' ' in title or '_' in title or len(pieces) < 4 or sum(len(piece) >= 4 for piece in pieces) < 2:
+        return title
+    text = pieces[0]
+    for piece in pieces[1:]:
+        text += ('-' if HYPHEN_PIECE.fullmatch(piece.lower()) else ' ') + piece
+    return FILE_SUFFIX.sub('', text)
+
+
+def _name_case(name: str) -> str:
+    """A name sent all in small letters with capitals: "aurica murasan" as "Aurica Murasan"."""
+    if not name or name != name.lower():
+        return name
+    return ' '.join(word if index and word in SMALL_WORDS else word[:1].upper() + word[1:]
+                    for index, word in enumerate(name.split()))
+
+
+def _a_phrase(text: str) -> bool:
+    """Whether `text` reads as a title, not a name: capitalized, with two or more small words of three letters."""
+    words = text.split()
+    return words[:1] != [] and words[0][:1].isupper() and sum(
+        1 for word in words[1:] if word[:1].islower() and len(word) >= 3 and word not in SMALL_WORDS) >= 2
+
+
 def tidy(title: Optional[str], artist: Optional[str],
          is_artist: Callable[[str], bool] = lambda name: False) -> tuple[Optional[str], Optional[str]]:
     """(title, artist) put right; title None when nothing in it is a song's title.
     `is_artist(name)`: whether `name` is a known artist's (song_variants.known_artist): one that many songs
     name as their artist and few as their title, so a station that swaps the two does not make one."""
     title, artist = ' '.join(str(title or '').split()), ' '.join(str(artist or '').split())
+    title, artist = _romanian_letters(_unhyphened(title), artist)
+    title, artist = _rejoined(title, artist, is_artist)
+    if GENRE_TITLE.fullmatch(_folded(title)) and _a_phrase(artist):
+        title, artist = artist, ''
     if _folded(artist) in HYPHENED_WORDS and SPLIT_REST.match(title):
         # The title a station split at its hyphen ("Mi" | "e dor" for "Mi-e dor"): one title again.
         title, artist = f'{artist}-{title}', ''
@@ -275,6 +363,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     sent_artist = _tidy_text(artist)
     artist = _artist_or_none(sent_artist, is_artist) or ''
     if not artist and (split := _split(title)):
+        if CLITIC_HYPHEN.search(split[0]) and not CLITIC_HYPHEN.search(split[1]):
+            split = split[1], split[0]       # "Schimba-mi inima - corul de copii SCLIPIRI": the title first
         named = _artist_or_none(_tidy_text(split[0]), is_artist) or ''
         # A name, or noise before the title ("2024 - Promo"); words that are no name stay in the title.
         if named or _filler(split[0]):
@@ -306,6 +396,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
+    artist = _name_case(artist)
     if artist and GROUP_FIRST.match(artist):
         artist = artist[:1].upper() + artist[1:]     # "grupul ELDAD" as "Grupul ELDAD"
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
