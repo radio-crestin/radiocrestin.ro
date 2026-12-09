@@ -183,12 +183,18 @@ private struct RecentSongRow: View {
 /// A recent song on YouTube, as a playlist's YouTube clips are shown: on
 /// the left the song and "Închide", on the right a code that opens it on
 /// the phone: its own video when the API has one, else the search for it
-/// (`YouTubeLink.song(title:artist:youtubeUrl:)`). Back closes it.
+/// (`YouTubeLink.song(title:artist:youtubeUrl:)`). A song's own video also
+/// opens here, in the YouTube app ("Deschide în YouTube"), which takes
+/// over the sound: the radio pauses as for any other app's audio. Back
+/// closes it.
 struct SongOnYouTubeSheet: View {
     let song: SongEntry
     let onDismiss: () -> Void
     /// Dark over the whole screen; false in a sheet, which has its own.
     var fillsScreen = true
+
+    @State private var youTubeStatus: YouTubeOpenStatus?
+    @FocusState private var openButtonFocused: Bool
 
     var body: some View {
         ZStack {
@@ -225,13 +231,60 @@ struct SongOnYouTubeSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            // Only the phone opens it: the YouTube app on Apple TV opens
-            // for a search link but shows its home, not the results. A
-            // song's own video keeps to the same code.
-            DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
+            if song.hasYouTubeVideo {
+                HStack(spacing: Theme.Spacing.md) {
+                    openOnTVButton
+                    DoneButton(title: "Închide", action: onDismiss)
+                }
                 .padding(.top, Theme.Spacing.md)
+                Text(youTubeStatus?.message ?? " ")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(
+                        youTubeStatus == .failed
+                            ? Color.yellow : Theme.textSecondary
+                    )
+                    .lineLimit(2)
+                    // Two lines held whether it says something or not, so
+                    // nothing above it moves.
+                    .frame(height: 60, alignment: .topLeading)
+                    .animation(.easeInOut(duration: 0.25), value: youTubeStatus)
+            } else {
+                // Only the phone opens a search: the YouTube app on Apple
+                // TV opens for a search link but shows its home, not the
+                // results.
+                DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
+                    .padding(.top, Theme.Spacing.md)
+            }
         }
         .frame(maxWidth: 760, alignment: .leading)
+    }
+
+    /// Opens the song's own video in the YouTube app, focused first.
+    private var openOnTVButton: some View {
+        Button(action: openOnTV) {
+            Label("Deschide în YouTube", systemImage: "arrow.up.forward.app")
+                .font(.system(size: 28, weight: .semibold))
+                .padding(.horizontal, Theme.Spacing.lg)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .focused($openButtonFocused)
+        .task {
+            // Over a screen whose control kept the focus, as DoneButton's
+            // `isOnlyControl`.
+            try? await Task.sleep(for: .milliseconds(50))
+            openButtonFocused = true
+        }
+    }
+
+    private func openOnTV() {
+        youTubeStatus = .opening
+        Task {
+            let opened = await YouTubeLink.open(
+                YouTubeLink.appURLs(forSong: song.youtubeUrl)
+            )
+            youTubeStatus = opened ? nil : .failed
+        }
     }
 
     /// The code on its white plate (scanners need the contrast), without

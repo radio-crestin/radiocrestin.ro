@@ -18,10 +18,7 @@ enum YouTubeLink {
         switch item.type.lowercased() {
         case "youtube":
             guard let id = videoId(in: item.url) else { return [] }
-            candidates = [
-                "youtube://www.youtube.com/watch?v=\(id)",
-                "youtube://watch/\(id)",
-            ]
+            return appURLs(forVideo: id)
         case "youtube_playlist":
             guard let id = playlistId(in: item.url) else { return [] }
             candidates = ["youtube://www.youtube.com/playlist?list=\(id)"]
@@ -29,6 +26,22 @@ enum YouTubeLink {
             return []
         }
         return candidates.compactMap(URL.init(string:))
+    }
+
+    /// The app links to try for a song's own video (`video(_:)`); none for
+    /// a song without one, whose search the app would not land on.
+    static func appURLs(forSong youtubeUrl: String?) -> [URL] {
+        guard let video = video(youtubeUrl),
+              let id = videoId(in: video.absoluteString)
+        else { return [] }
+        return appURLs(forVideo: id)
+    }
+
+    private static func appURLs(forVideo id: String) -> [URL] {
+        [
+            "youtube://www.youtube.com/watch?v=\(id)",
+            "youtube://watch/\(id)",
+        ].compactMap(URL.init(string:))
     }
 
     /// Opens `item` in the YouTube app. False when no link opened it: the

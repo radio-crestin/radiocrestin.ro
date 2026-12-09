@@ -30,6 +30,26 @@ final class SongOnYouTubeTests: XCTestCase {
         )
     }
 
+    func test_a_song_with_its_own_video_opens_in_the_youtube_app_too() {
+        XCTAssertEqual(
+            YouTubeLink.appURLs(forSong: "https://youtu.be/X3RvK_bJris?si=abc")
+                .map(\.absoluteString),
+            [
+                "youtube://www.youtube.com/watch?v=X3RvK_bJris",
+                "youtube://watch/X3RvK_bJris",
+            ]
+        )
+    }
+
+    func test_a_song_without_its_own_video_has_no_youtube_app_link() {
+        // The app lands on its home for a search: only the phone gets one.
+        for youtubeUrl in [nil, "", "http://www.youtube.com/watch?v=X3RvK_bJris",
+                           "https://www.youtube.com/watch?v=X3RvK"] {
+            XCTAssertTrue(YouTubeLink.appURLs(forSong: youtubeUrl).isEmpty,
+                          youtubeUrl ?? "nil")
+        }
+    }
+
     func test_the_video_link_is_the_plain_watch_link() {
         let links = [
             "https://youtube.com/watch?v=X3RvK_bJris&t=30s",
