@@ -30,6 +30,8 @@ class InboxAdmin(SuperAppModelAdmin):
                  name='email_thread_compose_draft'),
             path('attachment/<uuid:pk>/', view(lambda request, pk: inbox.attachment(request, self, pk)),
                  name='email_attachment'),
+            path('<uuid:pk>/status/', view(lambda request, pk: inbox.thread_status(request, self, pk)),
+                 name='email_thread_status'),
             *super().get_urls(),
         ]
 

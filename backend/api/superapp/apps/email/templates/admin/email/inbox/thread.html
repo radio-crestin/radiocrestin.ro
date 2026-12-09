@@ -30,10 +30,10 @@
             <span class="mail-chip">{{ thread_folder }}</span>
         </header>
 
-        <div class="mail-messages">
+        <div class="mail-messages" data-mail-status-url="{% url 'admin:email_thread_status' thread.pk %}">
         {% for item in items %}
             {% with email=item.email %}
-            <details class="mail-message{% if email.is_draft %} is-draft{% endif %}"{% if item.open %} open{% endif %}>
+            <details class="mail-message{% if email.is_draft %} is-draft{% endif %}" id="m-{{ email.pk }}"{% if item.open %} open{% endif %}>
                 <summary class="mail-message-head">
                     <span class="mail-avatar" style="--hue: {{ email.from_email|hue }}" aria-hidden="true">{{ item.name|initial }}</span>
                     <span class="mail-message-who">
@@ -49,7 +49,9 @@
                     </span>
                     <span class="mail-message-meta">
                         {% if email.attachments.all %}<span class="material-symbols-outlined mail-clip" aria-label="{% trans 'Has attachments' %}">attach_file</span>{% endif %}
-                        {% if not email.is_incoming and not email.is_draft %}<span class="mail-status is-{{ email.status }}">{{ email.get_status_display }}</span>{% endif %}
+                        {% if not email.is_incoming and not email.is_draft %}
+                            <span class="mail-status is-{{ email.status }}" data-mail-status="{{ email.pk }}"{% if item.waiting %} data-mail-waiting{% endif %} role="status"><span class="mail-spinner" aria-hidden="true"></span><span data-mail-status-label>{{ item.status_label }}</span></span>
+                        {% endif %}
                         <time datetime="{{ email.received_at|default:email.sent_at|default:email.created_at|date:'c' }}"
                               title="{{ email.received_at|default:email.sent_at|default:email.created_at|date:'j M Y, H:i' }}">{{ email.received_at|default:email.sent_at|default:email.created_at|date:"j M, H:i" }}</time>
                         {% if can_reply and not email.is_draft %}

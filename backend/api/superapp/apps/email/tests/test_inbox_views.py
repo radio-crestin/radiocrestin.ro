@@ -1,16 +1,33 @@
+from contextlib import contextmanager
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from superapp.apps.email import tasks
 from superapp.apps.email.connectors import SendResult
 from superapp.apps.email.models import Direction, Email, Kind, Status
 from superapp.apps.email.services import attachments, inbound, outbox
 from superapp.apps.email.tests.helpers import STORAGE_PATH, admin_user, mailbox
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 64
+
+
+@contextmanager
+def sending_in_background():
+    """Holds the background send until the test calls started(), then runs it as the worker would."""
+    queued = []
+
+    def started():
+        while queued:
+            tasks.send_email(queued.pop(0))
+
+    with mock.patch('superapp.apps.email.services.outbox.transaction.on_commit', side_effect=lambda callback: callback()), \
+            mock.patch('superapp.apps.email.tasks.send_email.delay', side_effect=queued.append):
+        yield started
 
 
 @override_settings(SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
@@ -85,13 +102,19 @@ class InboxTests(TestCase):
         url = reverse('admin:email_thread_compose') + f'?reply={self.received.pk}'
         form = self.client.get(url)
         self.assertContains(form, 'Re: Hello')
-        with mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p1')) as send:
+        with sending_in_background() as started, \
+                mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p1')) as send:
             response = self.client.post(url, {
                 'mailbox': self.mailbox.pk, 'to': 'ana@example.com', 'cc': '', 'bcc': '', 'subject': 'Re: Hello',
                 'body': '<p>Sure, <b>yes</b><img src=x onerror=alert(1)></p>', 'kind': Kind.REPLY,
                 'files': SimpleUploadedFile('photo.png', PNG, 'image/png'), 'action': 'send',
             })
-        self.assertRedirects(response, reverse('admin:email_thread_change', args=(self.thread.pk,)))
+            queued = Email.objects.get(parent=self.received)
+            # The page goes straight to the conversation, at the reply, before the provider is called.
+            self.assertRedirects(response, reverse('admin:email_thread_change', args=(self.thread.pk,)) + f'#m-{queued.pk}',
+                                 fetch_redirect_response=False)
+            self.assertEqual((queued.status, send.call_count), (Status.QUEUED, 0))
+            started()
         reply = send.call_args.args[0]
         self.assertEqual((reply.thread_id, reply.parent_id, reply.status), (self.thread.pk, self.received.pk, Status.SENT))
         self.assertEqual(reply.body_html, '<p>Sure, <b>yes</b></p>')
@@ -107,13 +130,45 @@ class InboxTests(TestCase):
         self.assertRedirects(response, reverse('admin:email_thread_compose_draft', args=(draft.pk,)))
         drafts = self.client.get(reverse('admin:email_thread_changelist') + '?folder=drafts')
         self.assertContains(drafts, 'Plan')
-        with mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p2')):
+        with sending_in_background() as started, \
+                mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p2')):
             self.client.post(reverse('admin:email_thread_compose_draft', args=(draft.pk,)), {
                 'mailbox': self.mailbox.pk, 'to': 'ion@example.com', 'subject': 'Plan', 'body': 'Final',
                 'action': 'send',
             })
+            started()
         draft.refresh_from_db()
         self.assertEqual((draft.status, draft.body_text), (Status.SENT, 'Final'))
+
+    def test_the_conversation_shows_an_email_on_its_way_until_it_is_delivered(self):
+        reply = outbox.create(self.mailbox, to=['ana@example.com'], subject='Re: Hello', text='Hi',
+                              parent=self.received, kind=Kind.REPLY)
+        status_url = reverse('admin:email_thread_status', args=(self.thread.pk,))
+        page = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        self.assertContains(page, f'data-mail-status="{reply.pk}" data-mail-waiting')
+        self.assertContains(page, 'Sending…')
+        self.assertEqual(self.client.get(status_url).json()['emails'],
+                         [{'id': str(reply.pk), 'status': 'queued', 'label': 'Sending…', 'waiting': True}])
+        Email.objects.filter(pk=reply.pk).update(status=Status.SENT, sent_at=timezone.now())
+        self.assertEqual(self.client.get(status_url).json()['emails'][0]['waiting'], True)  # Telnyx reports delivery
+        Email.objects.filter(pk=reply.pk).update(status=Status.DELIVERED)
+        self.assertEqual(self.client.get(status_url).json()['emails'][0], {
+            'id': str(reply.pk), 'status': 'delivered', 'label': 'Delivered', 'waiting': False})
+
+    def test_send_again_queues_a_failed_email(self):
+        failed = outbox.create(self.mailbox, to=['ana@example.com'], subject='Re: Hello', text='Hi',
+                               parent=self.received, kind=Kind.REPLY)
+        Email.objects.filter(pk=failed.pk).update(status=Status.FAILED, error_message='Telnyx said no')
+        with sending_in_background() as started, \
+                mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p3')):
+            response = self.client.post(reverse('admin:email_thread_change', args=(self.thread.pk,)),
+                                        {'action': 'retry', 'email': failed.pk})
+            failed.refresh_from_db()
+            self.assertEqual((failed.status, failed.error_message), (Status.QUEUED, ''))
+            self.assertTrue(response['Location'].endswith(f'#m-{failed.pk}'))
+            started()
+        failed.refresh_from_db()
+        self.assertEqual(failed.status, Status.SENT)
 
     def test_bad_addresses_are_refused(self):
         response = self.client.post(reverse('admin:email_thread_compose'), {
