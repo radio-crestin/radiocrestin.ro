@@ -27,7 +27,10 @@ class Lrclib:
             self.session.headers['Lrclib-Api-Key'] = api_key
 
     def get(self, title: str, artist: str, duration: Optional[float] = None) -> Optional[dict]:
-        """LRCLIB's record of the song (with this duration, ±2 s, when given), None without one."""
+        """LRCLIB's record of the song (with this duration, ±2 s, when given), None without one. It looks songs
+        up by title and artist: without both it answers 400, so it is not asked."""
+        if not title.strip() or not artist.strip():
+            return None
         params = {'track_name': title, 'artist_name': artist}
         if duration:
             params['duration'] = round(duration)

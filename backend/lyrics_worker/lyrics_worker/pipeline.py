@@ -241,7 +241,7 @@ class Pipeline:
 
     def _lrclib_only(self, title: str, artist: str, timings: dict) -> list[dict]:
         with self._stage('search', timings):
-            record = self.lrclib.get(title, artist)
+            record = self._quietly(self.lrclib.get, title, artist)
         version = self._lrclib_version(record)
         return [version.body('')] if version else []
 

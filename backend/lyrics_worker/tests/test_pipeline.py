@@ -400,3 +400,24 @@ def test_church_hubs_song_found_by_the_words_sung_is_only_linked_and_our_lyrics_
     found = versions(result)
     assert set(found) == {'lrclib', 'ai'} and 'Their words' not in found['ai']['lyrics']
     assert result['lrclib_published'] is True
+
+
+def test_a_failing_lrclib_lookup_after_no_match_leaves_the_song_without_lyrics_not_failed(tmp_path):
+    class Refusing(FakeLrclib):
+        def get(self, title, artist, duration=None):
+            raise RuntimeError('400 Client Error: Bad Request')
+
+    result, _, _ = run(tmp_path, questions=FakeQuestions(Verdict(None, 0.9, True, 'None matches')), lrclib=Refusing())
+    assert result['status'] != 'failed' and result['lyrics'] == []
+
+
+def test_lrclib_is_not_asked_for_a_song_without_an_artist():
+    from lyrics_worker.lrclib import Lrclib
+
+    class NoNetwork:
+        def get(self, *args, **kwargs):
+            raise AssertionError('LRCLIB was asked')
+
+    lrclib = Lrclib(None, None)
+    lrclib.session = NoNetwork()
+    assert lrclib.get('Pista 7', '') is None and lrclib.get('', 'Elim') is None
