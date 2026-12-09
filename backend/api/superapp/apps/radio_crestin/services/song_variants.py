@@ -53,6 +53,8 @@ NEAR_ARTISTS, NEAR_WINDOW = 300, 25
 NEAR_CURSOR = 'near-duplicates-after-artist'
 # Two spellings of one artist (merge_artist_spellings): this alike, with a song of the same title, once a day.
 ALIKE_ARTISTS, ARTIST_SPELLINGS_DONE, ARTIST_SPELLINGS_SECONDS = 0.92, 'artist-spellings-merged', 24 * 3600
+# A lead artist's song credited with others after it (merge_lead_artists), once a day.
+LEAD_ARTISTS_DONE = 'lead-artists-merged'
 # A known artist: named by at least this many songs as their artist, and by a third as many as their title.
 KNOWN_ARTIST_SONGS = 5
 KNOWN_ARTIST_SECONDS = 24 * 3600
@@ -576,7 +578,7 @@ def upsert(limit: int = BATCH) -> int:
         return artists + len(songs)
     # The backlog done: a batch of artists' near-duplicates, and once a day artists written two ways (how many
     # were merged: 0 once nothing is left to merge).
-    return merge_near_duplicates() + merge_artist_spellings()
+    return merge_near_duplicates() + merge_artist_spellings() + merge_lead_artists()
 
 
 def merge_near_duplicates(limit: int = NEAR_ARTISTS) -> int:
@@ -611,6 +613,38 @@ def _merge_near(artist_id: int) -> int:
                 kept.save(update_fields=['name', 'updated_at'])
                 remember(kept, keep, _artist_name(kept), Sent(source=SongVariantSource.EXISTING))
     return len(gone)
+
+
+def merge_lead_artists() -> int:
+    """Once a day: a song credited to an artist and, under the same title, to that artist with others after it
+    ("Adi Hentea" and "Adi Hentea, Patrick Stepan & Friends", "Wonder Kids" and "Wonder Kids Choir") is one song,
+    the lead artist's. The lead's name has two words or more ("Andreea" may be anyone's) and starts the other's
+    ("Ramona Lup" does not lead "Catalin si Ramona Lup"). Returns how many songs were merged."""
+    if not cache.add(LEAD_ARTISTS_DONE, True, ARTIST_SPELLINGS_SECONDS):
+        return 0
+    by_words: dict[tuple, int] = {}
+    for pk, name in Artists.objects.order_by('id').values_list('pk', 'name'):
+        by_words.setdefault(tuple(w for w in _words(name) if w not in CONNECTORS), pk)
+    merged = 0
+    for words, pk in list(by_words.items()):
+        lead = next((by_words[words[:count]] for count in range(len(words) - 1, 1, -1) if words[:count] in by_words),
+                    None)
+        if lead and lead != pk:
+            merged += _merge_into_lead(pk, lead)
+    return merged
+
+
+def _merge_into_lead(artist_id: int, lead_id: int) -> int:
+    lead_songs = {tuple(song_names.title_words(name)): song_id for song_id, name
+                  in Songs.objects.filter(artist_id=lead_id, not_a_song='').values_list('pk', 'name')}
+    merged = 0
+    for song in Songs.objects.filter(artist_id=artist_id, not_a_song=''):
+        if into := lead_songs.get(tuple(song_names.title_words(song.name))):
+            merge(song, Songs.objects.get(pk=into))
+            merged += 1
+    if merged:
+        _drop_if_unused(Artists.objects.filter(pk=artist_id).first())
+    return merged
 
 
 def merge_artist_spellings() -> int:

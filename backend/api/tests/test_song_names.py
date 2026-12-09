@@ -501,3 +501,36 @@ def test_dated_readings_previews_and_sermons(title, artist, expected):
 ])
 def test_a_capital_piece_rejoins_and_a_trailing_period_goes(title, artist, expected):
     assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('a, b, keep', [
+    ('Peste Pmânt', 'Peste Pământ', 'Peste Pământ'),            # rve-hunedoara drops ă, ș, ț
+    ('Sfânt eti', 'Sfânt ești', 'Sfânt ești'),
+    ('Clopote rasuna (The Bells)', 'Clopote răsună', 'Clopote răsună'),
+    ('I Am Joseph', 'I Am Joseph (God Is With Us)', 'I Am Joseph'),
+    ('The Heart of Christmas', 'The Hope of Christmas', None),   # two songs
+    ('Psalmul 23', 'Psalmul 24', None),
+])
+def test_one_song_with_a_subtitle_or_letters_dropped(a, b, keep):
+    assert song_names.one_song(a, b) == keep
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Ati auzit buna vestire', 'Speranta vol', ('Ati auzit buna vestire', 'Speranta')),
+    ('Veniti la ape', 'Excelsis Noul Album', ('Veniti la ape', 'Excelsis')),
+    ('Ocean', 'Bethel Music', ('Ocean', 'Bethel Music')),          # "Music" is part of a name
+    ('2 Corinteni 06', '47', ('2 Corinteni 06', None)),
+    ('Speranta vol - Mi-e asa de', 'Speranta vol', ('Mi-e asa de', 'Speranta')),
+    ('Glorie', 'TB Music', ('Glorie', 'TB Music')),
+    ('13 De-as fi fost', '312', ('De-as fi fost', None)),
+    ('Familia Mihai Music', '/', ('Familia Mihai Music', None)),
+    ('Pruncul Salvator2020', 'Silo', ('Pruncul Salvator', 'Silo')),
+    ('e dor de soare', 'Miracole - Mi', ('Mi-e dor de soare', 'Miracole')),
+])
+def test_album_words_numbers_and_glued_years(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_the_news_by_any_name_is_talk():
+    assert song_names.not_a_song('Stirile orei 08', 'IN DIRECT') == 'talk'
+    assert song_names.not_an_artist('MIX')

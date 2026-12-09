@@ -86,7 +86,7 @@ PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|piesa|melodia|melo
                                r'necunoscut|muzica( crestina)?|cantari( crestine)?)(\s*[-–]?\s*\d*)', re.IGNORECASE)
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
 # "Violeta vol.2 - Sunt mantuit": the album, then the song.
-ALBUM_THEN_TITLE = re.compile(r'^.+?\b(vol(ume)?\.?\s*\d+|cd\s*\d+)\b\s*[-–|]\s*(?P<title>.+)$', re.IGNORECASE)
+ALBUM_THEN_TITLE = re.compile(r'^.+?\b(vol(ume)?\.?\s*\d*|cd\s*\d+)\s*[-–|]\s*(?P<title>.+)$', re.IGNORECASE)
 # "Cantari Vechi Speranta vol.02 Canta floare minunata": an album named before the song, no separator.
 ALBUM_BEFORE_TITLE = re.compile(r'^.+?\bvol(ume)?\.?\s*\d+\s+(?P<title>[A-ZĂÂÎȘȚ].+)$', re.IGNORECASE)
 # A group's name sent as the title, the song as the artist ("Tu vorbesti cu inima mea" | "GRUP ELAH").
@@ -102,7 +102,9 @@ NAME = r"(?:[A-ZĂÂÎȘȚŞŢ][\w'.]*|și|si|&|and)"
 GLUED = re.compile(rf'^({NAME}(?:\s+{NAME}){{1,4}})-(?=[A-ZĂÂÎȘȚŞŢ])(.+)$')
 # A track number, a date or a time where the artist should be ("07", "081226", "12.00 003"); bands named
 # by a number ("1907", "477") stay.
-NOT_AN_ARTIST = re.compile(r'\d{1,2}|0\d{2}|\d{5,}|[\d\s]*[.:][\d\s.:]*')     # "477" is a band, "085" a track
+NOT_AN_ARTIST = re.compile(r'\d{1,2}|(?!477$)\d{3}|\d{5,}|[\d\s]*[.:][\d\s.:]*')     # "477" is a band; "085", "312" tracks
+# An album's words ending an artist's name: "Speranta vol", "Excelsis Noul Album", "Harmony Band Official".
+ARTIST_ALBUM_WORDS = re.compile(r'\s+(vol\.?|official|(noul |new )?album)$', re.IGNORECASE)     # "Bethel Music" is a name
 YEAR = re.compile(r'(19|20)\d{2}')
 # Bands named by a year: a year's rule would drop them before they could become known (song_variants.known_artist).
 YEAR_BANDS = frozenset({'1907'})
@@ -186,6 +188,10 @@ def _tidy_text(text: Optional[str]) -> str:
 
 def _artist_or_none(text: str, is_artist: Callable[[str], bool]) -> Optional[str]:
     text = ALBUM_MARKS.sub('', text).strip(' -–|,')
+    if (album_words := ARTIST_ALBUM_WORDS.search(text)) and len(text[:album_words.start()]) > 3:
+        text = text[:album_words.start()].strip(' -–|,')     # "TB Music" stays
+    if not re.search(r'[^\W_]', text):
+        return None     # "/"
     if (not text or _plain(text) in NOT_A_NAME or ALBUM_ONLY.fullmatch(text) or NOT_AN_ARTIST.fullmatch(text)
             or not_an_artist(text)):
         return None
@@ -262,14 +268,14 @@ TONED_BREVES = str.maketrans({'ắ': 'ă', 'ằ': 'ă', 'ẳ': 'ă', 'ẵ': 'ă'
 GERMAN = re.compile(r'[öüßÖÜ]|\b(und|der|die|das|ich|ist|für|nacht|bist|gott|herr|lied)\b', re.IGNORECASE)
 # A word's lowercase piece after its hyphen: "Du-mă", "Mi-ai", "VI-lea". Sent alone at a title's start it is
 # the rest of a title a station split at that hyphen; inside a name it is no name's ("Schimbă-mi inima").
-CLITICS = ('mi|ti|ți|ma|mă|ne|va|vă|se|te|le|ai|am|ar|au|i|l|n|lea')
+CLITICS = ('mi|ti|ți|ma|mă|ne|va|vă|se|te|le|ai|am|ar|au|i|l|n|e|lea')
 HYPHEN_PIECE = re.compile(rf'^({CLITICS})(?=\s|$)')
 CLITIC_HYPHEN = re.compile(rf'[^\W\d_]-(?i:{CLITICS}|o|a|e|om)\b')     # "sa-L", "m-I": God's, in capitals
 ROMAN = re.compile(r'\b[IVXLC]+$')
 # A word's piece before its hyphen, ending what a station sent as the artist: "Domnul ne" | "a chemat".
 ARTIST_ENDING_PIECES = frozenset({'ne', 'mi', 'ti', 'ți', 'te', 'se', 'le', 'ni', 'vi', 'si', 'și'})
 # An album's name and a piece of the title before the hyphen: "Simina vol.3 -Mi" | "ai dat harul".
-ARTIST_THEN_PIECE = re.compile(r'^(?P<artist>.+?)\s+-(?P<piece>[^\W\d_]{1,3})$')
+ARTIST_THEN_PIECE = re.compile(r'^(?P<artist>.+?)\s+-\s?(?P<piece>[^\W\d_]{1,3})$')
 # A title sent as a file's name: "esti-necuprins-in-bunatate-master".
 FILE_SUFFIX = re.compile(r'\s+(master|mastered|final|mix|v\d+)$', re.IGNORECASE)
 # A genre sent as the title, the song as the artist: "O stea răsare în depărtare" | "colind nou".
@@ -426,6 +432,9 @@ def tidy(title: Optional[str], artist: Optional[str],
         title, artist = artist, title
     elif ALBUM_MARKS.search(title) and artist and not ALBUM_MARKS.search(artist):
         title, artist = artist, title
+    if (artist and NOT_AN_ARTIST.fullmatch(artist) and (numbered := re.match(r'\d{1,2}\s+(?=[^\W\d_])', title))
+            and not BOOK_CHAPTER.search(_folded(title))):      # "2 Corinteni 06" keeps its book's number
+        title = title[numbered.end():]      # "312" | "13 De-as fi fost": a track's number before the title too
     title = _without_dates(_tidy_text(_without_dates(title)))
     sent_artist = _tidy_text(artist)
     artist = _artist_or_none(sent_artist, is_artist) or ''
@@ -449,8 +458,8 @@ def tidy(title: Optional[str], artist: Optional[str],
                 break
     elif len(title.split()) <= MAX_ARTIST_WORDS and is_artist(title) and not is_artist(artist):
         title, artist = artist, title
-    if not artist and sent_artist:
-        title = _without(title, sent_artist)    # "Psalmul 115 - Psalmii" sent by "Psalmii"
+    if sent_artist and sent_artist != artist:
+        title = _without(title, sent_artist)    # "Psalmul 115 - Psalmii" by "Psalmii", "Speranta vol - ..." by "Speranta"    # "Psalmul 115 - Psalmii" sent by "Psalmii"
     if artist:
         title, artist = _without(title, artist), _without(artist, title)
         song, _, credit = title.rpartition(' - ')
@@ -470,6 +479,7 @@ def tidy(title: Optional[str], artist: Optional[str],
         title = title[1:-1].strip()     # "054 (HAINE SPECIALE)" without its track number: the title is in brackets
     title = COMMA_GLUED.sub(', ', title)      # "Filipeni 4:6,7" as "Filipeni 4:6, 7"; "10,000" stays
     title = re.sub(r'(?<![.\s])\.$', '', title)    # "Este Oare Iertare." without its period; "..." stays
+    title = re.sub(r'(?<=[^\W\d_])(19|20)\d{2}$', '', title)     # "Pruncul Salvator2020"
     title = house_spelling(_sentence_case(title))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
@@ -527,7 +537,7 @@ TALK_TITLE = re.compile(
     r'\b(ep(isod(ul)?)?\.?\s*\d+|predic(a|i)|sermon|studiu(l)? biblic|minutul de|meditati[aei]?|devotional|stiri|'
     r'jurnal|buletin|spot|promo|jingle(?! bells?)|reclama|anunt|emisiune(a)?|interviu|podcast|ora \d+|capitolul|'
     r'cap\.? ?\d+|reteta|valori culturale|editorial|mesaj(ul)? (de|zilei)|lectia|scoala de sabat|publicitate|'
-    r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|'
+    r'(itinerar|lecturi|lectura|lectii) biblic\w*|har prin cuvant|avanpremiera|stirile|'
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
@@ -626,6 +636,11 @@ def one_song(a: str, b: str) -> Optional[str]:
     if (len(ws) > CUT_MIN_WORDS and 0 <= added <= MAX_ADDED_WORDS and wl[:len(ws) - 1] == ws[:-1]
             and wl[len(ws) - 1] != ws[-1] and wl[len(ws) - 1].startswith(ws[-1])):
         return whole
+    if dropped := _letters_dropped(a, b):
+        return dropped      # "Peste Pmânt" is "Peste Pământ": rve-hunedoara drops ă, ș, ț
+    base_a, base_b = SUBTITLE.sub('', a), SUBTITLE.sub('', b)
+    if (base_a != a) != (base_b != b) and len(title_words(base_a)) >= 2 and title_words(base_a) == title_words(base_b):
+        return min(a, b, key=lambda title: (-_diacritics(title), len(title)))     # "Clopote răsună (The Bells)"
     sa, sb = ' '.join(wa), ' '.join(wb)
     if min(len(sa), len(sb)) >= TYPO_MIN_CHARS and _edits(sa, sb, TYPO_EDITS) <= TYPO_EDITS:
         return min(a, b, key=lambda title: (-_diacritics(title), title))
@@ -634,6 +649,30 @@ def one_song(a: str, b: str) -> Optional[str]:
 
 def _diacritics(text: str) -> int:
     return sum(1 for c in unicodedata.normalize('NFKD', text or '') if unicodedata.combining(c))
+
+
+# A subtitle in brackets at a title's end: "I Am Joseph (God Is With Us)".
+SUBTITLE = re.compile(r'\s*\([^()]+\)\s*$')
+DROPPABLE = frozenset('ăĂșȘțȚşŞţŢ')
+
+
+def _letters_dropped(a: str, b: str) -> Optional[str]:
+    """The whole title when the other is it with some of ă, ș, ț left out ("Sfânt eti", "El s-a nscut"), a
+    station's that cannot send them; else None."""
+    a, b = unicodedata.normalize('NFC', a), unicodedata.normalize('NFC', b)
+    short, whole = sorted((a, b), key=len)
+    if short == whole or len(short) < 5:
+        return None
+    letters = iter(whole)
+    for char in short:      # `short` is `whole` with only droppable letters skipped
+        for other in letters:
+            if other == char:
+                break
+            if other not in DROPPABLE:
+                return None
+        else:
+            return None
+    return whole if all(c in DROPPABLE for c in letters) else None
 
 
 # Words that name what kind of group an artist is, not who ("Grupul Elim" is "Elim"); "Frații", "Familia"
@@ -656,7 +695,7 @@ NOT_AN_ARTIST_TEXT = re.compile(
     rf'|^(\d\s*)?({BOOKS})\s*\d+|^(\d\s*)?({BOOKS_NOT_NAMES})$|\bbibli(a|e)\b|\btestament(ul)?\b|\btext biblic\b'
     r'|www\.|https?://|\.(ro|com|org|net)\b'                                                  # web addresses
     r'|\bradio\b|\bstatie\b|\bjingle\b|\bspot\b|\bpromo\b|\breclama\b|\bstiri\b'                      # stations, spots
-    r'|\bpublicitate\b|\bstation id\b|^id$'
+    r'|\bpublicitate\b|\bstation id\b|^id$|^mix$'
     rf'|^\d{{4}}\s+({MONTHS})$'                                                                    # "2013 DEC"
     r'|^(unknown|various|necunoscut|artist|track|audio track|mp3|untitled|anonim|autor necunoscut|diverse)'
     r'(\s+artists?|\s+\d+)?$'                                                                    # placeholders
