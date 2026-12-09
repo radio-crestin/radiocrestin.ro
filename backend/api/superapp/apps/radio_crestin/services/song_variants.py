@@ -144,10 +144,10 @@ def _artist_rank(artist: Artists) -> tuple:
 def _named_right(artist: Artists, sent: Optional[str] = None) -> Artists:
     """The artist with its name spaced as the rules write it, and with a name's capitals when it is written all
     in capitals or all in small letters ("AURICA MURASAN") and `sent` writes it so ("Aurica Murasan"), when no
-    other artist has that name. An editor's artist keeps its name."""
+    other artist has that name. A name an editor wrote stays: one not scraped, nor as a station sent it."""
     name = song_names.spaced(artist.name)
-    if (sent and artist.dirty_metadata and _in_one_case(name) and not _in_one_case(sent)
-            and _diacritics(sent) >= _diacritics(name)):
+    if (sent and _in_one_case(name) and not _in_one_case(sent) and _diacritics(sent) >= _diacritics(name)
+            and (artist.dirty_metadata or SongVariant.objects.filter(raw_artist=artist.name).exists())):
         name = sent
     if name and name != artist.name and not Artists.objects.filter(name=name).exists():
         artist.name = name
