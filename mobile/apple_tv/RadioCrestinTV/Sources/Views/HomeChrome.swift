@@ -660,7 +660,7 @@ extension View {
 }
 
 /// The station's last songs in a sheet, older ones coming in as the
-/// listener moves down. A song's YouTube search opens in a sheet over it,
+/// listener moves down. A song's YouTube code opens in a sheet over it,
 /// and closing that one comes back to the list.
 private struct RecentSongsSheet: View {
     let station: Station
@@ -710,7 +710,7 @@ private struct RecentSongsSheet: View {
         .onChange(of: songHistory.hasOlder(for: station.slug)) { loadOlderWhileEmpty() }
         .padding(Theme.Spacing.xxl)
         .sheet(item: $songOnYouTube) { song in
-            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil },
+            SongOnYouTubeSheet(song: song, onDismiss: { songOnYouTube = nil },
                                fillsScreen: false)
         }
     }

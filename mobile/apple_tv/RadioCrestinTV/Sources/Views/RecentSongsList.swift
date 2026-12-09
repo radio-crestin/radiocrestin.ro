@@ -47,7 +47,9 @@ struct RecentSongsList: View {
                             }
                             .buttonStyle(QuietRowStyle())
                             .focused($focusedEntry, equals: entry.id)
-                            .accessibilityHint("Deschide căutarea pe YouTube")
+                            .accessibilityHint(entry.hasYouTubeVideo
+                                ? "Deschide pe YouTube"
+                                : "Deschide căutarea pe YouTube")
                         }
                         if isLoadingMore {
                             LoadingMoreRow()
@@ -179,9 +181,10 @@ private struct RecentSongRow: View {
 }
 
 /// A recent song on YouTube, as a playlist's YouTube clips are shown: on
-/// the left the song and a button that opens its search in the YouTube
-/// app, on the right a code that opens it on the phone. Back closes it.
-struct YouTubeSearchSheet: View {
+/// the left the song and "Închide", on the right a code that opens it on
+/// the phone: its own video when the API has one, else the search for it
+/// (`YouTubeLink.song(title:artist:youtubeUrl:)`). Back closes it.
+struct SongOnYouTubeSheet: View {
     let song: SongEntry
     let onDismiss: () -> Void
     /// Dark over the whole screen; false in a sheet, which has its own.
@@ -194,7 +197,7 @@ struct YouTubeSearchSheet: View {
             }
             HStack(alignment: .center, spacing: 96) {
                 details
-                if let url = YouTubeLink.search(title: song.title, artist: song.artist) {
+                if let url = song.youTubeLink {
                     phoneCode(url)
                 }
             }
@@ -209,7 +212,7 @@ struct YouTubeSearchSheet: View {
                 .font(.system(size: 64, weight: .semibold))
                 .foregroundStyle(Theme.primaryBright)
                 .accessibilityHidden(true)
-            Text("Caută pe YouTube")
+            Text(song.hasYouTubeVideo ? "Deschide pe YouTube" : "Caută pe YouTube")
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
             Text(song.title)
@@ -222,8 +225,9 @@ struct YouTubeSearchSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            // The search on the phone only: the YouTube app on Apple TV
-            // opens for a search link but shows its home, not the results.
+            // Only the phone opens it: the YouTube app on Apple TV opens
+            // for a search link but shows its home, not the results. A
+            // song's own video keeps to the same code.
             DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
                 .padding(.top, Theme.Spacing.md)
         }
@@ -238,11 +242,15 @@ struct YouTubeSearchSheet: View {
                 .frame(width: 300, height: 300)
                 .padding(Theme.Spacing.lg)
                 .background(.white, in: RoundedRectangle(cornerRadius: 24))
-                .accessibilityLabel("Cod QR pentru căutarea „\(song.title)” pe YouTube")
+                .accessibilityLabel(song.hasYouTubeVideo
+                    ? "Cod QR pentru „\(song.title)” pe YouTube"
+                    : "Cod QR pentru căutarea „\(song.title)” pe YouTube")
             Text("Scanează cu telefonul")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            Text("Se deschide căutarea în YouTube")
+            Text(song.hasYouTubeVideo
+                 ? "Se deschide melodia în YouTube"
+                 : "Se deschide căutarea în YouTube")
                 .font(.system(size: 20))
                 .foregroundStyle(Theme.textSecondary)
         }

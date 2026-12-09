@@ -40,7 +40,8 @@ struct NowPlayingView: View {
     /// Whether the playlist's items held the focus last, not the controls.
     @State private var focusWasInList = false
     @State private var listRefocus = 0
-    /// A song of "Melodii recente" whose YouTube search shows as a code.
+    /// A song of "Melodii recente" whose YouTube link (its video, or the
+    /// search for it) shows as a code.
     @State private var songOnYouTube: SongEntry?
     @State private var youTubeStatus: YouTubeOpenStatus?
     /// Left or right in a playlist's list moved to another station; its
@@ -137,7 +138,7 @@ struct NowPlayingView: View {
         }
         .onChange(of: station.id) { _, _ in focusNextAfterStep() }
         .fullScreenCover(item: $songOnYouTube) { song in
-            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
+            SongOnYouTubeSheet(song: song, onDismiss: { songOnYouTube = nil })
                 .presentationBackground(.clear)
         }
         // Live playlist sync: the engine polls a playlist while this
