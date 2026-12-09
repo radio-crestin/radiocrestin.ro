@@ -23,6 +23,7 @@ The lyrics worker finds the rest before spending on them: a song whose YouTube u
 already has is merged into it (song_recordings.py).
 """
 import difflib
+import hashlib
 import logging
 import re
 import unicodedata
@@ -87,7 +88,8 @@ def key_of(title: Optional[str], artist: Optional[str]) -> str:
 
 def known_artist(name: str) -> bool:
     """Whether many songs name `name` as their artist and few as their title (song_names.tidy)."""
-    cache_key = f'known-artist:{key_of(name, "")}'
+    # Hashed: a key holds spaces and any letter, which some caches refuse (CacheKeyWarning).
+    cache_key = f'known-artist:{hashlib.sha1(key_of(name, "").encode()).hexdigest()}'
     known = cache.get(cache_key)
     if known is None:
         as_artist = Songs.objects.filter(artist__name=name).count()
