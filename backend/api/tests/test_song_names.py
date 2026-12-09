@@ -679,3 +679,17 @@ def test_the_watchs_fifth_batch(title, artist, expected):
 ])
 def test_more_programmes_are_talk(title, artist):
     assert song_names.not_a_song(title, artist)
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Vestea buna - Vestea buna', 'Maranata', ('Vestea buna', 'Maranata')),
+    ('Cristian Vaduva', '10', ('Cristian Vaduva', None)),
+    ('Alin Timofte', '10', (None, None)),
+])
+def test_the_watchs_sixth_batch(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_verses_and_verse_programmes_are_talk():
+    assert song_names.not_a_song('fii gata sa pui in practica ce ai invatat - matei 28.18.20', 'capacitatea de a invata')
+    assert song_names.not_a_song('105', 'GioeleN VersetPsalmul 119')
