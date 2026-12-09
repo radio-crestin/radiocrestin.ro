@@ -21,7 +21,7 @@ class ContactInboxTests(TestCase):
     def test_the_migration_made_the_default_mailbox(self):
         mailbox = Mailbox.objects.get(is_default=True)
         self.assertEqual((mailbox.email, mailbox.sending, mailbox.receiving),
-                         ('contact@mail.radiocrestin.ro', 'telnyx', 'telnyx'))
+                         ('contact@radiocrestin.ro', 'telnyx', 'telnyx'))
 
     def test_a_contact_message_opens_a_conversation_from_its_sender(self):
         with self.captureOnCommitCallbacks(execute=True):
