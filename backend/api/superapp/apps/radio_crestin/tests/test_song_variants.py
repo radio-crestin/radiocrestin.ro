@@ -352,3 +352,20 @@ class LostDiacriticsTests(TestCase):
         make_station('rve-viena')
         report('rve-viena', 'Cu mul?umire', artist='Naomi Mitrea')
         self.assertEqual(songs(), [('Naomi Mitrea', 'Cu mul?umire')])
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class ProgrammesTests(TestCase):
+    def test_a_programmes_airings_are_one_song_and_its_name_no_artist(self):
+        station = make_station('radio-test')
+        scrape(station, name='Cuvantul lui Dumnezeu pentru astazi Ep.343 - 09 decembrie 2026',
+               artist='3.MIERCURI Cuvantul AZI 09 decembrie')
+        scrape(station, name='Cuvantul lui Dumnezeu pentru astazi Ep.344 - 10 decembrie 2026',
+               artist='4.JOI Cuvantul AZI 10 decembrie')
+        self.assertEqual(list(Songs.objects.values_list('name', 'artist', 'not_a_song')),
+                         [('Cuvantul lui Dumnezeu pentru astazi', None, 'programme')])
+        self.assertEqual(Artists.objects.count(), 0)
+
+    def test_a_placeholder_title_makes_no_song(self):
+        scrape(make_station('radio-test'), name='Track 03', artist='The Messengers')
+        self.assertEqual((Songs.objects.count(), Artists.objects.count()), (0, 0))
