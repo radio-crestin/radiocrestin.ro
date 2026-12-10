@@ -724,3 +724,14 @@ def test_a_title_cut_at_an_elision_is_the_whole_one(a, b, keep):
 
 def test_an_artist_starts_with_a_capital():
     assert tidy('Sarbatorile au sosit', 'rromii din Bacesti') == ('Sarbatorile au sosit', 'Rromii din Bacesti')
+
+
+@pytest.mark.parametrize('title, artist, kind', [
+    ('Faptele Apostolilor 23', 'www.rvesv.ro', 'bible_reading'),
+    ('Decembrie 10 - S-a sfârșit', 'J. R. Miller', 'programme'),
+    ('Noiembrie 07 - Umblarea mea zilnică', 'A. W. Tozer', 'programme'),
+    ('10.12. dev 2021 mt1', 'Viața înseamnă mai mult', 'programme'),
+    ('Mai aproape de Tine', 'Grupul Betel', ''),
+])
+def test_readings_named_by_book_or_day(title, artist, kind):
+    assert song_names.not_a_song(title, artist) == kind
