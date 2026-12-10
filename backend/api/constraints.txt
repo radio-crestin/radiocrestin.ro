@@ -1,10 +1,9 @@
-# Exact versions of every package the image installs (scripts/lock-requirements.sh, 2026-12-10).
+# Exact versions of every package the image installs (scripts/lock-requirements.sh, 2026-12-11).
 # The Dockerfile installs with -c constraints.txt, so a rebuild changes no library by surprise.
 amqp==5.4.2
 annotated-types==0.8.0
 anyio==4.16.0
 asgiref==3.13.0
-backoff==2.2.1
 beautifulsoup4==4.15.0
 billiard==4.3.2
 boto3==1.44.23
@@ -96,7 +95,7 @@ phonenumbers==9.0.44
 pillow==13.0.0
 platformdirs==4.14.10
 plumbum==2.0.2
-posthog==7.10.3
+posthog==8.16.0
 prompt-toolkit==3.0.53
 proto-plus==1.29.0
 protobuf==7.37.0
