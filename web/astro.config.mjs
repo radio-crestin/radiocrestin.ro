@@ -1,12 +1,24 @@
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
+import cloudflare from "@astrojs/cloudflare";
 
 export default defineConfig({
   site: "https://www.radiocrestin.ro",
   // The host serves directory-format pages and 308-redirects /x to /x/;
   // canonicals and the sitemap use the trailing-slash form to match.
   trailingSlash: "always",
+  // Every page is prerendered and served as a static asset, as before; only the pages that set
+  // `export const prerender = false` (the agreement pages, /actualizare-radio/<slug>/<code>/ and
+  // /actualizare-producator/…) render on demand, on the Worker (wrangler.jsonc `run_worker_first`).
   output: "static",
+  adapter: cloudflare({
+    // Prerendering runs on Node, as it did without the adapter: build-time code uses Node APIs.
+    prerenderEnvironment: "node",
+    // Images are optimized at build with Sharp, as before; the Worker serves none.
+    imageService: "compile",
+  }),
+  // No sessions, so no KV namespace for them.
+  session: false,
   // Astro 7 changed the default to 'jsx', which strips the space between
   // adjacent inline elements (<span>a</span> <em>b</em> → "ab") and reshuffles
   // the HTML byte layout enough to move the parser's mid-hero paint yield

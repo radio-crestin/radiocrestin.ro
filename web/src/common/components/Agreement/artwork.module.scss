@@ -11,6 +11,8 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
 // The logo and its buttons, in a box drawn like the form's inputs.
 .box {
   display: flex;
+  // In a narrow place (a station's card on a phone) the buttons go under the logo.
+  flex-wrap: wrap;
   align-items: center;
   gap: 20px;
   padding: 14px 18px 14px 14px;

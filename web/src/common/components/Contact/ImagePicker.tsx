@@ -6,6 +6,8 @@ import { inputId } from "./Field";
 import { CameraIcon } from "./icons";
 import styles from "./styles.module.scss";
 
+export type ImagePickerCopy = typeof CONTACT_COPY.images;
+
 interface ImagePickerProps {
   name: string;
   maxFiles: number;
@@ -13,6 +15,8 @@ interface ImagePickerProps {
   onChange: (files: File[]) => void;
   /** An error code from preparing a picture (unsupported_image, file_too_large, too_many_files). */
   onError: (code: string | null) => void;
+  /** Its texts: the contact pages' by default. */
+  copy?: ImagePickerCopy;
 }
 
 function useObjectUrls(files: File[]) {
@@ -21,12 +25,11 @@ function useObjectUrls(files: File[]) {
   return urls;
 }
 
-export default function ImagePicker({ name, maxFiles, files, onChange, onError }: ImagePickerProps) {
+export default function ImagePicker({ name, maxFiles, files, onChange, onError, copy = CONTACT_COPY.images }: ImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const urls = useObjectUrls(files);
-  const copy = CONTACT_COPY.images;
   const isFull = files.length >= maxFiles;
 
   function onDrop(event: React.DragEvent) {

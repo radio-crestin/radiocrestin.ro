@@ -133,6 +133,21 @@ const OWN_CHECKS: Record<string, (value: string) => FieldError | null> = {
   facebook: (value) => (isFacebookPage(value) ? null : { code: "invalid_facebook" }),
 };
 
+/** One field's error, as the API checks it; `values` holds its group's answers (WhatsApp beside its phone). */
+export function fieldError(field: FieldDef, values: Values): FieldError | null {
+  // On the phone's number, WhatsApp is checked as the phone.
+  if (field.name === WHATSAPP_FIELD.name && whatsappIsPhone(values)) return null;
+  const value = (values[field.name] ?? "").trim();
+  if (!value) return isRequired(field, values) ? { code: "required" } : null;
+  return checkField(field, value) ?? OWN_CHECKS[field.name]?.(value) ?? null;
+}
+
+/** Every confirmation must be ticked to accept. */
+export function consentErrors(ticked: ReadonlySet<string>, consentKeys: readonly string[]): Errors {
+  const missing = consentKeys.filter((key) => !ticked.has(key));
+  return Object.fromEntries(missing.map((key) => [consentErrorKey(key), { code: "consent_required" }]));
+}
+
 /** Errors for the shown fields and the confirmations (every one must be ticked to accept). */
 export function validateAgreement(
   kind: Kind,
@@ -143,21 +158,10 @@ export function validateAgreement(
   const errors: Errors = {};
   for (const field of allFields(kind)) {
     if (!isShown(kind, field, values)) continue;
-    // On the phone's number, WhatsApp is checked as the phone.
-    if (field === WHATSAPP_FIELD && whatsappIsPhone(values)) continue;
-    const value = (values[field.name] ?? "").trim();
-    if (!value) {
-      if (isRequired(field, values)) errors[field.name] = { code: "required" };
-      continue;
-    }
-    const error = checkField(field, value) ?? OWN_CHECKS[field.name]?.(value) ?? null;
+    const error = fieldError(field, values);
     if (error) errors[field.name] = error;
   }
-  if (!accepting(values)) return errors;
-  for (const key of consentKeys) {
-    if (!ticked.has(key)) errors[consentErrorKey(key)] = { code: "consent_required" };
-  }
-  return errors;
+  return accepting(values) ? { ...errors, ...consentErrors(ticked, consentKeys) } : errors;
 }
 
 /** Before the first save, only the fields the user has left show their errors (live from then on). */

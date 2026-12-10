@@ -1,6 +1,7 @@
 // Textele paginilor /actualizare-radio/… (stații) și /actualizare-producator/… (producători de muzică).
 // Ne adresăm reprezentantului: cu „dumneavoastră”. Placeholderele dintre acolade ({name}, {date}, {email},
 // {max}) rămân neschimbate. KIND_COPY are ce diferă între o stație și un producător; restul e comun.
+import { CONTACT_COPY } from "@/components/Contact/copy";
 import type { FieldCopy } from "@/components/Contact/copyText";
 import type { Kind, OwnerType } from "./fields";
 
@@ -193,6 +194,12 @@ export const AGREEMENT_COPY = {
     invalid_image: "Alegeți un fișier imagine, de exemplu PNG, JPG sau WebP.",
     too_small: "Imaginea trebuie să aibă cel puțin 200 × 200 px.",
     too_large: "Imaginea depășește limita de 10 MB. Alegeți un fișier mai mic.",
+    // A station to add (the contact form's checks).
+    need_website_or_listen_url: "Completați cel puțin site-ul stației sau adresa fluxului.",
+    unsupported_image: "Nu putem folosi acest fișier. Alegeți o imagine JPG, PNG sau WebP.",
+    file_too_large: "Imaginea este prea mare (cel mult 10 MB).",
+    image_too_large_dimensions: "Imaginea are dimensiuni prea mari. Alegeți una mai mică.",
+    too_many_files: "Puteți adăuga o singură imagine.",
   } as Record<string, string>,
   contactEmail: "contact@radiocrestin.ro",
 };
@@ -264,3 +271,135 @@ export function fieldCopyFor(kind: Kind, name: string): FieldCopy {
   }
   return own ?? shared ?? { label: name };
 }
+
+/** "o stație", "3 stații", "20 de stații": a number of stations, as Romanian says it. */
+export function stationCount(count: number): string {
+  if (count === 1) return "o stație";
+  const lastTwo = count % 100;
+  return count >= 20 && (lastTwo === 0 || lastTwo >= 20) ? `${count} de stații` : `${count} stații`;
+}
+
+/** One text for an owner with one station, another for several. */
+export type ByCount = { one: string; many: string };
+export const byCount = (texts: ByCount, count: number) => (count === 1 ? texts.one : texts.many);
+
+/**
+ * A station owner's page (one form for the owner and all its stations): what differs from a single station's.
+ * Placeholders: {name} the owner's name, {station} its only station's name, {count} stationCount(…).
+ */
+export const OWNER_COPY = {
+  eyebrow: { one: "Datele stației", many: "Datele stațiilor" },
+  title: "Actualizare date {name}",
+  intro: {
+    one:
+      "Radio Creștin redă gratuit fluxul live al stației {station}, pe site și în aplicații. " +
+      "Vă rugăm să verificați datele și să le actualizați dacă este nevoie. La final, bifați cele două confirmări. " +
+      "Formularul durează 2–3 minute.",
+    many:
+      "{name} are {count} în Radio Creștin. Le redăm gratuit fluxul live, pe site și în aplicații. " +
+      "Vă rugăm să verificați datele fiecărei stații și să le actualizați dacă este nevoie. " +
+      "La final, bifați cele două confirmări. Formularul durează câteva minute.",
+  },
+  declined: {
+    one: "Pe {date} ați cerut scoaterea stației din Radio Creștin.",
+    many: "Pe {date} ați cerut scoaterea stațiilor din Radio Creștin.",
+  },
+  sections: {
+    owner: {
+      one: "Persoana sau organizația care deține stația și răspunde pentru emisia ei.",
+      many: "Persoana sau organizația care deține stațiile și răspunde pentru emisia lor.",
+    },
+    contacts: {
+      title: "Datele de contact publice",
+      hint: {
+        one: "Ascultătorii vă pot scrie sau suna la aceste date. Le afișăm la stație, pe site și în aplicații.",
+        many:
+          "Ascultătorii vă pot scrie sau suna la aceste date. Le afișăm pe site și în aplicații, la fiecare stație " +
+          "care nu are datele ei.",
+      },
+    },
+    stations: {
+      title: { one: "Stația", many: "Stațiile" },
+      hint: {
+        one: "Verificați numele, sigla, site-ul și adresa fluxului.",
+        many: "Verificați datele fiecărei stații: numele, sigla, site-ul și adresa fluxului. Apăsați pe o stație ca s-o deschideți.",
+      },
+    },
+    representative: "Persoana care completează formularul în numele titularului. Îi trimitem o copie a datelor.",
+  },
+  contactFields: {
+    public_email: { label: "Emailul public", placeholder: "contact@radio-exemplu.ro" },
+    phone: { label: "Telefonul", hint: "Numărul la care vă pot suna ascultătorii.", placeholder: "0264 123 456" },
+    whatsapp: { label: "WhatsApp", placeholder: "0712 345 678" },
+  } as Record<string, FieldCopy>,
+  whatsappSame: "Același număr ca telefonul",
+  ownContacts: {
+    label: "Această stație are alt email sau alt telefon",
+    hint: "Altfel, ascultătorii ei văd datele de contact publice ale titularului.",
+  },
+  card: { hasErrors: "Verificați câmpurile marcate" },
+  newStations: {
+    ask: "Aveți și alte stații care nu sunt încă în Radio Creștin? Adăugați-le aici. Le verificăm înainte să apară pe site și în aplicații.",
+    add: "Adăugați încă o stație",
+    title: "Stație nouă",
+    remove: "Renunțați",
+    removeLabel: "Renunțați la stația nouă {name}",
+    extra: "Alte detalii",
+    full: "Ați ajuns la numărul maxim de stații noi într-un formular. Pentru altele, scrieți-ne la {email}.",
+  },
+  removal: {
+    ask: {
+      one: "Doriți să scoatem stația {station} din Radio Creștin?",
+      many: "Doriți să scoatem toate cele {count} din Radio Creștin?",
+    },
+    intro: {
+      one: "Spuneți-ne cine trimite cererea. Scoatem stația de pe site și din aplicații în cel mult 7 zile.",
+      many: "Spuneți-ne cine trimite cererea. Scoatem toate cele {count} de pe site și din aplicații în cel mult 7 zile.",
+    },
+  },
+  successDecline: {
+    one: "Am primit cererea. Scoatem stația {station} de pe site și din aplicații în cel mult 7 zile. V-am trimis confirmarea la {email}.",
+    many:
+      "Am primit cererea. Scoatem toate cele {count} de pe site și din aplicații în cel mult 7 zile. " +
+      "V-am trimis confirmarea la {email}.",
+  },
+};
+
+/** A station to add, on an owner's page: the contact form's new-station fields (NEW_STATION_SECTIONS). */
+export const NEW_STATION_COPY: Record<string, FieldCopy> = {
+  station_name: { label: "Numele stației", placeholder: "de exemplu, Radio Vocea Evangheliei" },
+  website: { label: "Site-ul stației", placeholder: "radio-exemplu.ro" },
+  listen_url: {
+    label: "Adresa fluxului live",
+    hint: "Sau pagina de pe care se poate asculta. Completați cel puțin una: site-ul sau adresa.",
+    placeholder: "https://stream.radio-exemplu.ro/live",
+  },
+  description: { label: "Scurtă descriere", hint: "Ce transmite stația (muzică, predici, emisiuni) și de unde." },
+  denomination: {
+    label: "Cărei biserici sau confesiuni aparține stația?",
+    placeholder: "Alegeți…",
+    options: CONTACT_COPY.station.fields.denomination.options,
+  },
+  denomination_other: { label: "Care anume?", placeholder: "Numele bisericii sau confesiunii" },
+  mission: {
+    label: "Misiunea stației",
+    hint: "De exemplu: vestirea Evangheliei, muzică de închinare, învățătură biblică sau slujirea unei biserici ori comunități locale.",
+  },
+  logo: { label: "Sigla stației", hint: "Cel mai bine se vede o imagine pătrată." },
+  station_email: { label: "Emailul stației", hint: "Dacă diferă de emailul public al titularului." },
+  facebook_url: { label: "Pagina de Facebook", placeholder: "facebook.com/radio-exemplu" },
+  note: { label: "Alte informații utile", hint: "Orice ne ajută să adăugăm stația." },
+};
+
+/** The logo picker of a station to add. */
+export const NEW_STATION_IMAGE_COPY: typeof CONTACT_COPY.images = {
+  add: "Adăugați imagini",
+  addOne: "Adăugați sigla",
+  remove: "Ștergeți sigla",
+  limit: "Cel mult {max} imagini (JPG, PNG sau WebP).",
+  limitOne: "O imagine JPG, PNG sau WebP.",
+  processing: "Se pregătește imaginea…",
+  dropHint: "sau trageți imaginile aici",
+  dropHintOne: "sau trageți imaginea aici",
+  dropHere: "Lăsați imaginea aici",
+};
