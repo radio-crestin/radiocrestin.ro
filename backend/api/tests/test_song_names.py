@@ -793,3 +793,15 @@ def test_a_releases_new_and_year_after_a_title_goes():
     assert song_names.tidy('Rasună cerul | Familia Petrean ~ Nou 2025', '', is_artist=known) == ('Rasună cerul', 'Familia Petrean')
     assert tidy('Onisim Grab | Sus strajere ! NOU 2024', '')[0] == 'Sus strajere!'
     assert tidy('Colind nou 2017', 'Florin Stefan')[0] == 'Colind nou 2017'
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('Astazi este ziua secerisului (128 kbps)', 'Pastor Ilie', ('Astazi este ziua secerisului', 'Pastor Ilie')),
+    ('Joy To The World (2006 Remaster)', 'Nat King Cole', ('Joy To The World', 'Nat King Cole')),
+    ('Good King Wenceslas (Remastered 2019)', 'Bing Crosby', ('Good King Wenceslas', 'Bing Crosby')),
+    ('Deck the Halls - Remastered 1998', 'Mario Lanza', ('Deck the Halls', 'Mario Lanza')),
+    ('Mp3 @192 kbps', 'Mary Did You Know', ('Mary Did You Know', None)),
+    ('MP3 at 192kbps', '', (None, None)),
+])
+def test_words_about_the_file_go(title, artist, expected):
+    assert tidy(title, artist) == expected

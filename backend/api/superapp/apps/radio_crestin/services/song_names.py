@@ -96,8 +96,10 @@ GROUP_FIRST = re.compile(r'^(grup(ul)?|formatia|trupa)\b', re.IGNORECASE)
 # An ensemble named by what it is: "Choir of King's College", "Corul de copii", "Orchestra Simfonica".
 ENSEMBLE_FIRST = re.compile(r'^(the )?(choir|chorus|chorale|orchestra|ensemble|quartet|corul|fanfara)\b')     # not "Cor de ingeri canta"
 ALBUM_MARKS = re.compile(r'\s*[-–,(]?\s*\b(vol(ume)?\.?\s*\d+|nr\.?\s*\d+|cd\s*\d+)\b.*$', re.IGNORECASE)
-NOISE = re.compile(r'\s*[(\[|]?\s*\b(official\s+(music\s+|lyric\s+)?(video|audio)|lyric\s+video|lyrics?|'
-                   r'videoclip(\s+oficial)?|audio\s+oficial|remaster(ed)?)\b\s*[)\]]?', re.IGNORECASE)
+# Words about the file, not the song: "Official Video", "(2006 Remaster)", "- Remastered 1998", "(128 kbps)".
+NOISE = re.compile(r'\s*[-–]?\s*[(\[|]?\s*\b(official\s+(music\s+|lyric\s+)?(video|audio)|lyric\s+video|lyrics?|'
+                   r'videoclip(\s+oficial)?|audio\s+oficial|((19|20)\d{2}\s+)?(digitally\s+)?remaster(ed)?(\s+(19|20)\d{2})?|'
+                   r'(\d{2,3}\s*)?kbps)\b\s*[)\]]?', re.IGNORECASE)
 # "A - B", "A – B", "A | B", "A- B", "A -B": a separator a title rarely holds otherwise.
 SEPARATOR = re.compile(r'\s+[-–|]\s+|\s*\|\s*|(?<=\w)[-–]\s+|\s+[-–](?=\w)')
 # "Coca Saroni-Ești ...": no spaces, so only between a name (two to five capitalized words) and a
@@ -438,6 +440,8 @@ def _hyphens_back(title: str) -> str:
     return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
 # A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
 LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
+# What is left of a title that only named the file's format ("Mp3 @192 kbps", "MP# at 192kbps") without its bitrate.
+FILE_FORMAT_TITLE = re.compile(r'(mp3?|mp#|wma|m4a)(\s*(@|at))?', re.IGNORECASE)
 # A release's "new" with its year after a title ("Sus strajere ! NOU 2024", "Rasună cerul | Familia Petrean ~ Nou 2025").
 NEW_RELEASE_TAG = re.compile(r'\s*[~|\-–]?\s*\(?\b(nou|noua|new)!*\s+(19|20)\d{2}\)?\s*$', re.IGNORECASE)
 # A station's own name sent as the artist of its own items ("9Fm" | "Joy to the World - Casting Crowns - Casting Crowns").
@@ -647,6 +651,12 @@ def tidy(title: Optional[str], artist: Optional[str],
         if ALBUM_WORDS.search(_folded(rest)) or GROUP_FIRST.match(_folded(rest)):
             return None, None     # "Christmas Hymns Track 01"; "Tu esti raza mea de soare Track 10" keeps its title
         title = rest
+    if title and FILE_FORMAT_TITLE.fullmatch(title):
+        # "Mp3 @192 kbps" | "Mary Did You Know": the file's format sent as the title, the song's in the artist
+        if not artist or is_artist(artist):
+            return None, None
+        named = house_spelling(_sentence_case(artist, 2))
+        return named[:1].upper() + named[1:], None
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None
     if title and not artist and ' ' in title and is_artist(title):
