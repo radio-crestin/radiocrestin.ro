@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 
 from ..graphql.rest_endpoints import rounded_timestamp
 from ..models import (
@@ -214,10 +214,12 @@ class WorkerTests(OwnerTestCase):
 
 
 @override_settings(CACHES=LOCMEM_CACHE)
-class SeedMigrationTests(TransactionTestCase):
-    """0086 groups prod's stations by email into owners and moves the agreement (and its link) to the owner."""
+class SeedMigrationTests(TestCase):
+    """0086 groups prod's stations by email into owners and moves the agreement (and its link) to the owner.
 
-    serialized_rollback = True
+    It migrates inside the test's transaction, which Postgres rolls back schema and all: no flush after, and the
+    database's rows stay for the other tests. Constraints are checked at once, so 0087 can alter the table 0086
+    changed rows of (each runs in its own transaction in a real migrate)."""
 
     def migrate(self, targets):
         executor = MigrationExecutor(connection)
@@ -225,10 +227,9 @@ class SeedMigrationTests(TransactionTestCase):
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
 
-    def tearDown(self):
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes())
+    def setUp(self):
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
 
     def test_owners_from_emails_and_the_agreement_keeps_its_code(self):
         apps = self.migrate([('radio_crestin', '0085_agreements_and_platforms')])

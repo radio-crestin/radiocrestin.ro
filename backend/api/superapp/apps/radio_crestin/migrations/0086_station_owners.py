@@ -21,13 +21,16 @@ def first_email(text: str) -> str:
 
 
 def owner_name(stations) -> str:
-    """The title every other title starts with ("Aripi Spre Cer" for "Aripi Spre Cer Popular"…), else the
-    first station's."""
-    titles = sorted((station.title for station in stations), key=len)
-    shortest = titles[0]
-    if all(title.casefold().startswith(shortest.casefold()) for title in titles):
-        return shortest
-    return stations[0].title
+    """The words every title starts with, when at least two ("Aripi Spre Cer" for "Aripi Spre Cer Popular"…,
+    "Radio Elim" for "Radio Elim Kids" and "Radio Elim Plus"), else the first station's title."""
+    titles = [station.title.split() for station in stations]
+    common = []
+    for words in zip(*titles):
+        if len({word.casefold() for word in words}) > 1:
+            break
+        common.append(words[0])
+    name = ' '.join(common) if len(common) >= 2 else stations[0].title
+    return name.strip(' -–·,')[:200]
 
 
 def seed_owners(apps, schema_editor):

@@ -39,9 +39,9 @@ CSV_COLUMNS = (
     ('Last sent (UTC)', lambda a, s: _utc(a.last_sent_at)),
     ('Answered (UTC)', lambda a, s: _utc(s.created_at) if s else ''),
     ('Decision', lambda a, s: s.decision if s else ''),
-    ('Public phone', lambda a, s: s.phone if s else ''),
-    ('WhatsApp', lambda a, s: s.whatsapp if s else ''),
-    ('Facebook', lambda a, s: s.facebook if s else ''),
+    ('Public phone', lambda a, s: _public(s, 'phone')),
+    ('WhatsApp', lambda a, s: _public(s, 'whatsapp')),
+    ('Facebook', lambda a, s: _public(s, 'facebook')),
     ('Owner type', lambda a, s: s.owner_type if s else ''),
     ('Legal name', lambda a, s: s.legal_name if s else ''),
     ('Tax ID', lambda a, s: s.tax_id if s else ''),
@@ -60,6 +60,15 @@ CSV_COLUMNS = (
     ('Browser session', lambda a, s: s.session_id if s else ''),
     ('User agent', lambda a, s: s.user_agent if s else ''),
 )
+
+
+def _public(answer, name: str) -> str:
+    """A producer's (or a station's before owners) public detail; an owner's, then each station's own."""
+    if answer is None:
+        return ''
+    values = [getattr(answer, name), (answer.owner_contacts or {}).get(name, '')]
+    values += [getattr(row, name) for row in answer.stations.all()]
+    return ' | '.join(dict.fromkeys(value for value in values if value))
 
 
 def _csv_cell(value):

@@ -209,3 +209,37 @@ class PermissionTests(StationUpdateEmailsTestCase):
         for name, args in (('evidence_report', ()), ('export_csv', ()), ('open_page', (self.agreement.pk,))):
             response = self.client.get(reverse(f'admin:radio_crestin_agreement_{name}', args=args))
             self.assertEqual(response.status_code, 403, name)
+
+
+class OwnerPrivacyTests(TestCase):
+    """An owner's legal details and representative follow the Agreement permissions, as its answers do."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Permission
+        from django.utils import timezone
+
+        self.owner = StationOwner.objects.create(name='Radio Elim', email='contact@radioelim.ro',
+                                                 legal_name='Asociația Elim', tax_id='RO123',
+                                                 representative_name='Ana Pop')
+        editor = get_user_model().objects.create_user(email='editor@example.com', password='x')
+        editor.is_staff = True
+        editor.email_verified = timezone.now()
+        editor.save()
+        editor.user_permissions.set(Permission.objects.filter(
+            content_type__app_label='radio_crestin',
+            codename__in=['view_stations', 'change_stations', 'view_stationowner', 'change_stationowner']))
+        self.client.force_login(editor)
+
+    def test_a_station_editor_sees_the_owner_but_not_its_private_details(self):
+        page = self.client.get(reverse('admin:radio_crestin_stationowner_change', args=(self.owner.pk,)))
+        self.assertContains(page, 'Radio Elim')
+        for secret in ('Asociația Elim', 'RO123', 'Ana Pop'):
+            self.assertNotContains(page, secret)
+        listed = self.client.get(reverse('admin:radio_crestin_stationowner_changelist'), {'q': 'RO123'})
+        self.assertNotContains(listed, 'Radio Elim')
+
+    def test_and_cannot_change_where_we_write(self):
+        url = reverse('admin:radio_crestin_stationowner_change', args=(self.owner.pk,))
+        self.client.post(url, {'name': 'Radio Elim', 'email': 'evil@example.com', 'admin_notes': ''})
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.email, 'contact@radioelim.ro')

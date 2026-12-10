@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..models import Agreement, StationOwner
+from ..models import LEGAL_FIELDS, Agreement, StationOwner
 from ..services import station_owners
 from . import update_emails
 from .agreements import badge, status_badge
@@ -78,16 +78,33 @@ class StationOwnerAdmin(SuperAppModelAdmin):
         return super().get_queryset(request).select_related('agreement').annotate(
             station_count=Count('stations', filter=Q(stations__disabled=False)))
 
+    # The owner's legal details and representative come from its answers: like them, seeing them needs "view
+    # agreement" and changing them (or where we write to it) "change agreement". A station editor may still pick
+    # an owner for a station.
+    PRIVATE_FIELDSETS = (_('Owner'), _('Representative'))
+    PUBLIC_SEARCH = ['name', 'stations__title', 'stations__slug']
+
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
         if update_emails.can_view(request):
             return fieldsets
         return [(name, {**options, 'fields': [f for f in options['fields'] if f != 'update_page_display']})
-                for name, options in fieldsets]
+                for name, options in fieldsets if name not in self.PRIVATE_FIELDSETS]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return fields if update_emails.can_send(request) else fields + ['email', *LEGAL_FIELDS]
+
+    def get_search_fields(self, request):
+        return super().get_search_fields(request) if update_emails.can_view(request) else self.PUBLIC_SEARCH
+
+    def get_list_filter(self, request):
+        return super().get_list_filter(request) if update_emails.can_view(request) else []
 
     def get_list_display(self, request):
         shown = super().get_list_display(request)
-        return shown if update_emails.can_view(request) else [f for f in shown if f != 'update_display']
+        hidden = {'update_display', 'legal_name', 'email'}
+        return shown if update_emails.can_view(request) else [f for f in shown if f not in hidden]
 
     def has_send_update_email_permission(self, request, obj=None):
         return self.has_view_permission(request) and update_emails.can_send(request)
