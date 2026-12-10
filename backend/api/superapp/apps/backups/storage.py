@@ -38,6 +38,9 @@ class PrivateBackupStorage(S3Boto3Storage):
     default_acl = "private"
     # Always sign download URLs, even when the project sets AWS_QUERYSTRING_AUTH = False for a public bucket
     querystring_auth = True
+    # Nor through the project's AWS_S3_CUSTOM_DOMAIN (its public CDN): links there are never signed. S3_BACKUPS can
+    # still name a domain of the backups' own.
+    custom_domain = None
     file_overwrite = False
 
     def __init__(self, **kwargs):

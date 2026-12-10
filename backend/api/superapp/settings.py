@@ -332,6 +332,7 @@ S3_BACKUPS = {
     "endpoint_url": environ.get("AWS_PRIVATE_ENDPOINT_URL", ""),
     "region_name": environ.get("AWS_PRIVATE_S3_REGION_NAME", "fsn1"),
     "signature_version": environ.get("AWS_PRIVATE_S3_SIGNATURE_VERSION", "s3v4"),
+    "addressing_style": "path",
     # The names of the archives already made are relative to this folder.
     "location": "backups/",
 }
