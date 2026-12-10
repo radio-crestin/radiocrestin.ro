@@ -1,17 +1,17 @@
 /**
- * Writes dist/_redirects: a permanent (308) redirect from every page's slashless
+ * Writes dist/client/_redirects: a permanent (308) redirect from every page's slashless
  * URL to its canonical trailing-slash URL (/radio-gosen -> /radio-gosen/).
  *
  * The Worker's `html_handling: "auto-trailing-slash"` does the same redirect,
  * but as a temporary 307; search engines treat only 301/308 as a move. Cloudflare
  * applies _redirects before serving assets, so these rules win.
  * It also adds the few dynamic rules in DYNAMIC_RULES (placeholders, proxying).
- * Run after `astro build`.
+ * Run after `astro build` (its assets are in dist/client/; the Worker in dist/server/).
  */
 const fs = require("node:fs");
 const path = require("node:path");
 
-const DIST = path.join(__dirname, "..", "dist");
+const DIST = path.join(__dirname, "..", "dist", "client");
 const MAX_STATIC_RULES = 2000; // Cloudflare's limit for static _redirects rules
 
 // The secret agreement pages, /actualizare-radio/<slug>/<code>/ (a station) and
@@ -39,4 +39,4 @@ if (pages.length > MAX_STATIC_RULES) {
 }
 const rules = [...pages.map((url) => `${encodeURI(url)} ${encodeURI(url)}/ 308`), ...DYNAMIC_RULES];
 fs.writeFileSync(path.join(DIST, "_redirects"), rules.join("\n") + "\n");
-console.log(`[trailing-slash-redirects] wrote ${rules.length} rules to dist/_redirects`);
+console.log(`[trailing-slash-redirects] wrote ${rules.length} rules to dist/client/_redirects`);

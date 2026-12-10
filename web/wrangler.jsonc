@@ -1,12 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // An assets-only Worker: there is no `main`, so every request is served from
-  // Cloudflare's asset store and edge cache, with no Worker invocation or CPU time.
+  // The site is static assets served from Cloudflare's asset store and edge cache, with no Worker
+  // invocation or CPU time, plus a small Worker (Astro's Cloudflare adapter) for the pages rendered
+  // on demand (none yet: every page is prerendered).
+  // `astro build` writes the assets to dist/client/ and the Worker, with the config wrangler deploys
+  // (this file, completed), to dist/server/; `.wrangler/deploy/config.json` points wrangler there.
   // Workers Builds runs `npm run build`, then `npx wrangler deploy` (root: web/); for a
   // pull request's branch it runs `npx wrangler preview` instead (see `previews`).
   "name": "radiocrestin-ro",
   "account_id": "c53124cf4d8c039271e3d52917a56b96",
   "compatibility_date": "2026-11-23",
+  "main": "@astrojs/cloudflare/entrypoints/server",
   // www's proxied DNS record (managed in bringes-infrastructure) stays as it is; this
   // route sends its requests here. Remove the route to fall back to that record's origin.
   // Keep the workers.dev URL and per-version preview URLs (pull request previews).
@@ -14,8 +18,8 @@
   "preview_urls": true,
   "routes": [{ "pattern": "www.radiocrestin.ro/*", "zone_name": "radiocrestin.ro" }],
   "assets": {
-    "directory": "./dist/",
-    // dist/404.html, with a 404 status, for any path without a file.
+    "binding": "ASSETS",
+    // dist/client/404.html, with a 404 status, for any path without a file.
     "not_found_handling": "404-page",
     // /radio-gosen -> 308 -> /radio-gosen/, as the canonical URLs and sitemap expect.
     "html_handling": "auto-trailing-slash"
