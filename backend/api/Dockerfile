@@ -1,4 +1,6 @@
-FROM mirror.gcr.io/library/python:3.14 AS requirements
+# Every stage runs on Alpine (musl), as the streaming images do: Debian's base packages carried
+# dozens of HIGH CVEs with no fix. Every dependency installs from a musllinux wheel; no compiler needed.
+FROM mirror.gcr.io/library/python:3.14-alpine3.25 AS requirements
 WORKDIR /app
 # Copy everything but only to extract requirements — this stage is cheap
 COPY . /app
@@ -6,9 +8,8 @@ COPY . /app
 RUN cat requirements.txt > unified_requirements.txt && echo "" >> unified_requirements.txt && \
     find /app/superapp -name "requirements.txt" -exec sh -c 'cat "$1"; echo ""' _ {} \; >> unified_requirements.txt
 
-# Build stage: the full image has compilers, headers and git for any package
-# that builds from source. None of it ships: only the venv is copied out.
-FROM mirror.gcr.io/library/python:3.14 AS builder
+# Build stage: only the venv is copied out.
+FROM mirror.gcr.io/library/python:3.14-alpine3.25 AS builder
 
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
@@ -23,12 +24,11 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     # The installers stay here: the app never runs them, and pip's vendored setuptools 70.3 is a scanner finding.
     pip uninstall --yes setuptools wheel pip
 
-# Static ffmpeg/ffprobe (the stream_id3 scraper runs ffprobe). Debian's
-# ffmpeg package drags in libxml2, openexr and others with unfixed critical CVEs.
+# Static ffmpeg/ffprobe (the stream_id3 scraper runs ffprobe): one static binary, so it needs no system libraries.
 FROM mirror.gcr.io/mwader/static-ffmpeg:8.1.2@sha256:33f770f812cbfc3de96c547157fc9faf8bd95a36481753439ffa761045167585 AS ffmpeg
 
-# Runtime stage: slim image with no compilers or -dev packages
-FROM mirror.gcr.io/library/python:3.14-slim
+# Runtime stage: no compilers or -dev packages
+FROM mirror.gcr.io/library/python:3.14-alpine3.25
 
 WORKDIR /app
 
@@ -38,14 +38,16 @@ ENV PYTHONUNBUFFERED=1
 ENV DOCKER_CONTAINER=1
 ENV PATH="/opt/venv/bin:$PATH"
 
-# The base image's own pip goes: nothing installs here. No curl either: scripts/healthcheck.py probes /health/.
-RUN python -m pip uninstall --yes pip && rm -rf /usr/local/lib/python3.14/ensurepip
+# bash runs the scripts/run-*.sh and the workers' liveness probes. The base image's own pip goes: nothing installs
+# here. No curl either: scripts/healthcheck.py probes /health/.
+RUN apk add --no-cache bash && \
+    python -m pip uninstall --yes pip && rm -rf /usr/local/lib/python3.14/ensurepip
 
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=builder /opt/venv /opt/venv
 
 # Create non-root user before copying source
-RUN useradd -m -u 1001 -s /bin/bash app
+RUN adduser -D -u 1001 -s /bin/bash app
 
 # Copy source code (this layer rebuilds on any code change, but is fast — just a file copy)
 COPY --chown=app:app . /app
