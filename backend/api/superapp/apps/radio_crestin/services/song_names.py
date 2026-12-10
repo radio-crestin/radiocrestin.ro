@@ -653,9 +653,10 @@ def tidy(title: Optional[str], artist: Optional[str],
         title = rest
     if title and FILE_FORMAT_TITLE.fullmatch(title):
         # "Mp3 @192 kbps" | "Mary Did You Know": the file's format sent as the title, the song's in the artist
-        if not artist or is_artist(artist):
-            return None, None
-        named = house_spelling(_sentence_case(artist, 2))
+        named = re.sub(r'^\d{1,3}\s+', '', artist or '')       # "06 go tell it on the mount": its track number
+        if not named or is_artist(named) or PLACEHOLDER_TITLE.fullmatch(named):
+            return None, None       # "12 Audio Track": no song named either
+        named = house_spelling(_sentence_case(named, 2))
         return named[:1].upper() + named[1:], None
     if title and (PLACEHOLDER_TITLE.fullmatch(title) or _plain(title) in NOT_A_NAME):
         return None, None

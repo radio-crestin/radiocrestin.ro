@@ -802,6 +802,8 @@ def test_a_releases_new_and_year_after_a_title_goes():
     ('Deck the Halls - Remastered 1998', 'Mario Lanza', ('Deck the Halls', 'Mario Lanza')),
     ('Mp3 @192 kbps', 'Mary Did You Know', ('Mary Did You Know', None)),
     ('MP3 at 192kbps', '', (None, None)),
+    ('mp3 @192 kbps', '12 Audio Track', (None, None)),
+    ('MP# at 192kbps', '06 go tell it on the mount', ('Go tell it on the mount', None)),
 ])
 def test_words_about_the_file_go(title, artist, expected):
     assert tidy(title, artist) == expected
