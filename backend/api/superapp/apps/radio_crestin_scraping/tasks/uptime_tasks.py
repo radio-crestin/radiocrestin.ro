@@ -8,7 +8,7 @@ from ..scrapers.uptime import UptimeScraper
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='radio_crestin_scraping.check_station_uptime', time_limit=10)
+@shared_task(name='radio_crestin_scraping.check_station_uptime', time_limit=10, soft_time_limit=10)
 def check_station_uptime(station_id: int = None) -> Dict[str, Any]:
     """Check uptime using ffmpeg for a single station or all stations"""
     logger.info(f"Starting ffmpeg uptime check for station: {station_id or 'all stations'}")
