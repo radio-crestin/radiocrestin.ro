@@ -768,3 +768,16 @@ def test_a_music_databases_number_after_a_name_goes():
 def test_an_abbreviated_book_starts_a_reading_but_not_a_songs_verse():
     assert song_names.not_a_song('1 Cor. 16 v. 14', 'Primii pasi cu Eva') == 'bible_reading'
     assert song_names.not_a_song('Trust in the Lord (Prov. 3 v. 5-6)', 'Songtime Kids') == ''
+
+
+def test_a_stations_own_name_as_artist_gives_the_known_artist_at_the_end_or_none():
+    known = lambda name: song_names._folded(name).strip() in {'casting crowns', 'caleb and kelsey'}
+    assert song_names.tidy('Joy to the World - Casting Crowns - Casting Crowns', '9Fm', is_artist=known) == ('Joy to the World', 'Casting Crowns')
+    assert song_names.tidy('Medley - Good Good Father - Caleb and Kelsey', '9Fm', is_artist=known) == ('Medley - Good Good Father', 'Caleb and Kelsey')
+    assert song_names.tidy('Tanar cu mintea intreaga - Bucuria - Advent', '9Fm', is_artist=known) == ('Tanar cu mintea intreaga - Bucuria - Advent', None)
+
+
+def test_music_a_station_labels_radio_is_a_song():
+    assert song_names.not_a_song('Gabriel Buzguta -Calator esti suflet', 'Muzica Radio') == ''
+    assert tidy('Gabriel Buzguta -Calator esti suflet', 'Muzica Radio') == ('Calator esti suflet', 'Gabriel Buzguta')
+    assert song_names.not_a_song('RF station id', 'RADIO FILADELFIA') == 'talk'

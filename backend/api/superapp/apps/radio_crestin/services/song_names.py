@@ -438,6 +438,8 @@ def _hyphens_back(title: str) -> str:
     return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
 # A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
 LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
+# A station's own name sent as the artist of its own items ("9Fm" | "Joy to the World - Casting Crowns - Casting Crowns").
+STATION_AS_ARTIST = re.compile(r'\d{1,3}\s*fm')
 PLACEHOLDER_ARTIST = re.compile(r'(various|unknown|diversi)(\s+artists?)?|artist(i)?\s+(necunoscut|diversi)',
                                 re.IGNORECASE)
 PLACEHOLDER_BEFORE = re.compile(r'^(unknown artist|various artists?)\s*[-–]\s*', re.IGNORECASE)
@@ -529,6 +531,10 @@ def tidy(title: Optional[str], artist: Optional[str],
     # "Traditional, Choir of King's College" | "Traditional / Arr. Davies: The Holly and the Ivy"
     title, artist = _romanian_letters(_unhyphened(title), artist)
     title, artist = _rejoined(title, artist, is_artist)
+    if STATION_AS_ARTIST.fullmatch(_folded(artist)) and len(parts := title.split(' - ')) >= 3 and is_artist(parts[-1]):
+        # "9Fm" | "Gloria - Angels We Have Heard on High - BYU": title, album, artist; a medley keeps what it sings
+        title = ' - '.join(parts[:-1]) if _folded(parts[0]).strip() in ('medley', 'colaj') else parts[0]
+        artist = parts[-1]
     if title and _folded(title).strip() == _folded(ALBUM_MARKS.sub('', artist)).strip() and (
             is_artist(title) or ALBUM_MARKS.search(artist)):
         return None, None     # "Saron" | "Saron", "Paradis" | "Paradis vol.03": no song named; "Asa cum sunt" twice is a title
@@ -644,6 +650,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     if not title or re.fullmatch(r'[\d\s.:-]+', title):
         # Only a name is left (a programme's, "DOR DE IZVOR - 27.09.2026"): it is what plays.
         return (artist[:1].upper() + artist[1:], None) if artist else (None, None)
+    if STATION_AS_ARTIST.fullmatch(_folded(artist)):
+        return title, None      # "9Fm" | "Tanar cu mintea intreaga - Bucuria - Advent": the station's own item, its title whole
     return title, name_case(artist) or None
 
 
@@ -702,7 +710,7 @@ TALK_TITLE = re.compile(
     r'biblia (audio|copiilor)|bibliacopiilor|ora de|program(ul)?|id statie|'
     r'radio ?(crestin|emanuel|vocea|el roi|filadelfia|philadelphia|rve|aripi))\b')
 TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghita mocan|vieti transformate|povestiri|'
-                         r'radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
+                         r'(?<!muzica )radio|emisiun\w*|stiri|reclama|publicitate|jingle|spot|promo|joni eareckson|station id|^id$|'
                          r'episod\w*|john macarthur|david jeremiah|ganduri teologice|actualitatea religioasa|'
                          r'momentele creatiei|momentele \d+|universul ?copilariei|casuta cu povesti|in tara povestilor|'
                          r'verset\w*|cuvantul la vremea potrivita|lumina pe cararea vietii)\b')
