@@ -827,3 +827,8 @@ def test_a_volume_album_and_track_number_before_a_title_go():
 def test_a_numbered_song_sent_as_the_artist_beside_a_placeholder_is_the_title():
     assert tidy('Track 01', '01. de vrei, iubite') == ('De vrei, iubite', None)
     assert tidy('Track 10', 'Unknown Artist') == (None, None)
+
+
+def test_an_hour_is_talk_a_longer_number_is_not():
+    assert song_names.not_a_song('Ora 7', '') == 'talk'
+    assert song_names.not_a_song('Ora 1201', 'Lacramioara Asandoaie') == ''
