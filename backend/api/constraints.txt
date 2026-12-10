@@ -1,7 +1,5 @@
-# Exact versions of every package the image installs: `uv pip compile` of requirements.txt and every
-# superapp/apps/*/requirements.txt for Python 3.14, on 2026-12-10 (superapp-labs component update).
-# The Dockerfile installs with -c constraints.txt, so a rebuild changes no library by surprise. To upgrade on
-# purpose, recompile (see backend/README.md) and run pip-audit on the result. Excludes the build tools pip/setuptools/wheel.
+# Exact versions of every package the image installs (scripts/lock-requirements.sh, 2026-12-10).
+# The Dockerfile installs with -c constraints.txt, so a rebuild changes no library by surprise.
 amqp==5.4.2
 annotated-types==0.8.0
 anyio==4.16.0
