@@ -8,7 +8,6 @@ all=$(mktemp)
 locked=$(mktemp)
 trap 'rm -f "$all" "$locked"' EXIT
 for f in requirements.txt $(find superapp -name requirements.txt | sort); do cat "$f"; echo; done > "$all"
-echo psycopg2-binary >> "$all"
 uv pip compile --quiet --python-version 3.14 --no-header --no-annotate "$all" -o "$locked"
 {
     echo "# Exact versions of every package the image installs (scripts/lock-requirements.sh, $(date +%Y-%m-%d))."

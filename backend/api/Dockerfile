@@ -19,7 +19,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY --from=requirements /app/unified_requirements.txt /app/
 COPY constraints.txt /app/
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r /app/unified_requirements.txt -c /app/constraints.txt psycopg2-binary && \
+    pip install --no-cache-dir -r /app/unified_requirements.txt -c /app/constraints.txt && \
     # The installers stay here: the app never runs them, and pip's vendored setuptools 70.3 is a scanner finding.
     pip uninstall --yes setuptools wheel pip
 
