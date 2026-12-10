@@ -1,0 +1,27 @@
+{% load unfold_list ui %}
+{% comment %}Unfold 0.111.0's unfold/helpers/pagination_default.html, with one change: the page links come from
+ui_paginator_number (templatetags/ui.py), which keeps the address's #tab through $goKeepingHash (frontend/js/csp.js)
+instead of an expression that reads window.location (Alpine's CSP build reaches no globals). Keep in step with
+Unfold.{% endcomment %}
+
+{% if pagination_required %}
+    {% for i in page_range %}
+        <div class="{% if forloop.last %}pe-2{% else %}pe-4{% endif %}">
+            {% ui_paginator_number cl i %}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<div class="py-4">
+    {% if pagination_required %}
+        -
+    {% endif %}
+
+    {{ cl.result_count }}
+
+    {% if cl.result_count == 1 %}
+        {{ cl.opts.verbose_name }}
+    {% else %}
+        {{ cl.opts.verbose_name_plural }}
+    {% endif %}
+</div>

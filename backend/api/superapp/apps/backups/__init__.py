@@ -1,1 +1,1 @@
-default_app_config = 'superapp.apps.backups.apps.BackupsConfig'
+default_app_config = "superapp.apps.backups.apps.BackupsConfig"

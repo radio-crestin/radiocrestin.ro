@@ -1,0 +1,10 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+{% comment %}The directory connection's page (admin_directory.py): adds "Test connection" next to History.{% endcomment %}
+
+{% block object-tools-items %}
+    {% url 'admin:authentication_directoryconnection_test' original.pk as test_url %}
+    {% translate "Test connection" as title %}
+    {% include "unfold/helpers/tab_action.html" with title=title link=test_url icon="network_check" %}
+    {{ block.super }}
+{% endblock %}

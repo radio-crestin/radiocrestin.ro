@@ -1,0 +1,14 @@
+/* Toasts (shell/toasts.html, toast.html): bottom centre, fade in and out. */
+@layer components {
+  .el-toast { gap: 10px; }
+  .el-toast > .el-toast-info { color: var(--white); }
+  .el-toast.out { opacity: 0; }
+  .el-toast .el-toast-act { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); color: var(--white); font-weight: 600; white-space: nowrap; }
+  .el-toast .el-toast-act:hover { background: rgba(255, 255, 255, 0.2); }
+  .el-toast .el-toast-x { width: 28px; padding: 0; display: grid; place-items: center; }
+  .el-when { white-space: nowrap; }
+}
+@layer components {
+  .el-toast > .el-toast-bad { color: var(--bad-dot); }
+  .el-toast > .el-toast-warn { color: var(--warn-dot); }
+}

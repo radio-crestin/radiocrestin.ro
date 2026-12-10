@@ -1,7 +1,6 @@
 import copy
 import importlib
 import os
-import threading
 import traceback
 from typing import List, Type, Any
 
@@ -9,23 +8,25 @@ import strawberry
 from django.apps import apps
 from django.db import connection
 from graphql import GraphQLError
-from strawberry.extensions import Extension, MaskErrors, MaxAliasesLimiter, MaxTokensLimiter, ParserCache, QueryDepthLimiter, ValidationCache
+from strawberry.extensions import MaskErrors, SchemaExtension, MaxAliasesLimiter, MaxTokensLimiter, ParserCache, QueryDepthLimiter, ValidationCache
 from strawberry.tools import merge_types
 from strawberry.types.base import StrawberryObjectDefinition
 from strawberry_django.optimizer import DjangoOptimizerExtension
 from .graphql.extensions import CacheControlExtension, CacheExtension
 
 
-class SQLPrintingExtension(Extension):
-    def on_request_end(self):
+class SQLPrintingExtension(SchemaExtension):
+    def on_operation(self):
+        yield
         for query in connection.queries:
             print(f"Query: {query['sql']}")
             print(f"Time: {query['time']}")
             print("---")
 
 
-class GraphQLDebugExtension(Extension):
-    def on_operation_end(self):
+class GraphQLDebugExtension(SchemaExtension):
+    def on_operation(self):
+        yield
         # Check if there are any errors in the execution context
         if hasattr(self.execution_context, 'errors') and self.execution_context.errors:
             for error in self.execution_context.errors:
@@ -130,7 +131,7 @@ def find_graphql_directives() -> List[Type]:
     return found_directives
 
 
-def find_graphql_extensions() -> List[Extension]:
+def find_graphql_extensions() -> List[SchemaExtension]:
     """Find and collect all GraphQL extensions from installed apps"""
     collected_extensions = []
 
@@ -258,43 +259,36 @@ all_extensions = find_graphql_extensions()
 # Combine base extensions with dynamically loaded ones
 final_extensions = base_extensions + all_extensions
 
-class PerThreadExtensionsSchema(strawberry.Schema):
-    """Strawberry builds the extensions of synchronous execution once and
-    shares those instances between all requests (its TODO #3571), and it
-    points each one at the running request through
-    `extension.execution_context`. Requests run on many threads at once
-    (gthread workers), so a shared instance could act on another request's
-    context or state. Each thread gets its own copies; a thread runs one
-    request at a time. The copies share the parse and validation LRU caches
+def fresh_copies(template):
+    """A factory for one extension: a copy of `template` for every operation.
+
+    Strawberry calls each factory when an operation starts, so concurrent requests (gthread workers) never share an
+    extension's state, such as the cache key CacheExtension works out (instances passed as they are would be shared,
+    and Strawberry deprecates them). The copies keep the parse and validation LRU caches: those live in the module
     (copy.deepcopy keeps functions)."""
-
-    def __init__(self, *args, extensions=(), **kwargs):
-        templates = list(extensions)
-        super().__init__(*args, extensions=[_per_thread_copy(t) for t in templates], **kwargs)
-        self._thread_state = threading.local()
-
-    @property
-    def _sync_extensions(self):
-        extensions = getattr(self._thread_state, 'extensions', None)
-        if extensions is None:
-            extensions = self._thread_state.extensions = self.get_extensions(sync=True)
-        return extensions
-
-
-def _per_thread_copy(template):
-    """A factory Strawberry calls for each new set of extensions."""
-    if not isinstance(template, Extension):
-        return template
     return lambda execution_context=None: copy.deepcopy(template)
 
 
-schema = PerThreadExtensionsSchema(
+schema = strawberry.Schema(
     query=query_root,
     mutation=mutation_root,
     directives=all_directives,
     config=StrawberryConfig(
         auto_camel_case=False,  # Keep snake_case field names
     ),
-    extensions=final_extensions
+    extensions=[fresh_copies(extension) for extension in final_extensions],
 )
 
+# For background refreshes of @cached results (tasks.py): the same schema without the HTTP response cache and
+# Cache-Control extensions, which only make sense for a request.
+background_schema = strawberry.Schema(
+    query=query_root,
+    mutation=mutation_root,
+    directives=all_directives,
+    config=schema.config,
+    extensions=[
+        fresh_copies(extension)
+        for extension in final_extensions
+        if not isinstance(extension, (CacheExtension, CacheControlExtension))
+    ],
+)

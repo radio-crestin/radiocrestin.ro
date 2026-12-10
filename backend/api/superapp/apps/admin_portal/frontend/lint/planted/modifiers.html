@@ -1,0 +1,5 @@
+{# expect 3: x-intersect with modifiers, x-anchor and x-sort are expressions #}
+<b x-intersect.once="window.go()">intersect</b>
+<b x-anchor="document.body">anchor</b>
+<ul x-sort="() => 1"></ul>
+<b x-ref="fine" x-transition.duration.200ms x-cloak>fine</b>

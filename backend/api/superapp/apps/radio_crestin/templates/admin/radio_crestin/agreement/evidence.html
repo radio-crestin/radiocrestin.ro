@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load tz %}
+{% load static tz %}
 {% comment %}
   The App Store evidence (guideline 5.2.3), in English: print it to PDF and attach it in App Review Information.
   The Romanian text of each confirmation is what the party saw and ticked; the English is a translation.
@@ -26,7 +26,8 @@
 </style>
 </head>
 <body>
-<button class="print" onclick="window.print()">Print / Save as PDF</button>
+<script src="{% static 'radio_crestin/admin/buttons.js' %}"></script>
+<button class="print" type="button" data-print>Print / Save as PDF</button>
 
 <h1>Radio Creștin: permissions from radio stations and music producers</h1>
 <p class="muted">App Store Review Guideline 5.2.3 · Generated {{ generated_at }}</p>

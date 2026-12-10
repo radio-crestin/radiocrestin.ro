@@ -1,0 +1,36 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% block head_title %}{% trans "Choose your password" %}{% endblock head_title %}
+{% block content %}
+    {% if invite and step == "continue" %}
+        {% trans "You are invited" as heading %}
+        {% blocktrans asvar subheading with email=invite.email %}Continue to choose the password for {{ email }}. The link works once.{% endblocktrans %}
+        {% #container heading=heading subheading=subheading %}
+        {% trans "Continue" as button_text %}
+        <form class="py-3" method="post">
+            {% csrf_token %}
+            <button type="submit" class="bg-primary-600 border border-transparent flex flex-row font-semibold group items-center justify-center py-2 rounded text-sm text-white w-full">
+                {{ button_text }}
+                <i class="material-symbols-outlined ml-2 relative right-0 text-lg transition-all group-hover:-right-1">arrow_forward</i>
+            </button>
+        </form>
+        {% /container %}
+    {% elif invite %}
+        {% trans "Choose your password" as heading %}
+        {% blocktrans asvar subheading with email=invite.email %}For {{ email }}.{% endblocktrans %}
+        {% #container heading=heading subheading=subheading %}
+        {% url "superapp_invite" as action_url %}
+        {% trans "Set password" as button_text %}
+        {% #form form=form url=action_url button_text=button_text %}
+        {% csrf_token %}
+        {% /form %}
+        {% /container %}
+    {% else %}
+        {% trans "This invite link can't be used" as heading %}
+        {% trans "It was used already, it expired, or it was cancelled. Ask an administrator for a new invite." as subheading %}
+        {% #container heading=heading subheading=subheading %}
+        <p class="mt-4"><a class="text-primary-600 dark:text-primary-500" href="{% url "account_login" %}">{% trans "Go to sign-in" %}</a></p>
+        {% /container %}
+    {% endif %}
+{% endblock content %}

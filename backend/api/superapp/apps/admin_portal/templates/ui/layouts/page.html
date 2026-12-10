@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% load unfold ui %}
+{% comment %}
+The layout of a UIPage (ui/views.py): the page header from ui_page (title,
+the one sentence, the actions with the primary one last, a Live mark), then
+the page's own {% block page %}. A page's changing content goes in a partial
+named after its element's id, so htmx can ask for just that part:
+
+  {% block page %}
+    {% partialdef ui-content inline %}
+      <section id="ui-content" {% include "ui/layouts/live.html" %}> ... </section>
+    {% endpartialdef %}
+  {% endblock %}
+{% endcomment %}
+{% block content %}
+    {% capture as ui_actions silent %}{% for action in ui_page.actions %}{% component "ui/components/action.html" with action=action %}{% endcomponent %}{% endfor %}{% if ui_page.primary %}{% component "ui/components/action.html" with action=ui_page.primary %}{% endcomponent %}{% endif %}{% endcapture %}
+    {% capture as ui_badges silent %}{% for tone, text in ui_page.badges %}{% pill tone text %}{% endfor %}{% endcapture %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_page.title summary=ui_page.summary crumbs=ui_page.crumbs live=ui_page.live live_mark=ui_page.live_mark actions=ui_actions badges=ui_badges %}{% endcomponent %}
+        {% block page %}{% endblock %}
+    </div>
+{% endblock %}

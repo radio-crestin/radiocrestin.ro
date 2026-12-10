@@ -1,0 +1,7 @@
+{% comment %}
+One read-only row of a card: the label left (with a hint
+under it), the value right (children: text, links, pills). The same row the
+edit cards draw, so a card of facts lines up with a card that edits. Put the
+rows in <div class="el-erows">.
+Arguments: label, hint, label_for (a field's id: the label is a <label>).
+{% endcomment %}<div class="el-erow"><div class="el-erow-l">{% if label_for %}<label for="{{ label_for }}">{{ label }}</label>{% else %}<span>{{ label }}</span>{% endif %}{% if hint %}<span class="el-hint">{{ hint }}</span>{% endif %}</div><div class="el-erow-v">{{ children }}</div></div>

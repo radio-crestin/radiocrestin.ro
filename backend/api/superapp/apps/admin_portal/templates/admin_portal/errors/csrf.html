@@ -1,0 +1,7 @@
+{% extends "admin_portal/errors/base.html" %}
+{% load i18n %}
+{% block error_title %}{% translate "Please try again" %}{% endblock %}
+{% block error_heading %}{% translate "This page was open too long, or the site was restarted." %}{% endblock %}
+{% block error_text %}{% translate "For your safety the form was not sent. Load the page again and do it again; you may have to sign in again." %}{% endblock %}
+{% block error_label %}{% translate "Form not sent" %}{% endblock %}
+{% block error_code %}csrf{% endblock %}

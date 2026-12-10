@@ -26,7 +26,7 @@ def get_request_cache(key):
 
 
 def get_request_cache_or_create(key, value, ignore_uninitialized=False):
-    if ignore_uninitialized and not hasattr(_request_thread_locals, 'cache'):
+    if ignore_uninitialized and not hasattr(_request_thread_locals, "cache"):
         return value
     cache_value = get_request_cache(key)
     if not cache_value:

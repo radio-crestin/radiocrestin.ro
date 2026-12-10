@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.agreement import AgreementForm
@@ -214,6 +215,7 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     # Reviewing ----------------------------------------------------------------------------------------
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Review changes'), permissions=['change'])
     def review_changes(self, request, object_id):
         agreement = get_object_or_404(Agreement.objects.select_related('station', 'latest_answer'), pk=object_id)
@@ -279,6 +281,7 @@ class AgreementAdmin(SuperAppModelAdmin):
         response = self.send_request(request, Agreement.objects.filter(pk=object_id))
         return response or redirect(reverse('admin:radio_crestin_agreement_change', args=(object_id,)))
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Open its page'), permissions=['view'], attrs={'target': '_blank'})
     def open_page(self, request, object_id):
         # Opening it from here counts as "opened": the page asks the API like the party would.
@@ -300,6 +303,7 @@ class AgreementAdmin(SuperAppModelAdmin):
         return redirect(reverse('admin:radio_crestin_agreement_changelist'))
 
     # The evidence and the export carry the representatives' details: only for who may view agreements.
+    @shows_own_page
     @unfold.decorators.action(description=_('Evidence for the App Store'), permissions=['view'],
                               attrs={'target': '_blank'})
     def evidence_report(self, request):
@@ -326,6 +330,7 @@ class AgreementAdmin(SuperAppModelAdmin):
             'missing': Stations.objects.filter(disabled=False, is_public=True, agreement__isnull=True).order_by('title'),
         })
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Export (CSV)'), permissions=['view'])
     def export_csv(self, request):
         response = HttpResponse(content_type='text/csv; charset=utf-8')

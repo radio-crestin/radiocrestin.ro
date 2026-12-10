@@ -1,0 +1,71 @@
+/* The admin theme's one stylesheet (build.sh compiles it to static/admin_portal/theme/ui.css).
+ *
+ * 1. unfold's own Tailwind source (copied next to this file by build.sh from
+ *    the installed unfold package: unfold/styles.css), so every class unfold's
+ *    templates and Python use is built, exactly as in unfold's shipped file.
+ * 2. The theme: tokens, base, components and the skin over unfold's markup.
+ * Tailwind scans unfold's package and the folders build.sh is given
+ * (sources.generated.css: this component, or a project's whole superapp/). */
+@import "./unfold-source.css";
+@import "./sources.generated.css";
+/* The one class unfold's own build has and a scan of its package misses. */
+@source inline("shadow");
+
+/* Unfold's scrollbar-default utilities @apply the tailwind-scrollbar plugin's
+ * classes; these few lines stand in for the plugin (no extra dependency). */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+}
+@utility scrollbar-track-transparent {
+  --ui-scrollbar-track: transparent;
+  scrollbar-color: var(--ui-scrollbar-thumb, auto) var(--ui-scrollbar-track, transparent);
+}
+@utility scrollbar-thumb-* {
+  --ui-scrollbar-thumb: --value(--color-*, [color]);
+  --ui-scrollbar-thumb: --alpha(--value(--color-*, [color]) / calc(--modifier(integer) * 1%));
+  scrollbar-color: var(--ui-scrollbar-thumb, auto) var(--ui-scrollbar-track, transparent);
+}
+
+/* Numbered lists: Unfold's Tailwind source leaves out the list-style
+ * utilities (Tailwind builds only list-none from it). */
+@utility list-decimal {
+  list-style-type: decimal;
+}
+@utility list-disc {
+  list-style-type: disc;
+}
+
+/* The theme's font for Tailwind's font-sans (unfold's body). */
+@theme {
+  --font-sans: "Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@import "./css/fonts.css";
+@import "./css/tokens.css";
+@import "./css/base.css";
+/* The theme's class vocabulary (el-*), then its components (unfold overrides
+ * and the theme's own). */
+@import "./css/components.css";
+@import "./css/components/icon.css";
+@import "./css/components/unfold-glyphs.css";
+@import "./css/components/button.css";
+@import "./css/components/card.css";
+@import "./css/components/modal.css";
+@import "./css/components/page-header.css";
+@import "./css/components/callout.css";
+@import "./css/components/menu.css";
+@import "./css/components/columns.css";
+@import "./css/components/structured-input.css";
+@import "./css/components/diff.css";
+@import "./css/components/combo.css";
+@import "./css/components/add.css";
+@import "./css/components/segmented.css";
+@import "./css/components/toasts.css";
+@import "./css/components/gallery.css";
+@import "./css/components/shell.css";
+@import "./css/components/page.css";
+@import "./css/components/list.css";
+@import "./css/components/detail.css";
+@import "./css/components/motion.css";
+@import "./css/components/auth.css";
+@import "./css/components/log.css";
+@import "./css/unfold-skin.css";

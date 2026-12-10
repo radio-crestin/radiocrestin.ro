@@ -25,9 +25,10 @@ from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.utils import timezone
 from django.views import View
 from strawberry.django.context import StrawberryDjangoContext
-from strawberry.django.views import GraphQLView
 from strawberry.schema.exceptions import InvalidOperationTypeError
 from strawberry.types.graphql import OperationType
+
+from superapp.apps.graphql.views import SuperAppGraphQLView
 
 from superapp.apps.graphql.middleware import carries_credentials
 from superapp.apps.graphql.schema import schema
@@ -65,7 +66,7 @@ _CACHE_CONTROL_HEADER_MAP = {
 # Largest GraphQL request body. Django accepts 10 MB (DATA_UPLOAD_MAX_MEMORY_SIZE)
 # and this view parses the JSON before Strawberry sees it. The biggest real
 # bodies are the streaming pods' listening-event batches, a few KB each.
-MAX_BODY_BYTES = 1024 * 1024
+from superapp.apps.graphql.limits import MAX_BODY_BYTES  # noqa: E402
 
 
 def _body_too_large(request) -> bool:
@@ -131,7 +132,7 @@ class GraphQLWithGetRedirectView(View):
     @classmethod
     def _get_strawberry_view(cls):
         if cls._strawberry_view_func is None:
-            cls._strawberry_view_func = GraphQLView.as_view(schema=schema)
+            cls._strawberry_view_func = SuperAppGraphQLView.as_view(schema=schema)
         return cls._strawberry_view_func
 
     def dispatch(self, request, *args, **kwargs):
