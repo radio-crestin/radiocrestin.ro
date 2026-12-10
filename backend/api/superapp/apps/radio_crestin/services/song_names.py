@@ -99,7 +99,7 @@ ALBUM_MARKS = re.compile(r'\s*[-–,(]?\s*\b(vol(ume)?\.?\s*\d+|nr\.?\s*\d+|cd\s
 # Words about the file, not the song: "Official Video", "(2006 Remaster)", "- Remastered 1998", "(128 kbps)".
 NOISE = re.compile(r'\s*[-–]?\s*[(\[|]?\s*\b(official\s+(music\s+|lyric\s+)?(video|audio)|lyric\s+video|lyrics?|'
                    r'videoclip(\s+oficial)?|audio\s+oficial|((19|20)\d{2}\s+)?(digitally\s+)?remaster(ed)?(\s+(19|20)\d{2})?|'
-                   r'(\d{2,3}\s*)?kbps)\b\s*[)\]]?', re.IGNORECASE)
+                   r'(\d{2,3}\s*)?kbps|(?<=[(\[])official(?=\s*[)\]]))\b\s*[)\]]?', re.IGNORECASE)     # "(Official)"
 # "A - B", "A – B", "A | B", "A- B", "A -B": a separator a title rarely holds otherwise.
 SEPARATOR = re.compile(r'\s+[-–|]\s+|\s*\|\s*|(?<=\w)[-–]\s+|\s+[-–](?=\w)')
 # "Coca Saroni-Ești ...": no spaces, so only between a name (two to five capitalized words) and a

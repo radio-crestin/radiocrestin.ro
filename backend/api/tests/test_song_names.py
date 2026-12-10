@@ -807,3 +807,8 @@ def test_a_releases_new_and_year_after_a_title_goes():
 ])
 def test_words_about_the_file_go(title, artist, expected):
     assert tidy(title, artist) == expected
+
+
+def test_official_alone_in_brackets_goes():
+    assert tidy('E Minunatul Har (Official)', 'Elim Harmony')[0] == 'E Minunatul Har'
+    assert tidy('Maranatha Music - O NOAPTE SENINA [Official]', 'Florin C. Modog')[0].endswith('SENINA')
