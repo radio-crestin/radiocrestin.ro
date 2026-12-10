@@ -70,7 +70,7 @@ def extend_superapp_settings(main_settings):
             'sync-daily-verses': {
                 'task': 'superapp.apps.radio_crestin.tasks.sync_daily_verses.sync_daily_verses',
                 # 01:00 in Romania is 23:00 UTC in winter, 22:00 UTC in summer. The beat reads crontabs
-                # in UTC whatever their time zone (DJANGO_CELERY_BEAT_TZ_AWARE is off), so it calls the
+                # in UTC (their rows' time zone, CELERY_TIMEZONE), so it calls the
                 # task at both and the task fetches only at 01:00 in Romania.
                 'schedule': crontab(hour='22,23', minute=0),
                 'kwargs': {'nightly': True},
