@@ -1,13 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CONTACT_COPY } from "@/components/Contact/copy";
 import { fill } from "@/components/Contact/copyText";
-import contactStyles from "@/components/Contact/styles.module.scss";
-import { MusicIcon, PencilIcon, RadioIcon } from "@/components/Contact/icons";
+import { MusicIcon, RadioIcon } from "@/components/Contact/icons";
 import ArtworkEditor from "./ArtworkEditor";
 import { MIN_SIDE, fileProblem } from "./artworkFrame";
 import { ARTWORK_COPY as COPY } from "./copy";
 import type { Kind } from "./fields";
-import styles from "./artwork.module.scss";
+import styles from "./form.module.scss";
 
 /** What the answer says about the logo. */
 export type ArtworkChoice =
@@ -25,24 +23,27 @@ function naturalSide(url: string): Promise<number> {
 }
 
 interface Props {
-  /** The tile's id, so a server error can focus it. */
+  /** The picture's button id, so an error can focus it. */
   id: string;
   kind: Kind;
   name: string;
-  /** What the apps show now ("" when there is no logo of its own). */
+  /** What the apps show now ("" when there is no logo of its own, or for a station to add). */
   currentUrl: string;
-  /** The API's copies, sent with CORS so the editor can draw them. */
-  editableUrl: (which: "current" | "pending") => string;
+  /** The API's copies, sent with CORS so the editor can draw them (none for a station to add). */
+  editableUrl?: (which: "current" | "pending") => string;
   choice: ArtworkChoice;
   onChange: (choice: ArtworkChoice) => void;
   error?: string;
 }
 
+/** The logo as an inline row: its picture (opens the editor), what it should be, and "Schimbați sigla". */
 export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, choice, onChange, error }: Props) {
   const own = COPY[kind];
   const fileRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // A logo that doesn't load shows the icon, as a station without one.
+  const [broken, setBroken] = useState("");
   const objectUrls = useRef<string[]>([]);
 
   useEffect(() => () => objectUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
@@ -53,9 +54,9 @@ export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, 
   };
 
   const shown =
-    choice.kind === "new" ? choice.preview : choice.kind === "pending" ? editableUrl("pending") : currentUrl;
-  const status =
-    choice.kind === "new" ? own.statusNew : choice.kind === "pending" ? own.statusPending : currentUrl ? own.statusCurrent : own.statusNone;
+    choice.kind === "new" ? choice.preview : choice.kind === "pending" && editableUrl ? editableUrl("pending") : currentUrl;
+  const status = choice.kind === "new" ? own.statusNew : choice.kind === "pending" ? own.statusPending : own.rule;
+  const pick = () => fileRef.current?.click();
 
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -78,7 +79,8 @@ export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, 
 
   function edit() {
     if (choice.kind === "new") setEditing(choice.source);
-    else setEditing(editableUrl(choice.kind === "pending" ? "pending" : "current"));
+    else if (editableUrl) setEditing(editableUrl(choice.kind === "pending" ? "pending" : "current"));
+    else pick();
   }
 
   function onDone(logo: Blob) {
@@ -87,53 +89,48 @@ export default function ArtworkField({ id, kind, name, currentUrl, editableUrl, 
   }
 
   const message = problem ?? error;
-  // A field of the form like the others: its label, what the apps show now, then the logo and its buttons.
+  const hasPicture = Boolean(shown) && broken !== shown;
   return (
-    <div className={contactStyles.field} data-invalid={message ? "" : undefined}>
-      <span className={contactStyles.label} id={`${id}-label`}>
-        {own.title}
-        <span className={contactStyles.optional}> {CONTACT_COPY.common.optional}</span>
-      </span>
-      <p className={contactStyles.hint} id={`${id}-hint`}>
-        {fill(status, { name })}
-      </p>
-      <div className={styles.box} role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
-        {/* The logo opens the editor; the pencil on its corner says so. */}
-        <div className={styles.logo}>
-          <button
-            type="button"
-            id={id}
-            className={styles.tile}
-            onClick={shown ? edit : () => fileRef.current?.click()}
-            aria-label={shown ? own.viewLabel : own.upload}
-          >
-            {shown ? (
-              <img src={shown} alt="" width={112} height={112} />
-            ) : (
-              <span className={styles.tile_empty} aria-hidden="true">
-                {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
-              </span>
-            )}
-          </button>
-          {shown && (
-            <button type="button" className={styles.edit_badge} onClick={edit} aria-label={own.viewLabel} title={COPY.edit}>
-              <PencilIcon />
-            </button>
+    <div>
+      <div className={styles.sigla} role="group" aria-labelledby={`${id}-label`} data-invalid={message ? "" : undefined}>
+        <button
+          type="button"
+          id={id}
+          className={styles.sigla_thumb}
+          onClick={hasPicture ? edit : pick}
+          aria-label={hasPicture ? fill(own.viewLabel, { name }) : own.choose}
+          aria-describedby={message ? `${id}-error` : `${id}-status`}
+        >
+          {hasPicture ? (
+            <img src={shown} alt="" width={56} height={56} onError={() => setBroken(shown)} />
+          ) : kind === "producer" ? (
+            <MusicIcon />
+          ) : (
+            <RadioIcon />
           )}
+        </button>
+        <div className={styles.sigla_text}>
+          <b id={`${id}-label`}>{own.title}</b>
+          <span id={`${id}-status`}>{status}</span>
         </div>
-        <div className={styles.actions}>
-          <button type="button" className={styles.action} onClick={() => fileRef.current?.click()}>
-            {shown ? own.replace : own.upload}
-          </button>
+        <div className={styles.sigla_actions}>
           {choice.kind !== "current" && (
-            <button type="button" className={styles.action_quiet} onClick={() => onChange({ kind: "current" })}>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.btn_small}`}
+              onClick={() => onChange({ kind: "current" })}
+              aria-label={own.discardLabel}
+            >
               {own.discard}
             </button>
           )}
+          <button type="button" className={`${styles.btn} ${styles.btn_small}`} onClick={pick}>
+            {hasPicture ? own.change : own.choose}
+          </button>
         </div>
       </div>
       {message && (
-        <p className={contactStyles.error} role="alert">
+        <p className={styles.error} id={`${id}-error`} role="alert">
           {message}
         </p>
       )}

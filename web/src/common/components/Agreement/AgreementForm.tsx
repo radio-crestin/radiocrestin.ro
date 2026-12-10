@@ -2,11 +2,10 @@
 // the API's answer (`initial`), then hydrated with the same data, so it never waits for the API in the browser.
 // A station owner's page (the API sends `stations`) gets OwnerForm; a producer, or an older API, SingleForm.
 import { useEffect, useState } from "react";
-import ContactPage from "@/components/Contact/ContactPage";
 import { fill } from "@/components/Contact/copyText";
-import { CheckIcon, MusicIcon, RadioIcon } from "@/components/Contact/icons";
-import contactStyles from "@/components/Contact/styles.module.scss";
+import { CheckIcon } from "@/components/Contact/icons";
 import { loadAgreement, type AgreementPage, type LoadResult } from "@/services/agreement";
+import AgreementShell from "./AgreementShell";
 import OwnerForm from "./OwnerForm";
 import SingleForm from "./SingleForm";
 import { AGREEMENT_COPY as COPY, KIND_COPY, OWNER_COPY } from "./copy";
@@ -14,7 +13,7 @@ import type { Decision } from "./fields";
 import { isOwnerPage } from "./ownerFields";
 import { ownerText, pageHeading, pageTitle, partyName } from "./pageCopy";
 import { formatDate } from "./parts";
-import styles from "./styles.module.scss";
+import styles from "./form.module.scss";
 
 type View =
   | { kind: "loading" }
@@ -30,36 +29,19 @@ function viewFor(result: LoadResult): View {
 }
 
 interface Props {
-  /** The secret code from the URL; null when it has none (the "Link nevalid" view). */
+  /** The secret code from the URL; null when it has none (a wrong link). */
   code: string | null;
   /** What the API answered while the server rendered the page. */
   initial: LoadResult;
 }
 
-/** The page's heading over the form: what it is, whose it is, and its last answer. */
-function FormHero({ page }: { page: AgreementPage }) {
-  const kind = page.kind === "producer" ? "producer" : "station";
-  const own = KIND_COPY[kind];
-  const isOwner = isOwnerPage(page);
-  const name = partyName(page);
-  const answered =
-    page.answer &&
-    (page.answer.decision === "accept"
-      ? COPY.answeredAccept
-      : isOwner
-        ? ownerText(page, OWNER_COPY.declined)
-        : own.declined);
-  return (
-    <>
-      <p className={contactStyles.eyebrow}>{isOwner ? ownerText(page, OWNER_COPY.eyebrow) : own.eyebrow}</p>
-      <span className={contactStyles.header_icon} aria-hidden="true">
-        {kind === "producer" ? <MusicIcon /> : <RadioIcon />}
-      </span>
-      <h1 className={contactStyles.hero_title}>{pageHeading(page)}</h1>
-      <p className={contactStyles.hero_intro}>{isOwner ? ownerText(page, OWNER_COPY.intro) : fill(own.intro, { name })}</p>
-      {answered && <p className={styles.answered}>{fill(answered, { date: formatDate(page.answer!.at) })}</p>}
-    </>
-  );
+/** The page's last answer, over the form: when, and (once accepted) why the titular's fields are empty. */
+function answeredText(page: AgreementPage): string | null {
+  if (!page.answer) return null;
+  const date = formatDate(page.answer.at);
+  if (page.answer.decision === "accept") return fill(COPY.answeredAccept, { date });
+  if (isOwnerPage(page)) return ownerText(page, OWNER_COPY.declined, { date });
+  return fill(KIND_COPY[page.kind === "producer" ? "producer" : "station"].declined, { date });
 }
 
 export default function AgreementForm({ code, initial }: Props) {
@@ -97,36 +79,27 @@ export default function AgreementForm({ code, initial }: Props) {
 
   if (view.kind === "loading") {
     return (
-      <ContactPage
-        analytics={false}
-        hero={
-          <p className={styles.loading} role="status">
-            <span className={contactStyles.spinner} aria-hidden="true" /> {COPY.loading}
-          </p>
-        }
-      />
+      <AgreementShell>
+        <p className={styles.status_line} role="status">
+          {COPY.loading}
+        </p>
+      </AgreementShell>
     );
   }
 
   if (view.kind === "not_found" || view.kind === "load_error" || !page || !code) {
     const isMissing = view.kind !== "load_error";
     return (
-      <ContactPage
-        analytics={false}
-        hero={
-          <>
-            <h1 className={contactStyles.hero_title}>{isMissing ? COPY.notFound.title : COPY.loadError.title}</h1>
-            <p className={contactStyles.hero_intro}>
-              {view.kind === "load_error" ? view.message : fill(COPY.notFound.body, { email: COPY.contactEmail })}
-            </p>
-            {!isMissing && code && (
-              <button type="button" className={contactStyles.secondary_button} onClick={retry}>
-                {COPY.loadError.retry}
-              </button>
-            )}
-          </>
-        }
-      />
+      <AgreementShell title={isMissing ? COPY.notFound.title : COPY.loadError.title}>
+        <p className={styles.lead}>
+          {view.kind === "load_error" ? view.message : fill(COPY.notFound.body, { email: COPY.contactEmail })}
+        </p>
+        {!isMissing && code && (
+          <button type="button" className={`${styles.btn} ${styles.btn_primary}`} onClick={retry}>
+            {COPY.loadError.retry}
+          </button>
+        )}
+      </AgreementShell>
     );
   }
 
@@ -142,33 +115,36 @@ export default function AgreementForm({ code, initial }: Props) {
           ? ownerText(page, OWNER_COPY.successDecline, { email: view.email })
           : fill(KIND_COPY[kind].successDecline, { name, email: view.email });
     return (
-      <ContactPage
-        analytics={false}
-        hero={
-          <div className={contactStyles.success} role="status">
-            <span className={contactStyles.success_icon}>
-              <CheckIcon />
-            </span>
-            <h1 className={contactStyles.hero_title}>{COPY.success.title}</h1>
-            <p className={contactStyles.hero_intro}>{body}</p>
-            <div className={contactStyles.success_actions}>
-              <button type="button" className={contactStyles.secondary_button} onClick={changeAgain}>
-                {COPY.success.change}
-              </button>
-              <a href="/" className={contactStyles.submit}>
-                {COPY.success.home}
-              </a>
+      <AgreementShell title={pageHeading(page)}>
+        <div className={styles.sections}>
+          <div className={styles.card}>
+            <div className={`${styles.card_body} ${styles.done}`} role="status">
+              <span className={styles.done_icon} aria-hidden="true">
+                <CheckIcon />
+              </span>
+              <h2>{COPY.success.title}</h2>
+              <p>{body}</p>
+              <div className={styles.actions}>
+                <a href="/" className={`${styles.btn} ${styles.btn_primary}`}>
+                  {COPY.success.home}
+                </a>
+                <button type="button" className={styles.btn} onClick={changeAgain}>
+                  {COPY.success.change}
+                </button>
+              </div>
             </div>
           </div>
-        }
-      />
+        </div>
+      </AgreementShell>
     );
   }
 
+  const answered = answeredText(page);
   const Form = isOwner ? OwnerForm : SingleForm;
   return (
-    <ContactPage analytics={false} hero={<FormHero page={page} />}>
+    <AgreementShell title={pageHeading(page)}>
+      {answered && <p className={styles.notice}>{answered}</p>}
       <Form key={formKey} code={code} page={page} onSent={onSent} />
-    </ContactPage>
+    </AgreementShell>
   );
 }

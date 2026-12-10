@@ -1,119 +1,13 @@
-// The logo at the top of the "Stația" section, and its editor. Colours follow the contact pages.
+// The logo's editor (ArtworkEditor): a dialog to frame the picture in the square. Colours follow the site's.
 
 $accent: #fdae1c;
 $accent-hover: #f3a30f;
 $focus-ring: rgba(237, 138, 25, 0.35);
 $line: rgba(128, 128, 128, 0.25);
 $fill: rgba(128, 128, 128, 0.06);
-$danger: #e5484d;
 $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
 
-// The logo and its buttons, in a box drawn like the form's inputs.
-.box {
-  display: flex;
-  // In a narrow place (a station's card on a phone) the buttons go under the logo.
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 18px 14px 14px;
-  border: 1px solid $line;
-  border-radius: 12px;
-  background: var(--bg-body);
-
-  [data-invalid] > & {
-    border-color: $danger;
-  }
-}
-
-// The logo and the pencil on its lower right corner.
-.logo {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.edit_badge {
-  position: absolute;
-  right: -8px;
-  bottom: -8px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 3px solid var(--bg-body);
-  border-radius: 50%;
-  background: $accent;
-  color: #1a1a1a;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  transition: background-color 0.15s, transform 0.15s;
-
-  &:hover {
-    background: $accent-hover;
-    transform: scale(1.06);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px $focus-ring;
-  }
-}
-
-.tile {
-  display: block;
-  width: 112px;
-  height: 112px;
-  padding: 0;
-  border: none;
-  border-radius: 24px;
-  overflow: hidden;
-  background: transparent;
-  cursor: pointer;
-  transition: transform 0.15s;
-
-  &:hover {
-    transform: scale(1.03);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px $focus-ring;
-  }
-
-  // The checks show through a logo's transparent parts, as in the editor.
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    background: $checker;
-  }
-}
-
-.tile_empty {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background: rgba(253, 174, 28, 0.14);
-  color: #c77d00;
-
-  :global([data-theme="dark"]) & {
-    color: $accent;
-  }
-
-  svg {
-    width: 34px;
-    height: 34px;
-  }
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
+// A rounded button of the editor.
 %pill {
   min-height: 38px;
   padding: 0 16px;
@@ -127,31 +21,6 @@ $checker: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px $focus-ring;
-  }
-}
-
-.action {
-  @extend %pill;
-  border: 1px solid $line;
-  background: transparent;
-  color: var(--text-color);
-
-  &:hover {
-    background: $fill;
-  }
-}
-
-.action_quiet {
-  @extend %pill;
-  border: none;
-  background: transparent;
-  color: var(--text-color);
-  opacity: 0.7;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-
-  &:hover {
-    opacity: 1;
   }
 }
 

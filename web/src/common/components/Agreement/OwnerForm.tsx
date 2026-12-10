@@ -1,57 +1,32 @@
-// A station owner's page: the titular, its public contacts, a card per station, stations to add, the
-// representative and the confirmations, in one form (ownerFields.ts; backend/docs/station-owner-agreements.md).
-import React, { useEffect, useRef, useState } from "react";
-import { CONTACT_COPY } from "@/components/Contact/copy";
-import Field, { inputId } from "@/components/Contact/Field";
-import ImagePicker from "@/components/Contact/ImagePicker";
+// A station owner's page: the titular, its public contacts, an open card per station (to remove one, or add new
+// ones), the representative and the confirmations, in one form (ownerFields.ts; web/docs/design.md).
+import React, { useEffect, useState } from "react";
 import { fill, type FieldCopy } from "@/components/Contact/copyText";
-import {
-  isRequired,
-  isVisible,
-  NEW_STATION_SECTIONS,
-  type Errors,
-  type FieldDef,
-  type Values,
-} from "@/components/Contact/schema";
-import contactStyles from "@/components/Contact/styles.module.scss";
+import { isRequired, isVisible, NEW_STATION_FIELDS, type Errors, type FieldDef, type Values } from "@/components/Contact/schema";
 import { agreementArtworkUrl, answerAgreement, type AgreementStation } from "@/services/agreement";
 import ArtworkField, { type ArtworkChoice } from "./ArtworkField";
-import StationCard from "./StationCard";
+import FormField, { fieldId } from "./FormField";
+import StationCard, { RemovedStationCard } from "./StationCard";
 import StreamField from "./StreamField";
 import WhatsAppField from "./WhatsAppField";
-import {
-  AGREEMENT_COPY as COPY,
-  KIND_COPY,
-  NEW_STATION_COPY,
-  NEW_STATION_IMAGE_COPY,
-  OWNER_COPY,
-  byCount,
-  fieldCopyFor,
-} from "./copy";
-import {
-  accepting,
-  NOTES_FIELD,
-  newSessionId,
-  touchedErrors,
-  WHATSAPP_SAME,
-  type Decision,
-  type OwnerType,
-} from "./fields";
+import { AGREEMENT_COPY as COPY, KIND_COPY, NEW_STATION_COPY, OWNER_COPY, byCount, fieldCopyFor, legalFieldCopy } from "./copy";
+import { accepting, newSessionId, touchedErrors, WHATSAPP_SAME, type Decision } from "./fields";
 import {
   afterRemoving,
   cardOf,
   CONTACT_FIELDS,
   fromOwnerServerErrors,
-  hasOwnContacts,
   initialArtwork,
+  isRemoved,
   newPrefix,
-  OWN_CONTACTS,
   OWNER_PREFIX,
   ownerAnswerFields,
   ownerAnswerFiles,
+  ownerContactPlaceholders,
   ownerFieldOrder,
   ownerInitialValues,
   ownerSection,
+  REMOVE,
   scoped,
   STATION_FIELDS,
   stationPrefix,
@@ -61,56 +36,58 @@ import {
 } from "./ownerFields";
 import { ownerText } from "./pageCopy";
 import {
-  BannerAlert,
+  bannerShown,
+  Card,
   Consents,
   errorText,
   focusField,
+  Grid,
   isOwnArtwork,
   leftField,
   NONE,
   RemovalAsk,
   RemovalNotice,
-  SectionHead,
-  SubmitButton,
-  TermsLinks,
+  SaveBlock,
+  Section,
+  shownError,
   type Banner,
 } from "./parts";
 import type { FormProps } from "./SingleForm";
-import styles from "./owner.module.scss";
 
-const NO_STATIONS: never[] = [];
+type FieldLook = { markOptional?: boolean; hideLabel?: boolean };
+import styles from "./form.module.scss";
+
 const STATION = KIND_COPY.station;
+const NAME_FIELD = STATION_FIELDS[0];
+const DETAIL_FIELDS = STATION_FIELDS.slice(1);
+const NEW_NAME_FIELD = NEW_STATION_FIELDS.find((field) => field.name === "station_name")!;
+const NEW_DETAIL_FIELDS = NEW_STATION_FIELDS.filter((field) => field.name !== "station_name" && field.type !== "images");
+/** The owner's own contacts: the email on its row, the phone and WhatsApp side by side. */
+const OWNER_CONTACT_FIELDS = CONTACT_FIELDS.map((field) => ({ ...field, half: field.name !== "public_email" }));
 
-/** More than two stations start closed: their headers keep the page short, an error opens its card. */
-const startOpen = (stations: readonly AgreementStation[]) =>
-  new Set(stations.length <= 2 ? stations.map((s) => `station-${s.id}`) : []);
-
-/** The titular's labels follow its type (a company's name, a person's); the rest is the station page's. */
-function legalCopy(name: string, values: Values): FieldCopy {
-  const byOwner = COPY.ownerFields[name];
-  if (byOwner) return { label: byOwner[(values.owner_type as OwnerType) || "company"] ?? byOwner.company };
-  return fieldCopyFor("station", name);
-}
-
-function artworkPreview(code: string, station: AgreementStation, choice: ArtworkChoice | undefined): string {
+function currentLogo(code: string, station: AgreementStation, choice: ArtworkChoice | undefined): string {
   if (choice?.kind === "new") return choice.preview;
   if (choice?.kind === "pending") return agreementArtworkUrl(code, "pending", station.id);
   return isOwnArtwork(station.thumbnail_url) ? station.thumbnail_url : "";
 }
+
+/** The new logos chosen for stations to add, as the answer sends them (`new-<n>-logo`). */
+const chosenLogos = (choices: Record<string, ArtworkChoice>): Record<string, Blob> =>
+  Object.fromEntries(Object.entries(choices).flatMap(([name, choice]) => (choice.kind === "new" ? [[name, choice.logo]] : [])));
 
 export default function OwnerForm({ code, page, onSent }: FormProps) {
   const stations = page.stations ?? [];
   const stationIds = stations.map((s) => s.id);
   const consentKeys = page.consents.map((c) => c.key);
   const maxNew = page.max_new_stations ?? 0;
+  const count = stations.length;
 
   const [values, setValues] = useState<Values>(() => ownerInitialValues(page));
   const [artwork, setArtwork] = useState<Record<number, ArtworkChoice>>(() => initialArtwork(page));
   const [newCount, setNewCount] = useState(0);
-  const [logos, setLogos] = useState<Record<string, File[]>>({});
-  const [imageErrors, setImageErrors] = useState<Record<string, string | null>>({});
+  // The logos of stations to add, by their answer's name (`new-0-logo`).
+  const [newLogos, setNewLogos] = useState<Record<string, ArtworkChoice>>({});
   const [ticked, setTicked] = useState<ReadonlySet<string>>(NONE);
-  const [openCards, setOpenCards] = useState<ReadonlySet<string>>(() => startOpen(stations));
   const [submitted, setSubmitted] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(NONE);
   // The API's errors, shown until the next change; then the form's own checks take over again.
@@ -120,17 +97,17 @@ export default function OwnerForm({ code, page, onSent }: FormProps) {
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   // One id for this open page, kept with every answer sent from it (the answer's browser session).
   const [sessionId] = useState(newSessionId);
-  const topRef = useRef<HTMLDivElement>(null);
 
-  const fileCounts = Object.fromEntries(Object.entries(logos).map(([name, list]) => [name, list.length]));
+  const logos = chosenLogos(newLogos);
+  const fileCounts = Object.fromEntries(Object.keys(logos).map((name) => [name, 1]));
   const shape: OwnerFormShape = { stationIds, newCount, ticked, consentKeys, fileCounts };
   const isAccepting = accepting(values);
   const found = validateOwnerAgreement(values, shape);
   // After the first save every error shows; before it, those of the fields the user has left, live.
   const shownErrors = serverErrors ?? (submitted ? found : touchedErrors(found, touched));
-  const count = stations.length;
+  const placeholders = ownerContactPlaceholders(values);
 
-  // A field to focus once the render that shows it (its card opened, a new card added) is on the screen.
+  // A field to focus once the render that shows it (a card added, removed or back) is on the screen.
   useEffect(() => {
     if (!pendingFocus) return;
     focusField(pendingFocus);
@@ -155,22 +132,16 @@ export default function OwnerForm({ code, page, onSent }: FormProps) {
     setServerErrors(null);
   }
 
-  function toggleCard(card: string) {
-    const next = new Set(openCards);
-    if (next.has(card)) next.delete(card);
-    else next.add(card);
-    setOpenCards(next);
-  }
-
   function setDecision(decision: Decision) {
     setValue("decision", decision);
     setBanner(null);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function changeArtwork(id: number, choice: ArtworkChoice) {
-    setArtwork((current) => ({ ...current, [id]: choice }));
-    setServerErrors(null);
+  function setRemoved(id: number, removed: boolean) {
+    setValue(`${stationPrefix(id)}${REMOVE}`, removed ? "1" : "");
+    // The focus stays on the card: on its way back once removed, on its remove button once back.
+    setPendingFocus(`${stationPrefix(id)}${removed ? "undo" : "remove"}`);
   }
 
   function addStation() {
@@ -178,23 +149,18 @@ export default function OwnerForm({ code, page, onSent }: FormProps) {
     setPendingFocus(`${newPrefix(newCount)}station_name`);
   }
 
-  function removeStation(n: number) {
+  function dropNewStation(n: number) {
     setValues((current) => withoutNewStation(current, n));
-    setLogos((current) => withoutNewStation(current, n));
-    setImageErrors((current) => withoutNewStation(current, n));
+    setNewLogos((current) => withoutNewStation(current, n));
     setTouched(new Set([...touched].flatMap((name) => afterRemoving(name, n) ?? [])));
     setServerErrors((current) => current && withoutNewStation(current, n));
     setNewCount(newCount - 1);
+    if (newCount - 1 < maxNew) setPendingFocus("add-station");
   }
 
-  /** Opens the card of the first error and focuses its field. */
-  function reveal(errors: Errors) {
-    const order = ownerFieldOrder(shape);
-    const first = order.find((name) => errors[name]) ?? Object.keys(errors)[0];
-    if (!first) return;
-    const card = cardOf(first);
-    if (card && !openCards.has(card)) setOpenCards(new Set(openCards).add(card));
-    setPendingFocus(first);
+  function revealFirst(errors: Errors) {
+    const first = ownerFieldOrder(shape).find((name) => errors[name]) ?? Object.keys(errors)[0];
+    if (first) setPendingFocus(first);
   }
 
   async function onSubmit(event: React.SyntheticEvent) {
@@ -204,14 +170,14 @@ export default function OwnerForm({ code, page, onSent }: FormProps) {
     if (Object.keys(found).length) {
       const onlyConsents = Object.keys(found).every((name) => name.startsWith("consent_"));
       setBanner(onlyConsents ? "consents" : "invalid");
-      reveal(found);
+      revealFirst(found);
       return;
     }
 
     setSending(true);
     setBanner(null);
     const fields = ownerAnswerFields(values, shape);
-    const extra = isAccepting ? ownerAnswerFiles(artwork, logos, shape) : { fields: {}, files: [] };
+    const extra = isAccepting ? ownerAnswerFiles(values, artwork, logos, shape) : { fields: {}, files: [] };
     const consents = isAccepting ? consentKeys.filter((key) => ticked.has(key)) : [];
     const result = await answerAgreement(code, { ...fields, ...extra.fields }, consents, sessionId, extra.files);
     setSending(false);
@@ -223,30 +189,28 @@ export default function OwnerForm({ code, page, onSent }: FormProps) {
       const errors = fromOwnerServerErrors(result.errors);
       setServerErrors(errors);
       setBanner("invalid");
-      reveal(errors);
+      revealFirst(errors);
       return;
     }
     setBanner(result.status);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /** One field of a group (`prefix`: "", `owner-`, `station-12-`, `new-0-`), named as the API names it. */
-  function renderField(field: FieldDef, prefix: string, copy: FieldCopy) {
+  function renderField(field: FieldDef, prefix: string, copy: FieldCopy, look: FieldLook = {}) {
     const group = prefix ? scoped(values, prefix) : values;
     if (!isVisible(field, group)) return null;
     const name = prefix + field.name;
-    let error = shownErrors[name];
-    if (field.name === "stream_url" && error?.code === "invalid_url") error = { code: "invalid_stream_url" };
     const props = {
       field: { ...field, name },
       copy,
       value: values[name] ?? "",
-      error: error ? errorText(error) : undefined,
+      error: shownError(field, shownErrors[name]),
       required: isRequired(field, group),
       onChange: (value: string) => setValue(name, value),
+      ...look,
     };
     if (field.name === "stream_url") return <StreamField key={name} {...props} />;
-    if (field.name === "whatsapp") {
+    if (field.name === "whatsapp" && prefix === OWNER_PREFIX) {
       return (
         <WhatsAppField
           key={name}
@@ -254,236 +218,222 @@ export default function OwnerForm({ code, page, onSent }: FormProps) {
           phone={values[`${prefix}phone`] ?? ""}
           sameAsPhone={values[prefix + WHATSAPP_SAME] === "1"}
           onSameAsPhoneChange={(same) => setValue(prefix + WHATSAPP_SAME, same ? "1" : "")}
-          sameLabel={prefix === OWNER_PREFIX ? OWNER_COPY.whatsappSame : undefined}
         />
       );
     }
-    if (field.type === "images") return renderLogo(name, copy);
-    return <Field key={name} {...props} stations={NO_STATIONS} />;
+    return <FormField key={name} {...props} />;
   }
 
-  /** A new station's logo: the contact form's picker. */
-  function renderLogo(name: string, copy: FieldCopy) {
-    const error = shownErrors[name] ?? (imageErrors[name] ? { code: imageErrors[name]! } : null);
+  const cardInvalid = (card: string) => Object.keys(shownErrors).some((name) => cardOf(name) === card);
+  // The reason's section title is its label.
+  const legalFields = (title: "owner" | "representative" | "decline") =>
+    ownerSection(title).fields.map((field) =>
+      renderField(field, "", legalFieldCopy("station", field.name, values.owner_type ?? ""), {
+        hideLabel: title === "decline",
+      }),
+    );
+
+  /** A station's own contacts: always there; empty, they show the owner's in grey. */
+  function stationContacts(prefix: string) {
+    const { fields, hint } = OWNER_COPY.stationContacts;
     return (
-      <div key={name} className={contactStyles.field} data-invalid={error ? "" : undefined}>
-        <label className={contactStyles.label} htmlFor={inputId(name)}>
-          {copy.label}
-          <span className={contactStyles.optional}> {CONTACT_COPY.common.optional}</span>
-        </label>
-        {copy.hint && <p className={contactStyles.hint}>{copy.hint}</p>}
-        <ImagePicker
-          name={name}
-          maxFiles={1}
-          files={logos[name] ?? []}
-          copy={NEW_STATION_IMAGE_COPY}
-          onChange={(list) => {
-            setLogos((current) => ({ ...current, [name]: list }));
-            setServerErrors(null);
-          }}
-          onError={(code) => setImageErrors((current) => ({ ...current, [name]: code }))}
-        />
-        {error && (
-          <p className={contactStyles.error} role="alert">
-            {errorText(error)}
-          </p>
-        )}
+      <div className={styles.contacts}>
+        {CONTACT_FIELDS.map((field) => {
+          const copy = fields[field.name];
+          const placeholder = placeholders[field.name] || copy.placeholder;
+          return renderField(field, prefix, { ...copy, placeholder }, { markOptional: false });
+        })}
+        <p className={styles.hint}>{hint}</p>
       </div>
     );
   }
 
-  const cardInvalid = (card: string) => Object.keys(shownErrors).some((name) => cardOf(name) === card);
-
   function renderStation(station: AgreementStation) {
     const prefix = stationPrefix(station.id);
     const card = `station-${station.id}`;
-    const own = scoped(values, prefix);
-    const title = own.name?.trim() || station.title;
+    const title = scoped(values, prefix).name?.trim() || station.title;
+    const logo = currentLogo(code, station, artwork[station.id]);
+    if (isRemoved(values, station.id)) {
+      return (
+        <RemovedStationCard
+          key={card}
+          id={card}
+          title={title}
+          logoUrl={logo}
+          note={OWNER_COPY.station.removed}
+          undo={{
+            label: OWNER_COPY.station.undo,
+            ariaLabel: fill(OWNER_COPY.station.undoLabel, { name: title }),
+            onUndo: () => setRemoved(station.id, false),
+          }}
+        />
+      );
+    }
     const artworkError = shownErrors[`${prefix}artwork`];
     return (
       <StationCard
         key={card}
         id={card}
-        title={title}
-        logoUrl={artworkPreview(code, station, artwork[station.id])}
-        open={count === 1 ? null : openCards.has(card)}
-        onToggle={() => toggleCard(card)}
         invalid={cardInvalid(card)}
+        remove={
+          count > 1
+            ? {
+                label: OWNER_COPY.station.remove,
+                ariaLabel: fill(OWNER_COPY.station.removeLabel, { name: title }),
+                onRemove: () => setRemoved(station.id, true),
+              }
+            : undefined
+        }
       >
-        {STATION_FIELDS.map((field) => (
-          <React.Fragment key={field.name}>
-            {renderField(field, prefix, fieldCopyFor("station", field.name))}
-            {/* The logo sits right under the name: changing it is part of the details. */}
-            {field.name === "name" && (
-              <ArtworkField
-                id={inputId(`${prefix}artwork`)}
-                kind="station"
-                name={title}
-                currentUrl={isOwnArtwork(station.thumbnail_url) ? station.thumbnail_url : ""}
-                editableUrl={(which) => agreementArtworkUrl(code, which, station.id)}
-                choice={artwork[station.id] ?? { kind: "current" }}
-                onChange={(choice) => changeArtwork(station.id, choice)}
-                error={artworkError ? errorText(artworkError) : undefined}
-              />
-            )}
-          </React.Fragment>
-        ))}
-        <label className={styles.own_contacts}>
-          <input
-            type="checkbox"
-            name={prefix + OWN_CONTACTS}
-            checked={hasOwnContacts(own)}
-            onChange={(event) => setValue(prefix + OWN_CONTACTS, event.target.checked ? "1" : "")}
-          />
-          <span>
-            {OWNER_COPY.ownContacts.label}
-            <small>{OWNER_COPY.ownContacts.hint}</small>
-          </span>
-        </label>
-        {hasOwnContacts(own) && CONTACT_FIELDS.map((field) => renderField(field, prefix, fieldCopyFor("station", field.name)))}
+        {renderField(NAME_FIELD, prefix, fieldCopyFor("station", "name"))}
+        <ArtworkField
+          id={fieldId(`${prefix}artwork`)}
+          kind="station"
+          name={title}
+          currentUrl={isOwnArtwork(station.thumbnail_url) ? station.thumbnail_url : ""}
+          editableUrl={(which) => agreementArtworkUrl(code, which, station.id)}
+          choice={artwork[station.id] ?? { kind: "current" }}
+          onChange={(choice) => {
+            setArtwork((current) => ({ ...current, [station.id]: choice }));
+            setServerErrors(null);
+          }}
+          error={artworkError ? errorText(artworkError) : undefined}
+        />
+        <Grid>
+          {DETAIL_FIELDS.map((field) => renderField(field, prefix, fieldCopyFor("station", field.name)))}
+          {stationContacts(prefix)}
+        </Grid>
       </StationCard>
     );
   }
 
   function renderNewStation(n: number) {
     const prefix = newPrefix(n);
-    const name = values[`${prefix}station_name`]?.trim();
-    const title = name || (n === 0 ? OWNER_COPY.newStations.title : `${OWNER_COPY.newStations.title} ${n + 1}`);
-    const [main, extra] = NEW_STATION_SECTIONS;
+    const card = `new-${n}`;
+    const logoName = `${prefix}logo`;
+    const name = values[`${prefix}station_name`]?.trim() || OWNER_COPY.newStations.tag;
+    const logoError = shownErrors[logoName];
     return (
       <StationCard
-        key={`new-${n}`}
-        id={`new-${n}`}
-        title={title}
-        logoUrl=""
-        open={null}
-        onToggle={() => undefined}
-        invalid={cardInvalid(`new-${n}`)}
-        actions={
-          <button
-            type="button"
-            className={styles.remove}
-            onClick={() => removeStation(n)}
-            aria-label={fill(OWNER_COPY.newStations.removeLabel, { name: title })}
-          >
-            {OWNER_COPY.newStations.remove}
-          </button>
-        }
+        key={card}
+        id={card}
+        tag={OWNER_COPY.newStations.tag}
+        invalid={cardInvalid(card)}
+        remove={{
+          label: OWNER_COPY.station.remove,
+          ariaLabel: fill(OWNER_COPY.newStations.removeLabel, { name }),
+          onRemove: () => dropNewStation(n),
+        }}
       >
-        {main.fields.map((field) => renderField(field, prefix, NEW_STATION_COPY[field.name]))}
-        <p className={styles.subheading}>{OWNER_COPY.newStations.extra}</p>
-        {extra.fields.map((field) => renderField(field, prefix, NEW_STATION_COPY[field.name]))}
+        {renderField(NEW_NAME_FIELD, prefix, NEW_STATION_COPY.station_name)}
+        <ArtworkField
+          id={fieldId(logoName)}
+          kind="station"
+          name={name}
+          currentUrl=""
+          choice={newLogos[logoName] ?? { kind: "current" }}
+          onChange={(choice) => {
+            setNewLogos((current) => ({ ...current, [logoName]: choice }));
+            setServerErrors(null);
+          }}
+          error={logoError ? errorText(logoError) : undefined}
+        />
+        <Grid>{NEW_DETAIL_FIELDS.map((field) => renderField(field, prefix, NEW_STATION_COPY[field.name]))}</Grid>
       </StationCard>
     );
   }
 
-  const legalFields = (title: "owner" | "representative" | "decline") =>
-    ownerSection(title).fields.map((field) => renderField(field, "", legalCopy(field.name, values)));
-
-  // The sections shown for this decision, numbered in order.
-  const shown = isAccepting
-    ? ["owner", "contacts", "stations", "representative", "confirm"]
-    : ["representative", "decline"];
-  const step = (title: string) => shown.indexOf(title) + 1;
-  const section = (title: string, heading: string, hint: string | undefined, body: React.ReactNode) =>
-    shown.includes(title) && (
-      <section key={title} className={contactStyles.section} aria-labelledby={`agreement-section-${title}`}>
-        <SectionHead step={step(title)} id={`agreement-section-${title}`} title={heading} hint={hint} />
-        {body}
-      </section>
+  if (!isAccepting) {
+    return (
+      <form className={styles.sections} onSubmit={onSubmit} onBlur={markTouched} noValidate>
+        <RemovalNotice
+          title={byCount(OWNER_COPY.removal.title, count)}
+          intro={ownerText(page, OWNER_COPY.removal.intro)}
+          back={COPY.removalBack}
+          onBack={() => setDecision("accept")}
+        />
+        <Section id="representative" title={COPY.sections.representative.title} hint={OWNER_COPY.sections.representative}>
+          <Card>
+            <Grid>{legalFields("representative")}</Grid>
+          </Card>
+        </Section>
+        <Section id="decline" title={COPY.sections.decline.title}>
+          <Card>
+            <Grid>{legalFields("decline")}</Grid>
+          </Card>
+        </Section>
+        <SaveBlock sending={sending} label={STATION.submitDecline} banner={bannerShown(banner, shownErrors)} />
+      </form>
     );
+  }
 
   return (
-    <>
-      <div ref={topRef} />
-      <BannerAlert banner={banner} />
+    <form className={styles.sections} onSubmit={onSubmit} onBlur={markTouched} noValidate>
+      <Section id="owner" title={COPY.sections.owner.title} hint={byCount(OWNER_COPY.sections.owner, count)}>
+        <Card foot={COPY.sections.owner.foot}>
+          <Grid>{legalFields("owner")}</Grid>
+        </Card>
+      </Section>
 
-      <form className={contactStyles.form} onSubmit={onSubmit} onBlur={markTouched} noValidate>
-        {!isAccepting && (
-          <RemovalNotice
-            title={STATION.removal.title}
-            intro={ownerText(page, OWNER_COPY.removal.intro)}
-            back={STATION.removal.back}
-            onBack={() => setDecision("accept")}
-          />
-        )}
-
-        {section(
-          "owner",
-          COPY.sections.owner.title,
-          byCount(OWNER_COPY.sections.owner, count),
-          <div className={contactStyles.fields}>{legalFields("owner")}</div>,
-        )}
-
-        {section(
-          "contacts",
-          OWNER_COPY.sections.contacts.title,
-          byCount(OWNER_COPY.sections.contacts.hint, count),
-          <div className={contactStyles.fields}>
-            {CONTACT_FIELDS.map((field) => renderField(field, OWNER_PREFIX, OWNER_COPY.contactFields[field.name]))}
-          </div>,
-        )}
-
-        {section(
-          "stations",
-          byCount(OWNER_COPY.sections.stations.title, count),
-          byCount(OWNER_COPY.sections.stations.hint, count),
-          <div className={styles.cards}>
-            {stations.map(renderStation)}
-            {Array.from({ length: newCount }, (_, n) => renderNewStation(n))}
-            {maxNew > 0 && (
-              <div className={styles.add}>
-                {newCount === 0 && <p className={contactStyles.section_hint}>{OWNER_COPY.newStations.ask}</p>}
-                {newCount < maxNew ? (
-                  <button type="button" className={styles.add_button} onClick={addStation}>
-                    <span aria-hidden="true">+</span> {OWNER_COPY.newStations.add}
-                  </button>
-                ) : (
-                  <p className={contactStyles.section_hint}>
-                    {fill(OWNER_COPY.newStations.full, { email: COPY.contactEmail })}
-                  </p>
-                )}
-              </div>
+      <Section
+        id="contacts"
+        title={OWNER_COPY.sections.contacts.title}
+        hint={byCount(OWNER_COPY.sections.contacts.hint, count)}
+      >
+        <Card>
+          <Grid>
+            {OWNER_CONTACT_FIELDS.map((field) =>
+              renderField(field, OWNER_PREFIX, OWNER_COPY.contactFields[field.name]),
             )}
-          </div>,
-        )}
+          </Grid>
+        </Card>
+      </Section>
 
-        {section(
-          "representative",
-          COPY.sections.representative.title,
-          OWNER_COPY.sections.representative,
-          <div className={contactStyles.fields}>{legalFields("representative")}</div>,
-        )}
+      <Section
+        id="stations"
+        title={byCount(OWNER_COPY.sections.stations.title, count)}
+        hint={byCount(OWNER_COPY.sections.stations.hint, count)}
+      >
+        <div className={styles.stations}>
+          {stations.map(renderStation)}
+          {Array.from({ length: newCount }, (_, n) => renderNewStation(n))}
+          {maxNew > 0 &&
+            (newCount < maxNew ? (
+              <button type="button" id={fieldId("add-station")} className={styles.add_station} onClick={addStation}>
+                <span aria-hidden="true">+</span>
+                {OWNER_COPY.newStations.add}
+              </button>
+            ) : (
+              <p className={styles.hint}>{fill(OWNER_COPY.newStations.full, { max: maxNew, email: COPY.contactEmail })}</p>
+            ))}
+        </div>
+      </Section>
 
-        {section(
-          "decline",
-          COPY.sections.decline.title,
-          undefined,
-          <div className={contactStyles.fields}>{legalFields("decline")}</div>,
-        )}
+      <Section id="representative" title={COPY.sections.representative.title} hint={OWNER_COPY.sections.representative}>
+        <Card>
+          <Grid>{legalFields("representative")}</Grid>
+        </Card>
+      </Section>
 
-        {section(
-          "confirm",
-          COPY.sections.confirm.title,
-          fill(COPY.sections.confirm.hint, { terms: STATION.termsName }),
-          <>
-            <div className={contactStyles.fields}>{renderField(NOTES_FIELD, "", fieldCopyFor("station", NOTES_FIELD.name))}</div>
-            <Consents consents={page.consents} ticked={ticked} errors={shownErrors} onToggle={toggleConsent} />
-            <TermsLinks termsPath={STATION.termsPath} termsName={STATION.termsName} />
-          </>,
-        )}
+      <Section id="confirm" title={COPY.sections.confirm.title} hint={COPY.sections.confirm.hint}>
+        <Consents
+          consents={page.consents}
+          ticked={ticked}
+          errors={shownErrors}
+          onToggle={toggleConsent}
+          termsPath={STATION.termsPath}
+          termsName={STATION.termsName}
+        />
+      </Section>
 
-        <SubmitButton sending={sending} label={isAccepting ? COPY.submit.accept : STATION.submitDecline} />
-        {isAccepting && <p className={contactStyles.privacy}>{COPY.afterSubmit}</p>}
-        {!isAccepting && <TermsLinks termsPath={STATION.termsPath} termsName={STATION.termsName} />}
-        {isAccepting && (
-          <RemovalAsk
-            ask={ownerText(page, OWNER_COPY.removal.ask)}
-            link={STATION.removal.askLink}
-            onAsk={() => setDecision("decline")}
-          />
-        )}
-      </form>
-    </>
+      <SaveBlock sending={sending} label={COPY.submit.accept} banner={bannerShown(banner, shownErrors)}>
+        <p>{STATION.afterSubmit}</p>
+        <RemovalAsk
+          ask={byCount(OWNER_COPY.removal.ask, count)}
+          link={byCount(OWNER_COPY.removal.askLink, count)}
+          onAsk={() => setDecision("decline")}
+        />
+      </SaveBlock>
+    </form>
   );
 }

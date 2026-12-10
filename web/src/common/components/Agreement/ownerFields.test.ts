@@ -9,6 +9,7 @@ import {
   isOwnerPage,
   ownerAnswerFields,
   ownerAnswerFiles,
+  ownerContactPlaceholders,
   ownerFieldOrder,
   ownerInitialValues,
   scoped,
@@ -17,7 +18,7 @@ import {
   type OwnerFormShape,
 } from "./ownerFields";
 
-const station = (id: number, values: Record<string, string> = {}, pending = false): AgreementStation => ({
+const station = (id: number, values: Record<string, string> = {}, pending = false, remove = false): AgreementStation => ({
   id,
   slug: `radio-${id}`,
   title: `Radio ${id}`,
@@ -33,6 +34,7 @@ const station = (id: number, values: Record<string, string> = {}, pending = fals
     whatsapp: "",
     ...values,
   },
+  remove,
 });
 
 const page = (stations: AgreementStation[] | undefined, overrides: Partial<AgreementPage> = {}): AgreementPage => ({
@@ -106,10 +108,10 @@ describe("ownerInitialValues", () => {
     expect(values.decision).toBe("accept");
   });
 
-  it("opens a station's own contacts only when it has some", () => {
-    const values = ownerInitialValues(twoStations);
-    expect(values["station-12-own_contacts"]).toBe("");
-    expect(values["station-13-own_contacts"]).toBe("1");
+  it("starts a station removed when the last answer asked to take it out", () => {
+    const values = ownerInitialValues(page([station(12), station(13, {}, false, true)]));
+    expect(values["station-12-remove"]).toBe("");
+    expect(values["station-13-remove"]).toBe("1");
   });
 
   it("starts from the last decision and keeps a pending logo chosen", () => {
@@ -132,14 +134,14 @@ describe("validateOwnerAgreement", () => {
     });
   });
 
-  it("checks a station's own contacts only while it has them", () => {
-    const off = startValues(twoStations, { "station-12-phone": "call me", "station-12-own_contacts": "" });
-    expect(validateOwnerAgreement(off, shape([12, 13]))).toEqual({});
-    const on = { ...off, "station-12-own_contacts": "1", "station-12-public_email": "x@" };
-    expect(validateOwnerAgreement(on, shape([12, 13]))).toEqual({
+  it("always checks a station's own contacts, and nothing of a station to take out", () => {
+    const values = startValues(twoStations, { "station-12-phone": "call me", "station-12-public_email": "x@" });
+    expect(validateOwnerAgreement(values, shape([12, 13]))).toEqual({
       "station-12-public_email": { code: "invalid_email" },
       "station-12-phone": { code: "invalid_phone" },
     });
+    const removed = { ...values, "station-12-remove": "1", "station-12-name": "", "station-12-stream_url": "" };
+    expect(validateOwnerAgreement(removed, shape([12, 13]))).toEqual({});
   });
 
   it("checks the owner's contacts; its WhatsApp on the phone is checked as the phone", () => {
@@ -179,26 +181,35 @@ describe("ownerAnswerFields", () => {
   it("sends the stations, the owner's contacts and each station's details by the API's names", () => {
     const values = startValues(twoStations, {
       "station-12-facebook": "facebook.com/radio12",
-      "station-13-whatsapp_same": "1",
-      "station-13-whatsapp": "0700 000 000",
+      "station-13-whatsapp": " 0700 000 000 ",
     });
     const fields = ownerAnswerFields(values, shape([12, 13]));
     expect(fields).toMatchObject({
       decision: "accept",
       stations: "12,13",
       legal_name: "Asociația Speranța",
+      country: "România",
       "owner-public_email": "contact@speranta.ro",
       "owner-whatsapp": "0264 123 456",
       "station-12-name": "Radio 12",
       "station-12-facebook": "https://facebook.com/radio12",
       "station-12-stream_url": "https://stream.radio12.ro/live",
-      // Station 12 uses the owner's contacts: empty; station 13 has its own, WhatsApp on its phone.
+      // Empty: the station uses the owner's contacts; filled: its own.
       "station-12-public_email": "",
       "station-12-phone": "",
       "station-13-phone": "0712 345 678",
-      "station-13-whatsapp": "0712 345 678",
+      "station-13-whatsapp": "0700 000 000",
     });
-    expect(Object.keys(fields).some((name) => name.includes("own_contacts") || name.includes("whatsapp_same"))).toBe(false);
+    expect(Object.keys(fields).some((name) => name.includes("whatsapp_same") || name.endsWith("-remove"))).toBe(false);
+  });
+
+  it("sends only remove=1 for a station to take out, and keeps it in the stations", () => {
+    const values = startValues(twoStations, { "station-13-remove": "1", "station-13-name": "" });
+    const fields = ownerAnswerFields(values, shape([12, 13]));
+    expect(fields.stations).toBe("12,13");
+    expect(fields["station-13-remove"]).toBe("1");
+    expect(Object.keys(fields).filter((name) => name.startsWith("station-13-"))).toEqual(["station-13-remove"]);
+    expect(fields["station-12-name"]).toBe("Radio 12");
   });
 
   it("sends the stations to add with the shown fields only", () => {
@@ -233,17 +244,30 @@ describe("ownerAnswerFields", () => {
 describe("ownerAnswerFiles", () => {
   it("sends each station's new logo, keeps a pending one, and a new station's logo", () => {
     const logo = new Blob(["png"]);
-    const picked = new File(["jpg"], "sigla.jpg");
+    const framed = new Blob(["png 2"]);
     const { fields, files } = ownerAnswerFiles(
+      {},
       { 12: { kind: "new", logo, preview: "blob:1", source: "blob:0" }, 13: { kind: "pending" } },
-      { "new-0-logo": [picked] },
+      { "new-0-logo": framed },
       { stationIds: [12, 13], newCount: 1 },
     );
     expect(fields).toEqual({ "station-13-artwork_keep": "1" });
     expect(files).toEqual([
       { name: "station-12-artwork", file: logo, filename: "sigla.png" },
-      { name: "new-0-logo", file: picked, filename: "sigla.jpg" },
+      { name: "new-0-logo", file: framed, filename: "sigla.png" },
     ]);
+  });
+
+  it("sends nothing of a station to take out", () => {
+    const logo = new Blob(["png"]);
+    const { fields, files } = ownerAnswerFiles(
+      { "station-12-remove": "1" },
+      { 12: { kind: "new", logo, preview: "blob:1", source: "blob:0" } },
+      {},
+      { stationIds: [12], newCount: 0 },
+    );
+    expect(fields).toEqual({});
+    expect(files).toEqual([]);
   });
 });
 
@@ -280,7 +304,7 @@ describe("the API's errors", () => {
     expect(at("station-12-whatsapp")).toBeLessThan(at("station-13-name"));
     expect(at("station-13-name")).toBeLessThan(at("new-0-station_name"));
     expect(at("new-0-note")).toBeLessThan(at("representative_name"));
-    expect(at("notes")).toBeLessThan(at("consent_rights"));
+    expect(at("representative_email")).toBeLessThan(at("consent_rights"));
   });
 });
 
@@ -291,5 +315,17 @@ describe("removing a station to add", () => {
     expect(afterRemoving("new-1-logo", 1)).toBeNull();
     expect(afterRemoving("new-0-logo", 1)).toBe("new-0-logo");
     expect(afterRemoving("station-12-name", 0)).toBe("station-12-name");
+  });
+});
+
+describe("ownerContactPlaceholders", () => {
+  it("are the owner's contacts as typed now; WhatsApp on its phone shows the phone", () => {
+    const values = { "owner-public_email": " contact@speranta.ro ", "owner-phone": "0264 123 456", "owner-whatsapp": "" };
+    expect(ownerContactPlaceholders(values)).toEqual({
+      public_email: "contact@speranta.ro",
+      phone: "0264 123 456",
+      whatsapp: "",
+    });
+    expect(ownerContactPlaceholders({ ...values, "owner-whatsapp_same": "1" }).whatsapp).toBe("0264 123 456");
   });
 });

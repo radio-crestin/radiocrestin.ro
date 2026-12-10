@@ -17,6 +17,8 @@ export interface AgreementStation {
   artwork?: { pending: boolean };
   /** Its public details; public_email, phone and whatsapp are its own ("" = it uses the owner's). */
   values: Record<string, string>;
+  /** The last answer asked to take it out of Radio Creștin (its card starts removed). */
+  remove?: boolean;
 }
 
 /** GET /api/v1/agreements/<code>/ (backend services/agreements.page_data). */

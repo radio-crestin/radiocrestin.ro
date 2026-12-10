@@ -18,9 +18,10 @@ import {
   accepting,
   consentErrorKey,
   consentErrors,
+  CONTACT_NAMES,
+  countryOf,
   fieldError,
   isShown,
-  NOTES_FIELD,
   sectionsFor,
   WHATSAPP_SAME,
   whatsappIsPhone,
@@ -37,35 +38,25 @@ const subjectField = (name: string, overrides: Partial<FieldDef> = {}): FieldDef
 });
 
 /** A station's details, with the single station's page's limits; its logo comes right after the name. */
-export const STATION_FIELDS: FieldDef[] = [
-  subjectField("name"),
-  subjectField("website"),
-  subjectField("facebook", { half: true }),
-  subjectField("stream_url"),
-];
+export const STATION_FIELDS: FieldDef[] = ["name", "stream_url", "website", "facebook"].map((name) => subjectField(name));
 
 /** The owner's public contacts, for every station's listeners, and a station's own, which override them. */
-export const CONTACT_FIELDS: FieldDef[] = [
-  subjectField("public_email", { half: false }),
-  subjectField("phone"),
-  subjectField("whatsapp"),
-];
+export const CONTACT_FIELDS: FieldDef[] = CONTACT_NAMES.map((name) => subjectField(name));
 
-/** The titular, the representative and a removal's reason, as on the single station's page, then the notes. */
+/** The titular, the representative and a removal's reason, as on the single station's page. */
 export const ownerSection = (title: AgreementSection["title"]): AgreementSection =>
   sectionsFor("station").find((section) => section.title === title)!;
-const LEGAL_FIELDS: FieldDef[] = [
-  ...(["owner", "representative", "decline"] as const).flatMap((title) => ownerSection(title).fields),
-  NOTES_FIELD,
-];
+const LEGAL_FIELDS: FieldDef[] = (["owner", "representative", "decline"] as const).flatMap(
+  (title) => ownerSection(title).fields,
+);
 
 export const OWNER_PREFIX = "owner-";
 export const stationPrefix = (id: number) => `station-${id}-`;
 export const newPrefix = (n: number) => `new-${n}-`;
 
-/** The form's own value (never sent): the station has its own public contacts, else it uses the owner's. */
-export const OWN_CONTACTS = "own_contacts";
-export const hasOwnContacts = (station: Values) => station[OWN_CONTACTS] === "1";
+/** A station the owner asks to take out (`station-<id>-remove=1`): nothing else of it is checked or sent. */
+export const REMOVE = "remove";
+export const isRemoved = (values: Values, id: number) => values[`${stationPrefix(id)}${REMOVE}`] === "1";
 
 /** One group's answers, by their own names: scoped(values, "station-12-").name is `station-12-name`. */
 export function scoped<T>(record: Record<string, T>, prefix: string): Record<string, T> {
@@ -78,7 +69,7 @@ const prefixed = <T>(record: Record<string, T>, prefix: string): Record<string, 
 
 const sameAsPhone = (values: Values) => (values.whatsapp && values.whatsapp === values.phone ? "1" : "");
 
-/** The page's starting answers: the owner's contacts, each station's details, and the last decision. */
+/** The page's starting answers: the owner's contacts, each station's details (and removal), the last decision. */
 export function ownerInitialValues(page: AgreementPage): Values {
   const owner = page.owner?.values ?? {};
   const values: Values = {
@@ -87,10 +78,7 @@ export function ownerInitialValues(page: AgreementPage): Values {
     ...prefixed({ ...owner, [WHATSAPP_SAME]: sameAsPhone(owner) }, OWNER_PREFIX),
   };
   for (const station of page.stations ?? []) {
-    const own = station.values;
-    const ownContacts = CONTACT_FIELDS.some((field) => (own[field.name] ?? "").trim()) ? "1" : "";
-    const extra = { [OWN_CONTACTS]: ownContacts, [WHATSAPP_SAME]: sameAsPhone(own) };
-    Object.assign(values, prefixed({ ...own, ...extra }, stationPrefix(station.id)));
+    Object.assign(values, prefixed({ ...station.values, [REMOVE]: station.remove ? "1" : "" }, stationPrefix(station.id)));
   }
   return values;
 }
@@ -100,6 +88,16 @@ export function initialArtwork(page: AgreementPage): Record<number, ArtworkChoic
   return Object.fromEntries(
     (page.stations ?? []).map((station) => [station.id, { kind: station.artwork?.pending ? "pending" : "current" }]),
   );
+}
+
+/** What a station's empty contact shows in grey: the owner's value as typed now (WhatsApp on its phone counts). */
+export function ownerContactPlaceholders(values: Values): Record<string, string> {
+  const owner = scoped(values, OWNER_PREFIX);
+  return {
+    public_email: owner.public_email?.trim() ?? "",
+    phone: owner.phone?.trim() ?? "",
+    whatsapp: (whatsappIsPhone(owner) ? owner.phone : owner.whatsapp)?.trim() ?? "",
+  };
 }
 
 /** What the form holds besides its answers. */
@@ -124,10 +122,8 @@ function groupErrors(fields: FieldDef[], values: Values): Errors {
   return errors;
 }
 
-/** A station's fields to check and send: its own contacts only when it has them. */
-const stationFields = (station: Values) => (hasOwnContacts(station) ? [...STATION_FIELDS, ...CONTACT_FIELDS] : STATION_FIELDS);
-
-/** Errors by the API's names: the shown legal fields; to accept, also every group's and the confirmations. */
+/** Errors by the API's names: the shown legal fields; to accept, also every kept station's, the new ones' and
+ * the confirmations. */
 export function validateOwnerAgreement(values: Values, form: OwnerFormShape): Errors {
   const errors = groupErrors(
     LEGAL_FIELDS.filter((field) => isShown("station", field, values)),
@@ -136,8 +132,9 @@ export function validateOwnerAgreement(values: Values, form: OwnerFormShape): Er
   if (!accepting(values)) return errors;
   Object.assign(errors, prefixed(groupErrors(CONTACT_FIELDS, scoped(values, OWNER_PREFIX)), OWNER_PREFIX));
   for (const id of form.stationIds) {
+    if (isRemoved(values, id)) continue;
     const station = scoped(values, stationPrefix(id));
-    Object.assign(errors, prefixed(groupErrors(stationFields(station), station), stationPrefix(id)));
+    Object.assign(errors, prefixed(groupErrors([...STATION_FIELDS, ...CONTACT_FIELDS], station), stationPrefix(id)));
   }
   for (const n of range(form.newCount)) {
     const prefix = newPrefix(n);
@@ -155,9 +152,8 @@ const clean = (field: FieldDef, value = "") => {
 const groupAnswer = (fields: FieldDef[], values: Values): Record<string, string> =>
   Object.fromEntries(fields.map((field) => [field.name, clean(field, values[field.name])]));
 
-/** Public contacts as sent: empty for a station that uses the owner's; WhatsApp on the phone is the phone. */
-function contactAnswer(values: Values, own: boolean): Record<string, string> {
-  if (!own) return { public_email: "", phone: "", whatsapp: "" };
+/** Public contacts as sent (empty: a station uses the owner's); WhatsApp on the phone is the phone. */
+function contactAnswer(values: Values): Record<string, string> {
   const answer = groupAnswer(CONTACT_FIELDS, values);
   if (whatsappIsPhone(values)) answer.whatsapp = answer.phone;
   return answer;
@@ -173,10 +169,13 @@ export function ownerAnswerFields(values: Values, form: Pick<OwnerFormShape, "st
     if (isShown("station", field, values)) fields[field.name] = clean(field, values[field.name]);
   }
   if (!accepting(values)) return fields;
-  Object.assign(fields, prefixed(contactAnswer(scoped(values, OWNER_PREFIX), true), OWNER_PREFIX));
+  fields.country = countryOf(values);
+  Object.assign(fields, prefixed(contactAnswer(scoped(values, OWNER_PREFIX)), OWNER_PREFIX));
   for (const id of form.stationIds) {
     const station = scoped(values, stationPrefix(id));
-    const answer = { ...groupAnswer(STATION_FIELDS, station), ...contactAnswer(station, hasOwnContacts(station)) };
+    const answer = isRemoved(values, id)
+      ? { [REMOVE]: "1" }
+      : { ...groupAnswer(STATION_FIELDS, station), ...contactAnswer(station) };
     Object.assign(fields, prefixed(answer, stationPrefix(id)));
   }
   for (const n of range(form.newCount)) {
@@ -187,22 +186,24 @@ export function ownerAnswerFields(values: Values, form: Pick<OwnerFormShape, "st
   return fields;
 }
 
-/** The files and flags the logos add: a station's new logo, or keep the one sent before; a new station's logo. */
+/** The files and flags the logos add: a kept station's new logo, or keep the one sent before; a new station's. */
 export function ownerAnswerFiles(
+  values: Values,
   artwork: Record<number, ArtworkChoice>,
-  logos: Record<string, File[]>,
+  logos: Record<string, Blob>,
   form: Pick<OwnerFormShape, "stationIds" | "newCount">,
 ): { fields: Record<string, string>; files: AnswerFile[] } {
   const fields: Record<string, string> = {};
   const files: AnswerFile[] = [];
   for (const id of form.stationIds) {
+    if (isRemoved(values, id)) continue;
     const choice = artwork[id];
     if (choice?.kind === "new") files.push({ name: `${stationPrefix(id)}artwork`, file: choice.logo, filename: "sigla.png" });
     else if (choice?.kind === "pending") fields[`${stationPrefix(id)}artwork_keep`] = "1";
   }
   for (const n of range(form.newCount)) {
-    const logo = logos[`${newPrefix(n)}logo`]?.[0];
-    if (logo) files.push({ name: `${newPrefix(n)}logo`, file: logo, filename: logo.name || "sigla.png" });
+    const logo = logos[`${newPrefix(n)}logo`];
+    if (logo) files.push({ name: `${newPrefix(n)}logo`, file: logo, filename: "sigla.png" });
   }
   return { fields, files };
 }
@@ -253,7 +254,6 @@ export function ownerFieldOrder(form: Pick<OwnerFormShape, "stationIds" | "newCo
     ...range(form.newCount).flatMap((n) => NEW_STATION_FIELDS.map((field) => newPrefix(n) + field.name)),
     ...names("representative"),
     ...names("decline"),
-    NOTES_FIELD.name,
     ...form.consentKeys.map(consentErrorKey),
   ];
 }

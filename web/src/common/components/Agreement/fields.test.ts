@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allFields,
   codeFromLocation,
+  countryOf,
   isFacebookPage,
   isPhone,
   isShown,
@@ -110,10 +111,10 @@ describe("validateAgreement", () => {
 });
 
 describe("isShown", () => {
-  it("hides the details and notes when asking for removal", () => {
+  it("hides the details when asking for removal", () => {
     const decline = { decision: "decline" };
     expect(isShown("station", field("station", "legal_name"), decline)).toBe(false);
-    expect(isShown("station", field("station", "notes"), decline)).toBe(false);
+    expect(isShown("station", field("station", "stream_url"), decline)).toBe(false);
     expect(isShown("station", field("station", "decline_reason"), decline)).toBe(true);
     expect(isShown("station", field("station", "representative_email"), decline)).toBe(true);
   });
@@ -121,6 +122,17 @@ describe("isShown", () => {
   it("shows the tax id only to an organization", () => {
     expect(isShown("station", field("station", "tax_id"), accept())).toBe(true);
     expect(isShown("station", field("station", "tax_id"), accept({ owner_type: "individual" }))).toBe(false);
+  });
+});
+
+describe("the titular", () => {
+  it("is most often an organization: its type is first", () => {
+    expect(field("station", "owner_type").options).toEqual(["organization", "individual", "company"]);
+  });
+
+  it("is in the country the API sent, Romania when none", () => {
+    expect(countryOf({ country: "Austria" })).toBe("Austria");
+    expect(countryOf({})).toBe("România");
   });
 });
 
