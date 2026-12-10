@@ -34,6 +34,9 @@
 - Right under the name, a field shows the party's logo (`ArtworkField`): upload a new one or edit the current one in `ArtworkEditor` (move, zoom, turn, fill the corners), which sends a 1024 px square PNG with the answer. The editor draws the current or pending logo from the API's `<code>/artwork/` copy, which has CORS. Nothing reaches the station before the admin reviews it.
 - A station also gives its public phone, WhatsApp (or "the same as the phone": `WhatsAppField`, a form-only `whatsapp_same` value) and Facebook page, all optional. The API never sends back the owner's or representative's details, so those start empty on every visit.
 - A station gives one stream address (required, a web address): `StreamField` plays it from its play button, and checks it 3 s after the typing stops by loading it without sound (`streamTest.ts`; hls.js for .m3u8; an http:// stream can't be checked on the https page). Errors show live once the user leaves a field (`touchedErrors`), all of them after the first save.
+- A station's public `phone` and `whatsapp`, when given, show beside Site and Facebook in its header, and the phone in its
+  JSON-LD `telephone`. `utils/stationContacts.ts` makes the `tel:` and `wa.me` links (a Romanian number written from home,
+  "07…", gets 40); `toIslandStations` passes them only when filled.
 - Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
 
 ## Announcements

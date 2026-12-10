@@ -75,6 +75,8 @@ export function toIslandStations(stations: IStation[]): IStation[] {
       title: s.title,
       website: s.website,
       facebook_page_id: s.facebook_page_id,
+      ...(s.phone && { phone: s.phone }),
+      ...(s.whatsapp && { whatsapp: s.whatsapp }),
       stream_url: s.stream_url,
       hls_stream_url: s.hls_stream_url,
       thumbnail_url: s.thumbnail_url,
