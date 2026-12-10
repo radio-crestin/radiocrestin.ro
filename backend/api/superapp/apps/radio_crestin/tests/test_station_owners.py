@@ -139,6 +139,13 @@ class PageTests(OwnerTestCase):
         self.kids.refresh_from_db()
         self.assertTrue(self.kids.disabled)
 
+    def test_the_body_limit_lets_the_logos_through(self):
+        import re
+        from django.conf import settings
+        limit = next(size for pattern, size in settings.SUPERAPP_BODY_LIMITS['api']
+                     if re.match(pattern, f'/api/v1/agreements/{self.agreement.code}/'))
+        self.assertGreaterEqual(limit, agreements_api.MAX_UPLOAD_BODY_BYTES)
+
     def test_errors_name_the_station_and_the_field(self):
         errors = self.post(self.owner_page(**{
             f'station-{self.kids.pk}-stream_url': '', 'owner-phone': 'call me', 'new-1-station_name': 'Radio X',

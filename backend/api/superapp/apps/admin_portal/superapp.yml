@@ -1,0 +1,5 @@
+# Who owns this app's migrations (read by django_superapp update, add-app, contribute).
+# shipped: the models (the audit trail) are the same in every project; the app ships
+# their migrations, projects apply them with `make migrate` and never generate
+# migrations for this app themselves.
+migrations: shipped

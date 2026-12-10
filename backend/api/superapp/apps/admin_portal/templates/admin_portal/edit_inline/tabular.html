@@ -1,0 +1,28 @@
+{% load i18n %}
+{% comment %}
+Template of SuperAppTabularInline: unfold's admin/edit_inline/tabular.html (or the project's override of it), included
+unchanged, plus the optional "Copy as CSV" / "Import from CSV" buttons of inlines that set display_copy_action /
+display_paste_action. The buttons wait in a <template>; admin_portal/js/tabular_inline_import_export.js moves them into
+the inline's heading. Nothing here copies unfold markup, so an unfold upgrade cannot break the inline itself.
+{% endcomment %}
+{% include "admin/edit_inline/tabular.html" %}
+{% if inline_admin_formset.display_copy_action or inline_admin_formset.display_paste_action %}
+    <template data-inline-copy-paste="{{ inline_admin_formset.formset.prefix }}">
+        <div class="flex font-normal gap-2 items-center ml-auto rtl:ml-0 rtl:mr-auto inline-actions">
+            {% if inline_admin_formset.display_copy_action %}
+                <button type="button" class="border border-base-200 bg-white cursor-pointer font-medium gap-1 inline-flex items-center justify-center px-2.5 py-1.5 rounded-default shadow-xs text-important whitespace-nowrap hover:bg-base-100/80 dark:border-base-700 dark:bg-transparent dark:hover:bg-base-800/80 export-tabularinline">
+                    <span class="material-symbols-outlined">content_copy</span>
+                    <span class="copy-text">{% translate "Copy as CSV" %}</span>
+                    <span class="copied-text hidden">{% translate "Copied" %}</span>
+                </button>
+            {% endif %}
+            {% if inline_admin_formset.display_paste_action %}
+                <button type="button" class="border border-base-200 bg-white cursor-pointer font-medium gap-1 inline-flex items-center justify-center px-2.5 py-1.5 rounded-default shadow-xs text-important whitespace-nowrap hover:bg-base-100/80 dark:border-base-700 dark:bg-transparent dark:hover:bg-base-800/80 import-tabularinline">
+                    <span class="material-symbols-outlined">upload_file</span>
+                    <span class="import-text">{% translate "Import from CSV" %}</span>
+                    <span class="imported-text hidden">{% translate "Imported" %}</span>
+                </button>
+            {% endif %}
+        </div>
+    </template>
+{% endif %}

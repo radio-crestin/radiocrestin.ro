@@ -1,11 +1,9 @@
-
-import unfold
 from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
-from django_celery_beat.models import PeriodicTask, IntervalSchedule, CrontabSchedule, SolarSchedule, ClockedSchedule
-from django_celery_results.admin import TaskResult, GroupResult, TaskResultAdmin, GroupResultAdmin
+from django_celery_beat.models import ClockedSchedule, CrontabSchedule, IntervalSchedule, PeriodicTask, SolarSchedule
+from django_celery_results.admin import GroupResult, GroupResultAdmin, TaskResult, TaskResultAdmin
 from unfold.decorators import action
 from unfold.paginator import InfinitePaginator
 
@@ -20,8 +18,7 @@ class BasePortalTaskResultAdmin(TaskResultAdmin, SuperAppModelAdmin):
     actions_list = [
         "drop_all_tasks_action",
     ]
-    list_display = ('task_id', 'periodic_task_name', 'task_name', 'date_created', 'date_done',
-                    'status', 'worker')
+    list_display = ("task_id", "periodic_task_name", "task_name", "date_created", "date_done", "status", "worker")
 
     list_filter = ('status', 'date_done')
     # The library sets date_hierarchy = 'date_done': SELECT DISTINCT over every result.
@@ -30,10 +27,13 @@ class BasePortalTaskResultAdmin(TaskResultAdmin, SuperAppModelAdmin):
     paginator = InfinitePaginator
     show_full_result_count = False
 
-    @unfold.decorators.action(description=_("Drop all tasks"))
+    @action(description=_("Drop all tasks"))
     def drop_all_tasks_action(self, request):
-        drop_all_tasks()
-        self.message_user(request, f"Dropped all tasks.")
+        purged = drop_all_tasks()
+        self.message_user(
+            request,
+            _("Purged %(count)d pending message(s) and deleted the stored task results.") % {"count": purged},
+        )
         return redirect(reverse_lazy("admin:django_celery_results_taskresult_changelist"))
 
 

@@ -1,0 +1,223 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}
+The component gallery: every theme component with sample data, as page
+builders use it (README.md "Components"). Light/dark: the theme switch;
+German: the language switch.
+{% endcomment %}
+{% block content %}
+<div class="el-gallery">
+    {% capture as header_actions silent %}
+        {% component "ui/components/menu.html" with items=menu_items title=_("More actions") %}{% endcomponent %}
+        {% component "unfold/components/button.html" with href=toast_url variant="default" icon="check" %}{% trans "Show a toast" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with href=dialog_url variant="primary" icon="plus" kbd="N" %}{% trans "Add order" %}{% endcomponent %}
+    {% endcapture %}
+    {% component "ui/components/page_header.html" with title=_("Component gallery") summary=_("Every part the pages are built from, with sample data. Nothing here changes the platform.") crumbs=crumbs actions=header_actions live=True %}{% endcomponent %}
+
+    <section class="el-gallery-sec" aria-labelledby="g-buttons">
+        <h2 id="g-buttons" class="el-sec-title">{% trans "Buttons" %}</h2>
+        <div class="el-row">
+            {% component "unfold/components/button.html" with icon="plus" %}{% trans "Add order" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with variant="default" icon="download" %}{% trans "Export" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with variant="default" icon_end="arrow" %}{% trans "Open" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with variant="ghost" icon="edit" %}{% trans "Edit" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with variant="danger" icon="trash" %}{% trans "Delete" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with variant="default" icon="refresh" class="htmx-request" %}{% trans "Checking" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with variant="default" icon="dots" title=_("More") %}{% endcomponent %}
+        </div>
+        <div class="el-row">
+            {% component "unfold/components/button.html" with size="sm" icon="plus" %}{% trans "Add" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with size="sm" variant="default" icon="copy" %}{% trans "Copy" %}{% endcomponent %}
+            {% component "unfold/components/button.html" with size="sm" variant="ghost" %}{% trans "Cancel" %}{% endcomponent %}
+        </div>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-pills">
+        <h2 id="g-pills" class="el-sec-title">{% trans "Status pills" %}</h2>
+        <div class="el-row">
+            {% pill "ok" _("Paid") %} {% pill "warn" _("Overdue") %} {% pill "bad" _("Cancelled") %}
+            {% pill "info" _("Shipping") %} {% pill "neutral" _("Draft") %} {% pill "brand" _("Required") %}
+        </div>
+        <div class="el-row">
+            {% for type in label_types %}{% include "unfold/helpers/label.html" with text=type|default:"default" type=type %}{% endfor %}
+            <span class="el-hint">{% trans "Unfold's labels (@display(label=...)) look the same." %}</span>
+        </div>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-guide">
+        <h2 id="g-guide" class="el-sec-title">{% trans "Guidance" %}</h2>
+        {% component "ui/components/next_step.html" with step=next_step %}{% endcomponent %}
+        {% component "ui/components/callout.html" with text=_("New prices apply to orders placed from Monday on.") %}{% endcomponent %}
+        {% capture as fix silent %}{% component "unfold/components/button.html" with size="sm" variant="default" icon_end="arrow" %}{% trans "Fix it" %}{% endcomponent %}{% endcapture %}
+        {% component "ui/components/callout.html" with tone="warn" icon="alert" heading=_("Setting missing") text=_("No sender address is set for invoices.") action=fix %}{% endcomponent %}
+        {% component "ui/components/callout.html" with tone="bad" icon="error" text=_("The payment provider has not answered since yesterday, 22:57.") %}{% endcomponent %}
+        {% component "ui/components/callout.html" with tone="ok" icon="check" text=_("Everything works.") %}{% endcomponent %}
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-stats">
+        <h2 id="g-stats" class="el-sec-title">{% trans "Numbers" %}</h2>
+        {% component "ui/components/stat_strip.html" with stats=stats label=_("At a glance") %}{% endcomponent %}
+        <div class="el-gallery-fields">
+            <div class="el-stack-sm"><span class="el-strong">{% trans "Progress" %}</span>{% component "ui/components/bar.html" with percent=64 label=_("64% shipped") %}{% endcomponent %}</div>
+            <div class="el-stack-sm"><span class="el-strong">{% trans "A meter that needs a look" %}</span>{% component "ui/components/bar.html" with percent=91 fill="fill-warn-dot" %}{% endcomponent %}</div>
+            <div class="el-stack-sm"><span class="el-strong">{% trans "Parts of a whole" %}</span>{% component "ui/components/bar.html" with segments=bar_pieces height=2 css="h-2 w-full rounded-sm" label=_("6 paid, 2 open, 1 overdue") %}{% endcomponent %}</div>
+        </div>
+    </section>
+
+    <div class="el-layout-side">
+        <section class="el-gallery-sec" aria-labelledby="g-cards">
+            <h2 id="g-cards" class="el-sec-title">{% trans "Cards" %}</h2>
+            {% capture as card_action silent %}<a class="el-link" href="#g-cards">{% trans "All alerts" %}</a>{% endcapture %}
+            {% component "unfold/components/card.html" with title=_("Needs your attention") action=card_action %}
+                <p>{% trans "A card is Unfold's card component: a title, an action on the right, the body." %}</p>
+            {% endcomponent %}
+            {% component "unfold/components/card.html" with title=_("Empty list") flush=1 %}
+                {% capture as empty_action silent %}{% component "unfold/components/button.html" with icon="plus" %}{% trans "Add a site" %}{% endcomponent %}{% endcapture %}
+                {% component "ui/components/empty_state.html" with icon="pin" title=_("No sites yet") text=_("A site is a place where orders are shipped from.") action=empty_action %}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" with title=_("Facts in rows") %}
+                <div class="el-erows">
+                    {% component "ui/components/row.html" with label=_("Price list") hint=_("From the customer group.") %}<a class="el-link" href="#g-details">{% trans "Retail" %}</a> <span class="el-mono">v3</span>{% endcomponent %}
+                    {% component "ui/components/row.html" with label=_("Delivery window") %}{% trans "Every day, all day" %} <span class="el-hint">{% trans "(default)" %}</span>{% endcomponent %}
+                </div>
+            {% endcomponent %}
+        </section>
+        <section class="el-gallery-sec" aria-labelledby="g-details">
+            <h2 id="g-details" class="el-sec-title">{% trans "Details" %}</h2>
+            {% component "unfold/components/card.html" with title=_("Details") %}
+                {% component "ui/components/details_list.html" with rows=details %}{% endcomponent %}
+            {% endcomponent %}
+        </section>
+    </div>
+
+    <section class="el-gallery-sec" aria-labelledby="g-controls">
+        <h2 id="g-controls" class="el-sec-title">{% trans "Controls" %}</h2>
+        <div class="el-row">
+            {% component "ui/components/segmented.html" with choices=view_choices value=view label=_("Status") %}{% endcomponent %}
+            {% component "ui/components/segmented.html" with choices=seg_choices value="50" name="per" label=_("Rows per page") mono=1 %}{% endcomponent %}
+        </div>
+        {% component "ui/components/toggle.html" with name="sample_toggle" id="g-toggle" label=_("Approvals need a second person") hint=_("Off: the author can approve their own request.") checked=1 %}{% endcomponent %}
+        <div class="el-row">
+            {% for time in times %}{% when time %}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </div>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-select">
+        <h2 id="g-select" class="el-sec-title">{% trans "Selectors" %}</h2>
+        <p class="el-muted">{% trans "Every selector can be searched: type to narrow the list, arrows to move, Enter to pick. Several values: the list stays open while you tick." %}</p>
+        <form id="g-select-form" class="el-gallery-fields" method="get">
+            {% for field in select_form %}
+                <div class="el-stack-sm">
+                    <label for="{{ field.id_for_label }}" class="el-strong">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+        </form>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-edit">
+        <h2 id="g-edit" class="el-sec-title">{% trans "Edit in place" %}</h2>
+        {% partialdef card-sample inline %}
+            {% component "ui/components/edit_card.html" with id="card-sample" card="sample" form=card_forms.sample title=_("Sample card") open=ui_open.sample %}{% endcomponent %}
+        {% endpartialdef %}
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-structured">
+        <h2 id="g-structured" class="el-sec-title">{% trans "Structured input" %}</h2>
+        <p class="el-muted">{% trans "A list or a set of names and values, edited row by row; the switch shows the text or JSON underneath, which is what the form sends." %}</p>
+        {% partialdef card-rules inline %}
+            {% component "ui/components/edit_card.html" with id="card-rules" card="rules" form=card_forms.rules title=_("Invoice rules") open=ui_open.rules %}{% endcomponent %}
+        {% endpartialdef %}
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-table">
+        <h2 id="g-table" class="el-sec-title">{% trans "Table" %}</h2>
+        <p class="el-hint">{% trans "A click anywhere in a row opens its record." %}</p>
+        <div class="el-table-wrap">
+            <table class="el-table">
+                <thead><tr><th scope="col">{% trans "Order" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col">{% trans "Site" %}</th></tr></thead>
+                <tbody>
+                    {% for row in table_rows %}
+                        <tr><td><a class="el-mono el-link" href="{{ row.href }}">{{ row.name }}</a></td><td>{% pill row.tone row.status %}</td><td>{{ row.site }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-columns">
+        <h2 id="g-columns" class="el-sec-title">{% trans "Columns" %}</h2>
+        <p class="el-hint">{% trans "Every admin list has this chooser next to its search; the first column always stays. Here the choice is kept for this session." %}</p>
+        <div class="el-list-toolbar"><span class="el-grow"></span>{% include "ui/portal/columns.html" %}</div>
+        <div class="el-table-wrap">
+            <table class="el-table">
+                <thead><tr>{% for name, label in sample_columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                    {% for row in invoices %}
+                        <tr>{% for name, label in sample_columns %}<td>{% if name == "number" %}<span class="el-mono">{{ row.number }}</span>{% elif name == "status" %}{% pill row.status.0 row.status.1 %}{% elif name == "issued" %}{{ row.issued|date:"SHORT_DATE_FORMAT" }}{% elif name == "total" %}<span class="el-num">{{ row.total }}</span>{% else %}{{ row|lookup:name }}{% endif %}</td>{% endfor %}</tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-exchange">
+        <h2 id="g-exchange" class="el-sec-title">{% trans "Import and export" %}</h2>
+        <p class="el-hint">{% trans "Every list's “…” menu opens these dialogs: the import checks every row and shows a preview before anything is saved; the export takes the list's search and filters. Sample invoices: nothing is imported." %}</p>
+        <div class="el-row">
+            {% capture as open_import silent %}hx-get="{{ import_url }}" hx-target="#modal-content" hx-select="unset" hx-swap="innerHTML" x-on:htmx:after-on-load="openModal = true" data-no-prefetch{% endcapture %}
+            {% component "unfold/components/button.html" with variant="default" icon="upload" extra_attrs=open_import %}{% trans "Import invoices" %}{% endcomponent %}
+            {% capture as open_export silent %}hx-get="{{ export_url }}" hx-target="#modal-content" hx-select="unset" hx-swap="innerHTML" x-on:htmx:after-on-load="openModal = true" data-no-prefetch{% endcapture %}
+            {% component "unfold/components/button.html" with variant="default" icon="download" extra_attrs=open_export %}{% trans "Export invoices" %}{% endcomponent %}
+        </div>
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-diff">
+        <h2 id="g-diff" class="el-sec-title">{% trans "Changes" %}</h2>
+        <p class="el-hint">{% trans "What changed between two versions: files line by line, a record's values key by key, secrets only as changed." %}</p>
+        {% include "ui/components/diff.html" with view=diff_view %}
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-dates">
+        <h2 id="g-dates" class="el-sec-title">{% trans "Dates" %}</h2>
+        {% component "unfold/components/card.html" %}
+            <div class="el-erows">
+                {% component "ui/components/row.html" with label=_("Date") %}<span class="el-num">{{ now|date }}</span>{% endcomponent %}
+                {% component "ui/components/row.html" with label=_("Date and time") %}<span class="el-num">{{ now|date:"DATETIME_FORMAT" }}</span>{% endcomponent %}
+                {% component "ui/components/row.html" with label=_("Short") hint=_("Tables use this one.") %}<span class="el-num">{{ now|date:"SHORT_DATETIME_FORMAT" }}</span>{% endcomponent %}
+            </div>
+        {% endcomponent %}
+    </section>
+
+    <section class="el-gallery-sec" aria-labelledby="g-overlays">
+        <h2 id="g-overlays" class="el-sec-title">{% trans "Overlays" %}</h2>
+        <div class="el-row">
+            {% capture as open_drawer silent %}x-on:click="$dispatch('ui-open', 'g-drawer')"{% endcapture %}
+            {% component "unfold/components/button.html" with variant="default" icon="eye" extra_attrs=open_drawer %}{% trans "Quick look" %}{% endcomponent %}
+            {% capture as open_dialog silent %}hx-get="{{ dialog_url }}" hx-target="#modal-content" hx-select="#dialog" x-on:htmx:after-on-load="openModal = true"{% endcapture %}
+            {% component "unfold/components/button.html" with variant="danger" icon="trash" extra_attrs=open_dialog %}{% trans "Cancel the order" %}{% endcomponent %}
+            {% component "ui/components/menu.html" with items=menu_items label=_("Actions") %}{% endcomponent %}
+        </div>
+        {% capture as drawer_pills silent %}{% pill "ok" _("Paid") %}{% endcapture %}
+        {% capture as drawer_foot silent %}{% component "unfold/components/button.html" with variant="default" icon_end="arrow" %}{% trans "Open the order's page" %}{% endcomponent %}{% endcapture %}
+        {% component "ui/components/drawer.html" with id="g-drawer" title="INV-2026-0042" sub=_("Customer order · Berlin") pills=drawer_pills foot=drawer_foot %}
+            {% component "ui/components/details_list.html" with rows=details %}{% endcomponent %}
+        {% endcomponent %}
+    </section>
+
+    {% if picker %}<section class="el-gallery-sec" aria-labelledby="g-picker">
+        <h2 id="g-picker" class="el-sec-title">{% trans "Record picker" %}</h2>
+        <form id="g-picker-form" class="el-card el-card-pad" x-data="{ n: 0 }" x-on:ui-picked="n = $event.detail.count">
+            {% component "ui/components/record_picker.html" with picker=picker %}{% endcomponent %}
+            <p class="el-hint" data-picked x-text="n + ' ' + $el.dataset.word" data-word="{% trans 'picked' %}">0 {% trans "picked" %}</p>
+        </form>
+    </section>{% endif %}
+
+    <section class="el-gallery-sec" aria-labelledby="g-icons">
+        <h2 id="g-icons" class="el-sec-title">{% trans "Icons" %}</h2>
+        <ul class="el-icon-grid">
+            {% for name in icons %}<li>{% icon name size=18 %}<span class="el-mono">{{ name }}</span></li>{% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+/* Our skin over Unfold's own markup. Not in a layer, and last: Unfold's
+ * source has unlayered rules too, and only a later unlayered rule beats them. */
+
+/* <html> has no x-cloak (no blank page while Alpine starts, skeleton.html):
+ * until Alpine has started, Unfold's closed overlays and menus stay hidden.
+ * Fieldsets and inlines of the open tab ("activeTab") show at once. */
+html:not(.ui-ready) [x-show]:not([x-show*="activeTab"]):not([x-show="sidebarOpen"]) {
+  display: none !important;
+}
+@media (max-width: 1279.98px) {
+  html:not(.ui-ready) [x-show="sidebarOpen"] {
+    display: none !important;
+  }
+}
+
+/* The page itself is the theme's --bg (white / near-black), not Unfold's grey. */
+body { background-color: var(--bg); }
+
+/* Unfold's tabs (tab_items.html) as the theme's segmented tabs (.useg). */
+#tabs-items { gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); box-shadow: var(--ring); }
+#tabs-items > a { height: 28px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-weight: 500; }
+#tabs-items > a:hover { background: transparent; color: var(--text); }
+#tabs-items > a.active, #tabs-items > a.active:hover { background: var(--bg-sub); color: var(--text); font-weight: 600; box-shadow: none; }
+
+/* Dark mode: Unfold's links and muted text bright enough on dark cards (4.5:1). */
+.dark .text-primary-600 { color: var(--color-primary-400); }
+.dark .text-base-500 { color: var(--color-base-400); }
+/* Narrow screens: the add button shows only its "+". */
+@media (max-width: 640px) { .el-add-label { display: none; } }
+
+/* Unfold's widgets in a record page's edit card (ui/admin/edit_card.html):
+ * the same 32 px as the read value (Unfold's border and padding utilities
+ * would make them 38), so opening a card moves nothing. Rows whose field is
+ * taller than one line (text areas, structured inputs, multiple selects)
+ * line up at the top in both modes: the value starts where it was. The
+ * theme's ring instead of Unfold's border (its shadow utility would hide it). */
+.el-erow-input :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input[type="search"], input:not([type]), select:not([multiple])) { height: 32px; padding: 0 10px; border: 0; box-shadow: var(--ring); }
+.el-erow-input textarea { padding: 6px 10px; border: 0; line-height: 20px; box-shadow: var(--ring); }
+.el-erow:has(.el-erow-input :is(textarea, .structured-input, select[multiple])) { align-items: start; }
+.el-erow:has(.el-erow-input :is(textarea, .structured-input, select[multiple])) .el-erow-v { align-items: flex-start; }
+
+/* A select a combo took over (js/components/combo.js): kept in the form, out
+ * of sight and out of the layout; Unfold's arrow next to it hidden. */
+select.el-combo-src { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.el-combo-hide { display: none !important; }
+
+/* Unfold's widgets in the add dialog (ui/admin/add_body.html): the
+ * theme's 32 px input, full width of its column. */
+.el-add .el-field :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input[type="password"], input:not([type]), select:not([multiple])) { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; max-width: 100%; }
+.el-add .el-field textarea { field-sizing: content; min-height: 52px; max-height: 240px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; max-width: 100%; line-height: 20px; }
+.el-add .el-field :is(input, select, textarea):focus { outline: none; box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.el-add .el-field-bad :is(input, select, textarea, .el-cb) { box-shadow: 0 0 0 1px var(--danger); }
+.el-add .el-field .el-cb { max-width: 100%; }
+
+/* A fieldset line of several fields (ui/admin/edit_card.html el-erow-parts):
+ * small inputs side by side in one row, at most 104 px each (a combo 140),
+ * narrower on a phone rather than wrapping: one line, like the values they
+ * replace, so opening the card moves nothing. */
+.el-erow-parts .el-erow-input { flex-wrap: nowrap; gap: 8px; }
+.el-erow-parts .el-erow-input > :is(div, input, select:not([multiple])) { flex: 0 1 104px; min-width: 0; width: auto; }
+.el-erow-parts .el-erow-input > :is(div:has(.el-cb), .el-cb) { flex-basis: 140px; }
+.el-erow-parts .el-erow-input > div :is(input, select:not([multiple]), .el-cb) { width: 100%; }
+.el-erow-parts .el-erow-read { gap: 6px; }
+
+/* Unfold's sort controls in a list header: readable (4.5:1), not the faint
+ * grey; they show only on a sorted column (Unfold). */
+#result_list thead .sortoptions a { color: var(--text-2); }
+#result_list thead .sortoptions a:hover { color: var(--text); }
+
+/* Phones: a list's rows stack - the tick box and the
+ * name on the first line, the other cells as short items under it, the "…"
+ * at the end. Unlayered: it must beat Unfold's padding and border utilities. */
+@media (max-width: 640px) {
+  .el-list-table #result_list, .el-list-table #result_list tbody { display: block; width: 100%; }
+  .el-list-table #result_list thead { display: none; }
+  .el-list-table #result_list tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .el-list-table #result_list tbody tr > :is(td, th) { display: block; flex: 0 1 auto; width: auto; height: auto; min-width: 0; padding: 0; border: 0; }
+  .el-list-table #result_list tbody tr > :is(td, th):first-child:not(.action-checkbox),
+  .el-list-table #result_list tbody tr > .action-checkbox + :is(td, th) { flex: 1 1 calc(100% - 64px); }
+  /* The "…" sits at the row's top right, beside the name: never a line of its own (212 X11). */
+  .el-list-table #result_list tbody tr { position: relative; }
+  .el-list-table #result_list tbody tr > .el-row-menu-cell { position: absolute; top: 6px; right: 6px; margin: 0; }
+  .el-list-table #result_list tbody tr > :is(td, th):first-child:not(.action-checkbox),
+  .el-list-table #result_list tbody tr > .action-checkbox + :is(td, th) { padding-right: 36px; }
+}

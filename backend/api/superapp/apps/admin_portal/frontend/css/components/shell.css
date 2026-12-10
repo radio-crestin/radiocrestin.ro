@@ -1,0 +1,77 @@
+/* The shell (admin/base.html, admin/nav_sidebar.html, unfold/helpers/header.html,
+ * ui/shell/*): what the theme's .el-app/.el-side/.el-top rules don't cover. */
+@layer components {
+  .el-app-bare { grid-template-columns: minmax(0, 1fr); }
+  .el-side { z-index: 40; }
+  a.el-brand, a.el-nav-item { text-decoration: none; }
+  .el-brand-ic { color: var(--white); }
+  .el-nav-item.active { background: var(--primary-soft); color: var(--primary-text); }
+  .el-nav-item.active svg { color: var(--primary-text); }
+  .el-nav-item.el-nav-subitem.active { background: var(--bg-sub); color: var(--text); }
+  .el-nav-item .el-grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The skip link waits above the page, shadow and all, until it gets focus. */
+  .el-skip:not(:focus) { top: -96px; box-shadow: none; }
+  .el-nav-item .material-symbols-outlined { font-size: 16px; color: var(--text-3); }
+  .el-side-scrim { display: none; }
+  /* Inside the sidebar (which clips): as wide as the account button. */
+  .el-acct-pop { min-width: 0; width: 208px; z-index: 85; }
+  .el-acct-pop form { display: contents; }
+  .el-theme-seg button { font-size: 13px; }
+  .el-top .el-search-btn kbd { flex: none; }
+  /* The title row of pages that don't draw their own header: crumbs above, the page's name big. */
+  .el-legacy-title h1 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; row-gap: 4px; min-width: 0; }
+  .el-legacy-title .el-crumb { font-size: 13px; line-height: 20px; color: var(--text-3); font-weight: 500; }
+  .el-legacy-title a.el-crumb { color: var(--primary-text); }
+  .el-legacy-title .el-crumb-sep { font-size: 14px; line-height: 20px; color: var(--text-3); }
+  .el-legacy-title .el-crumb-page, .el-legacy-title a.el-crumb-page { flex-basis: 100%; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.015em; color: var(--text); }
+  .el-legacy-title .el-crumb-page + .el-crumb-sep, .el-legacy-title .el-crumb-sep:has(+ .el-crumb-page) { display: none; }
+  .el-legacy-title > a[title] { align-self: center; color: var(--text-3); }
+  .el-legacy-ph .el-ph-actions:empty { display: none; }
+  /* The search palette (unfold/helpers/command.html). */
+  .el-palette-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: start center; padding: 12vh 16px 16px; }
+  .el-palette { width: min(600px, 100%); display: flex; flex-direction: column; }
+  .el-palette .el-pop-search kbd { flex: none; }
+  .el-palette input::-webkit-search-cancel-button { display: none; }
+  .el-palette-list { height: min(48vh, 420px); max-height: none; }
+  .el-pal-group { display: flex; flex-direction: column; }
+  a.el-pop-opt { color: var(--text); }
+  .el-pal-row.active > .el-pop-opt { background: var(--bg-sub); }
+  .el-palette-note { text-align: right; }
+  #command-submit.htmx-request > .el-ic { visibility: hidden; }
+  #command-submit.htmx-request .el-spinner { display: block; }
+  @media (max-width: 900px) {
+    .el-side-scrim { display: block; position: fixed; inset: 0; z-index: 74; background: var(--scrim); }
+    .el-side { z-index: 76; }
+    .el-legacy-title .el-crumb-page { font-size: 24px; line-height: 32px; }
+  }
+}
+/* "Confirmed · 4 min left" with "End now" in the top bar, while a
+ * second-factor confirmation counts (header.html, js/components/confirmed.js). */
+@layer components {
+  .el-confirmed { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border-radius: 14px; background: var(--ok-bg); color: var(--ok-fg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .el-confirmed[hidden] { display: none; }
+  .el-confirmed svg { flex: none; }
+  .el-confirmed-text { font-variant-numeric: tabular-nums; }
+  .el-confirmed-end { height: 22px; padding: 0 8px; border: 0; border-radius: 11px; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .el-confirmed-end:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+  .el-confirmed-short { display: none; font-variant-numeric: tabular-nums; }
+  .el-confirmed-more { display: contents; }
+  .el-confirmed-tap { display: none; }
+  /* A small screen: the short words ("Confirmed · 5 min", 212 X11), never "End now" alone. */
+  @media (max-width: 640px) { .el-confirmed-text { display: none; } .el-confirmed-short { display: inline; } .el-confirmed { padding-left: 8px; } }
+  /* A phone (215 Y1): only a shield with the minutes, so the top bar never
+   * gets wider than the screen; a tap opens the full words and "End now". */
+  @media (max-width: 480px) {
+    .el-confirmed { position: relative; padding: 0; }
+    .el-confirmed-tiny { font-variant-numeric: tabular-nums; }
+    .el-confirmed-tap { display: inline-flex; align-items: center; gap: 4px; height: 28px; min-width: 40px; padding: 0 10px 0 8px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+    .el-confirmed-more { display: none; position: absolute; right: 0; top: calc(100% + 8px); z-index: 85; flex-direction: column; align-items: flex-start; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 12px; border-radius: 8px; background: var(--raised); color: var(--text); box-shadow: var(--pop); font-size: 13px; white-space: normal; }
+    .el-confirmed.open .el-confirmed-more { display: flex; }
+    .el-confirmed-more > svg { display: none; }
+    .el-confirmed-more .el-confirmed-text { display: inline; }
+    .el-confirmed-more .el-confirmed-short { display: none; }
+    .el-confirmed-more .el-confirmed-end { height: 32px; padding: 0 12px; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); text-decoration: none; }
+    /* No keyboard on a phone: the search button is the icon and "Search". */
+    .el-top .el-search-btn kbd { display: none; }
+  }
+}

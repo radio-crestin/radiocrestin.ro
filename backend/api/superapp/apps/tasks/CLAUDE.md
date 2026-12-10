@@ -37,7 +37,7 @@ def retry_task(self, param):
 ## Architecture Integration
 
 ### Celery Configuration
-- **Broker**: Redis (`REDIS_BROKER_URL`)
+- **Broker**: `CELERY_BROKER_URL`, falling back to `REDIS_BROKER_URL` (Redis)
 - **Result Backend**: Django DB
 - **Auto-discovery**: Tasks automatically found in any app's `tasks.py` or `tasks/` directory
 - **Settings**: Extended in `superapp/apps/tasks/settings.py`

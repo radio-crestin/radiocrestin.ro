@@ -19,7 +19,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY --from=requirements /app/unified_requirements.txt /app/
 COPY constraints.txt /app/
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r /app/unified_requirements.txt -c /app/constraints.txt psycopg2-binary
+    pip install --no-cache-dir -r /app/unified_requirements.txt -c /app/constraints.txt && \
+    # The installers stay here: the app never runs them, and pip's vendored setuptools 70.3 is a scanner finding.
+    pip uninstall --yes setuptools wheel pip
 
 # Static ffmpeg/ffprobe (the stream_id3 scraper runs ffprobe). Debian's
 # ffmpeg package drags in libxml2, openexr and others with unfixed critical CVEs.
@@ -36,10 +38,8 @@ ENV PYTHONUNBUFFERED=1
 ENV DOCKER_CONTAINER=1
 ENV PATH="/opt/venv/bin:$PATH"
 
-# curl: run-server.sh and the HEALTHCHECK probe /health/ with it
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# The base image's own pip goes: nothing installs here. No curl either: scripts/healthcheck.py probes /health/.
+RUN python -m pip uninstall --yes pip && rm -rf /usr/local/lib/python3.14/ensurepip
 
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=builder /opt/venv /opt/venv
@@ -56,6 +56,6 @@ USER 1001
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
-  CMD curl -f http://localhost:8080/health/ || exit 1
+  CMD python /app/scripts/healthcheck.py
 
 CMD ["/app/scripts/run-server.sh"]

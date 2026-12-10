@@ -1,0 +1,26 @@
+{% load i18n %}{% comment %}One file's lines (diff.html): the unified table, and the side-by-side one for a changed file.{% endcomment %}
+<table class="el-diff-table" data-diff-view="{% if one_sided %}always{% else %}unified{% endif %}">
+    <colgroup><col class="el-diff-col-no"><col class="el-diff-col-no"><col class="el-diff-col-mark"><col></colgroup>
+    <tbody>
+    {% for row in file.rows %}{% if row.kind == "fold" %}
+        <tr class="el-diff-fold" data-fold-button="{{ file.anchor }}-{{ row.id }}" hidden><td colspan="4"><button type="button" data-show-fold="{{ file.anchor }}-{{ row.id }}">{% blocktrans count count=row.count %}Show {{ count }} hidden line{% plural %}Show {{ count }} hidden lines{% endblocktrans %}</button></td></tr>
+    {% else %}
+        <tr class="el-diff-{{ row.kind }}"{% if row.fold is not None %} data-fold="{{ file.anchor }}-{{ row.fold }}"{% endif %}><td class="el-diff-no">{{ row.old|default_if_none:"" }}</td><td class="el-diff-no">{{ row.new|default_if_none:"" }}</td><td class="el-diff-mark" aria-hidden="true">{{ row.marker }}</td><td class="el-diff-text">{{ row.html }}</td></tr>
+    {% endif %}{% endfor %}
+    </tbody>
+</table>
+{% if not one_sided %}
+<table class="el-diff-table el-diff-split" data-diff-view="split" hidden>
+    <colgroup><col class="el-diff-col-no"><col class="el-diff-col-mark"><col><col class="el-diff-col-no"><col class="el-diff-col-mark"><col></colgroup>
+    <tbody>
+    {% for pair in file.pairs %}{% if pair.kind == "fold" %}
+        <tr class="el-diff-fold" data-fold-button="{{ file.anchor }}-{{ pair.id }}" hidden><td colspan="6"><button type="button" data-show-fold="{{ file.anchor }}-{{ pair.id }}">{% blocktrans count count=pair.count %}Show {{ count }} hidden line{% plural %}Show {{ count }} hidden lines{% endblocktrans %}</button></td></tr>
+    {% else %}
+        <tr{% if pair.fold is not None %} data-fold="{{ file.anchor }}-{{ pair.fold }}"{% endif %}>
+            {% if pair.left %}<td class="el-diff-no el-diff-{{ pair.left.kind }}">{{ pair.left.old }}</td><td class="el-diff-mark el-diff-{{ pair.left.kind }}" aria-hidden="true">{{ pair.left.marker }}</td><td class="el-diff-text el-diff-{{ pair.left.kind }}">{{ pair.left.html }}</td>{% else %}<td class="el-diff-empty" colspan="3"></td>{% endif %}
+            {% if pair.right %}<td class="el-diff-no el-diff-{{ pair.right.kind }}">{{ pair.right.new }}</td><td class="el-diff-mark el-diff-{{ pair.right.kind }}" aria-hidden="true">{{ pair.right.marker }}</td><td class="el-diff-text el-diff-{{ pair.right.kind }}">{{ pair.right.html }}</td>{% else %}<td class="el-diff-empty" colspan="3"></td>{% endif %}
+        </tr>
+    {% endif %}{% endfor %}
+    </tbody>
+</table>
+{% endif %}

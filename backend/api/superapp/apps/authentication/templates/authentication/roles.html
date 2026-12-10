@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+{% comment %}
+Users › Roles (admin_pages.roles_view): each role of SUPERAPP_ROLES, lowest first, with its group, its members and the
+permissions it holds. Read only: the project's settings decide, manage.py sync_roles applies them.
+{% endcomment %}
+
+{% block content %}
+    <div class="flex flex-col gap-4" id="roles-overview">
+        {% component "unfold/components/card.html" %}
+            <div class="flex flex-col gap-1">
+                <p class="font-semibold text-font-important-light dark:text-font-important-dark">{% translate "Who may do what" %}</p>
+                {% if roles_enabled %}
+                    <p class="text-sm">{% blocktranslate %}Lowest first: each role holds everything of the role before it. The project's settings (SUPERAPP_ROLES) declare them; every migrate, or <code>manage.py sync_roles</code>, makes each role's group exactly that. An account's role is set on its page.{% endblocktranslate %}</p>
+                    {% if scoping_enabled %}
+                        <p class="text-sm">{% blocktranslate with model=scope_model %}Scoped roles work only on the account's own {{ model }}.{% endblocktranslate %}</p>
+                    {% endif %}
+                {% else %}
+                    <p class="text-sm">{% blocktranslate %}No roles are declared: permissions come from groups and accounts as set by hand. Declare SUPERAPP_ROLES in the project's settings to use roles.{% endblocktranslate %}</p>
+                {% endif %}
+            </div>
+        {% endcomponent %}
+
+        {% for row in rows %}
+            {% component "unfold/components/card.html" %}
+                <div class="flex flex-col gap-3" data-role="{{ row.role.key }}">
+                    <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
+                        <div class="flex flex-col grow">
+                            <p class="font-semibold text-font-important-light dark:text-font-important-dark">{{ row.role }} <span class="font-normal text-sm">· {{ row.role.key }}</span></p>
+                            {% if row.role.description %}<p class="text-sm">{{ row.role.description }}</p>{% endif %}
+                        </div>
+                        <div class="flex flex-row flex-wrap gap-2 items-center">
+                            {% if row.role.staff %}{% component "unfold/helpers/label.html" with type="info" text=_("admin site") %}{% endcomponent %}{% endif %}
+                            {% if row.role.scoped %}{% component "unfold/helpers/label.html" with type="warning" text=_("own scopes only") %}{% endcomponent %}{% endif %}
+                            {% if row.synced %}
+                                {% component "unfold/helpers/label.html" with type="success" text=_("in sync") %}{% endcomponent %}
+                            {% else %}
+                                {% component "unfold/helpers/label.html" with type="danger" text=_("run migrate or sync_roles") %}{% endcomponent %}
+                            {% endif %}
+                        </div>
+                    </div>
+                    <p class="text-sm">
+                        {% blocktranslate count members=row.members %}{{ members }} active account{% plural %}{{ members }} active accounts{% endblocktranslate %}
+                        ·
+                        {% blocktranslate count count=row.count %}{{ count }} permission{% plural %}{{ count }} permissions{% endblocktranslate %}
+                        {% if row.group %}· {% translate "group" %} <a class="text-primary-600 dark:text-primary-500" href="{% url 'admin:auth_group_change' row.group.pk %}">{{ row.group.name }}</a>{% endif %}
+                    </p>
+                    {% if row.apps %}
+                        <details class="text-sm">
+                            <summary class="cursor-pointer text-primary-600 dark:text-primary-500">{% translate "Permissions" %}</summary>
+                            <div class="flex flex-col gap-2 mt-2">
+                                {% for app, names in row.apps %}
+                                    <p><span class="font-semibold">{{ app }}</span>: {{ names|join:", " }}</p>
+                                {% endfor %}
+                            </div>
+                        </details>
+                    {% endif %}
+                </div>
+            {% endcomponent %}
+        {% endfor %}
+    </div>
+{% endblock %}

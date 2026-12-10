@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}
+Adding a record (ui/admin.py UIAddDialogMixin): in the dialog over the list
+(htmx asks for the modal-content partial), or opened directly as a page
+with the same form in a card.
+{% endcomment %}
+{% comment %}admin:jsi18n before the form's media, as on Django's add page: the date and time shortcuts
+(calendar.js, DateTimeShortcuts.js) call its gettext.{% endcomment %}
+{% block extrahead %}{{ block.super }}<script src="{% url 'admin:jsi18n' %}"></script>{{ media }}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_page.title summary=ui_page.summary crumbs=ui_page.crumbs %}{% endcomponent %}
+        <section class="el-card el-add-page">{% include "ui/admin/add_body.html" with dialog=False %}</section>
+    </div>
+    {% partialdef modal-content %}{% include "ui/admin/add_body.html" with dialog=True %}{% endpartialdef %}
+{% endblock %}

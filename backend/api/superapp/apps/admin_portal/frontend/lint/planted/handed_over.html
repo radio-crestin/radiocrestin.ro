@@ -1,0 +1,5 @@
+{# expect 4: expressions handed over through capture and component arguments #}
+{% capture as state silent %}{ a: () => 1 }{% endcapture %}{% capture as attrs silent %}x-on:click="location.reload()"{% endcapture %}
+{% component "ui/components/edit_section.html" with x_data=state extra_attrs=attrs %}{% endcomponent %}
+{% component "unfold/components/button.html" with extra_attrs='x-on:click="history.back()"' %}{% endcomponent %}
+{% component "ui/components/edit_section.html" with x_class="{ a: window.b }" %}{% endcomponent %}

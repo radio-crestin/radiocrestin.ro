@@ -1,0 +1,22 @@
+{% load i18n ui %}{% comment %}
+A panel over the page:
+title, sub (a line under it), pills (captured HTML above the title), the body
+(children), foot (captured HTML: its buttons). Opens on the window event
+"ui-open" with its id ($dispatch('ui-open', 'id')), or open=True on load;
+Esc, the × or a click outside closes it; focus stays inside while open and
+goes back to what opened it (drawer.js keeps it, not x-trap).
+{% endcomment %}<div class="contents" x-data="elDrawer('{{ id }}', {% if open %}true{% else %}false{% endif %})" x-on:ui-open.window="$event.detail === id && show()" x-on:ui-close.window="hide()" x-on:focusin.window="stray($event)">
+    <div class="el-scrim" x-cloak x-show="open" x-transition.opacity.duration.140ms x-on:click="hide()"></div>
+    <aside class="el-drawer{% if wide %} wide{% endif %}" id="{{ id }}" role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title" tabindex="-1" x-ref="panel" x-cloak x-show="open" x-transition.opacity.duration.140ms x-on:keydown.tab="tab($event)" x-on:keydown.escape.window="open && hide()">
+        <div class="el-drawer-head">
+            <div class="el-grow">
+                {% if pills %}<div class="el-row">{{ pills }}</div>{% endif %}
+                <h2 id="{{ id }}-title">{{ title }}</h2>
+                {% if sub %}<span class="el-hint">{{ sub }}</span>{% endif %}
+            </div>
+            <button type="button" class="el-btn el-btn-ghost el-btn-icon" x-on:click="hide()" title="{% trans 'Close' %}" aria-label="{% trans 'Close' %}">{% icon "x" stroke=2 %}</button>
+        </div>
+        <div class="el-drawer-body">{{ children }}</div>
+        {% if foot %}<div class="el-drawer-foot">{{ foot }}</div>{% endif %}
+    </aside>
+</div>

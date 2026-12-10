@@ -1,3 +1,5 @@
+// Deprecated: misspelled name kept for projects that still reference it. Use tabular_inline_import_export.js;
+// this copy will be removed in a later version (see CHANGELOG.md then). Do not load both files.
 function escapeCSV(str) {
     if (typeof str !== 'string') {
         str = String(str);

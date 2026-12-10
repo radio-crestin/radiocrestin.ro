@@ -1,0 +1,9 @@
+/* The component gallery page (ui/gallery/index.html). */
+@layer components {
+  .el-gallery { display: flex; flex-direction: column; gap: 32px; max-width: 1440px; }
+  .el-gallery-sec { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .el-gallery-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 320px)); gap: 16px; }
+  .el-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px; }
+  .el-icon-grid li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; color: var(--text-2); }
+  .el-icon-grid li:hover { background: var(--bg-sub); color: var(--text); }
+}

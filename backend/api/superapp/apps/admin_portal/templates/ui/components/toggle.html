@@ -1,0 +1,11 @@
+{% comment %}
+An on/off switch: a real checkbox with role="switch".
+Arguments: name, label, checked, hint, id, value (default "on"), disabled,
+form, aria_label, css (more classes on the input, e.g. a js- marker),
+extra_attrs (captured attributes: hx-*, x-model, x-bind:id).
+With a label: the switch and its words in one row. Without: the switch
+alone, for a page's own row (then name it with aria_label or a <label>).
+{% endcomment %}{% if label %}<label class="el-toggle-row"{% if id %} for="{{ id }}"{% endif %}>
+    {% include "ui/components/_toggle_input.html" %}
+    <span class="el-toggle-text"><span>{{ label }}</span>{% if hint %}<span class="el-hint">{{ hint }}</span>{% endif %}</span>
+</label>{% else %}{% include "ui/components/_toggle_input.html" %}{% endif %}

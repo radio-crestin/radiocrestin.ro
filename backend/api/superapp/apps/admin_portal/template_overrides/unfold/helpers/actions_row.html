@@ -1,0 +1,8 @@
+{% load i18n unfold ui %}{% comment %}
+Our version of Unfold's row actions (pinned, ui/lint/unfold_pins.py): every
+list row ends in the theme's "…" menu (templatetags ui_row_menu): Open,
+the admin's actions_row (else its actions_detail, destructive ones in red,
+dialogs open in the dialog), History. Shown on every list, not only where
+actions_row is set; `ui_row_menu = False` on the admin leaves the cell empty.
+{% endcomment %}{% ui_row_menu cl result.instance as row_items %}
+<td class="el-row-menu-cell">{% if row_items %}{% blocktrans asvar menu_title with name=result.instance %}Actions for {{ name }}{% endblocktrans %}{% component "ui/components/menu.html" with items=row_items title=menu_title size="sm" ghost=1 teleport=1 %}{% endcomponent %}{% endif %}</td>

@@ -48,8 +48,9 @@ class FilterTests(StationUpdateEmailsTestCase):
         self.assertEqual(self.shown('no_owner'), {'radio-speranta', 'radio-vocea'})
 
     def test_the_list_has_no_update_email_column(self):
-        page = self.client.get(CHANGELIST).content.decode()
-        self.assertNotIn(reverse('admin:radio_crestin_stations_update_email', args=(self.speranta.pk,)), page)
+        # The action stays in the station's page (and the row's own menu); the list has no column for it.
+        response = self.client.get(CHANGELIST)
+        self.assertNotIn('update_email_display', response.context['cl'].list_display)
 
 
 @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
@@ -168,7 +169,10 @@ class OwnerAdminTests(StationUpdateEmailsTestCase):
 
     def test_create_for_every_station_groups_them_by_email(self):
         titled_station('radio-speranta-kids', 'Radio Speranța Kids', email='CONTACT@radiosperanta.ro')
-        self.client.get(reverse('admin:radio_crestin_stationowner_create_missing'))
+        url = reverse('admin:radio_crestin_stationowner_create_missing')
+        self.client.get(url)  # asks to confirm
+        self.assertEqual(StationOwner.objects.count(), 0)
+        self.client.post(url)
         self.assertEqual(StationOwner.objects.count(), 2)
         self.assertEqual(StationOwner.objects.get(email='contact@radiosperanta.ro').stations.count(), 2)
 
