@@ -30,7 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@posthog/cli": "^0.7.34",
+    "@posthog/cli": "^0.20.2",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
