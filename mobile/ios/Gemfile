@@ -1,3 +1,4 @@
 source "https://rubygems.org"
 
-gem "fastlane"
+# 2.242 requires the patched rubyzip (>= 3.4) and jwt (>= 2.10.3), and Ruby >= 3.2.
+gem "fastlane", "~> 2.242"
