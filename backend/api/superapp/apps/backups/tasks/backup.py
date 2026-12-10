@@ -315,9 +315,11 @@ def extract_external_url_fields_from_fixture(fixture_data):
     Returns:
         List of dicts with 'url', 'model', 'field', 'pk' keys
     """
+    # No audio: the only audio URLs are the stations' live streams (stream_url), which never end. Downloading the
+    # first one used the whole time budget (about 21 minutes until 10 MB of a 64 kbit/s stream), so every image
+    # after it was skipped.
     MEDIA_EXTENSIONS = {
         '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.bmp', '.tiff',
-        '.mp3', '.wav', '.ogg', '.flac', '.aac',
         '.mp4', '.webm', '.mov', '.avi',
         '.woff', '.woff2', '.ttf', '.otf', '.eot',
         '.pdf',
