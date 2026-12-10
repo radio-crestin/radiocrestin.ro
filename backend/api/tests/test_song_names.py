@@ -37,7 +37,7 @@ def tidy(title, artist):
     ('Adriana Stoica- Du te la El la cruce', None, ('Du te la El la cruce', 'Adriana Stoica')),
     ('Coca Saroni-Ești pregătit să zbori', None, ('Ești pregătit să zbori', 'Coca Saroni')),
     ('Manu Negrea | Ne-om vedea la rapire', '', ('Ne-om vedea la rapire', 'Manu Negrea')),
-    ('Onisim Grab | Sus strajere ! NOU 2024', None, ('Sus strajere! NOU 2024', 'Onisim Grab')),
+    ('Onisim Grab | Sus strajere ! NOU 2024', None, ('Sus strajere!', 'Onisim Grab')),
     # Romanian hyphens are not separators.
     ('Cand Isus Cristos m-a mantuit', None, ('Cand Isus Cristos m-a mantuit', None)),
     ('Isus-Hristos e Domnul', None, ('Isus-Hristos e Domnul', None)),
@@ -786,3 +786,10 @@ def test_music_a_station_labels_radio_is_a_song():
 def test_a_tilde_between_title_and_singer_splits_like_a_dash():
     assert tidy('In zile grele de-ncercari ~ Tabita Ianc', '') == ('In zile grele de-ncercari', 'Tabita Ianc')
     assert tidy('Familia Maftei ~ E viu Mesia', '') == ('E viu Mesia', 'Familia Maftei')
+
+
+def test_a_releases_new_and_year_after_a_title_goes():
+    known = lambda name: song_names._folded(name).strip() == 'familia petrean'
+    assert song_names.tidy('Rasună cerul | Familia Petrean ~ Nou 2025', '', is_artist=known) == ('Rasună cerul', 'Familia Petrean')
+    assert tidy('Onisim Grab | Sus strajere ! NOU 2024', '')[0] == 'Sus strajere!'
+    assert tidy('Colind nou 2017', 'Florin Stefan')[0] == 'Colind nou 2017'
