@@ -1,13 +1,13 @@
-// The pieces both agreement forms share: a single party's (SingleForm) and a station owner's (OwnerForm).
-import React from "react";
-import { inputId } from "@/components/Contact/Field";
+// The pieces both agreement forms share (a single party's SingleForm and a station owner's OwnerForm), drawn as
+// the approved mock-up draws them: a section's title outside its card, the checkboxes, the save block.
+import React, { type ReactNode } from "react";
 import { fill } from "@/components/Contact/copyText";
-import type { Errors, FieldError } from "@/components/Contact/schema";
-import contactStyles from "@/components/Contact/styles.module.scss";
+import type { Errors, FieldDef, FieldError } from "@/components/Contact/schema";
 import type { AgreementConsent } from "@/services/agreement";
 import { AGREEMENT_COPY as COPY, PRIVACY_PATH } from "./copy";
 import { consentErrorKey } from "./fields";
-import styles from "./styles.module.scss";
+import { fieldId } from "./FormField";
+import styles from "./form.module.scss";
 
 export type Banner = keyof typeof COPY.banners;
 
@@ -17,6 +17,18 @@ export function errorText(error: FieldError): string {
   return fill(COPY.errors[error.code] ?? COPY.errors.required, error.params);
 }
 
+/** A field's error as the form says it: a stream's address and an unchosen choice have their own words. */
+export function shownError(field: FieldDef, error: FieldError | undefined): string | undefined {
+  if (!error) return undefined;
+  if (field.name === "stream_url" && error.code === "invalid_url") return errorText({ code: "invalid_stream_url" });
+  if (field.type === "choice" && error.code === "required") return errorText({ code: "invalid_choice" });
+  return errorText(error);
+}
+
+/** The banner of a failed save; the one about the form's errors goes once they are fixed. */
+export const bannerShown = (banner: Banner | null, errors: Errors): Banner | null =>
+  (banner === "invalid" || banner === "consents") && !Object.keys(errors).length ? null : banner;
+
 // Our own logo stands in for a station without artwork: it is not the station's.
 export const isOwnArtwork = (url: string) => Boolean(url) && !url.includes("/images/radiocrestin_logo");
 
@@ -24,9 +36,9 @@ export const isOwnArtwork = (url: string) => Boolean(url) && !url.includes("/ima
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Bucharest" });
 
-/** Scrolls a field into view and focuses it. */
+/** Scrolls a field (or a button named like one) into view and focuses it. */
 export function focusField(name: string) {
-  const element = document.getElementById(inputId(name));
+  const element = document.getElementById(fieldId(name));
   element?.scrollIntoView({ behavior: "smooth", block: "center" });
   element?.focus({ preventScroll: true });
 }
@@ -39,115 +51,157 @@ export function leftField(event: React.FocusEvent<HTMLFormElement>): string {
   return isField ? target.name : "";
 }
 
-export function SectionHead({ step, id, title, hint }: { step: number; id: string; title: string; hint?: string }) {
+/** A part of the form: its title and one line outside, then what it holds (usually a Card). */
+export function Section({ id, title, hint, children }: { id: string; title: string; hint?: ReactNode; children: ReactNode }) {
+  const headingId = `agreement-section-${id}`;
   return (
-    <div className={contactStyles.section_head}>
-      <span className={contactStyles.step} aria-hidden="true">
-        {step}
-      </span>
-      <div>
-        <h2 className={contactStyles.section_title} id={id}>
-          {title}
-        </h2>
-        {hint && <p className={contactStyles.section_hint}>{hint}</p>}
+    <section aria-labelledby={headingId}>
+      <div className={styles.head}>
+        <h2 id={headingId}>{title}</h2>
+        {hint && <p>{hint}</p>}
       </div>
-    </div>
+      {children}
+    </section>
   );
 }
 
-export function BannerAlert({ banner }: { banner: Banner | null }) {
-  if (!banner) return null;
+/** A section's fields, two to a row where they belong together; `foot` is a quiet line under them. */
+export function Card({ foot, children }: { foot?: string; children: ReactNode }) {
   return (
-    <div className={contactStyles.banner} role="alert">
-      {fill(COPY.banners[banner], { email: COPY.contactEmail })}
+    <div className={styles.card}>
+      <div className={styles.card_body}>{children}</div>
+      {foot && <div className={styles.card_foot}>{foot}</div>}
     </div>
   );
 }
 
-/** The confirmations to tick, each with its error. */
+export const Grid = ({ children }: { children: ReactNode }) => <div className={styles.grid}>{children}</div>;
+
+/** A checkbox in a row that clicks as a whole. */
+export function Check(props: {
+  id?: string;
+  name?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  invalid?: boolean;
+  describedBy?: string;
+  small?: boolean;
+  children: ReactNode;
+}) {
+  const { id, name, checked, onChange, invalid, describedBy, small, children } = props;
+  return (
+    <label className={`${styles.choice} ${small ? styles.choice_small : ""}`}>
+      <input
+        type="checkbox"
+        className={styles.cb}
+        id={id}
+        name={name}
+        checked={checked}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+/** A confirmation's text from the API, with the terms and the privacy policy it names as links. */
+export function ConsentText({ text, termsPath, termsName }: { text: string; termsPath: string; termsName: string }) {
+  const links: Record<string, string> = { [termsName]: termsPath, [COPY.privacy.policy]: PRIVACY_PATH };
+  const names = Object.keys(links).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return (
+    <>
+      {text.split(new RegExp(`(${names.join("|")})`)).map((part, index) =>
+        links[part] ? (
+          <a key={index} href={links[part]} target="_blank" rel="noopener">
+            {part}
+          </a>
+        ) : (
+          <React.Fragment key={index}>{part}</React.Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/** The confirmations to tick, each in its own row, with its error under it. */
 export function Consents(props: {
   consents: readonly AgreementConsent[];
   ticked: ReadonlySet<string>;
   errors: Errors;
   onToggle: (key: string) => void;
+  termsPath: string;
+  termsName: string;
 }) {
-  const { consents, ticked, errors, onToggle } = props;
+  const { consents, ticked, errors, onToggle, termsPath, termsName } = props;
   return (
-    <div className={`${styles.consents} ${styles.after_notes}`}>
+    <div className={styles.confirms}>
       {consents.map((consent) => {
         const errorKey = consentErrorKey(consent.key);
         const error = errors[errorKey];
+        const id = fieldId(errorKey);
         return (
-          <div key={consent.key} className={contactStyles.field} data-invalid={error ? "" : undefined}>
-            <label className={`${contactStyles.choice} ${styles.consent}`}>
-              <input
-                type="checkbox"
-                id={inputId(errorKey)}
-                checked={ticked.has(consent.key)}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${inputId(errorKey)}-error` : undefined}
-                onChange={() => onToggle(consent.key)}
-              />
-              <span className={contactStyles.choice_text}>{consent.text}</span>
-            </label>
+          <React.Fragment key={consent.key}>
+            <Check
+              id={id}
+              checked={ticked.has(consent.key)}
+              onChange={() => onToggle(consent.key)}
+              invalid={Boolean(error)}
+              describedBy={error ? `${id}-error` : undefined}
+            >
+              <ConsentText text={consent.text} termsPath={termsPath} termsName={termsName} />
+            </Check>
             {error && (
-              <p className={contactStyles.error} id={`${inputId(errorKey)}-error`} role="alert">
+              <p className={styles.error} id={`${id}-error`} role="alert">
                 {errorText(error)}
               </p>
             )}
-          </div>
+          </React.Fragment>
         );
       })}
     </div>
   );
 }
 
-export function TermsLinks({ termsPath, termsName }: { termsPath: string; termsName: string }) {
-  return (
-    <p className={styles.terms_links}>
-      <a href={termsPath} target="_blank" rel="noopener">
-        {termsName}
-      </a>
-      {" · "}
-      <a href={PRIVACY_PATH} target="_blank" rel="noopener">
-        {COPY.privacy.policy}
-      </a>
-    </p>
-  );
-}
-
-/** On top of a removal request: what it does, and the way back to the update. */
+/** A removal request starts with what it does, and the way back to the update. */
 export function RemovalNotice({ title, intro, back, onBack }: { title: string; intro: string; back: string; onBack: () => void }) {
   return (
-    <section className={`${contactStyles.section} ${styles.removal}`} aria-labelledby="agreement-removal">
-      <h2 className={contactStyles.section_title} id="agreement-removal">
-        {title}
-      </h2>
-      <p className={contactStyles.section_hint}>{intro}</p>
-      <button type="button" className={styles.link_button} onClick={onBack}>
+    <Section id="removal" title={title} hint={intro}>
+      <button type="button" className={`${styles.link_button} ${styles.back}`} onClick={onBack}>
         ‹ {back}
       </button>
-    </section>
+    </Section>
   );
 }
 
-/** Under the form while updating: asking to be removed is possible, but not the page's purpose. */
+/** The end of the form: what went wrong when sending, the button, then what happens next. */
+export function SaveBlock(props: { sending: boolean; label: string; banner: Banner | null; children?: ReactNode }) {
+  const { sending, label, banner, children } = props;
+  return (
+    <div className={styles.save}>
+      {banner && (
+        <p className={styles.banner} role="alert">
+          {fill(COPY.banners[banner], { email: COPY.contactEmail })}
+        </p>
+      )}
+      <button type="submit" className={`${styles.btn} ${styles.btn_primary} ${styles.btn_big}`} disabled={sending}>
+        {sending && <span className={styles.spinner} aria-hidden="true" />}
+        {sending ? COPY.submit.sending : label}
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/** Under the save button while updating: asking to be removed is possible, but not the page's purpose. */
 export function RemovalAsk({ ask, link, onAsk }: { ask: string; link: string; onAsk: () => void }) {
   return (
-    <p className={`${contactStyles.privacy} ${styles.removal_ask}`}>
+    <p>
       {ask}{" "}
       <button type="button" className={styles.link_button} onClick={onAsk}>
         {link}
       </button>
     </p>
-  );
-}
-
-export function SubmitButton({ sending, label }: { sending: boolean; label: string }) {
-  return (
-    <button type="submit" className={contactStyles.submit} disabled={sending}>
-      {sending && <span className={contactStyles.spinner} aria-hidden="true" />}
-      {sending ? COPY.submit.sending : label}
-    </button>
   );
 }

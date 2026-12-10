@@ -1,4 +1,4 @@
-// The stream address with its play button, and the check's result under it. Colours follow the contact pages.
+// The stream address with its play button, and the check's result under it (the agreement pages' look).
 
 $accent: #fdae1c;
 $accent-hover: #f3a30f;
@@ -20,8 +20,8 @@ $danger: #e5484d;
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -69,30 +69,16 @@ $danger: #e5484d;
   }
 }
 
+// The check's result, as a hint under the address: green when it plays.
 .status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0 0;
-  font-size: 0.95rem;
-  color: var(--subtext-metadata-color);
-
-  &::before {
-    content: "";
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-  }
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ag-muted, var(--subtext-metadata-color));
 
   &[data-status="ok"],
   &[data-status="playing"] {
-    color: #2f9e5b;
-
-    :global([data-theme="dark"]) & {
-      color: #4cc782;
-    }
+    color: var(--ag-ok, #3fb950);
   }
 
   &[data-status="failed"] {
@@ -100,21 +86,21 @@ $danger: #e5484d;
   }
 
   &[data-status="insecure"] {
-    color: #c77d00;
+    color: #b26a00;
 
     :global([data-theme="dark"]) & {
       color: $accent;
     }
   }
 
-  &[data-status="checking"]::before,
-  &[data-status="loading"]::before {
-    animation: pulse 1s ease-in-out infinite;
+  &[data-status="checking"],
+  &[data-status="loading"] {
+    animation: pulse 1.2s ease-in-out infinite;
   }
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.3;
+    opacity: 0.55;
   }
 }

@@ -1,62 +1,56 @@
 // The form of one party: a music producer, or a station when the API is older than the owner's page
-// (it sends no `stations`). Its fields are the API's own names (fields.ts).
-import React, { useRef, useState } from "react";
-import Field, { inputId } from "@/components/Contact/Field";
-import { fill, type FieldCopy } from "@/components/Contact/copyText";
+// (it sends no `stations`). Its fields are the API's own names (fields.ts); its look is the owner's page's.
+import React, { useState } from "react";
+import type { FieldCopy } from "@/components/Contact/copyText";
 import { isRequired, withScheme, type Errors, type FieldDef, type Values } from "@/components/Contact/schema";
-import contactStyles from "@/components/Contact/styles.module.scss";
 import { agreementArtworkUrl, answerAgreement, type AgreementPage, type AnswerFile } from "@/services/agreement";
 import ArtworkField, { type ArtworkChoice } from "./ArtworkField";
+import FormField, { fieldId } from "./FormField";
 import StreamField from "./StreamField";
 import WhatsAppField from "./WhatsAppField";
-import { AGREEMENT_COPY as COPY, KIND_COPY, fieldCopyFor } from "./copy";
+import { AGREEMENT_COPY as COPY, KIND_COPY, fieldCopyFor, legalFieldCopy } from "./copy";
 import {
-  NOTES_FIELD,
   accepting,
   allFields,
   consentErrorKey,
+  CONTACT_NAMES,
+  DEFAULT_COUNTRY,
   isShown,
   newSessionId,
   sectionsFor,
-  STREAM_FIELD,
   touchedErrors,
   validateAgreement,
   WHATSAPP_FIELD,
   WHATSAPP_SAME,
   whatsappIsPhone,
+  type AgreementSection,
   type Decision,
   type Kind,
-  type OwnerType,
 } from "./fields";
 import {
-  BannerAlert,
+  bannerShown,
+  Card,
   Consents,
   errorText,
   focusField,
+  Grid,
   isOwnArtwork,
   leftField,
   NONE,
   RemovalAsk,
   RemovalNotice,
-  SectionHead,
-  SubmitButton,
-  TermsLinks,
+  SaveBlock,
+  Section,
+  shownError,
   type Banner,
 } from "./parts";
+import styles from "./form.module.scss";
 
 export interface FormProps {
   code: string;
   page: AgreementPage;
   /** The answer was saved: the API's page after it, and where its copy went. */
   onSent: (page: AgreementPage, decision: Decision, email: string) => void;
-}
-
-const NO_STATIONS: never[] = [];
-
-function fieldCopy(kind: Kind, name: string, values: Values): FieldCopy {
-  const byOwner = COPY.ownerFields[name];
-  if (byOwner) return { label: byOwner[(values.owner_type as OwnerType) || "company"] ?? byOwner.company };
-  return fieldCopyFor(kind, name);
 }
 
 /** The API's {field: code} errors as the form shows them. */
@@ -72,7 +66,7 @@ function fromServerErrors(kind: Kind, serverErrors: Record<string, string>): Err
   return errors;
 }
 
-/** The form's order: the sections (the logo right after the name), the notes, then the confirmations. */
+/** The form's order: the sections (the logo right after the name), then the confirmations. */
 function focusFirst(kind: Kind, errors: Errors, consentKeys: readonly string[]) {
   const fields = allFields(kind).flatMap((f) => (f.name === "name" ? ["name", "artwork"] : [f.name]));
   const name = [...fields, ...consentKeys.map(consentErrorKey)].find((n) => errors[n]);
@@ -102,6 +96,7 @@ function initialValues(page: AgreementPage): Values {
   const { phone, whatsapp } = page.values;
   return {
     ...page.values,
+    country: page.values.country || DEFAULT_COUNTRY,
     decision: page.answer?.decision ?? "accept",
     [WHATSAPP_SAME]: whatsapp && whatsapp === phone ? "1" : "",
   };
@@ -120,13 +115,13 @@ export default function SingleForm({ code, page, onSent }: FormProps) {
   );
   // One id for this open page, kept with every answer sent from it (the answer's browser session).
   const [sessionId] = useState(newSessionId);
-  const topRef = useRef<HTMLDivElement>(null);
 
   const kind: Kind = page.kind === "producer" ? "producer" : "station";
   const own = KIND_COPY[kind];
   const consentKeys = page.consents.map((c) => c.key);
   const name = page.subject.title;
   const thumbnail = page.subject.thumbnail_url;
+  const isAccepting = accepting(values);
 
   function update(nextValues: Values, nextTicked: ReadonlySet<string>) {
     setValues(nextValues);
@@ -154,7 +149,7 @@ export default function SingleForm({ code, page, onSent }: FormProps) {
   function setDecision(decision: Decision) {
     setValue("decision", decision);
     setBanner(null);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function toggle(key: string) {
@@ -179,8 +174,8 @@ export default function SingleForm({ code, page, onSent }: FormProps) {
     setSending(true);
     setBanner(null);
     const fields = answerFields(kind, values);
-    const consents = accepting(values) ? consentKeys.filter((key) => ticked.has(key)) : [];
-    const artwork = accepting(values) ? artworkAnswer(artworkChoice) : { fields: {}, files: [] };
+    const consents = isAccepting ? consentKeys.filter((key) => ticked.has(key)) : [];
+    const artwork = isAccepting ? artworkAnswer(artworkChoice) : { fields: {}, files: [] };
     const result = await answerAgreement(code, { ...fields, ...artwork.fields }, consents, sessionId, artwork.files);
     setSending(false);
     if (result.status === "ok") {
@@ -195,37 +190,23 @@ export default function SingleForm({ code, page, onSent }: FormProps) {
       return;
     }
     setBanner(result.status);
-    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-
-  const isAccepting = accepting(values);
-  const shownSections = sectionsFor(kind).filter((section) => !section.showIf || section.showIf(values));
-  const stepTitles: string[] = [...shownSections.map((s) => s.title), ...(isAccepting ? ["confirm"] : [])];
-  const step = (title: string) => stepTitles.indexOf(title) + 1;
-  const sectionCopy = {
-    subject: own.subject,
-    owner: { ...COPY.sections.owner, hint: own.ownerHint },
-    representative: { ...COPY.sections.representative, hint: own.representativeHint },
-    decline: COPY.sections.decline,
-    confirm: { ...COPY.sections.confirm, hint: fill(COPY.sections.confirm.hint, { terms: own.termsName }) },
-  };
 
   // After the first save every error shows; before it, those of the fields the user has left, live.
   const shownErrors = submitted ? errors : touchedErrors(validateAgreement(kind, values, ticked, consentKeys), touched);
 
-  function renderField(field: FieldDef) {
+  function renderField(field: FieldDef, copy: FieldCopy, hideLabel = false) {
     if (!isShown(kind, field, values)) return null;
-    let error = shownErrors[field.name];
-    if (field === STREAM_FIELD && error?.code === "invalid_url") error = { code: "invalid_stream_url" };
     const props = {
       field,
-      copy: fieldCopy(kind, field.name, values),
+      copy,
       value: values[field.name] ?? "",
-      error: error ? errorText(error) : undefined,
+      error: shownError(field, shownErrors[field.name]),
       required: isRequired(field, values),
       onChange: (value: string) => setValue(field.name, value),
+      hideLabel,
     };
-    if (field === STREAM_FIELD) return <StreamField key={field.name} {...props} />;
+    if (field.name === "stream_url") return <StreamField key={field.name} {...props} />;
     if (field === WHATSAPP_FIELD) {
       return (
         <WhatsAppField
@@ -237,65 +218,102 @@ export default function SingleForm({ code, page, onSent }: FormProps) {
         />
       );
     }
-    return <Field key={field.name} {...props} stations={NO_STATIONS} />;
+    return <FormField key={field.name} {...props} />;
   }
 
-  const sectionHead = (title: keyof typeof sectionCopy) => (
-    <SectionHead step={step(title)} id={`agreement-section-${title}`} {...sectionCopy[title]} />
-  );
+  const section = (title: AgreementSection["title"]) => sectionsFor(kind).find((s) => s.title === title)!;
+  // The reason's section title is its label.
+  const legalFields = (title: "owner" | "representative" | "decline") =>
+    section(title).fields.map((field) =>
+      renderField(field, legalFieldCopy(kind, field.name, values.owner_type ?? ""), title === "decline"),
+    );
+
+  /** The station's or the producer's own details: the name, its logo under it, then the rest. */
+  function subjectFields() {
+    const [nameField, ...rest] = section("subject").fields;
+    const isContact = (field: FieldDef) => kind === "station" && CONTACT_NAMES.includes(field.name);
+    return (
+      <div className={styles.stack}>
+        {renderField(nameField, fieldCopyFor(kind, "name"))}
+        <ArtworkField
+          id={fieldId("artwork")}
+          kind={kind}
+          name={name}
+          currentUrl={isOwnArtwork(thumbnail) ? thumbnail : ""}
+          editableUrl={(which) => agreementArtworkUrl(code, which)}
+          choice={artworkChoice}
+          onChange={changeArtwork}
+          error={shownErrors.artwork ? errorText(shownErrors.artwork) : undefined}
+        />
+        <Grid>
+          {rest.filter((field) => !isContact(field)).map((field) => renderField(field, fieldCopyFor(kind, field.name)))}
+          {kind === "station" && (
+            <div className={styles.contacts}>
+              {rest.filter(isContact).map((field) => renderField(field, fieldCopyFor(kind, field.name)))}
+            </div>
+          )}
+        </Grid>
+      </div>
+    );
+  }
+
+  if (!isAccepting) {
+    return (
+      <form className={styles.sections} onSubmit={onSubmit} onBlur={markTouched} noValidate>
+        <RemovalNotice
+          title={own.removal.title}
+          intro={own.removal.intro}
+          back={COPY.removalBack}
+          onBack={() => setDecision("accept")}
+        />
+        <Section id="representative" title={COPY.sections.representative.title} hint={own.representativeHint}>
+          <Card>
+            <Grid>{legalFields("representative")}</Grid>
+          </Card>
+        </Section>
+        <Section id="decline" title={COPY.sections.decline.title}>
+          <Card>
+            <Grid>{legalFields("decline")}</Grid>
+          </Card>
+        </Section>
+        <SaveBlock sending={sending} label={own.submitDecline} banner={bannerShown(banner, shownErrors)} />
+      </form>
+    );
+  }
 
   return (
-    <>
-      <div ref={topRef} />
-      <BannerAlert banner={banner} />
+    <form className={styles.sections} onSubmit={onSubmit} onBlur={markTouched} noValidate>
+      <Section id="subject" title={own.subject.title} hint={own.subject.hint}>
+        <Card>{subjectFields()}</Card>
+      </Section>
 
-      <form className={contactStyles.form} onSubmit={onSubmit} onBlur={markTouched} noValidate>
-        {!isAccepting && (
-          <RemovalNotice title={own.removal.title} intro={own.removal.intro} back={own.removal.back} onBack={() => setDecision("accept")} />
-        )}
+      <Section id="owner" title={COPY.sections.owner.title} hint={own.ownerHint}>
+        <Card foot={COPY.sections.owner.foot}>
+          <Grid>{legalFields("owner")}</Grid>
+        </Card>
+      </Section>
 
-        {shownSections.map((section) => (
-          <section key={section.title} className={contactStyles.section} aria-labelledby={`agreement-section-${section.title}`}>
-            {sectionHead(section.title)}
-            <div className={contactStyles.fields}>
-              {section.fields.map((field) => (
-                <React.Fragment key={field.name}>
-                  {renderField(field)}
-                  {/* The logo sits right under the name: changing it is part of the details. */}
-                  {field.name === "name" && section.title === "subject" && isAccepting && (
-                    <ArtworkField
-                      id={inputId("artwork")}
-                      kind={kind}
-                      name={name}
-                      currentUrl={isOwnArtwork(thumbnail) ? thumbnail : ""}
-                      editableUrl={(which) => agreementArtworkUrl(code, which)}
-                      choice={artworkChoice}
-                      onChange={changeArtwork}
-                      error={shownErrors.artwork ? errorText(shownErrors.artwork) : undefined}
-                    />
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-          </section>
-        ))}
+      <Section id="representative" title={COPY.sections.representative.title} hint={own.representativeHint}>
+        <Card>
+          <Grid>{legalFields("representative")}</Grid>
+        </Card>
+      </Section>
 
-        {isAccepting && (
-          <section className={contactStyles.section} aria-labelledby="agreement-section-confirm">
-            {sectionHead("confirm")}
-            <div className={contactStyles.fields}>{renderField(NOTES_FIELD)}</div>
-            <Consents consents={page.consents} ticked={ticked} errors={shownErrors} onToggle={toggle} />
-            <TermsLinks termsPath={own.termsPath} termsName={own.termsName} />
-          </section>
-        )}
+      <Section id="confirm" title={COPY.sections.confirm.title} hint={COPY.sections.confirm.hint}>
+        <Consents
+          consents={page.consents}
+          ticked={ticked}
+          errors={shownErrors}
+          onToggle={toggle}
+          termsPath={own.termsPath}
+          termsName={own.termsName}
+        />
+      </Section>
 
-        <SubmitButton sending={sending} label={isAccepting ? COPY.submit.accept : own.submitDecline} />
-        {isAccepting && <p className={contactStyles.privacy}>{COPY.afterSubmit}</p>}
-        {!isAccepting && <TermsLinks termsPath={own.termsPath} termsName={own.termsName} />}
-        {isAccepting && (
-          <RemovalAsk ask={fill(own.removal.ask, { name })} link={own.removal.askLink} onAsk={() => setDecision("decline")} />
-        )}
-      </form>
-    </>
+      <SaveBlock sending={sending} label={COPY.submit.accept} banner={bannerShown(banner, shownErrors)}>
+        <p>{own.afterSubmit}</p>
+        <RemovalAsk ask={own.removal.ask} link={own.removal.askLink} onAsk={() => setDecision("decline")} />
+      </SaveBlock>
+    </form>
   );
 }

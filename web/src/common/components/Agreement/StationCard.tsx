@@ -1,72 +1,84 @@
+// One station on an owner's page: an open card with its fields and, at its bottom-right, the red "Eliminați
+// stația"; once removed, a slim grey card with the way back.
 import { useState, type ReactNode } from "react";
 import { RadioIcon } from "@/components/Contact/icons";
-import contactStyles from "@/components/Contact/styles.module.scss";
-import { OWNER_COPY } from "./copy";
-import styles from "./owner.module.scss";
+import { fieldId } from "./FormField";
+import styles from "./form.module.scss";
+
+const TrashIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </svg>
+);
 
 interface Props {
-  /** `station-12`, `new-0`: the card's ids derive from it. */
+  /** `station-12`, `new-0`: the remove button's id derives from it. */
   id: string;
-  title: string;
-  /** The logo beside the title ("" for none yet). */
-  logoUrl: string;
-  /** Null when it can't close (an owner's only station). */
-  open: boolean | null;
-  onToggle: () => void;
-  /** Some field inside has an error: said on the closed card. */
+  /** A small tag over the fields ("Stație nouă"). */
+  tag?: string;
+  /** Some field inside has an error. */
   invalid: boolean;
-  /** Buttons at the right of the header (remove a new station). */
-  actions?: ReactNode;
+  /** The remove button: none for an owner's only station. */
+  remove?: { label: string; ariaLabel: string; onRemove: () => void };
   children: ReactNode;
 }
 
-/** One station on an owner's page: its logo and name as the header, opening onto its fields. */
-export default function StationCard({ id, title, logoUrl, open, onToggle, invalid, actions, children }: Props) {
-  const bodyId = `${id}-fields`;
-  const isOpen = open !== false;
-  // A logo that doesn't load shows the radio icon, as a station without one.
-  const [brokenLogo, setBrokenLogo] = useState("");
-  const heading = (
-    <>
-      <span className={styles.card_logo} aria-hidden="true">
-        {logoUrl && brokenLogo !== logoUrl ? (
-          <img src={logoUrl} alt="" width={48} height={48} onError={() => setBrokenLogo(logoUrl)} />
+export default function StationCard({ id, tag, invalid, remove, children }: Props) {
+  return (
+    <article className={styles.sc} data-invalid={invalid ? "" : undefined}>
+      {tag && <p className={styles.sc_tag}>{tag}</p>}
+      {children}
+      {remove && (
+        <div className={styles.sc_foot}>
+          <button
+            type="button"
+            id={fieldId(`${id}-remove`)}
+            className={styles.remove}
+            aria-label={remove.ariaLabel}
+            onClick={remove.onRemove}
+          >
+            <TrashIcon />
+            {remove.label}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+interface RemovedProps {
+  id: string;
+  title: string;
+  logoUrl: string;
+  note: string;
+  undo: { label: string; ariaLabel: string; onUndo: () => void };
+}
+
+/** A station to take out: its grey logo, its struck name, what will happen, and "Anulați eliminarea". */
+export function RemovedStationCard({ id, title, logoUrl, note, undo }: RemovedProps) {
+  const [broken, setBroken] = useState("");
+  return (
+    <article className={`${styles.sc} ${styles.removed}`}>
+      <span className={styles.removed_logo} aria-hidden="true">
+        {logoUrl && broken !== logoUrl ? (
+          <img src={logoUrl} alt="" width={48} height={48} onError={() => setBroken(logoUrl)} />
         ) : (
           <RadioIcon />
         )}
       </span>
-      <span className={styles.card_title}>
-        {title}
-        {invalid && !isOpen && <span className={styles.card_alert}>{OWNER_COPY.card.hasErrors}</span>}
-      </span>
-    </>
-  );
-  return (
-    <div className={styles.card} data-invalid={invalid ? "" : undefined}>
-      <div className={styles.card_head}>
-        {open === null ? (
-          <div className={styles.card_heading}>{heading}</div>
-        ) : (
-          <button
-            type="button"
-            className={styles.card_heading}
-            aria-expanded={isOpen}
-            aria-controls={bodyId}
-            onClick={onToggle}
-          >
-            {heading}
-            <svg className={styles.chevron} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        )}
-        {actions}
+      <div>
+        <b>{title}</b>
+        <span>{note}</span>
       </div>
-      {isOpen && (
-        <div id={bodyId} className={`${contactStyles.fields} ${styles.card_body}`}>
-          {children}
-        </div>
-      )}
-    </div>
+      <button
+        type="button"
+        id={fieldId(`${id}-undo`)}
+        className={`${styles.btn} ${styles.btn_small}`}
+        aria-label={undo.ariaLabel}
+        onClick={undo.onUndo}
+      >
+        {undo.label}
+      </button>
+    </article>
   );
 }
