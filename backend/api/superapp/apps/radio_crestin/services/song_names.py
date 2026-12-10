@@ -84,7 +84,8 @@ INSTRUMENTAL_TAG = re.compile(r'\s*[-–|]\s*instrumental\s*$', re.IGNORECASE)
 TOPIC = re.compile(r'^topic\s*[-–]\s*|\s*[-–]\s*topic$', re.IGNORECASE)
 # A title that names no song: a CD's track ("Track 03"), a player's placeholder.
 SPOT = re.compile(r'(^|[\W\d_])(jingle|promo|spot|reclama|publicitate|topic|semnal)([\W\d_]|$)')
-PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|pista|piesa|melodia|melodie|audio|titlu|untitled( project)?|unknown|'
+PLACEHOLDER_TITLE = re.compile(r'((audio)?\s*track(\s*no\.?)?|pista|piesa|melodia|melodie|audio|titlu|untitled( project)?|'
+                               r'unknown album(\s*\([^)]*\)?)?|unknown|'     # "Unknown Album (12/2/2007 12:12": a player's
                                r'necunoscut|muzica( crestina)?|cantari( crestine)?)(\s*[-–]?\s*\d*)', re.IGNORECASE)
 ALBUM_ONLY = re.compile(r'^(cd|disc|vol(ume)?)\.?\s*\d+$', re.IGNORECASE)
 # "Violeta vol.2 - Sunt mantuit": the album, then the song.
