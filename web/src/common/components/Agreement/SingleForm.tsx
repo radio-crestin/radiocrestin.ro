@@ -14,7 +14,7 @@ import {
   allFields,
   consentErrorKey,
   CONTACT_NAMES,
-  countryOf,
+  DEFAULT_COUNTRY,
   isShown,
   newSessionId,
   sectionsFor,
@@ -88,7 +88,6 @@ function answerFields(kind: Kind, values: Values): Record<string, string> {
     fields[field.name] = field.type === "url" && value ? withScheme(value) : value;
   }
   if (WHATSAPP_FIELD.name in fields && whatsappIsPhone(values)) fields.whatsapp = fields.phone ?? "";
-  if (accepting(values)) fields.country = countryOf(values);
   return fields;
 }
 
@@ -97,6 +96,7 @@ function initialValues(page: AgreementPage): Values {
   const { phone, whatsapp } = page.values;
   return {
     ...page.values,
+    country: page.values.country || DEFAULT_COUNTRY,
     decision: page.answer?.decision ?? "accept",
     [WHATSAPP_SAME]: whatsapp && whatsapp === phone ? "1" : "",
   };

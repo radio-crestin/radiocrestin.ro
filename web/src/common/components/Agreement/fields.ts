@@ -49,7 +49,7 @@ const OWN_FIELDS: Record<Kind, FieldDef[]> = {
   ],
 };
 
-/** The country the API needs with the titular's details; the page doesn't ask it (it sends the API's value). */
+/** The titular's country when the API sends none (it starts from the API's value; sent as typed). */
 export const DEFAULT_COUNTRY = "România";
 
 export function sectionsFor(kind: Kind): AgreementSection[] {
@@ -68,6 +68,9 @@ export function sectionsFor(kind: Kind): AgreementSection[] {
         { name: "tax_id", type: "text", required: isEntity, showIf: isEntity, maxLength: 40, half: true },
         { name: "registration_number", type: "text", showIf: isEntity, maxLength: 80, half: true },
         { name: "address", type: "text", required: true, maxLength: 300 },
+        { name: "country", type: "text", required: true, maxLength: 100 },
+        // The evidence of the rights the confirmation speaks of (UCMR-ADA, CREDIDAM… or "only our own").
+        { name: "rights_info", type: "textarea", maxLength: 1000, rows: 3 },
       ],
     },
     {
@@ -101,9 +104,6 @@ export function isShown(kind: Kind, field: FieldDef, values: Values): boolean {
   const section = sectionsFor(kind).find((s) => s.fields.some((f) => f.name === field.name));
   return (!section?.showIf || section.showIf(values)) && isVisible(field, values);
 }
-
-/** The titular's country, sent with its details when accepting. */
-export const countryOf = (values: Values) => values.country?.trim() || DEFAULT_COUNTRY;
 
 export const consentErrorKey = (key: string) => `consent_${key}`;
 

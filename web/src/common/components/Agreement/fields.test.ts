@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   allFields,
   codeFromLocation,
-  countryOf,
   isFacebookPage,
   isPhone,
   isShown,
@@ -130,9 +129,14 @@ describe("the titular", () => {
     expect(field("station", "owner_type").options).toEqual(["organization", "individual", "company"]);
   });
 
-  it("is in the country the API sent, Romania when none", () => {
-    expect(countryOf({ country: "Austria" })).toBe("Austria");
-    expect(countryOf({})).toBe("România");
+  it("gives its country, and may give its rights and licences, last in its card", () => {
+    const owner = (kind: Kind) => allFields(kind).map((f) => f.name);
+    expect(owner("station").slice(owner("station").indexOf("address"), owner("station").indexOf("representative_name")))
+      .toEqual(["address", "country", "rights_info"]);
+    expect(validateAgreement("station", accept({ country: " " }), ALL_TICKED, CONSENTS)).toEqual({
+      country: { code: "required" },
+    });
+    expect(validateAgreement("producer", accept({ catalogue: "x", rights_info: "" }), ALL_TICKED, CONSENTS)).toEqual({});
   });
 });
 

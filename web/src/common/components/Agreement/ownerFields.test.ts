@@ -114,6 +114,13 @@ describe("ownerInitialValues", () => {
     expect(values["station-13-remove"]).toBe("1");
   });
 
+  it("starts the titular's country from the API's, Romania when it sends none", () => {
+    expect(ownerInitialValues(twoStations).country).toBe("România");
+    const abroad = page([station(12)], { values: { name: "Radio 12", country: "Austria" } });
+    expect(ownerInitialValues(abroad).country).toBe("Austria");
+    expect(ownerInitialValues(page([station(12)], { values: { name: "Radio 12" } })).country).toBe("România");
+  });
+
   it("starts from the last decision and keeps a pending logo chosen", () => {
     const declined = page([station(12, {}, true), station(13)], { answer: { decision: "decline", at: "2026-12-10T10:00:00Z" } });
     expect(ownerInitialValues(declined).decision).toBe("decline");
@@ -201,6 +208,14 @@ describe("ownerAnswerFields", () => {
       "station-13-whatsapp": "0700 000 000",
     });
     expect(Object.keys(fields).some((name) => name.includes("whatsapp_same") || name.endsWith("-remove"))).toBe(false);
+  });
+
+  it("sends the titular's country as typed, and its rights and licences", () => {
+    const values = startValues(twoStations, { country: " Austria ", rights_info: "UCMR-ADA nr. 1" });
+    const fields = ownerAnswerFields(values, shape([12, 13]));
+    expect(fields.country).toBe("Austria");
+    expect(fields.rights_info).toBe("UCMR-ADA nr. 1");
+    expect(validateOwnerAgreement({ ...values, country: "" }, shape([12, 13]))).toEqual({ country: { code: "required" } });
   });
 
   it("sends only remove=1 for a station to take out, and keeps it in the stations", () => {

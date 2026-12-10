@@ -19,7 +19,7 @@ import {
   consentErrorKey,
   consentErrors,
   CONTACT_NAMES,
-  countryOf,
+  DEFAULT_COUNTRY,
   fieldError,
   isShown,
   sectionsFor,
@@ -74,6 +74,7 @@ export function ownerInitialValues(page: AgreementPage): Values {
   const owner = page.owner?.values ?? {};
   const values: Values = {
     ...page.values,
+    country: page.values.country || DEFAULT_COUNTRY,
     decision: page.answer?.decision ?? "accept",
     ...prefixed({ ...owner, [WHATSAPP_SAME]: sameAsPhone(owner) }, OWNER_PREFIX),
   };
@@ -169,7 +170,6 @@ export function ownerAnswerFields(values: Values, form: Pick<OwnerFormShape, "st
     if (isShown("station", field, values)) fields[field.name] = clean(field, values[field.name]);
   }
   if (!accepting(values)) return fields;
-  fields.country = countryOf(values);
   Object.assign(fields, prefixed(contactAnswer(scoped(values, OWNER_PREFIX)), OWNER_PREFIX));
   for (const id of form.stationIds) {
     const station = scoped(values, stationPrefix(id));

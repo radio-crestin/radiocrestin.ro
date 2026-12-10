@@ -31,6 +31,12 @@ export const KIND_COPY = {
       name: { label: "Numele stației" },
       website: { label: "Site web", placeholder: "radio-exemplu.ro" },
       public_email: { label: "Adresa de e-mail publică", placeholder: "contact@radio-exemplu.ro" },
+      rights_info: {
+        label: "Drepturi și licențe",
+        hint:
+          "De exemplu: UCMR-ADA nr. …, CREDIDAM nr. …, UPFR nr. … sau „difuzăm doar conținut propriu”. Aceste " +
+          "informații ne ajută să dovedim că titularul are drepturile necesare pentru difuzare.",
+      },
     } as Record<string, FieldCopy>,
     submitDecline: "Trimiteți cererea",
     afterSubmit: "Vă trimitem o copie pe e-mail. Datele nu se schimbă pe site până când nu le verificăm.",
@@ -64,6 +70,12 @@ export const KIND_COPY = {
         hint:
           "Adăugați adresele albumelor, ale unui canal YouTube sau ale unui dosar cu fișiere. Puteți scrie și " +
           "lista melodiilor, câte una pe rând, sau „vi le trimit pe e-mail”.",
+      },
+      rights_info: {
+        label: "Drepturi și licențe",
+        hint:
+          "De exemplu: „melodiile sunt compoziții proprii” sau „avem licențe de la UCMR-ADA, CREDIDAM ori UPFR”. " +
+          "Aceste informații ne ajută să dovedim că aveți drepturile necesare pentru melodii.",
       },
     } as Record<string, FieldCopy>,
     submitDecline: "Trimiteți răspunsul",
@@ -110,6 +122,7 @@ export const AGREEMENT_COPY = {
     },
     tax_id: { label: "Codul de identificare fiscală (CUI/CIF)", placeholder: "RO12345678" },
     registration_number: { label: "Numărul de înregistrare" },
+    country: { label: "Țara", placeholder: "România" },
     representative_name: { label: "Numele și prenumele", placeholder: "Prenume și nume" },
     representative_role: { label: "Funcția", placeholder: "Director sau președinte" },
     representative_email: { label: "E-mail", placeholder: "nume@exemplu.ro" },
