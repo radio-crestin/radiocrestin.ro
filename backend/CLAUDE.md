@@ -170,6 +170,8 @@ def extend_superapp_settings(main_settings):
   page's editor as a square PNG, is decoded and saved again by Pillow (`services/agreement_artwork.py`), and is
   kept in private storage with the answer; `/api/v1/agreements/<code>/artwork/?v=current|pending` serves the
   current or the pending logo to the editor (with CORS, for its canvas).
+- A station's public phone and WhatsApp (`Stations.phone`, `whatsapp`; optional, from its update page or the admin) are in
+  /api/v1/stations and GraphQL, and its website page shows them; changing them rebuilds the website.
 - `Stations.platforms` (in /api/v1/stations and GraphQL) is where a station shows; every app filters by its own
   key. We choose it per station (the station's admin, "Platforms"); `services/station_platforms.py` also leaves
   out a station that asked to be removed, and, until it accepts, the platforms in "Station Platforms" settings.

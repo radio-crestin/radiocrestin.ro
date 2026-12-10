@@ -29,6 +29,7 @@ import {
   stepImageFallback,
 } from "@/utils";
 import { getStationColors } from "@/utils/stationColors";
+import { phoneUrl, whatsappUrl } from "@/utils/stationContacts";
 
 const handleImgError = (e: SyntheticEvent<HTMLImageElement>) => {
   stepImageFallback(e.currentTarget);
@@ -227,6 +228,18 @@ const GlobeIcon = () => (
 const FacebookIcon = () => (
   <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M13.4 21v-8.2h2.76l.42-3.2H13.4V7.55c0-.93.26-1.56 1.59-1.56h1.7V3.13C16.4 3.09 15.4 3 14.24 3c-2.45 0-4.12 1.49-4.12 4.23v2.36H7.35v3.2h2.77V21h3.28z" />
+  </svg>
+);
+
+const PhoneIcon = () => (
+  <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.58.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1A17 17 0 0 1 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.46.57 3.58.11.35.03.74-.25 1.02L6.6 10.8z" />
+  </svg>
+);
+
+const WhatsAppIcon = () => (
+  <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.07c-.25.69-1.44 1.32-1.98 1.37-.51.05-.99.24-3.33-.69-2.82-1.11-4.6-4-4.74-4.18-.14-.19-1.13-1.5-1.13-2.87 0-1.36.71-2.03.97-2.31.25-.27.55-.34.73-.34l.53.01c.17.01.4-.06.62.48.23.55.78 1.91.85 2.05.07.14.11.3.02.48-.09.19-.14.3-.27.46-.14.16-.29.36-.41.48-.14.14-.28.29-.12.56.16.27.71 1.17 1.52 1.9 1.05.93 1.93 1.22 2.2 1.36.27.14.43.12.59-.07.16-.19.68-.79.86-1.06.18-.27.36-.23.61-.14.25.09 1.59.75 1.86.89.27.14.45.2.52.32.07.11.07.66-.18 1.35z" />
   </svg>
 );
 
@@ -603,7 +616,7 @@ const ContentRight = () => {
             stationSlug={station.slug}
             reviewsStats={station.reviews_stats}
           />
-          {(station.website || station.facebook_page_id) && (
+          {(station.website || station.facebook_page_id || phoneUrl(station.phone) || whatsappUrl(station.whatsapp)) && (
             <span className={styles.meta_links}>
               <span className={styles.rating_divider} aria-hidden="true" />
               {station.website && (
@@ -627,6 +640,28 @@ const ContentRight = () => {
                 >
                   <FacebookIcon />
                   Facebook
+                </a>
+              )}
+              {phoneUrl(station.phone) && (
+                <a
+                  className={styles.meta_link}
+                  href={phoneUrl(station.phone)!}
+                  title={`Sună la ${station.title}`}
+                >
+                  <PhoneIcon />
+                  {station.phone}
+                </a>
+              )}
+              {whatsappUrl(station.whatsapp) && (
+                <a
+                  className={styles.meta_link}
+                  href={whatsappUrl(station.whatsapp)!}
+                  target="_blank"
+                  rel="noopener"
+                  title={`Scrie-i lui ${station.title} pe WhatsApp: ${station.whatsapp}`}
+                >
+                  <WhatsAppIcon />
+                  WhatsApp
                 </a>
               )}
             </span>

@@ -48,6 +48,9 @@ export interface IStation {
   description_link: string;
   feature_latest_post: boolean;
   facebook_page_id: string;
+  /** The station's public phone and WhatsApp, as it wrote them; optional (empty or absent). */
+  phone?: string;
+  whatsapp?: string;
   posts: IPost[];
   uptime: IUptime;
   now_playing: INowPlaying;
