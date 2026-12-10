@@ -681,7 +681,10 @@ BOOKS = ('geneza|exod|exodul|levitic|numeri|deuteronom|iosua|judecatori|rut|samu
          'faptele|fapte|'
          'romani|corinteni|galateni|efeseni|filipeni|coloseni|tesaloniceni|timotei|tit|filimon|evrei|iacov|petru|'
          'iuda|apocalipsa|genesis|exodus|psalms?|proverbs|matthew|mark|luke|john|acts|romans|hebrews|revelation')
-BOOK_CHAPTER = re.compile(rf'^(\d\s*)?({BOOKS})\s*\d+')
+# Abbreviated, always with the dot: a reading when the title starts so ("1 Cor. 16 v. 14"); in a song's title
+# ("Trust in the Lord (Prov. 3 v. 5-6)", Songtime Kids) it is the verse the song sings.
+BOOKS_ABBREVIATED = r'(gen|ex|lev|deut|cron|prov|ecl|mat|fapt|rom|cor|gal|ef|fil|col|tes|tim|evr|iac|pet|apoc)\.'
+BOOK_CHAPTER = re.compile(rf'^(\d\s*)?({BOOKS}|{BOOKS_ABBREVIATED})\s*\d+')
 # A passage with its verses anywhere in a title ("Via lui Nabot - 1 Imparati 21 v1-16"): a sermon's.
 VERSES = re.compile(rf'\b(\d\s*)?({BOOKS})\s+\d+\s*([:.,]\s*\d+\s*-\s*\d+|v\.?\s*\d+|\.\d+\.\d+)')     # "matei 28.18.20"
 PSALM = re.compile(r'^psalm(ul|i|s)?\b')

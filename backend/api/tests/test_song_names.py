@@ -763,3 +763,8 @@ def test_a_file_copys_number_glued_to_the_title_goes_a_part_stays():
 
 def test_a_music_databases_number_after_a_name_goes():
     assert tidy('Doamne Tu', 'David Lela (2)') == ('Doamne Tu', 'David Lela')
+
+
+def test_an_abbreviated_book_starts_a_reading_but_not_a_songs_verse():
+    assert song_names.not_a_song('1 Cor. 16 v. 14', 'Primii pasi cu Eva') == 'bible_reading'
+    assert song_names.not_a_song('Trust in the Lord (Prov. 3 v. 5-6)', 'Songtime Kids') == ''
