@@ -42,9 +42,15 @@ LINK_ANSWERS = {'website', 'listen_url', 'facebook_url', 'link'}
 def new_messages_badge(request):
     """Sidebar badge: how many messages are open, as the list shows by default.
 
-    Unfold always draws the badge, so None would read "NONE"; 0 reads 0.
+    Unfold always draws the badge, so None would read "NONE"; 0 reads 0. Unfold reads a badge twice a page
+    (a lazy value, evaluated each time): it is counted once per request.
     """
-    return str(ContactMessage.objects.exclude(status__in=CLOSED_STATUSES).count())
+    counted = getattr(request, '_open_messages_badge', None)
+    if counted is None:
+        counted = str(ContactMessage.objects.exclude(status__in=CLOSED_STATUSES).count())
+        if request is not None:
+            request._open_messages_badge = counted
+    return counted
 
 
 def _answer_rows(message):

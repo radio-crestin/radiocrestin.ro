@@ -9,8 +9,14 @@ from superapp.apps.email.views import inbox
 
 
 def unread_badge(request):
-    """Sidebar badge: conversations in the Inbox with unread mail."""
-    return str(folders.unread_count())
+    """Sidebar badge: conversations in the Inbox with unread mail. Unfold reads a badge twice a page (a lazy value,
+    evaluated each time): it is counted once per request."""
+    counted = getattr(request, '_unread_mail_badge', None)
+    if counted is None:
+        counted = str(folders.unread_count())
+        if request is not None:
+            request._unread_mail_badge = counted
+    return counted
 
 
 @admin.register(Thread, site=superapp_admin_site)
