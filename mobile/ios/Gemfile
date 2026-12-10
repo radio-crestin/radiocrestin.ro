@@ -1,4 +1,7 @@
 source "https://rubygems.org"
 
-# 2.242 requires the patched rubyzip (>= 3.4) and jwt (>= 2.10.3), and Ruby >= 3.2.
+# fastlane 2.242 needs Ruby 3.2+: macOS's own Ruby 2.6 is too old, use Homebrew's.
+ruby ">= 3.2"
+
+# 2.242 requires the patched rubyzip (>= 3.4) and jwt (>= 2.10.3).
 gem "fastlane", "~> 2.242"
