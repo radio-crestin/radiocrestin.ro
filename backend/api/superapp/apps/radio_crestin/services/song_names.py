@@ -441,6 +441,11 @@ def _hyphens_back(title: str) -> str:
     return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
 # A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
 LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
+# An album's volume, its name and the track's number before the title ("Vol. 6 - Bucuria Craciunului - 09 - ...").
+VOLUME_ALBUM_TRACK = re.compile(r'^(vol(ume)?|cd)\.?\s*\d+\s*[-–]\s*[^-–]+?\s*[-–]\s*\d{1,3}\s*[-–.]\s*(?P<title>\S.*)$',
+                                re.IGNORECASE)
+# A track's number and its song, sent as the artist beside a placeholder title ("01. de vrei, iubite" | "Track 01").
+NUMBERED_SONG = re.compile(r'^\d{1,3}\s*[.)-]?\s+(?P<song>[^\W\d_].{2,})$')
 # What is left of a title that only named the file's format ("Mp3 @192 kbps", "MP# at 192kbps") without its bitrate.
 FILE_FORMAT_TITLE = re.compile(r'(mp3?|mp#|wma|m4a)(\s*(@|at))?', re.IGNORECASE)
 # A release's "new" with its year after a title ("Sus strajere ! NOU 2024", "Rasună cerul | Familia Petrean ~ Nou 2025").
@@ -534,6 +539,11 @@ def tidy(title: Optional[str], artist: Optional[str],
     if (artist or '').count('(') > (artist or '').count(')') and (title or '').count(')') > (title or '').count('('):
         title, artist = f'{artist}-{title}', ''      # "DZPC - 079 (ASCULTA SI ADU" | "TI AMINTE)": split inside its brackets
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
+    if title and (track := VOLUME_ALBUM_TRACK.match(title)):
+        title = track['title']      # "Vol. 6 - Bucuria Craciunului - 09 - Sarbatoritul nu e-n iesle" by Ruben Filoti
+    if title and PLACEHOLDER_TITLE.fullmatch(title) and (numbered := NUMBERED_SONG.match(artist or '')):
+        named = house_spelling(_sentence_case(numbered['song'], 2))
+        return named[:1].upper() + named[1:], None      # "Track 01" | "01. de vrei, iubite": the song sent as the artist
     if len((untagged := NEW_RELEASE_TAG.sub('', title)).split()) >= 2:
         title = untagged        # "Sus strajere ! NOU 2024", "... ~ Nou 2025": a release's tag; "Colind nou 2017" stays
     if ' ~ ' in title and (not artist or PLACEHOLDER_ARTIST.fullmatch(artist)):

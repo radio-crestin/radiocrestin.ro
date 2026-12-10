@@ -817,3 +817,13 @@ def test_official_alone_in_brackets_goes():
 def test_a_players_unknown_album_names_no_song():
     assert tidy('Unknown Album (12/2/2007 12:12', 'Track 10') == (None, None)
     assert tidy('ADI GLIGA - Unknown Album', '') == (None, None)
+
+
+def test_a_volume_album_and_track_number_before_a_title_go():
+    assert tidy('Vol. 6 - Bucuria Craciunului - 09 - Sarbatoritul nu e-n iesle', 'Ruben Filoti') == (
+        'Sarbatoritul nu e-n iesle', 'Ruben Filoti')
+
+
+def test_a_numbered_song_sent_as_the_artist_beside_a_placeholder_is_the_title():
+    assert tidy('Track 01', '01. de vrei, iubite') == ('De vrei, iubite', None)
+    assert tidy('Track 10', 'Unknown Artist') == (None, None)
