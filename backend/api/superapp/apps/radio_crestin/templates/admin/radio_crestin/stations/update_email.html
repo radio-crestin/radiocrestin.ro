@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static unfold %}
+{% load i18n unfold %}
 
 {% comment %}
   One station's update email: its secret link, the email as it goes out, and three ways to send it: from
@@ -59,7 +59,6 @@
             </form>
         {% endcomponent %}
     </div>
-    <script src="{% static 'radio_crestin/admin/buttons.js' %}"></script>
     <script nonce="{{ csp_nonce }}">
         // The mail app gets the address as typed.
         (() => {

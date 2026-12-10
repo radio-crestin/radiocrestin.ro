@@ -3,7 +3,6 @@ send or copy, one email for several stations, and the station's update link to c
 from urllib.parse import quote
 
 import unfold.decorators
-from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
@@ -20,14 +19,13 @@ from ..services import agreement_emails, agreement_terms as terms, agreements
 from ..tasks.agreement_emails import send_agreement_request, send_agreement_requests_together
 from .agreements import _utc, badge, status_badge
 
-# The copy buttons' script: static/radio_crestin/admin/buttons.js (BUTTONS_JS), loaded by the pages that show them.
-BUTTONS_JS = 'radio_crestin/admin/buttons.js'
 BUTTON_STYLE = ('display:inline-flex;align-items:center;padding:2px 10px;border-radius:6px;font-size:12px;'
                 'font-weight:600;border:1px solid rgba(127,127,127,.4);white-space:nowrap;cursor:pointer')
 
 
 def copy_button(text: str, label=_('Copy'), done=_('Copied')):
-    return format_html('<button type="button" style="{}" data-copy="{}" data-done="{}">{}</button>',
+    """The admin theme copies a [data-copy] button's text and shows data-copied for two seconds."""
+    return format_html('<button type="button" style="{}" data-copy="{}" data-copied="{}">{}</button>',
                        BUTTON_STYLE, text, done, label)
 
 
@@ -83,10 +81,6 @@ class StationUpdateEmailsMixin:
 
     The links open the stations' pages and the emails speak for us, so they follow the Agreement permissions,
     not the station's: seeing them needs "view agreement", sending them "change agreement" too."""
-
-    @property
-    def media(self):
-        return super().media + forms.Media(js=[BUTTONS_JS])
 
     def has_send_update_email_permission(self, request, obj=None):
         return self.has_change_permission(request) and request.user.has_perm(CHANGE_AGREEMENTS)
