@@ -60,6 +60,11 @@ class ContactMessage(models.Model):
         Stations, verbose_name=_("Created station"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+',
     )
+    station_owner = models.ForeignKey(
+        'radio_crestin.StationOwner', verbose_name=_("Station owner"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='contact_messages',
+        help_text=_("A station its owner asked us to add, from its update page: the new station is the owner's."),
+    )
     created_announcement = models.ForeignKey(
         Announcement, verbose_name=_("Created announcement"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+',

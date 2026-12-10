@@ -2,8 +2,9 @@
 {% load i18n unfold %}
 
 {% comment %}
-  One station's update email: its secret link, the email as it goes out, and three ways to send it: from
-  here (Resend), from the admin's own mail app, or copied by hand and then counted as sent.
+  A station owner's update email: its secret link (one page for all its stations), the email as it goes out,
+  and three ways to send it: from here (Resend), from the admin's own mail app, or copied by hand and then
+  counted as sent. Sent, it counts for the owner, so for every one of its stations.
 {% endcomment %}
 
 {% block breadcrumbs %}{% endblock %}
@@ -23,6 +24,13 @@
                 </div>
 
                 <div>
+                    <div class="text-xs opacity-70 mb-1">{% blocktrans count n=stations|length %}Its station{% plural %}Its {{ n }} stations, all on one page{% endblocktrans %}</div>
+                    <div class="flex flex-wrap gap-2">
+                        {% for station in stations %}<a href="{% url 'admin:radio_crestin_stations_change' station.pk %}" class="border border-base-200 rounded-default px-2 py-1 text-sm dark:border-base-700">{{ station.title }}</a>{% empty %}<span class="opacity-70">{% trans "No stations yet: put some under this owner first." %}</span>{% endfor %}
+                    </div>
+                </div>
+
+                <div>
                     <div class="text-xs opacity-70 mb-1">{% trans "Its update page" %}</div>
                     <div class="flex flex-wrap items-center gap-2">
                         <a href="{{ page_url }}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">{{ page_url }}</a>
@@ -31,7 +39,7 @@
                 </div>
 
                 <label class="flex flex-col gap-1">
-                    <span class="text-xs opacity-70">{% trans "To" %}</span>
+                    <span class="text-xs opacity-70">{% trans "To (the owner's email, kept for the next ones)" %}</span>
                     <input type="email" name="to" value="{{ to }}" required id="update-email-to"
                            class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900 dark:border-base-700"
                            style="max-width:28rem">

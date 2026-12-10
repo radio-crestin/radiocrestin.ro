@@ -21,7 +21,7 @@ STATION = terms.TERMS[AgreementKind.STATION]
 PRODUCER = terms.TERMS[AgreementKind.PRODUCER]
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 ANSWER_EMAILS = 'superapp.apps.radio_crestin.views.agreements_api.send_agreement_answer_emails.delay'
-REQUEST_TASK = 'superapp.apps.radio_crestin.admin.agreements.send_agreement_request.delay'
+REQUEST_TASK = 'superapp.apps.radio_crestin.admin.update_emails.send_agreement_request.delay'
 
 
 def url(code):
@@ -78,15 +78,16 @@ class CreatingTests(AgreementTestCase):
         self.assertTrue(set(code) <= set(CODE_ALPHABET))
         self.assertNotEqual(agreements.for_station(make_station('other')).code, code)
 
-    def test_for_station_is_created_once_and_addressed_to_the_station(self):
+    def test_for_station_is_created_once_for_its_owner_addressed_to_the_station(self):
         self.assertEqual(agreements.for_station(self.station), self.agreement)
-        self.assertEqual(self.agreement.send_to, 'contact@radiosperanta.ro')
+        self.assertEqual(self.agreement.owner, Stations.objects.get(pk=self.station.pk).owner)
+        self.assertEqual(agreements.recipient(self.agreement), 'contact@radiosperanta.ro')
         self.assertEqual(self.agreement.title, 'Radio Speranța')
         self.assertEqual(self.agreement.status, AgreementStatus.NOT_SENT)
 
     def test_first_valid_address_of_a_list(self):
         station = make_station('two', email='not-an-email; second@example.com, third@example.com')
-        self.assertEqual(agreements.for_station(station).send_to, 'second@example.com')
+        self.assertEqual(agreements.recipient(agreements.for_station(station)), 'second@example.com')
 
     def test_create_missing_skips_disabled_private_and_existing(self):
         make_station('public-one')
@@ -208,8 +209,11 @@ class ApiTests(AgreementTestCase):
         self.assertEqual(response.json()['answer']['decision'], 'accept')
         submission = AgreementAnswer.objects.get()
         self.assertEqual(submission.decision, Decision.ACCEPT)
-        self.assertEqual(submission.website, 'https://radiosperanta.ro')
-        self.assertEqual(submission.public_email, 'contact@radiosperanta.ro')
+        # The page before owners answers for the owner's primary station.
+        row = submission.stations.get()
+        self.assertEqual((row.station, row.website), (self.station, 'https://radiosperanta.ro'))
+        self.assertEqual(row.public_email, 'contact@radiosperanta.ro')
+        self.assertIsNone(submission.owner_contacts)
         self.assertEqual(submission.session_id, '0f8e2c1a-5b7d-4e3f-9a2b-6c1d8e4f7a90')
         self.assertEqual(submission.terms_version, STATION.version)
         self.assertEqual([c['key'] for c in submission.consents], list(STATION.consent_keys))
@@ -257,7 +261,7 @@ class ApiTests(AgreementTestCase):
         with patch(ANSWER_EMAILS):
             self.assertEqual(self.post(accept(phone='+40 (264) 123-456', whatsapp='0712345678',
                                               facebook='m.facebook.com/radiosperanta')).status_code, 200)
-        stored = self.agreement.answers.get()
+        stored = self.agreement.answers.get().stations.get()
         self.assertEqual(stored.facebook, 'https://m.facebook.com/radiosperanta')
 
     def test_a_station_needs_one_stream_address_that_is_a_web_address(self):
@@ -320,7 +324,7 @@ class EmailTests(AgreementTestCase):
         self.assertIn('Revin', mail.outbox[1].body)
 
     def test_no_address_no_email(self):
-        self.agreement.send_to = ''
+        self.agreement.owner.email = ''
         self.assertFalse(agreement_emails.send_request(self.agreement))
         self.assertEqual(mail.outbox, [])
 
@@ -376,8 +380,9 @@ class AdminTests(AgreementTestCase):
         change = self.client.get(reverse('admin:radio_crestin_agreement_change', args=(self.agreement.pk,)))
         self.assertContains(change, terms.page_url(self.agreement))
         self.assertContains(change, 'Asociația Speranța')
-        stations = self.client.get(reverse('admin:radio_crestin_stations_changelist'))
-        self.assertContains(stations, reverse('admin:radio_crestin_agreement_change', args=(self.agreement.pk,)))
+        station = self.client.get(reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)))
+        self.assertContains(station, reverse('admin:radio_crestin_agreement_change', args=(self.agreement.pk,)))
+        self.assertContains(station, 'Review changes')
 
     def test_send_asks_first_then_queues_one_email_per_station(self):
         no_address = agreements.for_station(make_station('silent', email=''))
@@ -390,12 +395,10 @@ class AdminTests(AgreementTestCase):
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)
 
-    def test_station_detail_action_opens_or_creates_the_agreement(self):
-        station = make_station('new-one', email='new@example.com')
-        response = self.client.get(reverse('admin:radio_crestin_stations_open_agreement', args=(station.pk,)))
-        agreement = Agreement.objects.get(station=station)
-        self.assertRedirects(response, reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)),
-                             fetch_redirect_response=False)
+    def test_the_station_page_has_no_agreement_button_any_more(self):
+        page = self.client.get(reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)))
+        self.assertNotContains(page, 'open_agreement')
+        self.assertContains(page, reverse('admin:radio_crestin_stations_update_email', args=(self.station.pk,)))
 
     def test_evidence_report_and_csv(self):
         agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept())), ip='203.0.113.9')

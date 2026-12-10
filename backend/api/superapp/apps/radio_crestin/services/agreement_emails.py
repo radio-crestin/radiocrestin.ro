@@ -46,6 +46,32 @@ FIELD_LABELS = (
     ('notes', 'Observații'),
     ('decline_reason', 'Motivul'),
 )
+OWNER_CONTACT_LABELS = (
+    ('public_email', 'Email public (pentru toate stațiile)'),
+    ('phone', 'Telefon public (pentru toate stațiile)'),
+    ('whatsapp', 'WhatsApp (pentru toate stațiile)'),
+)
+STATION_LABELS = (
+    ('name', 'Nume'),
+    ('website', 'Site'),
+    ('facebook', 'Pagina de Facebook'),
+    ('stream_url', 'Adresa fluxului live'),
+    ('public_email', 'Email public al stației'),
+    ('phone', 'Telefon public al stației'),
+    ('whatsapp', 'WhatsApp al stației'),
+)
+NEW_STATION_LABELS = (
+    ('website', 'Site'),
+    ('listen_url', 'Unde se ascultă'),
+    ('description', 'Descriere'),
+    ('denomination', 'Confesiune'),
+    ('denomination_other', 'Confesiune (alta)'),
+    ('mission', 'Misiune'),
+    ('station_email', 'Email'),
+    ('facebook_url', 'Facebook'),
+    ('note', 'Observații'),
+)
+NEW_LOGO = 'trimisă; o verificăm înainte s-o afișăm în aplicații'
 OWNER_LABELS = {
     OwnerType.COMPANY: 'Firmă',
     OwnerType.ORGANIZATION: 'Asociație, fundație sau biserică',
@@ -58,7 +84,7 @@ def _one_line(text: str) -> str:
 
 
 def _title(agreement: Agreement) -> str:
-    return agreement.station.title if agreement.station_id else agreement.title
+    return agreement.owner.name if agreement.owner_id else agreement.title
 
 
 def _text(name: str, context: dict) -> str:
@@ -68,32 +94,26 @@ def _text(name: str, context: dict) -> str:
 # The request ----------------------------------------------------------------------------------------------
 
 def request_email(agreement: Agreement, to: str = '') -> EmailMessage:
-    title = _title(agreement)
+    """The link to its page; an owner's lists all its stations, which the one page covers."""
     reminder = agreement.sent_count > 0
-    context = {'title': title, 'page_url': terms.page_url(agreement), 'reminder': reminder}
+    context = {'page_url': terms.page_url(agreement), 'reminder': reminder}
+    if agreement.kind == AgreementKind.STATION:
+        titles = [station.title for station in agreements.stations_of(agreement)] or [_title(agreement)]
+        context['stations'] = titles
+        subject = f'Actualizare date {_named(_title(agreement), titles)}'
+    else:
+        context['title'] = _title(agreement)
+        subject = f'Actualizare date {context["title"]}'
     return EmailMessage(
-        subject=_subject(f'Actualizare date {title}', reminder),
-        body=_text(f'request_email_{agreement.kind}', context), to=[to or agreement.send_to],
+        subject=_subject(subject, reminder),
+        body=_text(f'request_email_{agreement.kind}', context), to=[to or agreements.recipient(agreement)],
         reply_to=[terms.CONTACT_EMAIL],
     )
 
 
-def joint_request_email(chosen: list[Agreement], to: str) -> EmailMessage:
-    """One email with several stations' links (stations with one owner), each to its own page."""
-    if len(chosen) == 1:
-        return request_email(chosen[0], to)
-    titles = [_title(agreement) for agreement in chosen]
-    reminder = all(agreement.sent_count > 0 for agreement in chosen)
-    named = _and_list(titles) if len(titles) <= 3 else f'pentru {_stations(len(titles))}'
-    context = {
-        'stations': [{'title': title, 'page_url': terms.page_url(agreement)}
-                     for title, agreement in zip(titles, chosen)],
-        'reminder': reminder,
-    }
-    return EmailMessage(
-        subject=_subject(f'Actualizare date {named}', reminder),
-        body=_text('request_email_stations', context), to=[to], reply_to=[terms.CONTACT_EMAIL],
-    )
+def _named(owner: str, titles: list[str]) -> str:
+    """"Radio Elim, Radio Elim Kids și Radio Elim Plus"; past three, "Aripi Spre Cer: 5 stații"."""
+    return _and_list(titles) if len(titles) <= 3 else f'{owner}: {_stations(len(titles))}'
 
 
 def _subject(text: str, reminder: bool) -> str:
@@ -110,24 +130,19 @@ def _stations(count: int) -> str:
 
 
 def send_request(agreement: Agreement) -> bool:
-    """Emails the party its link; False when it has no address to send to."""
-    if not agreement.send_to:
+    """Emails the party its link and counts it as sent; False when it has no address to send to."""
+    if not agreements.recipient(agreement):
         return False
     request_email(agreement).send(fail_silently=False)
     agreements.mark_sent(agreement)
     return True
 
 
-def send_joint_request(chosen: list[Agreement], to: str):
-    """Emails several stations' links to one address; each counts as sent."""
-    joint_request_email(chosen, to).send(fail_silently=False)
-    for agreement in chosen:
-        agreements.mark_sent(agreement)
-
-
 # After an answer ------------------------------------------------------------------------------------------
 
 def answer_rows(answer: AgreementAnswer) -> list[tuple[str, str]]:
+    """The answer's own fields (a producer's details, an owner's and its representative's), with the owner's
+    public contacts."""
     rows = []
     for name, label in FIELD_LABELS:
         value = getattr(answer, name)
@@ -135,9 +150,27 @@ def answer_rows(answer: AgreementAnswer) -> list[tuple[str, str]]:
             value = OWNER_LABELS.get(value, value)
         if value:
             rows.append((label, value))
+    for name, label in OWNER_CONTACT_LABELS:
+        value = (answer.owner_contacts or {}).get(name)
+        if value:
+            rows.append((label, value))
     if answer.artwork:
-        rows.append(('Imagine nouă', 'trimisă; o verificăm înainte s-o afișăm în aplicații'))
+        rows.append(('Imagine nouă', NEW_LOGO))
     return rows
+
+
+def station_sections(answer: AgreementAnswer) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Each station's details in the answer, then each station it asks us to add: [(heading, rows)]."""
+    sections = []
+    for row in answer.stations.all():
+        rows = [(label, getattr(row, name)) for name, label in STATION_LABELS if getattr(row, name)]
+        if row.artwork:
+            rows.append(('Siglă nouă', NEW_LOGO))
+        sections.append((row.name or str(row.station or ''), rows))
+    for added in answer.new_stations or []:
+        rows = [(label, added[name]) for name, label in NEW_STATION_LABELS if added.get(name)]
+        sections.append((f"Post nou: {added.get('station_name', '')}", rows))
+    return sections
 
 
 def _answer_context(answer: AgreementAnswer) -> dict:
@@ -148,6 +181,8 @@ def _answer_context(answer: AgreementAnswer) -> dict:
         'accepted': answer.decision == Decision.ACCEPT,
         'title': answer.name or _title(agreement),
         'rows': answer_rows(answer),
+        'sections': station_sections(answer),
+        'station_count': len(agreements.stations_of(agreement)),
         'consents': [item['text'] for item in answer.consents],
         'answered_at': answer.created_at.astimezone(ROMANIA).strftime('%d.%m.%Y, ora %H:%M (ora României)'),
         'page_url': terms.page_url(agreement),
@@ -161,7 +196,7 @@ def confirmation_email(answer: AgreementAnswer) -> EmailMessage:
     context = _answer_context(answer)
     what = 'datele' if context['accepted'] else 'cererea'
     # The party's own address sees every answer given in its name, whoever filled in the form.
-    known_address = answer.agreement.send_to
+    known_address = agreements.recipient(answer.agreement)
     cc = [known_address] if known_address and known_address != answer.representative_email else []
     return EmailMessage(
         subject=_one_line(f"Am primit {what} pentru {context['title']}")[:180],
@@ -177,6 +212,10 @@ def team_email(answer: AgreementAnswer) -> EmailMessage:
     lines = [f'{kind} {context["title"]}: {decision} de {answer.representative_name} '
              f'<{answer.representative_email}>', '']
     lines += [f'{label}: {value}' for label, value in context['rows']]
+    for heading, rows in context['sections']:
+        lines += ['', heading] + [f'{label}: {value}' for label, value in rows]
+    if answer.new_stations:
+        lines += ['', 'Cere să adăugăm stații noi: le găsiți în admin, la Contact Messages („New station”).']
     if answer.agreement.to_review:
         lines += ['', 'Sunt modificări de verificat: deschideți acordul în admin și apăsați „Review changes”.']
     lines += ['', f'Deschide în admin: {admin_url(answer.agreement)}']

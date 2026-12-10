@@ -18,6 +18,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.storage.config import get_private_storage
 from .artists import Artists
+from .station_owners import OwnerType, StationOwner
 from .stations import Stations
 
 # Lowercase letters and digits that can't be mistaken for one another (no 0/o, 1/l/i).
@@ -42,12 +43,6 @@ class AgreementStatus(models.TextChoices):
     DECLINED = 'declined', _('Declined')
 
 
-class OwnerType(models.TextChoices):
-    COMPANY = 'company', _('Company')
-    ORGANIZATION = 'organization', _('Non-profit or church')
-    INDIVIDUAL = 'individual', _('Individual')
-
-
 class Decision(models.TextChoices):
     ACCEPT = 'accept', _('Accepts')
     DECLINE = 'decline', _('Declines')
@@ -57,15 +52,15 @@ class Agreement(models.Model):
     kind = models.CharField(
         _("Kind"), max_length=16, choices=AgreementKind.choices, default=AgreementKind.STATION, db_index=True,
     )
-    station = models.OneToOneField(
-        Stations, verbose_name=_("Station"), on_delete=models.SET_NULL, null=True, blank=True,
-        related_name='agreement', help_text=_("Radio stations only."),
+    owner = models.OneToOneField(
+        StationOwner, verbose_name=_("Station owner"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='agreement', help_text=_("Radio stations only: one link for all the owner's stations."),
     )
     artist = models.ForeignKey(
         Artists, verbose_name=_("Artist"), on_delete=models.SET_NULL, null=True, blank=True,
         related_name='agreements', help_text=_("Music producers only, optional: the artist whose songs it covers."),
     )
-    # The station's or producer's name, kept so the evidence still names it if the station is deleted.
+    # The owner's or producer's name, kept so the evidence still names it if the owner is deleted.
     title = models.CharField(_("Name"), max_length=200, blank=True, default='')
     code = models.CharField(_("Secret code"), max_length=32, unique=True, default=new_code, editable=False)
     status = models.CharField(
@@ -74,7 +69,7 @@ class Agreement(models.Model):
     )
     send_to = models.EmailField(
         _("Send to"), max_length=254, blank=True, default='',
-        help_text=_("Where the request email goes. For a station, its email at first."),
+        help_text=_("Music producers: where the request email goes (a station owner's goes to the owner's email)."),
     )
     sent_count = models.PositiveIntegerField(_("Emails sent"), default=0)
     last_sent_at = models.DateTimeField(_("Last sent"), null=True, blank=True)
@@ -102,7 +97,7 @@ class Agreement(models.Model):
         verbose_name_plural = _("Agreements")
 
     def __str__(self):
-        return self.title or str(self.station or self.code)
+        return self.title or str(self.owner or self.code)
 
 
 class AgreementAnswer(models.Model):
@@ -147,6 +142,17 @@ class AgreementAnswer(models.Model):
         help_text=_("The logo they sent: square PNG, at most 1024 px. Kept until an admin uses it."),
     )
 
+    owner_contacts = models.JSONField(
+        _("Owner's public contacts"), null=True, blank=True,
+        help_text=_("Station owners: {public_email, phone, whatsapp} for the listeners of all its stations; "
+                    "empty when the page didn't ask (before owners)."),
+    )
+    new_stations = models.JSONField(
+        _("Stations to add"), default=list, blank=True,
+        help_text=_("Station owners: the stations it asked us to add, as the contact page's new-station form "
+                    "(each also became a contact message)."),
+    )
+
     notes = models.TextField(_("Notes"), blank=True, default='')
     decline_reason = models.TextField(_("Reason for declining"), blank=True, default='')
 
@@ -173,8 +179,8 @@ class AgreementAnswer(models.Model):
     )
     applied_fields = models.JSONField(
         _("Applied to the station"), default=list, blank=True,
-        help_text=_("The changes the admin applied: name, website, public_email, phone, whatsapp, facebook, "
-                    "artwork."),
+        help_text=_("The changes the admin applied: <station id>:<field> for a station (name, website, "
+                    "public_email, phone, whatsapp, facebook, artwork), owner:<field> for the owner's contacts."),
     )
 
     class Meta:
@@ -186,3 +192,41 @@ class AgreementAnswer(models.Model):
 
     def __str__(self):
         return f"{self.name or self.agreement} · {self.get_decision_display()} · {self.created_at:%Y-%m-%d}"
+
+
+class AgreementAnswerStation(models.Model):
+    """One station's public details in an owner's answer, never edited: part of the evidence."""
+
+    answer = models.ForeignKey(
+        AgreementAnswer, verbose_name=_("Answer"), on_delete=models.CASCADE, related_name='stations',
+    )
+    station = models.ForeignKey(
+        Stations, verbose_name=_("Station"), on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    name = models.CharField(_("Name"), max_length=200, blank=True, default='')
+    website = models.CharField(_("Website"), max_length=300, blank=True, default='')
+    facebook = models.CharField(_("Facebook page"), max_length=300, blank=True, default='')
+    stream_url = models.CharField(_("Stream URL"), max_length=500, blank=True, default='')
+    public_email = models.CharField(
+        _("Public email"), max_length=254, blank=True, default='', help_text=_("Its own; empty: the owner's."),
+    )
+    phone = models.CharField(
+        _("Public phone"), max_length=40, blank=True, default='', help_text=_("Its own; empty: the owner's."),
+    )
+    whatsapp = models.CharField(
+        _("WhatsApp"), max_length=40, blank=True, default='', help_text=_("Its own; empty: the owner's."),
+    )
+    artwork = models.ImageField(
+        _("New logo"), storage=get_private_storage, upload_to='agreements/artwork/', blank=True, default='',
+        help_text=_("The logo they sent: square PNG, at most 1024 px. Kept until an admin uses it."),
+    )
+
+    class Meta:
+        managed = True
+        db_table = 'agreement_answer_stations'
+        ordering = ('answer', 'id')
+        verbose_name = _("Agreement Answer Station")
+        verbose_name_plural = _("Agreement Answer Stations")
+
+    def __str__(self):
+        return self.name or str(self.station or self.pk)

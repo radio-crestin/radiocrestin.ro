@@ -6,6 +6,7 @@ from datetime import timezone as dt_timezone
 import unfold.decorators
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
@@ -17,9 +18,8 @@ from django.utils.translation import gettext_lazy as _
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.agreement import AgreementForm
-from ..models import Agreement, AgreementAnswer, AgreementKind, AgreementStatus, Platform, Stations
+from ..models import Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, Platform, Stations
 from ..services import agreement_changes, agreement_emails, agreement_terms as terms, agreements
-from ..tasks.agreement_emails import send_agreement_request
 
 STATUS_COLORS = {
     AgreementStatus.NOT_SENT: '#6b7280',
@@ -33,7 +33,8 @@ CSV_COLUMNS = (
     ('Kind', lambda a, s: a.kind),
     ('Name', lambda a, s: a.title),
     ('Status', lambda a, s: a.status),
-    ('Sent to', lambda a, s: a.send_to),
+    ('Sent to', lambda a, s: agreements.recipient(a)),
+    ('Stations', lambda a, s: ' | '.join(station.title for station in agreements.stations_of(a))),
     ('Emails sent', lambda a, s: a.sent_count),
     ('Last sent (UTC)', lambda a, s: _utc(a.last_sent_at)),
     ('Answered (UTC)', lambda a, s: _utc(s.created_at) if s else ''),
@@ -86,6 +87,10 @@ def artwork_url(answer: AgreementAnswer) -> str:
     return reverse('admin:radio_crestin_agreementanswer_artwork', args=(answer.pk,))
 
 
+def station_artwork_url(row_id: int) -> str:
+    return reverse('admin:radio_crestin_agreementanswer_station_artwork', args=(row_id,))
+
+
 def logo_tag(url: str):
     return format_html('<img src="{}" alt="" width="96" height="96" style="border-radius:12px;object-fit:cover;'
                        'background:#1f2937">', url)
@@ -108,24 +113,26 @@ class AnswerInline(SuperAppTabularInline):
 @admin.register(Agreement, site=superapp_admin_site)
 class AgreementAdmin(SuperAppModelAdmin):
     form = AgreementForm
-    list_display = ['title', 'kind', 'status_display', 'review_display', 'send_to', 'sent_count', 'last_sent_at', 'last_opened_at',
-                    'signer_display', 'answered_at']
+    list_display = ['title', 'kind', 'status_display', 'review_display', 'recipient_display', 'sent_count',
+                    'last_sent_at', 'last_opened_at', 'signer_display', 'answered_at']
     list_filter = ['kind', 'status', 'to_review']
     list_per_page = 100
-    search_fields = ['title', 'send_to', 'code', 'answers__representative_name', 'answers__legal_name',
-                     'answers__representative_email']
-    autocomplete_fields = ['station', 'artist']
+    search_fields = ['title', 'send_to', 'code', 'owner__email', 'owner__stations__title',
+                     'answers__representative_name', 'answers__legal_name', 'answers__representative_email']
+    autocomplete_fields = ['owner', 'artist']
     inlines = [AnswerInline]
     actions = ['send_request', 'regenerate_link']
     actions_list = ['create_missing', 'evidence_report', 'export_csv']
     actions_detail = ['review_changes', 'send_request_one', 'open_page']
-    readonly_fields = ['status_display', 'page_link', 'sent_count', 'last_sent_at', 'first_opened_at', 'last_opened_at',
+    readonly_fields = ['status_display', 'stations_display', 'page_link', 'sent_count', 'last_sent_at', 'first_opened_at', 'last_opened_at',
                        'answered_at', 'changes_display', 'latest_answer_display', 'created_at', 'updated_at']
     fieldsets = [
         (None, {
-            'fields': ['kind', 'station', 'title', 'artist', 'status_display', 'send_to', 'page_link', 'admin_notes'],
-            'description': _('A radio station: pick the station. A music producer: write its name and email '
-                             '(and link the artist if its songs are already in the catalogue).'),
+            'fields': ['kind', 'owner', 'stations_display', 'title', 'artist', 'status_display', 'send_to',
+                       'page_link', 'admin_notes'],
+            'description': _("Radio stations: pick the station owner; one link covers all its stations and the "
+                             "email goes to the owner's email. A music producer: write its name and email (and link "
+                             "the artist if its songs are already in the catalogue)."),
         }),
         (_('Changes to review'), {'fields': ['changes_display']}),
         (_('Latest answer'), {'fields': ['latest_answer_display']}),
@@ -134,11 +141,11 @@ class AgreementAdmin(SuperAppModelAdmin):
     ]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('station', 'latest_answer')
+        return super().get_queryset(request).select_related('owner', 'latest_answer')
 
     def get_readonly_fields(self, request, obj=None):
-        # The kind and the station are chosen once, when the agreement is added.
-        return self.readonly_fields + (['kind', 'station'] if obj else [])
+        # The kind and the owner are chosen once, when the agreement is added.
+        return self.readonly_fields + (['kind', 'owner'] if obj else [])
 
     def has_delete_permission(self, request, obj=None):
         # Answers are evidence: only a superuser deletes an agreement, and never one with answers.
@@ -147,8 +154,8 @@ class AgreementAdmin(SuperAppModelAdmin):
         return request.user.is_superuser
 
     def save_model(self, request, obj, form, change):
-        if obj.station_id:
-            obj.title = obj.station.title
+        if obj.owner_id:
+            obj.title = obj.owner.name
         super().save_model(request, obj, form, change)
 
     # Columns and read-only fields ---------------------------------------------------------------------
@@ -156,6 +163,17 @@ class AgreementAdmin(SuperAppModelAdmin):
     @admin.display(description=_('Status'), ordering='status')
     def status_display(self, obj):
         return status_badge(obj.status, obj.get_status_display())
+
+    @admin.display(description=_('Sent to'))
+    def recipient_display(self, obj):
+        return agreements.recipient(obj) or '-'
+
+    @admin.display(description=_('Stations'))
+    def stations_display(self, obj):
+        stations = agreements.stations_of(obj) if obj and obj.pk else []
+        return format_html_join(', ', '<a href="{}">{}</a>', (
+            (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title) for station in stations
+        )) or '-'
 
     @admin.display(description=_('Review'), ordering='to_review')
     def review_display(self, obj):
@@ -198,6 +216,8 @@ class AgreementAdmin(SuperAppModelAdmin):
             return '-'
         rows = [(_('Decision'), answer.get_decision_display()), (_('Answered'), _utc(answer.created_at))]
         rows += agreement_emails.answer_rows(answer)
+        for heading, section_rows in agreement_emails.station_sections(answer):
+            rows += [(format_html('<strong>{}</strong>', heading), '')] + section_rows
         rows += [(_('Terms version'), answer.terms_version or '-'), (_('IP'), answer.ip or '-'),
                  (_('Browser session'), answer.session_id or '-'), (_('User agent'), answer.user_agent or '-')]
         table = format_html_join(
@@ -216,11 +236,11 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     @unfold.decorators.action(description=_('Review changes'), permissions=['change'])
     def review_changes(self, request, object_id):
-        agreement = get_object_or_404(Agreement.objects.select_related('station', 'latest_answer'), pk=object_id)
+        agreement = get_object_or_404(Agreement.objects.select_related('owner', 'latest_answer'), pk=object_id)
         back = reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))
         answer = agreement.latest_answer
-        if answer is None or agreement.station_id is None:
-            messages.info(request, _('No answer from a station to review.'))
+        if answer is None or agreement.owner_id is None:
+            messages.info(request, _('No answer from a station owner to review.'))
             return redirect(back)
         if request.method == 'POST':
             # Apply only what the page showed: answers never change, so its id pins the values.
@@ -229,7 +249,7 @@ class AgreementAdmin(SuperAppModelAdmin):
                                             'nothing applied. Review again.'))
                 return redirect(request.path)
             applied = agreement_changes.apply(answer, set(request.POST.getlist('apply')), request.user)
-            messages.success(request, _('Applied to the station: %(fields)s.') % {'fields': ', '.join(applied)}
+            messages.success(request, _('Applied: %(fields)s.') % {'fields': ', '.join(applied)}
                              if applied else _('Nothing applied; the review is closed.'))
             return redirect(back)
         return TemplateResponse(request, 'admin/radio_crestin/agreement/review_changes.html', {
@@ -239,8 +259,8 @@ class AgreementAdmin(SuperAppModelAdmin):
             'agreement': agreement,
             'answer': answer,
             'answered_at': _utc(answer.created_at),
-            'changes': agreement_changes.changes(answer),
-            'artwork_url': artwork_url(answer) if answer.artwork else '',
+            'changes': [(change, station_artwork_url(change.row) if change.key.endswith(':artwork') else '')
+                        for change in agreement_changes.changes(answer)],
             'cancel_url': back,
         })
 
@@ -248,31 +268,11 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     @admin.action(description=_('Send the request email (or a reminder)'), permissions=['change'])
     def send_request(self, request, queryset):
-        chosen = list(queryset.select_related('station'))
-        with_address = [a for a in chosen if a.send_to]
-        without_address = [a for a in chosen if not a.send_to]
-        if request.POST.get('confirm') != 'yes':
-            preview = agreement_emails.request_email(with_address[0]) if with_address else None
-            return TemplateResponse(request, 'admin/radio_crestin/agreement/send_confirmation.html', {
-                **self.admin_site.each_context(request),
-                'opts': self.model._meta,
-                'title': _('Send the request'),
-                'with_address': with_address,
-                'without_address': without_address,
-                'preview': preview,
-                'selected_ids': [a.pk for a in chosen],
-                'action_name': 'send_request',
-                'cancel_url': reverse('admin:radio_crestin_agreement_changelist'),
-            })
-        for agreement in with_address:
-            send_agreement_request.delay(agreement.pk)
-        if with_address:
-            messages.success(request, _('%(count)d emails are on their way (about 30 a minute).') %
-                             {'count': len(with_address)})
-        if without_address:
-            messages.warning(request, _('Not sent, no email address: %(names)s') %
-                             {'names': ', '.join(str(a) for a in without_address)})
-        return None
+        from .update_emails import send_requests
+
+        chosen = list(queryset.select_related('owner'))
+        return send_requests(self, request, chosen, action_name='send_request', selected_ids=[a.pk for a in chosen],
+                             cancel_url=reverse('admin:radio_crestin_agreement_changelist'))
 
     @unfold.decorators.action(description=_('Send the request email'), permissions=['change'])
     def send_request_one(self, request, object_id):
@@ -292,23 +292,25 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     # List actions -------------------------------------------------------------------------------------
 
-    @unfold.decorators.action(description=_('Create for every station'), permissions=['add'])
+    @unfold.decorators.action(description=_('Create for every station owner'), permissions=['add'])
     def create_missing(self, request):
         created = agreements.create_missing()
-        messages.success(request, _('Created %(count)d agreements (public, enabled stations without one).') %
-                         {'count': created})
+        messages.success(request, _('Created %(count)d agreements (owners of public, enabled stations; stations '
+                                    'without an owner got one, shared by those with one email).') % {'count': created})
         return redirect(reverse('admin:radio_crestin_agreement_changelist'))
 
     # The evidence and the export carry the representatives' details: only for who may view agreements.
     @unfold.decorators.action(description=_('Evidence for the App Store'), permissions=['view'],
                               attrs={'target': '_blank'})
     def evidence_report(self, request):
-        everything = list(Agreement.objects.select_related('station', 'latest_answer'))
+        everything = list(Agreement.objects.select_related('owner', 'latest_answer'))
         accepted = [a for a in everything if a.status == AgreementStatus.ACCEPTED and a.latest_answer]
         for agreement in accepted:
             answer = agreement.latest_answer
-            shows_on = agreement.station.platforms if agreement.station_id else []
-            agreement.platform_names = ', '.join(str(PLATFORM_NAMES.get(key, key)) for key in shows_on)
+            agreement.station_rows = list(answer.stations.select_related('station'))
+            for row in agreement.station_rows:
+                shows_on = row.station.platforms if row.station_id else []
+                row.platform_names = ', '.join(str(PLATFORM_NAMES.get(key, key)) for key in shows_on)
             agreement.consent_rows = [
                 (item['text'], terms.english_text(agreement.kind, item['key'], item['text']))
                 for item in answer.consents
@@ -323,7 +325,8 @@ class AgreementAdmin(SuperAppModelAdmin):
                 (kind, label, [a for a in accepted if a.kind == kind]) for kind, label in AgreementKind.choices
             ],
             'others': others,
-            'missing': Stations.objects.filter(disabled=False, is_public=True, agreement__isnull=True).order_by('title'),
+            'missing': Stations.objects.filter(disabled=False, is_public=True).filter(
+                Q(owner__isnull=True) | Q(owner__agreement__isnull=True)).order_by('title'),
         })
 
     @unfold.decorators.action(description=_('Export (CSV)'), permissions=['view'])
@@ -333,14 +336,34 @@ class AgreementAdmin(SuperAppModelAdmin):
         response.write('﻿')  # so spreadsheet apps read the diacritics as UTF-8
         writer = csv.writer(response)
         writer.writerow([name for name, _value in CSV_COLUMNS])
-        for agreement in Agreement.objects.select_related('latest_answer'):
+        for agreement in Agreement.objects.select_related('owner', 'latest_answer'):
             writer.writerow([_csv_cell(value(agreement, agreement.latest_answer)) for _name, value in CSV_COLUMNS])
         return response
+
+
+class AnswerStationInline(SuperAppTabularInline):
+    """Each station's details in an owner's answer, read-only."""
+
+    model = AgreementAnswerStation
+    extra = 0
+    can_delete = False
+    fields = ['station', 'name', 'website', 'facebook', 'stream_url', 'public_email', 'phone', 'whatsapp',
+              'artwork_preview']
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description=_('New logo'))
+    def artwork_preview(self, obj):
+        return logo_tag(station_artwork_url(obj.pk)) if obj.artwork else '-'
 
 
 @admin.register(AgreementAnswer, site=superapp_admin_site)
 class AgreementAnswerAdmin(SuperAppModelAdmin):
     """Every answer, read-only: the evidence is never edited."""
+
+    inlines = [AnswerStationInline]
 
     list_display = ['name', 'decision', 'legal_name', 'representative_name', 'terms_version', 'created_at']
     list_filter = ['agreement__kind', 'decision', 'owner_type', 'terms_version']
@@ -358,16 +381,24 @@ class AgreementAnswerAdmin(SuperAppModelAdmin):
         return [
             path('<int:answer_id>/artwork/', self.admin_site.admin_view(self.artwork_view),
                  name='radio_crestin_agreementanswer_artwork'),
+            path('station/<int:row_id>/artwork/', self.admin_site.admin_view(self.station_artwork_view),
+                 name='radio_crestin_agreementanswer_station_artwork'),
         ] + super().get_urls()
 
     def artwork_view(self, request, answer_id):
         """The logo an answer sent, from private storage, for the admin's previews."""
+        return self._picture(request, get_object_or_404(AgreementAnswer, pk=answer_id))
+
+    def station_artwork_view(self, request, row_id):
+        """The logo an owner's answer sent for one of its stations."""
+        return self._picture(request, get_object_or_404(AgreementAnswerStation, pk=row_id))
+
+    def _picture(self, request, holder):
         if not self.has_view_permission(request):
             raise PermissionDenied
-        answer = get_object_or_404(AgreementAnswer, pk=answer_id)
-        if not answer.artwork:
+        if not holder.artwork:
             raise Http404
-        with answer.artwork.open('rb') as file:
+        with holder.artwork.open('rb') as file:
             response = HttpResponse(file.read(), content_type='image/png')
         response['Cache-Control'] = 'private, max-age=3600'
         response['X-Content-Type-Options'] = 'nosniff'

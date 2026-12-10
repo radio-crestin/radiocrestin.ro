@@ -92,8 +92,8 @@ def site_url() -> str:
 
 
 def page_url(agreement: Agreement) -> str:
-    """/actualizare-radio/<station slug>/<code>/: the slug only reads well, the code opens the page."""
-    slug = agreement.station.slug if agreement.station_id else slugify(agreement.title)
+    """/actualizare-radio/<owner's name>/<code>/: the slug only reads well, the code opens the page."""
+    slug = slugify(agreement.owner.name if agreement.owner_id else agreement.title)
     return f'{site_url()}{terms_for(agreement).page_prefix}{slug or "pagina"}/{agreement.code}/'
 
 

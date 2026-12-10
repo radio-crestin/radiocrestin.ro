@@ -1,8 +1,10 @@
-"""What a station's answer would change on the station, and applying the changes an admin approves.
+"""What an owner's answer would change on its stations and on its public contacts, and applying the changes an
+admin approves.
 
-An answer never changes the station by itself: the agreement is flagged `to_review`, and an admin applies
-the changes it wants (or none). Stream addresses are only shown: they are changed by hand, in the station's
-streams, because a wrong one stops the station playing.
+An answer never changes a station by itself: the agreement is flagged `to_review`, and an admin applies the
+changes it wants (or none). Stream addresses are only shown: they are changed by hand, in the station's streams,
+because a wrong one stops the station playing. A change's key is `<station id>:<field>`, or `owner:<field>` for
+the owner's public contacts.
 """
 import uuid
 from dataclasses import dataclass
@@ -10,10 +12,10 @@ from dataclasses import dataclass
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
-from ..models import AgreementAnswer, Decision, Stations
-from . import agreements
+from ..models import AgreementAnswer, AgreementAnswerStation, Decision, Stations
+from . import agreements, station_owners
 
 FIELDS = (
     # (answer field, label, station field)
@@ -23,10 +25,12 @@ FIELDS = (
     ('phone', _('Public phone'), 'phone'),
     ('whatsapp', _('WhatsApp'), 'whatsapp'),
 )
+CONTACTS = {'public_email': _('Public email'), 'phone': _('Public phone'), 'whatsapp': _('WhatsApp')}
 FACEBOOK = 'facebook'
 STATION_FIELD = {key: station_field for key, _label, station_field in FIELDS}
 ARTWORK = 'artwork'
 STREAM = 'stream_url'
+OWNER = 'owner'
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,10 @@ class Change:
     current: str
     proposed: str
     can_apply: bool = True
+    # Whose: the station's title, or the owner's name.
+    group: str = ''
+    # The answer's station row, for its new logo.
+    row: int | None = None
 
 
 def _same(key: str, current: str, proposed: str) -> bool:
@@ -50,27 +58,61 @@ def _bare_site(url: str) -> str:
 
 
 def changes(answer: AgreementAnswer) -> list[Change]:
-    """What the answer changes on its station, compared with the station now."""
-    station: Stations | None = answer.agreement.station
-    if station is None or answer.decision != Decision.ACCEPT:
+    """What the answer changes: the owner's public contacts, then each station's details, compared with now."""
+    if answer.decision != Decision.ACCEPT:
+        return []
+    found = _owner_changes(answer)
+    # Before owners, the page sent only the contacts it had: an empty one changed nothing.
+    clears_contacts = answer.owner_contacts is not None
+    for row in answer.stations.select_related('answer', 'station', 'station__owner'):
+        if row.station is not None:
+            found += _station_changes(row, clears_contacts)
+    return found
+
+
+def _owner_changes(answer: AgreementAnswer) -> list[Change]:
+    owner = answer.agreement.owner
+    if owner is None or answer.owner_contacts is None:
         return []
     found = []
+    for key, label in CONTACTS.items():
+        proposed = (answer.owner_contacts.get(key) or '').strip()
+        current = getattr(owner, key) or ''
+        if not _same(key, current, proposed):
+            found.append(Change(f'{OWNER}:{key}', str(label), current, proposed, group=owner.name))
+    return found
+
+
+def _station_changes(row: AgreementAnswerStation, clears_contacts: bool) -> list[Change]:
+    station: Stations = row.station
+    found = []
+
+    def add(key, label, current, proposed, can_apply=True):
+        found.append(Change(f'{station.pk}:{key}', str(label), current, proposed, can_apply, station.title, row.pk))
+
     for key, label, station_field in FIELDS:
-        proposed = getattr(answer, key).strip()
+        proposed = getattr(row, key).strip()
+        if key in CONTACTS:
+            if proposed == station_owners.own_contact(station, key) or not (proposed or clears_contacts):
+                continue
+            # Empty: the owner's, as this answer gives it (applied with it), else as it is.
+            owners = (row.answer.owner_contacts or {}).get(key) or getattr(station.owner, key, '')
+            shown = proposed or gettext("The owner's: %(value)s") % {'value': owners or '-'}
+            add(key, label, getattr(station, station_field) or '', shown)
+            continue
         current = (getattr(station, station_field) or '').strip()
         if proposed and not _same(key, current, proposed):
-            found.append(Change(key, str(label), current, proposed))
-    proposed_page = agreements.facebook_page_id(answer.facebook) if answer.facebook.strip() else ''
+            add(key, label, current, proposed)
+    proposed_page = agreements.facebook_page_id(row.facebook) if row.facebook.strip() else ''
     if proposed_page and proposed_page.casefold() != (station.facebook_page_id or '').strip().strip('/').casefold():
-        found.append(Change(FACEBOOK, str(_('Facebook page')), agreements.facebook_url(station.facebook_page_id),
-                            agreements.facebook_url(proposed_page)))
-    if answer.artwork:
-        found.append(Change(ARTWORK, str(_('Logo')), station.thumbnail_url or '', answer.artwork.name))
-    proposed_stream = answer.stream_url.strip()
+        add(FACEBOOK, _('Facebook page'), agreements.facebook_url(station.facebook_page_id),
+            agreements.facebook_url(proposed_page))
+    if row.artwork:
+        add(ARTWORK, _('Logo'), station.thumbnail_url or '', row.artwork.name)
+    proposed_stream = row.stream_url.strip()
     current_streams = agreements.station_stream_urls(station)
     if proposed_stream and proposed_stream not in current_streams:
-        found.append(Change(STREAM, str(_('Stream URL')), '\n'.join(current_streams), proposed_stream,
-                            can_apply=False))
+        add(STREAM, _('Stream URL'), '\n'.join(current_streams), proposed_stream, can_apply=False)
     return found
 
 
@@ -82,37 +124,51 @@ def _website(value: str) -> str:
     return value if value.startswith(('https://', 'http://')) else f'https://{value}'
 
 
-def _apply_artwork(station: Stations, answer: AgreementAnswer):
-    with answer.artwork.open('rb') as file:
+def _apply_artwork(station: Stations, row: AgreementAnswerStation):
+    with row.artwork.open('rb') as file:
         picture = ContentFile(file.read())
     station.thumbnail.save(f'{station.slug}-{uuid.uuid4().hex[:8]}.png', picture, save=False)
 
 
 def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
-    """Applies the chosen changes to the station and closes the review; the others are dismissed."""
+    """Applies the chosen changes and closes the review; the others are dismissed. Returns the applied keys."""
     agreement = answer.agreement
-    station = agreement.station
-    applied = []
+    owner = agreement.owner
+    rows = {str(row.station_id): row for row in answer.stations.select_related('station') if row.station_id}
+    touched, applied = {}, []
     with transaction.atomic():
         for change in changes(answer):
             if change.key not in keys or not change.can_apply:
                 continue
-            if change.key == ARTWORK:
-                _apply_artwork(station, answer)
-            elif change.key == 'website':
-                station.website = _website(change.proposed)
-            elif change.key == FACEBOOK:
-                station.facebook_page_id = agreements.facebook_page_id(change.proposed)
+            target, name = change.key.split(':', 1)
+            if target == OWNER:
+                setattr(owner, name, answer.owner_contacts.get(name, '').strip())
+                touched[OWNER] = owner
             else:
-                setattr(station, STATION_FIELD[change.key], change.proposed)
+                row = rows[target]
+                station = touched.setdefault(target, row.station)
+                _apply_to_station(station, row, name, change)
             applied.append(change.key)
-        if applied:
-            station.save()
+        for target in touched.values():
+            target.save()
         answer.reviewed_at = timezone.now()
         answer.reviewed_by = user if getattr(user, 'pk', None) else None
         answer.applied_fields = applied
         answer.save(update_fields=['reviewed_at', 'reviewed_by', 'applied_fields'])
         agreement.to_review = False
-        agreement.title = station.title if station else agreement.title
+        agreement.title = owner.name if owner else agreement.title
         agreement.save(update_fields=['to_review', 'title', 'updated_at'])
     return applied
+
+
+def _apply_to_station(station: Stations, row: AgreementAnswerStation, name: str, change: Change):
+    if name == ARTWORK:
+        _apply_artwork(station, row)
+    elif name == 'website':
+        station.website = _website(change.proposed)
+    elif name == FACEBOOK:
+        station.facebook_page_id = agreements.facebook_page_id(change.proposed)
+    elif name in CONTACTS:
+        setattr(station, STATION_FIELD[name], getattr(row, name).strip())  # empty: the owner's
+    else:
+        setattr(station, STATION_FIELD[name], change.proposed)

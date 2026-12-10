@@ -1,19 +1,19 @@
-"""The stations list's update emails: the filter, each station's email, one email for several stations, and
-the station's link to copy (admin/station_update_emails.py)."""
+"""The stations list's side of the update emails, which go to station owners: the filter, the station's "Update
+email" (its owner's, with every station of the owner), sending to the owners of the selected stations, "Same
+owner", and the station page's link (admin/station_update_emails.py, admin/update_emails.py)."""
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ..models import Agreement, AgreementStatus
+from ..models import Agreement, AgreementStatus, StationOwner, Stations
 from ..services import agreement_emails, agreement_terms as terms, agreements
-from ..tasks.agreement_emails import send_agreement_requests_together
+from ..tasks.agreement_emails import send_agreement_request
 from .test_agreements import titled_station
 
-ONE = 'superapp.apps.radio_crestin.admin.station_update_emails.send_agreement_request.delay'
-TOGETHER = 'superapp.apps.radio_crestin.admin.station_update_emails.send_agreement_requests_together.delay'
+ONE = 'superapp.apps.radio_crestin.admin.update_emails.send_agreement_request.delay'
 CHANGELIST = reverse('admin:radio_crestin_stations_changelist')
 
 
@@ -33,7 +33,7 @@ class FilterTests(StationUpdateEmailsTestCase):
         response = self.client.get(CHANGELIST, {'update_email': value})
         return {station.slug for station in response.context['cl'].result_list}
 
-    def test_filters_by_where_the_update_email_stands(self):
+    def test_filters_by_where_the_owners_update_email_stands(self):
         sent = titled_station('radio-sent', 'Radio Sent', email='a@example.com')
         agreements.mark_sent(agreements.for_station(sent))
         reviewed = titled_station('radio-review', 'Radio Review', email='b@example.com')
@@ -45,33 +45,53 @@ class FilterTests(StationUpdateEmailsTestCase):
         self.assertEqual(self.shown('accepted'), {'radio-review'})
         self.assertEqual(self.shown('to_review'), {'radio-review'})
         self.assertEqual(self.shown('no_address'), {'radio-vocea'})
+        self.assertEqual(self.shown('no_owner'), {'radio-speranta', 'radio-vocea'})
 
-    def test_each_row_has_its_email_button(self):
+    def test_the_list_has_no_update_email_column(self):
         page = self.client.get(CHANGELIST).content.decode()
-        self.assertIn(reverse('admin:radio_crestin_stations_update_email', args=(self.speranta.pk,)), page)
+        self.assertNotIn(reverse('admin:radio_crestin_stations_update_email', args=(self.speranta.pk,)), page)
 
 
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class StationEmailTests(StationUpdateEmailsTestCase):
-    def test_shows_the_email_ready_to_send_or_copy_and_creates_the_link(self):
-        page = self.update_email(self.speranta)
-        agreement = Agreement.objects.get(station=self.speranta)
-        body = page.content.decode()
+    def test_is_the_owners_email_with_every_station_sharing_its_address(self):
+        elim = titled_station('radio-elim', 'Radio Elim', email='contact@radioelim.ro')
+        kids = titled_station('radio-elim-kids', 'Radio Elim Kids', email='Contact@RadioElim.ro; alt@example.com')
+        titled_station('radio-other', 'Radio Other', email='other@example.com')
+
+        page = self.update_email(kids)
+
+        owner = Stations.objects.get(pk=elim.pk).owner
+        self.assertEqual(set(owner.stations.values_list('slug', flat=True)), {'radio-elim', 'radio-elim-kids'})
+        self.assertEqual((owner.name, owner.email), ('Radio Elim', 'contact@radioelim.ro'))
+        agreement = Agreement.objects.get(owner=owner)
         self.assertContains(page, terms.page_url(agreement))
-        self.assertContains(page, 'Actualizare date Radio Speranța')
-        self.assertIn('mailto:contact%40radiosperanta.ro?subject=Actualizare%20date%20Radio%20Speran', body)
-        self.assertIn('data-copy=', body)
+        self.assertContains(page, 'Actualizare date Radio Elim și Radio Elim Kids')
+        self.assertContains(page, '- Radio Elim Kids')
+        self.assertIn('mailto:contact%40radioelim.ro?subject=', page.content.decode())
 
-    def test_send_saves_the_address_and_queues_the_email(self):
+    def test_sending_counts_for_the_owner_so_for_all_its_stations(self):
+        elim = titled_station('radio-elim', 'Radio Elim', email='contact@radioelim.ro')
+        kids = titled_station('radio-elim-kids', 'Radio Elim Kids', email='contact@radioelim.ro')
         with patch(ONE) as queued:
-            response = self.update_email(self.vocea, do='send', to='Office@RVE.ro', back=CHANGELIST + '?update_email=not_sent')
-        agreement = Agreement.objects.get(station=self.vocea)
+            self.update_email(elim, do='send', to='Office@RadioElim.ro')
+        agreement = Agreement.objects.get(owner__stations=elim)
         queued.assert_called_once_with(agreement.pk)
-        self.assertEqual(agreement.send_to, 'office@rve.ro')
-        self.assertRedirects(response, CHANGELIST + '?update_email=not_sent', fetch_redirect_response=False)
+        send_agreement_request(agreement.pk)
 
-    def test_counts_an_email_the_admin_sent_by_hand(self):
-        self.update_email(self.speranta, do='mark_sent', to='contact@radiosperanta.ro')
-        agreement = Agreement.objects.get(station=self.speranta)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['office@radioelim.ro'])
+        agreement.refresh_from_db()
+        self.assertEqual((agreement.status, agreement.sent_count), (AgreementStatus.SENT, 1))
+        waiting = self.client.get(CHANGELIST, {'update_email': 'waiting'}).context['cl'].result_list
+        self.assertEqual({station.pk for station in waiting}, {elim.pk, kids.pk})
+        self.assertEqual(StationOwner.objects.get(stations=kids).email, 'office@radioelim.ro')
+
+    def test_goes_back_to_the_station(self):
+        response = self.update_email(self.speranta, do='mark_sent', to='contact@radiosperanta.ro')
+        self.assertRedirects(response, reverse('admin:radio_crestin_stations_change', args=(self.speranta.pk,)),
+                             fetch_redirect_response=False)
+        agreement = agreements.for_station(self.speranta)
         self.assertEqual((agreement.status, agreement.sent_count), (AgreementStatus.SENT, 1))
         self.assertContains(self.update_email(self.speranta), 'Reamintire: Actualizare date Radio Speranța')
 
@@ -80,63 +100,77 @@ class StationEmailTests(StationUpdateEmailsTestCase):
             page = self.update_email(self.vocea, do='send', to='nope')
         queued.assert_not_called()
         self.assertContains(page, 'Write a valid email address.')
-        self.assertEqual(Agreement.objects.get(station=self.vocea).send_to, '')
 
     def test_goes_back_only_to_this_site(self):
-        response = self.update_email(self.speranta, do='mark_sent', to='a@example.com', back='https://evil.example/')
-        self.assertRedirects(response, CHANGELIST, fetch_redirect_response=False)
+        url = reverse('admin:radio_crestin_stations_update_email', args=(self.speranta.pk,))
+        response = self.client.post(url + '?next=https://evil.example/', {'do': 'mark_sent', 'to': 'a@example.com'})
+        self.assertRedirects(response, reverse('admin:radio_crestin_stations_change', args=(self.speranta.pk,)),
+                             fetch_redirect_response=False)
 
 
-class TogetherTests(StationUpdateEmailsTestCase):
-    def act(self, **extra):
-        data = {'action': 'send_update_emails_together', '_selected_action': [self.speranta.pk, self.vocea.pk]}
-        return self.client.post(CHANGELIST, {**data, **extra})
+class SeveralStationsTests(StationUpdateEmailsTestCase):
+    def test_one_email_per_owner(self):
+        kids = titled_station('radio-speranta-kids', 'Radio Speranța Kids', email='contact@radiosperanta.ro')
+        data = {'action': 'send_update_emails', '_selected_action': [self.speranta.pk, kids.pk, self.vocea.pk]}
+        with patch(ONE) as queued:
+            page = self.client.post(CHANGELIST, data)
+            self.assertContains(page, 'Radio Speranța, Radio Speranța Kids')
+            self.assertContains(page, 'No email address')
+            self.client.post(CHANGELIST, {**data, 'confirm': 'yes'})
+        owner = StationOwner.objects.get(stations=kids)
+        queued.assert_called_once_with(Agreement.objects.get(owner=owner).pk)
 
-    def test_shows_one_email_with_every_link_then_sends_it(self):
-        page = self.act()
-        chosen = list(Agreement.objects.filter(station__in=[self.speranta, self.vocea]))
-        self.assertContains(page, 'Actualizare date Radio Speranța și Radio Vocea Evangheliei')
-        for agreement in chosen:
-            self.assertContains(page, terms.page_url(agreement))
-        self.assertContains(page, 'value="contact@radiosperanta.ro"')
+    def test_same_owner_moves_the_stations_and_removes_the_emptied_owner(self):
+        agreements.for_station(self.speranta)
+        agreements.for_station(self.vocea)
+        target = StationOwner.objects.get(stations=self.speranta)
+        data = {'action': 'same_owner', '_selected_action': [self.speranta.pk, self.vocea.pk]}
 
-        with patch(TOGETHER) as queued:
-            self.act(confirm='yes', to='office@rve.ro')
-        ids, to = queued.call_args.args
-        self.assertEqual((sorted(ids), to), (sorted(a.pk for a in chosen), 'office@rve.ro'))
-        self.assertEqual(set(Agreement.objects.values_list('send_to', flat=True)), {'office@rve.ro'})
+        self.assertContains(self.client.post(CHANGELIST, data), 'One owner for 2 stations')
+        response = self.client.post(CHANGELIST, {**data, 'confirm': 'yes', 'owner': target.pk})
 
-    def test_the_email_goes_out_once_and_counts_for_every_station(self):
-        chosen = [agreements.for_station(self.speranta), agreements.for_station(self.vocea)]
-        send_agreement_requests_together([a.pk for a in chosen], 'office@rve.ro')
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['office@rve.ro'])
-        for agreement in chosen:
-            self.assertIn(terms.page_url(agreement), mail.outbox[0].body)
-            agreement.refresh_from_db()
-            self.assertEqual((agreement.status, agreement.sent_count), (AgreementStatus.SENT, 1))
+        self.assertRedirects(response, reverse('admin:radio_crestin_stationowner_change', args=(target.pk,)),
+                             fetch_redirect_response=False)
+        self.assertEqual(set(target.stations.all()), {self.speranta, self.vocea})
+        self.assertEqual(StationOwner.objects.count(), 1)
+        self.assertEqual(Agreement.objects.count(), 1)
 
-    def test_many_stations_are_counted_in_the_subject(self):
-        many = [agreements.for_station(titled_station(f'r{n}', f'Radio {n}')) for n in range(4)]
-        self.assertEqual(agreement_emails.joint_request_email(many, 'a@example.com').subject,
-                         'Actualizare date pentru 4 stații')
-        self.assertEqual(agreement_emails._stations(20), '20 de stații')
-        self.assertEqual(agreement_emails._stations(101), '101 stații')
-
-    def test_refuses_a_bad_address(self):
-        with patch(TOGETHER) as queued:
-            self.assertContains(self.act(confirm='yes', to='nope'), 'Write a valid email address.')
-        queued.assert_not_called()
+    def test_same_owner_can_make_a_new_one(self):
+        data = {'action': 'same_owner', '_selected_action': [self.speranta.pk, self.vocea.pk], 'confirm': 'yes',
+                'owner': 'new', 'name': 'Asociația Speranța'}
+        self.client.post(CHANGELIST, data)
+        owner = StationOwner.objects.get()
+        self.assertEqual((owner.name, owner.email), ('Asociația Speranța', 'contact@radiosperanta.ro'))
+        self.assertEqual(owner.stations.count(), 2)
 
 
 class StationPageTests(StationUpdateEmailsTestCase):
-    def test_shows_the_update_link_with_a_copy_button(self):
+    def test_shows_the_owner_and_its_update_link_with_a_copy_button(self):
         change = reverse('admin:radio_crestin_stations_change', args=(self.speranta.pk,))
-        self.assertContains(self.client.get(change), 'Create it')
+        self.assertContains(self.client.get(change), 'No owner yet')
         agreement = agreements.for_station(self.speranta)
         page = self.client.get(change)
         self.assertContains(page, f'data-copy="{terms.page_url(agreement)}"')
         self.assertContains(page, 'Copy link')
+        self.assertContains(page, reverse('admin:radio_crestin_stationowner_update_email', args=(agreement.owner_id,)))
+
+
+class OwnerAdminTests(StationUpdateEmailsTestCase):
+    def test_lists_owners_with_their_stations_and_sends_from_the_owner(self):
+        agreement = agreements.for_station(self.speranta)
+        listed = self.client.get(reverse('admin:radio_crestin_stationowner_changelist'))
+        self.assertContains(listed, 'Radio Speranța')
+        page = self.client.get(reverse('admin:radio_crestin_stationowner_change', args=(agreement.owner_id,)))
+        self.assertContains(page, terms.page_url(agreement))
+        self.assertContains(page, reverse('admin:radio_crestin_stationowner_update_email', args=(agreement.owner_id,)))
+        email = self.client.get(reverse('admin:radio_crestin_stationowner_update_email', args=(agreement.owner_id,)))
+        self.assertContains(email, agreement_emails.request_email(agreement).subject)
+
+    def test_create_for_every_station_groups_them_by_email(self):
+        titled_station('radio-speranta-kids', 'Radio Speranța Kids', email='CONTACT@radiosperanta.ro')
+        self.client.get(reverse('admin:radio_crestin_stationowner_create_missing'))
+        self.assertEqual(StationOwner.objects.count(), 2)
+        self.assertEqual(StationOwner.objects.get(email='contact@radiosperanta.ro').stations.count(), 2)
 
 
 class PermissionTests(StationUpdateEmailsTestCase):
@@ -165,8 +199,11 @@ class PermissionTests(StationUpdateEmailsTestCase):
             self.assertEqual(self.update_email(self.speranta, do='send', to='a@example.com').status_code, 403)
             self.client.post(CHANGELIST, {'action': 'send_update_emails', '_selected_action': [self.speranta.pk],
                                           'confirm': 'yes'})
+            self.client.post(CHANGELIST, {'action': 'same_owner', '_selected_action': [self.speranta.pk],
+                                          'confirm': 'yes', 'owner': 'new'})
         queued.assert_not_called()
-        self.assertEqual(Agreement.objects.get(pk=self.agreement.pk).send_to, 'contact@radiosperanta.ro')
+        self.assertEqual(StationOwner.objects.count(), 1)
+        self.assertEqual(agreements.recipient(Agreement.objects.get(pk=self.agreement.pk)), 'contact@radiosperanta.ro')
 
     def test_the_evidence_export_and_links_need_the_agreement_view_right(self):
         for name, args in (('evidence_report', ()), ('export_csv', ()), ('open_page', (self.agreement.pk,))):

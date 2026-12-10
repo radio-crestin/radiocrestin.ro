@@ -2,13 +2,16 @@
 {% if reminder %}
 Revin cu un mesaj scurt, în caz că nu ați apucat să-l vedeți pe primul.
 {% endif %}
-Sunt Iosif Nicolae, de la Radio Creștin. Redăm gratuit fluxul live al stației {{ title }} pe site și în aplicațiile noastre. Actualizăm acum datele stațiilor.
-
-Vă rog să verificați datele stației și să le actualizați dacă este nevoie. Am completat deja ce știm. Formularul durează două-trei minute:
+Sunt Iosif Nicolae, de la Radio Creștin. {% if stations|length == 1 %}Redăm gratuit fluxul live al stației {{ stations.0 }} pe site și în aplicațiile noastre.{% else %}Redăm gratuit, pe site și în aplicațiile noastre, fluxurile live ale stațiilor:
+{% for title in stations %}- {{ title }}
+{% endfor %}{% endif %}
+Actualizăm acum datele stațiilor. Vă rog să verificați {% if stations|length == 1 %}datele stației{% else %}datele fiecărei stații{% endif %} și să le actualizați dacă este nevoie. Am completat deja ce știm. Formularul durează câteva minute{% if stations|length > 1 %} și le cuprinde pe toate{% endif %}:
 
 {{ page_url }}
 
-Linkul este destinat doar stației {{ title }}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+Dacă dețineți și alte stații care nu sunt încă în Radio Creștin, le puteți adăuga în același formular.
+
+Linkul este destinat doar {% if stations|length == 1 %}stației {{ stations.0 }}{% else %}acestor stații{% endif %}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
 
 Mulțumesc,
 {{ sender_name }}

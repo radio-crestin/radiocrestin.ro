@@ -69,6 +69,8 @@ def create_station(message: ContactMessage) -> Stations:
         station_order=next_order,
         disabled=True,
         is_public=False,
+        # Asked for from its owner's update page: the owner's, so its next update email lists it too.
+        owner_id=message.station_owner_id,
     )
     logo = message.images.filter(role=ContactImageRole.LOGO).first()
     if logo:
