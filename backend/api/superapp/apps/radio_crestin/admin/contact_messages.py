@@ -7,6 +7,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from unfold.enums import ActionVariant
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import CLOSED_STATUSES, ContactKind, ContactMessage, ContactStatus
@@ -233,6 +234,7 @@ class ContactMessageAdmin(SuperAppModelAdmin):
         messages.success(request, done)
         return redirect(reverse(open_url_name, args=(draft.pk,)))
 
+    @shows_own_page
     @unfold.decorators.action(
         description=_('Create draft station'), icon='radio', variant=ActionVariant.PRIMARY,
         permissions=['create_draft_station'],
@@ -247,6 +249,7 @@ class ContactMessageAdmin(SuperAppModelAdmin):
             open_url_name='admin:radio_crestin_stations_change',
         )
 
+    @shows_own_page
     @unfold.decorators.action(
         description=_('Create draft announcement'), icon='campaign', variant=ActionVariant.PRIMARY,
         permissions=['create_draft_announcement'],

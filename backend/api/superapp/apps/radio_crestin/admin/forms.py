@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.admin import TabularInline
 from unfold.widgets import UnfoldAdminTextareaWidget
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import Form, FormKind, FormQuestion, FormSubmission, QuestionType
@@ -111,14 +112,17 @@ class FormAdmin(SuperAppModelAdmin):
         page = reverse('api_v1_form_page', args=(form.slug,))
         return request.build_absolute_uri(f'{page}?theme={theme}#device_id=admin-preview&platform=web')
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Preview (light)'), attrs={'target': '_blank'})
     def preview_light(self, request, object_id):
         return redirect(self._page_url(request, get_object_or_404(Form, pk=object_id), 'light'))
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Preview (dark)'), attrs={'target': '_blank'})
     def preview_dark(self, request, object_id):
         return redirect(self._page_url(request, get_object_or_404(Form, pk=object_id), 'dark'))
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Results'))
     def view_results(self, request, object_id):
         form = get_object_or_404(Form, pk=object_id)
@@ -135,6 +139,7 @@ class FormAdmin(SuperAppModelAdmin):
             'csv_url': reverse('admin:radio_crestin_form_export_csv', args=(form.pk,)),
         })
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Export answers (CSV)'))
     def export_csv(self, request, object_id):
         form = get_object_or_404(Form, pk=object_id)

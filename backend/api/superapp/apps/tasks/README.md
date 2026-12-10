@@ -1,6 +1,21 @@
 # Django SuperApp - Tasks
+[CHANGELOG.md](CHANGELOG.md) lists the changes of every version and the upgrade steps to do by hand after `copier update`.
+
+### What you get
+
+A "Celery Management" sidebar group with the results of every task and the schedules of celery beat.
+
+![Task results](docs/screenshots/task-results.png)
+**Task results**: every task run with its schedule, state and worker; "Drop all tasks" empties the queues and results.
+
+![Scheduled tasks](docs/screenshots/scheduled-tasks.png)
+**Scheduled tasks**: celery beat's schedules (crontab, interval, clocked, solar), edited in the admin.
+
+![Failed task](docs/screenshots/failed-task.png)
+**Task detail**: arguments, result and traceback of a single run.
+
 ### Getting Started
-1. Setup the project using the instructions from https://django-superapp.bringes.io/
+1. Create the project with `django_superapp bootstrap-project` (run `django_superapp docs` to download the latest best practices).
 2. Setup `tasks` app using the below instructions:
 ```bash
 cd my_superapp;
@@ -9,74 +24,44 @@ django_superapp bootstrap-app \
     --template-repo https://github.com/django-superapp/django-superapp-tasks ./tasks;
 cd ../../;
 ```
+3. No migrations: the app has no models (`superapp.yml`: `migrations: shipped`).
+
+## Settings
+
+The component configures Celery (broker, results in the database, `django_celery_beat`'s database scheduler) in
+its `settings.py`; projects don't edit that file.
+
+### Broker
+
+- `CELERY_BROKER_URL` (environment): the broker URL, any broker Celery supports (`redis://...`, `amqp://...`).
+- `REDIS_BROKER_URL` (environment): used as the broker when `CELERY_BROKER_URL` is unset or empty, and for the Redis
+  cache below.
+
+### Cache
+
+Celery's `django-cache` backend uses the project's default cache.
+
+- If the project's `superapp/settings.py` defines `CACHES`, the component keeps it.
+- If it defines none and `REDIS_BROKER_URL` is set, the component configures a Redis cache on that URL.
+
+## Dropping all tasks
+
+`python manage.py truncate_all_tasks` (or "Drop all tasks" on the task results page) purges the pending messages of
+the broker queues and deletes the stored task results. It purges the app's configured queues and `priority`; name
+other queues with `--queue` (repeatable). Only the queues are purged, so the cache and anything else on the broker's
+server stay.
 
 ## Docker Compose Configuration
 
-To enable Celery workers for task processing, add the following services to your `docker-compose.yml`:
+The default-project's `docker-compose.yml` already has both workers, in the `workers` profile, which
+`make start-docker` turns on when `superapp/apps/tasks` exists:
 
-### Priority Worker Service
-```yaml
-priority-worker:
-  build:
-    context: .
-    dockerfile: Dockerfile
-  restart: unless-stopped
-  depends_on:
-    - "postgres"
-    - "redis"
-  volumes:
-    - .:/app:delegated
-    - /app/__pycache__
-    - /app/**/__pycache__
-  env_file:
-    - .env
-  command: ./scripts/run-priority-worker.sh
-  healthcheck:
-    test: ["CMD", "ps", "aux", "|", "grep", "[c]elery -A superapp worker"]
-    interval: 30s
-    timeout: 10s
-    retries: 3
-  logging:
-    driver: "json-file"
-    options:
-      max-file: "5"
-      max-size: "100m"
-```
+- **worker** (`./scripts/run-worker.sh`): regular tasks.
+- **priority-worker** (`./scripts/run-priority-worker.sh`): the `priority` queue (backups, for example).
 
-### Worker Service
-```yaml
-worker:
-  build:
-    context: .
-    dockerfile: Dockerfile
-  restart: unless-stopped
-  depends_on:
-    - "postgres"
-    - "redis"
-  volumes:
-    - .:/app:delegated
-    - /app/__pycache__
-    - /app/**/__pycache__
-  env_file:
-    - .env
-  command: ./scripts/run-worker.sh
-  healthcheck:
-    test: ["CMD", "ps", "aux", "|", "grep", "[c]elery -A superapp worker"]
-    interval: 30s
-    timeout: 10s
-    retries: 3
-  logging:
-    driver: "json-file"
-    options:
-      max-file: "5"
-      max-size: "100m"
-```
-
-These services provide:
-- **priority-worker**: Handles high-priority tasks
-- **worker**: Handles regular tasks
-- Both services include health checks and proper logging configuration
-- Dependencies on postgres and redis are properly configured
+Both depend on `postgres` (healthy) and `redis`, read `.env` and report their health with
+`python scripts/healthcheck.py worker`. A project made from an older default-project that lacks them copies the two
+services from the default-project's `docker-compose.yml`.
 
 ## Adding Tasks to Other Apps
 

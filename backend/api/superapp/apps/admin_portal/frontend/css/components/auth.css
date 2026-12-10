@@ -1,0 +1,30 @@
+/* Sign-in, its second step and the error pages (authentication's
+ * allauth/layouts/base.html, admin_portal's errors/base.html): one card in
+ * the middle of a soft page, the brand above it, the way back below.
+ * Tokens only; works at 390 px. */
+@layer components {
+  body.el-auth { @apply bg-bg-sub!; }
+  .el-auth-wrap { @apply min-h-screen grid place-items-center px-4 py-10; }
+  .el-auth-col { @apply w-full max-w-[400px] flex flex-col gap-5; }
+  .el-auth-col.el-wide { @apply max-w-[560px]; }
+  .el-auth-brand { @apply flex items-center gap-2.5 self-center text-text no-underline; }
+  .el-auth-brand .el-brand-mark { @apply w-8 h-8 rounded-lg; }
+  .el-auth-brand .el-brand-name b { @apply text-[16px]; }
+  .el-auth-card { @apply flex flex-col gap-4 p-7 rounded-xl bg-raised; box-shadow: var(--ring); }
+  .el-auth-title { @apply text-[20px] leading-7 font-semibold tracking-[-0.01em] text-text; }
+  .el-auth-sub { @apply text-[16px] leading-6 font-semibold text-text; }
+  .el-auth-text { @apply text-text-2 text-[14px] leading-5; }
+  .el-auth-form { @apply flex flex-col gap-4; }
+  .el-auth-actions { @apply flex flex-col gap-2 mt-1; }
+  .el-auth-or { @apply flex items-center gap-3 text-text-3 text-[12px]; }
+  .el-auth-or::before, .el-auth-or::after { @apply content-[''] flex-1 h-px bg-border; }
+  .el-auth-links { @apply flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px]; }
+  .el-input.el-input-lg { @apply h-10; }
+  .el-auth-err { @apply text-bad-fg text-[13px]; }
+  .el-auth-err ul { @apply m-0 p-0 list-none; }
+  .el-auth-code { @apply text-center tracking-[0.3em] font-mono text-[18px]! h-11!; }
+  .el-auth-ic { @apply w-10 h-10 rounded-full grid place-items-center; }
+  .el-auth-ic.el-bad { @apply bg-bad-bg text-bad-fg; }
+  .el-auth-ic.el-warn { @apply bg-warn-bg text-warn-fg; }
+  .el-auth-ic.el-info { @apply bg-info-bg text-info-fg; }
+}

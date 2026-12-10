@@ -1,0 +1,9 @@
+{% load ui %}{% comment %}
+A small segmented switch: choices are ui.pages.Choice.
+With name: radio buttons of a form (value = the chosen one). With links
+(Choice.href): one link per choice, the current one marked.
+Arguments: choices, value, name, label (for screen readers), mono (mono font).
+Without choices, the children are the options (buttons with class
+el-seg-opt that a script switches, aria-current on the chosen one): then
+css (more classes) and extra_attrs (captured, e.g. hidden / x-bind:hidden).
+{% endcomment %}{% if not choices %}<span class="el-seg{% if mono %} el-seg-mono{% endif %}{% if css %} {{ css }}{% endif %}" role="group" aria-label="{{ label }}"{% if extra_attrs %} {{ extra_attrs }}{% endif %}>{{ children }}</span>{% elif name %}<div class="el-seg{% if mono %} el-seg-mono{% endif %}" role="radiogroup" aria-label="{{ label }}">{% for choice in choices %}<label class="el-seg-opt"><input type="radio" class="el-sr" name="{{ name }}" value="{{ choice.value }}"{% if choice.value == value %} checked{% endif %}><span>{% if choice.icon %}{% icon choice.icon size=13 %}{% endif %}{{ choice.label }}{% if choice.count is not None %} <span class="el-num el-muted">({{ choice.count }})</span>{% endif %}</span></label>{% endfor %}</div>{% else %}<nav class="el-seg{% if mono %} el-seg-mono{% endif %}" aria-label="{{ label }}">{% for choice in choices %}<a class="el-seg-opt" href="{{ choice.href }}"{% if choice.value == value %} aria-current="true"{% endif %}><span>{% if choice.icon %}{% icon choice.icon size=13 %}{% endif %}{{ choice.label }}{% if choice.count is not None %} <span class="el-num el-muted">({{ choice.count }})</span>{% endif %}</span></a>{% endfor %}</nav>{% endif %}

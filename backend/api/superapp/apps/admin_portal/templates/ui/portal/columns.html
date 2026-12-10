@@ -1,0 +1,32 @@
+{% load i18n ui %}{% comment %}
+"Columns" next to a list's search (ui/columns.py): a box per column, the
+person's choice saved for them and this list. The first column (and the
+admin's link and editable columns) can't be hidden. Its own form: the table's
+form (actions) is a sibling, never a parent. Context: column_choice
+[(name, label, shown, fixed)], columns_field.
+{% endcomment %}<div class="el-menu el-colpick" x-data="elMenu" data-columns>
+    <button type="button" class="el-btn" x-ref="trigger" aria-haspopup="true" x-bind:aria-expanded="open" x-on:click="toggle()" aria-controls="ui-columns-pop">
+        {% icon "columns" size=15 %}{% trans "Columns" %}{% icon "chevdown" size=13 stroke=2 %}
+    </button>
+    <div class="el-pop el-menu-pop el-colpick-pop" id="ui-columns-pop" role="group" aria-label="{% trans 'Columns' %}" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-end.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)">
+        <form method="post" hx-boost="false">
+            {% csrf_token %}
+            <input type="hidden" name="{{ columns_field }}" value="1">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="el-pop-head">{% trans "Show these columns" %}</div>
+            <div class="el-pop-list">
+                {% for name, label, shown, fixed in column_choice %}
+                    <label class="el-pop-opt el-colpick-opt{% if fixed %} el-colpick-fixed{% endif %}">
+                        <input type="checkbox" name="columns" value="{{ name }}"{% if shown %} checked{% endif %}{% if fixed %} disabled{% endif %}>
+                        <span class="el-opt-main">{{ label|capfirst }}</span>
+                        {% if fixed %}{% icon "lock" size=13 css="el-opt-ic" %}<span class="el-sr">{% trans "Always shown" %}</span>{% endif %}
+                    </label>
+                {% endfor %}
+            </div>
+            <div class="el-colpick-foot">
+                <span class="el-hint">{% trans "Remembered for you." %}</span>
+                <button type="submit" class="el-btn el-btn-sm el-btn-primary">{% trans "Show" %}</button>
+            </div>
+        </form>
+    </div>
+</div>

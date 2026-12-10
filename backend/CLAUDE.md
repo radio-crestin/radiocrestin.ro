@@ -15,9 +15,9 @@ Radio Crestin Backend is a **Christian Radio Stations Directory** system providi
 
 ## Tech Stack
 
-**Backend:** Django 5.1 with SuperApp architecture, PostgreSQL (TimescaleDB), Redis, Celery
+**Backend:** Django 6.0 with SuperApp architecture (shared apps from github.com/superapp-labs), PostgreSQL (TimescaleDB), Redis, Celery
 **API:** Strawberry Django GraphQL
-**Frontend:** Django Admin with django-unfold theme, TailwindCSS + Flowbite, Alpine.js
+**Frontend:** Django Admin with django-unfold and admin_portal's theme (htmx, Alpine.js's CSP build), under a Content Security Policy
 **Streaming:** FFmpeg + NGINX live HLS (`streaming/`), one pod per station, managed by a stream controller
 **Infrastructure:** Docker, Kubernetes, S3-compatible storage
 
@@ -55,7 +55,6 @@ make sync-prod-db-clean       # Sync production data locally (CAUTION)
 
 ### Development Tools
 ```bash
-make start-tailwind-watch     # Watch TailwindCSS changes for admin
 make run-all-scrapers         # Test metadata scraping functionality
 make collectstatic            # Collect static files
 ```
@@ -128,6 +127,17 @@ item's picture) is copied into the bucket, compressed, within seconds of being n
 - All database interactions should go through services layer
 - Services handle business logic, views handle request/response
 
+### Shared apps (superapp-labs)
+`admin_portal`, `authentication`, `tasks`, `graphql`, `backups`, `health` and `api_docs` are copies of
+github.com/superapp-labs templates (`.copier-answers.yml` says which version). Update one with
+`django_superapp update superapp/apps/<app>` (pip install django_superapp), do every "Upgrade notes" step it
+prints, and keep our edits small and generic: settings go in `superapp/settings.py`, backup types in
+`backups/config/`, sidebar entries in `radio_crestin/settings.py`.
+- **Dependencies**: `requirements.txt` files give ranges, `constraints.txt` the exact versions; `make lock` (in
+  `api/`) recompiles it and runs pip-audit. Django stays on 6.0 until the shared apps support 6.1.
+- **Migrations**: the shared apps ship theirs, except `backups` (`make makemigrations`). `run-migrations.sh`
+  runs `adopt_authentication_migrations` before `migrate` (databases made by our old squashed 0001).
+
 ### Admin Integration
 ```python
 # Example admin registration
@@ -140,6 +150,17 @@ class MyModelAdmin(SuperAppModelAdmin):
     search_fields = ['name', 'slug']
     autocomplete_fields = ['related_field']
 ```
+
+### Admin pages under the Content Security Policy
+- Load nothing from another host: vendor a script or font into an app's `static/` (`manage.py check` fails,
+  admin_portal.E003, on a template that loads from a CDN).
+- No inline event handlers (`onclick=`); an inline `<script>` carries `nonce="{{ csp_nonce }}"`, or lives in a
+  static file. Images may come from any https host (`SECURE_CSP["img-src"]` in `superapp/settings.py`).
+- Unfold actions answer GET with a confirmation and act on POST; mark one whose GET only opens a page with
+  `@shows_own_page` (`superapp.apps.admin_portal.post_actions`).
+- A request without a session may send 64 KB: a public API path that takes more goes in
+  `SUPERAPP_BODY_LIMITS["api"]` (`superapp/settings.py`).
+- Staff sign in with a second factor; tests sign in with `force_login`.
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:

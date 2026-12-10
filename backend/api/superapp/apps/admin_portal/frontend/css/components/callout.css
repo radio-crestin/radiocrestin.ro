@@ -1,0 +1,28 @@
+/* Callouts and the next step (callout.html, next_step.html). */
+@layer components {
+  .el-note-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .el-note-action { flex: none; align-self: center; }
+  .el-note.el-ok { background: var(--ok-bg); color: var(--text); }
+  .el-note.el-ok > .el-ic { color: var(--ok-fg); }
+  .el-note.el-brand { background: var(--primary-soft); color: var(--text); }
+  .el-note.el-brand > .el-ic { color: var(--primary-text); }
+  .el-messages { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .el-next-step {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px;
+    background: var(--raised); box-shadow: var(--ring);
+  }
+  .el-next-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; flex: none; background: var(--primary-soft); color: var(--primary-text); }
+  /* A warning is a note in amber, its action at the end. */
+  .el-next-warn { background: var(--warn-bg); box-shadow: none; }
+  .el-next-warn .el-next-ic { background: transparent; color: var(--warn-fg); width: 20px; }
+  .el-next-bad .el-next-ic { background: var(--bad-bg); color: var(--bad-fg); }
+  .el-next-ok .el-next-ic { background: var(--ok-bg); color: var(--ok-fg); }
+  .el-next-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .el-next-text b { color: var(--text); font-weight: 600; }
+  .el-next-text span { color: var(--text-2); }
+  .el-empty-action { margin-top: 8px; }
+}
+@media (max-width: 640px) {
+  .el-next-step { flex-wrap: wrap; }
+  .el-next-step > .el-btn { margin-left: 40px; }
+}

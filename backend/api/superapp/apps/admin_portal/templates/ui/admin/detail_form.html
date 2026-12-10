@@ -1,0 +1,73 @@
+{% extends "admin/change_form.html" %}
+{% load i18n admin_urls admin_modify static unfold ui %}
+{% comment %}
+The theme's record page (ui/admin.py UIDetailMixin, every admin unless
+ui_detail = False): the page header (crumb, the record's name, one sentence,
+its actions: the admin's actions_detail as buttons, grouped ones in an
+icon-only "…" menu with the destructive ones in red: ui/admin.py action_nav),
+the next step, one card per fieldset that edits in place, the
+inlines, and "Details" on the right. The page stays Django's one change
+form. Unfold's change_form_(outer_)before/after_template panels keep their
+places (outer: around the form; inner: above the cards, under the inlines).
+The add page is Unfold's form as before. Both forms carry what the page
+showed (`ui_seen`, utilities/seen.py): a Save writes only what the person
+changed.
+{% endcomment %}
+{% block nav-global-side %}{% if not change %}{{ block.super }}{% endif %}{% endblock %}
+{% block content %}
+    {% if not change or not ui_page %}
+        {{ block.super }}
+    {% else %}
+        <div class="el-page-body">
+            {% include "ui/admin/_detail_head.html" %}
+            {% partialdef ui-detail inline %}
+                <div id="ui-detail" class="el-detail" x-data="elEditCards('{{ ui_open_card }}')">
+                    {% if adminform.model_admin.change_form_outer_before_template %}{% include adminform.model_admin.change_form_outer_before_template %}{% endif %}
+                    <form {% if has_file_field or inline_admin_formsets|has_nested_file_field %}enctype="multipart/form-data" {% endif %}action="{{ request.get_full_path }}" method="post" id="{{ opts.model_name }}_form" novalidate>
+                        {% csrf_token %}
+                        {% if ui_seen %}<input type="hidden" name="{{ ui_seen_field }}" value="{{ ui_seen }}">{% endif %}
+                        {% if is_popup %}<input type="hidden" name="{{ is_popup_var }}" value="1">{% endif %}
+                        {% if to_field %}<input type="hidden" name="{{ to_field_var }}" value="{{ to_field }}">{% endif %}
+                        <div class="{% if ui_details_rows or ui_cards.aside or ui_aside_fieldsets %}el-layout-side{% else %}el-detail-full{% endif %}">
+                            <div class="el-stack-lg">
+                                {% if errors or adminform.form.non_field_errors %}
+                                    {% blocktrans asvar fix_text count counter=errors|length %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktrans %}
+                                    {% component "ui/components/callout.html" with tone="bad" icon="error" text=fix_text role="alert" %}{% for error in adminform.form.non_field_errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}
+                                {% endif %}
+                                {% if ui_next_step %}{% component "ui/components/next_step.html" with step=ui_next_step %}{% endcomponent %}{% endif %}
+                                {% if adminform.model_admin.change_form_before_template %}{% include adminform.model_admin.change_form_before_template %}{% endif %}
+                                {% for fieldset in adminform %}
+                                    {% for html in ui_cards.before|lookup:forloop.counter %}{{ html }}{% endfor %}
+                                    {% if "ui-aside" not in fieldset.classes %}{% with own_template=ui_card_templates|lookup:fieldset.name %}{% if own_template %}{% include own_template with card=forloop.counter %}{% else %}{% include "ui/admin/edit_card.html" with card=forloop.counter %}{% endif %}{% endwith %}{% endif %}
+                                {% endfor %}
+                                {% for html in ui_cards.end %}{{ html }}{% endfor %}
+                                {% for inline_admin_formset in inline_admin_formsets %}
+                                    {% include inline_admin_formset.opts.template %}
+                                {% endfor %}
+                                {% if adminform.model_admin.change_form_after_template %}{% include adminform.model_admin.change_form_after_template %}{% endif %}
+                            </div>
+                            {% if ui_details_rows or ui_cards.aside or ui_aside_fieldsets %}
+                                <aside class="el-detail-aside">
+                                    {% for fieldset in adminform %}{% if "ui-aside" in fieldset.classes %}{% include "ui/admin/edit_card.html" with card=forloop.counter %}{% endif %}{% endfor %}
+                                    {% for html in ui_cards.aside %}{{ html }}{% endfor %}
+                                    {% if ui_details_rows %}
+                                        {% component "unfold/components/card.html" with title=_("Details") %}
+                                            {% component "ui/components/details_list.html" with rows=ui_details_rows %}{% endcomponent %}
+                                        {% endcomponent %}
+                                    {% endif %}
+                                </aside>
+                            {% endif %}
+                        </div>
+                    </form>
+                    {% if adminform.model_admin.change_form_outer_after_template %}{% include adminform.model_admin.change_form_outer_after_template %}{% endif %}
+                    {% if datasets and datasets|length > 0 %}
+                        <div class="el-stack-lg">{% for dataset in datasets %}{{ dataset.contents }}{% endfor %}</div>
+                    {% endif %}
+                </div>
+            {% if request.htmx.target == "ui-detail" %}{% include "ui/admin/_detail_head.html" with oob=True %}{% endif %}
+            {% endpartialdef %}
+        </div>
+    {% endif %}
+{% endblock %}
+{% block form_top %}{% if ui_seen %}<input type="hidden" name="{{ ui_seen_field }}" value="{{ ui_seen }}">{% endif %}{{ block.super }}{% endblock %}
+{% block submit_buttons_bottom %}{% if not change or not ui_page %}{{ block.super }}{% endif %}{% endblock %}

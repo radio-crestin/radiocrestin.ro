@@ -1,0 +1,24 @@
+{% load i18n ui %}{% comment %}
+The record picker (ui/utilities/pickers.py RecordPicker):
+search, filter chips with counts, the first 50 with "select all shown",
+names as quick looks. Argument: picker (RecordPicker.context()); its words
+come from picker.kind. Put it inside the form that sends the ticked records
+(`picker.name` values).
+{% endcomment %}<div class="el-stack-sm" id="{{ picker.id }}" data-name="{{ picker.name }}" x-data="elRecordPicker">
+    <div class="el-rn-tools">
+        <label class="el-ufsearch">
+            <span class="el-sr">{{ picker.kind.search_label }}</span>
+            {% icon "search" size=15 %}
+            <input class="el-input" type="search" name="{{ picker.id }}_q" value="{{ picker.q }}" placeholder="{{ picker.kind.placeholder }}" autocomplete="off" hx-get="{{ picker.url }}" hx-trigger="input changed delay:200ms, search" hx-target="#{{ picker.id }}-body" hx-swap="outerHTML" hx-include="#{{ picker.id }}" hx-vals='{"{{ picker.var }}": "{{ picker.id }}"}' hx-sync="this:replace">
+        </label>
+    </div>
+    {% include "ui/components/record_picker_body.html" %}
+    <div class="el-pop el-cpick-peek" role="dialog" x-cloak x-show="peekRow" x-ref="peek" x-on:click.outside="peekRow = null" x-on:keydown.escape.stop.prevent="closePeek()" x-bind:aria-label="peekRow && peekRow.name" tabindex="-1">
+        <template x-if="peekRow"><div class="el-cpick-peek-body">
+            <b class="el-mono" x-text="peekRow.name"></b>
+            <span class="el-hint" x-text="peekRow.line"></span>
+            <span class="el-row" data-peek-tags></span>
+            <a class="el-link" x-bind:href="peekRow.url" target="_blank" rel="noopener">{% icon "external" size=13 %} {{ picker.kind.open_page }}</a>
+        </div></template>
+    </div>
+</div>

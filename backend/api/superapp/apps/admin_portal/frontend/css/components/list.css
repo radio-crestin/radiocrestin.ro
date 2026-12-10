@@ -1,0 +1,91 @@
+/* List pages (ui/admin/change_list.html): toolbar, tabs, chips, Unfold's
+ * result table in the theme's look, pager, bulk bar, quick look. */
+@layer components {
+  .el-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .el-list-tools { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .el-list-results { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .el-ufsearch > .el-ic { position: absolute; left: 10px; top: 9px; color: var(--text-3); pointer-events: none; }
+  .el-ufsearch input::-webkit-search-cancel-button { display: none; }
+  .el-useg a { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-weight: 500; white-space: nowrap; text-decoration: none; transition: background-color 120ms ease, color 120ms ease; }
+  .el-useg a:hover { color: var(--text); }
+  .el-useg a[aria-current="page"], .el-useg a[aria-selected="true"] { background: var(--bg-sub); color: var(--text); font-weight: 600; }
+  .el-useg a .el-num { color: var(--text-3); font-weight: 500; }
+  a.el-chip-x { display: grid; place-items: center; width: 26px; height: 100%; color: var(--text-3); }
+  a.el-chip-x:hover { color: var(--text); background: var(--bg-sub); }
+  .el-chip-main { cursor: default; }
+  #column-chooser > summary { list-style: none; }
+  /* Unfold's result table, inside our card. */
+  .el-list-table > div:first-child { border: 0; box-shadow: none; border-radius: 8px 8px 0 0; background: transparent; }
+  .el-list-table #result_list { border-collapse: collapse; }
+  .el-list-table #result_list thead th { padding: 12px 16px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); background: transparent; border-bottom: 1px solid var(--border); white-space: nowrap; text-align: left; }
+  .el-list-table #result_list thead th a { color: inherit; }
+  .el-list-table #result_list tbody { background: transparent; }
+  .el-list-table #result_list tbody td, .el-list-table #result_list tbody th { padding: 10px 16px; height: 56px; border-top: 0; border-bottom: 1px solid var(--border); vertical-align: middle; color: var(--text-body); }
+  .el-list-table #result_list tbody:last-child td, .el-list-table #result_list tbody:last-child th { border-bottom: 0; }
+  .el-list-table #result_list tbody tr { transition: background-color 100ms ease; }
+  /* Rows that open their record (list.js): the whole row is the target;
+   * the keyboard reaches it through its link, and the row shows the focus. */
+  tr.el-row-link { cursor: pointer; }
+  tr.el-row-link:hover { background: var(--bg-sub2); }
+  tr.el-row-link:has(a:focus-visible) { box-shadow: inset 0 0 0 2px var(--primary); }
+  tr.el-row-link a:focus-visible { box-shadow: none; }
+  .el-list-table #result_list tbody tr:hover { background: var(--bg-sub2); }
+  .el-list-table #result_list tbody tr.sel, .el-list-table #result_list tbody tr.sel:hover { background: color-mix(in srgb, var(--primary) 7%, var(--raised)); }
+  .el-list-table #result_list a { color: var(--primary-text); font-weight: 500; }
+  .el-list-table .el-pager { border-top: 1px solid var(--border); }
+  .el-pager-n { display: inline-grid; place-items: center; text-decoration: none; }
+  .el-look-boot { display: none; }
+  .el-look { display: flex; flex-direction: column; }
+  .el-bulk .el-btn { box-shadow: none; }
+  .el-bulk[x-cloak] { display: none; }
+  @media (max-width: 900px) {
+    .el-ufsearch { flex: 1 1 100%; }
+  }
+}
+/* The filter sheet (unfold/helpers/change_list_filter_vertical.html). */
+@layer components {
+  .el-sheet-layer { position: fixed; inset: 0; z-index: 1000; }
+  .el-sheet-layer .el-scrim { z-index: 0; }
+  .el-sheet-layer .el-sheet { z-index: 1; }
+  .el-fp-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .el-fp-sec { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .el-fp-sec:last-child { border-bottom: 0; }
+  .el-fp-q { margin-bottom: 6px; }  /* a long section's search (js/components/filter_search.js) */
+  .el-fp-sec h3 { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+  .el-fp-sec ul { border: 0; box-shadow: none; background: transparent; gap: 2px; }
+  .el-fp-sec ul li { border: 0; }
+  .el-fp-sec ul li a { padding: 6px 8px; border-radius: 6px; color: var(--text); font-weight: 400; }
+  .el-fp-sec ul li a:hover { background: var(--bg-sub); color: var(--text); }
+  .el-fp-sec ul li.font-semibold a { color: var(--primary-text); font-weight: 600; background: var(--primary-soft); }
+}
+/* A row's "…" menu (unfold/helpers/actions_row.html), last cell of every list. */
+@layer components {
+  .el-row-menu-cell { width: 1px; white-space: nowrap; text-align: end; vertical-align: middle; padding: 4px 8px; }
+  #result_list .el-row-menu-cell { border-top: 1px solid var(--border); }
+  /* The header over the rows' "…" menu: a header cell like the others. */
+  .el-list-table #result_list thead th.el-row-menu-cell { border-top: 0; padding: 12px 16px; }
+  /* Targets of at least 24 px (WCAG 2.5.8): the row checkbox's label,
+     the header's select-all label, the sortable headers and their two icons. */
+  .el-hit { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; cursor: pointer; }
+  .el-list-table #result_list thead th label { min-width: 24px; min-height: 24px; justify-content: center; cursor: pointer; }
+  .el-list-table #result_list thead th a { display: inline-flex; align-items: center; min-height: 24px; }
+  .el-list-table #result_list thead .sortoptions a { justify-content: center; min-width: 24px; }
+}
+/* The record picker (ui/components/record_picker.html). */
+@layer components {
+  .el-rn-chip:has(> input:checked) { background: var(--primary-soft); color: var(--primary-text); box-shadow: inset 0 0 0 1px var(--primary); }
+  .el-rn-chip:has(> input:focus-visible) { box-shadow: var(--focus); }
+  .el-cpick-tbl { max-height: 380px; overflow-y: auto; }
+  .el-rn-fgroup .el-cb, .el-rn-fgroup .el-select { width: 150px; height: 26px; }
+  .el-cpick-peek { position: fixed; z-index: 1100; width: 280px; padding: 12px 14px; }
+  .el-cpick-peek-body { display: flex; flex-direction: column; gap: 6px; }
+}
+/* Phones: a list's rows stack - the tick box, the name
+ * across, the other cells as short items under it, the "…" at the end - so
+ * nothing is cut off at the right; the top bar's search says "Search". */
+@layer components {
+  .el-label-short { display: none; }
+  @media (max-width: 900px) {
+    .el-search-btn .el-label-short { display: inline; }
+  }
+}

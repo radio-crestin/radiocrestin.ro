@@ -20,6 +20,7 @@ from import_export import resources
 # Prod: https://live.radiocrestin.ro
 STREAMING_BASE_URL = os.environ.get('STREAMING_BASE_URL', 'http://localhost:8085')
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline, SuperAppStackedInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.platform_choices import StationPlatformsForm
@@ -87,6 +88,8 @@ class StationsMetadataFetchInline(SuperAppStackedInline):
 @admin.register(Stations, site=superapp_admin_site)
 class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
     resource_class = StationResource
+    # Unfold's full add page: the admin theme's add dialog has no tabs or conditional fields.
+    ui_add_dialog = False
     form = StationPlatformsForm
     list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status', 'update_email_display']
     list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
@@ -242,8 +245,8 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
 
     def status_indicator(self, obj):
         if obj.disabled:
-            return format_html('<span style="color: red;">●</span> {}'.format(_("Disabled")))
-        return format_html('<span style="color: green;">●</span> {}'.format(_("Active")))
+            return format_html('<span style="color: red;">●</span> {}', _("Disabled"))
+        return format_html('<span style="color: green;">●</span> {}', _("Active"))
     status_indicator.short_description = _("Status")
     status_indicator.admin_order_field = 'disabled'
 
@@ -317,7 +320,7 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
                         now_playing.timestamp.strftime('%Y-%m-%d %H:%M:%S')
                     )
             except Exception:
-                return format_html(
+                return mark_safe(
                     '<div class="p-2.5 bg-red-100 dark:bg-red-900 rounded border border-red-200 dark:border-red-700">'
                     '<span class="text-red-800 dark:text-red-200">Error loading now playing info</span>'
                     '</div>'
@@ -372,6 +375,8 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
         labels = dict(Platform.choices)
         return ', '.join(str(labels.get(key, key)) for key in obj.platforms)
 
+    # A link to the station's agreement, which it creates once if missing (idempotent, nothing sent).
+    @shows_own_page
     @unfold.decorators.action(description=_("Agreement"), permissions=['change'])
     def open_agreement(self, request, object_id: int):
         """The station's agreement, created (addressed to the station's email) if it has none."""
@@ -380,6 +385,7 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
         agreement = agreements.for_station(Stations.objects.get(pk=object_id))
         return redirect(reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)))
 
+    @shows_own_page  # its GET asks to confirm (confirm_action.html); only the POST rebuilds
     @unfold.decorators.action(description=_("Rebuild website now"), permissions=['change'])
     def rebuild_website(self, request):
         """Calls the website's deploy hook right away (changes also rebuild it on their own)."""

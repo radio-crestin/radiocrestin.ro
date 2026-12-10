@@ -1,39 +1,162 @@
+import errno
 import hashlib
-import logging
-from celery import shared_task
-import tempfile
-import os
 import json
-import zipfile
+import logging
+import os
 import shutil
+import tempfile
+import zipfile
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import urlopen, Request
-from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+from celery import shared_task
+from django.apps import apps
 from django.conf import settings
 from django.core.files.base import File
 from django.core.management import call_command
+from django.db import connections, models
 from django.utils import timezone
-from django.apps import apps
-from django.db import models
 
 from superapp.apps.backups.models.backup import Backup
-
-# Conditional imports for multi-tenant support
-try:
-    from django_multitenant.utils import unset_current_tenant
-    from superapp.apps.multi_tenant.middleware import set_current_tenant
-    MULTI_TENANT_ENABLED = True
-except ImportError:
-    MULTI_TENANT_ENABLED = False
-
-    def unset_current_tenant():
-        pass
-
-    def set_current_tenant(tenant):
-        pass
+from superapp.apps.backups.storage import is_backup_storage_configured
+from superapp.apps.backups.tenancy import MULTI_TENANT_ENABLED, set_current_tenant, unset_current_tenant
 
 logger = logging.getLogger(__name__)
+
+# All backup temp dirs live under one root, so leftovers from killed workers (an OOM SIGKILL skips any
+# finally-based cleanup) can be purged by the next run.
+BACKUP_TEMP_DIR_PREFIX = "django_backups"
+DEFAULT_TEMP_DIR_MAX_AGE_SECONDS = 6 * 60 * 60
+
+# Disk-full errors are not retried: a retry writes the same temp files again and makes it worse.
+NO_RETRY_ERRNOS = (errno.ENOSPC, errno.EDQUOT)
+
+
+def get_backups_setting(name, default):
+    """
+    Read an optional top-level key of settings.BACKUPS.
+    """
+    return getattr(settings, "BACKUPS", {}).get(name, default)
+
+
+def filter_same_tenant(queryset, tenant_id):
+    """
+    Limit a Backup queryset to one tenant (None: backups without a tenant) when multi-tenancy is enabled.
+    """
+    if MULTI_TENANT_ENABLED:
+        return queryset.filter(tenant_id=tenant_id)
+    return queryset
+
+
+def make_backup_temp_dir():
+    """
+    Create a temp dir for one backup run under a dedicated root, purging stale sibling dirs first.
+
+    A worker killed mid-backup never runs its cleanup, so every new run sweeps up what previous runs left
+    behind. Dirs older than BACKUPS["TEMP_DIR_MAX_AGE_SECONDS"] (default 6 hours) count as stale; set it
+    higher than your longest backup run.
+    """
+    root = Path(tempfile.gettempdir()) / BACKUP_TEMP_DIR_PREFIX
+    root.mkdir(parents=True, exist_ok=True)
+
+    max_age = get_backups_setting("TEMP_DIR_MAX_AGE_SECONDS", DEFAULT_TEMP_DIR_MAX_AGE_SECONDS)
+    cutoff = timezone.now().timestamp() - max_age
+    for entry in root.iterdir():
+        try:
+            if entry.is_dir() and entry.stat().st_mtime < cutoff:
+                shutil.rmtree(entry, ignore_errors=True)
+                logger.info(f"Purged stale backup temp dir: {entry}")
+        except OSError:
+            continue
+
+    return tempfile.mkdtemp(dir=root)
+
+
+def iter_fixture_objects(json_file_path, chunk_size=1 << 20):
+    """
+    Yield the objects of a JSON fixture file (a top-level array) one at a time, without loading the whole
+    file into memory.
+
+    Args:
+        json_file_path: Path to the JSON fixture file
+        chunk_size: Number of characters read per chunk
+
+    Yields:
+        Parsed fixture objects
+    """
+    decoder = json.JSONDecoder()
+    with open(json_file_path) as f:
+        buf = ""
+        pos = 0
+        started = False
+        while True:
+            # Skip whitespace and separators, refilling the buffer as needed
+            while True:
+                while pos < len(buf) and buf[pos] in " \t\r\n,":
+                    pos += 1
+                if pos < len(buf):
+                    break
+                chunk = f.read(chunk_size)
+                if not chunk:
+                    return
+                buf = chunk
+                pos = 0
+            if not started:
+                if buf[pos] != "[":
+                    # Not a fixture list, nothing to yield
+                    return
+                started = True
+                pos += 1
+                continue
+            if buf[pos] == "]":
+                return
+            try:
+                obj, end = decoder.raw_decode(buf, pos)
+            except json.JSONDecodeError:
+                # The object continues in the next chunk
+                chunk = f.read(chunk_size)
+                if not chunk:
+                    raise
+                buf = buf[pos:] + chunk
+                pos = 0
+                continue
+            yield obj
+            # Advance in place: slicing the buffer after every object would copy up to a chunk per object
+            pos = end
+
+
+def filter_fixture_file(json_file_path, excluded_fields):
+    """
+    Rewrite a fixture file in place with the excluded fields removed, one object at a time to keep memory
+    usage flat.
+
+    Args:
+        json_file_path: Path to the JSON fixture file
+        excluded_fields: Dict mapping model names to lists of excluded field names
+    """
+    if not excluded_fields:
+        return
+
+    filtered_path = f"{json_file_path}.filtered"
+    with open(filtered_path, "w") as out:
+        out.write("[\n")
+        first = True
+        for obj in iter_fixture_objects(json_file_path):
+            if isinstance(obj, dict) and "fields" in obj and obj.get("model") in excluded_fields:
+                excluded_field_names = excluded_fields[obj["model"]]
+                obj["fields"] = {
+                    field_name: field_value
+                    for field_name, field_value in obj["fields"].items()
+                    if field_name not in excluded_field_names
+                }
+            if not first:
+                out.write(",\n")
+            json.dump(obj, out, indent=2)
+            first = False
+        out.write("\n]\n")
+    os.replace(filtered_path, json_file_path)
 
 
 def _get_field_storage(field):
@@ -68,7 +191,7 @@ def extract_media_files_from_fixture(fixture_data):
     media_files = []
     seen_paths = set()
 
-    if not isinstance(fixture_data, list):
+    if isinstance(fixture_data, dict | str):
         return media_files
 
     for obj in fixture_data:
@@ -192,9 +315,11 @@ def extract_external_url_fields_from_fixture(fixture_data):
     Returns:
         List of dicts with 'url', 'model', 'field', 'pk' keys
     """
+    # No audio: the only audio URLs are the stations' live streams (stream_url), which never end. Downloading the
+    # first one used the whole time budget (about 21 minutes until 10 MB of a 64 kbit/s stream), so every image
+    # after it was skipped.
     MEDIA_EXTENSIONS = {
         '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.bmp', '.tiff',
-        '.mp3', '.wav', '.ogg', '.flac', '.aac',
         '.mp4', '.webm', '.mov', '.avi',
         '.woff', '.woff2', '.ttf', '.otf', '.eot',
         '.pdf',
@@ -202,7 +327,7 @@ def extract_external_url_fields_from_fixture(fixture_data):
     external_urls = []
     seen_urls = set()
 
-    if not isinstance(fixture_data, list):
+    if isinstance(fixture_data, dict | str):
         return external_urls
 
     for obj in fixture_data:
@@ -366,14 +491,14 @@ def create_backup_archive(json_file_path, backup_dir, archive_name):
     """
     archive_path = Path(backup_dir) / f"{archive_name}.zip"
 
-    with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+    with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as zipf:
         # Add the JSON file to the root of the archive with standardized name
         zipf.write(json_file_path, "backup.json")
 
         # Add all media files in a "media" folder within the archive
-        media_dir = Path(backup_dir) / 'media'
+        media_dir = Path(backup_dir) / "media"
         if media_dir.exists():
-            for file_path in media_dir.rglob('*'):
+            for file_path in media_dir.rglob("*"):
                 if file_path.is_file():
                     # Calculate relative path from media directory
                     relative_path = file_path.relative_to(media_dir)
@@ -384,15 +509,15 @@ def create_backup_archive(json_file_path, backup_dir, archive_name):
 
         # Add a manifest file with backup information
         manifest = {
-            'backup_type': 'data_with_media',
-            'created_at': timezone.now().isoformat(),
-            'json_file': "backup.json",
-            'media_directory': 'media/',
-            'format_version': '1.0'
+            "backup_type": "data_with_media",
+            "created_at": timezone.now().isoformat(),
+            "json_file": "backup.json",
+            "media_directory": "media/",
+            "format_version": "1.0",
         }
 
         manifest_json = json.dumps(manifest, indent=2)
-        zipf.writestr('backup_manifest.json', manifest_json)
+        zipf.writestr("backup_manifest.json", manifest_json)
 
     return archive_path
 
@@ -408,15 +533,42 @@ def get_models_for_backup_type(backup_type):
         List of model names to backup, or '*' for all models
     """
     # Get backup types from settings
-    backup_types = getattr(settings, 'BACKUPS', {}).get('BACKUP_TYPES', {})
+    backup_types = getattr(settings, "BACKUPS", {}).get("BACKUP_TYPES", {})
 
     # If the backup type doesn't exist in settings, default to all models
     if backup_type not in backup_types:
-        return '*'
+        return "*"
 
     # Get the models from the backup type configuration
     backup_type_config = backup_types.get(backup_type, {})
-    return backup_type_config.get('models', '*')
+    return backup_type_config.get("models", "*")
+
+
+def get_exclude_models_for_backup_type(backup_type):
+    """
+    Models (app_label.model_name) left out of the dump and of the restore for a backup type.
+    """
+    return get_backups_setting("BACKUP_TYPES", {}).get(backup_type, {}).get("exclude_models_from_import", [])
+
+
+def get_dumpdata_options(backup_type, output_path):
+    """
+    dumpdata / tenant_dumpdata options for a backup type.
+
+    Natural keys make the fixture independent of auto-increment ids of rows that are recreated by migrate
+    (content types, permissions), so it loads into a database where those ids differ.
+    """
+    return {
+        "output": output_path,
+        "format": "json",
+        "indent": 2,
+        # The direct connection when there is one: dumpdata uses server-side cursors, which PgBouncer's
+        # transaction pooling breaks (settings.DATABASES["direct"]).
+        "database": "direct" if "direct" in connections.databases else "default",
+        "exclude": get_exclude_models_for_backup_type(backup_type),
+        "natural_foreign": True,
+        "natural_primary": True,
+    }
 
 
 def get_excluded_fields_for_backup_type(backup_type):
@@ -430,7 +582,7 @@ def get_excluded_fields_for_backup_type(backup_type):
         Dict mapping model names to lists of excluded field names
     """
     # Get backup types from settings
-    backup_types = getattr(settings, 'BACKUPS', {}).get('BACKUP_TYPES', {})
+    backup_types = getattr(settings, "BACKUPS", {}).get("BACKUP_TYPES", {})
 
     # If the backup type doesn't exist in settings, return empty dict
     if backup_type not in backup_types:
@@ -438,60 +590,15 @@ def get_excluded_fields_for_backup_type(backup_type):
 
     # Get the exclude_fields from the backup type configuration
     backup_type_config = backup_types.get(backup_type, {})
-    return backup_type_config.get('exclude_fields', {})
+    return backup_type_config.get("exclude_fields", {})
 
-
-def filter_excluded_fields_from_fixture(fixture_data, excluded_fields):
-    """
-    Remove excluded fields from fixture data.
-
-    Args:
-        fixture_data: Parsed JSON fixture data (list of objects)
-        excluded_fields: Dict mapping model names to lists of excluded field names
-
-    Returns:
-        Filtered fixture data with excluded fields removed
-    """
-    if not isinstance(fixture_data, list) or not excluded_fields:
-        return fixture_data
-
-    filtered_data = []
-
-    for obj in fixture_data:
-        if not isinstance(obj, dict) or 'model' not in obj or 'fields' not in obj:
-            filtered_data.append(obj)
-            continue
-
-        model_name = obj['model']
-        
-        # Check if this model has excluded fields
-        if model_name in excluded_fields:
-            excluded_field_names = excluded_fields[model_name]
-            
-            # Create a copy of the object and remove excluded fields
-            filtered_obj = obj.copy()
-            filtered_obj['fields'] = {
-                field_name: field_value 
-                for field_name, field_value in obj['fields'].items()
-                if field_name not in excluded_field_names
-            }
-            
-            logger.debug(f"Excluded fields {excluded_field_names} from {model_name}")
-            filtered_data.append(filtered_obj)
-        else:
-            # No exclusions for this model, keep as is
-            filtered_data.append(obj)
-
-    return filtered_data
 
 @shared_task(
     bind=True,
     name="backups.process_backup",
     max_retries=3,
     default_retry_delay=60,
-    queue='priority',
-    soft_time_limit=600,
-    time_limit=660,
+    queue="priority",
 )
 def process_backup(self, backup_pk):
     """
@@ -503,12 +610,33 @@ def process_backup(self, backup_pk):
     Returns:
         The ID of the created backup
     """
-    try:
-        # Clear any existing tenant first
-        unset_current_tenant()
+    # Clear any existing tenant first
+    unset_current_tenant()
 
-        backup = Backup.objects.get(pk=backup_pk)
-        tenant = getattr(backup, 'tenant', None) if MULTI_TENANT_ENABLED else None
+    try:
+        try:
+            backup = Backup.objects.get(pk=backup_pk)
+        except Backup.DoesNotExist:
+            logger.warning(f"Backup {backup_pk} no longer exists, skipping")
+            return None
+
+        # Queued deliveries are checked for duplicates and stale rows. Direct or eager runs (the admin's
+        # Retry Backup action uses apply()) always process.
+        queued = not (self.request.called_directly or self.request.is_eager)
+        if queued and backup.done:
+            logger.info(f"Backup {backup_pk} is already done, skipping duplicate delivery")
+            return backup.id
+
+        # A newer completed backup of the same type and tenant means this queued row is a leftover from an
+        # outage backlog: dumping the same data again only costs memory and disk, so drop the row.
+        if queued:
+            newer_done = Backup.objects.filter(type=backup.type, done=True, created_at__gt=backup.created_at)
+            if filter_same_tenant(newer_done, getattr(backup, "tenant_id", None)).exists():
+                logger.warning(f"Dropping stale backup {backup_pk}: a newer {backup.type} backup already completed")
+                backup.delete()
+                return None
+
+        tenant = getattr(backup, "tenant", None) if MULTI_TENANT_ENABLED else None
         logger.info(f"Processing backup with ID: {backup_pk} for tenant: {tenant} of type: {backup.type}")
 
         # Set the tenant context
@@ -516,13 +644,13 @@ def process_backup(self, backup_pk):
             set_current_tenant(tenant)
 
         backup.started_at = timezone.now()
-        backup.save(update_fields=['started_at'])
+        backup.save(update_fields=["started_at"])
 
         # Get models to backup based on backup type
         models_to_backup = get_models_for_backup_type(backup.type)
 
         # If models_to_backup is '*', backup all models
-        if models_to_backup == '*':
+        if models_to_backup == "*":
             # Get all installed models
             args = []
             for app_config in apps.get_app_configs():
@@ -533,63 +661,48 @@ def process_backup(self, backup_pk):
             # Use the specific models defined in the backup type
             args = models_to_backup
 
-        logger.debug(f"Models to backup: {args}")
+        logger.info(f"Backing up models: {args}")
 
-        # Create a temporary directory for the backup process
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_file_path = os.path.join(temp_dir, 'backup.json')
+        # A dedicated temp dir, removed in finally (and purged by a later run if this worker gets killed)
+        temp_dir = make_backup_temp_dir()
+        try:
+            temp_file_path = os.path.join(temp_dir, "backup.json")
 
-            # Use direct DB connection (bypasses PgBouncer) when available,
-            # because dumpdata uses server-side cursors which are incompatible
-            # with PgBouncer's transaction pooling mode.
-            from django.db import connections
-            db_alias = 'direct' if 'direct' in connections.databases else 'default'
-
-            # Set up options for the dumpdata command
-            options = {
-                'output': temp_file_path,
-                'format': 'json',
-                'indent': 2,
-                'database': db_alias,
-            }
+            options = get_dumpdata_options(backup.type, temp_file_path)
 
             # If multi-tenant is enabled and we have a tenant, use tenant-specific commands
             if MULTI_TENANT_ENABLED and tenant:
-                options['tenant_pk'] = tenant.pk
-                call_command('tenant_dumpdata', *args, **options)
+                options["tenant_pk"] = tenant.pk
+                call_command("tenant_dumpdata", *args, **options)
             else:
-                call_command('dumpdata', *args, **options)
+                call_command("dumpdata", *args, **options)
 
-            # Read the generated JSON file to extract media file references
-            with open(temp_file_path, 'r') as f:
-                fixture_data = json.load(f)
-
-            # Get excluded fields configuration and filter the fixture data
+            # Remove excluded fields, streaming the file (a large fixture loaded with json.load takes
+            # several times its size in memory)
             excluded_fields = get_excluded_fields_for_backup_type(backup.type)
             if excluded_fields:
                 logger.info(f"Applying field exclusions: {excluded_fields}")
-                fixture_data = filter_excluded_fields_from_fixture(fixture_data, excluded_fields)
+                filter_fixture_file(temp_file_path, excluded_fields)
 
-                # Write the filtered data back to the file
-                with open(temp_file_path, 'w') as f:
-                    json.dump(fixture_data, f, indent=2)
-
-            # Extract media files referenced in the fixture
-            media_files = extract_media_files_from_fixture(fixture_data)
+            # Extract media files referenced in the fixture, streaming as well
+            media_files = extract_media_files_from_fixture(iter_fixture_objects(temp_file_path))
             logger.info(f"Found {len(media_files)} media files referenced in backup")
 
             # Copy media files to backup directory
             media_copy_result = copy_media_files_to_backup(media_files, temp_dir)
-            logger.info(f"Copied {len(media_copy_result['copied'])} media files, "
-                       f"{len(media_copy_result['missing'])} files were missing")
 
-            # Download external URL resources (thumbnail_url, etc.)
-            external_urls = extract_external_url_fields_from_fixture(fixture_data)
+            # Download external URL resources (thumbnail_url, etc.), streaming the fixture again
+            external_urls = extract_external_url_fields_from_fixture(iter_fixture_objects(temp_file_path))
             logger.info(f"Found {len(external_urls)} external URL resources to download")
             if external_urls:
                 ext_result = download_external_urls_to_backup(external_urls, temp_dir)
-                logger.info(f"Downloaded {len(ext_result['downloaded'])} external URLs, "
-                           f"{len(ext_result['failed'])} failed")
+                logger.info(
+                    f"Downloaded {len(ext_result['downloaded'])} external URLs, {len(ext_result['failed'])} failed"
+                )
+            logger.info(
+                f"Copied {len(media_copy_result['copied'])} media files, "
+                f"{len(media_copy_result['missing'])} files were missing"
+            )
 
             # Create backup filename
             backup.finished_at = timezone.now()
@@ -602,21 +715,19 @@ def process_backup(self, backup_pk):
             archive_path = create_backup_archive(temp_file_path, temp_dir, archive_name)
 
             # Save the zip archive as the backup file
-            with open(archive_path, 'rb') as archive_file:
-                backup.file.save(
-                    name=f'{archive_name}.zip',
-                    content=File(archive_file),
-                    save=True
-                )
+            with open(archive_path, "rb") as archive_file:
+                backup.file.save(name=f"{archive_name}.zip", content=File(archive_file), save=True)
 
             backup.done = True
-            backup.save(update_fields=['file', 'done', 'finished_at'])
+            backup.save(update_fields=["file", "done", "finished_at"])
 
             # Log backup statistics
             logger.info(f"Backup completed: {archive_name}.zip")
-            logger.info(f"Media files: {len(media_copy_result['copied'])} copied, "
-                       f"{len(media_copy_result['missing'])} missing")
-            if media_copy_result['missing']:
+            logger.info(
+                f"Media files: {len(media_copy_result['copied'])} copied, "
+                f"{len(media_copy_result['missing'])} missing"
+            )
+            if media_copy_result["missing"]:
                 logger.warning(f"Missing media files: {media_copy_result['missing']}")
 
             # Cleanup old backups after successful backup creation
@@ -627,63 +738,67 @@ def process_backup(self, backup_pk):
             except Exception as e:
                 logger.warning(f"Failed to cleanup old backups: {e}")
 
-        # Clean up tenant context
-        unset_current_tenant()
-
-        return backup.id
+            return backup.id
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            logger.debug(f"Cleaned up temp directory: {temp_dir}")
     except Exception as exc:
+        if isinstance(exc, OSError) and exc.errno in NO_RETRY_ERRNOS:
+            logger.error(f"Backup {backup_pk} failed, disk full (not retrying): {exc}")
+            raise
         self.retry(exc=exc)
         return None
+    finally:
+        unset_current_tenant()
 
 
-@shared_task(
-    bind=True,
-    name="backups.automated_backup",
-    max_retries=3,
-    default_retry_delay=60,
-)
-def automated_backup(self, backup_type='essential_data'):
+@shared_task(name="backups.automated_backup")
+def automated_backup(backup_type="essential_data"):
     """
-    Automated backup task for any backup type.
+    Scheduled backup task for any backup type: creates a Backup record, whose post_save signal dispatches
+    process_backup.
+
+    It used to wait for process_backup with .get(), which Celery forbids inside a task (RuntimeError), and
+    every retry then created another empty Backup row.
 
     Args:
         backup_type: The type of backup to create
 
-    Creates a backup of the specified type.
+    Returns:
+        The ID of the created backup, or None when skipped
     """
-    try:
-        logger.info(f"Starting automated backup of type: {backup_type}")
+    logger.info(f"Starting automated backup of type: {backup_type}")
 
-        # Get backup type configuration
-        backup_types = getattr(settings, 'BACKUPS', {}).get('BACKUP_TYPES', {})
-        backup_config = backup_types.get(backup_type, {})
-        backup_name = backup_config.get('name', backup_type.replace('_', ' ').title())
-
-        # Create backup instance
-        backup = Backup.objects.create(
-            name=f"Scheduled {backup_name} Backup {timezone.now().strftime('%Y-%m-%d')}",
-            type=backup_type
-        )
-
-        # Process the backup synchronously, in this worker.
-        # Calling `.apply_async(...).get()` here raises
-        # "RuntimeError: Never call result.get() within a task!" because waiting
-        # on another task from inside a task can deadlock the worker pool.
-        # `automated_backup` already needs the result before returning, so we run
-        # the bound task directly (executes in-process and returns its value).
-        backup_id = process_backup(backup.pk)
-
-        if backup_id:
-            logger.info(f"Automated backup created successfully with ID: {backup_id} for type: {backup_type}")
-            return backup_id
-        else:
-            logger.error(f"Failed to create automated backup for type: {backup_type}")
-            return None
-
-    except Exception as exc:
-        logger.error(f"Error in automated backup for type {backup_type}: {exc}")
-        self.retry(exc=exc)
+    # Without a bucket every run would leave another backup that never finishes.
+    if not is_backup_storage_configured():
+        logger.warning(f"Skipping automated {backup_type} backup: the backup storage is not configured")
         return None
+
+    # Skip while a backup of this type is still pending or running: parallel dumps of the same data
+    # multiply memory usage. Only recent rows count, so a crashed run (done stays False) cannot block the
+    # schedule forever.
+    max_age = get_backups_setting("PENDING_BACKUP_MAX_AGE_SECONDS", 60 * 60)
+    pending = Backup.objects.filter(
+        type=backup_type,
+        done=False,
+        created_at__gte=timezone.now() - timedelta(seconds=max_age),
+    )
+    if filter_same_tenant(pending, None).exists():
+        logger.warning(f"Skipping automated {backup_type} backup: a previous backup is still pending")
+        return None
+
+    # Get backup type configuration
+    backup_types = getattr(settings, "BACKUPS", {}).get("BACKUP_TYPES", {})
+    backup_config = backup_types.get(backup_type, {})
+    backup_name = backup_config.get("name", backup_type.replace("_", " ").title())
+
+    backup = Backup.objects.create(
+        name=f"Scheduled {backup_name} Backup {timezone.now().strftime('%Y-%m-%d')}",
+        type=backup_type,
+    )
+    logger.info(f"Created backup ID: {backup.pk} (type: {backup_type}); processing dispatched via post_save")
+
+    return backup.pk
 
 
 def cleanup_old_backups_for_type(backup_type):
@@ -697,15 +812,16 @@ def cleanup_old_backups_for_type(backup_type):
         Number of backups deleted
     """
     try:
-        max_backups = getattr(settings, 'BACKUPS', {}).get('RETENTION', {}).get('MAX_BACKUPS', 30)
+        # Per type: BACKUP_TYPES[<type>]["schedule"]["max_backups"], falling back to RETENTION.MAX_BACKUPS
+        backup_config = get_backups_setting("BACKUP_TYPES", {}).get(backup_type, {})
+        max_backups = (backup_config.get("schedule") or {}).get("max_backups") or get_backups_setting(
+            "RETENTION", {}
+        ).get("MAX_BACKUPS", 30)
 
         logger.info(f"Cleaning up old backups for type: {backup_type}, keeping {max_backups} most recent")
 
         # Get all completed backups of the specified type, ordered by creation date (newest first)
-        completed_backups = Backup.objects.filter(
-            type=backup_type,
-            done=True
-        ).order_by('-created_at')
+        completed_backups = Backup.objects.filter(type=backup_type, done=True).order_by("-created_at")
 
         # Count total backups
         total_backups = completed_backups.count()
@@ -752,35 +868,35 @@ def create_backup_synchronously(backup_type, target_file_path=None, tenant=None)
     Returns:
         Dict with backup info: {'backup_id': int, 'file_path': str, 'archive_path': str}
     """
+    # Clear any existing tenant first
+    unset_current_tenant()
+
     try:
-        # Clear any existing tenant first
-        unset_current_tenant()
         if tenant and MULTI_TENANT_ENABLED:
             set_current_tenant(tenant)
 
         # Generate backup name
         timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
         if tenant and MULTI_TENANT_ENABLED:
-            backup_name = f'Synchronous Backup - Tenant {tenant.pk} - {backup_type} - {timestamp}'
+            backup_name = f"Synchronous Backup - Tenant {tenant.pk} - {backup_type} - {timestamp}"
         else:
-            backup_name = f'Synchronous Backup - {backup_type} - {timestamp}'
+            backup_name = f"Synchronous Backup - {backup_type} - {timestamp}"
 
         logger.info(f"Creating synchronous backup: {backup_name}")
 
-        # Create backup record
-        backup = Backup.objects.create(
-            name=backup_name,
-            type=backup_type
-        )
+        # Create backup record; this function processes it inline, so suppress the post_save dispatch
+        backup = Backup(name=backup_name, type=backup_type)
+        backup._skip_async_processing = True
+        backup.save()
 
         backup.started_at = timezone.now()
-        backup.save(update_fields=['started_at'])
+        backup.save(update_fields=["started_at"])
 
         # Get models to backup based on backup type
         models_to_backup = get_models_for_backup_type(backup_type)
 
         # If models_to_backup is '*', backup all models
-        if models_to_backup == '*':
+        if models_to_backup == "*":
             args = []
             for app_config in apps.get_app_configs():
                 for model in app_config.get_models():
@@ -791,59 +907,46 @@ def create_backup_synchronously(backup_type, target_file_path=None, tenant=None)
 
         logger.info(f"Backing up models: {args}")
 
-        # Create a temporary directory for the backup process
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_file_path = os.path.join(temp_dir, 'backup.json')
+        # A dedicated temp dir, removed in finally (and purged by a later run if this process gets killed)
+        temp_dir = make_backup_temp_dir()
+        try:
+            temp_file_path = os.path.join(temp_dir, "backup.json")
 
-            # Use direct DB connection (bypasses PgBouncer) when available
-            from django.db import connections
-            db_alias = 'direct' if 'direct' in connections.databases else 'default'
-
-            # Set up options for the dumpdata command
-            options = {
-                'output': temp_file_path,
-                'format': 'json',
-                'indent': 2,
-                'database': db_alias,
-            }
+            options = get_dumpdata_options(backup_type, temp_file_path)
 
             # If multi-tenant is enabled and we have a tenant, use tenant-specific commands
             if MULTI_TENANT_ENABLED and tenant:
-                options['tenant_pk'] = tenant.pk
-                call_command('tenant_dumpdata', *args, **options)
+                options["tenant_pk"] = tenant.pk
+                call_command("tenant_dumpdata", *args, **options)
             else:
-                call_command('dumpdata', *args, **options)
+                call_command("dumpdata", *args, **options)
 
-            # Read the generated JSON file to extract media file references
-            with open(temp_file_path, 'r') as f:
-                fixture_data = json.load(f)
-
-            # Get excluded fields configuration and filter the fixture data
+            # Remove excluded fields, streaming the file (a large fixture loaded with json.load takes
+            # several times its size in memory)
             excluded_fields = get_excluded_fields_for_backup_type(backup_type)
             if excluded_fields:
                 logger.info(f"Applying field exclusions: {excluded_fields}")
-                fixture_data = filter_excluded_fields_from_fixture(fixture_data, excluded_fields)
-                
-                # Write the filtered data back to the file
-                with open(temp_file_path, 'w') as f:
-                    json.dump(fixture_data, f, indent=2)
+                filter_fixture_file(temp_file_path, excluded_fields)
 
-            # Extract media files referenced in the fixture
-            media_files = extract_media_files_from_fixture(fixture_data)
+            # Extract media files referenced in the fixture, streaming as well
+            media_files = extract_media_files_from_fixture(iter_fixture_objects(temp_file_path))
             logger.info(f"Found {len(media_files)} media files referenced in backup")
 
             # Copy media files to backup directory
             media_copy_result = copy_media_files_to_backup(media_files, temp_dir)
-            logger.info(f"Copied {len(media_copy_result['copied'])} media files, "
-                       f"{len(media_copy_result['missing'])} files were missing")
 
-            # Download external URL resources (thumbnail_url, etc.)
-            external_urls = extract_external_url_fields_from_fixture(fixture_data)
+            # Download external URL resources (thumbnail_url, etc.), streaming the fixture again
+            external_urls = extract_external_url_fields_from_fixture(iter_fixture_objects(temp_file_path))
             logger.info(f"Found {len(external_urls)} external URL resources to download")
             if external_urls:
                 ext_result = download_external_urls_to_backup(external_urls, temp_dir)
-                logger.info(f"Downloaded {len(ext_result['downloaded'])} external URLs, "
-                           f"{len(ext_result['failed'])} failed")
+                logger.info(
+                    f"Downloaded {len(ext_result['downloaded'])} external URLs, {len(ext_result['failed'])} failed"
+                )
+            logger.info(
+                f"Copied {len(media_copy_result['copied'])} media files, "
+                f"{len(media_copy_result['missing'])} files were missing"
+            )
 
             # Create backup filename
             backup.finished_at = timezone.now()
@@ -858,35 +961,30 @@ def create_backup_synchronously(backup_type, target_file_path=None, tenant=None)
             # Save to target file path if specified
             final_file_path = None
             if target_file_path:
-                import shutil
-                from pathlib import Path
-
                 # Create target directory if it doesn't exist
                 target_path = Path(target_file_path)
                 target_dir = target_path.parent
                 if not target_dir.exists():
                     target_dir.mkdir(parents=True, exist_ok=True)
-                    logger.info(f'Created directory: {target_dir}')
+                    logger.info(f"Created directory: {target_dir}")
 
                 shutil.copy2(archive_path, target_file_path)
                 final_file_path = target_file_path
 
             # Save the zip archive as the backup file for record keeping
-            with open(archive_path, 'rb') as archive_file:
-                backup.file.save(
-                    name=f'{archive_name}.zip',
-                    content=File(archive_file),
-                    save=True
-                )
+            with open(archive_path, "rb") as archive_file:
+                backup.file.save(name=f"{archive_name}.zip", content=File(archive_file), save=True)
 
             backup.done = True
-            backup.save(update_fields=['file', 'done', 'finished_at'])
+            backup.save(update_fields=["file", "done", "finished_at"])
 
             # Log backup statistics
             logger.info(f"Backup completed: {archive_name}.zip")
-            logger.info(f"Media files: {len(media_copy_result['copied'])} copied, "
-                       f"{len(media_copy_result['missing'])} missing")
-            if media_copy_result['missing']:
+            logger.info(
+                f"Media files: {len(media_copy_result['copied'])} copied, "
+                f"{len(media_copy_result['missing'])} missing"
+            )
+            if media_copy_result["missing"]:
                 logger.warning(f"Missing media files: {media_copy_result['missing']}")
 
             # Cleanup old backups after successful backup creation
@@ -897,16 +995,17 @@ def create_backup_synchronously(backup_type, target_file_path=None, tenant=None)
             except Exception as e:
                 logger.warning(f"Failed to cleanup old backups: {e}")
 
-        # Clean up tenant context
-        unset_current_tenant()
-
-        return {
-            'backup_id': backup.id,
-            'file_path': final_file_path or backup.file.path,
-            'archive_path': str(archive_path),
-            'media_stats': media_copy_result
-        }
-
+            return {
+                "backup_id": backup.id,
+                "file_path": final_file_path or backup.file.path,
+                "archive_path": str(archive_path),
+                "media_stats": media_copy_result,
+            }
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            logger.debug(f"Cleaned up temp directory: {temp_dir}")
     except Exception as exc:
         logger.error(f"Error in synchronous backup creation: {exc}")
         raise
+    finally:
+        unset_current_tenant()

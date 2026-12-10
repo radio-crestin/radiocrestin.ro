@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+{% comment %}
+An admin action opened by a plain link or a typed address while POST-only actions are on
+(post_actions.py): it runs only on a POST, so its GET asks first. The button POSTs it with the CSRF
+token (red when the action's variant is DANGER); Cancel goes back to the record or the list.
+Styled with unfold's own components.
+{% endcomment %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} action-confirmation{% endblock %}
+
+{% block content %}
+    <div class="border border-base-200 rounded-default shadow-xs dark:border-base-800" id="action-confirm" data-action-confirm>
+        <p class="font-semibold p-4 text-font-important-light dark:text-font-important-dark">
+            {{ question }}
+        </p>
+
+        {% if original %}
+            <div class="border-base-200 border-t p-4 text-sm dark:border-base-800">
+                {{ opts.verbose_name|capfirst }}: {{ original }}
+            </div>
+        {% endif %}
+
+        <form method="post" class="border-base-200 border-t px-4 py-3 dark:border-base-800">
+            {% csrf_token %}
+
+            <div class="flex flex-col gap-3 items-center w-full lg:flex-row">
+                {% component "unfold/components/button.html" with href=back variant="default" class="w-full lg:mb-0 lg:w-auto" %}
+                    {% translate "Cancel" %}
+                {% endcomponent %}
+
+                {% if danger %}
+                    {% component "unfold/components/button.html" with submit=1 variant="danger" class="w-full lg:ml-auto lg:w-auto" %}
+                        {{ title }}
+                    {% endcomponent %}
+                {% else %}
+                    {% component "unfold/components/button.html" with submit=1 variant="primary" class="w-full lg:ml-auto lg:w-auto" %}
+                        {{ title }}
+                    {% endcomponent %}
+                {% endif %}
+            </div>
+        </form>
+    </div>
+{% endblock %}

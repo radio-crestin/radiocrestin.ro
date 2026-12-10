@@ -1,0 +1,24 @@
+{
+  "about": "Third-party browser files served from this app's static folder (never a CDN): npm package and exact version, the file inside its tarball, the changes made to it (replace: regex, replacement), licence, and the SHA-256 of the file as committed. vendor.py checks and refreshes them.",
+  "files": [
+    {
+      "path": "static/api_docs/vendor/scalar/standalone.js",
+      "package": "@scalar/api-reference",
+      "version": "1.83.0",
+      "member": "package/dist/browser/standalone.js",
+      "license": "MIT",
+      "replace": [
+        [
+          "(?m)//# sourceMappingURL=.*$",
+          ""
+        ],
+        [
+          "url\\(https://fonts\\.scalar\\.com/[^)]*\\) format\\(\"woff2\"\\)",
+          ""
+        ]
+      ],
+      "source": "https://registry.npmjs.org/@scalar/api-reference/-/api-reference-1.83.0.tgz",
+      "sha256": "4197e488ed8e4151ff326d4fc5f5dd4b2dc80f83fc5bcd291f93a9a4b8433f2d"
+    }
+  ]
+}

@@ -104,6 +104,12 @@ python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_
 
 The two ignored files test a running stream: `make dev-stream-test`.
 
+### Dependencies and the shared apps
+
+`api/constraints.txt` pins every Python package; `make lock` (in `api/`) moves them to the newest versions the
+requirements allow and checks them with pip-audit. How to update the shared apps from superapp-labs, and the
+rules their admin sets (Content Security Policy, POST-only actions, request body limits): [CLAUDE.md](CLAUDE.md#shared-apps-superapp-labs).
+
 ## 🗂️ Project structure
 
 ```

@@ -1,0 +1,5 @@
+{% extends "admin_portal/errors/base.html" %}
+{% load i18n %}
+{% block error_title %}{% translate "Something went wrong" %}{% endblock %}
+{% block error_heading %}{% translate "Something went wrong on the site." %}{% endblock %}
+{% block error_text %}{% translate "Try again in a moment. If it keeps happening, an administrator finds the details in the site's log." %}{% endblock %}

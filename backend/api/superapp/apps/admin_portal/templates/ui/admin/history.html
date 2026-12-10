@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}
+A record's history (Django's history view; ui/admin.py UIDetailMixin.history_view):
+what happened, by whom, when, newest first - the same list a record's
+history shows (ui/components/history.html).
+{% endcomment %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_page.title summary=ui_page.summary crumbs=ui_page.crumbs %}{% endcomponent %}
+        {% include "ui/components/history.html" with events=ui_events %}
+    </div>
+{% endblock %}

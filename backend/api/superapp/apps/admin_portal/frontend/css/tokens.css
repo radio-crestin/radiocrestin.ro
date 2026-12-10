@@ -1,0 +1,74 @@
+/* Design tokens: the theme's colours, shadows and fonts,
+ * light and dark. Dark values switch on Unfold's
+ * class (<html class="dark">), which follows the viewer's choice or the system.
+ * The only file with colour values: everything else uses these names. */
+:root {
+  --bg: #FFFFFF; --bg-sub: #F6F8FA; --bg-sub2: #FAFBFC; --raised: #FFFFFF;
+  --text: #1A1B25; --text-body: #414552; --text-2: #596171; --text-3: #687385;
+  --border: #EBEEF1; --border-strong: #D8DEE4;
+  --primary: #635BFF; --primary-hover: #5851EA; --primary-text: #5851EA; --primary-soft: #F1F0FF; --on-primary: #FFFFFF;
+  --danger: #DF1B41; --danger-hover: #C0123C; --danger-text: #B3093C;
+  --ring: 0 0 0 1px rgba(64,68,82,0.16), 0 1px 1px rgba(0,0,0,0.06), 0 2px 5px rgba(64,68,82,0.08);
+  --ring-primary: 0 0 0 1px #5851EA, 0 1px 1px rgba(0,0,0,0.1), 0 2px 5px rgba(64,68,82,0.12);
+  --focus: 0 0 0 3px rgba(99,91,255,0.22);
+  --pop: 0 0 0 1px rgba(64,68,82,0.08), 0 8px 24px rgba(64,68,82,0.16), 0 2px 6px rgba(0,0,0,0.06);
+  --scrim: rgba(26,27,37,0.32);
+  --modal: 0 0 0 1px rgba(64,68,82,0.08), 0 30px 60px -12px rgba(50,50,93,0.28), 0 18px 36px -18px rgba(0,0,0,0.32);
+  --ok-bg: #D7F7C2; --ok-fg: #006908; --bad-bg: #FFE7F2; --bad-fg: #B3093C; --warn-bg: #FCEDB9; --warn-fg: #A82C00;
+  --info-bg: #CFF5F6; --info-fg: #0055BC; --neutral-bg: #EBEEF1; --neutral-fg: #545969; --brand-bg: #EAE8FF; --brand-fg: #4F46D8;
+  --ok-dot: #1EA672; --bad-dot: #DF1B41; --warn-dot: #E5850B; --neutral-dot: #A3ACBA; --info-dot: #0073E6;
+  --code-bg: #F6F8FA; --code-fg: #1A1B25; --code-key: #5851EA; --code-str: #0A7A3E; --code-com: #687385; --code-tpl: #A82C00; --code-num: #0055BC;
+  --chart-1: #635BFF; --chart-2: #0073E6; --chart-3: #E5850B; --chart-grid: #EBEEF1;
+  /* The terminal (a log view), light and dark with the theme; every
+   * colour 4.5:1 on --term-bg and on a hovered line. */
+  --term-bg: #F6F8FA; --term-fg: #1A1B25; --term-dim: #596171; --term-src: #5851EA;
+  --term-ok: #006908; --term-bad: #B3093C; --term-warn: #A82C00; --term-info: #0055BC; --term-debug: #596171;
+  --term-hover: rgba(64,68,82,0.06); --term-sel: rgba(99,91,255,0.2); --term-focus: #635BFF;
+  --font: 'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: var(--font);
+  --mono: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+/* The same in light and dark: white text on colour, the toast, the approve
+ * button, and the label colours. */
+:root {
+  --white: #FFFFFF;
+  --toast-bg: #1A1B25; --toast-ic: #7EE29A;
+  --approve: #0A7D46; --approve-hover: #086A3B;
+  --label-gray: #8792A2; --label-blue: #0073E6; --label-teal: #0E9AA7; --label-green: #1EA672; --label-yellow: #C99700;
+  --label-orange: #E5650B; --label-red: #DF1B41; --label-pink: #D6409F; --label-purple: #635BFF;
+}
+:root.dark {
+  --bg: #111318; --bg-sub: #1A1D24; --bg-sub2: #15171D; --raised: #181B21;
+  --text: #F2F4F7; --text-body: #D3D8DF; --text-2: #A9B1BD; --text-3: #949CAA;
+  --border: #262A33; --border-strong: #353A45;
+  --primary: #635BFF; --primary-hover: #7069FF; --primary-text: #ABA6FF; --primary-soft: #23214A; --on-primary: #FFFFFF;
+  --danger: #D21A42; --danger-hover: #E5264E; --danger-text: #FF8AAE;
+  --ring: 0 0 0 1px rgba(255,255,255,0.12), 0 1px 1px rgba(0,0,0,0.3); --ring-primary: 0 0 0 1px #7069FF, 0 1px 1px rgba(0,0,0,0.3);
+  --focus: 0 0 0 4px rgba(171,166,255,0.35); --pop: 0 0 0 1px rgba(255,255,255,0.08), 0 12px 32px rgba(0,0,0,0.55); --scrim: rgba(0,0,0,0.5); --modal: 0 0 0 1px rgba(255,255,255,0.1), 0 30px 60px -12px rgba(0,0,0,0.8), 0 18px 36px -18px rgba(0,0,0,0.65);
+  --ok-bg: #11301C; --ok-fg: #7EE29A; --bad-bg: #36121F; --bad-fg: #FF8AAE; --warn-bg: #36250B; --warn-fg: #FFC074;
+  --info-bg: #0B2A36; --info-fg: #7DD3F0; --neutral-bg: #262A33; --neutral-fg: #B9C1CD; --brand-bg: #24224A; --brand-fg: #BDB8FF;
+  --ok-dot: #3CCB8A; --bad-dot: #FF5C7F; --warn-dot: #F5A13A; --neutral-dot: #6E7684; --info-dot: #3D9DF5;
+  --code-bg: #15171D; --code-fg: #E6E9EE; --code-key: #ABA6FF; --code-str: #7EE29A; --code-com: #949CAA; --code-tpl: #FFC074; --code-num: #7DD3F0;
+  --chart-1: #8A84FF; --chart-2: #3D9DF5; --chart-3: #F5A13A; --chart-grid: #262A33;
+  --term-bg: #0B0C10; --term-fg: #E6E9EE; --term-dim: #A9B1BD; --term-src: #ABA6FF;
+  --term-ok: #7EE29A; --term-bad: #FF8AAE; --term-warn: #FFC074; --term-info: #7DD3F0; --term-debug: #A9B1BD;
+  --term-hover: rgba(255,255,255,0.05); --term-sel: rgba(171,166,255,0.38); --term-focus: #ABA6FF;
+  color-scheme: dark;
+}
+
+/* Tailwind names for the tokens (bg-raised, text-text-3, shadow-ring, font-mono, ...).
+ * "inline" keeps the var(), so light and dark switch with the page. */
+@theme inline {
+  --color-bg: var(--bg); --color-bg-sub: var(--bg-sub); --color-bg-sub2: var(--bg-sub2); --color-raised: var(--raised);
+  --color-text: var(--text); --color-body: var(--text-body); --color-text-2: var(--text-2); --color-text-3: var(--text-3);
+  --color-border: var(--border); --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-text: var(--primary-text); --color-primary-soft: var(--primary-soft); --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger); --color-danger-hover: var(--danger-hover); --color-danger-text: var(--danger-text);
+  --color-ok-bg: var(--ok-bg); --color-ok-fg: var(--ok-fg); --color-bad-bg: var(--bad-bg); --color-bad-fg: var(--bad-fg); --color-warn-bg: var(--warn-bg); --color-warn-fg: var(--warn-fg);
+  --color-info-bg: var(--info-bg); --color-info-fg: var(--info-fg); --color-neutral-bg: var(--neutral-bg); --color-neutral-fg: var(--neutral-fg); --color-brand-bg: var(--brand-bg); --color-brand-fg: var(--brand-fg);
+  --color-ok-dot: var(--ok-dot); --color-bad-dot: var(--bad-dot); --color-warn-dot: var(--warn-dot); --color-neutral-dot: var(--neutral-dot); --color-info-dot: var(--info-dot);
+  --color-code-bg: var(--code-bg); --color-code-fg: var(--code-fg); --color-code-key: var(--code-key); --color-code-str: var(--code-str); --color-code-com: var(--code-com); --color-code-tpl: var(--code-tpl); --color-code-num: var(--code-num);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-grid: var(--chart-grid);
+  --shadow-ring: var(--ring); --shadow-ring-primary: var(--ring-primary); --shadow-focus: var(--focus); --shadow-pop: var(--pop); --shadow-modal: var(--modal);
+  --font-ui: var(--font); --font-heading: var(--font-head); --font-mono: var(--mono);
+}

@@ -1,0 +1,16 @@
+{% load i18n %}{% comment %}
+Our copy of Unfold's palette results (pinned): grouped by kind
+(SearchResult.description), each row a link with its icon; the keys move over
+the <li> rows (Unfold's searchCommand). Nothing found says what to try.
+{% endcomment %}
+<div id="command-results-list">
+    {% if results %}
+        {% include "ui/shell/palette_list.html" with results=results offset=page_counter %}
+    {% else %}
+        <div class="el-pop-empty">{% trans "Nothing found. Try a name or a page." %}</div>
+    {% endif %}
+</div>
+
+<div id="command-results-note">
+    {% if results %}{% blocktranslate count counter=page_obj.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}{% endif %}
+</div>

@@ -33,6 +33,8 @@ def extend_superapp_settings(main_settings):
     main_settings['UNFOLD']['SIDEBAR']['navigation'] += more
     main_settings['UNFOLD']['SIDEBAR']['show_search'] = True     # finds any page by its name
 
+    _link_shared_apps_pages(main_settings)
+
     # Configure Celery Beat schedules for cleanup tasks
     setup_scheduled_tasks = os.getenv('SETUP_SCHEDULED_TASKS', 'true').lower() == 'true'
     
@@ -367,3 +369,36 @@ def _sidebar_groups():
         },
     ]
     return everyday, more
+
+
+# The pages of the shared apps that they don't put in the sidebar themselves (show_all_applications is off):
+# (title, icon, model, the permission that shows it).
+ACCOUNT_PAGES = [
+    (_("Invitations"), "forward_to_inbox", "authentication.invite", "authentication.view_invite"),
+    (_("Email Addresses"), "alternate_email", "account.emailaddress", "account.view_emailaddress"),
+    (_("Second Factors"), "phonelink_lock", "mfa.authenticator", "mfa.view_authenticator"),
+    (_("Social Accounts"), "account_circle", "socialaccount.socialaccount", "socialaccount.view_socialaccount"),
+    (_("Social Applications"), "apps", "socialaccount.socialapp", "socialaccount.view_socialapp"),
+    (_("Social Tokens"), "key", "socialaccount.socialtoken", "socialaccount.view_socialtoken"),
+]
+
+
+def _link_shared_apps_pages(main_settings):
+    from superapp.apps.admin_portal.sidebar import add_sidebar_item, register_sidebar_group
+
+    add_sidebar_item(main_settings, "administration", {
+        "title": _("Audit Trail"),
+        "icon": "history",
+        "link": reverse_lazy("admin:admin_portal_auditevent_changelist"),
+        "permission": "admin_portal.view_auditevent",
+    }, order=70)
+    # Right after the authentication app's "Users" group (appended without an order, which counts as 500).
+    register_sidebar_group(main_settings, "accounts", _("Accounts"), order=510)
+    for order, (title, icon, model, permission) in enumerate(ACCOUNT_PAGES):
+        app_label, model_name = model.split(".")
+        add_sidebar_item(main_settings, "accounts", {
+            "title": title,
+            "icon": icon,
+            "link": reverse_lazy(f"admin:{app_label}_{model_name}_changelist"),
+            "permission": permission,
+        }, order=order * 10)

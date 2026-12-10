@@ -1,0 +1,5 @@
+{# expect 4: an attribute glued to the one before it, also to an Alpine one #}
+<b class="a"x-show="window.a">glued</b>
+<b title='t'@click="() => 1">glued shorthand</b>
+<b x-data="{}"x-on:click="window.go()">glued to an Alpine attribute</b>
+<b x-show="a"x-init="document.x">glued, both Alpine</b>
