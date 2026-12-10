@@ -167,3 +167,8 @@ class PermissionTests(StationUpdateEmailsTestCase):
                                           'confirm': 'yes'})
         queued.assert_not_called()
         self.assertEqual(Agreement.objects.get(pk=self.agreement.pk).send_to, 'contact@radiosperanta.ro')
+
+    def test_the_evidence_export_and_links_need_the_agreement_view_right(self):
+        for name, args in (('evidence_report', ()), ('export_csv', ()), ('open_page', (self.agreement.pk,))):
+            response = self.client.get(reverse(f'admin:radio_crestin_agreement_{name}', args=args))
+            self.assertEqual(response.status_code, 403, name)
