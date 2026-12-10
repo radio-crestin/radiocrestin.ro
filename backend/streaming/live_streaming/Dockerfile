@@ -1,24 +1,57 @@
+# ── ffmpeg with libfdk_aac, built from source ──
+# The pods encode HE-AAC (start_ffmpeg in scripts/entrypoint.sh), which only
+# libfdk_aac does; Alpine's ffmpeg has no libfdk_aac. The downloads are checked
+# against pinned SHA-256s, and FFmpeg's also against its release signature
+# (ffmpeg/release-signing-key.asc, fingerprint FCF986EA15E6E293A5644F10B4322F04D67658D8).
+# libfdk_aac needs --enable-nonfree: the binary must not be redistributed.
+FROM mirror.gcr.io/library/alpine:3.25 AS ffmpeg
+
+RUN apk add --no-cache build-base nasm pkgconf openssl-dev zlib-dev gnupg
+
+ARG FDK_AAC_VERSION=3.0.0
+ARG FDK_AAC_SHA256=70b95857b958fb8f794489307a87845dde4cc1fcea060f3f29f40e4b2fe16c82
+RUN wget -qO /tmp/fdk-aac.tar.gz \
+        "https://downloads.sourceforge.net/project/opencore-amr/fdk-aac/fdk-aac-$FDK_AAC_VERSION.tar.gz" && \
+    echo "$FDK_AAC_SHA256  /tmp/fdk-aac.tar.gz" | sha256sum -c - && \
+    mkdir /tmp/fdk-aac && tar xzf /tmp/fdk-aac.tar.gz -C /tmp/fdk-aac --strip-components=1 && \
+    cd /tmp/fdk-aac && \
+    ./configure --prefix=/opt/fdk-aac --disable-shared --enable-static && \
+    make -j"$(nproc)" && make install
+
+ARG FFMPEG_VERSION=9.1
+ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+COPY ffmpeg/release-signing-key.asc /tmp/ffmpeg-key.asc
+RUN wget -qO /tmp/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" && \
+    wget -qO /tmp/ffmpeg.tar.xz.asc "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz.asc" && \
+    echo "$FFMPEG_SHA256  /tmp/ffmpeg.tar.xz" | sha256sum -c - && \
+    gpg --dearmor < /tmp/ffmpeg-key.asc > /tmp/ffmpeg-key.gpg && \
+    gpgv --keyring /tmp/ffmpeg-key.gpg /tmp/ffmpeg.tar.xz.asc /tmp/ffmpeg.tar.xz && \
+    mkdir /tmp/ffmpeg && tar xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1
+
+# Every decoder, demuxer, parser, protocol and filter (whatever a station sends,
+# HLS input included); only the encoders and muxers the pods use; lavfi as an
+# input for ffmpeg/check.sh. TLS from Alpine's OpenSSL, linked dynamically so
+# its fixes arrive with the base image; libfdk_aac linked in.
+RUN cd /tmp/ffmpeg && \
+    PKG_CONFIG_PATH=/opt/fdk-aac/lib/pkgconfig ./configure \
+        --prefix=/usr/local \
+        --pkg-config-flags=--static \
+        --disable-debug --disable-doc --disable-ffplay --disable-ffprobe \
+        --disable-autodetect --enable-zlib --enable-openssl \
+        --enable-nonfree --enable-libfdk-aac \
+        --disable-encoders --enable-encoder=libfdk_aac,pcm_s16le,wrapped_avframe \
+        --disable-muxers --enable-muxer=hls,mpegts,null \
+        --disable-devices --enable-indev=lavfi && \
+    make -j"$(nproc)" && make install
+
 FROM mirror.gcr.io/library/alpine:3.25
 
-RUN apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext
+RUN apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext \
+    libssl3 libcrypto3 zlib
 
-# Install ffmpeg with libfdk_aac for the HE-AAC encoding (see start_ffmpeg in
-# scripts/entrypoint.sh): Alpine's own ffmpeg has no libfdk_aac. A static build
-# from ffmpeg-for-homebridge (FFmpeg 8.0), checked against the release's SHA-256.
-ARG FFMPEG_FOR_HOMEBRIDGE=v2.2.2
-RUN arch=$(uname -m) && \
-    case "$arch" in \
-        x86_64) sha256=b29b9d64111410a322e5e5558d1c4f968864ca44630329dc6cd31295997999a3 ;; \
-        aarch64) sha256=3ed1724533921b6b54d1fd35802af62abd29e8672e0afb94bb2f8c18158323a3 ;; \
-        *) echo "No ffmpeg build pinned for $arch" >&2; exit 1 ;; \
-    esac && \
-    echo "Installing ffmpeg $FFMPEG_FOR_HOMEBRIDGE for $arch..." && \
-    wget -qO /tmp/ffmpeg.tar.gz \
-        "https://github.com/homebridge/ffmpeg-for-homebridge/releases/download/$FFMPEG_FOR_HOMEBRIDGE/ffmpeg-alpine-$arch.tar.gz" && \
-    echo "$sha256  /tmp/ffmpeg.tar.gz" | sha256sum -c - && \
-    tar xzf /tmp/ffmpeg.tar.gz -C / --no-same-owner && \
-    rm /tmp/ffmpeg.tar.gz && \
-    ffmpeg -hide_banner -encoders | grep -q libfdk_aac
+COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffmpeg
+COPY ffmpeg/check.sh /tmp/ffmpeg-check.sh
+RUN sh /tmp/ffmpeg-check.sh && rm /tmp/ffmpeg-check.sh
 
 # Python dependencies for the scraper engine + posthog reporting.
 # Using --break-system-packages since this is a container.
