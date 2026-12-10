@@ -85,7 +85,7 @@ _words = song_names.words
 def artist_key(name: Optional[str]) -> str:
     """The key every spelling of one artist shares (_spelling_key); an alias an editor confirmed has its
     artist's (ARTIST_ALIASES: "Beni Buble" is "Beniamin Buble")."""
-    key = _spelling_key(name)
+    key = _spelling_key(song_names.NAME_NUMBER.sub('', name or '') or name)     # "David Lela (2)" is David Lela
     kept = _aliases().get(key)
     return _spelling_key(kept) if kept else key
 
@@ -213,6 +213,12 @@ def _better_written(one: str, other: str) -> bool:
 
 def _diacritics(text: str) -> int:
     return sum(1 for c in unicodedata.normalize('NFKD', text or '') if unicodedata.combining(c))
+
+
+def _written_marks(text: str) -> int:
+    """A title's diacritics and the hyphens inside its words ("S-a născut"): how much of its writing a station
+    kept. Keys drop both, so the spelling with more finds the song and names it (user: hyphens and diacritics win)."""
+    return _diacritics(text) + len(re.findall(r'(?<=[^\W\d_])-(?=[^\W\d_])', text or ''))
 
 
 def _artist(name: Optional[str], dirty_metadata: bool = True, spelled_right: bool = False) -> Optional[Artists]:
@@ -435,12 +441,12 @@ def _spelled_better(song: Songs, title: Optional[str], artist: Optional[str]) ->
     """`song` and its artist written as a station writes them with more diacritics ("E sărbătoare" for "E
     sarbatoare"): keys drop diacritics, so that spelling finds the song by its key. Counted first, so the usual
     play of a song costs nothing. A name an editor wrote stays."""
-    better_title = _diacritics(title) > _diacritics(song.name)
+    better_title = _written_marks(title) > _written_marks(song.name)
     better_artist = bool(artist and song.artist and _diacritics(artist) > _diacritics(song.artist.name))
     if not (better_title or better_artist):
         return
     tidy_title, tidy_artist = named(title, artist)
-    if (better_title and tidy_title and _diacritics(tidy_title) > _diacritics(song.name)
+    if (better_title and tidy_title and _written_marks(tidy_title) > _written_marks(song.name)
             and key_of(tidy_title, None) == key_of(song.name, None) and _stations_spelling(song)
             and not Songs.objects.filter(name=tidy_title, artist_id=song.artist_id).exclude(pk=song.pk).exists()):
         Songs.objects.filter(pk=song.pk).update(name=tidy_title, updated_at=timezone.now())
