@@ -438,6 +438,8 @@ def _hyphens_back(title: str) -> str:
     return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
 # A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
 LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
+# A release's "new" with its year after a title ("Sus strajere ! NOU 2024", "Rasună cerul | Familia Petrean ~ Nou 2025").
+NEW_RELEASE_TAG = re.compile(r'\s*[~|\-–]?\s*\(?\b(nou|noua|new)!*\s+(19|20)\d{2}\)?\s*$', re.IGNORECASE)
 # A station's own name sent as the artist of its own items ("9Fm" | "Joy to the World - Casting Crowns - Casting Crowns").
 STATION_AS_ARTIST = re.compile(r'\d{1,3}\s*fm')
 PLACEHOLDER_ARTIST = re.compile(r'(various|unknown|diversi)(\s+artists?)?|artist(i)?\s+(necunoscut|diversi)',
@@ -527,6 +529,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     if (artist or '').count('(') > (artist or '').count(')') and (title or '').count(')') > (title or '').count('('):
         title, artist = f'{artist}-{title}', ''      # "DZPC - 079 (ASCULTA SI ADU" | "TI AMINTE)": split inside its brackets
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
+    if len((untagged := NEW_RELEASE_TAG.sub('', title)).split()) >= 2:
+        title = untagged        # "Sus strajere ! NOU 2024", "... ~ Nou 2025": a release's tag; "Colind nou 2017" stays
     if ' ~ ' in title and (not artist or PLACEHOLDER_ARTIST.fullmatch(artist)):
         title = title.replace(' ~ ', ' - ')      # "Voia Ta ~ Carmen Prodan": a title and who sings it, as with " - "
     title, artist = COMPOSER_BEFORE_TITLE.sub('', title), TRADITIONAL_FIRST.sub('', artist)
