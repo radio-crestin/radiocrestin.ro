@@ -3,6 +3,9 @@
 ## Dev Server
 - Port: **3005** (`npm run dev` runs on http://localhost:3005)
 
+## Design
+- A page with a form (the update pages, next the contact pages): layout, parts and wording in [`docs/design.md`](docs/design.md).
+
 ## Stack
 - Astro 7 (static output) with React islands (`client:load`); `@astrojs/cloudflare` renders the few pages that set `export const prerender = false` (only the agreement pages) on demand
 - TypeScript, SCSS Modules, Zustand
