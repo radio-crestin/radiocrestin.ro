@@ -1,0 +1,188 @@
+"""Permission from the people whose content Radio Creștin carries (App Store guideline 5.2.3).
+
+An `Agreement` asks one party (a radio station, or a music producer for the music on demand) to check its
+details and confirm its rights on its own page (www.radiocrestin.ro/actualizare-radio/<slug>/<code>/, or
+/actualizare-producator/…), opened with the secret `code`. Each `AgreementAnswer` is kept unchanged as
+evidence: what was filled in, the exact confirmations shown, the terms version, when, from which IP,
+browser and browser session. Ticking the confirmations and sending the form in the representative's name
+is the electronic signature.
+
+Nothing an answer changes (name, site, email, phones, Facebook page, logo) reaches the station on its own: an admin reviews the
+changes and applies the ones it wants (`services/agreement_changes.py`).
+"""
+import secrets
+
+from django.conf import settings
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from superapp.apps.storage.config import get_private_storage
+from .artists import Artists
+from .stations import Stations
+
+# Lowercase letters and digits that can't be mistaken for one another (no 0/o, 1/l/i).
+CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+CODE_LENGTH = 10
+
+
+def new_code() -> str:
+    return ''.join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+
+
+class AgreementKind(models.TextChoices):
+    STATION = 'station', _('Radio station')
+    PRODUCER = 'producer', _('Music producer')
+
+
+class AgreementStatus(models.TextChoices):
+    NOT_SENT = 'not_sent', _('Not sent')
+    SENT = 'sent', _('Sent')
+    OPENED = 'opened', _('Opened')
+    ACCEPTED = 'accepted', _('Accepted')
+    DECLINED = 'declined', _('Declined')
+
+
+class OwnerType(models.TextChoices):
+    COMPANY = 'company', _('Company')
+    ORGANIZATION = 'organization', _('Non-profit or church')
+    INDIVIDUAL = 'individual', _('Individual')
+
+
+class Decision(models.TextChoices):
+    ACCEPT = 'accept', _('Accepts')
+    DECLINE = 'decline', _('Declines')
+
+
+class Agreement(models.Model):
+    kind = models.CharField(
+        _("Kind"), max_length=16, choices=AgreementKind.choices, default=AgreementKind.STATION, db_index=True,
+    )
+    station = models.OneToOneField(
+        Stations, verbose_name=_("Station"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='agreement', help_text=_("Radio stations only."),
+    )
+    artist = models.ForeignKey(
+        Artists, verbose_name=_("Artist"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='agreements', help_text=_("Music producers only, optional: the artist whose songs it covers."),
+    )
+    # The station's or producer's name, kept so the evidence still names it if the station is deleted.
+    title = models.CharField(_("Name"), max_length=200, blank=True, default='')
+    code = models.CharField(_("Secret code"), max_length=32, unique=True, default=new_code, editable=False)
+    status = models.CharField(
+        _("Status"), max_length=16, choices=AgreementStatus.choices, default=AgreementStatus.NOT_SENT,
+        db_index=True,
+    )
+    send_to = models.EmailField(
+        _("Send to"), max_length=254, blank=True, default='',
+        help_text=_("Where the request email goes. For a station, its email at first."),
+    )
+    sent_count = models.PositiveIntegerField(_("Emails sent"), default=0)
+    last_sent_at = models.DateTimeField(_("Last sent"), null=True, blank=True)
+    first_opened_at = models.DateTimeField(_("First opened"), null=True, blank=True)
+    last_opened_at = models.DateTimeField(_("Last opened"), null=True, blank=True)
+    answered_at = models.DateTimeField(_("Answered"), null=True, blank=True)
+    latest_answer = models.ForeignKey(
+        'AgreementAnswer', verbose_name=_("Latest answer"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+',
+    )
+    to_review = models.BooleanField(
+        _("Changes to review"), default=False, db_index=True,
+        help_text=_("Its latest answer changes something (name, site, email, phones, Facebook page, logo) "
+                    "nobody reviewed yet."),
+    )
+    admin_notes = models.TextField(_("Admin notes"), blank=True, default='')
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
+
+    class Meta:
+        managed = True
+        db_table = 'agreements'
+        ordering = ('kind', 'title')
+        verbose_name = _("Agreement")
+        verbose_name_plural = _("Agreements")
+
+    def __str__(self):
+        return self.title or str(self.station or self.code)
+
+
+class AgreementAnswer(models.Model):
+    """One answer from the agreement's page, never edited: the evidence."""
+
+    agreement = models.ForeignKey(
+        Agreement, verbose_name=_("Agreement"), on_delete=models.CASCADE, related_name='answers',
+    )
+    decision = models.CharField(_("Decision"), max_length=16, choices=Decision.choices)
+
+    name = models.CharField(_("Name"), max_length=200, blank=True, default='')
+    website = models.CharField(_("Website"), max_length=300, blank=True, default='')
+    public_email = models.CharField(_("Public email"), max_length=254, blank=True, default='')
+    phone = models.CharField(_("Public phone"), max_length=40, blank=True, default='')
+    whatsapp = models.CharField(_("WhatsApp"), max_length=40, blank=True, default='')
+    facebook = models.CharField(_("Facebook page"), max_length=300, blank=True, default='')
+    stream_url = models.CharField(
+        _("Stream URL"), max_length=500, blank=True, default='', help_text=_("Radio stations: the live stream."),
+    )
+    catalogue = models.TextField(
+        _("Songs"), blank=True, default='', help_text=_("Music producers: where we find the songs."),
+    )
+
+    owner_type = models.CharField(_("Owner type"), max_length=16, choices=OwnerType.choices, blank=True, default='')
+    legal_name = models.CharField(_("Legal name"), max_length=200, blank=True, default='')
+    tax_id = models.CharField(_("Tax ID (CUI/CIF)"), max_length=40, blank=True, default='')
+    registration_number = models.CharField(_("Registration number"), max_length=80, blank=True, default='')
+    address = models.CharField(_("Address"), max_length=300, blank=True, default='')
+    country = models.CharField(_("Country"), max_length=100, blank=True, default='')
+    rights_info = models.TextField(
+        _("Rights and licences"), blank=True, default='',
+        help_text=_("Licences or memberships of collective management organisations (UCMR-ADA, CREDIDAM, UPFR…)."),
+    )
+
+    representative_name = models.CharField(_("Representative"), max_length=100, blank=True, default='')
+    representative_role = models.CharField(_("Representative role"), max_length=100, blank=True, default='')
+    representative_email = models.CharField(_("Representative email"), max_length=254, blank=True, default='')
+    representative_phone = models.CharField(_("Representative phone"), max_length=40, blank=True, default='')
+
+    artwork = models.ImageField(
+        _("New logo"), storage=get_private_storage, upload_to='agreements/artwork/', blank=True, default='',
+        help_text=_("The logo they sent: square PNG, at most 1024 px. Kept until an admin uses it."),
+    )
+
+    notes = models.TextField(_("Notes"), blank=True, default='')
+    decline_reason = models.TextField(_("Reason for declining"), blank=True, default='')
+
+    consents = models.JSONField(
+        _("Consents"), default=list, blank=True,
+        help_text=_("Each confirmation ticked, with the exact text shown: [{key, text}]."),
+    )
+    terms_version = models.CharField(_("Terms version"), max_length=32, blank=True, default='')
+
+    ip = models.GenericIPAddressField(_("IP"), null=True, blank=True)
+    country_code = models.CharField(_("Country (from IP)"), max_length=2, blank=True, default='')
+    session_id = models.CharField(
+        _("Browser session"), max_length=64, blank=True, default='',
+        help_text=_("A random id the page made when it was opened, the same for every answer sent from that tab."),
+    )
+    user_agent = models.CharField(_("User agent"), max_length=300, blank=True, default='')
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True, db_index=True)
+
+    # The review: not part of the evidence, filled in when an admin applies or dismisses the changes.
+    reviewed_at = models.DateTimeField(_("Reviewed"), null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name=_("Reviewed by"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+',
+    )
+    applied_fields = models.JSONField(
+        _("Applied to the station"), default=list, blank=True,
+        help_text=_("The changes the admin applied: name, website, public_email, phone, whatsapp, facebook, "
+                    "artwork."),
+    )
+
+    class Meta:
+        managed = True
+        db_table = 'agreement_answers'
+        ordering = ('-created_at',)
+        verbose_name = _("Agreement Answer")
+        verbose_name_plural = _("Agreement Answers")
+
+    def __str__(self):
+        return f"{self.name or self.agreement} · {self.get_decision_display()} · {self.created_at:%Y-%m-%d}"

@@ -27,6 +27,7 @@ import 'package:radio_crestin/graphql_rest_mappings.dart';
 import 'package:radio_crestin/services/hls_timeline.dart' show SongBoundaryHint;
 import 'package:radio_crestin/services/image_cache_service.dart';
 import 'package:radio_crestin/types/Station.dart';
+import 'package:radio_crestin/types/station_platform.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -267,6 +268,9 @@ class StationDataService {
   // Streams
   // ---------------------------------------------------------------------------
 
+  /// The stations this app may show ([StationPlatform.screen]); the car
+  /// (CarPlay, Android Auto) shows the phone's. Every list, search, link and
+  /// widget is made from it, so a station left out here is unknown to them.
   final BehaviorSubject<List<Station>> stations = BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<Station>> filteredStations = BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<String>> favoriteStationSlugs = BehaviorSubject.seeded([]);
@@ -1239,18 +1243,24 @@ class StationDataService {
     return [...privateOnly, ..._publicStations];
   }
 
-  /// Publishes the merged catalog (with the listening timeline, the audible
-  /// overlay on top of it and the display sanitizer) to [stations].
+  /// Publishes the merged catalog's stations this app may show (with the
+  /// listening timeline, the audible overlay on top of it and the display
+  /// sanitizer) to [stations].
   /// Change-gated by default so a no-op refresh doesn't churn downstream
   /// streams; [force] bypasses the gate for structural changes (bootstrap,
   /// full refresh, private list cleared). Returns whether it emitted.
   bool _publishMerged({bool force = false}) {
     final merged = _sanitizedForDisplay(_withAudibleOverlay(
-        _withListeningTimeline(_mergePublicPrivate())));
+        _withListeningTimeline(_shownHere(_mergePublicPrivate()))));
     if (!force && !hasStationsChanged(stations.value, merged)) return false;
     stations.add(merged);
     return true;
   }
+
+  static List<Station> _shownHere(List<Station> all) => [
+        for (final station in all)
+          if (station.isShownOn(StationPlatform.screen)) station,
+      ];
 
   // ---------------------------------------------------------------------------
   // Favorites
@@ -1488,11 +1498,13 @@ class StationDataService {
   }
 
   /// Cheap fingerprint of what a cold start renders before the network
-  /// answers: the station set, names, logos, stream URLs and groups.
+  /// answers: the station set, names, logos, stream URLs, platforms and
+  /// groups.
   static String _stationsCacheKey(Query$GetStations data) => [
         for (final s in data.stations)
           '${s.id}|${s.slug}|${s.title}|${s.thumbnail_url}|${s.station_type}|'
-              '${s.station_streams.map((e) => e.stream_url).join(',')}',
+              '${s.station_streams.map((e) => e.stream_url).join(',')}|'
+              '${s.platforms?.join(',')}',
         for (final g in data.station_groups)
           'g${g.id}:${g.station_to_station_groups.length}',
       ].join(';');

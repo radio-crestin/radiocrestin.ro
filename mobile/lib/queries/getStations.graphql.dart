@@ -395,6 +395,13 @@ const documentNodeQueryGetStations = DocumentNode(
                   selectionSet: null,
                 ),
                 FieldNode(
+                  name: NameNode(value: 'platforms'),
+                  alias: null,
+                  arguments: [],
+                  directives: [],
+                  selectionSet: null,
+                ),
+                FieldNode(
                   name: NameNode(value: 'playlist_items'),
                   alias: null,
                   arguments: [],
@@ -963,6 +970,7 @@ class Query$GetStations$stations {
     required this.station_streams,
     this.station_type,
     this.hls_dvr_stream_url,
+    this.platforms,
     this.playlist_items,
     required this.posts,
     this.uptime,
@@ -988,6 +996,7 @@ class Query$GetStations$stations {
     final l$station_streams = json['station_streams'];
     final l$station_type = json['station_type'];
     final l$hls_dvr_stream_url = json['hls_dvr_stream_url'];
+    final l$platforms = json['platforms'];
     final l$playlist_items = json['playlist_items'];
     final l$posts = json['posts'];
     final l$uptime = json['uptime'];
@@ -1017,6 +1026,9 @@ class Query$GetStations$stations {
           .toList(),
       station_type: (l$station_type as String?),
       hls_dvr_stream_url: (l$hls_dvr_stream_url as String?),
+      platforms: (l$platforms as List<dynamic>?)
+          ?.map((e) => (e as String))
+          .toList(),
       playlist_items: (l$playlist_items as List<dynamic>?)
           ?.map(
             (e) => Query$GetStations$stations$playlist_items.fromJson(
@@ -1084,6 +1096,8 @@ class Query$GetStations$stations {
 
   final String? hls_dvr_stream_url;
 
+  final List<String>? platforms;
+
   final List<Query$GetStations$stations$playlist_items>? playlist_items;
 
   final List<Query$GetStations$stations$posts> posts;
@@ -1132,6 +1146,8 @@ class Query$GetStations$stations {
     _resultData['station_type'] = l$station_type;
     final l$hls_dvr_stream_url = hls_dvr_stream_url;
     _resultData['hls_dvr_stream_url'] = l$hls_dvr_stream_url;
+    final l$platforms = platforms;
+    _resultData['platforms'] = l$platforms?.map((e) => e).toList();
     final l$playlist_items = playlist_items;
     _resultData['playlist_items'] = l$playlist_items
         ?.map((e) => e.toJson())
@@ -1167,6 +1183,7 @@ class Query$GetStations$stations {
     final l$station_streams = station_streams;
     final l$station_type = station_type;
     final l$hls_dvr_stream_url = hls_dvr_stream_url;
+    final l$platforms = platforms;
     final l$playlist_items = playlist_items;
     final l$posts = posts;
     final l$uptime = uptime;
@@ -1190,6 +1207,7 @@ class Query$GetStations$stations {
       Object.hashAll(l$station_streams.map((v) => v)),
       l$station_type,
       l$hls_dvr_stream_url,
+      l$platforms == null ? null : Object.hashAll(l$platforms.map((v) => v)),
       l$playlist_items == null
           ? null
           : Object.hashAll(l$playlist_items.map((v) => v)),
@@ -1297,6 +1315,22 @@ class Query$GetStations$stations {
     if (l$hls_dvr_stream_url != lOther$hls_dvr_stream_url) {
       return false;
     }
+    final l$platforms = platforms;
+    final lOther$platforms = other.platforms;
+    if (l$platforms != null && lOther$platforms != null) {
+      if (l$platforms.length != lOther$platforms.length) {
+        return false;
+      }
+      for (int i = 0; i < l$platforms.length; i++) {
+        final l$platforms$entry = l$platforms[i];
+        final lOther$platforms$entry = lOther$platforms[i];
+        if (l$platforms$entry != lOther$platforms$entry) {
+          return false;
+        }
+      }
+    } else if (l$platforms != lOther$platforms) {
+      return false;
+    }
     final l$playlist_items = playlist_items;
     final lOther$playlist_items = other.playlist_items;
     if (l$playlist_items != null && lOther$playlist_items != null) {
@@ -1388,6 +1422,7 @@ abstract class CopyWith$Query$GetStations$stations<TRes> {
     List<Query$GetStations$stations$station_streams>? station_streams,
     String? station_type,
     String? hls_dvr_stream_url,
+    List<String>? platforms,
     List<Query$GetStations$stations$playlist_items>? playlist_items,
     List<Query$GetStations$stations$posts>? posts,
     Query$GetStations$stations$uptime? uptime,
@@ -1466,6 +1501,7 @@ class _CopyWithImpl$Query$GetStations$stations<TRes>
     Object? station_streams = _undefined,
     Object? station_type = _undefined,
     Object? hls_dvr_stream_url = _undefined,
+    Object? platforms = _undefined,
     Object? playlist_items = _undefined,
     Object? posts = _undefined,
     Object? uptime = _undefined,
@@ -1522,6 +1558,9 @@ class _CopyWithImpl$Query$GetStations$stations<TRes>
       hls_dvr_stream_url: hls_dvr_stream_url == _undefined
           ? _instance.hls_dvr_stream_url
           : (hls_dvr_stream_url as String?),
+      platforms: platforms == _undefined
+          ? _instance.platforms
+          : (platforms as List<String>?),
       playlist_items: playlist_items == _undefined
           ? _instance.playlist_items
           : (playlist_items
@@ -1656,6 +1695,7 @@ class _CopyWithStubImpl$Query$GetStations$stations<TRes>
     List<Query$GetStations$stations$station_streams>? station_streams,
     String? station_type,
     String? hls_dvr_stream_url,
+    List<String>? platforms,
     List<Query$GetStations$stations$playlist_items>? playlist_items,
     List<Query$GetStations$stations$posts>? posts,
     Query$GetStations$stations$uptime? uptime,

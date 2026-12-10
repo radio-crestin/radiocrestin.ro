@@ -11,6 +11,8 @@ interface Props {
   imageUrl: string;
   fullURL: string;
   noindex?: boolean;
+  // Off on pages whose URL is a secret (the agreement pages, /actualizare-radio/<slug>/<code>/ and /actualizare-producator/…): no analytics see it.
+  analytics?: boolean;
   // "summary" fits the square logos used by most pages; pages with a wide
   // share image (screenshots) pass "summary_large_image".
   twitterCard?: "summary" | "summary_large_image";
@@ -23,6 +25,7 @@ const {
   imageUrl,
   fullURL,
   noindex = false,
+  analytics = true,
   twitterCard = "summary",
   extraHead,
 } = Astro.props;
@@ -81,7 +84,7 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
          @font-face lives in base.scss; crossorigin is required on font preloads -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/InterVariable-subset.ce602498.woff2" />
 
-    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+    {analytics && <link rel="dns-prefetch" href="https://www.googletagmanager.com" />}
     <link rel="preconnect" href="https://api.radiocrestin.ro" crossorigin />
     <!-- cdn serves plain <img> loads (song artwork) — no crossorigin, else the warmed socket lands in the wrong (CORS) pool -->
     <link rel="preconnect" href="https://cdn.radiocrestin.ro" />
@@ -154,7 +157,7 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
     {announcementsPrepaint && <script is:inline set:html={announcementsPrepaint} />}
 
     <!-- Google Analytics — deferred until after page is interactive -->
-    <script is:inline>
+    {analytics && <script is:inline>
       window.addEventListener('load', function() {
         setTimeout(function() {
           var gs = document.createElement('script');
@@ -167,7 +170,7 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
           gtag('config', 'G-CKRHS296W2');
         }, 2500);
       });
-    </script>
+    </script>}
   </head>
   <body>
     <main style="font-family: 'Inter', 'Inter Fallback', sans-serif;">

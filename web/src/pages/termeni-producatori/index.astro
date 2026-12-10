@@ -1,0 +1,369 @@
+---
+// The Producer Terms: what a music producer agrees to on its /actualizare-producator/<slug>/<code>/ page, so
+// that Radio Creștin may play its songs in the music on demand. Radio stations have their own (/termeni-statii/).
+// TERMS_VERSION (not shown; stored with each answer) must match the backend's services/agreement_terms.py.
+// When the terms change: copy this page to termeni-producatori/<old version>/ (producers accepted that text),
+// then edit this one and bump the version here and in the backend together.
+import LegalPage from "../../layouts/LegalPage.astro";
+import { SEO_PRODUCER_TERMS } from "@/utils/seo";
+
+const TERMS_VERSION = "2026-12-09";
+const TERMS_DATE = "9 decembrie 2026";
+const CONTACT = "contact@radiocrestin.ro";
+---
+
+<LegalPage {...SEO_PRODUCER_TERMS}>
+  <h1>Termenii pentru producători</h1>
+  <p>În vigoare din {TERMS_DATE}</p>
+
+  <div class="legal-summary" data-terms-version={TERMS_VERSION}>
+    <p><strong>Pe scurt</strong></p>
+    <ul>
+      <li>Radio Creștin redă gratuit melodiile dumneavoastră la cerere, pe site și în aplicații, cu numele artistului.</li>
+      <li>Confirmați că aveți drepturile pentru melodiile pe care ni le dați și răspundeți pentru ele.</li>
+      <li>Putem păstra pe serverele noastre copii ale melodiilor, coperților și versurilor, ca să le putem reda.</li>
+      <li>Drepturile asupra melodiilor rămân ale dumneavoastră.</li>
+      <li>Vă puteți retrage acordul oricând, pentru unele melodii sau pentru toate; le scoatem în cel mult 7 zile.</li>
+    </ul>
+  </div>
+
+  <h2>1. Părțile și obiectul</h2>
+  <p>
+    Acești termeni constituie acordul dintre <strong>Nicolae Iosif</strong>, operatorul platformei
+    <strong>Radio Creștin</strong> (www.radiocrestin.ro și aplicațiile asociate, numit în continuare
+    „Radio Creștin”), și un artist, o formație, un cor, o casă de discuri sau o altă persoană care deține drepturile
+    asupra unor melodii („Producătorul”), prin persoana care acceptă termenii în formularul de pe
+    www.radiocrestin.ro („Reprezentantul”). Acești termeni stabilesc condițiile în care Radio Creștin include
+    melodiile Producătorului în secțiunea de muzică la cerere și le redă ascultătorilor.
+  </p>
+
+  <h2>2. Ce face Radio Creștin</h2>
+  <p>
+    Radio Creștin este o platformă gratuită de muzică și radio creștin. În secțiunea de muzică la cerere,
+    ascultătorii aleg melodiile și le ascultă prin redare online, pe site și în aplicații. Melodiile nu se vând și
+    ascultătorii nu le pot descărca pentru a le păstra. Radio Creștin nu le cere bani ascultătorilor și nu plătește
+    Producătorului pentru folosirea descrisă aici. Nici Producătorul nu solicită o plată pentru această folosire.
+  </p>
+
+  <h2>3. Cum se acceptă acordul</h2>
+  <p>
+    Reprezentantul completează datele, ne spune unde găsim melodiile (de exemplu, prin linkuri sau fișiere trimise
+    pe email), își scrie numele, bifează confirmările și trimite formularul. Trimiterea formularului are valoarea
+    unei semnături electronice pentru acest acord, în sensul Regulamentului (UE) nr. 910/2014 (eIDAS) și al Legii
+    nr. 214/2024. Pentru a dovedi acordul, păstrăm data și ora, adresa IP, browserul și sesiunea acestuia,
+    ediția termenilor acceptată și textul exact al confirmărilor bifate. Reprezentantul primește o copie pe email. Acordul
+    se aplică melodiilor indicate în formular și celor pe care Producătorul ni le trimite ulterior. Radio Creștin
+    poate prezenta acordul și datele din acesta platformelor de aplicații (Apple, Google și altele), ca dovadă a
+    permisiunii.
+  </p>
+
+  <h2>4. Ce declară și garantează Producătorul</h2>
+  <p>Producătorul declară și garantează că:</p>
+  <ul>
+    <li>Reprezentantul are dreptul să reprezinte Producătorul și să accepte acești termeni în numele lui;</li>
+    <li>
+      deține sau controlează toate drepturile necesare asupra melodiilor pe care ni le oferă: înregistrările,
+      compozițiile, versurile și interpretările, precum și coperțile, fotografiile, numele artistului și celelalte
+      materiale trimise (împreună, „Materialele Producătorului”);
+    </li>
+    <li>
+      are acordul tuturor celor care au drepturi asupra lor (de exemplu compozitori, textieri, interpreți, alți
+      producători, case de discuri sau editori), astfel încât Radio Creștin să nu aibă nevoie de alte permisiuni de
+      la aceștia pentru folosirea descrisă aici;
+    </li>
+    <li>
+      ne spune, în formular, dacă melodiile sau autorii lor sunt în repertoriul unui organism de gestiune colectivă
+      (UCMR-ADA, CREDIDAM, UPFR sau echivalentele lor din alte țări). În acest caz, Radio Creștin poate obține licența
+      necesară de la acel organism sau poate să nu includă melodiile respective;
+    </li>
+    <li>
+      Materialele Producătorului respectă legea și nu încalcă drepturile altor persoane (drepturi de autor și conexe,
+      mărci, dreptul la imagine, viața privată);
+    </li>
+    <li>datele trimise în formular sunt corecte, iar Producătorul le actualizează din același link dacă se schimbă.</li>
+  </ul>
+
+  <h2>5. Permisiunea pe care o dă Producătorul</h2>
+  <p>
+    Pe durata acordului, Producătorul îi dă Radio Creștin o permisiune (licență) neexclusivă, gratuită și valabilă
+    în toată lumea, de a:
+  </p>
+  <ul>
+    <li>
+      include melodiile în muzica la cerere de pe site și din aplicațiile Radio Creștin, pe oricare dintre platformele
+      lor (site, iPhone și iPad, inclusiv CarPlay, Android, inclusiv Android Auto, Apple TV, Android TV, calculator), și le reda
+      ascultătorilor prin streaming, inclusiv prin funcțiile de redare pe alte dispozitive (de exemplu AirPlay sau
+      Google Cast);
+    </li>
+    <li>
+      copia și păstra melodiile pe serverele și în rețeaua de distribuție (CDN) ale Radio Creștin și face
+      prelucrările tehnice necesare redării, fără a schimba melodiile: conversie în alte formate și calități (de
+      exemplu HLS sau AAC), egalizarea volumului, memorare temporară în aplicații pentru o redare fără întreruperi și
+      amprente audio pentru recunoașterea melodiilor (de exemplu când o melodie este difuzată de o stație);
+    </li>
+    <li>
+      afișa, alături de melodii, titlul, numele artistului, albumul, coperta, versurile și ceilalți autori și folosi
+      Materialele Producătorului pe site, în aplicații, în paginile magazinelor de aplicații și în prezentarea
+      platformei;
+    </li>
+    <li>
+      permite furnizorilor săi (găzduire, CDN) și platformelor de aplicații (Apple, Google și altele) să facă cele de
+      mai sus, doar cât este necesar pentru funcționarea serviciului.
+    </li>
+  </ul>
+  <p>
+    Producătorul păstrează toate drepturile asupra melodiilor: acordul nu transferă niciun drept de proprietate.
+    Radio Creștin nu prezintă melodiile ca fiind ale sale, nu le vinde, nu le dă altora spre folosire separată și nu
+    le folosește în reclame pentru alte produse.
+  </p>
+
+  <h2>6. Răspunderea Producătorului</h2>
+  <p>
+    Producătorul răspunde singur pentru Materialele Producătorului. Producătorul îl despăgubește și îl apără pe Radio
+    Creștin (inclusiv pe operatorul și colaboratorii săi) împotriva oricăror pretenții, amenzi, daune și cheltuieli
+    rezonabile, inclusiv onorarii de avocat, venite de la terți sau de la autorități și legate de Materialele
+    Producătorului sau de încălcarea declarațiilor din secțiunea 4. Radio Creștin anunță Producătorul fără întârziere
+    despre o astfel de pretenție și colaborează rezonabil cu el.
+  </p>
+
+  <h2>7. Răspunderea Radio Creștin</h2>
+  <p>
+    Serviciul este gratuit și oferit „ca atare”. Radio Creștin alege ce melodii include și unde le arată și nu
+    garantează că o melodie va apărea într-un anumit loc sau că serviciul va funcționa fără întreruperi. În limita
+    permisă de lege, Radio Creștin nu răspunde pentru daune indirecte (de exemplu pierderi de venituri, de audiență
+    sau de reputație), iar răspunderea sa totală față de Producător este de cel mult 100 de lei. Aceste limite nu se
+    aplică daunelor produse cu intenție sau din culpă gravă (art. 1355 din Codul civil).
+  </p>
+
+  <h2>8. Retragerea acordului și scoaterea melodiilor</h2>
+  <ul>
+    <li>
+      Producătorul își poate retrage oricând acordul, pentru unele melodii sau pentru toate, din linkul primit pe email
+      sau scriind la {CONTACT}. Scoatem melodiile în cel mult 7 zile.
+    </li>
+    <li>
+      Radio Creștin poate scoate oricând o melodie, fără preaviz și fără răspundere, de exemplu la cererea unui
+      titular de drepturi sau a unei autorități ori dacă are motive să creadă că acești termeni au fost încălcați.
+    </li>
+    <li>
+      Oricine crede că o melodie redată prin Radio Creștin îi încalcă drepturile ne poate scrie la {CONTACT}.
+      Analizăm sesizarea și, dacă este cazul, oprim redarea și informăm Producătorul, conform Regulamentului (UE)
+      2022/2065 privind serviciile digitale.
+    </li>
+    <li>
+      După încetarea acordului ștergem copiile Materialelor Producătorului de pe serverele noastre în cel mult 30 de
+      zile. Păstrăm doar înregistrarea acordului și a răspunsurilor, ca dovadă, cât timp prevede secțiunea 10.
+      Secțiunile 4, 6, 7 și 11 rămân valabile pentru perioada în care acordul a fost în vigoare.
+    </li>
+  </ul>
+
+  <h2>9. Durata și modificările</h2>
+  <p>
+    Acordul este pe durată nedeterminată, până la încetare. Putem modifica acești termeni: vă anunțăm pe email cu cel
+    puțin 30 de zile înainte de o modificare importantă, iar edițiile anterioare rămân publicate. Dacă nu sunteți
+    de acord cu o modificare, vă puteți retrage acordul. O modificare care cere o permisiune nouă din partea
+    Producătorului se aplică doar după ce Producătorul o acceptă.
+  </p>
+
+  <h2>10. Datele personale</h2>
+  <p>
+    Datele Reprezentantului (nume, calitate, email, telefon) și, pentru un producător persoană fizică, numele și
+    adresa lui sunt folosite doar pentru încheierea și dovada acestui acord, pentru comunicarea cu Producătorul și
+    pentru a arăta acordul platformelor de aplicații (Apple, Google) atunci când ne-o cer. Numele artistului apare
+    public, alături de melodii. Temeiul este încheierea și executarea acordului și interesul nostru legitim de a
+    putea dovedi permisiunea (art. 6 alin. (1) lit. b și f din Regulamentul (UE) 2016/679, GDPR). Păstrăm datele pe
+    durata acordului și încă 3 ani după încetarea lui, apoi le ștergem. Aveți dreptul de acces, rectificare,
+    ștergere, restricționare și opoziție și dreptul de a vă plânge la Autoritatea Națională de Supraveghere a
+    Prelucrării Datelor cu Caracter Personal (ANSPDCP). Detalii în
+    <a href="/privacy-policy/">Politica de confidențialitate</a>.
+  </p>
+
+  <h2>11. Legea aplicabilă</h2>
+  <p>
+    Acordul este guvernat de legea română. Încercăm să rezolvăm pe cale amiabilă orice neînțelegere; dacă nu reușim,
+    o vor soluționa instanțele competente din România.
+  </p>
+
+  <h2>12. Contact</h2>
+  <p>Nicolae Iosif, operatorul platformei Radio Creștin · {CONTACT}</p>
+
+  <hr />
+
+  <h1 id="english" lang="en">Producer Terms (English translation)</h1>
+  <div lang="en">
+    <p>
+      Effective 9 December 2026. This translation is provided for reference; the Romanian text above prevails.
+    </p>
+
+    <h2>1. Parties and purpose</h2>
+    <p>
+      These terms form the agreement between <strong>Nicolae Iosif</strong>, operator of the
+      <strong>Radio Creștin</strong> platform (www.radiocrestin.ro and its apps, "Radio Creștin"), and an artist,
+      band, choir, record label or other person who holds the rights to songs (the "Producer"), represented by the
+      person who accepts them in the form on www.radiocrestin.ro (the "Representative"). They set out how Radio
+      Creștin includes the Producer's songs in its music on demand section and plays them to listeners.
+    </p>
+
+    <h2>2. What Radio Creștin does</h2>
+    <p>
+      Radio Creștin is a free Christian music and radio platform. In its music on demand section, listeners choose
+      and listen to songs by streaming, on the website and in the apps. The songs are not sold and listeners cannot
+      download them to keep. Radio Creștin charges listeners nothing for the songs and pays the Producer nothing; the
+      Producer likewise asks for no payment for the use described here.
+    </p>
+
+    <h2>3. How the agreement is accepted</h2>
+    <p>
+      The Representative fills in the form, tells us where to find the songs (for example links, or files sent by
+      email), enters their name, ticks the confirmations and sends the form. Sending the form serves as the
+      electronic signature of the agreement under Regulation (EU) No 910/2014 (eIDAS) and Romanian Law No 214/2024.
+      As evidence we keep the date and time, IP address, browser and browser session, the edition of these terms accepted and
+      the exact text of the confirmations ticked, and the Representative receives a copy by email. The agreement
+      covers the songs named in the form and those the Producer sends us later. Radio Creștin may show this agreement
+      and its details to app platforms (Apple, Google and others) as proof of permission.
+    </p>
+
+    <h2>4. The Producer's representations and warranties</h2>
+    <p>The Producer represents and warrants that:</p>
+    <ul>
+      <li>the Representative is entitled to represent it and to accept these terms on its behalf;</li>
+      <li>
+        it owns or controls every right needed in the songs it gives us: the recordings, compositions, lyrics and
+        performances, and the covers, photos, artist name and other materials sent (together, the "Producer
+        Materials");
+      </li>
+      <li>
+        it has the consent of everyone with rights in them (for example composers, lyricists, performers, other
+        producers, record labels or publishers), so that Radio Creștin needs no further permission from them for the
+        use described here;
+      </li>
+      <li>
+        it tells us, in the form, whether the songs or their authors are in the repertoire of a collective management
+        organisation (UCMR-ADA, CREDIDAM, UPFR or their equivalents in other countries). In that case Radio Creștin
+        may obtain the licence needed from that organisation, or may leave those songs out;
+      </li>
+      <li>
+        the Producer Materials comply with the law and do not infringe anyone's rights (copyright and related rights,
+        trademarks, image rights, privacy);
+      </li>
+      <li>the details sent in the form are correct, and the Producer updates them from the same link if they change.</li>
+    </ul>
+
+    <h2>5. The permission the Producer grants</h2>
+    <p>
+      For the term of the agreement, the Producer grants Radio Creștin a non-exclusive, royalty-free, worldwide
+      permission (licence) to:
+    </p>
+    <ul>
+      <li>
+        include the songs in the music on demand on the Radio Creștin website and apps, on any of their platforms
+        (website, iPhone and iPad, including CarPlay, Android, including Android Auto, Apple TV, Android TV, desktop), and play them to
+        listeners by streaming, including through features for playing on other devices (for example AirPlay or
+        Google Cast);
+      </li>
+      <li>
+        copy and store the songs on Radio Creștin's servers and content delivery network (CDN) and carry out the
+        technical processing needed for playback, without changing the songs: conversion to other formats and
+        qualities (for example HLS or AAC), volume levelling, temporary caching in the apps for uninterrupted playback,
+        and audio fingerprints to recognise the songs (for example when a station plays one);
+      </li>
+      <li>
+        show, next to the songs, the title, artist name, album, cover, lyrics and other credits, and use the Producer
+        Materials on the website, in the apps, on app store pages and in presenting the platform;
+      </li>
+      <li>
+        let its providers (hosting, CDN) and app platforms (Apple, Google and others) do the above, only as far as
+        needed to run the service.
+      </li>
+    </ul>
+    <p>
+      The Producer keeps every right in the songs: the agreement transfers no ownership. Radio Creștin does not
+      present the songs as its own, does not sell them, does not license them to others for separate use and does
+      not use them to advertise other products.
+    </p>
+
+    <h2>6. The Producer's responsibility</h2>
+    <p>
+      The Producer alone is responsible for the Producer Materials. The Producer will indemnify and defend Radio
+      Creștin (including its operator and collaborators) against any claims, fines, damages and reasonable costs,
+      including legal fees, brought by third parties or authorities and related to the Producer Materials or a breach
+      of the representations in section 4. Radio Creștin informs the Producer of such a claim without delay and
+      cooperates with it reasonably.
+    </p>
+
+    <h2>7. Radio Creștin's liability</h2>
+    <p>
+      The service is free and provided "as is". Radio Creștin chooses which songs to include and where to show them,
+      and does not guarantee that a song will appear in a particular place or that the service will run without
+      interruption. To the extent permitted by law, Radio Creștin is not liable for indirect damages (for example loss
+      of revenue, audience or reputation), and its total liability to the Producer is at most 100 Romanian lei. These
+      limits do not apply to damage caused intentionally or through gross negligence (article 1355 of the Romanian
+      Civil Code).
+    </p>
+
+    <h2>8. Withdrawal and removal</h2>
+    <ul>
+      <li>
+        The Producer may withdraw its agreement at any time, for some songs or for all of them, from the link it
+        received by email or by writing to {CONTACT}. We remove the songs within 7 days.
+      </li>
+      <li>
+        Radio Creștin may remove any song at any time, without notice or liability, for example at the request of a
+        rights holder or an authority, or if it has reason to believe these terms were breached.
+      </li>
+      <li>
+        Anyone who believes a song played through Radio Creștin infringes their rights can write to {CONTACT}. We
+        review the notice and, where appropriate, stop playing it and inform the Producer, in line with Regulation
+        (EU) 2022/2065 (Digital Services Act).
+      </li>
+      <li>
+        After the agreement ends we delete the copies of the Producer Materials from our servers within 30 days. We
+        keep only the record of the agreement and the answers, as evidence, for as long as section 10 provides.
+        Sections 4, 6, 7 and 11 continue to apply to the period while the agreement was in force.
+      </li>
+    </ul>
+
+    <h2>9. Term and changes</h2>
+    <p>
+      The agreement runs for an indefinite term until it ends. We may change these terms: we notify you by email at
+      least 30 days before a material change, and previous editions stay published. If you disagree with a change,
+      you may withdraw your agreement. A change that needs a new permission from the Producer applies only once the
+      Producer accepts it.
+    </p>
+
+    <h2>10. Personal data</h2>
+    <p>
+      The Representative's details (name, role, email, phone) and, for a Producer who is an individual, their name and
+      address are used only to conclude and evidence this agreement, to communicate with the Producer and to show the
+      agreement to app platforms (Apple, Google) when they ask for it. The artist name appears publicly, next to the
+      songs. The legal basis is concluding and performing the agreement and our legitimate interest in being able to
+      prove the permission (article 6(1)(b) and (f) of Regulation (EU) 2016/679, GDPR). We keep the data for the term
+      of the agreement and 3 years after it ends, then delete it. You have the rights of access, rectification,
+      erasure, restriction and objection, and the right to complain to the Romanian data protection authority
+      (ANSPDCP). Details in the <a href="/privacy-policy/">Privacy Policy</a>.
+    </p>
+
+    <h2>11. Governing law</h2>
+    <p>
+      The agreement is governed by Romanian law. We try to settle any disagreement amicably; failing that, the
+      competent courts of Romania will decide it.
+    </p>
+
+    <h2>12. Contact</h2>
+    <p>Nicolae Iosif, operator of the Radio Creștin platform · {CONTACT}</p>
+  </div>
+</LegalPage>
+
+<style>
+  .legal-summary {
+    margin: 1.5rem 0;
+    padding: 1rem 1.5rem;
+    border-radius: 12px;
+    border: 1px solid var(--link-color);
+  }
+  hr {
+    margin: 3rem 0 2rem;
+    border: none;
+    border-top: 1px solid rgba(128, 128, 128, 0.35);
+  }
+</style>

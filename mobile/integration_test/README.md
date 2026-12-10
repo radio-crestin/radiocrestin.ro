@@ -39,14 +39,16 @@ app back on its home screen, silent, on a healthy network.
   with program dates. A test can `freeze()` it, as when the origin's encoder dies.
 - **`harness/radio_app.dart`** launches the app through `runRadioCrestin` with `AppLaunchOptions` (API
   and probes on the fake server, no PostHog, push or store prompts). It also drives the app through its
-  screens (`tapStation`, `tapMiniPlayerButton`, `openFullPlayer`) and checks what a listener hears and
-  sees:
+  screens (`tapStation`, `tapMiniPlayerButton`, `openFullPlayer`; `openLink` hands it a link as a tap
+  or an NFC tag does) and checks what a listener hears and sees:
   - `expectPlaying`: the station plays. Its position moves for 5 s, its stream was fetched, and the mini
     player shows it with a pause button.
   - `expectSilent`: nothing plays, and the mini player offers to play.
 - **`harness/station_catalog.dart`** lists the stations: three with HLS and an MP3 fallback, as most real
   stations have, one with only MP3, and a playlist station whose only item is a real, public YouTube
-  playlist (its test needs the internet, as the YouTube player can't be faked).
+  playlist (its test needs the internet, as the YouTube player can't be faked). Two have `platforms`:
+  one for the phones only and one for the website and Apple TV only; the phone (and its car) lists
+  `Stations.all`, the API sends `Stations.published`.
 - **`harness/media.g.dart`** holds the audio: tiny, nearly silent AAC and MP3 clips. Regenerate it with
   `tool/generate_media.sh` (needs ffmpeg).
 

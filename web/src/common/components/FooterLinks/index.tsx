@@ -104,6 +104,8 @@ export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps
               <p className={styles.col_title}>Legal</p>
               <a href="/privacy-policy/">Politica de Confidențialitate</a>
               <a href="/terms-of-service/">Termeni și Condiții</a>
+              <a href="/termeni-statii/">Termeni pentru stații</a>
+              <a href="/termeni-producatori/">Termeni pentru producători</a>
             </div>
           </nav>
         </div>

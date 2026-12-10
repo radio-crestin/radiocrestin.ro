@@ -20,6 +20,21 @@ class StationKind(models.TextChoices):
     PLAYLIST = 'playlist', _('Playlist')
 
 
+class Platform(models.TextChoices):
+    """Where Radio Creștin shows stations. The apps each know their own key; CarPlay is part of the iPhone
+    app and Android Auto (with car radios and watches) of the Android app, so they show the phone's list."""
+    WEB = 'web', _('Website')
+    IOS = 'ios', _('iPhone, iPad and CarPlay')
+    ANDROID = 'android', _('Android and Android Auto')
+    APPLE_TV = 'apple_tv', _('Apple TV')
+    ANDROID_TV = 'android_tv', _('Android TV')
+    DESKTOP = 'desktop', _('Mac, Windows and Linux')
+
+
+def all_platforms() -> list[str]:
+    return list(Platform.values)
+
+
 class Stations(models.Model):
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -48,8 +63,22 @@ class Stations(models.Model):
         db_index=True,
         help_text=_("Authorizes external playlist updates for this station only (X-Api-Key header on POST /api/v1/station-playlist/update). Auto-generated for playlist stations."),
     )
+    hidden_platforms = models.JSONField(
+        _("Hidden on"), default=list, blank=True,
+        help_text=_("Platforms where the station never shows, whatever its agreement says."),
+    )
+    platforms = models.JSONField(
+        _("Shows on"), default=all_platforms, blank=True, editable=False,
+        help_text=_("Computed (services/station_platforms.py) from \"Hidden on\", the station's agreement and the "
+                    "Station Platform Settings. The apps show the station only on these; with none, the API leaves "
+                    "it out."),
+    )
     website = models.URLField(_("Website"))
     email = models.TextField(_("Email"), blank=True, null=False, default="")
+    phone = models.CharField(_("Public phone"), max_length=40, blank=True, default="",
+                             help_text=_("The number listeners can call."))
+    whatsapp = models.CharField(_("WhatsApp"), max_length=40, blank=True, default="",
+                                help_text=_("The number listeners can write to on WhatsApp."))
     transcode_enabled = models.BooleanField(_("Live Transcoding"), default=True)
     stream_url = models.URLField(_("Stream URL"))
     audio_gain_db = models.FloatField(

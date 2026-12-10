@@ -1,0 +1,50 @@
+---
+// A legal page (terms, privacy, station terms): the page's text in one readable column.
+import BaseLayout from "./BaseLayout.astro";
+
+type Props = {
+  title: string;
+  description: string;
+  imageUrl: string;
+  fullURL: string;
+  noindex?: boolean;
+};
+---
+
+<BaseLayout {...Astro.props}>
+  <div class="legal-container">
+    <a href="/" class="back-link">← Înapoi la Radio Creștin</a>
+    <slot />
+  </div>
+</BaseLayout>
+
+<style is:global>
+  .legal-container {
+    max-width: 800px;
+    margin: 5vh auto;
+    padding: 40px;
+    background: var(--bg-header-container);
+    color: var(--text-color);
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    line-height: 1.6;
+  }
+  .legal-container * { color: var(--text-color); }
+  .legal-container .back-link { display: inline-block; margin-bottom: 1.5rem; text-decoration: none; font-weight: 500; }
+  .legal-container .back-link:hover { opacity: 0.8; }
+  .legal-container h1 { font-size: 2.5rem; margin-bottom: 1.5rem; }
+  .legal-container h2 { font-size: 1.8rem; margin: 2rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--link-color); }
+  .legal-container h3 { font-size: 1.4rem; margin: 1.5rem 0 0.8rem; }
+  .legal-container h4 { font-size: 1.2rem; margin: 1.2rem 0 0.6rem; }
+  .legal-container p { margin: 1rem 0; font-size: 1rem; }
+  .legal-container ul { margin: 1rem 0; padding-left: 1.5rem; }
+  .legal-container ul li { margin: 0.5rem 0; list-style-type: disc; }
+  .legal-container a { color: var(--link-color); text-decoration: underline; }
+  .legal-container a:hover { opacity: 0.8; }
+  @media (max-width: 768px) {
+    .legal-container { padding: 20px; margin: 2vh auto; }
+    .legal-container h1 { font-size: 2rem; }
+    .legal-container h2 { font-size: 1.6rem; }
+    .legal-container h3 { font-size: 1.3rem; }
+  }
+</style>

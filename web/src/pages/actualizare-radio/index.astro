@@ -1,0 +1,13 @@
+---
+// A station's secret page, /actualizare-radio/<slug>/<code>/: it updates its details and confirms its rights.
+// Cloudflare serves this one page for every slug and code (a proxy rule in
+// scripts/generate-trailing-slash-redirects.cjs); the form reads the code from the URL.
+// `astro dev` has no such rule: open /actualizare-radio/?cod=<code> there.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AgreementForm from "@/components/Agreement/AgreementForm";
+import { SEO_STATION_UPDATE } from "@/utils/seo";
+---
+
+<BaseLayout {...SEO_STATION_UPDATE} analytics={false}>
+  <AgreementForm client:load />
+</BaseLayout>

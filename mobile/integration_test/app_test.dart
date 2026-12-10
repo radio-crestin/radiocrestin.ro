@@ -13,6 +13,7 @@ import 'package:radio_crestin/appAudioHandler.dart';
 
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/components/StationsList.dart';
+import 'package:radio_crestin/services/android_auto_browse.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
@@ -2179,6 +2180,40 @@ void main() {
           reason: 'the stream kept coming in the background');
       expect(app.lifecycle, AppLifecycleState.paused,
           reason: 'the app waits in the background, not closed');
+    });
+  });
+
+  // Each station's `platforms`; the car shows the phone's stations.
+  group('Platforms', () {
+    test('the list shows only the stations allowed on this phone',
+        (app) async {
+      expect(await app.listsStation(Stations.alpha), isTrue,
+          reason: 'a station without platforms shows everywhere');
+      expect(await app.listsStation(Stations.phoneOnly), isTrue,
+          reason: app.describe());
+      expect(await app.listsStation(Stations.elsewhere), isFalse,
+          reason: 'only the website and Apple TV may show it');
+    });
+
+    test('a link to a station not allowed on this phone plays nothing',
+        (app) async {
+      await app.openLink(
+          'https://www.radiocrestin.ro/${Stations.elsewhere.slug}');
+      await app.expectSilent(duration: const Duration(seconds: 5));
+
+      final openedAt = DateTime.now();
+      await app.openLink(
+          'https://www.radiocrestin.ro/${Stations.phoneOnly.slug}');
+      await app.expectPlaying(Stations.phoneOnly, since: openedAt);
+    });
+
+    test("the car's media browser lists the phone's stations", (app) async {
+      final carList =
+          await app.audio.getChildren(AndroidAutoBrowseIds.allStations);
+      expect([for (final item in carList) item.extras?['station_slug']],
+          unorderedEquals([for (final station in Stations.all) station.slug]));
+      expect(await app.audio.search(Stations.elsewhere.title), isEmpty,
+          reason: 'the car finds no station the phone does not show');
     });
   });
 }
