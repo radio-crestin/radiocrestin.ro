@@ -405,7 +405,37 @@ TRACK_BEFORE_WORD = re.compile(r'\d{1,2}\.?\s+(?=(in|în|cu|pe|la|din|ce|sa|să|
                                r'te|iti|îți|imi|îmi|este|vino|azi|astazi|astăzi|acum|cat|cât|ca|că|nu|daca|dacă|of|the|'
                                r'how|when|what|you|my|i)\b)', re.IGNORECASE)
 # What a station's software adds at a title's end: a "%", a file's extension.
-TRAILING_MARKS = re.compile(r'(\s+%+|\s*\.(mp3|wma|m4a|wav|flac|ogg|aac))+\s*$', re.IGNORECASE)
+TRAILING_MARKS = re.compile(r'(\s+%+|\s*\.(mp3|wma|m4a|wav|flac|ogg|aac)|(?<=[^\s(])\(\d\))+\s*$', re.IGNORECASE)
+# A number in brackets after an artist's name: a music database's second of the name ("David Lela (2)", rve-viena).
+NAME_NUMBER = re.compile(r'\s*\(\d{1,2}\)\s*$')
+# A word spelled out letter by letter ("E M A N U E L"): one word.
+SPACED_LETTERS = re.compile(r'(?:[^\W\d_] ){3,}[^\W\d_]')
+# Romanian forms whose hyphen a station's software turned into a space (radio-gosen: "El S a născut", "Intr o
+# cetate", "Nimeni n a adus", "Spune mi"): the hyphen back. "It s a" in English is "It's a".
+LOST_HYPHEN = re.compile(r"(?<![\w'’-])(?P<word>[sSnN]) (?P<rest>a|ai|am|au|ar|aș|as|ați|ati)(?=[\s,.!?]|$)"
+                         r"|(?<![\w'’-])(?P<into>[îiÎI]ntr|[dD]intr|[pP]rintr) (?P<one>o|un|una)(?=[\s,.!]|$)"
+                         r"|(?<![\w'’-])(?P<me>[mMțȚtT]i) (?P<is>e)(?=[\s,.!]|$)"
+                         r"|(?<![\w'’-])(?P<verb>[sS]pune|[dD]ă|[iI]art[aă]|[țȚ]ine|[îiÎI]nva[tț][aă]|[cC]heam[aă]|"
+                         r"[aA]jut[aă]|[lL]as[aă]|[aA]du|[cC]ondu|[sS]cap[aă]|[pP][aă]ze[sș]te|[uU]mple|"
+                         r"[cC]urăț[aă]|[sS]chimb[aă]|[tT]reze[sș]te|[rR]idic[aă]|[pP]rime[sș]te|"
+                         r"[cC]ercet[eă]az[aă]|[mM][aâ]ntuie[sș]te) (?P<clitic>mi|m[aă]|ne|ți|ti|le)(?=[\s,.!]|$)")
+ENGLISH_BEFORE_S = frozenset({'it', 'that', 'what', 'there', 'here', 'he', 'she', 'who', 'let', 'where', 'how'})
+
+
+def _hyphens_back(title: str) -> str:
+    """`title` with the hyphens of its Romanian forms, when a station sent them as spaces (LOST_HYPHEN)."""
+    def joined(match: re.Match) -> str:
+        if match['word']:
+            before = title[:match.start()].split()[-1:]
+            if match['word'] in 'sS' and before and _folded(before[0]) in ENGLISH_BEFORE_S:
+                return f"'{match['word']} {match['rest']}"      # "It s a Bright Day": an apostrophe lost
+            return f"{match['word']}-{match['rest']}"
+        if match['into']:
+            return f"{match['into']}-{match['one']}"
+        if match['me']:
+            return f"{match['me']}-{match['is']}"
+        return f"{match['verb']}-{match['clitic']}"
+    return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
 # A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
 LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
 PLACEHOLDER_ARTIST = re.compile(r'(various|unknown|diversi)(\s+artists?)?|artist(i)?\s+(necunoscut|diversi)',
@@ -581,6 +611,10 @@ def tidy(title: Optional[str], artist: Optional[str],
     if artist and (cut := TRAILING_FEATURING.sub('', title)) and cut.count('(') == cut.count(')'):
         title = cut         # with the artist known, what follows "ft." is who sings with: not the title
     title = SPACED_HYPHEN.sub(lambda m: m.group(0).replace(' - ', '-').replace(' – ', '-'), title)
+    title = _hyphens_back(title)
+    if SPACED_LETTERS.fullmatch(title):
+        title = title.replace(' ', '')          # "E M A N U E L" as "Emanuel"
+        title = title.capitalize() if title.isupper() else title
     title = GENRE_TAG.sub('', INSTRUMENTAL_TAG.sub(' (Instrumental)', title)) or title
     if re.fullmatch(r'\([^()]+\)', title):
         title = title[1:-1].strip()     # "054 (HAINE SPECIALE)" without its track number: the title is in brackets
@@ -593,6 +627,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     title = house_spelling(_sentence_case(title, 2 if artist and is_artist(artist) else 3))
     title = title[:1].upper() + title[1:]
     artist = TRAILING_FEATURING.sub('', artist) or artist     # "Ryan Stevenson feat Gabe Real": who sings with
+    artist = NAME_NUMBER.sub('', artist) or artist      # "David Lela (2)" is David Lela
     if artist and GROUP_FIRST.match(artist):
         artist = artist[:1].upper() + artist[1:]     # "grupul ELDAD" as "Grupul ELDAD"
     if title and (track := ALBUM_TRACK.search(title)):

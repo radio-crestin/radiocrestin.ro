@@ -377,6 +377,15 @@ class ArtistTests(TestCase):
         self.assertEqual(sorted(Songs.objects.values_list('name', 'artist__name')),
                          [('Har minunat', 'Beniamin Buble'), ('Pace', 'Beniamin Buble'), ('Un cantec nou', 'Beniamin Buble')])
 
+    def test_a_music_databases_number_after_a_name_is_the_same_artist(self):
+        self.assertEqual(song_variants.artist_key('David Lela (2)'), song_variants.artist_key('David Lela'))
+
+    def test_a_stations_hyphens_name_the_song(self):
+        song = song_variants.find_or_create('S a nascut Isus', 'Grupul Betel')
+        Songs.objects.filter(pk=song.pk).update(name='S a nascut Isus')      # as named before the rule
+        song_variants.find_or_create('S-a nascut Isus', 'Grupul Betel')
+        self.assertEqual(Songs.objects.get(pk=song.pk).name, 'S-a nascut Isus')
+
     def test_an_artist_named_in_small_letters_first_gets_a_capital(self):
         artist = Artists.objects.create(name='rromii din Bacesti', dirty_metadata=True)
         self.assertEqual(song_variants._named_right(artist).name, 'Rromii din Bacesti')

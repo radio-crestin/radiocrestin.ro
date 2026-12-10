@@ -384,7 +384,7 @@ def test_a_band_named_by_a_year_stays_before_it_is_known():
     ('lea - Intalnirea decisiva', 'Papa Paul al VI', ('Intalnirea decisiva', 'Papa Paul al VI-lea')),
     ('mi inima - corul de copii SCLIPIRI', 'Schimba', ('Schimba-mi inima', 'Corul de copii SCLIPIRI')),
     ('mi plec genunchi', 'Jeanina Ivascu', ('Mi plec genunchi', 'Jeanina Ivascu')),    # a name: not rejoined
-    ('intr o iesle mică', 'Izvorașul', ('Intr o iesle mică', 'Izvorașul')),
+    ('intr o iesle mică', 'Izvorașul', ('Intr-o iesle mică', 'Izvorașul')),
     ('am o pace', 'elvis din barbulesti', ('Am o pace', 'Elvis din Barbulesti')),     # a name in small letters
     ('ai uitat ca', 'De ce', ('De ce-ai uitat ca', None)),
     ('a Nascut', 'Un Rege S', ('Un Rege S-a Nascut', None)),     # rve-viena-muzica's "Un Rege S - a Nascut"
@@ -735,3 +735,31 @@ def test_an_artist_starts_with_a_capital():
 ])
 def test_readings_named_by_book_or_day(title, artist, kind):
     assert song_names.not_a_song(title, artist) == kind
+
+
+@pytest.mark.parametrize('title, artist, expected', [
+    ('El S a născut', 'CSCET', ('El S-a născut', 'CSCET')),
+    ('Intr o iesle s a născut Isus', 'Nicu și Margareta Drăghici', ('Intr-o iesle s-a născut Isus', 'Nicu și Margareta Drăghici')),
+    ('Nimeni n a adus', 'Grupul Betel', ('Nimeni n-a adus', 'Grupul Betel')),
+    ('Mi e dor de Tine', 'Grupul Betel', ('Mi-e dor de Tine', 'Grupul Betel')),
+    ('Spune mi', 'Grupul Betel', ('Spune-mi', 'Grupul Betel')),
+    ('It s a Bright Day', 'Noblesse', ("It's a Bright Day", 'Noblesse')),
+    ("There's a Higher Power", 'James Easter', ("There's a Higher Power", 'James Easter')),
+    ('In Tine ma incred', 'Alin Timofte', ('In Tine ma incred', 'Alin Timofte')),
+    ('Tu-mi ești refugiul', 'Cătălin și Ramona Lup', ('Tu-mi ești refugiul', 'Cătălin și Ramona Lup')),
+])
+def test_hyphens_a_station_sent_as_spaces_come_back(title, artist, expected):
+    assert tidy(title, artist) == expected
+
+
+def test_a_word_spelled_letter_by_letter_is_one_word():
+    assert tidy('E M A N U E L', 'Frații Ursaciuc') == ('Emanuel', 'Frații Ursaciuc')
+
+
+def test_a_file_copys_number_glued_to_the_title_goes_a_part_stays():
+    assert tidy('Voi toți din orice colț al lumii(1)', 'Viorel Bar')[0] == 'Voi toți din orice colț al lumii'
+    assert tidy('Peceti de durere (2)', 'Elim')[0] == 'Peceti de durere (2)'
+
+
+def test_a_music_databases_number_after_a_name_goes():
+    assert tidy('Doamne Tu', 'David Lela (2)') == ('Doamne Tu', 'David Lela')
