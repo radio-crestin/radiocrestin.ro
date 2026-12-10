@@ -1,0 +1,21 @@
+{% comment %}
+Unfold's modal (overlay + #modal-content, filled by htmx for dialogs and quick
+looks, opened with Alpine's openModal), as the theme's dialog: a soft scrim,
+a centred box 12 px round with the modal shadow; scrim and box each fade in
+(140 ms ease-out, CSS), closing is instant. The filter
+sheet has its own scrim (change_list_filter_vertical.html): not this one too. Same ids and
+Alpine state as Unfold's, so its dialogs, palette and filters keep working.
+{% endcomment %}
+<div id="modal-overlay" class="el-modal-scrim"
+     x-cloak
+     x-show="openModal || shortcutsOpen || openCommandResults"
+     x-on:keydown.escape.window="openModal = shortcutsOpen = filterModalOpen = filterOpen = openCommandResults = false">
+</div>
+
+<div class="el-modal-wrap"
+     x-cloak
+     x-show="openModal"
+     x-trap.noautofocus.noscroll="openModal"
+     x-on:keydown.escape.window="openModal = false">
+    <div id="modal-content" class="el-dialog" role="dialog" aria-modal="true" x-bind:class="modalContentClasses" x-on:click.outside="openModal = false"></div>
+</div>

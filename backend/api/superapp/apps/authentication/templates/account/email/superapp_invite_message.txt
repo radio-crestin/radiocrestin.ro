@@ -1,0 +1,9 @@
+{% extends "account/email/base_message.txt" %}
+{% load i18n %}
+{% block content %}{% autoescape off %}{% blocktrans with expires_at=expires_at|date:"DATETIME_FORMAT" %}An account was created for you. Open this link to choose your password:
+
+{{ invite_url }}
+
+The link works once. It expires on: {{ expires_at }}
+
+If you did not expect this email, you can ignore it.{% endblocktrans %}{% endautoescape %}{% endblock content %}

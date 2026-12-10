@@ -1,0 +1,15 @@
+{% load ui_layout %}
+{% comment %}Our version of Unfold's page header (pinned, ui/lint/unfold_pins.py): no
+crumb that only repeats the next one ("Orders › Orders"), object names keep
+their own spelling ("hq", not "Hq"), and narrow screens show only the page itself
+(css/unfold-skin.css). The account pages bring their own crumbs (account_crumbs, from the
+authentication app's context processor): allauth's objects would read "Mfa ›
+Authenticators".{% endcomment %}
+{% spaceless %}
+    {% for part in parts|crumbs %}
+        <{% if part.link %}a href="{{ part.link }}"{% else %}span{% endif %} class="el-crumb{% if forloop.last %} el-crumb-page{% endif %} align-middle inline-block leading-5 min-w-0 truncate tracking-tight">{% if part.as_entered %}{{ part.title }}{% else %}{{ part.title|capfirst }}{% endif %}</{% if part.link %}a{% else %}span{% endif %}>
+        {% if not forloop.last %}
+            <span class="el-crumb-sep material-symbols-outlined inline-block align-middle leading-5 mx-2 text-base-400 dark:text-base-500 rtl:-scale-x-100">chevron_right</span>
+        {% endif %}
+    {% endfor %}
+{% endspaceless %}

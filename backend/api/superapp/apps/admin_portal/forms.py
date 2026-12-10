@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 from django import forms
 from django.conf import settings
-from unfold.forms import AuthenticationForm
 from django.utils.translation import gettext_lazy as _
+from unfold.forms import AuthenticationForm
 
 
 class LoginForm(AuthenticationForm):
@@ -17,5 +16,5 @@ class LoginForm(AuthenticationForm):
         super().__init__(request, *args, **kwargs)
 
         if hasattr(settings, "DEFAULT_LOGIN_EMAIL") and hasattr(settings, "DEFAULT_LOGIN_PASSWORD"):
-            self.fields["email"].initial = settings.LOGIN_EMAIL
-            self.fields["password"].initial = settings.LOGIN_PASSWORD
+            self.fields["username"].initial = settings.DEFAULT_LOGIN_EMAIL
+            self.fields["password"].initial = settings.DEFAULT_LOGIN_PASSWORD

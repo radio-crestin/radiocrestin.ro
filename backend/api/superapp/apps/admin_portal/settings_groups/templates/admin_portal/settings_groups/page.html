@@ -1,0 +1,86 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static unfold %}
+{% comment %}
+The Settings page (settings_groups/views.py): a search on top, then every settings group the user may see under its
+heading, each a <details> that opens in place (no script needed: keyboard and screen readers work natively). The open
+ones are in the address (?open=general,mail), so a reload or a shared link shows them open. A group the user may only
+view shows its values read only; secrets show only whether one is set.
+{% endcomment %}
+
+{% block bodyclass %}{{ block.super }} superapp-settings{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'admin_portal/settings_groups/settings.css' %}">
+{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 max-w-4xl" id="superapp-settings">
+        <form method="get" action="{% url 'admin:settings' %}" role="search" class="flex flex-row gap-2 items-center">
+            <label for="settings-search" class="sr-only">{% translate "Search the settings" %}</label>
+            <input type="search" id="settings-search" name="q" value="{{ query }}"
+                   placeholder="{% translate 'Search the settings' %}"
+                   class="border border-base-200 bg-white font-medium min-w-20 px-3 py-2 rounded-default shadow-xs text-font-default-light text-sm w-full focus:outline-2 focus:-outline-offset-2 focus:outline-primary-600 dark:bg-base-900 dark:border-base-700 dark:text-font-default-dark">
+            {% component "unfold/components/button.html" with submit=1 variant="default" %}{% translate "Search" %}{% endcomponent %}
+            {% if query %}
+                <a href="{% url 'admin:settings' %}" class="text-sm text-primary-600 whitespace-nowrap dark:text-primary-500">{% translate "Show all" %}</a>
+            {% endif %}
+        </form>
+
+        {% for section in sections %}
+            <section class="flex flex-col gap-3" aria-labelledby="settings-section-{{ forloop.counter }}">
+                <h2 id="settings-section-{{ forloop.counter }}" class="font-semibold text-font-important-light text-base dark:text-font-important-dark">{{ section.title }}</h2>
+                <div class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+                    {% for group in section.groups %}
+                        <details id="{{ group.key }}" data-settings-group="{{ group.key }}" class="{% if not forloop.first %}border-t border-base-200 dark:border-base-800{% endif %}"{% if group.open %} open{% endif %}>
+                            <summary class="cursor-pointer flex flex-row gap-3 items-center p-4 hover:bg-base-50 dark:hover:bg-base-900">
+                                <span class="material-symbols-outlined text-base-400" aria-hidden="true">{{ group.icon }}</span>
+                                <span class="flex flex-col grow min-w-0">
+                                    <span class="font-semibold text-font-important-light dark:text-font-important-dark">{{ group.label }}</span>
+                                    {% if group.description %}<span class="text-sm truncate">{{ group.description }}</span>{% endif %}
+                                </span>
+                                {% for state in group.states %}
+                                    {% component "unfold/helpers/label.html" with text=state %}{% endcomponent %}
+                                {% endfor %}
+                                {% if not group.may_change %}
+                                    {% component "unfold/helpers/label.html" with text=_("Read only") %}{% endcomponent %}
+                                {% endif %}
+                                <span class="material-symbols-outlined text-base-400" data-settings-chevron aria-hidden="true">expand_more</span>
+                            </summary>
+                            <div class="border-t border-base-200 p-4 dark:border-base-800">
+                                <form method="post" action="{% url 'admin:settings_save' group.key %}" novalidate>
+                                    {% csrf_token %}
+                                    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+                                    {% if group.form.non_field_errors %}
+                                        {% include "unfold/helpers/messages/error.html" with errors=group.form.non_field_errors %}
+                                    {% endif %}
+                                    {% for row in group.fields %}
+                                        {% include "unfold/helpers/field.html" with field=row.field %}
+                                        {% if row.clear %}{% include "unfold/helpers/field.html" with field=row.clear %}{% endif %}
+                                    {% endfor %}
+                                    <div class="flex flex-row flex-wrap gap-3 items-center">
+                                        {% if group.may_change %}
+                                            {% component "unfold/components/button.html" with submit=1 %}{% translate "Save" %}{% endcomponent %}
+                                        {% endif %}
+                                        {% if group.changed_at %}
+                                            <span class="text-xs">{% blocktranslate with when=group.changed_at|date:"DATETIME_FORMAT" %}Last saved {{ when }}{% endblocktranslate %}</span>
+                                        {% endif %}
+                                    </div>
+                                </form>
+                                {% if group.mail_test %}
+                                    <form method="post" action="{% url 'admin:settings_mail_test' %}" class="border-t border-base-200 flex flex-row flex-wrap gap-3 items-center mt-4 pt-4 dark:border-base-800">
+                                        {% csrf_token %}
+                                        {% component "unfold/components/button.html" with submit=1 variant="default" %}{% translate "Send a test mail" %}{% endcomponent %}
+                                        <span class="text-sm">{% blocktranslate with to=request.user.email|default:"-" %}To {{ to }}, with the saved settings.{% endblocktranslate %}</span>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </details>
+                    {% endfor %}
+                </div>
+            </section>
+        {% empty %}
+            <p class="text-sm">{% translate "No settings match your search." %}</p>
+        {% endfor %}
+    </div>
+{% endblock %}

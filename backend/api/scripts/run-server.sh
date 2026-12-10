@@ -32,7 +32,7 @@ check_app_health() {
     log_message "Checking Django application health..."
     
     while [ $attempt -le $max_attempts ]; do
-        if curl -f -s -o /dev/null http://localhost:8080/health/ 2>/dev/null; then
+        if python /app/scripts/healthcheck.py; then
             log_message "Django application is responding"
             return 0
         fi
@@ -84,7 +84,7 @@ start_gunicorn() {
                 sleep 10
                 
                 # Periodic health check
-                if ! curl -f -s -o /dev/null http://localhost:8080/health/ 2>/dev/null; then
+                if ! python /app/scripts/healthcheck.py; then
                     log_message "Django application stopped responding, restarting..."
                     kill -TERM "$GUNICORN_PID" 2>/dev/null || true
                     sleep 2

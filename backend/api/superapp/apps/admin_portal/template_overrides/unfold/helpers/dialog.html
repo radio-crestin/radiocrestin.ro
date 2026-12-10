@@ -1,0 +1,40 @@
+{% load i18n unfold %}{% comment %}
+Unfold's action dialog (@action(dialog=ActionDialog(...)): a form posted back
+to the action with htmx), as the theme's dialog: title and description on
+top, the fields, then Cancel and the action's own button. The button says what
+it does: form_submit_text, else the dialog's title (never "Submit"); a
+destructive action's button is red (dialog["variant"] = "danger": use
+ui.admin.confirm_dialog(..., danger=True)).
+{% endcomment %}
+<div id="dialog">
+    <form method="post" novalidate hx-post="{{ request.build_absolute_uri }}" hx-target="#dialog-form" hx-select="#dialog-form" hx-swap="outerHTML">
+        {% csrf_token %}
+
+        {{ form.media }}
+
+        {% if dialog.title or dialog.description %}
+            <div class="el-dialog-head">
+                {% if dialog.title %}<h2>{{ dialog.title }}</h2>{% endif %}
+                {% if dialog.description %}<p class="el-muted">{{ dialog.description }}</p>{% endif %}
+            </div>
+        {% endif %}
+
+        <div id="dialog-form" class="el-dialog-body">
+            {{ form.render_before_template }}
+
+            <div class="flex flex-col gap-3 *:mb-0">
+                {% for field in form %}
+                    {% include "unfold/helpers/field.html" %}
+                {% endfor %}
+            </div>
+
+            {{ form.render_after_template }}
+        </div>
+
+        <div class="el-dialog-foot">
+            {% trans "Cancel" as cancel %}
+            {% component "unfold/components/button.html" with variant="default" extra_attrs='x-on:click="openModal = false"' %}{{ cancel }}{% endcomponent %}
+            {% component "unfold/components/button.html" with submit=1 variant=dialog.variant|default:"primary" icon=dialog.icon %}{% firstof form_submit_text dialog.title _("Continue") %}{% endcomponent %}
+        </div>
+    </form>
+</div>

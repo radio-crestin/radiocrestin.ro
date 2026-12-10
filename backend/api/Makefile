@@ -15,8 +15,11 @@ venv/touchfile: requirements.txt
 
 install-requirements: venv/touchfile
 	. venv/bin/activate && ./scripts/generate-requirements.sh | pip install --upgrade -r /dev/stdin
-	. venv/bin/activate && pip install psycopg2-binary --force-reinstall --no-cache-dir; \
-	cd superapp/apps/admin_portal/tailwind && npm install
+	. venv/bin/activate && pip install psycopg2-binary --force-reinstall --no-cache-dir
+
+# constraints.txt: the newest versions the requirements allow, checked with pip-audit (scripts/lock-requirements.sh).
+lock:
+	./scripts/lock-requirements.sh
 
 setup-sample-env:
 	cp .env.local.example .env.local;
@@ -45,17 +48,13 @@ makemigrations:
 	docker-compose run web python3 manage.py makemigrations
 
 migrate:
-	docker-compose run web python3 manage.py migrate
+	docker-compose run web sh -c "python3 manage.py adopt_authentication_migrations && python3 manage.py migrate"
 
 createsuperuser:
 	docker-compose run web python3 manage.py createsuperuser
 
 collectstatic:
 	docker-compose exec web python3 manage.py collectstatic --no-input
-
-start-tailwind-watch:
-	cd superapp/apps/admin_portal/tailwind; \
-	npm run tailwind:watch
 
 list_all_permissions:
 	docker-compose exec web python3 manage.py list_all_permissions

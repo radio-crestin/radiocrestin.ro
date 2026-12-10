@@ -1,0 +1,14 @@
+{% extends "mfa/webauthn/edit_form.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% block content %}
+    {% translate "Edit Security Key" as heading %}
+    {% #container heading=heading %}
+    {% url 'mfa_edit_webauthn' pk=authenticator.pk as action_url %}
+    {% translate "Save" as button_text %}
+    {% #form form=form url=action_url button_text=button_text %}
+    {% csrf_token %}
+    {% /form %}
+    <a href="{% url "mfa_list_webauthn" %}" class="block text-center text-sm text-base-500">{% translate "Cancel" %}</a>
+    {% /container %}
+{% endblock content %}

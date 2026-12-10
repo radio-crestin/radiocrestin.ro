@@ -47,7 +47,7 @@ class StationsUptimeAdmin(SuperAppModelAdmin):
 
     def status_indicator(self, obj):
         if obj.is_up:
-            return format_html('<span style="color: green;">●</span> {}'.format(_("Up")))
-        return format_html('<span style="color: red;">●</span> {}'.format(_("Down")))
+            return format_html('<span style="color: green;">●</span> {}', _("Up"))
+        return format_html('<span style="color: red;">●</span> {}', _("Down"))
     status_indicator.short_description = _("Status")
     status_indicator.admin_order_field = 'is_up'

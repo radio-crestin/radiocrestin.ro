@@ -1,12 +1,16 @@
 from django.contrib.admin import helpers
 from django.contrib.admin.utils import lookup_field
 from django.core.exceptions import ObjectDoesNotExist
+from unfold.fields import UnfoldAdminReadonlyField
 
 # Keep exporting these classes for backwards compatibility
 from .admin import SuperAppModelAdmin
 from .models import SuperAppBaseModel as BaseModel
 
-__all__ = ['SuperAppModelAdmin', 'BaseModel',]
+__all__ = [
+    "SuperAppModelAdmin",
+    "BaseModel",
+]
 
 
 # Try unfold's AdminReadonlyField, fall back to Django's
@@ -29,8 +33,7 @@ class SuperAppAdminReadonlyField(_BaseReadonlyField):
         except (AttributeError, ValueError, ObjectDoesNotExist):
             return False
 
-        return hasattr(attr, 'custom_html_field') and attr.custom_html_field == True
+        return hasattr(attr, "custom_html_field") and attr.custom_html_field
 
 
 helpers.AdminReadonlyField = SuperAppAdminReadonlyField
-

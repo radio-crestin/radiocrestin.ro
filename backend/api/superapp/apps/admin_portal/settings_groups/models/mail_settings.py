@@ -1,0 +1,65 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from .settings_group import SettingsGroup
+
+BACKEND = "superapp.apps.admin_portal.settings_groups.mail.EmailBackend"
+
+
+class MailSettings(SettingsGroup):
+    """The SMTP relay every mail of the project goes through, while the project sends mail with the settings
+    groups' backend (``EMAIL_BACKEND``, the default unless the project or another app sets its own)."""
+
+    settings_key = "mail"
+    settings_label = _("Mail")
+    settings_description = _("The SMTP relay the project's mails go through")
+    settings_section = _("Integrations")
+    settings_section_order = 50
+    settings_order = 10
+    settings_icon = "mail"
+    secret_fields = ("password",)
+    audit_values = ("enabled", "host", "port", "security", "username", "from_address")
+
+    enabled = models.BooleanField(
+        _("Send mail through this relay"),
+        default=False,
+        help_text=_("Off: mail goes out the way the project's settings say."),
+    )
+    host = models.CharField(_("Server"), max_length=253, blank=True, default="")
+    port = models.PositiveIntegerField(
+        _("Port"), default=587, validators=[MinValueValidator(1), MaxValueValidator(65535)]
+    )
+    security = models.CharField(
+        _("Encryption"),
+        max_length=8,
+        default="starttls",
+        choices=[("starttls", _("STARTTLS (port 587)")), ("tls", _("TLS (port 465)")), ("none", _("None"))],
+    )
+    username = models.CharField(_("User name"), max_length=254, blank=True, default="")
+    password = models.CharField(_("Password"), max_length=512, blank=True, default="")
+    from_address = models.EmailField(
+        _("Sender address"),
+        blank=True,
+        default="",
+        help_text=_("Every mail is sent from this address. Empty: the sender each mail names."),
+    )
+
+    class Meta(SettingsGroup.Meta):
+        verbose_name = _("mail settings")
+        verbose_name_plural = _("mail settings")
+
+    @classmethod
+    def is_shown(cls) -> bool:
+        """Only while the project sends mail through this group (another EMAIL_BACKEND never reads it)."""
+        return getattr(settings, "EMAIL_BACKEND", "") == BACKEND
+
+    def state(self) -> str:
+        return str(_("On") if self.enabled else _("Off"))
+
+    def clean(self) -> None:
+        super().clean()
+        if self.enabled and not self.host:
+            raise ValidationError({"host": _("Name the relay's server to send mail through it.")})

@@ -38,7 +38,7 @@ makemigrations:
 	docker-compose run web python3 manage.py makemigrations
 
 migrate:
-	docker-compose run web python3 manage.py migrate
+	docker-compose run web sh -c "python3 manage.py adopt_authentication_migrations && python3 manage.py migrate"
 
 createsuperuser:
 	docker-compose run web python3 manage.py createsuperuser

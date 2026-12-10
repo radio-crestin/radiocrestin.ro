@@ -59,7 +59,7 @@
             </form>
         {% endcomponent %}
     </div>
-    <script>
+    <script nonce="{{ csp_nonce }}">
         // The mail app gets the address as typed.
         (() => {
             const to = document.getElementById('update-email-to');

@@ -1,0 +1,6 @@
+{% comment %}
+The attributes of a live region (include it inside the element's tag, the
+element's id = the partial's name): every ui_page.live seconds htmx asks for
+that partial again and swaps it in; ui.js skips a refresh while the tab is
+hidden and briefly marks values that changed ([data-live-key]).
+{% endcomment %}{% if ui_page.live %}hx-get="{{ request.get_full_path }}" hx-trigger="every {{ ui_page.live }}s" hx-swap="outerHTML" data-ui-live{% endif %}

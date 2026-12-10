@@ -1,5 +1,6 @@
-strawberry-graphql==0.314.0
-strawberry-graphql-django==0.82.1
-django-ratelimit==4.1.*
-geopy==2.4.*
-requests==2.31.*
+strawberry-graphql==0.343.3
+strawberry-graphql-django==0.99.0
+graphql-core==3.3.2
+django-ratelimit==4.1.0
+geopy==2.5.0
+requests==2.34.2

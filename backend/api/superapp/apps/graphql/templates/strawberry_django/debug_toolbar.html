@@ -1,0 +1,4 @@
+{% load static %}{% comment %}strawberry-graphql-django's debug toolbar hook for GraphiQL, its inline script moved to a static file: the
+Content Security Policy blocks inline scripts without the request's nonce, and this template is rendered without a
+request. Keep static/graphql/debug_toolbar.js in step with strawberry_django/debug_toolbar.html.{% endcomment %}
+<script src="{% static 'graphql/debug_toolbar.js' %}"></script>

@@ -1,0 +1,14 @@
+{% load i18n unfold admin_urls %}{% comment %}
+The title row of a page that doesn't draw its own header (Unfold's change
+lists and forms, older pages): the crumbs above, the page's name as the title,
+and the page's actions on the right (Unfold's action_list).
+{% endcomment %}<div class="el-ph el-legacy-ph">
+    <div class="el-ph-title el-legacy-title">
+        {% include "unfold/helpers/header_back_button.html" %}
+        <h1>{% header_title %}{% if add and opts and title %}<span class="el-crumb-sep" aria-hidden="true">›</span><span class="el-crumb el-crumb-page">{{ title }}</span>{% endif %}</h1>
+        {% if cl and cl.full_result_count != cl.result_count and cl.paginator|class_name != "InfinitePaginator" %}
+            <span class="el-hint">{% blocktranslate count counter=cl.result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %} (<a class="el-link" href="?{% if cl.is_popup %}_popup=1{% endif %}">{% if cl.show_full_result_count %}{% blocktranslate with full_result_count=cl.full_result_count %}{{ full_result_count }} total{% endblocktranslate %}{% else %}{% translate "Show all" %}{% endif %}</a>)</span>
+        {% endif %}
+    </div>
+    <div class="el-ph-actions">{% action_list %}{% if nav_global_side %}{{ nav_global_side }}{% endif %}</div>
+</div>

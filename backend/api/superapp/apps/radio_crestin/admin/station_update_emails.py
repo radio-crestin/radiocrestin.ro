@@ -13,21 +13,20 @@ from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from ..models import Agreement, AgreementStatus, Stations
 from ..services import agreement_emails, agreement_terms as terms, agreements
 from ..tasks.agreement_emails import send_agreement_request, send_agreement_requests_together
 from .agreements import _utc, badge, status_badge
 
-# The copy buttons: no framework needed, the admin has no content security policy.
-COPY_SCRIPT = ("navigator.clipboard.writeText(this.dataset.copy)"
-               ".then(() => { this.textContent = this.dataset.done; })")
 BUTTON_STYLE = ('display:inline-flex;align-items:center;padding:2px 10px;border-radius:6px;font-size:12px;'
                 'font-weight:600;border:1px solid rgba(127,127,127,.4);white-space:nowrap;cursor:pointer')
 
 
 def copy_button(text: str, label=_('Copy'), done=_('Copied')):
-    return format_html('<button type="button" style="{}" data-copy="{}" data-done="{}" onclick="{}">{}</button>',
-                       BUTTON_STYLE, text, done, COPY_SCRIPT, label)
+    """The admin theme copies a [data-copy] button's text and shows data-copied for two seconds."""
+    return format_html('<button type="button" style="{}" data-copy="{}" data-copied="{}">{}</button>',
+                       BUTTON_STYLE, text, done, label)
 
 
 def link_button(url: str, label):
@@ -90,6 +89,11 @@ class StationUpdateEmailsMixin:
         shown = super().get_list_display(request)
         return shown if request.user.has_perm(VIEW_AGREEMENTS) else [f for f in shown if f != 'update_email_display']
 
+    def column_choice(self, request):
+        """The admin theme's column chooser offers the column only to those who may see it."""
+        rows = super().column_choice(request)
+        return rows if request.user.has_perm(VIEW_AGREEMENTS) else [r for r in rows if r[0] != 'update_email_display']
+
     def get_list_filter(self, request):
         filters = super().get_list_filter(request)
         return filters if request.user.has_perm(VIEW_AGREEMENTS) else [f for f in filters if f is not UpdateEmailFilter]
@@ -135,6 +139,8 @@ class StationUpdateEmailsMixin:
 
     # The station's email ------------------------------------------------------------------------------
 
+    # Its page shows the email; it creates the station's agreement once if missing, and sends nothing on GET.
+    @shows_own_page
     @unfold.decorators.action(description=_('Update email'), permissions=['send_update_email'])
     def update_email(self, request, object_id):
         """The station's update email, ready to send, to open in a mail app or to copy; creates its link."""

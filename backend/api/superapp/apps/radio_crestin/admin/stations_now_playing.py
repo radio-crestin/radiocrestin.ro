@@ -56,8 +56,8 @@ class StationsNowPlayingAdmin(SuperAppModelAdmin):
 
     def has_error(self, obj):
         if obj.error:
-            return format_html('<span style="color: red;">●</span> {}'.format(_("Error")))
-        return format_html('<span style="color: green;">●</span> {}'.format(_("OK")))
+            return format_html('<span style="color: red;">●</span> {}', _("Error"))
+        return format_html('<span style="color: green;">●</span> {}', _("OK"))
     has_error.short_description = _("Status")
 
     def error_preview(self, obj):

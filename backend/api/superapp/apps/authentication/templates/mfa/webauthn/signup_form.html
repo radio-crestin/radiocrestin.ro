@@ -1,0 +1,39 @@
+{% extends "mfa/webauthn/signup_form.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% block content %}
+    {% translate "Create Passkey" as heading %}
+    {% blocktranslate asvar subheading %}You are about to create a passkey for your account. As you can add additional keys later on, you can use a descriptive name to tell the keys apart.{% endblocktranslate %}
+    {% #container heading=heading subheading=subheading %}
+    {% url 'mfa_signup_webauthn' as action_url %}
+    {% #form form=form url=action_url render_fields="false" use_default_button="false" %}
+    {% #form_field field=form.name %}
+    {% /form_field %}
+    {# The form component renders visible fields only; the browser's answer travels in this hidden one. #}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {# allauth's script asks the browser for a new passkey when this button (by its id) is clicked, then posts the form. #}
+    <button type="button" id="mfa_webauthn_signup"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">
+        <span class="material-symbols-outlined">passkey</span>
+        {% translate "Create" %}
+    </button>
+    {% csrf_token %}
+    {% /form %}
+    <button type="submit" form="logout-from-stage" class="block w-full text-center text-sm text-base-500">{% translate "Cancel" %}</button>
+    <form id="logout-from-stage" method="post" action="{% url 'account_logout' %}">
+        <input type="hidden" name="next" value="{% url 'account_login' %}">
+        {% csrf_token %}
+    </form>
+    {% /container %}
+    {% include "mfa/webauthn/snippets/scripts.html" %}
+    {{ js_data|json_script:"js_data" }}
+    {# allauth's onload.js starts the button from this data block: no inline script (the CSP blocks those). #}
+    <script data-allauth-onload="allauth.webauthn.forms.signupForm" type="application/json">{
+    "ids": {
+        "signup": "mfa_webauthn_signup",
+        "credential": "{{ form.credential.auto_id }}",
+        "data": "js_data"
+    }
+}
+    </script>
+{% endblock content %}

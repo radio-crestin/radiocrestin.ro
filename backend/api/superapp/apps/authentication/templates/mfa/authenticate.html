@@ -16,25 +16,28 @@
         <div class="divider"></div>
         <h2 class="my-3 text-lg">{% translate "Alternative options" %}</h2>
         {% #form form=webauthn_form url=action_url use_default_button="false" %}
-        <button type="submit" class="btn btn-neutral">
-            {% trans "Use a security key" %}
+        {# The form component renders visible fields only; the passkey's answer travels in this hidden one. #}
+        {% for field in webauthn_form.hidden_fields %}{{ field }}{% endfor %}
+        {# allauth's script asks the browser for the passkey when this button (by its id) is clicked. #}
+        <button type="button" id="mfa_webauthn_authenticate"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-default border border-base-200 bg-white px-4 py-2 text-sm font-medium text-base-700 shadow-xs dark:border-base-700 dark:bg-base-800 dark:text-base-300">
+            <span class="material-symbols-outlined">passkey</span>
+            {% trans "Use a passkey" %}
         </button>
-        <a href="{% url "account_login" %}" class="btn btn-accent">{% trans "Cancel" %}</a>
+        <a href="{% url "account_login" %}" class="mt-3 block text-center text-sm text-base-500">{% trans "Cancel" %}</a>
         {% csrf_token %}
         {% /form %}
     {% endif %}
     {% /container %}
     {{ js_data|json_script:"js_data" }}
     {% include "mfa/webauthn/snippets/scripts.html" %}
-    {# djlint:off #}
-<script type="text/javascript">
-allauth.webauthn.forms.authenticateForm({
-  ids: {
-    authenticate: "mfa_webauthn_authenticate",
-    credential: "{{ webauthn_form.credential.auto_id }}"
-  },
-  data: JSON.parse(document.getElementById('js_data').textContent)
-})
-</script>
-    {# djlint:on #}
+    {# allauth's onload.js starts the passkey button from this data block: no inline script (the CSP blocks those). #}
+    <script data-allauth-onload="allauth.webauthn.forms.authenticateForm" type="application/json">{
+    "ids": {
+        "authenticate": "mfa_webauthn_authenticate",
+        "credential": "{{ webauthn_form.credential.auto_id }}",
+        "data": "js_data"
+    }
+}
+    </script>
 {% endblock content %}

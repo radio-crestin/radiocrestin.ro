@@ -64,9 +64,9 @@ class ReviewsAdmin(SuperAppModelAdmin):
     
     def verified_status(self, obj):
         if obj.verified:
-            return format_html('<span style="color: green;">✓</span> {}'.format(_("Verified")))
+            return format_html('<span style="color: green;">✓</span> {}', _("Verified"))
         else:
-            return format_html('<span style="color: gray;">○</span> {}'.format(_("Unverified")))
+            return format_html('<span style="color: gray;">○</span> {}', _("Unverified"))
     verified_status.short_description = _("Status")
     verified_status.admin_order_field = 'verified'
     

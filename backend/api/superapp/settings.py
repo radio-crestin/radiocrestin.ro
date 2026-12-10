@@ -108,10 +108,13 @@ TEMPLATES = [
 WSGI_APPLICATION = 'superapp.wsgi.application'
 
 # Database
-# https://docs.djangoproject.com/en/5.0/ref/settings/#databases
+# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+# Production reaches Postgres through PgBouncer (the "-pooler-rw" service); "direct" bypasses it.
+DATABASE_DIRECT_URL = os.environ.get('DATABASE_DIRECT_URL') or DATABASE_URL.replace('-pooler-rw', '-rw')
 DATABASES = {
     "default": {
-        **dj_database_url.config(default=os.environ.get('DATABASE_URL')),
+        **dj_database_url.config(default=DATABASE_URL),
         "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", 0)),
         "CONN_HEALTH_CHECKS": True,
         # Production reaches Postgres through PgBouncer in transaction mode, where a
@@ -119,23 +122,23 @@ DATABASES = {
         # and fail with InvalidCursorName. Client-side cursors still stream in chunks.
         "DISABLE_SERVER_SIDE_CURSORS": True,
     },
-    # Direct connection bypassing PgBouncer - required for operations that use
-    # server-side cursors (e.g. dumpdata), which are incompatible with
-    # PgBouncer's transaction pooling mode.
-    "direct": {
-        **dj_database_url.parse(
-            os.environ.get('DATABASE_DIRECT_URL')
-            or os.environ.get('DATABASE_URL', '').replace('-pooler-rw', '-rw')
-        ),
-        "CONN_MAX_AGE": 0,
-        "CONN_HEALTH_CHECKS": True,
-    },
-} if os.environ.get('DATABASE_URL', '') != '' else {
+} if DATABASE_URL else {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
     }
 }
+if DATABASE_URL and DATABASE_DIRECT_URL != DATABASE_URL:
+    # Direct connection bypassing PgBouncer - required for operations that use
+    # server-side cursors (e.g. dumpdata), which are incompatible with
+    # PgBouncer's transaction pooling mode. Only where it is another connection:
+    # elsewhere it would be the same database under a second name (the health
+    # checks would probe it twice, and tests would have to allow it).
+    DATABASES["direct"] = {
+        **dj_database_url.parse(DATABASE_DIRECT_URL),
+        "CONN_MAX_AGE": 0,
+        "CONN_HEALTH_CHECKS": True,
+    }
 
 ######################################################################
 # Caches
@@ -308,6 +311,50 @@ else:
 CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 
 ######################################################################
+# Shared apps (superapp-labs): this project's choices
+######################################################################
+SUPERAPP_SITE_NAME = "Radio Creștin"
+# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model.
+UNFOLD = {"SIDEBAR": {"show_all_applications": False}}
+
+# Staff sign in with email and password (plus the second factor): no emailed sign-in codes, no Google sign-in.
+ACCOUNT_LOGIN_BY_CODE_ENABLED = False
+SOCIALACCOUNT_PROVIDERS = {}
+
+# Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
+SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]
+
+# Backup archives go to the private bucket (the backups app's storage reads this).
+S3_BACKUPS = {
+    "access_key": environ.get("AWS_PRIVATE_ACCESS_KEY_ID", ""),
+    "secret_key": environ.get("AWS_PRIVATE_SECRET_ACCESS_KEY", ""),
+    "bucket_name": environ.get("AWS_PRIVATE_STORAGE_BUCKET_NAME", ""),
+    "endpoint_url": environ.get("AWS_PRIVATE_ENDPOINT_URL", ""),
+    "region_name": environ.get("AWS_PRIVATE_S3_REGION_NAME", "fsn1"),
+    "signature_version": environ.get("AWS_PRIVATE_S3_SIGNATURE_VERSION", "s3v4"),
+    "addressing_style": "path",
+    # The names of the archives already made are relative to this folder.
+    "location": "backups/",
+}
+
+# Request bodies (admin_portal's body_limit.py): a request without a session (the apps, the website, the streaming
+# pods) may send 64 KB, unless its path is listed here; the first matching path wins. The views keep their own,
+# smaller checks. The graphql app adds /graphql and /v1/graphql itself.
+MB = 1024 * 1024
+SUPERAPP_BODY_LIMITS = {
+    "api": [
+        (r"/api/v1/contact/", 32 * MB + 64 * 1024),  # contact_api.MAX_BODY_BYTES, attachments included
+        (r"/api/v1/agreements/[^/]+/", 10 * MB + 64 * 1024),  # agreements_api.MAX_UPLOAD_BODY_BYTES (a new logo)
+        (r"/api/v1/station-playlist/update", 2 * MB),  # up to 500 items (playlist_update_api.MAX_ITEMS)
+        (r"/api/v1/.*", 1 * MB),  # every other JSON endpoint (events, form answers, reviews, pod health)
+    ],
+    # Every request reaches Django from the proxy's address (Cloudflare, then Traefik), so shares "per client
+    # address" would hold all clients to one; Cloudflare buffers request bodies before they reach us.
+    "places": None,
+    "anonymous_seconds": 30.0,
+}
+
+######################################################################
 # SUPERAPP dynamic settings and urls
 ######################################################################
 from django_superapp.settings import extend_superapp_settings
@@ -317,3 +364,15 @@ extend_superapp_settings(
     main_settings=globals(),
     superapp_apps=superapp_apps
 )
+
+# The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
+MIDDLEWARE = [
+    "superapp.apps.radio_crestin.middleware.SignedInTimeZoneMiddleware"
+    if name == "superapp.apps.admin_portal.settings_groups.general.TimeZoneMiddleware" else name
+    for name in MIDDLEWARE
+]
+
+# admin_portal's Content Security Policy (SECURE_CSP), with images from any https host: the admin shows station and
+# song artwork from the CDN, presigned private-bucket links and some remote thumbnails. Scripts stay this site's own
+# (or its static bucket's) and nonce'd.
+SECURE_CSP["img-src"] = [*SECURE_CSP["img-src"], "https:"]

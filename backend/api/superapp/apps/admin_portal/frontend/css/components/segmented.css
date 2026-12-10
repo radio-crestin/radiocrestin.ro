@@ -1,0 +1,13 @@
+/* Segmented switch (segmented.html) and on/off switch (toggle.html). */
+@layer components {
+  .el-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 7px; background: var(--bg-sub); align-self: flex-start; }
+  .el-seg-opt { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 5px; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none; }
+  .el-seg-opt > span { display: inline-flex; align-items: center; gap: 4px; }
+  .el-seg-opt:hover { color: var(--text); }
+  .el-seg-opt:has(input:checked), .el-seg-opt[aria-current="true"] { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: var(--ring); }
+  .el-seg-opt:has(input:focus-visible) { box-shadow: var(--focus); }
+  .el-seg-mono .el-seg-opt { font-family: var(--mono); font-size: 12px; }
+  .el-toggle-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+  .el-toggle-row .el-toggle { margin-top: 1px; }
+  .el-toggle-text { display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+}

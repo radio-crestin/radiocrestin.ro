@@ -1,0 +1,27 @@
+{% load ui %}{% comment %}
+The top of every page: the title, a "Live" mark or badges
+next to it, the main action on the right, and one plain sentence on the state
+under it. Arguments: title, summary, live (bool), live_mark (False: no "Live" mark), badges (captured HTML),
+actions (captured HTML: buttons, the primary one last), crumbs (list of
+ui.pages.Crumb, shown above the title), lead (captured HTML before the title,
+e.g. a progress ring) and sub (captured HTML: one line right under the
+title, e.g. "2 of 7 done").
+{% endcomment %}<header class="el-page-header">
+    {% if crumbs %}
+        <nav class="el-crumbs" aria-label="{{ _('Breadcrumb') }}">
+            {% for crumb in crumbs %}
+                {% if crumb.href %}<a href="{{ crumb.href }}">{{ crumb.label }}</a>{% else %}<span>{{ crumb.label }}</span>{% endif %}
+                {% if not forloop.last %}{% icon "chevron" size=12 css="el-muted" %}{% endif %}
+            {% endfor %}
+        </nav>
+    {% endif %}
+    <div class="el-ph">
+        <div class="el-ph-title{% if lead %} gap-4{% endif %}">
+            {% if lead or sub %}{{ lead }}<div><h1 data-guide="page-title">{{ title }}</h1>{{ sub }}</div>{% else %}<h1 data-guide="page-title">{{ title }}</h1>{% endif %}
+            {% if live and live_mark is not False %}{% include "ui/components/live.html" %}{% endif %}
+            {{ badges }}
+        </div>
+        {% if actions %}<div class="el-ph-actions">{{ actions }}</div>{% endif %}
+    </div>
+    {% if summary %}<p class="el-ph-desc">{{ summary }}</p>{% endif %}
+</header>

@@ -1,7 +1,6 @@
 import unfold.decorators
 from django.conf import settings
-from django.contrib import admin
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -9,17 +8,22 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from superapp.apps.backups.models.backup import Backup, MULTI_TENANT_ENABLED
+from superapp.apps.backups.admin.storage_notice import BackupStorageAdminMixin, file_download_link
+from superapp.apps.backups.models.backup import MULTI_TENANT_ENABLED, Backup
+from superapp.apps.backups.storage import STORAGE_NOT_CONFIGURED_MESSAGE, is_backup_storage_configured
 from superapp.apps.backups.tasks.backup import process_backup
 
 
 @admin.register(Backup, site=superapp_admin_site)
-class BackupAdmin(SuperAppModelAdmin):
-    list_display = ['name', 'created_at', 'type', 'file', 'done']
-    list_filter = ['created_at', 'type', 'done']
-    search_fields = ['name', 'created_at', 'file']
-    autocomplete_fields = ['tenant'] if MULTI_TENANT_ENABLED else []
+class BackupAdmin(BackupStorageAdminMixin, SuperAppModelAdmin):
+    list_display = ["name", "created_at", "type", "file_link", "done"]
+    list_filter = ["created_at", "type", "done"]
+    search_fields = ["name", "created_at", "file"]
+    autocomplete_fields = ["tenant"] if MULTI_TENANT_ENABLED else []
     actions = []
+    actions_list = [
+        "sync_from_s3_action",
+    ]
     actions_detail = [
         "retry_backup",
     ]
@@ -36,14 +40,14 @@ class BackupAdmin(SuperAppModelAdmin):
         Show all fields when editing an existing backup.
         """
         if obj is None:  # Adding a new object
-            fields = ['name', 'type']
+            fields = ["name", "type"]
             if MULTI_TENANT_ENABLED:
-                fields.insert(1, 'tenant')
+                fields.insert(1, "tenant")
             return fields
         # Editing an existing object
-        fields = ['name', 'type', 'file', 'done', 'started_at', 'finished_at', 'created_at', 'updated_at']
+        fields = ["name", "type", "file_link", "done", "started_at", "finished_at", "created_at", "updated_at"]
         if MULTI_TENANT_ENABLED:
-            fields.insert(1, 'tenant')
+            fields.insert(1, "tenant")
         return fields
 
     def get_readonly_fields(self, request, obj=None):
@@ -54,16 +58,23 @@ class BackupAdmin(SuperAppModelAdmin):
         if obj is None:  # Adding a new object
             return []
         # Editing an existing object
-        readonly_fields = ['name', 'type', 'created_at', 'updated_at', 'file', 'done', 'started_at', 'finished_at']
+        readonly_fields = ["name", "type", "created_at", "updated_at", "file_link", "done", "started_at", "finished_at"]
         if MULTI_TENANT_ENABLED:
-            readonly_fields.insert(1, 'tenant')
+            readonly_fields.insert(1, "tenant")
         return readonly_fields
+
+    @admin.display(description=_("File"), ordering="file")
+    def file_link(self, obj):
+        return file_download_link(obj.file)
 
     @unfold.decorators.action(description=_("Retry Backup"))
     def retry_backup(self, request, object_id: int):
         """
         Detail action to retry the backup process synchronously and raise any errors directly.
         """
+        if not is_backup_storage_configured():
+            messages.error(request, STORAGE_NOT_CONFIGURED_MESSAGE)
+            return redirect(reverse_lazy("admin:backups_backup_change", args=(object_id,)))
         try:
             backup = Backup.objects.get(pk=object_id)
             # Call the process_backup function directly (not as a Celery task)
@@ -76,9 +87,30 @@ class BackupAdmin(SuperAppModelAdmin):
             if settings.DEBUG:
                 raise e
 
-        return redirect(
-            reverse_lazy("admin:backups_backup_change", args=(object_id,))
-        )
+        return redirect(reverse_lazy("admin:backups_backup_change", args=(object_id,)))
+
+    @unfold.decorators.action(description=_("Sync Backups from S3"), permissions=["add"])
+    def sync_from_s3_action(self, request):
+        """
+        Changelist action: create records for archives in the backup storage that have none yet.
+        """
+        from superapp.apps.backups.services.sync_from_s3 import sync_backups_from_s3
+
+        if not is_backup_storage_configured():
+            messages.error(request, STORAGE_NOT_CONFIGURED_MESSAGE)
+            return redirect(reverse_lazy("admin:backups_backup_changelist"))
+        try:
+            result = sync_backups_from_s3()
+            if result["created"]:
+                messages.success(request, _("Synced %(count)d new backup(s) from S3.") % {"count": result["created"]})
+            else:
+                messages.info(request, _("No new backups found in S3."))
+            if result["skipped"]:
+                messages.info(request, _("%(count)d backup(s) already existed.") % {"count": result["skipped"]})
+        except Exception as e:
+            messages.error(request, _("Failed to sync from S3: %(error)s") % {"error": e})
+
+        return redirect(reverse_lazy("admin:backups_backup_changelist"))
 
     def save_model(self, request, obj, form, change):
         """
