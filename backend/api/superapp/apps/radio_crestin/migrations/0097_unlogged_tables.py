@@ -14,6 +14,7 @@ brings them back empty (the user's choice, December 2026):
 No logged table references any of them (Postgres refuses that). Their id sequences become unlogged
 with them, and start again with the emptied table.
 """
+from django.conf import settings
 from django.db import migrations
 
 TABLES = (
@@ -45,8 +46,11 @@ class Migration(migrations.Migration):
     dependencies = [
         ('radio_crestin', '0096_song_fingerprint_index'),
         ('django_celery_results', '0011_taskresult_periodic_task_name'),
-        ('usersessions', '0003_alter_usersession_session_key'),
-    ]
+    ] + (
+        # The authentication app installs usersessions only for database/cache sessions, not signed cookies.
+        [('usersessions', '0003_alter_usersession_session_key')]
+        if 'allauth.usersessions' in settings.INSTALLED_APPS else []
+    )
 
     operations = [
         migrations.RunPython(unlogged, logged),
