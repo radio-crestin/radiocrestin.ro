@@ -642,7 +642,8 @@ PROGRAMME, TALK, BIBLE_READING = 'programme', 'talk', 'bible_reading'
 BOOKS = ('geneza|exod|exodul|levitic|numeri|deuteronom|iosua|judecatori|rut|samuel|regi|cronici|ezra|neemia|estera|iov|'
          'imparati|imparatii|psalm|psalmul|psalmi|proverbe|eclesiast|cantarea cantarilor|isaia|ieremia|plangeri|'
          'ezechiel|daniel|osea|'
-         'ioel|amos|obadia|iona|mica|naum|habacuc|tefania|hagai|zaharia|maleahi|matei|marcu|luca|ioan|faptele|fapte|'
+         'ioel|amos|obadia|iona|mica|naum|habacuc|tefania|hagai|zaharia|maleahi|matei|marcu|luca|ioan|faptele apostolilor|'
+         'faptele|fapte|'
          'romani|corinteni|galateni|efeseni|filipeni|coloseni|tesaloniceni|timotei|tit|filimon|evrei|iacov|petru|'
          'iuda|apocalipsa|genesis|exodus|psalms?|proverbs|matthew|mark|luke|john|acts|romans|hebrews|revelation')
 BOOK_CHAPTER = re.compile(rf'^(\d\s*)?({BOOKS})\s*\d+')
@@ -670,9 +671,14 @@ TALK_ARTIST = re.compile(r'\b(testament|biblia|biblie|predicator|max lucado|ghit
 DATED = re.compile(r'^\s*(\d{4}[.\-/]\d{2}[.\-/]\d{2}|\d{1,2}:\d{2}\b)')
 MONTHS = ('ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|ian|feb|'
           'mar|apr|iun|iul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|october|november|december')
+# Months written in full, as a day's reading starts ("Decembrie 10 - ..."); not "mai"/"may", also plain words.
+DAY_FIRST_MONTHS = ('ianuarie|februarie|martie|aprilie|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie|'
+                    'january|february|march|april|june|july|september|october|november|december')
 # A month alone is no date ("March", the Nutcracker's): it takes a day or a year.
 MONTH_DATE = re.compile(rf'^(\d{{1,2}}\s+({MONTHS})\b(\s+\d{{4}})?|({MONTHS})\s+\d{{4}})\s*$|^\d{{1,2}}\s+({MONTHS})\b|'
-                        r'\b\d{1,2}[.]\d{2}[.]\d{4}\b|^\d{6}$')
+                        r'\b\d{1,2}[.]\d{2}[.]\d{4}\b|^\d{6}$'
+                        rf'|^({DAY_FIRST_MONTHS})\s+\d{{1,2}}\s*[-–]'     # "Decembrie 10 - S-a sfârșit": a day's reading
+                        r'|^\d{1,2}\.\d{1,2}\.\s.*\b(19|20)\d{2}\b')        # "10.12. dev 2021 mt1"
 # A day and month in brackets: the day a reading or a meditation is for ("(9 dec.)").
 DATED_IN_BRACKETS = re.compile(rf'\s*\(\s*\d{{1,2}}\s+({MONTHS})\b\.?(\s+\d{{4}})?\s*\)', re.IGNORECASE)
 # A date in a title or a programme's name: "09 decembrie 2026", "9 dec", "09.12.2026", "2026-12-09".
