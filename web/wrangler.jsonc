@@ -1,8 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // The site is static assets served from Cloudflare's asset store and edge cache, with no Worker
-  // invocation or CPU time, plus a small Worker (Astro's Cloudflare adapter) for the pages rendered
-  // on demand (none yet: every page is prerendered).
+  // invocation or CPU time, plus a small Worker (Astro's Cloudflare adapter) that renders only the
+  // secret agreement pages (`run_worker_first` below), with the page's data already in the HTML.
   // `astro build` writes the assets to dist/client/ and the Worker, with the config wrangler deploys
   // (this file, completed), to dist/server/; `.wrangler/deploy/config.json` points wrangler there.
   // Workers Builds runs `npm run build`, then `npx wrangler deploy` (root: web/); for a
@@ -19,11 +19,21 @@
   "routes": [{ "pattern": "www.radiocrestin.ro/*", "zone_name": "radiocrestin.ro" }],
   "assets": {
     "binding": "ASSETS",
-    // dist/client/404.html, with a 404 status, for any path without a file.
+    // Only the agreement pages reach the Worker; every other request is an asset (or the 404 page).
+    // Their slashless URLs stay with the assets, where dist/client/_redirects 308s them to the slash.
+    "run_worker_first": [
+      "/actualizare-radio/",
+      "/actualizare-radio/*/",
+      "/actualizare-producator/",
+      "/actualizare-producator/*/"
+    ],
+    // dist/client/404.html, with a 404 status, for any other path without a file.
     "not_found_handling": "404-page",
     // /radio-gosen -> 308 -> /radio-gosen/, as the canonical URLs and sitemap expect.
     "html_handling": "auto-trailing-slash"
   },
+  // The Worker's secret AGREEMENT_PROXY_KEY (`wrangler secret put AGREEMENT_PROXY_KEY`) tells the API
+  // whose request it is (backend/docs/station-owner-agreements.md, "Server-side rendering").
   // Each branch's Preview (Workers Builds, `wrangler preview`) uses the settings above.
   "previews": {}
 }

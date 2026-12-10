@@ -5,7 +5,7 @@
  * The Worker's `html_handling: "auto-trailing-slash"` does the same redirect,
  * but as a temporary 307; search engines treat only 301/308 as a move. Cloudflare
  * applies _redirects before serving assets, so these rules win.
- * It also adds the few dynamic rules in DYNAMIC_RULES (placeholders, proxying).
+ * It also adds the few dynamic rules in DYNAMIC_RULES (placeholders).
  * Run after `astro build` (its assets are in dist/client/; the Worker in dist/server/).
  */
 const fs = require("node:fs");
@@ -15,11 +15,12 @@ const DIST = path.join(__dirname, "..", "dist", "client");
 const MAX_STATIC_RULES = 2000; // Cloudflare's limit for static _redirects rules
 
 // The secret agreement pages, /actualizare-radio/<slug>/<code>/ (a station) and
-// /actualizare-producator/<slug>/<code>/ (a music producer), are one static page each: Cloudflare serves it
-// for every slug and code (a 200 "proxy" rule) and the page reads the code from the URL.
+// /actualizare-producator/<slug>/<code>/ (a music producer), render on the Worker (no file in dist/client/):
+// their slashless URLs get the same 308 as every page's. The Worker answers /<page>/* itself
+// (`run_worker_first`) and leaves an unknown route, such as a slashless one, to these rules.
 const DYNAMIC_RULES = ["actualizare-radio", "actualizare-producator"].flatMap((page) => [
+  `/${page} /${page}/ 308`,
   `/${page}/:slug/:code /${page}/:slug/:code/ 308`,
-  `/${page}/:slug/:code/ /${page}/ 200`,
 ]);
 
 function pageDirectories(dir, prefix = "") {

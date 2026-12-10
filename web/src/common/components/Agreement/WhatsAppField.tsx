@@ -16,12 +16,15 @@ interface Props {
   required: boolean;
   onChange: (value: string) => void;
   onSameAsPhoneChange: (same: boolean) => void;
+  /** The tick's text: "the same number as the station's phone" by default. */
+  sameLabel?: string;
 }
 
 /** The WhatsApp number, or a tick for "the same as the station's phone" (above the input, where a hint
  * would be, so the input lines up with the phone's beside it). */
 export default function WhatsAppField(props: Props) {
   const { field, copy, value, phone, sameAsPhone, error, required, onChange, onSameAsPhoneChange } = props;
+  const sameLabel = props.sameLabel ?? AGREEMENT_COPY.whatsappSame;
   const id = inputId(field.name);
   const describedBy = [copy.hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
@@ -33,7 +36,7 @@ export default function WhatsAppField(props: Props) {
           checked={sameAsPhone}
           onChange={(event) => onSameAsPhoneChange(event.target.checked)}
         />
-        {AGREEMENT_COPY.whatsappSame}
+        {sameLabel}
       </label>
       <input
         id={id}
