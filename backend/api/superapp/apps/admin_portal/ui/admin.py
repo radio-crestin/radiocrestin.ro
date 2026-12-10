@@ -849,11 +849,14 @@ def action_nav(
 
     from superapp.apps.admin_portal.post_actions import runs_on_post  # noqa: PLC0415
 
+    # As text, as the record page has it from its URL: Unfold links an action to its record only when the id is
+    # truthy, and a list row's pk may be 0.
+    object_id = None if object_id is None else str(object_id)
     allowed = model_admin.get_actions_row(request) if row else model_admin.get_actions_detail(request, object_id)
     navigation = model_admin._get_actions_navigation(provided, allowed, object_id)
     site = model_admin.admin_site.name
     posted = {
-        reverse(f"{site}:{a.action_name}", args=(object_id,) if object_id else ())
+        reverse(f"{site}:{a.action_name}", args=(object_id,) if object_id is not None else ())
         for a in allowed
         if runs_on_post(a.method)
     }
