@@ -1,6 +1,10 @@
-FROM mirror.gcr.io/library/python:3.12-alpine
+FROM mirror.gcr.io/library/python:3.14-alpine3.25
 
-RUN pip install --no-cache-dir requests
+# Only requests, at the version requirements.txt pins (not the controller's
+# kubernetes client); then pip goes, as in Dockerfile.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -c /tmp/requirements.txt requests && \
+    rm /tmp/requirements.txt && pip uninstall -y pip
 
 COPY station_listing.py /app/station_listing.py
 

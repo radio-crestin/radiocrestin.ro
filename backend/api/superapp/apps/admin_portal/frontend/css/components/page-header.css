@@ -1,0 +1,7 @@
+/* The page header (page_header.html): crumbs, title row, the one sentence. */
+@layer components {
+  .el-page-header { display: flex; flex-direction: column; gap: 24px; }
+  .el-page-header .el-crumbs { margin-bottom: -12px; }
+  .el-page-header .el-ph-desc { margin-top: -16px; }
+  .el-crumbs a { color: var(--primary-text); }
+}

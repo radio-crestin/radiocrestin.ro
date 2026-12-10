@@ -1,0 +1,35 @@
+{% load i18n ui %}{% comment %}
+A menu behind a button: items are ui.pages.MenuItem (a link,
+a button with attributes such as hx-get, or a separator; danger ones in red).
+A MenuItem with post is a submit button in its own form (a POST with the
+CSRF token: an admin action that changes something). Arguments: items, label (the button's text; empty: a "…" icon button, then
+title names it), icon, title, align ("end" default | "start"), size ("sm"),
+teleport (the list goes to <body>: a menu inside a scrolling table; not in
+dialogs, whose focus trap must keep it).
+Keyboard: Enter/Space opens, arrows move, Esc closes and returns focus.
+{% endcomment %}<div class="el-menu" x-data="elMenu">
+    <button type="button" class="el-btn{% if not label %} el-btn-icon{% endif %}{% if size == "sm" %} el-btn-sm{% endif %}{% if ghost %} el-btn-ghost{% endif %}" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()"{% if title or not label %} title="{{ title|default:_('More') }}" aria-label="{{ title|default:_('More') }}"{% endif %}>
+        {% if icon or not label %}{% icon icon|default:"dots" size=15 %}{% endif %}{{ label }}{% if label %}{% icon "chevdown" size=13 stroke=2 %}{% endif %}
+    </button>
+    {% if teleport %}<template x-teleport="body">{% endif %}
+    <div class="el-pop el-menu-pop" role="menu" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-{{ align|default:"end" }}.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-list">
+            {% for item in items %}
+                {% if item.separator %}
+                    <div class="el-pop-sep" role="separator"></div>
+                {% elif item.post %}
+                    <form method="post" action="{{ item.href }}" class="contents"><input type="hidden" name="csrfmiddlewaretoken" value="{{ item.token }}"><button type="submit" role="menuitem" tabindex="-1" class="el-pop-opt{% if item.danger %} danger{% endif %}"{% attrs item.attrs %} x-on:click="close()">
+                        {% if item.icon %}{% icon item.icon size=15 css="el-opt-ic" %}{% endif %}
+                        <span class="el-opt-main"><span>{{ item.label }}</span>{% if item.hint %}<span class="el-opt-sub">{{ item.hint }}</span>{% endif %}</span>
+                    </button></form>
+                {% else %}
+                    <{% if item.href %}a href="{{ item.href }}"{% else %}button type="button"{% endif %} role="menuitem" tabindex="-1" class="el-pop-opt{% if item.danger %} danger{% endif %}"{% attrs item.attrs %} x-on:click="close()">
+                        {% if item.icon %}{% icon item.icon size=15 css="el-opt-ic" %}{% endif %}
+                        <span class="el-opt-main"><span>{{ item.label }}</span>{% if item.hint %}<span class="el-opt-sub">{{ item.hint }}</span>{% endif %}</span>
+                    </{% if item.href %}a{% else %}button{% endif %}>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% if teleport %}</template>{% endif %}
+</div>

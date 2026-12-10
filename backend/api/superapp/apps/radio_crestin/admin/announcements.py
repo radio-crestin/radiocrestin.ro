@@ -7,8 +7,10 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.announcement_admin import AnnouncementAdminForm, HidePreset
@@ -58,6 +60,8 @@ class AnnouncementAdmin(SuperAppModelAdmin):
     ]
     # Drag and drop sets the order the API (and so every client) shows.
     ordering = ['position', 'id']
+    # Unfold's full add page: the admin theme's add dialog has no tabs or conditional fields.
+    ui_add_dialog = False
     ordering_field = 'position'
     hide_ordering_field = True
     list_before_template = 'admin/radio_crestin/announcement/list_before.html'
@@ -243,7 +247,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
             '<table><thead><tr><th style="text-align:left">{}</th><th style="text-align:left">{}</th>'
             '<th style="text-align:right">{}</th></tr></thead><tbody>{}</tbody></table>'
             '<p style="margin-top:8px">{}: {} {} · {} {} · {} {} · {} {}</p>',
-            _('Event'), _('Platform'), _('Events'), rows or format_html('<tr><td colspan="3">-</td></tr>'),
+            _('Event'), _('Platform'), _('Events'), rows or mark_safe('<tr><td colspan="3">-</td></tr>'),
             _('Clicks by where they tapped'), _('card'), _number(targets.get('card')),
             _('button'), _number(targets.get('button')), _('description link'), _number(targets.get('link')),
             _('unknown'), _number(targets.get('')),
@@ -303,6 +307,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
 
     # ------------------------------------------------------------ push actions
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Send a test notification to these devices'), permissions=['change'])
     def send_test_notification(self, request, object_id):
         announcement = get_object_or_404(Announcement.objects.select_related('category'), pk=object_id)
@@ -373,6 +378,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
     def _change_url(self, object_id):
         return reverse('admin:radio_crestin_announcement_change', args=(object_id,))
 
+    @shows_own_page
     @unfold.decorators.action(description=_('Send push notification'), permissions=['change'])
     def send_push_notification(self, request, object_id):
         announcement = get_object_or_404(Announcement.objects.select_related('category'), pk=object_id)

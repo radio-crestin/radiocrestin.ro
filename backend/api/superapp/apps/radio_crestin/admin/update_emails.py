@@ -21,16 +21,15 @@ from .agreements import _utc, badge, status_badge
 VIEW_AGREEMENTS = 'radio_crestin.view_agreement'
 CHANGE_AGREEMENTS = 'radio_crestin.change_agreement'
 
-# The copy buttons: no framework needed, the admin has no content security policy.
-COPY_SCRIPT = ("navigator.clipboard.writeText(this.dataset.copy)"
-               ".then(() => { this.textContent = this.dataset.done; })")
+# The buttons in the update page column and page.
 BUTTON_STYLE = ('display:inline-flex;align-items:center;padding:2px 10px;border-radius:6px;font-size:12px;'
                 'font-weight:600;border:1px solid rgba(127,127,127,.4);white-space:nowrap;cursor:pointer')
 
 
 def copy_button(text: str, label=_('Copy'), done=_('Copied')):
-    return format_html('<button type="button" style="{}" data-copy="{}" data-done="{}" onclick="{}">{}</button>',
-                       BUTTON_STYLE, text, done, COPY_SCRIPT, label)
+    """The admin theme copies a [data-copy] button's text and shows data-copied for two seconds."""
+    return format_html('<button type="button" style="{}" data-copy="{}" data-copied="{}">{}</button>',
+                       BUTTON_STYLE, text, done, label)
 
 
 def link_button(url: str, label):

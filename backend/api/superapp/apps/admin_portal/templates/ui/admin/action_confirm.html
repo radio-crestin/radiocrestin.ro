@@ -1,0 +1,18 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui %}
+{% comment %}An admin action opened by a plain link or typed address
+(utilities/post_actions.py): it runs only on a POST, so its GET
+asks first. One button POSTs it with the CSRF token (red when it is
+destructive); Cancel goes back to the record or the list.{% endcomment %}
+{% block page %}
+    <section class="el-card el-card-pad el-stack el-me-form" id="action-confirm" data-action-confirm>
+        <p class="el-me-p">{{ question }}</p>
+        <form method="post" class="el-stack">
+            {% csrf_token %}
+            <div class="el-row">
+                <button type="submit" class="el-btn {% if danger %}el-btn-danger{% else %}el-btn-primary{% endif %}">{% if danger %}{% icon "alert" size=14 %}{% else %}{% icon "check" size=14 %}{% endif %}{{ title }}</button>
+                <a class="el-btn" href="{{ back }}">{% icon "x" size=14 %}{% translate "Cancel" %}</a>
+            </div>
+        </form>
+    </section>
+{% endblock %}

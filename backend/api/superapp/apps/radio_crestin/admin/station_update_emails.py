@@ -10,6 +10,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from ..models import AgreementStatus, StationOwner, Stations
 from ..services import station_owners
 from . import update_emails
@@ -90,6 +91,8 @@ class StationUpdateEmailsMixin:
 
     # The station's update email ---------------------------------------------------------------------------
 
+    # Its page shows the email; sending and marking sent are the page's own POST forms.
+    @shows_own_page
     @unfold.decorators.action(description=_('Update email'), permissions=['send_update_email'])
     def update_email(self, request, object_id):
         """Its owner's update email, with all the owner's stations (a station without an owner gets one)."""

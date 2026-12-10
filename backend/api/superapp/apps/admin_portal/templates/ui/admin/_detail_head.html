@@ -1,0 +1,6 @@
+{% load ui unfold %}{% comment %}
+A record page's header (detail_form.html): drawn with the page, and after a
+card's Save again, out of band (oob), so a new name or site shows at once.
+{% endcomment %}{% capture as ui_actions silent %}{{ ui_detail_status }}{% for action in ui_detail_actions.0 %}{% component "ui/components/action.html" with action=action %}{% endcomponent %}{% endfor %}{% if ui_detail_actions.1 %}{% component "ui/components/menu.html" with items=ui_detail_actions.1 title=_("More actions") %}{% endcomponent %}{% endif %}{% endcapture %}
+{% capture as ui_badges silent %}{% for tone, text in ui_page.badges %}{% pill tone text %}{% endfor %}{% endcapture %}
+<div id="ui-detail-head"{% if oob %} hx-swap-oob="true"{% endif %}>{% component "ui/components/page_header.html" with title=ui_page.title summary=ui_page.summary crumbs=ui_page.crumbs badges=ui_badges actions=ui_actions %}{% endcomponent %}</div>

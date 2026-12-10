@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.post_actions import shows_own_page
 from ..models import LEGAL_FIELDS, Agreement, StationOwner
 from ..services import station_owners
 from . import update_emails
@@ -143,6 +144,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     # The update email -------------------------------------------------------------------------------------
 
+    @shows_own_page  # its page shows the email; sending and marking sent are the page's own POST forms
     @unfold.decorators.action(description=_('Update email'), permissions=['send_update_email'])
     def update_email(self, request, object_id):
         """The owner's update email (one link for all its stations), ready to send or copy."""

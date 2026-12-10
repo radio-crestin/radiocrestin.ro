@@ -1,0 +1,11 @@
+{% comment %}
+A thin bar: how far something is (percent, 0-100) on its
+track, or the pieces of a whole side by side (segments: each with fill, x and
+width, 0-100; pieces of no width are left out). An SVG, so it never jumps.
+Arguments: percent, fill (the value's fill class, default fill-primary;
+a meter's tone, e.g. fill-warn-dot), track (default fill-bg-sub; none with
+segments), height (of the viewBox, default 1.5; the drawn height is css's),
+css (the bar's classes, default "block h-1.5 w-full rounded-[3px]"), rx
+(rounded ends of the rectangles), label (role="img" with these words; else
+hidden from screen readers: the number is written next to it).
+{% endcomment %}{% with h=height|default:"1.5"|stringformat:"s" %}<svg class="{{ css|default:'block h-1.5 w-full rounded-[3px]' }}" viewBox="0 0 100 {{ h }}" preserveAspectRatio="none"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}>{% if segments %}{% for s in segments %}{% if s.width %}<rect class="{{ s.fill }}" x="{{ s.x|stringformat:'s' }}" y="0" width="{{ s.width|stringformat:'s' }}" height="{{ h }}"/>{% endif %}{% endfor %}{% else %}<rect class="{{ track|default:'fill-bg-sub' }}" x="0" y="0" width="100" height="{{ h }}"{% if rx %} rx="{{ rx|stringformat:'s' }}"{% endif %}/>{% if percent %}<rect class="{{ fill|default:'fill-primary' }}" x="0" y="0" width="{{ percent|stringformat:'s' }}" height="{{ h }}"{% if rx %} rx="{{ rx|stringformat:'s' }}"{% endif %}/>{% endif %}{% endif %}</svg>{% endwith %}

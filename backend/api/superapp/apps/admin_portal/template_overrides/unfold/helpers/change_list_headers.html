@@ -1,0 +1,21 @@
+{% load i18n ui %}{% comment %}
+Our version of Unfold's list headers (pinned, ui/lint/unfold_pins.py): the
+column names (a sortable one is a link that sorts by it; a sorted one has
+its two small controls, Toggle sorting and Remove from sorting), and a
+header cell over the rows' "…" menu (actions_row.html is on every row), so
+the header line runs the whole width.
+{% endcomment %}<thead>
+    <tr>
+        {% if cl.model_admin.ordering_field %}<th></th>{% endif %}
+        {% if cl.model_admin.list_sections|length > 0 %}<th></th>{% endif %}
+        {% for header in result_headers %}
+            <th class="{{ header.class_attrib }}" scope="col"{% if header.sort_priority > 0 %} aria-sort="{% if header.ascending %}ascending{% else %}descending{% endif %}"{% endif %}>
+                <span class="flex items-center gap-1.5">
+                    {% if header.sortable %}<a href="{{ header.url_primary }}">{{ header.text|capfirst }}</a>{% elif "action-toggle" in header.text and forloop.counter == 1 %}<label class="flex flex-row items-center gap-2">{{ header.text|capfirst }}</label>{% else %}<span>{{ header.text|capfirst }}</span>{% endif %}
+                    {% if header.sortable and header.sort_priority > 0 %}<span class="sortoptions flex items-center gap-0.5"><a href="{{ header.url_toggle }}" title="{% translate 'Toggle sorting' %}">{% icon "updown" size=13 stroke=2 %}</a><a href="{{ header.url_remove }}" title="{% translate 'Remove from sorting' %}">{% icon "x" size=13 stroke=2 %}</a>{% if num_sorted_fields > 1 %}<span class="el-hint" title="{% blocktranslate with priority_number=header.sort_priority %}Sorting priority: {{ priority_number }}{% endblocktranslate %}">{{ header.sort_priority }}</span>{% endif %}</span>{% endif %}
+                </span>
+            </th>
+        {% endfor %}
+        <th class="el-row-menu-cell" scope="col"><span class="el-sr">{% translate "Actions" %}</span></th>
+    </tr>
+</thead>

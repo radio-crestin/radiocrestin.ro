@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils import timezone
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
@@ -72,7 +73,7 @@ class ListeningSessionsAdmin(SuperAppModelAdmin):
     def user_display(self, obj):
         if obj.user:
             return obj.user
-        return format_html('<span style="color: #666; font-style: italic;">Anonymous</span>')
+        return mark_safe('<span style="color: #666; font-style: italic;">Anonymous</span>')
     user_display.short_description = _("User")
     
     def user_agent_display(self, obj):
@@ -83,11 +84,11 @@ class ListeningSessionsAdmin(SuperAppModelAdmin):
     
     def status(self, obj):
         if not obj.is_active and obj.end_time:
-            return format_html('<span style="color: green;">✓</span> {}'.format(_("Completed")))
+            return format_html('<span style="color: green;">✓</span> {}', _("Completed"))
         elif obj.is_active:
-            return format_html('<span style="color: orange;">●</span> {}'.format(_("Active")))
+            return format_html('<span style="color: orange;">●</span> {}', _("Active"))
         else:
-            return format_html('<span style="color: red;">⚠</span> {}'.format(_("Inactive")))
+            return format_html('<span style="color: red;">⚠</span> {}', _("Inactive"))
     status.short_description = _("Status")
     
     def get_queryset(self, request):

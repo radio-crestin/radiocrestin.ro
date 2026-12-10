@@ -45,11 +45,6 @@ class RequestIsolationTests(SimpleTestCase):
         again = schema.execute_sync('query @cached(ttl: 30) { current_time }')
         self.assertEqual(again.data, first.data)  # served from the cache
 
-    def test_each_thread_has_its_own_extensions(self):
-        import threading
-        mine, theirs = schema._sync_extensions, []
-        thread = threading.Thread(target=lambda: theirs.append(schema._sync_extensions))
-        thread.start()
-        thread.join()
-        self.assertTrue(all(a is not b for a, b in zip(mine, theirs[0])))
-        self.assertIs(schema._sync_extensions, mine)
+    def test_each_operation_gets_its_own_extensions(self):
+        first, second = schema.get_extensions(sync=True), schema.get_extensions(sync=True)
+        self.assertTrue(all(a is not b for a, b in zip(first, second)))

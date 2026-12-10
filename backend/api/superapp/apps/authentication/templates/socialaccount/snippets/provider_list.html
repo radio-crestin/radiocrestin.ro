@@ -30,11 +30,6 @@
                   fill="#EA4335"/>
         </svg>
         {% endif %}
-        {% if provider.id == 'sms' %}
-        <span class="material-symbols-outlined">
-            call
-        </span>
-        {% endif %}
         <span>{% trans "Sign in with" %} {{ provider.name }}</span>
     </a>
     {% endfor %}
