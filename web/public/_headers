@@ -45,3 +45,15 @@
 # Universal links (iOS): Apple reads this file without an extension and wants JSON.
 /.well-known/apple-app-site-association
   Content-Type: application/json
+
+# The secret agreement pages (/actualizare-radio/<slug>/<code>/, /actualizare-producator/…): kept out of
+# search engines, and their address (the code) is never sent to other sites as a referrer.
+/actualizare-radio/*
+  X-Robots-Tag: noindex, nofollow
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+/actualizare-producator/*
+  X-Robots-Tag: noindex, nofollow
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer

@@ -17,6 +17,11 @@ struct Station: Codable, Identifiable, Hashable {
     var nowPlaying: NowPlaying?
     let reviewsStats: ReviewsStats?
 
+    /// The platforms the station may show on ("web", "ios", "apple_tv"…),
+    /// as it allowed (App Store guideline 5.2.3). Nil before the API sent
+    /// it: the station then shows, as it always did.
+    var platforms: [String]? = nil
+
     /// Backend-provided station kind. Optional so older API responses that
     /// predate the field still decode — a missing/null value means radio.
     let stationType: String?
@@ -49,7 +54,7 @@ struct Station: Codable, Identifiable, Hashable {
     var playlistRefreshSeconds: Int? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, slug, title, order
+        case id, slug, title, order, platforms
         case thumbnailUrl = "thumbnail_url"
         case totalListeners = "total_listeners"
         case stationStreams = "station_streams"
@@ -70,6 +75,10 @@ struct Station: Codable, Identifiable, Hashable {
     /// and shows no warning. Only an explicit `is_up == false` marks a
     /// station as unavailable.
     var isUp: Bool { uptime?.isUp ?? true }
+
+    /// Whether the Apple TV app may show the station: its `platforms`
+    /// list `apple_tv`, or the API sent none.
+    var showsOnAppleTV: Bool { platforms?.contains("apple_tv") ?? true }
 
     /// How this station should be played. Parsed case-insensitively;
     /// anything unrecognized (or absent) falls back to `.radio`.

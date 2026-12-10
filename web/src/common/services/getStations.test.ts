@@ -13,6 +13,7 @@ import {
   getStationsMetadata,
   getStationReviews,
   getStationSongHistory,
+  isShownOnWeb,
   isTransientHttpStatus,
 } from "@/services/getStations";
 
@@ -154,5 +155,30 @@ describe("getStationReviews", () => {
       makeResponse(200, JSON.stringify({ data: { reviews: [{ id: 1, stars: 5 }] } })),
     );
     expect(await getStationReviews(61)).toEqual([{ id: 1, stars: 5 }]);
+  });
+});
+
+describe("isShownOnWeb", () => {
+  it("shows a station whose platforms include the website, or that has no platforms field", () => {
+    expect(isShownOnWeb({ platforms: ["web", "ios"] })).toBe(true);
+    expect(isShownOnWeb({})).toBe(true);
+    expect(isShownOnWeb({ platforms: ["apple_tv"] })).toBe(false);
+    expect(isShownOnWeb({ platforms: [] })).toBe(false);
+  });
+
+  it("leaves stations not shown on the website out of getStations", async () => {
+    const body = JSON.stringify({
+      data: {
+        stations: [
+          { id: 1, slug: "a", platforms: ["web"] },
+          { id: 2, slug: "b", platforms: ["ios"] },
+          { id: 3, slug: "c" },
+        ],
+        station_groups: [],
+      },
+    });
+    setFetch(async () => makeResponse(200, body));
+    const { stations } = await getStations();
+    expect(stations.map((s: { slug: string }) => s.slug)).toEqual(["a", "c"]);
   });
 });

@@ -168,7 +168,7 @@ export const fieldsOf = (kind: ContactKind): FieldDef[] =>
 export const isVisible = (field: FieldDef, values: Values) =>
   !field.showIf || field.showIf(values);
 
-const isRequired = (field: FieldDef, values: Values) =>
+export const isRequired = (field: FieldDef, values: Values) =>
   typeof field.required === "function" ? field.required(values) : !!field.required;
 
 /** Same rule as the API: an email has one @, no spaces, and a dotted domain. */
@@ -197,7 +197,7 @@ export interface FieldError {
 
 export type Errors = Record<string, FieldError>;
 
-function checkField(field: FieldDef, value: string, fileCount: number): FieldError | null {
+export function checkField(field: FieldDef, value: string, fileCount = 0): FieldError | null {
   if (field.type === "images") {
     return field.maxFiles && fileCount > field.maxFiles
       ? { code: "too_many_files", params: { max: field.maxFiles } }

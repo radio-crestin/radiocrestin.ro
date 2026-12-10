@@ -135,7 +135,8 @@ def _iso(moment):
 
 
 def _metadata_stations(**filters):
-    return Stations.objects.filter(**filters).select_related(
+    # Like the stations list: a station that shows on no platform is left out.
+    return Stations.objects.filter(**filters).exclude(platforms=[]).select_related(
         'latest_station_uptime',
     ).only(*_METADATA_STATION_FIELDS)
 
@@ -306,7 +307,9 @@ class Query:
 
         """
         # Build optimized queryset with all necessary prefetches
-        queryset = _stations_base_queryset().filter(disabled=False, is_public=True)
+        # A station that may show on no platform (services/station_platforms.py) is left out, so app
+        # versions that don't read `platforms` don't show it either.
+        queryset = _stations_base_queryset().filter(disabled=False, is_public=True).exclude(platforms=[])
 
         # Apply slug filters
         if station_slugs:
@@ -409,7 +412,7 @@ class Query:
                 queryset=StationToStationGroup.objects.filter(
                     station__disabled=False,
                     station__is_public=True,
-                ).select_related('station').order_by('order', 'station__title')
+                ).exclude(station__platforms=[]).select_related('station').order_by('order', 'station__title')
             )
         )
 
@@ -459,7 +462,7 @@ class Query:
                     queryset=StationPlaylistItems.objects.filter(enabled=True).order_by('-playlist_item_order', '-id')
                 ),
                 content_categories.prefetch('latest_station_now_playing__song__categories'),
-            ).get(id=id, disabled=False, is_public=True)
+            ).exclude(platforms=[]).get(id=id, disabled=False, is_public=True)
         except Stations.DoesNotExist:
             return None
 
@@ -855,7 +858,7 @@ class Query:
         # Query 1: find station (private stations are not exposed here)
         station = Stations.objects.filter(
             slug=station_slug, disabled=False, is_public=True,
-        ).first()
+        ).exclude(platforms=[]).first()
         if not station:
             raise ValueError(f"Station '{station_slug}' not found.")
 

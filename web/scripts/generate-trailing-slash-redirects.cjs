@@ -5,6 +5,7 @@
  * The Worker's `html_handling: "auto-trailing-slash"` does the same redirect,
  * but as a temporary 307; search engines treat only 301/308 as a move. Cloudflare
  * applies _redirects before serving assets, so these rules win.
+ * It also adds the few dynamic rules in DYNAMIC_RULES (placeholders, proxying).
  * Run after `astro build`.
  */
 const fs = require("node:fs");
@@ -12,6 +13,14 @@ const path = require("node:path");
 
 const DIST = path.join(__dirname, "..", "dist");
 const MAX_STATIC_RULES = 2000; // Cloudflare's limit for static _redirects rules
+
+// The secret agreement pages, /actualizare-radio/<slug>/<code>/ (a station) and
+// /actualizare-producator/<slug>/<code>/ (a music producer), are one static page each: Cloudflare serves it
+// for every slug and code (a 200 "proxy" rule) and the page reads the code from the URL.
+const DYNAMIC_RULES = ["actualizare-radio", "actualizare-producator"].flatMap((page) => [
+  `/${page}/:slug/:code /${page}/:slug/:code/ 308`,
+  `/${page}/:slug/:code/ /${page}/ 200`,
+]);
 
 function pageDirectories(dir, prefix = "") {
   return fs.readdirSync(dir, { withFileTypes: true })
@@ -28,6 +37,6 @@ const pages = pageDirectories(DIST);
 if (pages.length > MAX_STATIC_RULES) {
   throw new Error(`${pages.length} pages exceed ${MAX_STATIC_RULES} static _redirects rules`);
 }
-const rules = pages.map((url) => `${encodeURI(url)} ${encodeURI(url)}/ 308`);
+const rules = [...pages.map((url) => `${encodeURI(url)} ${encodeURI(url)}/ 308`), ...DYNAMIC_RULES];
 fs.writeFileSync(path.join(DIST, "_redirects"), rules.join("\n") + "\n");
 console.log(`[trailing-slash-redirects] wrote ${rules.length} rules to dist/_redirects`);

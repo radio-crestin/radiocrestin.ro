@@ -26,6 +26,7 @@ STATION_FIELDS_BLOCK = '''    __typename
     facebook_page_id
     station_type
     playlist_refresh_seconds
+    platforms
     station_streams {
       __typename
       order

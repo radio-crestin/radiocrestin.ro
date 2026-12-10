@@ -8,6 +8,7 @@ from .views import (
     DailyVerseView, SongLyricsView, PodAudioSignatureView,
     LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerRecordedView, LyricsWorkerResultView,
     LyricsWorkerUploadView,
+    AgreementView, AgreementArtworkView,
 )
 
 # App-specific URL patterns
@@ -66,4 +67,8 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/songs/<int:song_id>/lyrics/', SongLyricsView.as_view(), name='api_v1_song_lyrics'),
         # Contact forms on the website: general message, new station, announcement request
         path('api/v1/contact/', ContactMessageView.as_view(), name='api_v1_contact'),
+        # An agreement's page on the website (/actualizare-radio/…, /actualizare-producator/…): read and answer
+        path('api/v1/agreements/<str:code>/', AgreementView.as_view(), name='api_v1_agreement'),
+        path('api/v1/agreements/<str:code>/artwork/', AgreementArtworkView.as_view(),
+             name='api_v1_agreement_artwork'),
     ])

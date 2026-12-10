@@ -1,0 +1,16 @@
+{% autoescape off %}Bună ziua,
+{% if reminder %}
+Revin cu un mesaj scurt, în caz că nu ați apucat să-l vedeți pe primul.
+{% endif %}
+Sunt Iosif Nicolae, de la Radio Creștin. Pregătim o secțiune de muzică la cerere și am dori să includem melodiile dumneavoastră.
+
+Vă rog să verificați datele și să ne spuneți unde găsim melodiile. Formularul durează două-trei minute:
+
+{{ page_url }}
+
+Linkul este doar pentru {{ title }}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

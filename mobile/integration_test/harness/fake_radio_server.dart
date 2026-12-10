@@ -84,7 +84,7 @@ class FakeRadioServer {
   /// The events the app reported to `POST /announcements/events/`.
   final List<Map<String, Object?>> announcementEvents = [];
   final Map<String, LiveHlsStream> _hls = {
-    for (final station in Stations.all) station.slug: LiveHlsStream(),
+    for (final station in Stations.published) station.slug: LiveHlsStream(),
   };
   final Map<String, LiveVideoHls> _video = {
     for (final station in Stations.all)

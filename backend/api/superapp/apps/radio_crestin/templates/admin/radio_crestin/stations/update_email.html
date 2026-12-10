@@ -1,0 +1,73 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% comment %}
+  One station's update email: its secret link, the email as it goes out, and three ways to send it: from
+  here (Resend), from the admin's own mail app, or copied by hand and then counted as sent.
+{% endcomment %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+    <div class="max-w-3xl">
+        {% component "unfold/components/card.html" with title=title %}
+            <form method="post" class="flex flex-col gap-4">
+                {% csrf_token %}
+                <input type="hidden" name="back" value="{{ back }}">
+
+                <div class="flex flex-wrap items-center gap-2">
+                    {{ status }}
+                    {% if agreement.sent_count %}
+                        <span class="opacity-70">{% blocktrans count n=agreement.sent_count with when=last_sent %}Sent once, on {{ when }}.{% plural %}Sent {{ n }} times, last on {{ when }}.{% endblocktrans %}</span>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <div class="text-xs opacity-70 mb-1">{% trans "Its update page" %}</div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a href="{{ page_url }}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">{{ page_url }}</a>
+                        {{ copy_link }}
+                    </div>
+                </div>
+
+                <label class="flex flex-col gap-1">
+                    <span class="text-xs opacity-70">{% trans "To" %}</span>
+                    <input type="email" name="to" value="{{ to }}" required id="update-email-to"
+                           class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900 dark:border-base-700"
+                           style="max-width:28rem">
+                    {% if error %}<span class="text-red-600 font-medium">{{ error }}</span>{% endif %}
+                </label>
+
+                <div class="border border-base-200 rounded-default p-4 dark:border-base-700">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span class="font-semibold">{{ email.subject }}</span>
+                        {{ copy_subject }}
+                    </div>
+                    <pre style="white-space:pre-wrap;font-family:inherit;margin:0">{{ email.body }}</pre>
+                    <div class="mt-2">{{ copy_body }}</div>
+                </div>
+
+                <div class="flex flex-row flex-wrap gap-2">
+                    {% component "unfold/components/button.html" with submit=1 name="do" value="send" %}{% trans "Send" %}{% endcomponent %}
+                    <a href="{{ mailto }}" id="update-email-mailto" data-subject="{{ email.subject }}" data-body="{{ email.body }}"
+                       class="border border-base-200 rounded-default px-3 py-2 font-medium dark:border-base-700">{% trans "Open in my email app" %}</a>
+                    <button type="submit" name="do" value="mark_sent"
+                            class="border border-base-200 rounded-default px-3 py-2 font-medium dark:border-base-700">{% trans "I sent it myself: count it as sent" %}</button>
+                    {% component "unfold/components/button.html" with href=back variant="default" %}{% trans "Back" %}{% endcomponent %}
+                </div>
+                <p class="text-sm opacity-70">{% trans "Each email sent counts as a reminder from then on: its subject starts with \"Reamintire\"." %}</p>
+            </form>
+        {% endcomponent %}
+    </div>
+    <script>
+        // The mail app gets the address as typed.
+        (() => {
+            const to = document.getElementById('update-email-to');
+            const link = document.getElementById('update-email-mailto');
+            to.addEventListener('input', () => {
+                link.href = 'mailto:' + encodeURIComponent(to.value.trim()) + '?subject=' +
+                    encodeURIComponent(link.dataset.subject) + '&body=' + encodeURIComponent(link.dataset.body);
+            });
+        })();
+    </script>
+{% endblock %}
