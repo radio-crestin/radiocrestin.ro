@@ -812,3 +812,8 @@ def test_words_about_the_file_go(title, artist, expected):
 def test_official_alone_in_brackets_goes():
     assert tidy('E Minunatul Har (Official)', 'Elim Harmony')[0] == 'E Minunatul Har'
     assert tidy('Maranatha Music - O NOAPTE SENINA [Official]', 'Florin C. Modog')[0].endswith('SENINA')
+
+
+def test_a_players_unknown_album_names_no_song():
+    assert tidy('Unknown Album (12/2/2007 12:12', 'Track 10') == (None, None)
+    assert tidy('ADI GLIGA - Unknown Album', '') == (None, None)
