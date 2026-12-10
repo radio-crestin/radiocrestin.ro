@@ -321,6 +321,9 @@ UNFOLD = {"SIDEBAR": {"show_all_applications": False}}
 ACCOUNT_LOGIN_BY_CODE_ENABLED = False
 SOCIALACCOUNT_PROVIDERS = {}
 
+# Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
+SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]
+
 # Backup archives go to the private bucket (the backups app's storage reads this).
 S3_BACKUPS = {
     "access_key": environ.get("AWS_PRIVATE_ACCESS_KEY_ID", ""),

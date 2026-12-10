@@ -3,7 +3,7 @@ from django.http import JsonResponse, HttpResponse
 from django.db.models import Q
 from django.urls import reverse
 from django.views import View
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 import json
 import logging
 
@@ -568,17 +568,5 @@ def api_schema_view(request):
 
 
 def api_docs_view(request):
-    """Scalar API documentation UI with client-side dynamic timestamp defaults."""
-    html = '''<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Radio Crestin API Docs</title>
-</head>
-<body>
-<script id="api-reference" data-configuration='{"spec":{"url":"/api/v1/schema/"}}'></script>
-<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
-</body>
-</html>'''
-    return HttpResponse(html, content_type='text/html')
+    """The public API reference: Scalar, served from our own static files."""
+    return render(request, 'radio_crestin/api_docs.html')

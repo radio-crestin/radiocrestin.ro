@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static unfold %}
+{% comment %}
+The API docs page (views.py): Scalar draws the OpenAPI documents (static/api_docs/docs.js), from this server only.
+No inline script: the documents and Scalar's options are JSON data blocks (json_script), the scripts are static files
+with the request's CSP nonce when there is one. The element is not "api-reference": Scalar's standalone script reads
+an element with that id by itself, as a document of its own.
+{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'api_docs/docs.css' %}">{% endblock %}
+{% block bodyclass %}{{ block.super }} api-docs{% endblock %}
+{% block is_fullwidth %}1{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-4" id="api-docs">
+        {% if failed %}
+            {% component "unfold/components/card.html" %}
+                <p class="text-sm">{% translate "These documents could not be loaded; the error is in the server log:" %} {{ failed|join:", " }}</p>
+            {% endcomponent %}
+        {% endif %}
+        {% if sources %}
+            <section class="api-docs-reference border border-base-200 rounded-default dark:border-base-800" aria-label="{% translate 'API reference' %}">
+                <div id="api-docs-reference"><p class="p-4 text-sm">{% translate "Loading the reference…" %}</p></div>
+            </section>
+            {{ sources|json_script:"api-docs-sources" }}
+            {{ scalar_config|json_script:"api-docs-config" }}
+            <script src="{% static 'api_docs/vendor/scalar/standalone.js' %}" defer{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+            <script src="{% static 'api_docs/docs.js' %}" defer{% if csp_nonce is not None %} nonce="{{ csp_nonce }}"{% endif %}></script>
+        {% else %}
+            {% component "unfold/components/card.html" %}
+                <div class="flex flex-col gap-2" data-api-docs-empty>
+                    <p class="font-semibold text-font-important-light dark:text-font-important-dark">{% translate "No API document is configured yet" %}</p>
+                    <p class="text-sm">{% blocktranslate trimmed %}
+                        Point the page at the project's OpenAPI document in its settings, by URL, URL name, a function
+                        that returns it, or a JSON or YAML file:
+                    {% endblocktranslate %}</p>
+                    <pre class="bg-base-50 p-3 rounded-default text-xs dark:bg-base-800"><code>SUPERAPP_API_DOCS_DOCUMENTS = [
+    {"slug": "v1", "title": "API v1", "url": "/api/openapi.json"},
+]</code></pre>
+                </div>
+            {% endcomponent %}
+        {% endif %}
+    </div>
+{% endblock %}
