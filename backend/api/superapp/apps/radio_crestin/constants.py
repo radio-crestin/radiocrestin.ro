@@ -24,6 +24,8 @@ STATION_FIELDS_BLOCK = '''    __typename
     description_link
     feature_latest_post
     facebook_page_id
+    phone
+    whatsapp
     station_type
     platforms
     station_streams {
