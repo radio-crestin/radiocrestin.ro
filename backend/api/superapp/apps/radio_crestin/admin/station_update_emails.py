@@ -1,7 +1,6 @@
-"""The stations list's side of the update emails (Agreements): who was asked, each station's email ready to
-send or copy, one email for several stations, and the station's update link to copy."""
-from urllib.parse import quote
-
+"""The stations list's side of the update emails, which go to station owners (admin/update_emails.py): a filter,
+the station page's link to copy and its "Update email" action (to its owner, with all the owner's stations),
+sending to the owners of the selected stations, and putting stations under one owner."""
 import unfold.decorators
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
@@ -9,34 +8,15 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
-from django.utils.html import format_html
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 
-from ..models import Agreement, AgreementStatus, Stations
-from ..services import agreement_emails, agreement_terms as terms, agreements
-from ..tasks.agreement_emails import send_agreement_request, send_agreement_requests_together
-from .agreements import _utc, badge, status_badge
+from ..models import AgreementStatus, StationOwner, Stations
+from ..services import station_owners
+from . import update_emails
 
-# The copy buttons: no framework needed, the admin has no content security policy.
-COPY_SCRIPT = ("navigator.clipboard.writeText(this.dataset.copy)"
-               ".then(() => { this.textContent = this.dataset.done; })")
-BUTTON_STYLE = ('display:inline-flex;align-items:center;padding:2px 10px;border-radius:6px;font-size:12px;'
-                'font-weight:600;border:1px solid rgba(127,127,127,.4);white-space:nowrap;cursor:pointer')
-
-
-def copy_button(text: str, label=_('Copy'), done=_('Copied')):
-    return format_html('<button type="button" style="{}" data-copy="{}" data-done="{}" onclick="{}">{}</button>',
-                       BUTTON_STYLE, text, done, COPY_SCRIPT, label)
-
-
-def link_button(url: str, label):
-    return format_html('<a href="{}" style="{}">{}</a>', url, BUTTON_STYLE, label)
-
-
-def mailto(email) -> str:
-    return (f'mailto:{quote(email.to[0])}?subject={quote(email.subject)}&body={quote(email.body)}'
-            if email.to else '')
+CHANGE_OWNERS = 'radio_crestin.change_stationowner'
+ADD_OWNERS = 'radio_crestin.add_stationowner'
+NEW_OWNER = 'new'
 
 
 class UpdateEmailFilter(admin.SimpleListFilter):
@@ -52,6 +32,7 @@ class UpdateEmailFilter(admin.SimpleListFilter):
             ('declined', _('Asked to be removed')),
             ('to_review', _('Changes to review')),
             ('no_address', _('No email address')),
+            ('no_owner', _('No owner')),
         ]
 
     def queryset(self, request, queryset):
@@ -63,187 +44,104 @@ class UpdateEmailFilter(admin.SimpleListFilter):
         }
         value = self.value()
         if value == 'not_sent':
-            return queryset.filter(Q(agreement__isnull=True) | Q(agreement__status=AgreementStatus.NOT_SENT))
+            return queryset.filter(Q(owner__agreement__isnull=True) | Q(owner__agreement__status=AgreementStatus.NOT_SENT))
         if value in status:
-            return queryset.filter(agreement__status__in=status[value])
+            return queryset.filter(owner__agreement__status__in=status[value])
         if value == 'to_review':
-            return queryset.filter(agreement__to_review=True)
+            return queryset.filter(owner__agreement__to_review=True)
         if value == 'no_address':
-            return queryset.filter(Q(agreement__send_to='') | Q(agreement__isnull=True, email=''))
+            return queryset.filter(Q(owner__email='') | Q(owner__isnull=True, email=''))
+        if value == 'no_owner':
+            return queryset.filter(owner__isnull=True)
         return queryset
 
 
-VIEW_AGREEMENTS = 'radio_crestin.view_agreement'
-CHANGE_AGREEMENTS = 'radio_crestin.change_agreement'
-
-
 class StationUpdateEmailsMixin:
-    """For StationsAdmin: list_display 'update_email_display', readonly 'update_page_display', the actions.
-
-    The links open the stations' pages and the emails speak for us, so they follow the Agreement permissions,
-    not the station's: seeing them needs "view agreement", sending them "change agreement" too."""
+    """For StationsAdmin: readonly 'update_page_display', the detail action 'update_email' and the actions
+    'send_update_emails' and 'same_owner'. The links and emails follow the Agreement permissions."""
 
     def has_send_update_email_permission(self, request, obj=None):
-        return self.has_change_permission(request) and request.user.has_perm(CHANGE_AGREEMENTS)
+        return self.has_change_permission(request) and update_emails.can_send(request)
 
-    def get_list_display(self, request):
-        shown = super().get_list_display(request)
-        return shown if request.user.has_perm(VIEW_AGREEMENTS) else [f for f in shown if f != 'update_email_display']
+    def has_same_owner_permission(self, request, obj=None):
+        return (self.has_change_permission(request) and request.user.has_perm(CHANGE_OWNERS)
+                and request.user.has_perm(ADD_OWNERS))
 
     def get_list_filter(self, request):
         filters = super().get_list_filter(request)
-        return filters if request.user.has_perm(VIEW_AGREEMENTS) else [f for f in filters if f is not UpdateEmailFilter]
+        return filters if update_emails.can_view(request) else [f for f in filters if f is not UpdateEmailFilter]
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        if request.user.has_perm(VIEW_AGREEMENTS):
+        if update_emails.can_view(request):
             return fieldsets
         return [(name, {**options, 'fields': [f for f in options['fields'] if f != 'update_page_display']})
                 for name, options in fieldsets]
 
-    def _update_email_url(self, station_id: int) -> str:
-        return reverse('admin:radio_crestin_stations_update_email', args=(station_id,))
-
-    @admin.display(description=_('Update email'))
-    def update_email_display(self, obj):
-        agreement = getattr(obj, 'agreement', None)
-        state = badge('#6b7280', _('Not sent')) if agreement is None else format_html(
-            '<a href="{}">{}</a>', reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)),
-            status_badge(agreement.status, agreement.get_status_display()),
-        )
-        review = badge('#7c3aed', _('To review')) if agreement and agreement.to_review else ''
-        return format_html('<div style="display:flex;gap:6px;align-items:center">{}{}{}</div>', state, review,
-                           link_button(self._update_email_url(obj.pk), _('Email')))
-
     @admin.display(description=_('Update page'))
     def update_page_display(self, obj):
-        """The station's secret update link, to copy (the update email sends it)."""
+        """The owner's secret update link (one for all its stations), to copy, and its state."""
         if not obj or not obj.pk:
             return '-'
-        agreement = Agreement.objects.filter(station=obj).first()
-        if agreement is None:
-            return format_html('{} {}', _('No link yet.'), link_button(self._update_email_url(obj.pk),
-                                                                         _('Create it')))
-        url = terms.page_url(agreement)
-        return format_html(
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
-            '<a href="{0}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">{0}</a>'
-            '{1}{2}{3}</div>',
-            url, copy_button(url, _('Copy link')), link_button(self._update_email_url(obj.pk), _('Email')),
-            status_badge(agreement.status, agreement.get_status_display()),
-        )
+        station_page = reverse('admin:radio_crestin_stations_change', args=(obj.pk,))
+        if obj.owner_id is None:
+            return _('No owner yet: "Update email" finds or makes one (with the stations that share its email).')
+        return update_emails.update_page(obj.owner, station_page)
 
-    # The station's email ------------------------------------------------------------------------------
+    # The station's update email ---------------------------------------------------------------------------
 
     @unfold.decorators.action(description=_('Update email'), permissions=['send_update_email'])
     def update_email(self, request, object_id):
-        """The station's update email, ready to send, to open in a mail app or to copy; creates its link."""
+        """Its owner's update email, with all the owner's stations (a station without an owner gets one)."""
         if not self.has_send_update_email_permission(request):
             raise PermissionDenied
         station = get_object_or_404(Stations, pk=object_id)
-        agreement = agreements.for_station(station)
-        back = self._back_url(request)
-        to = request.POST.get('to', agreement.send_to).strip().lower()
-        error = ''
-        if request.method == 'POST':
-            if not agreements.is_email(to):
-                error = _('Write a valid email address.')
-            elif request.POST.get('do') == 'send':
-                agreements.address_to([agreement], to)
-                send_agreement_request.delay(agreement.pk)
-                messages.success(request, _('The email to %(to)s is on its way.') % {'to': to})
-                return redirect(back)
-            elif request.POST.get('do') == 'mark_sent':
-                agreements.address_to([agreement], to)
-                agreements.mark_sent(agreement)
-                messages.success(request, _('Counted as sent to %(to)s.') % {'to': to})
-                return redirect(back)
-        email = agreement_emails.request_email(agreement, to)
-        return TemplateResponse(request, 'admin/radio_crestin/stations/update_email.html', {
-            **self.admin_site.each_context(request),
-            'opts': self.model._meta,
-            'title': _('Update email for %(name)s') % {'name': station.title},
-            'agreement': agreement,
-            'status': status_badge(agreement.status, agreement.get_status_display()),
-            'last_sent': _utc(agreement.last_sent_at),
-            'page_url': terms.page_url(agreement),
-            'copy_link': copy_button(terms.page_url(agreement), _('Copy link')),
-            'copy_subject': copy_button(email.subject, _('Copy subject')),
-            'copy_body': copy_button(email.body, _('Copy text')),
-            'email': email,
-            'to': to,
-            'mailto': mailto(email),
-            'error': error,
-            'back': back,
-        })
+        owner = station_owners.owner_for(station)
+        back = update_emails.back_url(request, reverse('admin:radio_crestin_stations_change', args=(station.pk,)))
+        return update_emails.update_email_page(self, request, owner, back)
 
-    def _back_url(self, request) -> str:
-        """Back where the admin came from (the filtered list), else the stations list."""
-        candidate = request.POST.get('back') or request.GET.get('next') or request.META.get('HTTP_REFERER', '')
-        if candidate and url_has_allowed_host_and_scheme(candidate, {request.get_host()}, request.is_secure()):
-            return candidate
-        return reverse('admin:radio_crestin_stations_changelist')
-
-    # Several stations ---------------------------------------------------------------------------------
-
-    @admin.action(description=_('Send the update email (one per station)'), permissions=['send_update_email'])
+    @admin.action(description=_("Send the update email to their owners (one per owner)"),
+                  permissions=['send_update_email'])
     def send_update_emails(self, request, queryset):
         if not self.has_send_update_email_permission(request):
             raise PermissionDenied
-        stations = list(queryset.order_by('title'))
-        chosen = [agreements.for_station(station) for station in stations]
-        with_address = [a for a in chosen if a.send_to]
-        without_address = [a for a in chosen if not a.send_to]
-        if request.POST.get('confirm') != 'yes':
-            return TemplateResponse(request, 'admin/radio_crestin/agreement/send_confirmation.html', {
-                **self.admin_site.each_context(request),
-                'opts': self.model._meta,
-                'title': _('Send the update email'),
-                'with_address': with_address,
-                'without_address': without_address,
-                'preview': agreement_emails.request_email(with_address[0]) if with_address else None,
-                'selected_ids': [station.pk for station in stations],
-                'action_name': 'send_update_emails',
-                'cancel_url': reverse('admin:radio_crestin_stations_changelist'),
-            })
-        for agreement in with_address:
-            send_agreement_request.delay(agreement.pk)
-        if with_address:
-            messages.success(request, _('%(count)d emails are on their way (about 30 a minute).') %
-                             {'count': len(with_address)})
-        if without_address:
-            messages.warning(request, _('Not sent, no email address: %(names)s') %
-                             {'names': ', '.join(str(a) for a in without_address)})
-        return None
+        stations = list(queryset.order_by('station_order', 'title'))
+        owners = [station_owners.owner_for(station) for station in stations]
+        return update_emails.send_to_owners(
+            self, request, owners, action_name='send_update_emails', selected_ids=[s.pk for s in stations],
+            cancel_url=reverse('admin:radio_crestin_stations_changelist'))
 
-    @admin.action(description=_('Send one email with the links of the selected stations'),
-                  permissions=['send_update_email'])
-    def send_update_emails_together(self, request, queryset):
-        if not self.has_send_update_email_permission(request):
+    # One owner for several stations -----------------------------------------------------------------------
+
+    @admin.action(description=_('Same owner: put the selected stations under one owner'),
+                  permissions=['same_owner'])
+    def same_owner(self, request, queryset):
+        if not self.has_same_owner_permission(request):
             raise PermissionDenied
-        stations = list(queryset.order_by('title'))
-        chosen = [agreements.for_station(station) for station in stations]
-        addresses = list(dict.fromkeys(a.send_to for a in chosen if a.send_to))
-        to = request.POST.get('to', addresses[0] if addresses else '').strip().lower()
-        error = ''
+        stations = list(queryset.select_related('owner').order_by('station_order', 'title'))
+        owners = list(dict.fromkeys(station.owner for station in stations if station.owner_id))
+        choice = request.POST.get('owner', str(owners[0].pk) if owners else NEW_OWNER)
+        name = request.POST.get('name', '').strip() or station_owners.name_for(stations)
         if request.POST.get('confirm') == 'yes':
-            if agreements.is_email(to):
-                agreements.address_to(chosen, to)
-                send_agreement_requests_together.delay([a.pk for a in chosen], to)
-                messages.success(request, _('One email with %(count)d links is on its way to %(to)s.') %
-                                 {'count': len(chosen), 'to': to})
-                return None
-            error = _('Write a valid email address.')
-        return TemplateResponse(request, 'admin/radio_crestin/stations/send_together.html', {
+            if choice == NEW_OWNER:
+                email = next(filter(None, (station_owners.first_email(s.email) for s in stations)), '')
+                owner = StationOwner.objects.create(name=name[:200], email=email)
+            else:
+                owner = get_object_or_404(StationOwner, pk=choice)
+            deleted = station_owners.put_under(owner, stations)
+            messages.success(request, _('%(count)d stations are now %(owner)s\'s (%(deleted)d empty owners removed).')
+                             % {'count': len(stations), 'owner': owner.name, 'deleted': deleted})
+            return redirect(reverse('admin:radio_crestin_stationowner_change', args=(owner.pk,)))
+        return TemplateResponse(request, 'admin/radio_crestin/stations/same_owner.html', {
             **self.admin_site.each_context(request),
             'opts': self.model._meta,
-            'title': _('One email for %(count)d stations') % {'count': len(chosen)},
-            'chosen': chosen,
-            'addresses': addresses,
-            'to': to,
-            'error': error,
-            'preview': agreement_emails.joint_request_email(chosen, to),
+            'title': _('One owner for %(count)d stations') % {'count': len(stations)},
+            'stations': stations,
+            'owners': owners,
+            'choice': choice,
+            'name': name,
+            'new_owner': NEW_OWNER,
             'selected_ids': [station.pk for station in stations],
-            'action_name': 'send_update_emails_together',
+            'action_name': 'same_owner',
             'cancel_url': reverse('admin:radio_crestin_stations_changelist'),
         })

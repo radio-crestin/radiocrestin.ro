@@ -2,8 +2,8 @@
 
 A platform is left out when:
 - the admin hid the station there (`Stations.hidden_platforms`);
-- the station's latest answer declined (left out everywhere);
-- the platform needs the station's permission (StationPlatformSettings) and the station hasn't accepted yet.
+- the latest answer of the station's owner declined (left out everywhere);
+- the platform needs the station's permission (StationPlatformSettings) and its owner hasn't accepted yet.
 
 The apps show a station only on the platforms it lists. A station that shows nowhere is left out of the
 API's station lists, so app versions that don't read `platforms` yet don't show it either.
@@ -25,7 +25,9 @@ def _required() -> set[str]:
 
 
 def _agreement(station: Stations) -> Agreement | None:
-    return Agreement.objects.select_related('latest_answer').filter(station=station).first()
+    if station.owner_id is None:
+        return None
+    return Agreement.objects.select_related('latest_answer').filter(owner_id=station.owner_id).first()
 
 
 def refresh(station: Stations, required: set[str] | None = None) -> bool:

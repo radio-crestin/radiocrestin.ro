@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from ..models import AgreementAnswer
+from ..models import AgreementAnswer, AgreementAnswerStation
 from ..services import agreement_artwork, agreement_changes, agreements
 from .helpers import make_station
 from .test_agreements import ANSWER_EMAILS, LOCMEM_CACHE, _post, accept, decline, titled_station, url
@@ -36,7 +36,7 @@ class StoredFilesTestCase(TestCase):
     """Deletes the files a test stored (answers' logos, stations' thumbnails)."""
 
     def tearDown(self):
-        for answer in AgreementAnswer.objects.exclude(artwork=''):
+        for answer in [*AgreementAnswer.objects.exclude(artwork=''), *AgreementAnswerStation.objects.exclude(artwork='')]:
             answer.artwork.storage.delete(answer.artwork.name)
         for station in type(self.station).objects.exclude(thumbnail=''):
             station.thumbnail.storage.delete(station.thumbnail.name)
@@ -99,7 +99,7 @@ class ArtworkApiTests(StoredFilesTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.json()['artwork']['pending'])
         self.agreement.refresh_from_db()
-        self.assertTrue(self.agreement.latest_answer.artwork)
+        self.assertTrue(self.agreement.latest_answer.stations.get().artwork)
         self.assertTrue(self.agreement.to_review)
         self.station.refresh_from_db()
         self.assertFalse(self.station.thumbnail)  # nothing reaches the station before the review
@@ -117,10 +117,10 @@ class ArtworkApiTests(StoredFilesTestCase):
 
     def test_the_next_answer_keeps_the_new_logo_only_when_asked(self):
         self.post(artwork=upload())
-        first = AgreementAnswer.objects.get().artwork.name
+        first = AgreementAnswerStation.objects.get().artwork.name
         self.post(artwork_keep='1')
         self.agreement.refresh_from_db()
-        self.assertEqual(self.agreement.latest_answer.artwork.name, first)
+        self.assertEqual(self.agreement.latest_answer.stations.get().artwork.name, first)
         response = self.post()
         self.assertFalse(response.json()['artwork']['pending'])
 
@@ -146,10 +146,11 @@ class ArtworkApiTests(StoredFilesTestCase):
 class ChangesTests(StoredFilesTestCase):
     def test_lists_what_differs_from_the_station(self):
         stored = self.answer(name='Radio Speranța FM', website='https://example.com/')
-        keys = {change.key: change for change in agreement_changes.changes(stored)}
+        keys = {change.key.split(':')[1]: change for change in agreement_changes.changes(stored)}
         # The website is the same up to the scheme and slash; the email up to its case.
         self.assertEqual(set(keys), {'name', 'stream_url'})
         self.assertEqual((keys['name'].current, keys['name'].proposed), ('Radio Speranța', 'Radio Speranța FM'))
+        self.assertEqual((keys['name'].key, keys['name'].group), (f'{self.station.pk}:name', 'Radio Speranța'))
         self.assertFalse(keys['stream_url'].can_apply)
         self.assertTrue(self.agreement.to_review)
 
@@ -167,9 +168,10 @@ class ChangesTests(StoredFilesTestCase):
                              name='Radio Speranța FM', website='radiosperanta.ro', stream_url=self.station.stream_url)
         admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
 
-        applied = agreement_changes.apply(stored, {'name', 'artwork', 'stream_url'}, admin)
+        key = f'{self.station.pk}:'.__add__
+        applied = agreement_changes.apply(stored, {key('name'), key('artwork'), key('stream_url')}, admin)
 
-        self.assertEqual(applied, ['name', 'artwork'])
+        self.assertEqual(applied, [key('name'), key('artwork')])
         self.station.refresh_from_db()
         self.assertEqual(self.station.title, 'Radio Speranța FM')
         self.assertEqual(self.station.website, 'https://example.com')  # not ticked
@@ -177,19 +179,20 @@ class ChangesTests(StoredFilesTestCase):
         self.assertEqual(self.station.thumbnail_url, self.station.thumbnail.url)
         stored.refresh_from_db()
         self.agreement.refresh_from_db()
-        self.assertEqual((stored.applied_fields, stored.reviewed_by), (['name', 'artwork'], admin))
+        self.assertEqual((stored.applied_fields, stored.reviewed_by), ([key('name'), key('artwork')], admin))
         self.assertFalse(self.agreement.to_review)
-        self.assertEqual(self.agreement.title, 'Radio Speranța FM')
+        self.assertEqual(self.agreement.title, 'Radio Speranța')  # the owner's name, ours to choose
 
 
     def test_public_phones_and_the_facebook_page_go_to_the_station(self):
         stored = self.answer(website='example.com', stream_url=self.station.stream_url, phone='0264 123 456',
                              whatsapp='0712 345 678', facebook='https://www.facebook.com/radiosperanta/')
         changes = {change.key: change for change in agreement_changes.changes(stored)}
-        self.assertEqual(set(changes), {'phone', 'whatsapp', 'facebook'})
-        self.assertEqual(changes['facebook'].proposed, 'https://www.facebook.com/radiosperanta')
+        key = f'{self.station.pk}:'.__add__
+        self.assertEqual(set(changes), {key('phone'), key('whatsapp'), key('facebook')})
+        self.assertEqual(changes[key('facebook')].proposed, 'https://www.facebook.com/radiosperanta')
 
-        agreement_changes.apply(stored, {'phone', 'whatsapp', 'facebook'}, None)
+        agreement_changes.apply(stored, set(changes), None)
 
         self.station.refresh_from_db()
         self.assertEqual((self.station.phone, self.station.whatsapp, self.station.facebook_page_id),
@@ -218,13 +221,13 @@ class ReviewAdminTests(StoredFilesTestCase):
         self.assertContains(listed, 'Radio Speranța')
 
         page = self.client.get(self.review)
-        artwork = reverse('admin:radio_crestin_agreementanswer_artwork', args=(stored.pk,))
-        for text in ('Radio Speranța FM', 'radiosperanta.ro', 'value="artwork"', artwork):
+        artwork = reverse('admin:radio_crestin_agreementanswer_station_artwork', args=(stored.stations.get().pk,))
+        for text in ('Radio Speranța FM', 'radiosperanta.ro', f'value="{self.station.pk}:artwork"', artwork):
             self.assertContains(page, text)
         logo = self.client.get(artwork)
         self.assertEqual((logo.status_code, logo['Content-Type']), (200, 'image/png'))
 
-        self.client.post(self.review, {'answer': stored.pk, 'apply': ['website']})
+        self.client.post(self.review, {'answer': stored.pk, 'apply': [f'{self.station.pk}:website']})
         self.station.refresh_from_db()
         self.assertEqual((self.station.title, self.station.website), ('Radio Speranța', 'https://radiosperanta.ro'))
         self.agreement.refresh_from_db()
@@ -233,7 +236,7 @@ class ReviewAdminTests(StoredFilesTestCase):
     def test_applies_nothing_when_a_newer_answer_came_in_meanwhile(self):
         shown = self.answer(name='Radio Speranța FM')
         self.answer(name='Something else')
-        self.client.post(self.review, {'answer': shown.pk, 'apply': ['name']})
+        self.client.post(self.review, {'answer': shown.pk, 'apply': [f'{self.station.pk}:name']})
         self.station.refresh_from_db()
         self.assertEqual(self.station.title, 'Radio Speranța')
         self.agreement.refresh_from_db()
@@ -242,7 +245,8 @@ class ReviewAdminTests(StoredFilesTestCase):
     def test_the_logo_is_only_for_staff(self):
         stored = self.answer({'artwork': upload()})
         self.client.logout()
-        response = self.client.get(reverse('admin:radio_crestin_agreementanswer_artwork', args=(stored.pk,)))
+        response = self.client.get(reverse('admin:radio_crestin_agreementanswer_station_artwork',
+                                           args=(stored.stations.get().pk,)))
         self.assertEqual(response.status_code, 302)
 
 

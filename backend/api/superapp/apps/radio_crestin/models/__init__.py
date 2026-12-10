@@ -31,7 +31,8 @@ from .form_submissions import FormSubmission
 from .background_images import BackgroundImage, TimeOfDay
 from .daily_verses import DailyVerse
 from .contact_messages import CLOSED_STATUSES, ContactImageRole, ContactKind, ContactMessage, ContactMessageImage, ContactStatus
-from .agreements import Agreement, AgreementAnswer, AgreementKind, AgreementStatus, Decision, OwnerType
+from .station_owners import LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, OwnerType, StationOwner
+from .agreements import Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, Decision
 
 __all__ = [
     'Artists',
@@ -96,5 +97,9 @@ __all__ = [
     'OwnerType',
     'Agreement',
     'AgreementAnswer',
+    'AgreementAnswerStation',
     'AgreementKind',
+    'LEGAL_FIELDS',
+    'PUBLIC_CONTACT_FIELDS',
+    'StationOwner',
 ]

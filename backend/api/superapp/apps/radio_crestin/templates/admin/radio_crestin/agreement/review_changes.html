@@ -2,8 +2,8 @@
 {% load i18n unfold %}
 
 {% comment %}
-  What a station's latest answer changes on the station: each change next to the current value, ticked.
-  Posting applies the ticked ones to the station and closes the review (the unticked are dismissed).
+  What an owner's latest answer changes: its public contacts, then each station's details, next to the current
+  values, ticked. Posting applies the ticked ones and closes the review (the unticked are dismissed).
 {% endcomment %}
 
 {% block breadcrumbs %}{% endblock %}
@@ -14,7 +14,7 @@
             <form method="post" class="flex flex-col gap-4">
                 {% csrf_token %}
                 <input type="hidden" name="answer" value="{{ answer.pk }}">
-                <p>{% blocktrans with name=agreement.title when=answered_at by=answer.representative_name %}{{ by }} sent these on {{ when }}. Tick what goes on {{ name }}; the rest is dismissed.{% endblocktrans %}</p>
+                <p>{% blocktrans with name=agreement.title when=answered_at by=answer.representative_name %}{{ by }} sent these on {{ when }} for {{ name }}. Tick what to apply; the rest is dismissed.{% endblocktrans %}</p>
 
                 {% if changes %}
                     <table class="w-full border-collapse">
@@ -27,30 +27,35 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for change in changes %}
+                            {% for change, picture in changes %}
+                                {% ifchanged change.group %}
+                                    <tr class="border-t border-base-200 dark:border-base-700">
+                                        <td colspan="4" class="pt-4 pb-1 font-semibold text-important">{{ change.group }}{% if change.key|slice:":6" == "owner:" %} <span class="font-normal opacity-70">({% trans "the owner's public contacts, for its stations without their own" %})</span>{% endif %}</td>
+                                    </tr>
+                                {% endifchanged %}
                                 <tr class="border-t border-base-200 dark:border-base-700 align-top">
                                     <td class="py-3 pr-3">
                                         {% if change.can_apply %}
-                                            <input type="checkbox" name="apply" value="{{ change.key }}" checked id="apply-{{ change.key }}" class="w-4 h-4">
+                                            <input type="checkbox" name="apply" value="{{ change.key }}" checked id="apply-{{ forloop.counter }}" class="w-4 h-4">
                                         {% endif %}
                                     </td>
                                     <td class="py-3 pr-4 font-medium whitespace-nowrap">
-                                        <label for="apply-{{ change.key }}">{{ change.label }}</label>
+                                        <label for="apply-{{ forloop.counter }}">{{ change.label }}</label>
                                         {% if not change.can_apply %}<div class="text-xs opacity-70 font-normal">{% trans "Change it by hand, in the station's streams" %}</div>{% endif %}
                                     </td>
-                                    {% if change.key == "artwork" %}
+                                    {% if picture %}
                                         <td class="py-3 pr-4">{% if change.current %}<img src="{{ change.current }}" alt="" width="128" height="128" style="border-radius:16px;object-fit:cover;background:#1f2937">{% else %}-{% endif %}</td>
-                                        <td class="py-3"><img src="{{ artwork_url }}" alt="" width="128" height="128" style="border-radius:16px;object-fit:cover;background:#1f2937"></td>
+                                        <td class="py-3"><img src="{{ picture }}" alt="" width="128" height="128" style="border-radius:16px;object-fit:cover;background:#1f2937"></td>
                                     {% else %}
                                         <td class="py-3 pr-4" style="white-space:pre-wrap;word-break:break-word">{{ change.current|default:"-" }}</td>
-                                        <td class="py-3" style="white-space:pre-wrap;word-break:break-word">{{ change.proposed }}</td>
+                                        <td class="py-3" style="white-space:pre-wrap;word-break:break-word">{{ change.proposed|default:"-" }}</td>
                                     {% endif %}
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 {% else %}
-                    <p>{% trans "Nothing to change: the station already has these details." %}</p>
+                    <p>{% trans "Nothing to change: the stations already have these details." %}</p>
                 {% endif %}
 
                 <div class="flex flex-row gap-2">
