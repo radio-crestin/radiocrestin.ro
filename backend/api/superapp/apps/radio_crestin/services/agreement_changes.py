@@ -30,6 +30,7 @@ FACEBOOK = 'facebook'
 STATION_FIELD = {key: station_field for key, _label, station_field in FIELDS}
 ARTWORK = 'artwork'
 STREAM = 'stream_url'
+REMOVE = 'remove'
 OWNER = 'owner'
 
 
@@ -94,6 +95,11 @@ def _station_changes(row: AgreementAnswerStation, clears_contacts: bool) -> list
 
     def add(key, label, current, proposed, can_apply=True):
         found.append(Change(f'{station.pk}:{key}', str(label), current, proposed, can_apply, station.title, row.pk))
+
+    if row.remove:
+        if not station.disabled:
+            add(REMOVE, _('Radio Creștin'), gettext('Shown'), gettext('Take it out (disable the station)'))
+        return found
 
     for key, label, station_field in FIELDS:
         proposed = getattr(row, key).strip()
@@ -172,7 +178,9 @@ def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
 
 
 def _apply_to_station(station: Stations, row: AgreementAnswerStation, name: str, change: Change):
-    if name == ARTWORK:
+    if name == REMOVE:
+        station.disabled = True
+    elif name == ARTWORK:
         _apply_artwork(station, row)
     elif name == 'website':
         station.website = _website(change.proposed)

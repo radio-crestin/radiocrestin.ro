@@ -216,6 +216,10 @@ class AgreementAnswerStation(models.Model):
     whatsapp = models.CharField(
         _("WhatsApp"), max_length=40, blank=True, default='', help_text=_("Its own; empty: the owner's."),
     )
+    remove = models.BooleanField(
+        _("Remove"), default=False,
+        help_text=_("The owner asks us to take this station out of Radio Creștin (applied from Review changes)."),
+    )
     artwork = models.ImageField(
         _("New logo"), storage=get_private_storage, upload_to='agreements/artwork/', blank=True, default='',
         help_text=_("The logo they sent: square PNG, at most 1024 px. Kept until an admin uses it."),

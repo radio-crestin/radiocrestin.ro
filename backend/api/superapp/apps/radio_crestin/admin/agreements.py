@@ -357,7 +357,7 @@ class AnswerStationInline(SuperAppTabularInline):
     model = AgreementAnswerStation
     extra = 0
     can_delete = False
-    fields = ['station', 'name', 'website', 'facebook', 'stream_url', 'public_email', 'phone', 'whatsapp',
+    fields = ['station', 'remove', 'name', 'website', 'facebook', 'stream_url', 'public_email', 'phone', 'whatsapp',
               'artwork_preview']
     readonly_fields = fields
 

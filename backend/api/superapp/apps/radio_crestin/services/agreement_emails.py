@@ -163,6 +163,9 @@ def station_sections(answer: AgreementAnswer) -> list[tuple[str, list[tuple[str,
     """Each station's details in the answer, then each station it asks us to add: [(heading, rows)]."""
     sections = []
     for row in answer.stations.all():
+        if row.remove:
+            sections.append((row.name or str(row.station or ''), [('Cerere', 'Eliminarea stației din Radio Creștin')]))
+            continue
         rows = [(label, getattr(row, name)) for name, label in STATION_LABELS if getattr(row, name)]
         if row.artwork:
             rows.append(('Siglă nouă', NEW_LOGO))

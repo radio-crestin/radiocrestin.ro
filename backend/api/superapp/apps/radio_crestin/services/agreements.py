@@ -291,6 +291,7 @@ def page_data(agreement: Agreement) -> dict:
             'thumbnail_url': station.thumbnail_url or '',
             'artwork': {'pending': agreement_artwork.pending_station(agreement, station) is not None},
             'values': _station_values(station, rows, contacts),
+            'remove': bool(rows.get(station.pk) and rows[station.pk].remove),
         } for station in stations]
         data['max_new_stations'] = MAX_NEW_STATIONS
     return data
@@ -316,6 +317,7 @@ class StationAnswer:
     values: dict
     artwork: ContentFile | None = None  # a new logo, already made a square PNG
     keep_artwork: bool = False  # keep the new logo sent before, not reviewed yet
+    remove: bool = False  # the owner asks us to take the station out
 
 
 @dataclass
@@ -373,6 +375,10 @@ def _validate_owner_page(agreement: Agreement, post, files, answer: Answer):
         if station.pk not in shown:
             continue
         prefix = f'station-{station.pk}-'
+        if post.get(prefix + 'remove') == '1':
+            # Kept as it is now, as evidence of what we take out.
+            answer.stations.append(StationAnswer(station, _station_values(station, {}), remove=True))
+            continue
         values = _read(post, STATION_FIELDS, prefix, answer)
         _require(answer, [prefix + name for name in STATION_REQUIRED], values, prefix)
         artwork, keep = _artwork(post, files, prefix, answer)
@@ -538,7 +544,7 @@ def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', us
 
 
 def _record_station(stored: AgreementAnswer, part: StationAnswer, kept: AgreementAnswerStation | None):
-    row = AgreementAnswerStation(answer=stored, station=part.station, **part.values)
+    row = AgreementAnswerStation(answer=stored, station=part.station, remove=part.remove, **part.values)
     if part.artwork:
         row.artwork.save(part.artwork.name, part.artwork, save=False)
     elif kept is not None:

@@ -52,19 +52,19 @@ TERMS = {
         consents=(
             Consent(
                 'rights',
-                'Confirm că reprezint stația și că aceasta are drepturile și licențele necesare pentru '
-                'fluxul live și materialele stației (muzică, emisiuni, siglă).',
-                'I confirm that I represent the station and that it holds the rights and licences needed for its '
-                'live stream and station materials (music, programmes, logo).',
-                'Confirm că reprezint titularul stațiilor și că acestea au drepturile și licențele necesare pentru '
-                'fluxurile live și materialele stațiilor (muzică, emisiuni, sigle).',
-                "I confirm that I represent the stations' owner and that they hold the rights and licences needed "
-                'for their live streams and station materials (music, programmes, logos).',
+                'Confirm că reprezint titularul stației și că acesta deține drepturile și licențele necesare '
+                'pentru fluxul live și pentru materialele difuzate (muzică, emisiuni, siglă).',
+                'I confirm that I represent the owner of the station and that it holds the rights and licences needed '
+                'for the live stream and the material broadcast (music, programmes, logo).',
+                'Confirm că reprezint titularul stațiilor și că acesta deține drepturile și licențele necesare '
+                'pentru fluxurile live și pentru materialele difuzate (muzică, emisiuni, sigle).',
+                'I confirm that I represent the owner of the stations and that it holds the rights and licences needed '
+                'for the live streams and the material broadcast (music, programmes, logos).',
             ),
             Consent(
                 'terms',
-                'Accept Termenii pentru stații și Politica de confidențialitate.',
-                'I accept the Station Terms and the Privacy Policy.',
+                'Am citit și accept Termenii pentru stații și Politica de confidențialitate.',
+                'I have read and accept the Station Terms and the Privacy Policy.',
             ),
         ),
     ),
@@ -75,15 +75,15 @@ TERMS = {
         consents=(
             Consent(
                 'rights',
-                'Confirm că reprezint producătorul și că acesta are drepturile și licențele necesare pentru '
+                'Confirm că reprezint producătorul și că acesta deține drepturile și licențele necesare pentru '
                 'melodiile pe care ni le oferă (înregistrări, compoziții, versuri, coperți).',
                 'I confirm that I represent the producer and that it holds the rights and licences needed for the '
                 'songs it gives us (recordings, compositions, lyrics, covers).',
             ),
             Consent(
                 'terms',
-                'Accept Termenii pentru producători și Politica de confidențialitate.',
-                'I accept the Producer Terms and the Privacy Policy.',
+                'Am citit și accept Termenii pentru producători și Politica de confidențialitate.',
+                'I have read and accept the Producer Terms and the Privacy Policy.',
             ),
         ),
     ),

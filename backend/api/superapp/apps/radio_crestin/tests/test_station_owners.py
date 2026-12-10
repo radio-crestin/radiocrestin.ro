@@ -120,6 +120,25 @@ class PageTests(OwnerTestCase):
         self.kids.save()
         self.assertEqual(terms.consents_shown(self.agreement)[0]['text'], STATION.consents[0].ro)
 
+    def test_a_station_to_take_out_needs_nothing_else_and_waits_for_review(self):
+        data = self.owner_page(**{f'station-{self.kids.pk}-remove': '1', f'station-{self.kids.pk}-stream_url': '',
+                                  f'station-{self.kids.pk}-name': ''})
+        self.assertEqual(self.post(data).status_code, 200)
+        row = AgreementAnswer.objects.get().stations.get(station=self.kids)
+        self.assertTrue(row.remove)
+        self.assertEqual(row.name, self.kids.title)  # kept as it was, as evidence
+        page = {item['id']: item for item in self.client.get(url(self.agreement.code)).json()['stations']}
+        self.assertEqual((page[self.kids.pk]['remove'], page[self.elim.pk]['remove']), (True, False))
+
+        answer = AgreementAnswer.objects.get()
+        keys = [change.key for change in agreement_changes.changes(answer) if change.group == self.kids.title]
+        self.assertEqual(keys, [f'{self.kids.pk}:remove'])
+        self.kids.refresh_from_db()
+        self.assertFalse(self.kids.disabled)
+        agreement_changes.apply(answer, {f'{self.kids.pk}:remove'}, None)
+        self.kids.refresh_from_db()
+        self.assertTrue(self.kids.disabled)
+
     def test_errors_name_the_station_and_the_field(self):
         errors = self.post(self.owner_page(**{
             f'station-{self.kids.pk}-stream_url': '', 'owner-phone': 'call me', 'new-1-station_name': 'Radio X',

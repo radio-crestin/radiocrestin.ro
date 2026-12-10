@@ -40,7 +40,8 @@ primary station's public details). A station agreement adds `owner`, `stations` 
     {"id": 12, "slug": "aripi-spre-cer", "title": "Aripi Spre Cer", "thumbnail_url": "https://…",
      "artwork": {"pending": false},
      "values": {"name": "Aripi Spre Cer", "website": "https://aripisprecer.ro", "facebook": "https://www.facebook.com/…",
-                "stream_url": "https://…", "public_email": "", "phone": "", "whatsapp": ""}}
+                "stream_url": "https://…", "public_email": "", "phone": "", "whatsapp": ""},
+     "remove": false}
   ],
   "max_new_stations": 5,
   "answer": {"decision": "accept", "at": "2026-12-10T10:00:00+00:00"},
@@ -73,6 +74,7 @@ representative's (`owner_type`, `legal_name`, `tax_id`, `registration_number`, `
 | `station-<id>-stream_url` | Its live stream, a web address (required to accept). |
 | `station-<id>-public_email`, `station-<id>-phone`, `station-<id>-whatsapp` | Its own contacts; empty: the owner's. |
 | `station-<id>-artwork` (file) or `station-<id>-artwork_keep=1` | A new logo (square PNG from the editor), or keep the new logo sent before. |
+| `station-<id>-remove=1` | Take this station out of Radio Creștin. Its other fields are ignored and not checked; the answer keeps the station's details as they are now. "Review changes" lists it ("Take it out"), and applying it disables the station. The page's GET then returns that station with `"remove": true` (from the last answer), so the page starts it removed. |
 | `new-<n>-…`, n = 0 … `max_new_stations`-1 | A station to add, with the contact form's new-station fields: `station_name` (required), `website`, `listen_url` (one of the two required), `description`, `denomination` (required), `denomination_other` (required when `other`), `mission`, `station_email`, `facebook_url`, `note`; file `new-<n>-logo`. |
 
 Rules: the same checks as before per field (emails, web addresses, phones of 6–15 digits, a Facebook page's
