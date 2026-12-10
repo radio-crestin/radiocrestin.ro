@@ -101,6 +101,13 @@ class StationOwnerAdmin(SuperAppModelAdmin):
     def get_list_filter(self, request):
         return super().get_list_filter(request) if update_emails.can_view(request) else []
 
+    def lookup_allowed(self, lookup, value, request=None):
+        # The list's ?field=value filters would otherwise tell whether a tax id or a name matches.
+        private = {'email', 'agreement', 'answers', *LEGAL_FIELDS}
+        if lookup.split('__')[0] in private and not (request and update_emails.can_view(request)):
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
     def get_list_display(self, request):
         shown = super().get_list_display(request)
         hidden = {'update_display', 'legal_name', 'email'}

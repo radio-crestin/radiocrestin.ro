@@ -237,6 +237,9 @@ class OwnerPrivacyTests(TestCase):
             self.assertNotContains(page, secret)
         listed = self.client.get(reverse('admin:radio_crestin_stationowner_changelist'), {'q': 'RO123'})
         self.assertNotContains(listed, 'Radio Elim')
+        probe = self.client.get(reverse('admin:radio_crestin_stationowner_changelist'), {'tax_id': 'RO123'})
+        self.assertNotContains(probe, 'Radio Elim', status_code=probe.status_code)
+        self.assertNotEqual(probe.status_code, 200)
 
     def test_and_cannot_change_where_we_write(self):
         url = reverse('admin:radio_crestin_stationowner_change', args=(self.owner.pk,))
