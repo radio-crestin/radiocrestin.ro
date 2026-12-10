@@ -781,3 +781,8 @@ def test_music_a_station_labels_radio_is_a_song():
     assert song_names.not_a_song('Gabriel Buzguta -Calator esti suflet', 'Muzica Radio') == ''
     assert tidy('Gabriel Buzguta -Calator esti suflet', 'Muzica Radio') == ('Calator esti suflet', 'Gabriel Buzguta')
     assert song_names.not_a_song('RF station id', 'RADIO FILADELFIA') == 'talk'
+
+
+def test_a_tilde_between_title_and_singer_splits_like_a_dash():
+    assert tidy('Voia Ta ~ Carmen Prodan', 'Unknown Artist') == ('Voia Ta', 'Carmen Prodan')
+    assert tidy('Familia Maftei ~ E viu Mesia', '') == ('E viu Mesia', 'Familia Maftei')

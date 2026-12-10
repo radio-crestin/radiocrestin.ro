@@ -527,6 +527,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     if (artist or '').count('(') > (artist or '').count(')') and (title or '').count(')') > (title or '').count('('):
         title, artist = f'{artist}-{title}', ''      # "DZPC - 079 (ASCULTA SI ADU" | "TI AMINTE)": split inside its brackets
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”
+    if ' ~ ' in title and (not artist or PLACEHOLDER_ARTIST.fullmatch(artist)):
+        title = title.replace(' ~ ', ' - ')      # "Voia Ta ~ Carmen Prodan": a title and who sings it, as with " - "
     title, artist = COMPOSER_BEFORE_TITLE.sub('', title), TRADITIONAL_FIRST.sub('', artist)
     # "Traditional, Choir of King's College" | "Traditional / Arr. Davies: The Holly and the Ivy"
     title, artist = _romanian_letters(_unhyphened(title), artist)
