@@ -106,7 +106,8 @@ def bump(model: type[SettingsGroup]) -> None:
 
 
 def forget_all() -> None:
-    """Drop everything kept (tests)."""
+    """Drop everything kept (tests): also what an earlier test's open transaction was changing."""
     with _LOCK:
         _KEPT.clear()
     _REQUEST_VERSIONS.set(None)
+    _CHANGING.set(frozenset())
