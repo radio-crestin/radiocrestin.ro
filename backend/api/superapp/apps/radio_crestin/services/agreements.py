@@ -1,7 +1,8 @@
 """Agreements: creating the requests, what the party's page shows, and recording its answers.
 
-The pages are www.radiocrestin.ro/actualizare-radio/<slug>/<code>/ (stations) and
-/actualizare-producator/<slug>/<code>/ (music producers); they read and write through
+A station agreement belongs to a station owner: one page for all its stations (docs/station-owner-agreements.md).
+A music producer's covers the producer alone. The pages are www.radiocrestin.ro/actualizare-radio/<slug>/<code>/
+(station owners) and /actualizare-producator/<slug>/<code>/ (music producers); they read and write through
 /api/v1/agreements/<code>/ (views/agreements_api.py).
 """
 import re
@@ -10,25 +11,33 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.core.validators import URLValidator, validate_email
+from django.core.validators import URLValidator
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..models import (
-    Agreement, AgreementAnswer, AgreementKind, AgreementStatus, Decision, OwnerType,
-    Stations,
+    Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, ContactKind, ContactMessage,
+    Decision, OwnerType, StationOwner, Stations,
 )
-from . import agreement_artwork, agreement_changes, agreement_terms as terms, station_platforms
+from . import (
+    agreement_artwork, agreement_changes, agreement_terms as terms, contact_form, station_owners, station_platforms,
+)
 from .contact_form import clean_text
 
 DEFAULT_COUNTRY = 'România'
 DIRECT_STREAM_TYPE = 'direct_stream'
+# How many stations an owner can ask us to add in one answer.
+MAX_NEW_STATIONS = 5
+# The contact messages made from those (ContactMessage.source).
+NEW_STATION_SOURCE = 'update_page'
 
 # name: (max length, kind). Kinds: text, multiline, email, url, phone, facebook, owner_type.
-COMMON_FIELDS = {
+PUBLIC_DETAILS = {
     'name': (200, 'text'),
     'website': (300, 'url'),
     'public_email': (254, 'email'),
+}
+OWNER_FIELDS = {
     'owner_type': (16, 'owner_type'),
     'legal_name': (200, 'text'),
     'tax_id': (40, 'text'),
@@ -43,7 +52,9 @@ COMMON_FIELDS = {
     'notes': (2000, 'multiline'),
     'decline_reason': (2000, 'multiline'),
 }
-# Each kind's own fields, and which of them it must fill in to accept.
+COMMON_FIELDS = {**PUBLIC_DETAILS, **OWNER_FIELDS}
+# Each kind's own fields on a one-party page (a producer's, and a station's before owners), and which of them it
+# must fill in to accept.
 OWN_FIELDS = {
     AgreementKind.STATION: (
         {'phone': (40, 'phone'), 'whatsapp': (40, 'phone'), 'facebook': (300, 'facebook'),
@@ -52,8 +63,22 @@ OWN_FIELDS = {
     ),
     AgreementKind.PRODUCER: ({'catalogue': (2000, 'multiline')}, ('catalogue',)),
 }
-ACCEPT_REQUIRED = ('name', 'owner_type', 'legal_name', 'address', 'country', 'representative_name',
-                   'representative_email')
+# A station's details on its owner's page; its email, phone and WhatsApp are its own (empty: the owner's).
+STATION_FIELDS = {
+    'name': (200, 'text'),
+    'website': (300, 'url'),
+    'facebook': (300, 'facebook'),
+    'stream_url': (500, 'url'),
+    'public_email': (254, 'email'),
+    'phone': (40, 'phone'),
+    'whatsapp': (40, 'phone'),
+}
+STATION_REQUIRED = ('name', 'stream_url')
+# The owner's public contacts, for the listeners of all its stations (`owner-<name>`).
+OWNER_CONTACT_FIELDS = {'public_email': (254, 'email'), 'phone': (40, 'phone'), 'whatsapp': (40, 'phone')}
+OWNER_ACCEPT_REQUIRED = ('owner_type', 'legal_name', 'address', 'country', 'representative_name',
+                         'representative_email')
+ACCEPT_REQUIRED = ('name', *OWNER_ACCEPT_REQUIRED)
 # Required unless the owner is an individual.
 ENTITY_REQUIRED = ('tax_id', 'representative_role')
 DECLINE_REQUIRED = ('representative_name', 'representative_email')
@@ -78,36 +103,54 @@ def fields_of(kind: str) -> dict:
 
 # Creating requests ---------------------------------------------------------------------------------------
 
-def for_station(station: Stations) -> Agreement:
-    """The station's agreement, created (addressed to the station's email) the first time."""
-    existing = Agreement.objects.filter(station=station).first()
+def for_owner(owner: StationOwner) -> Agreement:
+    """The owner's agreement, created the first time."""
+    existing = Agreement.objects.filter(owner=owner).first()
     if existing:
         return existing
     try:
         with transaction.atomic():
-            return Agreement.objects.create(
-                kind=AgreementKind.STATION, station=station, title=station.title,
-                send_to=_first_email(station.email),
-            )
+            return Agreement.objects.create(kind=AgreementKind.STATION, owner=owner, title=owner.name)
     except IntegrityError:  # created meanwhile
-        return Agreement.objects.get(station=station)
+        return Agreement.objects.get(owner=owner)
+
+
+def for_station(station: Stations) -> Agreement:
+    """The agreement of the station's owner (both made the first time: services/station_owners.owner_for)."""
+    return for_owner(station_owners.owner_for(station))
 
 
 def create_missing() -> int:
-    """An agreement for every public, enabled station that has none; returns how many were created."""
-    stations = Stations.objects.filter(disabled=False, is_public=True, agreement__isnull=True)
-    return sum(1 for station in stations if for_station(station))
+    """An owner for every public, enabled station without one, and an agreement for every owner of such a station
+    that has none; returns how many agreements were created."""
+    station_owners.create_missing()
+    owners = StationOwner.objects.filter(
+        agreement__isnull=True, stations__disabled=False, stations__is_public=True).distinct()
+    return sum(1 for owner in owners if for_owner(owner))
+
+
+def recipient(agreement: Agreement) -> str:
+    """Where its request emails go: the owner's email, or the producer's."""
+    return agreement.owner.email if agreement.owner_id else agreement.send_to
 
 
 def address_to(chosen: list[Agreement], to: str):
     """Where the request emails go from now on (the signer's copy also goes there)."""
-    Agreement.objects.filter(pk__in=[agreement.pk for agreement in chosen]).update(send_to=to)
     for agreement in chosen:
-        agreement.send_to = to
+        if agreement.owner_id:
+            StationOwner.objects.filter(pk=agreement.owner_id).update(email=to)
+            agreement.owner.email = to
+        else:
+            Agreement.objects.filter(pk=agreement.pk).update(send_to=to)
+            agreement.send_to = to
+
+
+def stations_of(agreement: Agreement) -> list[Stations]:
+    return station_owners.stations_of(agreement.owner) if agreement.owner_id else []
 
 
 def is_email(value: str) -> bool:
-    return _is_email(value)
+    return station_owners.is_email(value)
 
 
 def regenerate_code(agreement: Agreement) -> str:
@@ -123,48 +166,58 @@ def regenerate_code(agreement: Agreement) -> str:
     raise RuntimeError('Could not find a free code')
 
 
-def _first_email(text: str) -> str:
-    for candidate in (text or '').replace(';', ',').replace(' ', ',').split(','):
-        candidate = candidate.strip()
-        if candidate and _is_email(candidate):
-            return candidate.lower()
-    return ''
-
-
-def _is_email(value: str) -> bool:
-    try:
-        validate_email(value)
-    except ValidationError:
-        return False
-    return True
-
-
 # What the page shows --------------------------------------------------------------------------------------
 
 def prefill(agreement: Agreement) -> dict:
-    """The form's starting values: only the public details (PUBLIC_FIELDS), from the last answer, else from
-    what we know. Anyone holding the link sees them, so who owns the station and who answered (names,
-    addresses, emails, phones) is never sent back: those fields start empty every time."""
+    """The form's starting values (`values`): only the public details (PUBLIC_FIELDS) of the producer, or of the
+    owner's primary station (what the page before owners shows), from the last answer, else from what we know.
+    Anyone holding the link sees them, so who owns the station and who answered (names, addresses, emails,
+    phones) is never sent back: those fields start empty every time."""
     names = fields_of(agreement.kind)
     values = {name: '' for name in names}
     values['country'] = DEFAULT_COUNTRY
-    last = agreement.latest_answer
-    if last is not None:
-        values.update({name: getattr(last, name) for name in PUBLIC_FIELDS if name in names})
+    if agreement.kind == AgreementKind.PRODUCER:
+        last = agreement.latest_answer
+        if last is not None:
+            values.update({name: getattr(last, name) for name in PUBLIC_FIELDS if name in names})
+        else:
+            values['name'] = agreement.title
         return values
 
+    stations = stations_of(agreement)
     values['name'] = agreement.title
-    station = agreement.station
-    if station is not None:
-        values.update(
-            name=station.title,
-            website=station.website or '',
-            public_email=_first_email(station.email),
-            phone=station.phone,
-            whatsapp=station.whatsapp,
-            facebook=facebook_url(station.facebook_page_id),
-            stream_url=next(iter(station_stream_urls(station)), ''),
-        )
+    if stations:
+        primary = stations[0]
+        own = _station_values(primary, _answered_rows(agreement))
+        # The page before owners edits the contacts the listeners see, the station's or its owner's.
+        shown = {name: own[name] or station_owners.shown_contact(primary, name) for name in OWNER_CONTACT_FIELDS}
+        values.update({**own, **shown})
+    return values
+
+
+def _answered_rows(agreement: Agreement) -> dict[int, AgreementAnswerStation]:
+    """The latest accepted answer's stations, by station id."""
+    last = agreement.latest_answer
+    if last is None or last.decision != Decision.ACCEPT:
+        return {}
+    return {row.station_id: row for row in last.stations.all() if row.station_id}
+
+
+def _station_values(station: Stations, rows: dict, owner_contacts: dict | None = None) -> dict:
+    """A station's starting values: from its part of the last answer, else from the station. Its contacts are its
+    own: one that is the owner's anyway starts empty (it uses the owner's)."""
+    row = rows.get(station.pk)
+    if row is not None:
+        return {name: getattr(row, name) for name in STATION_FIELDS}
+    values = {
+        'name': station.title,
+        'website': station.website or '',
+        'facebook': facebook_url(station.facebook_page_id),
+        'stream_url': next(iter(station_stream_urls(station)), ''),
+    }
+    for name in OWNER_CONTACT_FIELDS:
+        own = station_owners.own_contact(station, name)
+        values[name] = '' if owner_contacts and own == owner_contacts.get(name) else own
     return values
 
 
@@ -187,23 +240,37 @@ def station_stream_urls(station: Stations) -> list[str]:
     return list(dict.fromkeys(url.strip() for url in urls if url and url.strip()))
 
 
+def owner_contacts(agreement: Agreement, stations: list[Stations]) -> dict:
+    """The owner's public contacts as its page starts them: from the last answer, else the owner's (or, while it
+    has none, the most common among its stations)."""
+    last = agreement.latest_answer
+    if last is not None and last.decision == Decision.ACCEPT and last.owner_contacts is not None:
+        return {name: last.owner_contacts.get(name, '') for name in OWNER_CONTACT_FIELDS}
+    return station_owners.suggested_contacts(agreement.owner, stations)
+
+
 def page_data(agreement: Agreement) -> dict:
-    """What GET /api/v1/agreements/<code>/ returns."""
-    station = agreement.station
-    pictured = station or agreement.artist
+    """What GET /api/v1/agreements/<code>/ returns (docs/station-owner-agreements.md)."""
+    stations = stations_of(agreement)
+    primary = stations[0] if stations else None
+    pictured = primary or agreement.artist
     last = agreement.latest_answer
     kind_terms = terms.terms_for(agreement)
-    return {
+    if agreement.kind == AgreementKind.STATION:
+        pending = primary is not None and agreement_artwork.pending_station(agreement, primary) is not None
+    else:
+        pending = agreement_artwork.pending_answer(agreement) is not None
+    data = {
         'kind': agreement.kind,
         'status': agreement.status,
         'subject': {
-            'title': station.title if station else agreement.title,
+            'title': agreement.owner.name if agreement.owner_id else agreement.title,
             'thumbnail_url': (pictured.thumbnail_url or '') if pictured else '',
         },
         'values': prefill(agreement),
         'answer': {'decision': last.decision, 'at': last.created_at.isoformat()} if last else None,
         # A new logo sent before and not reviewed yet: the page shows it (API .../artwork/?v=pending).
-        'artwork': {'pending': agreement_artwork.pending_answer(agreement) is not None},
+        'artwork': {'pending': pending},
         'consents': terms.consents_shown(agreement),
         'terms': {
             'version': kind_terms.version,
@@ -213,6 +280,21 @@ def page_data(agreement: Agreement) -> dict:
             'contact_email': terms.CONTACT_EMAIL,
         },
     }
+    if agreement.owner_id:
+        contacts = owner_contacts(agreement, stations)
+        rows = _answered_rows(agreement)
+        data['owner'] = {'name': agreement.owner.name, 'values': contacts}
+        data['stations'] = [{
+            'id': station.pk,
+            'slug': station.slug,
+            'title': station.title,
+            'thumbnail_url': station.thumbnail_url or '',
+            'artwork': {'pending': agreement_artwork.pending_station(agreement, station) is not None},
+            'values': _station_values(station, rows, contacts),
+            'remove': bool(rows.get(station.pk) and rows[station.pk].remove),
+        } for station in stations]
+        data['max_new_stations'] = MAX_NEW_STATIONS
+    return data
 
 
 def mark_opened(agreement: Agreement):
@@ -230,53 +312,127 @@ def mark_opened(agreement: Agreement):
 # Answers --------------------------------------------------------------------------------------------------
 
 @dataclass
+class StationAnswer:
+    station: Stations
+    values: dict
+    artwork: ContentFile | None = None  # a new logo, already made a square PNG
+    keep_artwork: bool = False  # keep the new logo sent before, not reviewed yet
+    remove: bool = False  # the owner asks us to take the station out
+
+
+@dataclass
 class Answer:
     decision: str = ''
     values: dict = field(default_factory=dict)
     consents: list = field(default_factory=list)
     session_id: str = ''
-    artwork: ContentFile | None = None  # a new logo, already made a square PNG
-    keep_artwork: bool = False  # keep the new logo sent before, not reviewed yet
+    artwork: ContentFile | None = None  # a producer's new picture, already made a square PNG
+    keep_artwork: bool = False  # keep the new picture sent before, not reviewed yet
+    owner_contacts: dict | None = None  # None: the page didn't ask (before owners)
+    stations: list[StationAnswer] = field(default_factory=list)
+    new_stations: list[contact_form.Result] = field(default_factory=list)
     errors: dict = field(default_factory=dict)
 
 
 def validate(agreement: Agreement, post, files=None) -> Answer:
-    """The page's answer (form fields, `consents` repeated per ticked key, an `artwork` file or
-    `artwork_keep=1`), with {field: code} errors."""
+    """The page's answer, with {field: code} errors. An owner's page sends `stations` (its new format, in
+    docs/station-owner-agreements.md); a producer's, and a station's before owners, send one party's form fields,
+    `consents` repeated per ticked key, an `artwork` file or `artwork_keep=1`."""
     session_id = str(post.get('session_id', ''))
     answer = Answer(decision=post.get('decision', ''), session_id=session_id if SESSION_ID.match(session_id) else '')
     if answer.decision not in Decision.values:
         answer.errors['decision'] = 'invalid_choice'
         return answer
+    if agreement.kind == AgreementKind.STATION and 'stations' in post:
+        _validate_owner_page(agreement, post, files, answer)
+        return answer
 
     names = fields_of(agreement.kind)
-    for name, (max_length, kind) in names.items():
-        value = clean_text(post.get(name, ''))
+    answer.values = _read(post, names, '', answer)
+    if answer.decision == Decision.ACCEPT:
+        _require(answer, [*ACCEPT_REQUIRED, *OWN_FIELDS[agreement.kind][1], *_entity_required(answer)])
+        answer.values['decline_reason'] = ''
+        _check_consents(agreement, post, answer)
+        answer.artwork, answer.keep_artwork = _artwork(post, files, '', answer)
+    else:
+        answer.values = {name: answer.values[name] if name in DECLINE_FIELDS else '' for name in names}
+        _require(answer, DECLINE_REQUIRED)
+    if agreement.kind == AgreementKind.STATION:
+        _as_primary_station(agreement, answer)
+    return answer
+
+
+def _validate_owner_page(agreement: Agreement, post, files, answer: Answer):
+    answer.values = _read(post, OWNER_FIELDS, '', answer)
+    if answer.decision == Decision.DECLINE:
+        answer.values = {name: answer.values[name] if name in DECLINE_FIELDS else '' for name in OWNER_FIELDS}
+        _require(answer, DECLINE_REQUIRED)
+        return
+    answer.values['decline_reason'] = ''
+    answer.owner_contacts = _read(post, OWNER_CONTACT_FIELDS, 'owner-', answer)
+    shown = {int(value) for value in str(post.get('stations', '')).split(',') if value.strip().isdigit()}
+    for station in stations_of(agreement):
+        if station.pk not in shown:
+            continue
+        prefix = f'station-{station.pk}-'
+        if post.get(prefix + 'remove') == '1':
+            # Kept as it is now, as evidence of what we take out.
+            answer.stations.append(StationAnswer(station, _station_values(station, {}), remove=True))
+            continue
+        values = _read(post, STATION_FIELDS, prefix, answer)
+        _require(answer, [prefix + name for name in STATION_REQUIRED], values, prefix)
+        artwork, keep = _artwork(post, files, prefix, answer)
+        answer.stations.append(StationAnswer(station, values, artwork, keep))
+    for index in range(MAX_NEW_STATIONS):
+        prefix = f'new-{index}-'
+        if not contact_form.has_new_station(post, files, prefix):
+            continue
+        result = contact_form.validate_new_station(post, files, prefix)
+        answer.errors.update({prefix + name: code for name, code in result.errors.items()})
+        answer.new_stations.append(result)
+    _require(answer, [*OWNER_ACCEPT_REQUIRED, *_entity_required(answer)])
+    _check_consents(agreement, post, answer)
+
+
+def _as_primary_station(agreement: Agreement, answer: Answer):
+    """The page before owners answers for the owner's primary station: its details become that station's part of
+    the answer. A contact that is the owner's anyway stays the owner's."""
+    stations = stations_of(agreement)
+    if answer.decision != Decision.ACCEPT or not stations:
+        return
+    primary = stations[0]
+    values = {name: answer.values.pop(name, '') for name in STATION_FIELDS}
+    for name in OWNER_CONTACT_FIELDS:
+        if values[name] and values[name] == getattr(agreement.owner, name):
+            values[name] = ''
+    answer.values.update({name: '' for name in STATION_FIELDS})
+    answer.stations = [StationAnswer(primary, values, answer.artwork, answer.keep_artwork)]
+    answer.artwork, answer.keep_artwork = None, False
+
+
+def _read(post, specs: dict, prefix: str, answer: Answer) -> dict:
+    """The fields `<prefix><name>`, cleaned; their errors go in answer.errors under the same names."""
+    values = {}
+    for name, (max_length, kind) in specs.items():
+        value = clean_text(post.get(prefix + name, ''))
         if kind != 'multiline':
             value = ' '.join(value.split())
         if len(value) > max_length:
-            answer.errors[name] = 'too_long'
+            answer.errors[prefix + name] = 'too_long'
         elif value:
             error = _check(kind, value)
             if error:
-                answer.errors[name] = error
+                answer.errors[prefix + name] = error
         if kind == 'email':
             value = value.lower()
         if kind in ('url', 'facebook') and value and '://' not in value:
             value = f'https://{value}'
-        answer.values[name] = value
-
-    if answer.decision == Decision.ACCEPT:
-        _check_accept(agreement, post, answer)
-        _check_artwork(post, files, answer)
-    else:
-        answer.values = {name: answer.values[name] if name in DECLINE_FIELDS else '' for name in names}
-        _require(answer, DECLINE_REQUIRED)
-    return answer
+        values[name] = value
+    return values
 
 
 def _check(kind: str, value: str):
-    if kind == 'email' and not _is_email(value):
+    if kind == 'email' and not is_email(value):
         return 'invalid_email'
     if kind == 'url':
         try:
@@ -307,13 +463,11 @@ def _is_facebook_page(value: str) -> bool:
     return host in FACEBOOK_HOSTS and bool(parsed.path.strip('/'))
 
 
-def _check_accept(agreement: Agreement, post, answer: Answer):
-    required = [*ACCEPT_REQUIRED, *OWN_FIELDS[agreement.kind][1]]
-    if answer.values['owner_type'] != OwnerType.INDIVIDUAL:
-        required += ENTITY_REQUIRED
-    _require(answer, required)
-    answer.values['decline_reason'] = ''
+def _entity_required(answer: Answer) -> tuple:
+    return () if answer.values.get('owner_type') == OwnerType.INDIVIDUAL else ENTITY_REQUIRED
 
+
+def _check_consents(agreement: Agreement, post, answer: Answer):
     ticked = set(post.getlist('consents')) if hasattr(post, 'getlist') else set(post.get('consents', []))
     shown = terms.consents_shown(agreement)
     missing = [consent['key'] for consent in shown if consent['key'] not in ticked]
@@ -323,27 +477,32 @@ def _check_accept(agreement: Agreement, post, answer: Answer):
     answer.consents = [consent for consent in shown if consent['key'] in ticked]
 
 
-def _check_artwork(post, files, answer: Answer):
-    upload = files.get('artwork') if files else None
+def _artwork(post, files, prefix: str, answer: Answer) -> tuple[ContentFile | None, bool]:
+    """A new logo (`<prefix>artwork`), or whether to keep the one sent before (`<prefix>artwork_keep=1`)."""
+    upload = files.get(prefix + 'artwork') if files else None
     if not upload:
-        answer.keep_artwork = post.get('artwork_keep') == '1'
-        return
+        return None, post.get(prefix + 'artwork_keep') == '1'
     try:
-        answer.artwork = agreement_artwork.clean_upload(upload)
+        return agreement_artwork.clean_upload(upload), False
     except agreement_artwork.ArtworkError as error:
-        answer.errors['artwork'] = error.code
+        answer.errors[prefix + 'artwork'] = error.code
+        return None, False
 
 
-def _require(answer: Answer, names):
+def _require(answer: Answer, names, values: dict | None = None, prefix: str = ''):
+    values = answer.values if values is None else values
     for name in names:
-        if not answer.values.get(name) and name not in answer.errors:
+        if not values.get(name.removeprefix(prefix)) and name not in answer.errors:
             answer.errors[name] = 'required'
 
 
 def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> AgreementAnswer:
     """Stores the answer, unchanged from then on, and moves the agreement to Accepted or Declined. What it
-    changes on the station waits for an admin's review (services/agreement_changes.py)."""
+    changes on the stations waits for an admin's review (services/agreement_changes.py); the owner's private
+    details are the owner's at once. Each station it asks us to add becomes a contact message."""
     kept = agreement_artwork.pending_answer(agreement) if answer.keep_artwork else None
+    kept_logos = {part.station.pk: agreement_artwork.pending_station(agreement, part.station)
+                  for part in answer.stations if part.keep_artwork}
     with transaction.atomic():
         stored = AgreementAnswer(
             agreement=agreement,
@@ -354,6 +513,7 @@ def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', us
             ip=ip,
             country_code=(country_code or '')[:2],
             user_agent=(user_agent or '')[:300],
+            owner_contacts=answer.owner_contacts,
             **answer.values,
         )
         if answer.artwork:
@@ -361,17 +521,51 @@ def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', us
         elif kept:
             stored.artwork.name = kept.artwork.name  # the same file: it was never reviewed
         stored.save()
+        for part in answer.stations:
+            _record_station(stored, part, kept_logos.get(part.station.pk))
+        if answer.new_stations:
+            stored.new_stations = _ask_to_add(agreement, stored, answer.new_stations, ip, country_code, user_agent)
+            stored.save(update_fields=['new_stations'])
+
         agreement.latest_answer = stored
         agreement.answered_at = stored.created_at
         agreement.status = AgreementStatus.ACCEPTED if answer.decision == Decision.ACCEPT else AgreementStatus.DECLINED
         agreement.to_review = agreement_changes.needs_review(stored)
-        if agreement.station_id:
-            agreement.title = agreement.station.title
+        if agreement.owner_id:
+            agreement.title = agreement.owner.name
         agreement.save(update_fields=['latest_answer', 'answered_at', 'status', 'to_review', 'title', 'updated_at'])
-        if agreement.station_id:
-            # The answer decides where the station shows, at once (a removal request: nowhere).
-            station_platforms.refresh(agreement.station)
+        if agreement.owner_id:
+            if answer.decision == Decision.ACCEPT:
+                station_owners.apply_legal_details(agreement.owner, stored)
+            # The answer decides where its stations show, at once (a removal request: nowhere).
+            for station in stations_of(agreement):
+                station_platforms.refresh(station)
     return stored
+
+
+def _record_station(stored: AgreementAnswer, part: StationAnswer, kept: AgreementAnswerStation | None):
+    row = AgreementAnswerStation(answer=stored, station=part.station, remove=part.remove, **part.values)
+    if part.artwork:
+        row.artwork.save(part.artwork.name, part.artwork, save=False)
+    elif kept is not None:
+        row.artwork.name = kept.artwork.name  # the same file: it was never reviewed
+    row.save()
+
+
+def _ask_to_add(agreement: Agreement, stored: AgreementAnswer, results, ip, country_code, user_agent) -> list[dict]:
+    """A "New station" contact message for each station to add, from the representative, linked to the owner;
+    returns what the answer keeps as evidence."""
+    added = []
+    for result in results:
+        details = {name: value for name, value in result.data.items() if value}
+        result.data.update(email=stored.representative_email, name=stored.representative_name,
+                           phone=stored.representative_phone, source=NEW_STATION_SOURCE)
+        message = contact_form.create(ContactKind.STATION, result, ip=ip, country=country_code or '',
+                                      user_agent=user_agent)
+        if agreement.owner_id:
+            ContactMessage.objects.filter(pk=message.pk).update(station_owner=agreement.owner)
+        added.append({**details, 'contact_message': message.pk})
+    return added
 
 
 # Sending --------------------------------------------------------------------------------------------------

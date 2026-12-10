@@ -170,33 +170,40 @@ def extend_superapp_settings(main_settings):
     # Add navigation, middleware, etc.
 ```
 
-## Agreements and station platforms
+## Agreements, station owners and platforms
 - Permission for what the apps carry (App Store guideline 5.2.3), from radio stations and from music producers
-  (their songs, for the music on demand). Admin "Agreements" creates one per station (or a producer by hand) and
-  emails its secret link: www.radiocrestin.ro/actualizare-radio/<slug>/<code>/ for a station,
-  /actualizare-producator/<slug>/<code>/ for a producer (the code opens it; the slug only reads well). Each answer
-  is kept unchanged as evidence (IP, browser, browser session, the confirmations' exact text); "Evidence for the
-  App Store" prints them in English. Models `models/agreements.py`, API `views/agreements_api.py`
-  (/api/v1/agreements/<code>/), each kind's confirmations, page and terms `services/agreement_terms.py`.
-- The stations list sends them too (`admin/station_update_emails.py`): an "Update email" filter (not sent,
-  waiting, updated, to review, no address), an "Email" button per station (its email ready to send, to open in a
-  mail app or to copy, then count as sent), "Send one email with the links of the selected stations" (one owner's
-  stations: one address, each station keeps its own link), and the station page's "Update page" link to copy.
-- The page's API is public to whoever holds the link: it sends back only a station's public details
-  (`PUBLIC_FIELDS`: name, site, public email, phone, WhatsApp, Facebook page, stream address), never the owner's
-  or the representative's (names, addresses, emails, phones, tax ids); those fields start empty every time.
-- An answer never changes the station by itself. One that changes its name, site, email, phones, Facebook page
-  or logo flags the agreement "Changes to review"; the agreement's "Review changes" applies the ticked ones
-  (`services/agreement_changes.py`; a station's one stream address, required, is only shown: changed by hand). A new logo comes from the
-  page's editor as a square PNG, is decoded and saved again by Pillow (`services/agreement_artwork.py`), and is
-  kept in private storage with the answer; `/api/v1/agreements/<code>/artwork/?v=current|pending` serves the
-  current or the pending logo to the editor (with CORS, for its canvas).
-- A station's public phone and WhatsApp (`Stations.phone`, `whatsapp`; optional, from its update page or the admin) are in
-  /api/v1/stations and GraphQL, and its website page shows them; changing them rebuilds the website.
+  (their songs, for the music on demand). Stations have **owners** (`StationOwner`, admin "Station Owners"): one
+  owner, one agreement, one secret page for all its stations, www.radiocrestin.ro/actualizare-radio/<slug>/<code>/
+  (a producer's: /actualizare-producator/<slug>/<code>/; the code opens it, the slug only reads well). The model,
+  the page's API (its new format and the old one it still accepts) and what an answer does:
+  [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept unchanged as evidence
+  (IP, browser, browser session, the confirmations' exact text, each station's details); "Evidence for the App
+  Store" prints them in English. Models `models/station_owners.py`, `models/agreements.py`, API
+  `views/agreements_api.py`, each kind's confirmations, page and terms `services/agreement_terms.py`.
+- Update emails go to owners (`admin/update_emails.py`): a station's "Update email" action (its owner's, listing
+  all the owner's stations; a station without an owner gets one, with the stations that share its email), the
+  stations list's "Update email" filter, "Send the update email to their owners" and "Same owner" (put the
+  selected stations under one owner), and the owner's own page. Sending counts for the owner, so for every one of
+  its stations.
+- The page's API is public to whoever holds the link: it sends back only public details (stations', the owner's
+  public contacts), never the owner's legal details or the representative's; those start empty every time.
+- An answer never changes a station by itself. Changes to a station's name, site, contacts, Facebook page or logo,
+  or to the owner's public contacts, flag the agreement "Changes to review"; "Review changes" applies the ticked
+  ones (`services/agreement_changes.py`; a station's stream address, required, is only shown: changed by hand). The
+  owner's legal details and representative go into the owner at once. A station to add becomes a "New station"
+  contact message linked to the owner. A new logo comes from the page's editor as a square PNG, is decoded and
+  saved again by Pillow (`services/agreement_artwork.py`), and is kept in private storage with the answer;
+  `/api/v1/agreements/<code>/artwork/?v=current|pending&station=<id>` serves a station's current or pending logo
+  to the editor (with CORS, for its canvas).
+- A station's public email, phone and WhatsApp (`Stations.email`, `phone`, `whatsapp`) are its own; empty, the
+  owner's (`StationOwner.public_email`, `phone`, `whatsapp`) show instead, in /api/v1/stations and GraphQL (same
+  fields) and on its website page; changing either rebuilds the website. Who owns a station is never in the API.
 - `Stations.platforms` (in /api/v1/stations and GraphQL) is where a station shows; every app filters by its own
   key. We choose it per station (the station's admin, "Platforms"); `services/station_platforms.py` also leaves
-  out a station that asked to be removed, and, until it accepts, the platforms in "Station Platforms" settings.
-  A station that shows nowhere is left out of the public lists.
+  out a station whose owner asked to be removed, and, until its owner accepts, the platforms in "Station
+  Platforms" settings. A station that shows nowhere is left out of the public lists.
+- The website renders the update page on a Cloudflare Worker; with `AGREEMENT_PROXY_KEY` (set in the Worker and in
+  the backend's env) the API counts its rate limits per visitor, not per Worker.
 
 ## Environment Configuration
 

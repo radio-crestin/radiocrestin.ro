@@ -20,12 +20,12 @@
                 <h3 class="font-semibold text-lg text-important">
                     {% blocktrans count total=with_address|length %}Send the request to {{ total }} recipient?{% plural %}Send the request to {{ total }} recipients?{% endblocktrans %}
                 </h3>
-                <p>{% trans "Those that already got one receive it again as a reminder. Each gets its own secret link." %}</p>
+                <p>{% trans "Those that already got one receive it again as a reminder. Each gets its own secret link; an owner gets one email for all its stations." %}</p>
 
                 {% if with_address %}
                     <ul class="list-disc pl-6">
                         {% for agreement in with_address %}
-                            <li>{{ agreement }} &rarr; {{ agreement.send_to }}{% if agreement.sent_count %} <span class="opacity-70">({% blocktrans count n=agreement.sent_count %}sent once{% plural %}sent {{ n }} times{% endblocktrans %})</span>{% endif %}{% if agreement.status == "accepted" %} <span class="text-orange-600">{% trans "already accepted" %}</span>{% endif %}</li>
+                            <li>{{ agreement }} &rarr; {{ agreement.recipient }}{% if agreement.station_titles|length > 1 %} <span class="opacity-70">({{ agreement.station_titles|join:", " }})</span>{% endif %}{% if agreement.sent_count %} <span class="opacity-70">({% blocktrans count n=agreement.sent_count %}sent once{% plural %}sent {{ n }} times{% endblocktrans %})</span>{% endif %}{% if agreement.status == "accepted" %} <span class="text-orange-600">{% trans "already accepted" %}</span>{% endif %}</li>
                         {% endfor %}
                     </ul>
                 {% endif %}
@@ -33,7 +33,7 @@
                 {% if without_address %}
                     <p class="text-red-600 font-medium">{% trans "No email address, so nothing is sent to:" %}
                         {% for agreement in without_address %}{{ agreement }}{% if not forloop.last %}, {% endif %}{% endfor %}.
-                        {% trans "Add one in their \"Send to\" field." %}</p>
+                        {% trans "Add the owner's email (or the producer's \"Send to\")." %}</p>
                 {% endif %}
 
                 {% if preview %}

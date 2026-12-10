@@ -136,13 +136,15 @@ class ContactMessageAdmin(SuperAppModelAdmin):
     actions_detail = ['create_draft_station', 'create_draft_announcement']
     fieldsets = [
         (None, {'fields': ['status', 'conversation_display', 'admin_notes', 'drafts_display']}),
-        (_('Message'), {'fields': ['kind', 'name', 'email', 'phone', 'message', 'answers_display', 'images_display']}),
+        (_('Message'), {'fields': ['kind', 'station_owner', 'name', 'email', 'phone', 'message', 'answers_display',
+                                   'images_display']}),
         (_('Sent from'), {'fields': [
             'source', 'platform', 'app_version', 'device_id', 'ip', 'country', 'user_agent', 'created_at',
         ]}),
     ]
     readonly_fields = [
-        'conversation_display', 'drafts_display', 'kind', 'name', 'email', 'phone', 'message', 'answers_display',
+        'conversation_display', 'drafts_display', 'kind', 'station_owner', 'name', 'email', 'phone', 'message',
+        'answers_display',
         'images_display',
         'source', 'platform', 'app_version', 'device_id', 'ip', 'country', 'user_agent', 'created_at',
     ]

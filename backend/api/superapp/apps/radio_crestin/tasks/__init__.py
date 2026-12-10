@@ -19,9 +19,7 @@ from .queue_song_recordings import queue_song_recordings
 from .count_song_terms import count_song_terms
 from .dedupe_songs import dedupe_songs
 from .index_song_fingerprints import index_song_fingerprints
-from .agreement_emails import (
-    send_agreement_answer_emails, send_agreement_request, send_agreement_requests_together,
-)
+from .agreement_emails import send_agreement_answer_emails, send_agreement_request
 
 __all__ = [
     'delete_stale_listening_sessions',
@@ -43,6 +41,5 @@ __all__ = [
     'dedupe_songs',
     'index_song_fingerprints',
     'send_agreement_request',
-    'send_agreement_requests_together',
     'send_agreement_answer_emails',
 ]

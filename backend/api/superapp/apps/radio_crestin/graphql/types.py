@@ -7,6 +7,7 @@ from enum import Enum
 from django.conf import settings
 
 from .scalars import timestamptz, jsonb
+from ..services import station_owners
 from ..utils.cdn_proxy import proxy_image_url
 from ..services import content_categories, song_recordings
 from ..services.thumbnail_copies import copy_of
@@ -145,9 +146,24 @@ class StationToStationGroupType:
 # Excluded (never expose via public GraphQL): playlist_api_key is a secret
 # authorizing external playlist updates; visible_to_devices is the private
 # station allowlist, an admin-only concern.
-@strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices", "hidden_platforms"])
+# owner: who owns the station is private; only its public contacts show, through email, phone and whatsapp.
+@strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices", "hidden_platforms", "owner"])
 class StationType:
     id: int = strawberry_django.field()
+
+    # For listeners: the station's own, else its owner's (services/station_owners.shown_contact).
+    @strawberry_django.field(name="email", select_related=["owner"])
+    def shown_email(self) -> str:
+        return station_owners.shown_contact(self, 'public_email')
+
+    @strawberry_django.field(name="phone", select_related=["owner"])
+    def shown_phone(self) -> str:
+        return station_owners.shown_contact(self, 'phone')
+
+    @strawberry_django.field(name="whatsapp", select_related=["owner"])
+    def shown_whatsapp(self) -> str:
+        return station_owners.shown_contact(self, 'whatsapp')
+
     # Where the station shows (Platform keys: web, ios, android, apple_tv, android_tv, desktop;
     # CarPlay and Android Auto follow ios and android); each app shows it only on its own (services/station_platforms.py).
     platforms: List[str] = strawberry_django.field()

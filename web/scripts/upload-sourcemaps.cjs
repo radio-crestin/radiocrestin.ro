@@ -64,7 +64,7 @@ execFileSync(
     "sourcemap",
     "process",
     "--directory",
-    "./dist/_astro",
+    "./dist/client/_astro",
     "--release-name",
     "radiocrestin.ro",
     "--release-version",

@@ -21,6 +21,8 @@
 
 # cloudflare
 /.wrangler/
+# the Worker's local secrets (AGREEMENT_PROXY_KEY) for `astro dev` / `wrangler dev`
+/.dev.vars*
 
 # generated at build time
 /public/sitemap.xml

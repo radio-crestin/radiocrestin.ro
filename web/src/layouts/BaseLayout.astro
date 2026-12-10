@@ -2,8 +2,6 @@
 import "public/styles/_all.scss";
 import { SITE_URL } from "@/constants/constants";
 import { DEFAULT_SHARE_IMAGE } from "@/utils/seo";
-import { getBuildSnapshot } from "@/services/announcementsBuild";
-import { prepaintScript } from "@/utils/announcementsPrepaintScript";
 
 interface Props {
   title: string;
@@ -13,6 +11,8 @@ interface Props {
   noindex?: boolean;
   // Off on pages whose URL is a secret (the agreement pages, /actualizare-radio/<slug>/<code>/ and /actualizare-producator/…): no analytics see it.
   analytics?: boolean;
+  // Off on pages rendered on demand (the agreement pages): they show no announcements, and the list is fetched at build.
+  announcements?: boolean;
   // "summary" fits the square logos used by most pages; pages with a wide
   // share image (screenshots) pass "summary_large_image".
   twitterCard?: "summary" | "summary_large_image";
@@ -26,6 +26,7 @@ const {
   fullURL,
   noindex = false,
   analytics = true,
+  announcements = true,
   twitterCard = "summary",
   extraHead,
 } = Astro.props;
@@ -40,7 +41,15 @@ const knownImageSize = imageUrl === DEFAULT_SHARE_IMAGE
     : imageUrl.includes("/station-thumbnails/")
       ? "256"
       : null;
-const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params.station_slug));
+// Build-time code (the API's list, esbuild): imported only when used, so a page rendered on the Worker never loads it.
+async function announcementsPrepaintScript(stationSlug?: string): Promise<string> {
+  const [{ getBuildSnapshot }, { prepaintScript }] = await Promise.all([
+    import("@/services/announcementsBuild"),
+    import("@/utils/announcementsPrepaintScript"),
+  ]);
+  return prepaintScript(await getBuildSnapshot(stationSlug));
+}
+const announcementsPrepaint = announcements ? await announcementsPrepaintScript(Astro.params.station_slug) : "";
 ---
 
 <!doctype html>

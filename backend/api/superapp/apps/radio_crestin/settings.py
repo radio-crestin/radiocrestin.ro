@@ -139,6 +139,12 @@ def _sidebar_groups():
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_stationsuptime"),
                 },
                 {
+                    "title": lambda request: _("Station Owners"),
+                    "icon": "corporate_fare",
+                    "link": reverse_lazy("admin:radio_crestin_stationowner_changelist"),
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_stationowner"),
+                },
+                {
                     "title": lambda request: _("Agreements"),
                     "icon": "handshake",
                     "link": reverse_lazy("admin:radio_crestin_agreement_changelist"),

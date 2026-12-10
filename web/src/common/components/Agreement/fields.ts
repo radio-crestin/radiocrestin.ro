@@ -12,7 +12,8 @@ import {
   type Values,
 } from "@/components/Contact/schema";
 
-export const OWNER_TYPES = ["company", "organization", "individual"] as const;
+/** The titular's kinds, the most common first (as the page shows them). */
+export const OWNER_TYPES = ["organization", "individual", "company"] as const;
 export type OwnerType = (typeof OWNER_TYPES)[number];
 export type Decision = "accept" | "decline";
 export type Kind = "station" | "producer";
@@ -27,31 +28,36 @@ export interface AgreementSection {
   fields: FieldDef[];
 }
 
-/** What only one kind fills in: a station's public phones, Facebook page and stream address (required), a
- * producer's songs (required). */
+/** A station's stream address (required), its public phones and Facebook page; a producer's songs (required). */
 export const STREAM_FIELD: FieldDef = { name: "stream_url", type: "url", required: true, maxLength: 500 };
-export const WHATSAPP_FIELD: FieldDef = { name: "whatsapp", type: "tel", maxLength: 40, half: true };
+export const WHATSAPP_FIELD: FieldDef = { name: "whatsapp", type: "tel", maxLength: 40 };
+/** The public contacts: the page shows them three to a row. */
+export const CONTACT_NAMES = ["public_email", "phone", "whatsapp"];
 const OWN_FIELDS: Record<Kind, FieldDef[]> = {
   station: [
-    { name: "phone", type: "tel", maxLength: 40, half: true },
-    WHATSAPP_FIELD,
-    { name: "facebook", type: "url", maxLength: 300 },
     STREAM_FIELD,
+    { name: "website", type: "url", maxLength: 300, half: true },
+    { name: "facebook", type: "url", maxLength: 300, half: true },
+    { name: "public_email", type: "email", maxLength: 254 },
+    { name: "phone", type: "tel", maxLength: 40 },
+    WHATSAPP_FIELD,
   ],
-  producer: [{ name: "catalogue", type: "textarea", required: true, maxLength: 2000, rows: 4 }],
+  producer: [
+    { name: "website", type: "url", maxLength: 300, half: true },
+    { name: "public_email", type: "email", maxLength: 254, half: true },
+    { name: "catalogue", type: "textarea", required: true, maxLength: 2000, rows: 4 },
+  ],
 };
+
+/** The titular's country when the API sends none (it starts from the API's value; sent as typed). */
+export const DEFAULT_COUNTRY = "România";
 
 export function sectionsFor(kind: Kind): AgreementSection[] {
   return [
     {
       title: "subject",
       showIf: accepting,
-      fields: [
-        { name: "name", type: "text", required: true, maxLength: 200 },
-        { name: "website", type: "url", maxLength: 300, half: true },
-        { name: "public_email", type: "email", maxLength: 254, half: true },
-        ...OWN_FIELDS[kind],
-      ],
+      fields: [{ name: "name", type: "text", required: true, maxLength: 200 }, ...OWN_FIELDS[kind]],
     },
     {
       title: "owner",
@@ -63,6 +69,7 @@ export function sectionsFor(kind: Kind): AgreementSection[] {
         { name: "registration_number", type: "text", showIf: isEntity, maxLength: 80, half: true },
         { name: "address", type: "text", required: true, maxLength: 300 },
         { name: "country", type: "text", required: true, maxLength: 100 },
+        // The evidence of the rights the confirmation speaks of (UCMR-ADA, CREDIDAM… or "only our own").
         { name: "rights_info", type: "textarea", maxLength: 1000, rows: 3 },
       ],
     },
@@ -89,14 +96,11 @@ export function sectionsFor(kind: Kind): AgreementSection[] {
   ];
 }
 
-export const NOTES_FIELD: FieldDef = { name: "notes", type: "textarea", maxLength: 2000, rows: 3 };
-
 /** Every field the API accepts for this kind, in the order the form shows them. */
-export const allFields = (kind: Kind): FieldDef[] => [...sectionsFor(kind).flatMap((s) => s.fields), NOTES_FIELD];
+export const allFields = (kind: Kind): FieldDef[] => sectionsFor(kind).flatMap((s) => s.fields);
 
 /** Shown and sent: its section is shown for these answers, and so is the field. */
 export function isShown(kind: Kind, field: FieldDef, values: Values): boolean {
-  if (field === NOTES_FIELD) return accepting(values);
   const section = sectionsFor(kind).find((s) => s.fields.some((f) => f.name === field.name));
   return (!section?.showIf || section.showIf(values)) && isVisible(field, values);
 }
@@ -133,6 +137,21 @@ const OWN_CHECKS: Record<string, (value: string) => FieldError | null> = {
   facebook: (value) => (isFacebookPage(value) ? null : { code: "invalid_facebook" }),
 };
 
+/** One field's error, as the API checks it; `values` holds its group's answers (WhatsApp beside its phone). */
+export function fieldError(field: FieldDef, values: Values): FieldError | null {
+  // On the phone's number, WhatsApp is checked as the phone.
+  if (field.name === WHATSAPP_FIELD.name && whatsappIsPhone(values)) return null;
+  const value = (values[field.name] ?? "").trim();
+  if (!value) return isRequired(field, values) ? { code: "required" } : null;
+  return checkField(field, value) ?? OWN_CHECKS[field.name]?.(value) ?? null;
+}
+
+/** Every confirmation must be ticked to accept. */
+export function consentErrors(ticked: ReadonlySet<string>, consentKeys: readonly string[]): Errors {
+  const missing = consentKeys.filter((key) => !ticked.has(key));
+  return Object.fromEntries(missing.map((key) => [consentErrorKey(key), { code: "consent_required" }]));
+}
+
 /** Errors for the shown fields and the confirmations (every one must be ticked to accept). */
 export function validateAgreement(
   kind: Kind,
@@ -143,21 +162,10 @@ export function validateAgreement(
   const errors: Errors = {};
   for (const field of allFields(kind)) {
     if (!isShown(kind, field, values)) continue;
-    // On the phone's number, WhatsApp is checked as the phone.
-    if (field === WHATSAPP_FIELD && whatsappIsPhone(values)) continue;
-    const value = (values[field.name] ?? "").trim();
-    if (!value) {
-      if (isRequired(field, values)) errors[field.name] = { code: "required" };
-      continue;
-    }
-    const error = checkField(field, value) ?? OWN_CHECKS[field.name]?.(value) ?? null;
+    const error = fieldError(field, values);
     if (error) errors[field.name] = error;
   }
-  if (!accepting(values)) return errors;
-  for (const key of consentKeys) {
-    if (!ticked.has(key)) errors[consentErrorKey(key)] = { code: "consent_required" };
-  }
-  return errors;
+  return accepting(values) ? { ...errors, ...consentErrors(ticked, consentKeys) } : errors;
 }
 
 /** Before the first save, only the fields the user has left show their errors (live from then on). */
