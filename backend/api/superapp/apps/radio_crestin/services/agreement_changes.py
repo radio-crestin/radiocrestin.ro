@@ -45,6 +45,11 @@ class Change:
     # The answer's station row, for its new logo.
     row: int | None = None
 
+    @property
+    def target(self) -> str:
+        """Whose change: 'owner', or the station's id."""
+        return self.key.split(':', 1)[0]
+
 
 def _same(key: str, current: str, proposed: str) -> bool:
     if key == 'website':
@@ -93,10 +98,15 @@ def _station_changes(row: AgreementAnswerStation, clears_contacts: bool) -> list
     for key, label, station_field in FIELDS:
         proposed = getattr(row, key).strip()
         if key in CONTACTS:
-            if proposed == station_owners.own_contact(station, key) or not (proposed or clears_contacts):
+            own = station_owners.own_contact(station, key)
+            if proposed == own or not (proposed or clears_contacts):
                 continue
             # Empty: the owner's, as this answer gives it (applied with it), else as it is.
-            owners = (row.answer.owner_contacts or {}).get(key) or getattr(station.owner, key, '')
+            given = row.answer.owner_contacts
+            owners = given.get(key, '') if given is not None else getattr(station.owner, key, '')
+            # Only what changes for the listeners: dropping its own for the same value of the owner's doesn't.
+            if (proposed or owners).casefold() == (own or getattr(station.owner, key, '')).casefold():
+                continue
             shown = proposed or gettext("The owner's: %(value)s") % {'value': owners or '-'}
             add(key, label, getattr(station, station_field) or '', shown)
             continue

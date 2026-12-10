@@ -28,9 +28,9 @@
                         </thead>
                         <tbody>
                             {% for change, picture in changes %}
-                                {% ifchanged change.group %}
+                                {% ifchanged change.target %}
                                     <tr class="border-t border-base-200 dark:border-base-700">
-                                        <td colspan="4" class="pt-4 pb-1 font-semibold text-important">{{ change.group }}{% if change.key|slice:":6" == "owner:" %} <span class="font-normal opacity-70">({% trans "the owner's public contacts, for its stations without their own" %})</span>{% endif %}</td>
+                                        <td colspan="4" class="pt-4 pb-1 font-semibold text-important">{{ change.group }}{% if change.target == "owner" %} <span class="font-normal opacity-70">({% trans "the owner's public contacts, for its stations without their own" %})</span>{% endif %}</td>
                                     </tr>
                                 {% endifchanged %}
                                 <tr class="border-t border-base-200 dark:border-base-700 align-top">

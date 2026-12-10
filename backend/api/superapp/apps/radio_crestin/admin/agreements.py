@@ -257,8 +257,9 @@ class AgreementAdmin(SuperAppModelAdmin):
                 messages.warning(request, _('The station sent a new answer, or someone reviewed this one: '
                                             'nothing applied. Review again.'))
                 return redirect(request.path)
+            shown = {change.key: f'{change.group}: {change.label}' for change in agreement_changes.changes(answer)}
             applied = agreement_changes.apply(answer, set(request.POST.getlist('apply')), request.user)
-            messages.success(request, _('Applied: %(fields)s.') % {'fields': ', '.join(applied)}
+            messages.success(request, _('Applied: %(fields)s.') % {'fields': '; '.join(shown[key] for key in applied)}
                              if applied else _('Nothing applied; the review is closed.'))
             return redirect(back)
         return TemplateResponse(request, 'admin/radio_crestin/agreement/review_changes.html', {

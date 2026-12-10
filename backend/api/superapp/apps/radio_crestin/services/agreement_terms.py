@@ -26,6 +26,9 @@ class Consent:
     key: str
     ro: str
     en: str
+    # For a station owner with several stations; empty: the same text.
+    ro_many: str = ''
+    en_many: str = ''
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,10 @@ TERMS = {
                 'fluxul live și materialele stației (muzică, emisiuni, siglă).',
                 'I confirm that I represent the station and that it holds the rights and licences needed for its '
                 'live stream and station materials (music, programmes, logo).',
+                'Confirm că reprezint titularul stațiilor și că acestea au drepturile și licențele necesare pentru '
+                'fluxurile live și materialele stațiilor (muzică, emisiuni, sigle).',
+                "I confirm that I represent the stations' owner and that they hold the rights and licences needed "
+                'for their live streams and station materials (music, programmes, logos).',
             ),
             Consent(
                 'terms',
@@ -106,12 +113,19 @@ def privacy_url() -> str:
 
 
 def consents_shown(agreement: Agreement) -> list[dict]:
-    return [{'key': consent.key, 'text': consent.ro} for consent in terms_for(agreement).consents]
+    """What the page asks to tick: for an owner of several stations, the plural wording."""
+    many = agreement.owner_id is not None and agreement.owner.stations.filter(disabled=False).count() > 1
+    return [{'key': consent.key, 'text': (many and consent.ro_many) or consent.ro}
+            for consent in terms_for(agreement).consents]
 
 
 def english_text(kind: str, key: str, shown_text: str) -> str:
     """The English translation of a stored confirmation, if its Romanian text is still the one shown."""
     for consent in TERMS[kind].consents:
-        if consent.key == key and consent.ro == shown_text:
+        if consent.key != key:
+            continue
+        if consent.ro == shown_text:
             return consent.en
+        if consent.ro_many and consent.ro_many == shown_text:
+            return consent.en_many
     return ''

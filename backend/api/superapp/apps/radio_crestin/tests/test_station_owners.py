@@ -109,6 +109,17 @@ class PageTests(OwnerTestCase):
         self.assertEqual((self.owner.legal_name, self.owner.representative_email), ('Asociația Elim', 'ana@radioelim.ro'))
         self.assertEqual(self.owner.phone, '')  # public contacts wait for the review
 
+    def test_an_owner_of_several_stations_confirms_for_all_of_them(self):
+        from ..services import agreement_terms as terms
+        texts = {c['key']: c['text'] for c in self.client.get(url(self.agreement.code)).json()['consents']}
+        self.assertIn('titularul stațiilor', texts['rights'])
+        self.post(self.owner_page())
+        stored = AgreementAnswer.objects.get().consents[0]
+        self.assertIn('stations', terms.english_text('station', stored['key'], stored['text']))
+        self.kids.disabled = True
+        self.kids.save()
+        self.assertEqual(terms.consents_shown(self.agreement)[0]['text'], STATION.consents[0].ro)
+
     def test_errors_name_the_station_and_the_field(self):
         errors = self.post(self.owner_page(**{
             f'station-{self.kids.pk}-stream_url': '', 'owner-phone': 'call me', 'new-1-station_name': 'Radio X',
@@ -171,6 +182,20 @@ class ReviewTests(OwnerTestCase):
         self.kids.refresh_from_db()
         self.assertEqual((self.owner.whatsapp, self.kids.whatsapp), ('0733 333 333', ''))
         self.assertEqual(station_owners.shown_contact(self.kids, 'whatsapp'), '0733 333 333')
+
+    def test_dropping_its_own_contact_for_the_same_owners_is_no_change_to_review(self):
+        # Both stations' email is the owner's; the page sends it once, as the owner's.
+        self.post(self.owner_page())
+        keys = {change.key for change in agreement_changes.changes(AgreementAnswer.objects.get())}
+        self.assertNotIn(f'{self.elim.pk}:public_email', keys)
+        self.assertNotIn(f'{self.kids.pk}:public_email', keys)
+        self.assertIn('owner:public_email', keys)
+
+    def test_the_owner_and_a_station_of_the_same_name_are_reviewed_apart(self):
+        self.post(self.owner_page(**{f'station-{self.elim.pk}-website': 'elim-nou.ro'}))
+        changes = agreement_changes.changes(AgreementAnswer.objects.get())
+        self.assertEqual({change.target for change in changes if change.group == 'Radio Elim'},
+                         {'owner', str(self.elim.pk)})
 
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG={"SHOW_TOOLBAR_CALLBACK": lambda request: False})
