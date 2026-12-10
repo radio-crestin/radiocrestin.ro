@@ -279,7 +279,7 @@ class AgreementAdmin(SuperAppModelAdmin):
         response = self.send_request(request, Agreement.objects.filter(pk=object_id))
         return response or redirect(reverse('admin:radio_crestin_agreement_change', args=(object_id,)))
 
-    @unfold.decorators.action(description=_('Open its page'), attrs={'target': '_blank'})
+    @unfold.decorators.action(description=_('Open its page'), permissions=['view'], attrs={'target': '_blank'})
     def open_page(self, request, object_id):
         # Opening it from here counts as "opened": the page asks the API like the party would.
         return redirect(terms.page_url(get_object_or_404(Agreement, pk=object_id)))
@@ -299,7 +299,9 @@ class AgreementAdmin(SuperAppModelAdmin):
                          {'count': created})
         return redirect(reverse('admin:radio_crestin_agreement_changelist'))
 
-    @unfold.decorators.action(description=_('Evidence for the App Store'), attrs={'target': '_blank'})
+    # The evidence and the export carry the representatives' details: only for who may view agreements.
+    @unfold.decorators.action(description=_('Evidence for the App Store'), permissions=['view'],
+                              attrs={'target': '_blank'})
     def evidence_report(self, request):
         everything = list(Agreement.objects.select_related('station', 'latest_answer'))
         accepted = [a for a in everything if a.status == AgreementStatus.ACCEPTED and a.latest_answer]
@@ -324,7 +326,7 @@ class AgreementAdmin(SuperAppModelAdmin):
             'missing': Stations.objects.filter(disabled=False, is_public=True, agreement__isnull=True).order_by('title'),
         })
 
-    @unfold.decorators.action(description=_('Export (CSV)'))
+    @unfold.decorators.action(description=_('Export (CSV)'), permissions=['view'])
     def export_csv(self, request):
         response = HttpResponse(content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="agreements-{timezone.now():%Y-%m-%d}.csv"'
