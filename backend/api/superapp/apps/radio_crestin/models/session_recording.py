@@ -28,8 +28,8 @@ class SessionRecordingConfig(models.Model):
         verbose_name=_("Sample rate"),
         help_text=_("PostHog sample rate (0.0-1.0) within recorded sessions. Usually 1.0."),
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    modified_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    modified_at = models.DateTimeField(_("Modified at"), auto_now=True)
 
     class Meta:
         managed = True
@@ -66,8 +66,8 @@ class SessionRecordingOverride(models.Model):
         default="",
         verbose_name=_("Note"),
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    modified_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    modified_at = models.DateTimeField(_("Modified at"), auto_now=True)
 
     class Meta:
         managed = True
