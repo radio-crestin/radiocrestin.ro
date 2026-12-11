@@ -147,13 +147,12 @@ def extend_superapp_settings(main_settings):
             # List of tab items
             "items": [
                 {
-                    "title": _("Authenticated Users"),
-                    "link": reverse_lazy_with_params(
-                        "admin:authentication_user_changelist", params={"user_type": "authenticated"}
-                    ),
+                    # The list without a choice is the authenticated users (UserTypeFilter): no filter shown as applied.
+                    "title": _("Authenticated users"),
+                    "link": reverse_lazy("admin:authentication_user_changelist"),
                 },
                 {
-                    "title": _("Anonymous Users"),
+                    "title": _("Anonymous users"),
                     "link": reverse_lazy_with_params(
                         "admin:authentication_user_changelist", params={"user_type": "anonymous"}
                     ),
@@ -173,9 +172,8 @@ def extend_superapp_settings(main_settings):
                     {
                         "title": _("Users"),
                         "icon": "person",  # Icons from https://fonts.google.com/icons
-                        "link": reverse_lazy_with_params(
-                            "admin:authentication_user_changelist", params={"user_type": "authenticated"}
-                        ),  # add url pattern here
+                        # Authenticated users without ?user_type: a filter in the link showed as applied ("Clear").
+                        "link": reverse_lazy("admin:authentication_user_changelist"),
                         "permission": lambda request: request.user.has_perm("authentication.view_user"),
                     },
                     {

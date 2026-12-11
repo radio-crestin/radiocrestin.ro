@@ -1,7 +1,7 @@
 """Each station's latest uptime check (one row per station, updated by the streaming pods and the uptime task): the
-"Live" section's second list. Down ones first, then in the stations' order; a badge (Up, Down, Not checked, Station
-disabled), since when the station is in that state, the latency and when it was checked. The Down tab puts the
-longest down first. The rows refresh themselves."""
+"Live" section's second list. Down ones first, then in the stations' order; a badge (Up, Down, Not reporting, Not
+checked, Station disabled), since when the station is in that state, the latency and when it was checked. The Down tab
+puts the longest down first. The rows refresh themselves."""
 from django.contrib import admin
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -16,13 +16,14 @@ from . import station_display as show
 
 
 @admin.register(StationsUptime, site=superapp_admin_site)
-class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationsUptimeAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     ui_section = show.LIVE_SECTION
     ui_live = 30
     list_display = ['station_cell', 'status_badge', 'since_cell', 'latency_cell', 'checked_cell', 'checked_by_cell',
                     'problem_cell']
     ui_status_column = 'status_badge'
-    list_filter = ['is_up', 'station', 'timestamp']
+    list_filter = [show.titled(StationsUptime, 'is_up', _("Up")), 'station',
+                   show.titled(StationsUptime, 'timestamp', _("Checked"))]
     search_fields = ['station__title']
     readonly_fields = ['created_at', 'updated_at', 'raw_data', 'status_since']
     list_select_related = ['station']
@@ -34,6 +35,7 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     ui_quick_filters = (
         QuickFilter('up', _("Up"), q=show.uptime_up_q),
         QuickFilter(DOWN_VIEW, _("Down"), q=Q(is_up=False, station__disabled=False)),
+        QuickFilter('not_reporting', _("Not reporting"), q=show.uptime_not_reporting_q),
         QuickFilter('not_checked', _("Not checked"), q=show.uptime_not_checked_q),
     )
     ui_edit_action = 'menu'  # written by the streaming pods and the uptime task
@@ -57,8 +59,7 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def has_add_permission(self, request):
         return False  # every station has its row, made and kept by its streaming pod or the uptime task
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station")
+    ui_search_words = _("station")  # the search box and "No results"
 
     @display(description=_("Station"), ordering='station__title')
     def station_cell(self, obj):
@@ -72,9 +73,9 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def since_cell(self, obj):
         return show.ago(show.state_since(obj))
 
-    @display(description=_("Latency (ms)"), ordering='latency_ms')
+    @display(description=_("Latency"), ordering='latency_ms')
     def latency_cell(self, obj):
-        return obj.latency_ms if obj.latency_ms > 0 else None
+        return show.latency(obj)
 
     @display(description=_("Checked"), ordering='timestamp')
     def checked_cell(self, obj):
@@ -97,7 +98,7 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def get_ui_key_facts(self, request, obj):
         return [
             DetailRow(_("Since"), show.ago(show.state_since(obj))),
-            DetailRow(_("Latency"), f'{obj.latency_ms} ms' if obj.latency_ms > 0 else None),
+            DetailRow(_("Latency"), show.latency(obj)),
             DetailRow(_("Checked"), show.ago(obj.timestamp)),
             DetailRow(_("Checked by"), show.uptime_checked_by(obj)),
         ]

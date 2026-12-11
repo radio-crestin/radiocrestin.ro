@@ -15,7 +15,8 @@ from .station_streams import ENABLED_LABELS, enabled_words
 
 
 @admin.register(StationPlaylistItems, site=superapp_admin_site)
-class StationPlaylistItemsAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationPlaylistItemsAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
+    formfield_overrides = show.ONE_LINE_TEXT
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add playlist item")
@@ -42,8 +43,7 @@ class StationPlaylistItemsAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
             form.base_fields['playlist_item_order'].label = _("Order")
         return form
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by title, URL or station")
+    ui_search_words = _("title, URL or station")  # the search box and "No results"
 
     @display(description=_("Item"), ordering='title')
     def item_cell(self, obj):

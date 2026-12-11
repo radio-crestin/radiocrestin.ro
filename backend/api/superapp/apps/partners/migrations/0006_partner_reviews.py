@@ -6,22 +6,22 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('partners', '0004_partner_stations'),
-        ('radio_crestin', '0091_listening_days'),
+        ('partners', '0005_review_emails'),
+        ('radio_crestin', '0091_review_station_replies'),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='PartnerSong',
+            name='PartnerReview',
             fields=[
             ],
             options={
-                'verbose_name': 'song',
-                'verbose_name_plural': 'songs',
+                'verbose_name': 'station review',
+                'verbose_name_plural': 'station reviews',
                 'proxy': True,
                 'indexes': [],
                 'constraints': [],
             },
-            bases=('radio_crestin.songs',),
+            bases=('radio_crestin.reviews',),
         ),
     ]

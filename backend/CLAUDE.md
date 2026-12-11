@@ -206,6 +206,13 @@ def extend_superapp_settings(main_settings):
   Platforms" settings. A station that shows nowhere is left out of the public lists.
 - The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
   portal's access page (`web/src/common/utils/partnerPortal.ts`).
+- Reviews (`Reviews`, admin "Reviews"): a station's owner reads them and replies in its own "Reviews" in the admin
+  (partners `PartnerReview`); the reply is public (`station_reply`, `station_reply_at` in every review the API
+  serves, null once staff hide it), and the reviewer's optional `email` is private (never served or exported; only
+  to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
+  switch in "Contul meu"). How it works:
+  [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
+- At most 200 emails a day leave the backend, every email counted (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`).
 
 ## Environment Configuration
 

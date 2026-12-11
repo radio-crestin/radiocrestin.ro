@@ -279,6 +279,12 @@ class SongsAdminTests(StatsTestCase):
         page = self.client.get(reverse('admin:partners_partnersong_change', args=(loved.pk,)))
         self.assertContains(page, 'Minunat!')
         self.assertContains(page, 'Plays by station')
+        # Its reviews lead to the partner's own Reviews (where it replies), as does the list's count.
+        reviews = f"{reverse('admin:partners_partnerreview_changelist')}?song={loved.pk}"
+        self.assertContains(page, reviews)
+        mine = Reviews.objects.get(message='Minunat!')
+        self.assertContains(page, reverse('admin:partners_partnerreview_change', args=(mine.pk,)))
+        self.assertContains(self.list(), reviews)
         for hidden in ('Ascuns', 'Pe altă stație', '10.0.0.1', 'dispozitiv-'):
             self.assertNotContains(page, hidden)
         self.assertEqual(self.status(reverse('admin:partners_partnersong_change', args=(quiet.pk,))), 200)

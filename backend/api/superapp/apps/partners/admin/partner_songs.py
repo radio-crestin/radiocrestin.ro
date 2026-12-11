@@ -6,7 +6,7 @@ each station and its latest reviews, leading to the partner's reviews list. Numb
 import unfold.decorators
 from django.contrib import admin
 from django.template.loader import render_to_string
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
@@ -26,18 +26,16 @@ PERIOD, STATION, REVIEWED = 'period', 'station', 'reviewed'
 PERIODS = {'30': 30, '7': 7}
 DEFAULT_PERIOD = '30'
 MOST_PLAYED = ('-plays', 'name')
-# The partner's reviews list (the Reviews branch's PartnerReview admin), filtered by ?song= and ?station=.
+# The partner's "Reviews" (admin/partner_reviews.py), filtered by ?song= and ?station=, and a review's page.
 REVIEWS_LIST = 'admin:partners_partnerreview_changelist'
+REVIEW_PAGE = 'admin:partners_partnerreview_change'
+STATION_PAGE = 'admin:partners_partnerstation_change'
 
 
 def reviews_url(song_id, station_id=None) -> str:
-    """The partner's reviews of a song (on one station), when the admin has that list."""
-    try:
-        url = reverse(REVIEWS_LIST)
-    except NoReverseMatch:
-        return ''
+    """The partner's reviews of a song (on one station)."""
     params = {'song': song_id, **({'station': station_id} if station_id else {})}
-    return f'{url}?{urlencode(params)}'
+    return f'{reverse(REVIEWS_LIST)}?{urlencode(params)}'
 
 
 def period_days(request) -> int:
@@ -158,8 +156,9 @@ class PartnerSongAdmin(PartnerModelAdmin):
 
     @unfold.decorators.display(description=_('Reviews'), ordering='reviews_count')
     def reviews_cell(self, obj):
-        url = reviews_url(obj.pk) if obj.reviews_count else ''
-        return format_html('<a class="el-link" href="{}">{}</a>', url, obj.reviews_count) if url else obj.reviews_count
+        if not obj.reviews_count:
+            return 0
+        return format_html('<a class="el-link" href="{}">{}</a>', reviews_url(obj.pk), obj.reviews_count)
 
     @unfold.decorators.display(description=_('Average stars'), ordering='stars_rank')
     def stars_cell(self, obj):
@@ -195,8 +194,8 @@ class PartnerSongAdmin(PartnerModelAdmin):
         played = TableModule(
             key='plays-by-station', title=_('Plays by station (30 days)'),
             columns=[_('Station'), _('Plays'), _('Average listeners')], numeric=[False, True, True],
-            rows=[TableRow([row.title, row.plays, row.average if row.average is not None else '—'])
-                  for row in per_station],
+            rows=[TableRow([row.title, row.plays, row.average if row.average is not None else '—'],
+                           href=reverse(STATION_PAGE, args=(row.station_id,))) for row in per_station],
             count=len(per_station), empty=_('No plays in the last 30 days'),
         )
         latest = stats.latest_reviews(obj.pk, stations)
@@ -204,7 +203,8 @@ class PartnerSongAdmin(PartnerModelAdmin):
             key='latest-reviews', title=_('Latest reviews'),
             columns=[_('Stars'), _('Review'), _('Station'), _('Written')], numeric=[False, False, False, False],
             rows=[TableRow([stars_text(review.stars), review.message or '—', review.station,
-                            time_html(review.created_at)]) for review in latest],
+                            time_html(review.created_at)], href=reverse(REVIEW_PAGE, args=(review.pk,)))
+                  for review in latest],
             count=latest.total, more=reviews_url(obj.pk) if latest.total else '', empty=_('No reviews yet'),
         )
         return [DetailCard(render_to_string('ui/record/table_module.html', {'module': module}, request=request))

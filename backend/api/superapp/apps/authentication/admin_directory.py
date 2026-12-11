@@ -15,6 +15,7 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from . import roles
+from .admin_exchange import NoImportExport
 from .directory.config import urls_of
 from .models import DirectoryConnection, DirectoryGroup
 
@@ -61,7 +62,7 @@ class DirectoryGroupInline(TabularInline):
 
 
 @admin.register(DirectoryConnection, site=superapp_admin_site)
-class DirectoryConnectionAdmin(SuperAppModelAdmin):
+class DirectoryConnectionAdmin(NoImportExport, SuperAppModelAdmin):
     inlines = [DirectoryGroupInline]
     secret_fields = ("bind_password",)
     formfield_overrides = {

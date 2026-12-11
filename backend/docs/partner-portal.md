@@ -57,13 +57,50 @@ stopped. Then the home page.
   station's page answers with their wider policy, `StreamCheckPolicyMixin`); the owner's public
   contacts; up to 5 open "add a station" requests (each a "New station" contact message linked to the owner).
 - A music producer: its details (name, logo, where its songs are, rights).
-- "Contul meu": the password, the owner's legal details, the terms accepted, and rejecting them.
+- "Contul meu": the password, the owner's legal details, the terms accepted, and rejecting them; a station owner's
+  switch for the email about each new review.
 
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. A partner sees
 and changes only its own agreement's owner and stations (404 otherwise); every change is a POST through a Django
 form with CSRF; logos are kept in private storage with the answer.
+
+## Reviews and the station's reply
+
+A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
+`PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
+first; views "Not replied" (written reviews without a reply: star-only ratings need none), "Replied", "1–2 stars";
+filters `?station=<id>` (its own stations only) and `?song=<id>` (the songs page links with them). A review's page
+shows the reply; "Reply" / "Edit reply" open a dialog (at most 2000 characters), "Delete reply" asks first.
+Another owner's review is a 404; staff get 403 there and keep their own Reviews admin. The reviewer's address, IP
+and device never show (the proxy's name leaves the IP out).
+
+- The reply (`Reviews.station_reply`, `_at`, `_by`; radio_crestin `services/review_replies.py`) is public at once:
+  /api/v1/reviews (pages: `limit`, `offset`), the stations' reviews and GraphQL serve `station_reply` and
+  `station_reply_at` (null when hidden); the public GET answers per 10-second window, so it shows within seconds.
+  Saving it leaves the review's own `updated_at` alone.
+- Staff see it on the review's admin page (who wrote it, when, whether the reviewer was emailed) and can "Hide
+  reply" (`station_reply_hidden_at`: the API stops serving it; the owner sees it marked hidden and can no longer
+  change or delete it) or "Show reply" again (no email).
+- The reviewer's email (`Reviews.email`, optional when writing a review) is private: never served, never shown to
+  the owner, left out of exports, on the admin page only for people who may change reviews; kept only for the
+  reply email and deleted with the review. Anyone can type any address, so: an update sets it only when the review
+  has none or comes from the device that wrote it (`user_identifier`), and every reply email carries a "not me /
+  stop" link (radio_crestin `services/reviewer_email.py`: a signed token naming the review and a fingerprint of the
+  address; `/api/v1/reviews/email/<token>/` asks, then takes the address off). No confirmation email first (it
+  would cost one more email per review against the 200 a day).
+- Emails (Romanian, `services/emails.py`, through Celery after the commit, Reply-To contact@radiocrestin.ro):
+  - to the reviewer who left an address, 10 minutes after the reply is published or edited (a quick fix goes in
+    the same email): the station's name, the stars, the date, the reply, the station's reviews on radiocrestin.ro
+    and the stop link, never the review's own text; at most one reply email a day per address
+    (`station_reply_emailed_at`); a deleted or hidden reply sends nothing.
+  - to the owner's login, for each new review with a message (radio_crestin's `review_written`: a new review with
+    one, or a star-only one that gets one), with the link to its page in the admin; only once the login finished
+    its first steps; off with the switch in "Contul meu" (`PartnerAccount.review_emails`, on by default); at most
+    20 a day per owner (Romania's day; a counter in the cache), then nothing more that day: "Reviews" shows them.
+- Every email the backend sends counts toward 200 a day (radio_crestin `mail/capped_backend.py`,
+  `EMAIL_DAILY_LIMIT`); past it the rest of the day's are dropped and the team gets one alert.
 
 ## Terms and their versions
 

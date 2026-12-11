@@ -12,6 +12,7 @@ class PartnersConfig(AppConfig):
     def ready(self):
         from . import dashboard_widgets
         from .access import sync_after_migrate
+        from .signals import reviews  # noqa: F401  (connects the owner's email about a new review)
 
         dashboard_widgets.register()  # a station owner's home in the admin (views/home.py)
 

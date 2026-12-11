@@ -63,6 +63,7 @@ PARTNER_GROUPS = (
 PARTNER_PAGES = (
     ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
     ("partner", _("Songs"), "disc", "partners.partnersong", "station", ""),
+    ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
 )
 
 # Configuration pages staff open rarely: under Administration › Configuration.

@@ -210,6 +210,7 @@ class SidebarTests(PartnerAdminTestCase):
         links = [str(result.link) for result in search_callback(request, 'stat')]
         lists = [str(model['admin_url']) for app in superapp_admin_site.get_app_list(request) for model in app['models']]
         self.assertEqual(sorted(lists), sorted([reverse('admin:partners_partnerstation_changelist'),
-                                                reverse('admin:partners_partnersong_changelist')]))
+                                                reverse('admin:partners_partnersong_changelist'),
+                                                reverse('admin:partners_partnerreview_changelist')]))
         self.assertFalse([link for link in links if '/radio_crestin/' in link], links)
         self.assertEqual(permitted(request, OVERVIEW), {})
