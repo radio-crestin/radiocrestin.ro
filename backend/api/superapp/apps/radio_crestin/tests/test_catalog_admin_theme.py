@@ -1,0 +1,290 @@
+"""The catalogue and content admins on the dashboard theme: every list and record page opens, statuses read as
+badges with words, each view (tab) selects its rows, the busy lists cost the same queries however many rows there
+are, and the actions that change something still act only on POST."""
+import os
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.db import connection
+from django.test import Client, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from ..models import (
+    Announcement, AnnouncementCategory, AnnouncementSettings, AppUsers, Artists, BackgroundImage, DailyVerse, Form,
+    FormSubmission, ListeningSessions, Posts, Reviews, SessionRecordingConfig, SessionRecordingOverride, ShareLink,
+    ShareLinkVisit, SongThumbnailChecks, Songs, StationsNowPlayingHistory,
+)
+from ..services import announcement_push
+from .helpers import make_station
+
+LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+CONFIGURED = {announcement_push.CREDENTIALS_ENV: '{"type": "service_account"}'}
+SEND_DELAY = 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_announcement_push.delay'
+
+
+def admin_url(model, view='changelist', *args):
+    return reverse(f'admin:radio_crestin_{model}_{view}', args=args)
+
+
+class CatalogAdminTestCase(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
+        self.station = make_station('catalog-test')
+
+    def rows(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, url)
+        return list(response.context['cl'].result_list)
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class PagesOpenTests(CatalogAdminTestCase):
+    """Every list and record page of the area answers 200 (synthetic rows only)."""
+
+    def test_lists_and_record_pages_open(self):
+        artist = Artists.objects.create(name='Test Artist', thumbnail_url='https://example.com/a.jpg')
+        song = Songs.objects.create(name='Test Song', artist=artist)
+        check = SongThumbnailChecks.objects.create(url='https://example.com/cover.jpg', is_placeholder=False)
+        user = AppUsers.objects.create(anonymous_id='synthetic-device', device_platform='android')
+        session = ListeningSessions.objects.create(user=user, station=self.station, start_time=timezone.now(),
+                                                   last_activity=timezone.now(), anonymous_session_id='s1')
+        review = Reviews.objects.create(station=self.station, song=song, ip_address='192.0.2.1', stars=4,
+                                        user_identifier='synthetic', message='Test message')
+        link = ShareLink.objects.create(user=user, share_id='abc123')
+        visit = ShareLinkVisit.objects.create(share_link=link, visitor_ip='192.0.2.2')
+        post = Posts.objects.create(title='Test post', link='https://example.com/p', published=timezone.now(),
+                                    station=self.station)
+        verse = DailyVerse.objects.create(reference='Test 1:1', text='Text', date=date(2031, 1, 1))
+        picture = BackgroundImage.objects.create(image_url='https://example.com/bg.jpg', description='Test')
+        override = SessionRecordingOverride.objects.create(device_id='synthetic-device', enabled=True)
+        config, _ = SessionRecordingConfig.objects.get_or_create(pk=1)
+        form = Form.objects.create(slug='test-form', title='Test form', kind='survey')
+        submission = FormSubmission.objects.create(form=form, device_id='synthetic-device', answers={})
+        category = AnnouncementCategory.objects.create(name='Test', slug='test', color='#336699')
+        announcement = Announcement.objects.get(slug='whatsapp-versetul-zilei')
+        records = {
+            'songs': song, 'artists': artist, 'songthumbnailchecks': check, 'appusers': user,
+            'listeningsessions': session, 'reviews': review, 'sharelink': link, 'sharelinkvisit': visit,
+            'posts': post, 'dailyverse': verse, 'backgroundimage': picture, 'sessionrecordingoverride': override,
+            'sessionrecordingconfig': config, 'form': form, 'formsubmission': submission,
+            'announcementcategory': category, 'announcement': announcement,
+        }
+        for model, obj in records.items():
+            with self.subTest(model=model):
+                self.assertIn(self.client.get(admin_url(model)).status_code, (200, 302))  # one-row settings: 302
+                self.assertEqual(self.client.get(admin_url(model, 'change', obj.pk)).status_code, 200)
+
+    def test_one_row_settings_open_their_row(self):
+        settings = AnnouncementSettings.load()
+        config, _ = SessionRecordingConfig.objects.get_or_create(pk=1)
+        self.assertRedirects(self.client.get(admin_url('announcementsettings')),
+                             admin_url('announcementsettings', 'change', settings.pk))
+        self.assertRedirects(self.client.get(admin_url('sessionrecordingconfig')),
+                             admin_url('sessionrecordingconfig', 'change', config.pk))
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class BadgeTests(CatalogAdminTestCase):
+    """Statuses are badges with words."""
+
+    def test_announcement_states(self):
+        now = timezone.now()
+        Announcement.objects.all().delete()
+        for slug, status, starts, ends in [
+            ('live', 'active', now - timedelta(hours=1), None),
+            ('later', 'active', now + timedelta(days=1), None),
+            ('over', 'active', now - timedelta(days=3), now - timedelta(days=1)),
+            ('draft', 'draft', now, None),
+            ('preview', 'preview', now, None),
+        ]:
+            Announcement.objects.create(slug=slug, title=slug.title(), status=status, starts_at=starts, ends_at=ends)
+        body = self.client.get(admin_url('announcement')).content.decode()
+        for word in ('Live', 'Scheduled', 'Ended', 'Draft', 'Preview'):
+            self.assertIn(f'>{word}<', body)
+
+    def test_review_listening_session_and_form_badges(self):
+        Reviews.objects.create(station=self.station, ip_address='192.0.2.1', stars=2, verified=False)
+        ListeningSessions.objects.create(station=self.station, start_time=timezone.now(),
+                                         last_activity=timezone.now(), is_active=True)
+        Form.objects.create(slug='closed', title='Closed form', closes_at=timezone.now() - timedelta(days=1))
+        self.assertContains(self.client.get(admin_url('reviews')), '>Unverified<')
+        self.assertContains(self.client.get(admin_url('listeningsessions')), '>Active<')
+        self.assertContains(self.client.get(admin_url('form')), '>Closed<')
+
+    def test_stars_are_text_without_inline_colours(self):
+        Reviews.objects.create(station=self.station, ip_address='192.0.2.1', stars=3)
+        body = self.client.get(admin_url('reviews')).content.decode()
+        self.assertIn('★★★☆☆', body)
+        self.assertIn('3 of 5', body)
+        self.assertNotIn('color: #', body)
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class ViewTests(CatalogAdminTestCase):
+    """Each view (tab) selects its rows."""
+
+    def test_song_views(self):
+        artist = Artists.objects.create(name='A')
+        covered = Songs.objects.create(name='Covered', artist=artist, thumbnail_url='https://example.com/c.jpg')
+        bare = Songs.objects.create(name='Bare')
+        StationsNowPlayingHistory.objects.create(station=self.station, song=covered, timestamp=timezone.now())
+        self.assertEqual(self.rows(admin_url('songs') + '?view=no-cover'), [bare])
+        self.assertEqual(self.rows(admin_url('songs') + '?view=no-artist'), [bare])
+        self.assertEqual(self.rows(admin_url('songs') + '?view=most-played'), [covered])
+
+    def test_announcement_views(self):
+        now = timezone.now()
+        Announcement.objects.all().delete()
+        live = Announcement.objects.create(slug='live', title='Live', status='active', starts_at=now - timedelta(hours=1))
+        later = Announcement.objects.create(slug='later', title='Later', status='active',
+                                            starts_at=now + timedelta(days=1))
+        draft = Announcement.objects.create(slug='draft', title='Draft', status='draft', starts_at=now)
+        self.assertEqual(self.rows(admin_url('announcement') + '?view=live'), [live])
+        self.assertEqual(self.rows(admin_url('announcement') + '?view=scheduled'), [later])
+        self.assertEqual(self.rows(admin_url('announcement') + '?view=draft'), [draft])
+
+    def test_people_views(self):
+        registered = AppUsers.objects.create(email='person@example.invalid', anonymous_id='r1')
+        anonymous = AppUsers.objects.create(anonymous_id='a1', device_last_seen_at=timezone.now(),
+                                            device_fcm_token='token')
+        self.assertEqual(self.rows(admin_url('appusers') + '?view=registered'), [registered])
+        self.assertEqual(self.rows(admin_url('appusers') + '?view=anonymous'), [anonymous])
+        self.assertEqual(self.rows(admin_url('appusers') + '?view=seen-today'), [anonymous])
+        self.assertEqual(self.rows(admin_url('appusers') + '?view=push'), [anonymous])
+
+    def test_listening_sessions_open_on_the_last_day(self):
+        now = timezone.now()
+        recent = ListeningSessions.objects.create(station=self.station, start_time=now, last_activity=now,
+                                                  is_active=False)
+        ListeningSessions.objects.create(station=self.station, start_time=now - timedelta(days=3),
+                                         last_activity=now - timedelta(days=3), is_active=False)
+        self.assertEqual(self.rows(admin_url('listeningsessions')), [recent])
+        self.assertEqual(len(self.rows(admin_url('listeningsessions') + '?view=all')), 2)
+        self.assertEqual(self.rows(admin_url('listeningsessions') + '?view=active'), [])
+
+    def test_top_shared_puts_the_most_visited_first(self):
+        users = [AppUsers.objects.create(anonymous_id=f'u{index}') for index in range(3)]
+        low = ShareLink.objects.create(user=users[0], share_id='low', visit_count=1)
+        high = ShareLink.objects.create(user=users[1], share_id='high', visit_count=9)
+        ShareLink.objects.create(user=users[2], share_id='none', visit_count=0)
+        self.assertEqual(self.rows(admin_url('sharelink') + '?view=top'), [high, low])
+
+    def test_review_and_verse_views(self):
+        low = Reviews.objects.create(station=self.station, ip_address='192.0.2.1', stars=1, message='Bad')
+        Reviews.objects.create(station=self.station, ip_address='192.0.2.2', stars=5)
+        self.assertEqual(self.rows(admin_url('reviews') + '?view=low'), [low])
+        self.assertEqual(self.rows(admin_url('reviews') + '?view=with-message'), [low])
+        DailyVerse.objects.all().delete()
+        coming = DailyVerse.objects.create(reference='Coming', text='x', date=timezone.localdate() + timedelta(days=2))
+        undated = DailyVerse.objects.create(reference='Undated', text='x')
+        self.assertEqual(self.rows(admin_url('dailyverse') + '?view=upcoming'), [coming])
+        self.assertEqual(self.rows(admin_url('dailyverse') + '?view=undated'), [undated])
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class QueryCountTests(CatalogAdminTestCase):
+    """The busy lists cost the same queries however many rows they show."""
+
+    def count_queries(self, url):
+        self.client.get(url)  # warms per-process caches
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        return len(queries)
+
+    def add_songs(self, count):
+        start = Songs.objects.count()
+        artists = Artists.objects.bulk_create([Artists(name=f'Artist {start + i}') for i in range(count)])
+        Songs.objects.bulk_create([
+            Songs(name=f'Song {start + i}', artist=artist, thumbnail_url='https://example.com/c.jpg')
+            for i, artist in enumerate(artists)
+        ])
+
+    def test_songs_list(self):
+        for url in (admin_url('songs'), admin_url('songs') + '?view=most-played', admin_url('artists')):
+            with self.subTest(url=url):
+                self.add_songs(3)
+                small = self.count_queries(url)
+                self.add_songs(30)
+                with self.assertNumQueries(small):
+                    self.client.get(url)
+
+    def test_announcements_list(self):
+        url = admin_url('announcement')
+        small = self.count_queries(url)
+        for index in range(15):
+            Announcement.objects.create(slug=f'more-{index}', title='x', status='active',
+                                        starts_at=timezone.now() - timedelta(hours=1))
+        with self.assertNumQueries(small):
+            self.client.get(url)
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class ActionsActOnPostTests(CatalogAdminTestCase):
+    """What changes something asks first and acts only on a POST that confirms."""
+
+    def setUp(self):
+        super().setUp()
+        self.announcement = Announcement.objects.get(slug='whatsapp-versetul-zilei')
+        self.announcement.status = 'active'
+        self.announcement.starts_at = timezone.now() - timedelta(hours=1)
+        self.announcement.push_enabled = True
+        self.announcement.save()
+        AppUsers.objects.create(anonymous_id='p1', device_platform='android', device_fcm_token='t1')
+        self.push_url = admin_url('announcement', 'send_push_notification', self.announcement.pk)
+
+    def test_push_confirmation_in_a_dialog_sends_nothing(self):
+        with patch.dict(os.environ, CONFIGURED), patch(SEND_DELAY) as delay:
+            dialog = self.client.get(self.push_url, headers={'HX-Request': 'true', 'X-UI-Container': 'dialog'})
+            unconfirmed = self.client.post(self.push_url, {}, headers={'HX-Request': 'true',
+                                                                      'X-UI-Container': 'dialog'})
+        self.assertEqual(dialog.status_code, 200)
+        self.assertContains(dialog, 'name="confirm" value="yes"')
+        self.assertContains(dialog, 'Send now')
+        self.assertEqual(unconfirmed.status_code, 422)  # the question again, as a form that wasn't sent
+        self.assertContains(unconfirmed, 'name="confirm" value="yes"', status_code=422)
+        delay.assert_not_called()
+
+    def test_confirming_in_the_dialog_queues_the_send(self):
+        with patch.dict(os.environ, CONFIGURED), patch(SEND_DELAY) as delay:
+            response = self.client.post(self.push_url, {'confirm': 'yes'},
+                                        headers={'HX-Request': 'true', 'X-UI-Container': 'dialog'})
+        self.assertIn('HX-Trigger', response.headers)
+        delay.assert_called_once_with(self.announcement.pk)
+
+    def test_the_record_page_offers_push_as_its_primary_action(self):
+        with patch.dict(os.environ, CONFIGURED):
+            response = self.client.get(admin_url('announcement', 'change', self.announcement.pk))
+        self.assertContains(response, self.push_url)
+        self.assertContains(response, 'Send push notification')
+
+    def test_rotating_the_preview_token_needs_a_confirming_post(self):
+        settings = AnnouncementSettings.load()
+        token = settings.preview_token
+        url = admin_url('announcementsettings', 'rotate_preview_token', settings.pk)
+        self.assertContains(self.client.get(url), 'name="confirm" value="yes"')
+        settings.refresh_from_db()
+        self.assertEqual(settings.preview_token, token)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(get_user_model().objects.get(email='admin@example.com'))
+        csrf_client.get(url)
+        self.assertEqual(csrf_client.post(url, {'confirm': 'yes'}).status_code, 403)
+        csrf_client.post(url, {'confirm': 'yes', 'csrfmiddlewaretoken': csrf_client.cookies['csrftoken'].value})
+        settings.refresh_from_db()
+        self.assertNotEqual(settings.preview_token, token)
+
+    def test_the_list_saves_its_editable_fields(self):
+        DailyVerse.objects.all().delete()
+        verse = DailyVerse.objects.create(reference='Test 1:1', text='x', enabled=False)
+        response = self.client.post(admin_url('dailyverse'), {
+            'form-TOTAL_FORMS': '1', 'form-INITIAL_FORMS': '1', 'form-0-id': str(verse.pk),
+            'form-0-date': '2031-02-03', 'form-0-enabled': 'on', '_save': '1',
+        })
+        self.assertEqual(response.status_code, 302)
+        verse.refresh_from_db()
+        self.assertEqual((verse.date, verse.enabled), (date(2031, 2, 3), True))
+        self.assertContains(self.client.get(admin_url('dailyverse')), 'name="_save"')
