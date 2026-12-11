@@ -10,6 +10,7 @@ both. The old `<id>/details/` address opens the list with the drawer open."""
 import unfold.decorators
 from django.contrib import admin
 from django.template.loader import render_to_string
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 from django.utils.http import urlencode
@@ -31,9 +32,11 @@ from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
 from ..access import account_for, owner_for
 from ..models import PartnerStation
 from ..partner_admin import PartnerModelAdmin
-from ..services import answers
+from ..services import answers, station_reviews
 from ..views.pages import terms_banner
-from ..views.stations import StationEditPage, StationLogoPage, StationRemovePage, can_ask_to_remove
+from ..views.stations import (
+    StationConfirmPage, StationEditPage, StationLogoPage, StationRemovePage, can_ask_to_remove,
+)
 
 SHOWN, HIDDEN, LEAVING = 'shown', 'hidden', 'leaving'
 SHOWN_LABELS = {SHOWN: 'success', HIDDEN: '', LEAVING: 'warning'}
@@ -69,6 +72,7 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
             path('<path:object_id>/details/', self.admin_site.admin_view(self.old_details_link),
                  name='partners_partnerstation_details'),
             page(StationRemovePage, '<path:object_id>/remove/', 'remove'),
+            page(StationConfirmPage, '<path:object_id>/confirm/', 'confirm'),
             page(StationLogoPage, '<path:object_id>/new-logo/', 'logo'),
         ] + super().get_urls()
 
@@ -146,7 +150,7 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
     # The record page --------------------------------------------------------------------------------------------
 
     def partner_edit_url(self, request, obj):
-        return reverse('admin:partners_partnerstation_details', args=(obj.pk,))
+        return edit_url(obj.pk)  # the drawer, as "Change details"
 
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
@@ -170,6 +174,13 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
         if answers.pending_removal(agreement, obj):
             return NextStep(_('Removal requested'), _('We check the request within 7 days. Saving its details again '
                                                       'cancels it.'), tone='warn')
+        if station_reviews.is_pending(obj):
+            # Until the owner saves its details or confirms them (services/station_reviews.py).
+            confirm = Action(_('The details are correct'), href=reverse('admin:partners_partnerstation_confirm',
+                                                                         args=(obj.pk,)),
+                             icon='check', post=True, token=get_token(request))
+            return NextStep(_('Check this station'), _("Check the station's details, then save them or confirm they "
+                                                       "are correct."), action=confirm, tone='brand')
         if agreement.to_review:
             return NextStep(_('Changes in review'), _('We are checking the changes you sent. Until then, listeners '
                                                       'see the details below.'), tone='info')

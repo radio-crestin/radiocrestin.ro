@@ -82,11 +82,14 @@ Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can b
 guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
 done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
-Then a station owner goes through its stations, one at a time (`…/statii/<id>/`, "Station 1 of 3": "Change
-details"'s form, "Save and continue" records an answer for review, "Later" puts it off); after the last, Home.
-The guide isn't forced: leaving it, Home shows "Complete your stations' details" (and "My stations" its count) until
-each station was saved (in the guide or in My stations) or put off (`PartnerAccount.guided_stations`). A producer
-goes to Home after the terms. After signing in a partner always lands on Home, unless the link was to one of its own
+Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
+saves its details (the edit drawer) or presses "The details are correct" ("Datele sunt corecte") on its page (the user,
+2026-12-11: the stations guide, one station at a time, is gone; its old addresses lead to My stations or the
+station's page). Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and
+agreement, so a station given to another owner waits for that owner's. One definition, `services/station_reviews.py`,
+drives the station page's banner ("Check this station"), My stations' "To review" tab and column (`needs_review_q`,
+`annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
+station is reviewed, saved or deleted) and Home's "Complete your stations' details" (to the list's `?view=review`). After signing in a partner always lands on Home, unless the link was to one of its own
 pages that isn't a list (`middleware.landing`, from the account adapter).
 
 ## The partner's pages
@@ -103,9 +106,7 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
   with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
   remove" (a dialog; never the only station); the old `<id>/details/` address opens the list with the drawer open.
-  The sidebar's count by "My stations" is the stations still waiting for the partner's review, as the guide and
-  Home's card count them (`badges.stations_to_review`: cached per owner, forgotten when one is reviewed or a station
-  changes). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
+  Each station waits for the owner's review (above, "The first steps"). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
   page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
 - **Terms**: what stands, a new version to accept (who doesn't agree deletes its account before it applies), the

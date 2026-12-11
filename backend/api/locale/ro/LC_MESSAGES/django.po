@@ -19438,3 +19438,28 @@ msgid_plural "Your %(count)s stations are disabled and taken off the Radio Creș
 msgstr[0] "Stația dumneavoastră este dezactivată și scoasă de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
 msgstr[1] "Cele %(count)s stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
 msgstr[2] "Cele %(count)s de stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
+
+# t4 (portal-accounts): each station waits for its owner's review (2026-12-11).
+msgid "The details are correct"
+msgstr "Datele sunt corecte"
+
+msgid "Check this station"
+msgstr "Verificați stația"
+
+msgid "Check the station's details, then save them or confirm they are correct."
+msgstr "Verificați datele stației și salvați-le sau confirmați că sunt corecte."
+
+msgid "Details saved"
+msgstr "Date salvate"
+
+msgid "Confirmed as correct"
+msgstr "Confirmate ca fiind corecte"
+
+msgid "Reviewed at"
+msgstr "Verificată la"
+
+msgid "The partner's address when it reviewed the station (kept if its login is deleted)."
+msgstr "Adresa partenerului când a verificat stația (păstrată și dacă îi este șters contul)."
+
+msgid "Thank you! %(title)s no longer waits for your review."
+msgstr "Vă mulțumim! %(title)s nu mai așteaptă verificarea dumneavoastră."
