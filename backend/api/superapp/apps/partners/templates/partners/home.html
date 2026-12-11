@@ -8,18 +8,19 @@
     {% endif %}
     <section class="flex flex-col gap-3" aria-label="Stații">
         {% for card in stations %}
-            <a class="el-card flex items-center gap-4 p-4" href="{% url 'partners:station' card.station.pk %}">
-                {% if card.station.thumbnail_url %}<img class="w-12 h-12 rounded-control object-cover shrink-0" src="{{ card.station.thumbnail_url }}" alt="" width="48" height="48" loading="lazy">{% else %}<span class="w-12 h-12 rounded-control bg-bg-sub shrink-0 flex items-center justify-center text-text-3" aria-hidden="true">{% icon "wave" size=20 %}</span>{% endif %}
-                <span class="flex flex-col gap-1 min-w-0 flex-1">
-                    <span class="text-[16px] leading-6 font-semibold text-text truncate">{{ card.station.title }}</span>
-                    <span class="flex flex-wrap items-center gap-2">
-                        {% if card.removal %}<span class="el-pill el-p-warn">Cerere de eliminare</span>
-                        {% elif card.shown %}<span class="el-pill el-p-ok">Apare pe site și în aplicații</span>
-                        {% else %}<span class="el-pill el-p-neutral">Nu apare încă</span>{% endif %}
-                        {% if card.new_logo %}<span class="el-pill el-p-info">Siglă nouă în verificare</span>{% endif %}
-                    </span>
+            {# The pills on their own row, under the name: on a phone they would run under the button beside it. #}
+            <a class="el-card flex flex-col gap-2 p-4" href="{% url 'partners:station' card.station.pk %}">
+                <span class="flex items-center gap-4">
+                    {% if card.station.thumbnail_url %}<img class="w-12 h-12 rounded-control object-cover shrink-0" src="{{ card.station.thumbnail_url }}" alt="" width="48" height="48" loading="lazy">{% else %}<span class="w-12 h-12 rounded-control bg-bg-sub shrink-0 flex items-center justify-center text-text-3" aria-hidden="true">{% icon "wave" size=20 %}</span>{% endif %}
+                    <span class="text-[16px] leading-6 font-semibold text-text truncate min-w-0 flex-1">{{ card.station.title }}</span>
+                    <span class="el-btn shrink-0">Modificați</span>
                 </span>
-                <span class="el-btn shrink-0">Modificați</span>
+                <span class="flex flex-wrap items-center gap-2 pl-16">
+                    {% if card.removal %}<span class="el-pill el-p-warn">Cerere de eliminare</span>
+                    {% elif card.shown %}<span class="el-pill el-p-ok">Apare pe site și în aplicații</span>
+                    {% else %}<span class="el-pill el-p-neutral">Nu apare încă</span>{% endif %}
+                    {% if card.new_logo %}<span class="el-pill el-p-info">Siglă nouă în verificare</span>{% endif %}
+                </span>
             </a>
         {% empty %}
             <div class="el-card el-card-body text-text-2">Nu aveți stații active în Radio Creștin. Adăugați una mai jos.</div>
