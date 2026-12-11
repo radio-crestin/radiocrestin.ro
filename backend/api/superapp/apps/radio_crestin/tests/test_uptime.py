@@ -140,6 +140,9 @@ class UptimeTests(TestCase):
         minutes = dict(found.points)
         self.assertEqual((minutes[at(3, 0)], minutes[at(4, 0)], minutes[at(5, 0)]), (None, None, 360))
         self.assertIsNone(found.previous)  # the week before: nothing recorded
+        log.return_value = at(1, 23)  # the log covers only the last hour of the week before: no comparison yet
+        cache.clear()
+        self.assertEqual(uptime.uptime(ids(self.one), self.week(PREVIOUS_PERIOD), NOW).compare_points, [])
         before = window_between(date(2026, 11, 1), date(2026, 11, 7), DAY, NO_COMPARISON, now=NOW)
         log.return_value = at(9, 0)
         self.assertTrue(uptime.uptime(ids(self.one), before, NOW).empty)
@@ -190,6 +193,7 @@ class UptimeTests(TestCase):
         self.assertLess(uptime.uptime(ids(self.one), self.week(), NOW).value, 100.0)
 
 
+@override_settings(CACHES=LOCMEM_CACHE)
 @patch.object(uptime, 'log_started', return_value=LOG_START)
 class OverviewTests(TestCase):
     def setUp(self):

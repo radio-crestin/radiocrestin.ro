@@ -11,7 +11,8 @@ Reading, over a window [start, end) of the dashboard, one query (the stations jo
 - Uptime = 1 − downtime / watched time, over every station together (a station down 1 h of 100 station-hours: 99 %).
 - Per bucket: the minutes down; a bucket nobody was watched in (before the log began, after now) is a gap.
 - The period compared with is clipped to the same length as the current one so far (this week until now against
-  last week until the same moment).
+  last week until the same moment), and compared only once the log covers all of it (a few hours of it would read
+  as 100 %).
 Nothing older than LOG_KEPT is kept (forget_old, daily).
 """
 from __future__ import annotations
@@ -183,7 +184,8 @@ def _uptime(station_ids, window, now) -> Uptime:
     value = _percent(_down_seconds(outages, watched, window.start, window.end, now),
                      _watched_seconds(watched, window.start, window.end, now))
     points = _bucket_minutes(window.buckets(), window.interval, outages, watched, window.start, window.end, now)
-    if not window.compared:
+    began = log_started()
+    if not window.compared or began is None or began > window.compare_start:
         return Uptime(value, None, points, [], len(current))
     then = window.compare_start + (now - window.start)  # the same moment of the period compared with
     previous = _percent(_down_seconds(outages, watched, window.compare_start, window.compare_end, then),

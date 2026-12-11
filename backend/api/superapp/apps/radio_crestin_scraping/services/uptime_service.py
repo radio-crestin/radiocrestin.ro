@@ -73,6 +73,6 @@ class UptimeService:
     @transaction.atomic
     def _create_station_uptime(station_id: int, fields: Dict[str, Any], since) -> None:
         # A report racing this one may have made the row: then only its fields change, never its status_since.
-        uptime, _ = StationsUptime.objects.update_or_create(
+        row, _ = StationsUptime.objects.update_or_create(
             station_id=station_id, defaults=fields, create_defaults={**fields, 'status_since': since})
-        Stations.objects.filter(id=station_id).update(latest_station_uptime=uptime)
+        Stations.objects.filter(id=station_id).update(latest_station_uptime=row)
