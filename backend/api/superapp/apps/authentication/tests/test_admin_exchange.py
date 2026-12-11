@@ -67,6 +67,37 @@ class WrittenAtSignInTests(Signed):
                 self.assertEqual(self.client.get(reverse(f"admin:{name}_add")).status_code, 403)
 
 
+class SuperusersChangeTests(Signed):
+    """Email addresses and social sign-ins: staff with every Django permission on them only view them."""
+
+    def setUp(self):
+        from allauth.account.models import EmailAddress
+
+        self.member = make_user("member@example.com", is_staff=False)
+        self.address = EmailAddress.objects.create(user=self.member, email=self.member.email, verified=True)
+        self.staff = grant(make_user("staff@example.com"), *[
+            f"{verb}_{model}" for verb in ("view", "add", "change") for model in ("emailaddress", "socialapp")
+        ])
+        self.login(self.staff)
+
+    def test_staff_may_view_but_not_change_an_email_address(self):
+        url = reverse("admin:account_emailaddress_change", args=[self.address.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url, {"user": self.member.pk, "email": "taken@example.com", "verified": "on", "primary": "on"})
+        self.address.refresh_from_db()
+        self.assertEqual(self.address.email, "member@example.com")
+        field = reverse("admin:account_emailaddress_field", args=[self.address.pk, "email"])
+        self.assertEqual(self.client.post(field, {"email": "taken@example.com"}).status_code, 403)
+
+    def test_staff_add_no_social_application(self):
+        self.assertEqual(self.client.get(reverse("admin:socialaccount_socialapp_add")).status_code, 403)
+
+    def test_a_superuser_still_changes_them(self):
+        self.login(make_user("root@example.com", is_superuser=True))
+        url = reverse("admin:account_emailaddress_field", args=[self.address.pk, "verified"])
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+
 class ThemePathsTests(Signed):
     """A staff account with the plain permission to change users, not a superuser."""
 
