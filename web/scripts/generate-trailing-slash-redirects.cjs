@@ -14,8 +14,8 @@ const path = require("node:path");
 const DIST = path.join(__dirname, "..", "dist", "client");
 const MAX_STATIC_RULES = 2000; // Cloudflare's limit for static _redirects rules
 
-// The secret agreement pages, /actualizare-radio/<slug>/<code>/ (a station) and
-// /actualizare-producator/<slug>/<code>/ (a music producer), render on the Worker (no file in dist/client/):
+// The old secret update links, /actualizare-radio/<slug>/<code>/ (a station) and
+// /actualizare-producator/<slug>/<code>/ (a music producer), which the Worker redirects to the partner portal:
 // their slashless URLs get the same 308 as every page's. The Worker answers /<page>/* itself
 // (`run_worker_first`) and leaves an unknown route, such as a slashless one, to these rules.
 const DYNAMIC_RULES = ["actualizare-radio", "actualizare-producator"].flatMap((page) => [

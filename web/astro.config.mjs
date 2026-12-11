@@ -8,8 +8,8 @@ export default defineConfig({
   // canonicals and the sitemap use the trailing-slash form to match.
   trailingSlash: "always",
   // Every page is prerendered and served as a static asset, as before; only the pages that set
-  // `export const prerender = false` (the agreement pages, /actualizare-radio/<slug>/<code>/ and
-  // /actualizare-producator/…) render on demand, on the Worker (wrangler.jsonc `run_worker_first`).
+  // `export const prerender = false` (the old update links, /actualizare-radio/<slug>/<code>/ and
+  // /actualizare-producator/…, redirected to the partner portal) run on the Worker (wrangler.jsonc `run_worker_first`).
   output: "static",
   adapter: cloudflare({
     // Prerendering runs on Node, as it did without the adapter: build-time code uses Node APIs.

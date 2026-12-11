@@ -8,7 +8,7 @@ interface FooterLinksProps {
 }
 
 export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps) {
-  // Read while rendering: a Worker's clock stands at 1970 outside a request (the agreement pages render there).
+  // Read while rendering: a Worker's clock stands at 1970 outside a request (a page rendered on demand runs there).
   const year = new Date().getFullYear();
   return (
     <footer className={styles.footer}>
