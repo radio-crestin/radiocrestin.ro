@@ -7,6 +7,10 @@ export interface IReview {
   created_at: string;
   updated_at: string;
   verified?: boolean;
+  /** The station's public reply, plain text with its newlines; null without one or when staff hid it. */
+  station_reply?: string | null;
+  /** When the reply was written or last edited (ISO 8601). */
+  station_reply_at?: string | null;
 }
 
 export interface IReviewsStats {

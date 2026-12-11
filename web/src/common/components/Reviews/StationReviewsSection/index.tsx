@@ -5,12 +5,19 @@ import Star from "@/icons/Star";
 import { getStationReviews } from "@/services/getStations";
 import type { IReview } from "@/models/Station";
 import { formatReviewDate } from "@/utils";
+import StationReply from "@/components/Reviews/StationReply";
 import { CONTACT_PATHS, STATION_REPORT_LINK } from "@/components/Contact/copy";
 
 // Memoized on the reviews array (only replaced by a fetch): the section
 // re-renders with every station switch and 10s metadata poll, and
 // reconciling hundreds of rows (5 stars each) on each one is wasted work.
-const ReviewsList = memo(function ReviewsList({ reviews }: { reviews: IReview[] }) {
+const ReviewsList = memo(function ReviewsList({
+  reviews,
+  stationTitle,
+}: {
+  reviews: IReview[];
+  stationTitle: string;
+}) {
   return (
     <div className={styles.reviews_list}>
       {reviews.map((review) => (
@@ -28,6 +35,7 @@ const ReviewsList = memo(function ReviewsList({ reviews }: { reviews: IReview[] 
           {review.message && (
             <p className={styles.review_message}>{review.message}</p>
           )}
+          <StationReply review={review} stationTitle={stationTitle} />
         </div>
       ))}
     </div>
@@ -149,7 +157,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
       {isLoading ? (
         <p className={styles.loading}>Se incarca recenziile...</p>
       ) : (
-        reviews.length > 0 && <ReviewsList reviews={reviews} />
+        reviews.length > 0 && <ReviewsList reviews={reviews} stationTitle={stationTitle} />
       )}
       {reportLink}
     </section>
