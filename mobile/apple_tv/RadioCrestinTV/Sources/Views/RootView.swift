@@ -585,7 +585,6 @@ private struct HomeScreensaver: View {
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
             restsSoonOnPlayer: isPlaying,
-            isVideo: isPlaying && player.isVideoContent,
             condition: { player.wantsToPlay || verses.verse != nil },
             onWake: onWake
         ) {

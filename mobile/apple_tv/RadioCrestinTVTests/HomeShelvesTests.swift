@@ -520,25 +520,15 @@ final class RestDelayTests: XCTestCase {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
     }
 
-    /// "by default after 5s display it if the user is not moving the
-    /// cursor and not interacting"
-    func test_five_seconds_after_a_tune_in_or_on_the_player() {
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 5)
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 5)
-    }
-
-    /// "for videos, decrease the time displaying the media controls to
-    /// 3s, for radio keep the default one"
-    func test_a_video_rests_sooner() {
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true, isVideo: true), 3)
-        XCTAssertEqual(
-            RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true, isVideo: true), 3
-        )
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, isVideo: true), 300)
+    /// "reduce the display of the screensaver to be faster at 3s", for a
+    /// radio as for a video.
+    func test_three_seconds_after_a_tune_in_or_on_the_player() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 3)
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 3)
     }
 
     func test_a_shorter_delay_stays() {
-        XCTAssertEqual(RestDelay.current(delay: 4, afterTuneIn: true), 4)
+        XCTAssertEqual(RestDelay.current(delay: 2, afterTuneIn: true), 2)
     }
 
     /// The screensaver turned off ("Oprit") stays off.

@@ -262,10 +262,8 @@ struct IdleOverlay<Content: View>: View {
     /// Back on it is the system's, which leaves the app (the home screen's
     /// resting screen), instead of waking the screen.
     var backLeaves = false
-    /// A video plays: it rests into the video sooner (`RestDelay`).
-    var isVideo = false
-    /// Shows after `RestDelay.onPlayer` while the main screen's focus is
-    /// on the player (`PlayerFocus`).
+    /// Shows after `RestDelay.soon` while the main screen's focus is on
+    /// the player (`PlayerFocus`).
     var restsSoonOnPlayer = false
     @ViewBuilder let content: () -> Content
 
@@ -291,7 +289,6 @@ struct IdleOverlay<Content: View>: View {
         restSoonRequest: Int = 0,
         backLeaves: Bool = false,
         restsSoonOnPlayer: Bool = false,
-        isVideo: Bool = false,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
@@ -305,7 +302,6 @@ struct IdleOverlay<Content: View>: View {
         self.restSoonRequest = restSoonRequest
         self.backLeaves = backLeaves
         self.restsSoonOnPlayer = restsSoonOnPlayer
-        self.isVideo = isVideo
         _isShowing = State(initialValue: startsShowing)
     }
 
@@ -317,8 +313,7 @@ struct IdleOverlay<Content: View>: View {
 
     private var currentDelay: TimeInterval {
         RestDelay.current(delay: delay, afterTuneIn: restsSoon,
-                          onPlayer: restsSoonOnPlayer && playerFocus.isOnPlayer,
-                          isVideo: isVideo)
+                          onPlayer: restsSoonOnPlayer && playerFocus.isOnPlayer)
     }
 
     var body: some View {
@@ -461,38 +456,27 @@ struct IdleOverlay<Content: View>: View {
 /// How long the remote rests before the resting screen shows.
 enum RestDelay {
     /// After a station is tuned in from a card, and on the player's
-    /// buttons: 5 s without a press (the user: "by default after 5s display
-    /// it if the user is not moving the cursor and not interacting"; a
-    /// minute before); the listener's own delay when shorter. The corner,
+    /// buttons, a radio's or a video's: 3 s without a press (the user:
+    /// "reduce the display of the screensaver to be faster at 3s"; 5 s for
+    /// a radio before); the listener's own delay when shorter. The corner,
     /// its menu and the rows keep the listener's delay.
-    static let afterTuneIn: TimeInterval = 5
-    /// While the focus rests on the player's buttons: the station plays
-    /// and nothing else is being looked at.
-    static let onPlayer: TimeInterval = 5
-
-    /// A video's page rests into the video alone after 3 s, after a
-    /// tune-in or a press on its buttons, as its player hides its controls
-    /// (`VideoControls`). A radio station after 5 s.
-    static let video: TimeInterval = 3
+    static let soon: TimeInterval = 3
 
     /// The listener's delay, shorter after a tune-in or on the player.
     /// None when the listener turned the screensaver off.
     static func current(
         delay: TimeInterval,
         afterTuneIn: Bool,
-        onPlayer: Bool = false,
-        isVideo: Bool = false
+        onPlayer: Bool = false
     ) -> TimeInterval {
         guard delay > 0 else { return delay }
-        if isVideo, afterTuneIn || onPlayer { return min(delay, Self.video) }
-        if onPlayer { return min(delay, Self.onPlayer) }
-        return afterTuneIn ? min(delay, Self.afterTuneIn) : delay
+        return afterTuneIn || onPlayer ? min(delay, soon) : delay
     }
 }
 
 /// Whether the main screen's focus is on the player's buttons (not the
 /// corner, not the rows): the screensaver then comes after
-/// `RestDelay.onPlayer`.
+/// `RestDelay.soon`.
 @MainActor
 final class PlayerFocus: ObservableObject {
     static let shared = PlayerFocus()
