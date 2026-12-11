@@ -24,8 +24,8 @@ struct HomeHero: View {
     /// The line under the title is a button over the hero (`HomeChrome`):
     /// a playlist's, which opens its items. Its room stays.
     var subtitleIsButton = false
-    /// Beside the station's name: a spinner while it loads, "În pauză".
-    var sign: PlaybackSign.Shown = .none
+    /// The station's audio is on its way: its song's lines as a skeleton.
+    var isLoading = false
 
     var body: some View {
         details
@@ -86,24 +86,27 @@ struct HomeHero: View {
     /// make the station bigger, with minimal layout shift").
     private var lines: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Theme.Spacing.md) {
-                StationInfoLine(station: station, size: 24, nameSize: Self.nameSize)
-                PlaybackSign(shown: sign, size: 20, showsPaused: false)
+            StationInfoLine(station: station, size: 24, nameSize: Self.nameSize)
+                .frame(height: Self.statusHeight, alignment: .leading)
+            SkeletonLine(isBlank: subtitle.isEmpty, isLoading: isLoading,
+                         bar: CGSize(width: 240, height: 20)) {
+                Text(subtitle)
+                    .font(.system(size: Self.songSize))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+                    .opacity(subtitleIsButton ? 0 : 1)
             }
-            .frame(height: Self.statusHeight, alignment: .leading)
-            Text(HomeHeroText.subtitle(station))
-                .font(.system(size: Self.songSize))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .contentTransition(.opacity)
-                .opacity(subtitleIsButton ? 0 : 1)
-                .frame(height: Self.songHeight, alignment: .leading)
-                .padding(.top, Self.subtitleGap)
-            MarqueeText(text: title.isEmpty ? " " : title,
-                        font: .system(size: Self.titleSize, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(height: Self.titleHeight, alignment: .leading)
-                .padding(.top, Self.titleGap)
+            .frame(height: Self.songHeight, alignment: .leading)
+            .padding(.top, Self.subtitleGap)
+            SkeletonLine(isBlank: title.isEmpty, isLoading: isLoading,
+                         bar: CGSize(width: 380, height: 34)) {
+                MarqueeText(text: title.isEmpty ? " " : title,
+                            font: .system(size: Self.titleSize, weight: .heavy))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .frame(height: Self.titleHeight, alignment: .leading)
+            .padding(.top, Self.titleGap)
         }
         .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
         // Readable over a bright picture or video.
@@ -112,6 +115,8 @@ struct HomeHero: View {
     }
 
     private var title: String { itemTitle ?? HomeHeroText.title(station) }
+
+    private var subtitle: String { HomeHeroText.subtitle(station) }
 
     /// The app's content-change fade.
     private static let songChange: Animation = .easeInOut(duration: 0.25)

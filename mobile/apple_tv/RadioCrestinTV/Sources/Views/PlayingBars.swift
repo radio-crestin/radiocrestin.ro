@@ -82,33 +82,18 @@ struct PlaybackSign: View {
     let shown: Shown
     /// The badge's text size.
     var size: CGFloat = 18
-    /// Off on a page whose play button already says it (the user: "in the
-    /// station page, don't display In pauza, because we already have the
-    /// pause button"): only the spinner, in its own room.
-    var showsPaused = true
 
     enum Shown: Equatable { case none, loading, paused }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            // The badge keeps the room, shown or not.
-            if showsPaused {
-                PausedBadge(size: size)
-                    .opacity(shown == .paused ? 1 : 0)
-            } else {
-                Color.clear.frame(width: size * 1.5, height: size * 1.5)
-            }
-            // Turning only while it shows. The system's spinner came out
-            // small and grey beside the name.
-            if shown == .loading {
-                Spinner(side: size * 1.5)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.15), value: shown)
-        .accessibilityElement(children: .ignore)
-        .accessibilityHidden(shown == .none || (shown == .paused && !showsPaused))
-        .accessibilityLabel(shown == .loading ? "Se încarcă" : "În pauză")
+        // The badge keeps the room, shown or not. Loading shows on the song's
+        // lines instead (`LoadingSkeleton`); a spinner turned here.
+        PausedBadge(size: size)
+            .opacity(shown == .paused ? 1 : 0)
+            .animation(.easeInOut(duration: 0.15), value: shown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityHidden(shown != .paused)
+            .accessibilityLabel("În pauză")
     }
 
     /// Loading wins while it connects; a station that can't play here (a
@@ -129,20 +114,81 @@ extension PlaybackSign.Shown {
     }
 }
 
-/// A white arc turning, the size of a line of text.
-private struct Spinner: View {
-    let side: CGFloat
+/// While a station loads, its song's lines as a light skeleton: they dim and
+/// brighten softly, and a blank line shows a soft bar in its place
+/// (`SkeletonLine`). Nothing for a load shorter than `grace`, then it rises
+/// slowly: a quick load shows nothing, a longer one fades in (the user: "the
+/// loading animation should be a slight skeleton for the metadata, if it's
+/// less than 1s don't even display it, or display progresivvely"). It took
+/// the place of a spinner beside the station's name.
+struct LoadingSkeleton: ViewModifier {
+    let isLoading: Bool
+    /// A blank line's bar: hidden until the skeleton shows.
+    var appears = false
 
-    @State private var isTurning = false
+    @State private var shownSince: Date?
+
+    /// A load this short shows nothing.
+    static let grace: Duration = .milliseconds(700)
+    /// From nothing to the skeleton's full strength.
+    static let rise: TimeInterval = 1.0
+    /// One breath: dimmer, then bright again.
+    static let period: TimeInterval = 1.6
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: shownSince == nil)) { timeline in
+            content.opacity(Self.opacity(at: timeline.date, since: shownSince, appears: appears))
+        }
+        .animation(.easeOut(duration: 0.3), value: shownSince == nil)
+        .task(id: isLoading) {
+            guard isLoading else {
+                shownSince = nil
+                return
+            }
+            try? await Task.sleep(for: Self.grace)
+            guard !Task.isCancelled else { return }
+            shownSince = Date()
+        }
+    }
+
+    /// A line's opacity: 1 at rest, breathing between 0.8 and 0.45 once the
+    /// skeleton has risen; a bar's: 0 at rest, between 1 and 0.55.
+    static func opacity(at date: Date, since: Date?, appears: Bool) -> Double {
+        guard let since else { return appears ? 0 : 1 }
+        let elapsed = max(0, date.timeIntervalSince(since))
+        let strength = min(1, elapsed / rise)
+        let breath = (1 - cos(2 * .pi * elapsed / period)) / 2
+        return appears
+            ? strength * (1 - 0.45 * breath)
+            : 1 - strength * (0.2 + 0.35 * breath)
+    }
+}
+
+extension View {
+    /// The song's lines while what plays loads (`LoadingSkeleton`).
+    func loadingSkeleton(_ isLoading: Bool, appears: Bool = false) -> some View {
+        modifier(LoadingSkeleton(isLoading: isLoading, appears: appears))
+    }
+}
+
+/// A line of the song (its title, its artist) in the skeleton: blank while
+/// what plays loads, a soft bar of `bar`'s size stands in its place.
+struct SkeletonLine<Line: View>: View {
+    let isBlank: Bool
+    let isLoading: Bool
+    let bar: CGSize
+    @ViewBuilder let line: () -> Line
 
     var body: some View {
-        Circle()
-            .trim(from: 0.15, to: 1)
-            .stroke(.white, style: StrokeStyle(lineWidth: side * 0.14, lineCap: .round))
-            .frame(width: side, height: side)
-            .rotationEffect(.degrees(isTurning ? 360 : 0))
-            .animation(.linear(duration: 0.9).repeatForever(autoreverses: false),
-                       value: isTurning)
-            .onAppear { isTurning = true }
+        ZStack(alignment: .leading) {
+            if isBlank {
+                RoundedRectangle(cornerRadius: bar.height / 2, style: .continuous)
+                    .fill(.white.opacity(0.16))
+                    .frame(width: bar.width, height: bar.height)
+                    .loadingSkeleton(isLoading, appears: true)
+                    .accessibilityHidden(true)
+            }
+            line().loadingSkeleton(isLoading)
+        }
     }
 }

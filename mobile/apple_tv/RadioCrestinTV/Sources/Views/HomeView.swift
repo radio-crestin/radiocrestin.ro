@@ -847,11 +847,7 @@ private struct PlayingStationHero: View {
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
                     showsVideo: isCurrent && player.isVideoContent,
                     subtitleIsButton: station.kind == .playlist,
-                    sign: PlaybackSign.shown(
-                        isConnecting: connecting.isOn,
-                        wantsToPlay: !isCurrent || !appState.isPlaybackPaused,
-                        canPlay: !station.hasOnlyUnplayableItems
-                    )
+                    isLoading: connecting.isOn
                 )
             } else {
                 Color.clear

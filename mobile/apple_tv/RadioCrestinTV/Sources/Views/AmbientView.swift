@@ -209,17 +209,25 @@ struct AmbientNowPlaying: View {
     /// to its end; the artist's later, so the two don't move together.
     private func songLines(title: String, artist: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            MarqueeText(text: artist.isEmpty ? " " : artist, font: .system(size: 28),
-                        startDelay: .seconds(6), truncatesAtRest: true)
-                .foregroundStyle(.white.opacity(0.85))
-                .accessibilityHidden(artist.isEmpty)
-            MarqueeText(text: title.isEmpty ? " " : title,
-                        font: .system(size: 44, weight: .heavy),
-                        truncatesAtRest: true)
-                .foregroundStyle(.white)
-                .accessibilityHidden(title.isEmpty)
+            SkeletonLine(isBlank: artist.isEmpty, isLoading: isLoading,
+                         bar: CGSize(width: 200, height: 18)) {
+                MarqueeText(text: artist.isEmpty ? " " : artist, font: .system(size: 28),
+                            startDelay: .seconds(6), truncatesAtRest: true)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .accessibilityHidden(artist.isEmpty)
+            }
+            SkeletonLine(isBlank: title.isEmpty, isLoading: isLoading,
+                         bar: CGSize(width: 320, height: 28)) {
+                MarqueeText(text: title.isEmpty ? " " : title,
+                            font: .system(size: 44, weight: .heavy),
+                            truncatesAtRest: true)
+                    .foregroundStyle(.white)
+                    .accessibilityHidden(title.isEmpty)
+            }
         }
     }
+
+    private var isLoading: Bool { PlaybackSign.Shown.of(station, player: player) == .loading }
 
     /// The station's name, who listens, and after them whether it loads or
     /// is paused: after the name, the sign never moves it.

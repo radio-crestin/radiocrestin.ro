@@ -1008,3 +1008,37 @@ final class HomeRestTests: XCTestCase {
         XCTAssertFalse(rest.soonOnPlayer)
     }
 }
+
+/// The loading skeleton over the song's lines: nothing for a quick load, a
+/// soft rise, then a gentle breath.
+final class LoadingSkeletonTests: XCTestCase {
+
+    private let start = Date(timeIntervalSinceReferenceDate: 1000)
+
+    private func opacity(after seconds: TimeInterval, appears: Bool = false) -> Double {
+        LoadingSkeleton.opacity(at: start.addingTimeInterval(seconds), since: start, appears: appears)
+    }
+
+    func test_a_load_under_a_second_shows_nothing() {
+        XCTAssertLessThan(LoadingSkeleton.grace, .seconds(1))
+        XCTAssertEqual(LoadingSkeleton.opacity(at: start, since: nil, appears: false), 1)
+        XCTAssertEqual(LoadingSkeleton.opacity(at: start, since: nil, appears: true), 0)
+    }
+
+    func test_it_rises_from_nothing() {
+        XCTAssertEqual(opacity(after: 0), 1)
+        XCTAssertEqual(opacity(after: 0, appears: true), 0)
+        XCTAssertGreaterThan(opacity(after: 0.3), opacity(after: 0.6))
+    }
+
+    func test_the_lines_breathe_but_stay_readable() {
+        // One and a half breaths in, at full strength: the dimmest.
+        XCTAssertEqual(opacity(after: LoadingSkeleton.period * 1.5), 0.45, accuracy: 0.001)
+        XCTAssertEqual(opacity(after: LoadingSkeleton.period * 2), 0.8, accuracy: 0.001)
+    }
+
+    func test_a_blank_lines_bar_breathes_too() {
+        XCTAssertEqual(opacity(after: LoadingSkeleton.period * 1.5, appears: true), 0.55, accuracy: 0.001)
+        XCTAssertEqual(opacity(after: LoadingSkeleton.period * 2, appears: true), 1, accuracy: 0.001)
+    }
+}

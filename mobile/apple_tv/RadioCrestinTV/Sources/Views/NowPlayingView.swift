@@ -665,17 +665,23 @@ struct NowPlayingView: View {
     /// its place with an artist or none.
     private func songLines(title: String, artist: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(artist.isEmpty ? " " : artist)
-                .font(.system(size: 28))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .accessibilityHidden(artist.isEmpty)
+            SkeletonLine(isBlank: artist.isEmpty, isLoading: player.isConnecting,
+                         bar: CGSize(width: 220, height: 18)) {
+                Text(artist.isEmpty ? " " : artist)
+                    .font(.system(size: 28))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .accessibilityHidden(artist.isEmpty)
+            }
             // One line at one size: nothing under it or beside it moves
             // from song to song. A long one slides now and then.
-            MarqueeText(text: title.isEmpty ? " " : title,
-                        font: .system(size: 56, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityHidden(title.isEmpty)
+            SkeletonLine(isBlank: title.isEmpty, isLoading: player.isConnecting,
+                         bar: CGSize(width: 380, height: 34)) {
+                MarqueeText(text: title.isEmpty ? " " : title,
+                            font: .system(size: 56, weight: .heavy))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityHidden(title.isEmpty)
+            }
         }
     }
 
@@ -690,7 +696,6 @@ struct NowPlayingView: View {
                     .font(.system(size: Self.stationNameSize, weight: .bold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
-                PlaybackSign(shown: .of(station, player: player), size: 20, showsPaused: false)
                 if player.playlistCount > 0 {
                     Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
@@ -814,7 +819,6 @@ struct NowPlayingView: View {
     private var stationLineItems: some View {
         HStack(spacing: Theme.Spacing.md) {
             StationInfoLine(station: station, size: 24, nameSize: Self.stationNameSize)
-            PlaybackSign(shown: .of(station, player: player), size: 20, showsPaused: false)
         }
     }
 
