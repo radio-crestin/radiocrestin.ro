@@ -9,6 +9,7 @@
 
 Then, for a station owner, a guide through its stations, one at a time. It isn't forced: "Later" puts a station off,
 and the Home page offers the ones not gone through (`stations_left`)."""
+from django.core.cache import cache
 from django.db import transaction
 
 from superapp.apps.radio_crestin.models import AgreementKind, OwnerType
@@ -108,14 +109,37 @@ def guide_stations(account: PartnerAccount) -> list:
 
 
 def stations_left(account: PartnerAccount) -> list:
-    """The stations the guide hasn't gone through yet (neither saved nor put off)."""
+    """The stations that still need the partner's review: neither saved (in the guide or in My stations) nor put
+    off in the guide. The guide, Home's "Complete your stations' details" and the "My stations" count use it."""
     done = set(account.guided_stations or [])
     return [station for station in guide_stations(account) if station.pk not in done]
 
 
+TO_REVIEW_CACHE_SECONDS = 600  # the sidebar draws it on every page; a review or a station saved forgets it
+
+
+def to_review_key(owner_id: int) -> str:
+    return f'partners:stations-to-review:{owner_id}'
+
+
+def stations_to_review(account: PartnerAccount | None) -> int:
+    """How many of stations_left: one count per owner, then the cache."""
+    if account is None or account.agreement.kind != AgreementKind.STATION or account.agreement.owner_id is None:
+        return 0
+    return cache.get_or_set(to_review_key(account.agreement.owner_id), lambda: len(stations_left(account)),
+                            TO_REVIEW_CACHE_SECONDS)
+
+
+def forget_to_review(owner_id: int | None):
+    if owner_id:
+        cache.delete(to_review_key(owner_id))
+
+
 def mark_guided(account: PartnerAccount, station):
+    """The partner saved the station's details or put them off: it no longer waits for its review."""
     guided = list(account.guided_stations or [])
     if station.pk not in guided:
         guided.append(station.pk)
         account.guided_stations = guided
         PartnerAccount.objects.filter(pk=account.pk).update(guided_stations=guided)
+        forget_to_review(account.agreement.owner_id)

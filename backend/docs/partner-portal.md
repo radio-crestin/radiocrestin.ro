@@ -84,8 +84,10 @@ done. A partner whose agreement was already accepted with its owner (the website
 
 Then a station owner goes through its stations, one at a time (`…/statii/<id>/`, "Station 1 of 3": "Change
 details"'s form, "Save and continue" records an answer for review, "Later" puts it off); after the last, Home.
-The guide isn't forced: leaving it, Home shows "Complete your stations' details" until each station was saved or
-put off (`PartnerAccount.guided_stations`). A producer goes to Home after the terms.
+The guide isn't forced: leaving it, Home shows "Complete your stations' details" (and "My stations" its count) until
+each station was saved (in the guide or in My stations) or put off (`PartnerAccount.guided_stations`). A producer
+goes to Home after the terms. After signing in a partner always lands on Home, unless the link was to one of its own
+pages that isn't a list (`middleware.landing`, from the account adapter).
 
 ## The partner's pages
 
@@ -93,12 +95,18 @@ put off (`PartnerAccount.guided_stations`). A producer goes to Home after the te
   home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
-  not disabled, each with where it shows; the record page shows what listeners see, "Change details"
-  (`views/stations.py`: name, logo, website, Facebook, stream address, its own email / phone / WhatsApp; the logo
-  editor, the stream check and "the same number as the phone" are radio_crestin's form fields,
-  `radio_crestin/widgets/`, and the page answers with their wider policy, `StreamCheckPolicyMixin`) and "Ask to
-  remove" (a dialog; never the only station). "Add a station" (up to 5 open requests, each a "New station" contact
-  message linked to the owner) is a page of its own (`views/details.py`).
+  not disabled, each with where it shows. A station opens straight in its edit form, in the right drawer over the
+  list (`<change url>?_edit=1`, as staff's "Edit"; the user, 2026-12-11): name, logo, website, Facebook, stream
+  address, its own email / phone / WhatsApp (`views/stations.py`; the logo editor, the stream check and "the same
+  number as the phone" are radio_crestin's form fields, `radio_crestin/widgets/`). Their script is in the list's
+  and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
+  answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
+  with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
+  remove" (a dialog; never the only station); the old `<id>/details/` address opens the list with the drawer open.
+  The sidebar's count by "My stations" is the stations still waiting for the partner's review, as the guide and
+  Home's card count them (`badges.stations_to_review`: cached per owner, forgotten when one is reviewed or a station
+  changes). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
+  page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
 - **Terms**: what stands, a new version to accept (who doesn't agree deletes its account before it applies), the
   decisions so far.
