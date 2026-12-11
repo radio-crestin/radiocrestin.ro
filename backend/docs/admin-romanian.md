@@ -13,14 +13,15 @@ the project catalogue `api/locale/ro/LC_MESSAGES/django.po` holds the Romanian. 
 | Command | What it does |
 |---|---|
 | `make messages` | Extracts every text the admin can show into the `.po`, keeps the translations made, and prints what is left: the untranslated and the fuzzy entries (`scripts/messages.sh`; needs GNU gettext). |
-| `make compilemessages` | Builds `django.mo` and `djangojs.mo` (git-ignored) from the `.po` files with `msgfmt --check`, through Docker where gettext is missing; `make start-docker` runs it. The image builds and checks its own (Dockerfile, `messages` stage). |
+| `make compilemessages` | Builds `django.mo` and `djangojs.mo` (git-ignored) from the `.po` files: with `msgfmt --check` where GNU gettext is installed, else in plain Python (`python -m superapp.catalogues`); `make start-docker` runs it. `manage.py runserver` and the test runner build a missing or older `.mo` themselves, and runserver restarts when a `.po` changes. The image builds and checks its own (Dockerfile, `messages` stage). |
 
 After code adds or changes texts: `make messages`, translate the entries it prints in `django.po` (an editor or by
-hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
-`make compilemessages` and look at the pages. A local server shows English for a text until its `.mo` is compiled
-again. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a missing page, a plural, dates, permission
-names, the admin's JavaScript and the API's language; the test runner, `superapp/test_runner.py`, compiles the `.mo`
-files once before the tests start when they are older than the `.po`) and `tests/test_romanian_catalogue.py`, in CI,
+hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), and look at the
+pages: `manage.py runserver` builds the `.mo` again by itself; the Docker stack (`make start-docker`, which mounts
+`api/` over the image's files) shows English for a new text until `make compilemessages` and a restart. Tests:
+`radio_crestin/tests/test_admin_romanian.py` (the pages, a missing page, a plural, dates, permission names, the
+admin's JavaScript and the API's language; the test runner, `superapp/test_runner.py`, builds the `.mo` files once
+before the tests start when they are older than the `.po`) and `tests/test_romanian_catalogue.py`, in CI,
 in a second, without a database:
 
 - every text a gettext call or a template tag in `superapp/` shows is in the catalogue, translated, not fuzzy (read
@@ -112,7 +113,8 @@ admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 | listening hours | ore de ascultare |
 | peak (listeners) | vârf |
 | uptime | disponibilitate |
-| up / down (a station, a stream) | funcționează / nu funcționează |
+| up / down (a station, a stream) | funcționează / nu funcționează; short, in a list or a badge: oprită (a station: "Încă oprită", "Oprită la 14:05"), oprit (time: "Timp oprit", "Minute oprit") |
+| outage | întrerupere |
 | metadata | metadate |
 | metadata scraper, scraper | colector de metadate, colector |
 | metadata category, scraper category | categorie de metadate |

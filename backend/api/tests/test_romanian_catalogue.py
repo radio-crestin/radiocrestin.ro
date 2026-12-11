@@ -9,6 +9,8 @@ A failure lists the texts: run `make messages`, translate them in the .po, `make
 """
 
 import ast
+import gettext
+import io
 import re
 from pathlib import Path
 
@@ -130,6 +132,19 @@ def catalogue():
         strs = [_unquote(value) for key, value in fields.items() if key.startswith("msgstr")]
         found[(context, _unescape(_unquote(fields["msgid"])))] = (flags, strs)
     return found
+
+
+def test_the_python_build_carries_every_translation():
+    """superapp/catalogues.py builds the .mo where GNU gettext isn't (runserver, the tests, make compilemessages): read
+    back as gettext reads a .mo, it holds every entry of the .po, with its context and plural forms."""
+    from superapp import catalogues
+
+    built = gettext.GNUTranslations(io.BytesIO(catalogues.compiled(CATALOGUE)))
+    for (context, msgid), (_flags, strs) in catalogue().items():
+        key = msgid if context is None else f"{context}\x04{msgid}"
+        found = [built._catalog.get((key, index)) for index in range(len(strs))] if len(strs) > 1 else [built._catalog.get(key)]
+        assert found == [_unescape(text) for text in strs], msgid
+    assert built.info()["plural-forms"] == ROMANIAN_PLURALS
 
 
 def _source_files():

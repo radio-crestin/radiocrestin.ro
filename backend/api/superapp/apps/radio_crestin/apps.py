@@ -20,3 +20,29 @@ class RadioCrestinConfig(AppConfig):
         from superapp.apps.radio_crestin import foreign_labels
 
         foreign_labels.apply()  # other apps' English labels and permission names, in the admin's language
+        _romanian_for_runserver()
+
+
+def _romanian_for_runserver():
+    """`manage.py runserver` shows the admin in Romanian without `make compilemessages`: a missing or stale .mo is
+    built at start (superapp/catalogues.py), and a changed .po restarts the server, which builds it again."""
+    import sys
+
+    if 'runserver' not in sys.argv:
+        return
+    from pathlib import Path
+
+    from django.conf import settings
+    from django.utils.autoreload import autoreload_started
+
+    from superapp import catalogues
+
+    try:
+        catalogues.build_stale()
+    except OSError:  # a read-only checkout: the admin stays in English until make compilemessages
+        catalogues.logger.warning('The Romanian catalogues could not be built: run make compilemessages.')
+
+    def watch_catalogues(sender, **kwargs):
+        sender.watch_dir(Path(settings.BASE_DIR) / 'locale', '**/*.po')
+
+    autoreload_started.connect(watch_catalogues, weak=False, dispatch_uid='romanian_catalogues')
