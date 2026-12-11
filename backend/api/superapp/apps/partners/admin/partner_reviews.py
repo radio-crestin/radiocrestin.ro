@@ -34,7 +34,7 @@ from superapp.apps.admin_portal.ui.htmx import is_speculation
 from superapp.apps.admin_portal.ui.list_views import VIEW_VAR
 from superapp.apps.admin_portal.ui.pages import QuickFilter
 from superapp.apps.radio_crestin.admin import confirm
-from superapp.apps.radio_crestin.admin.reviews import stars_text
+from superapp.apps.radio_crestin.admin.reviews import review_tab_title, stars_text
 from superapp.apps.radio_crestin.models import Songs, Stations
 from superapp.apps.radio_crestin.models.reviews import MAX_STATION_REPLY_LENGTH
 from superapp.apps.radio_crestin.services.review_replies import ReplyRefused
@@ -215,12 +215,12 @@ class PartnerReviewAdmin(PartnerModelAdmin):
 
     def ui_record_context(self, request, obj, context):
         """The theme's record page with the thread as its only content: no field rows, no "Details" rail (the ID,
-        dates and the technical fields are staff's)."""
+        dates and the technical fields are staff's); the tab says "Review of <station> | Reviews"."""
         found = super().ui_record_context(request, obj, context)
         editing = request.GET.get('reply') == 'edit'
         found.update(ui_main_modules=[], ui_rail_modules=[], ui_details_rows=[], ui_detail_sections=[],
                      ui_key_facts=[], ui_cards={'before': {}, 'end': [self.thread_html(request, obj, editing)],
-                                                'aside': []})
+                                                'aside': []}, **review_tab_title(obj))
         return found
 
     def thread_html(self, request, review, editing=False):

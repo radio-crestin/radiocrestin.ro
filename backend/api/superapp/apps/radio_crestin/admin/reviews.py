@@ -57,6 +57,12 @@ class ReviewResource(ModelResource):
         exclude = ('email', 'ip_address', 'user_identifier')
 
 
+def review_tab_title(review) -> dict:
+    """The browser tab of a review's page, staff's and the station owner's: "Review of <station> | Reviews | <site>"
+    (Django's would say "View review" and the review's name, with its IP)."""
+    return {'title': _('Reviews'), 'subtitle': _('Review of %(station)s') % {'station': review.station.title}}
+
+
 @admin.register(Reviews, site=superapp_admin_site)
 class ReviewsAdmin(SuperAppModelAdmin):
     resource_classes = [ReviewResource]
@@ -170,6 +176,9 @@ class ReviewsAdmin(SuperAppModelAdmin):
         return _('Not yet')
 
     # ------------------------------------------------------------ record page
+
+    def ui_record_context(self, request, obj, context):
+        return {**super().ui_record_context(request, obj, context), **review_tab_title(obj)}
 
     def get_ui_detail_title(self, request, obj):
         return _('%(stars)s-star review of %(station)s') % {'stars': obj.stars, 'station': obj.station.title}
