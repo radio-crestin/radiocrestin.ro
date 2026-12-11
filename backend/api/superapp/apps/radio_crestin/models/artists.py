@@ -20,8 +20,8 @@ class Artists(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Artist")
-        verbose_name_plural = _("Artists")
+        verbose_name = _("artist")
+        verbose_name_plural = _("artists")
         db_table = 'artists'
         unique_together = (('name',),)
         ordering = ('name',)

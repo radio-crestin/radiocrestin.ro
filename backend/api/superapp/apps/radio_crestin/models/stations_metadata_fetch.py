@@ -51,8 +51,8 @@ class StationsMetadataFetch(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Metadata scraper")
-        verbose_name_plural = _("Metadata scrapers")
+        verbose_name = _("metadata scraper")
+        verbose_name_plural = _("metadata scrapers")
         db_table = 'stations_metadata_fetch'
         ordering = ('station', '-priority')
 

@@ -63,8 +63,8 @@ class AnnouncementEvent(models.Model):
         managed = True
         db_table = 'announcement_events'
         ordering = ('-created_at',)
-        verbose_name = _("Announcement event")
-        verbose_name_plural = _("Announcement events")
+        verbose_name = _("announcement event")
+        verbose_name_plural = _("announcement events")
         indexes = [
             models.Index(fields=['announcement', 'created_at'], name='announcement_event_ann_idx'),
             models.Index(fields=['created_at'], name='announcement_event_time_idx'),

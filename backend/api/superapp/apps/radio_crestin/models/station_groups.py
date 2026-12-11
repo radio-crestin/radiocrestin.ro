@@ -12,8 +12,8 @@ class StationGroups(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station group")
-        verbose_name_plural = _("Station groups")
+        verbose_name = _("station group")
+        verbose_name_plural = _("station groups")
         db_table = 'station_groups'
         ordering = ('station_group_order',)
 

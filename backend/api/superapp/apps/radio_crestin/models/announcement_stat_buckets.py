@@ -36,8 +36,8 @@ class AnnouncementStatBucket(models.Model):
         managed = True
         db_table = 'announcement_stat_buckets'
         ordering = ('announcement', 'granularity', 'bucket_start')
-        verbose_name = _("Announcement stat bucket")
-        verbose_name_plural = _("Announcement stat buckets")
+        verbose_name = _("announcement stat bucket")
+        verbose_name_plural = _("announcement stat buckets")
         constraints = [
             # Also the index for reading one announcement's range of hours or days.
             models.UniqueConstraint(fields=['announcement', 'granularity', 'bucket_start'],

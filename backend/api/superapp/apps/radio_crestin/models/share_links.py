@@ -58,8 +58,8 @@ class ShareLink(models.Model):
             models.Index(fields=['share_id', 'is_active']),
             models.Index(fields=['user']),
         ]
-        verbose_name = _('Share link')
-        verbose_name_plural = _('Share links')
+        verbose_name = _('share link')
+        verbose_name_plural = _('share links')
 
     def __str__(self):
         return f"ShareLink({self.share_id}) by User({self.user_id})"
@@ -130,8 +130,8 @@ class ShareLinkVisit(models.Model):
             models.Index(fields=['share_link', '-visited_at']),
             models.Index(fields=['visitor_session_id', 'share_link']),
         ]
-        verbose_name = _('Share link visit')
-        verbose_name_plural = _('Share link visits')
+        verbose_name = _('share link visit')
+        verbose_name_plural = _('share link visits')
 
     def __str__(self):
         return f"Visit to {self.share_link.share_id} at {self.visited_at}"

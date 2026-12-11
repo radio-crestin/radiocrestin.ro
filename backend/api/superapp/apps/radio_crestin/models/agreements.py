@@ -93,8 +93,8 @@ class Agreement(models.Model):
         managed = True
         db_table = 'agreements'
         ordering = ('kind', 'title')
-        verbose_name = _("Agreement")
-        verbose_name_plural = _("Agreements")
+        verbose_name = _("agreement")
+        verbose_name_plural = _("agreements")
 
     def __str__(self):
         return self.title or str(self.owner or self.code)
@@ -187,8 +187,8 @@ class AgreementAnswer(models.Model):
         managed = True
         db_table = 'agreement_answers'
         ordering = ('-created_at',)
-        verbose_name = _("Agreement answer")
-        verbose_name_plural = _("Agreement answers")
+        verbose_name = _("agreement answer")
+        verbose_name_plural = _("agreement answers")
 
     def __str__(self):
         return f"{self.name or self.agreement} · {self.get_decision_display()} · {self.created_at:%Y-%m-%d}"
@@ -229,8 +229,8 @@ class AgreementAnswerStation(models.Model):
         managed = True
         db_table = 'agreement_answer_stations'
         ordering = ('answer', 'id')
-        verbose_name = _("Agreement answer station")
-        verbose_name_plural = _("Agreement answer stations")
+        verbose_name = _("agreement answer station")
+        verbose_name_plural = _("agreement answer stations")
 
     def __str__(self):
         return self.name or str(self.station or self.pk)

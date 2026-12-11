@@ -15,8 +15,8 @@ class StationsNowPlaying(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Now playing")
-        verbose_name_plural = _("Now playing")
+        verbose_name = _("now playing")
+        verbose_name_plural = _("now playing")
         db_table = 'stations_now_playing'
         ordering = ('-timestamp',)
 

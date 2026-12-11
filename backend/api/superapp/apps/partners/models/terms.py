@@ -55,8 +55,8 @@ class TermsVersion(models.Model):
     class Meta:
         db_table = 'partner_terms_versions'
         ordering = ('kind', '-published_at', '-created_at')
-        verbose_name = _("Terms version")
-        verbose_name_plural = _("Terms versions")
+        verbose_name = _("terms version")
+        verbose_name_plural = _("terms versions")
         constraints = [models.UniqueConstraint(fields=('kind', 'version'), name='partner_terms_unique_version')]
 
     def __str__(self):
@@ -125,8 +125,8 @@ class TermsDecision(models.Model):
     class Meta:
         db_table = 'partner_terms_decisions'
         ordering = ('-created_at',)
-        verbose_name = _("Terms decision")
-        verbose_name_plural = _("Terms decisions")
+        verbose_name = _("terms decision")
+        verbose_name_plural = _("terms decisions")
 
     def __str__(self):
         return f'{self.agreement} · {self.terms_version.version} · {self.get_decision_display()}'

@@ -9,8 +9,8 @@ class StationMetadataFetchCategories(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Scraper category")
-        verbose_name_plural = _("Scraper categories")
+        verbose_name = _("scraper category")
+        verbose_name_plural = _("scraper categories")
         db_table = 'station_metadata_fetch_categories'
         ordering = ('slug',)
 
