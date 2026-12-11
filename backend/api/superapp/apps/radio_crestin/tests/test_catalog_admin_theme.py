@@ -298,3 +298,87 @@ class ActionsActOnPostTests(CatalogAdminTestCase):
         verse.refresh_from_db()
         self.assertEqual((verse.date, verse.enabled), (date(2031, 2, 3), True))
         self.assertContains(self.client.get(admin_url('dailyverse')), 'name="_save"')
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class SharedPagesTests(TestCase):
+    """The Administration pages of the shared apps, on the theme."""
+
+    def setUp(self):
+        cache.clear()
+        self.admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        self.client.force_login(self.admin)
+
+    def test_an_uncounted_list_shows_no_fake_total(self):
+        from django_celery_results.models import TaskResult
+
+        url = reverse('admin:django_celery_results_taskresult_changelist')
+        empty = self.client.get(url)
+        self.assertNotContains(empty, 'el-dt-pager')  # the empty state, not an empty table
+        per_page = empty.context['cl'].list_per_page
+        TaskResult.objects.bulk_create([
+            TaskResult(task_id=f'synthetic-{index}', task_name='example', status='FAILURE' if index else 'SUCCESS')
+            for index in range(per_page + 1)
+        ])
+        first = self.client.get(url)
+        body = first.content.decode()
+        self.assertNotIn('9,999,999,999', body)
+        self.assertIn(f'1 – {per_page}</p>', body)
+        self.assertIn('rel="next"', body)
+        last = self.client.get(url, {'p': 2}).content.decode()
+        self.assertIn(f'{per_page + 1} – {per_page + 1} of {per_page + 1} results', last)
+        self.assertNotIn('rel="next"', last)
+
+    def test_task_results_read_as_badges_and_cant_be_added(self):
+        from django_celery_results.models import TaskResult
+
+        TaskResult.objects.create(task_id='synthetic-1', task_name='example', status='FAILURE')
+        response = self.client.get(reverse('admin:django_celery_results_taskresult_changelist'))
+        self.assertContains(response, '>Failed<')
+        self.assertNotContains(response, 'Add task result')
+
+    def test_groups_are_on_the_theme_list(self):
+        from django.contrib.auth.models import Group
+
+        Group.objects.create(name='Editori (test)')
+        response = self.client.get(reverse('admin:auth_group_changelist'))
+        self.assertIn('ui/admin/change_list.html', [template.name for template in response.templates])
+
+    def test_users_open_on_people_without_a_filter_or_the_anonymous_user(self):
+        from guardian.utils import get_anonymous_user
+
+        anonymous = get_anonymous_user()
+        app_account = get_user_model().objects.create_user(email='app@example.invalid', password=None)
+        app_account.anonymous_id = 'synthetic'
+        app_account.save()
+        url = reverse('admin:authentication_user_changelist')
+        response = self.client.get(url)
+        people = list(response.context['cl'].result_list)
+        self.assertIn(self.admin, people)
+        self.assertNotIn(anonymous, people)
+        self.assertFalse(any(user.anonymous_id for user in people))
+        body = response.content.decode()
+        self.assertNotIn('href="/portal/authentication/user/?user_type=authenticated"', body)  # the sidebar's link
+        self.assertEqual(response.context['cl'].ui_pills(), [])  # no filter shown as applied
+        self.assertIn('Authenticated users', body)
+        self.assertIn('class="el-dt-cell-label">Active<', body)  # a phone card says what the ✓ means
+        anonymous_rows = self.client.get(url, {'user_type': 'anonymous'}).context['cl'].result_list
+        self.assertEqual([user.email for user in anonymous_rows], ['app@example.invalid'])
+
+    def test_invitations_are_called_so_and_their_state_is_a_badge(self):
+        from datetime import timedelta as days
+
+        from superapp.apps.authentication.models import Invite
+
+        invited = get_user_model().objects.create_user(email='invited@example.invalid', password=None)
+        Invite.objects.create(user=invited, email=invited.email, token_hash='0' * 64,
+                              expires_at=timezone.now() + days(days=7), created_by=self.admin)
+        response = self.client.get(reverse('admin:authentication_invite_changelist'))
+        self.assertContains(response, 'Invitations</h1>', html=False)
+        self.assertContains(response, '>Pending<')
+
+    def test_an_irreversible_dialog_focuses_cancel(self):
+        settings = AnnouncementSettings.load()
+        url = admin_url('announcementsettings', 'rotate_preview_token', settings.pk)
+        dialog = self.client.get(url, headers={'HX-Request': 'true', 'X-UI-Container': 'dialog'})
+        self.assertRegex(dialog.content.decode(), r'<button[^>]*data-ui-cancel data-autofocus')

@@ -15,7 +15,7 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from django.views.decorators.debug import sensitive_post_parameters
-from unfold.admin import ModelAdmin
+from guardian.conf import settings as guardian_settings
 from unfold.decorators import display
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 
@@ -23,6 +23,7 @@ from superapp.apps.admin_portal.helpers import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from . import admin_directory, invites, lockout, privileged, roles, step_up  # noqa: F401 - registers its admin
+from .admin_exchange import NoImportExport
 from .models import (
     Invite,
     User,
@@ -32,14 +33,19 @@ logger = logging.getLogger(__name__)
 
 
 class UserTypeFilter(SimpleListFilter):
-    title = _("User Type")
+    title = _("User type")
     parameter_name = "user_type"
 
     def lookups(self, request, model_admin):
         return (
-            ("authenticated", _("Authenticated Users")),
-            ("anonymous", _("Anonymous Users")),
+            ("authenticated", _("Authenticated users")),
+            ("anonymous", _("Anonymous users")),
+            ("all", _("All users")),
         )
+
+    def value(self):
+        # No choice in the URL (the sidebar's link) means the people who sign in, without a filter shown as applied.
+        return super().value() or "authenticated"
 
     def queryset(self, request, queryset):
         if self.value() == "authenticated":
@@ -65,7 +71,7 @@ class RoleFilter(SimpleListFilter):
 
 
 @admin.register(User, site=superapp_admin_site)
-class UserAdmin(BaseUserAdmin, SuperAppModelAdmin):
+class UserAdmin(NoImportExport, BaseUserAdmin, SuperAppModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
@@ -78,6 +84,12 @@ class UserAdmin(BaseUserAdmin, SuperAppModelAdmin):
         "display_created",
     ]
     list_filter = [UserTypeFilter, "is_active", "is_staff", "is_superuser"]
+
+    def get_queryset(self, request):
+        # django-guardian's AnonymousUser row stands for visitors who aren't signed in: not a person to manage.
+        queryset = super().get_queryset(request)
+        name = guardian_settings.ANONYMOUS_USER_NAME
+        return queryset.exclude(**{User.USERNAME_FIELD: name}) if name else queryset
 
     add_fieldsets = (
         (
@@ -421,8 +433,10 @@ class UserAdmin(BaseUserAdmin, SuperAppModelAdmin):
 
 
 @admin.register(Invite, site=superapp_admin_site)
-class InviteAdmin(SuperAppModelAdmin):
+class InviteAdmin(NoImportExport, SuperAppModelAdmin):
     """Sent invites (read only). Users › "Send invite" creates them; a new invite cancels the older ones."""
+
+    ui_title = _("Invitations")  # as the sidebar calls them
 
     list_display = ["email", "user", "created_at", "expires_at", "display_state", "created_by"]
     list_filter = ["created_at", "used_at", "cancelled_at"]
@@ -440,13 +454,16 @@ class InviteAdmin(SuperAppModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
-    @display(description=_("State"))
+    # The state as the theme's badge (a colour per state), not plain text.
+    @display(
+        description=_("State"), label={"used": "success", "pending": "info", "expired": "warning", "cancelled": ""}
+    )
     def display_state(self, instance: Invite):
         if instance.used_at:
-            return _("Used")
+            return "used", _("Used")
         if instance.cancelled_at:
-            return _("Cancelled")
-        return _("Pending") if instance.is_pending else _("Expired")
+            return "cancelled", _("Cancelled")
+        return ("pending", _("Pending")) if instance.is_pending else ("expired", _("Expired"))
 
     @admin.action(description=_("Cancel invites"), permissions=["view"])
     def cancel_invites(self, request, queryset):
@@ -461,7 +478,7 @@ class InviteAdmin(SuperAppModelAdmin):
 
 
 @admin.register(Group, site=superapp_admin_site)
-class GroupAdmin(BaseGroupAdmin, ModelAdmin):
+class GroupAdmin(NoImportExport, BaseGroupAdmin, SuperAppModelAdmin):  # the theme's list and record page
     """Django's groups. A role's group (roles.py) is shown read only: SUPERAPP_ROLES decides its name, permissions
     and members, and the next migrate (or ``manage.py sync_roles``) would undo a change made here."""
 
@@ -512,13 +529,15 @@ if apps.is_installed("allauth.account"):
     if admin.site.is_registered(EmailAddress):
         superapp_admin_site.register(
             EmailAddress,
-            (lambda: type("EmailAddressAdmin", (EmailAddressAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("EmailAddressAdmin", (NoImportExport, EmailAddressAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(EmailConfirmation):
         superapp_admin_site.register(
             EmailConfirmation,
-            (lambda: type("EmailConfirmationAdmin", (EmailConfirmationAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type(
+                "EmailConfirmationAdmin", (NoImportExport, EmailConfirmationAdmin, SuperAppModelAdmin), {}
+            ))(),
         )
 
 if apps.is_installed("allauth.usersessions"):
@@ -528,14 +547,14 @@ if apps.is_installed("allauth.usersessions"):
     if admin.site.is_registered(UserSession):
         superapp_admin_site.register(
             UserSession,
-            (lambda: type("UserSessionAdmin", (UserSessionAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("UserSessionAdmin", (NoImportExport, UserSessionAdmin, SuperAppModelAdmin), {}))(),
         )
 
 if apps.is_installed("allauth.mfa"):
     from allauth.mfa.models import Authenticator
 
     @admin.register(Authenticator, site=superapp_admin_site)
-    class AuthenticatorAdmin(SuperAppModelAdmin):
+    class AuthenticatorAdmin(NoImportExport, SuperAppModelAdmin):
         """Second factors of the users: who has which, never their secrets.
 
         allauth's own admin edits ``data``, which holds the TOTP secret and the recovery-code seed: anyone with
@@ -585,19 +604,19 @@ if apps.is_installed("allauth.socialaccount"):
     if admin.site.is_registered(SocialApp):
         superapp_admin_site.register(
             SocialApp,
-            (lambda: type("SocialAppAdmin", (SocialAppAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("SocialAppAdmin", (NoImportExport, SocialAppAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(SocialToken):
         superapp_admin_site.register(
             SocialToken,
-            (lambda: type("SocialTokenAdmin", (SocialTokenAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("SocialTokenAdmin", (NoImportExport, SocialTokenAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(SocialAccount):
         superapp_admin_site.register(
             SocialAccount,
-            (lambda: type("SocialAccountAdmin", (SocialAccountAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("SocialAccountAdmin", (NoImportExport, SocialAccountAdmin, SuperAppModelAdmin), {}))(),
         )
 
 
@@ -608,11 +627,11 @@ if apps.is_installed("allauth.socialaccount.providers.openid"):
     if admin.site.is_registered(OpenIDStore):
         superapp_admin_site.register(
             OpenIDStore,
-            (lambda: type("OpenIDStoreAdmin", (OpenIDStoreAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("OpenIDStoreAdmin", (NoImportExport, OpenIDStoreAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(OpenIDNonce):
         superapp_admin_site.register(
             OpenIDNonce,
-            (lambda: type("OpenIDNonceAdmin", (OpenIDNonceAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("OpenIDNonceAdmin", (NoImportExport, OpenIDNonceAdmin, SuperAppModelAdmin), {}))(),
         )

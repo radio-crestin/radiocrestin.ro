@@ -5,7 +5,7 @@ The theme's record page (ui/admin.py UIDetailMixin; themes/dashboard/DESIGN_SYST
 (_detail_head.html: crumbs, title, status, key facts, actions), an optional strip of key facts, then a 12-column grid
 from 1200 px: the main column (9: a module per fieldset, the inlines and related records as tables, "Recent
 activity", "Events") and the rail (3: the pinned note, insights, "Details", the `ui-aside` fieldsets, "Metadata"); on
-narrower screens one column, the rail first. Every change opens a container from a button (a pencil, "+", the
+narrower screens one column, the rail first (after the main column on a phone). Every change opens a container from a button (a pencil, "+", the
 actions); when one saves (`HX-Trigger: ui:saved`) #ui-detail fetches itself again (with the list's filters, so the
 breadcrumb still goes back to the list as the person left it; the partial `ui-detail`, the
 header out of band). Its htmx attributes aren't inherited (hx-disinherit): a module's own request (a note) keeps

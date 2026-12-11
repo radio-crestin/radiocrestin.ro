@@ -55,7 +55,9 @@ def section_title(model_admin: Any) -> str:
 
 
 def list_name(model_admin: Any) -> str:
-    return capfirst(str(model_admin.model._meta.verbose_name_plural))
+    # The list's own title (`ui_title`) when it has one, so the crumb says what the list page says.
+    title = getattr(model_admin, "ui_title", None)
+    return str(title) if title else capfirst(str(model_admin.model._meta.verbose_name_plural))
 
 
 def _link(label: Any, href: str, allowed: bool) -> Crumb:

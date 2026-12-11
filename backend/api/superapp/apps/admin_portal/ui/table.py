@@ -91,6 +91,8 @@ class Cell:
     tag: str = "td"
     empty: bool = False
     numeric: bool = False
+    # A yes/no fact's column name: a phone card has no header, and a lone ✓ doesn't say what is true.
+    label: str = ""
 
 
 @dataclass
@@ -402,6 +404,7 @@ def build(cl: ChangeList) -> Table:
                     tag="th" if links[index] else "td",
                     empty=empty,
                     numeric=columns[index].numeric,
+                    label=str(columns[index].label) if kinds[index] == BOOL and roles[index] == "fact" else "",
                 )
             )
         rows.append(
