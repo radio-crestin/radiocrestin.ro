@@ -73,12 +73,18 @@ class Stations(models.Model):
                     "Station Platform Settings. The apps show the station only on these; with none, the API leaves "
                     "it out."),
     )
+    owner = models.ForeignKey(
+        'radio_crestin.StationOwner', verbose_name=_("Owner"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='stations',
+        help_text=_("Who owns the station: its update emails go to the owner, with all the owner's stations."),
+    )
     website = models.URLField(_("Website"))
-    email = models.TextField(_("Email"), blank=True, null=False, default="")
+    email = models.TextField(_("Email"), blank=True, null=False, default="",
+                             help_text=_("For listeners. Empty: the owner's public email."))
     phone = models.CharField(_("Public phone"), max_length=40, blank=True, default="",
-                             help_text=_("The number listeners can call."))
+                             help_text=_("The number listeners can call. Empty: the owner's."))
     whatsapp = models.CharField(_("WhatsApp"), max_length=40, blank=True, default="",
-                                help_text=_("The number listeners can write to on WhatsApp."))
+                                help_text=_("The number listeners can write to on WhatsApp. Empty: the owner's."))
     transcode_enabled = models.BooleanField(_("Live Transcoding"), default=True)
     stream_url = models.URLField(_("Stream URL"))
     audio_gain_db = models.FloatField(

@@ -51,9 +51,9 @@ npm run dev        # http://localhost:3005, against the production API
 |---|---|
 | `npm run dev` | Dev server on port 3005 |
 | `npm test` | Unit tests (Vitest) |
-| `npm run build` | The production build: station thumbnails, sitemap, `llms.txt`, the site in `dist/`, then the source-map upload |
+| `npm run build` | The production build: station thumbnails, sitemap, `llms.txt`, the site in `dist/client/` and the Worker in `dist/server/`, then the source-map upload |
 | `npx astro build` | Just the site, offline-friendly (what CI runs) |
-| `npm run preview` | Serves `dist/` on port 3005 |
+| `npm run preview` | Serves the build (assets and Worker, in workerd) on port 3005; `npx wrangler dev` does the same on 8787 |
 | `npm run deploy` | Builds and deploys the Worker by hand (Workers Builds normally does this) |
 
 ### Settings
@@ -64,6 +64,7 @@ All optional. Put them in your shell or in `web/.env`:
 |---|---|---|
 | `PUBLIC_ANNOUNCEMENTS_API_BASE` | production API | Point announcements at a local backend: `http://localhost:8080/api/v1` |
 | `PUBLIC_CONTACT_API_URL` | production API | Send the contact form to a local backend |
+| `PUBLIC_AGREEMENT_API_BASE` | production API | Point the agreement pages at a local backend: `http://localhost:8080/api/v1/agreements/` |
 | `PUBLIC_TURNSTILE_SITE_KEY` | empty (no captcha) | Cloudflare Turnstile on the contact form |
 | `POSTHOG_API_KEY`, `POSTHOG_PROJECT_ID` | empty (skipped) | Upload source maps to PostHog during `npm run build` |
 
@@ -88,8 +89,11 @@ Conventions, SEO rules and how announcements work: [`CLAUDE.md`](CLAUDE.md).
 
 ## 🚀 Deploying
 
-The site is an **assets-only Cloudflare Worker**, `radiocrestin-ro` ([`wrangler.jsonc`](wrangler.jsonc)): no Worker
-code runs, so every request is served from Cloudflare's asset store and edge cache, free and unmetered.
+The site is a **Cloudflare Worker with static assets**, `radiocrestin-ro` ([`wrangler.jsonc`](wrangler.jsonc)): every
+page but one is prerendered and served from Cloudflare's asset store and edge cache, free and unmetered. Only the
+agreement pages (`/actualizare-radio/…`, `/actualizare-producator/…`, `assets.run_worker_first`) run Worker code,
+which renders them with the API's data; it needs the secret `AGREEMENT_PROXY_KEY`
+(`npx wrangler secret put AGREEMENT_PROXY_KEY`, the same value as the backend's).
 
 - **Workers Builds** builds and deploys it on every push to `main`, whatever folder it changes (root `web`,
   `npm run build`, then `npx wrangler deploy`), and uploads a preview version for every pull request.
@@ -97,8 +101,8 @@ code runs, so every request is served from Cloudflare's asset store and edge cac
   `bringes-infrastructure`) when stations or announcements change, so the site rebuilds with the new data.
 - **Routing:** the route `www.radiocrestin.ro/*` sends the site's traffic to the Worker. The proxied `www` DNS
   record stays in `bringes-infrastructure`; removing the route falls back to that record's origin.
-- **Headers and redirects:** `public/_headers` (caching, security, CORS) and the generated `dist/_redirects`
-  (permanent `/x` → `/x/`).
+- **Headers and redirects:** `public/_headers` (caching, security, CORS) and the generated `dist/client/_redirects`
+  (permanent `/x` → `/x/`) apply to the assets; the agreement pages set their own headers.
 - **Deploy by hand:** `npm run deploy` (builds, then `wrangler deploy`).
 - **Releases:** the website shares the repository's one version; each release lists what changed in `web/`
   ([how to release](../README.md#-releases)).

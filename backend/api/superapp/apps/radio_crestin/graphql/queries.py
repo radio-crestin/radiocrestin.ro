@@ -151,6 +151,7 @@ def _stations_base_queryset():
     public `stations` and per-device `private_stations` resolvers, so both
     return identically shaped, N+1-free results."""
     return Stations.objects.select_related(
+        'owner',
         'latest_station_uptime',
         'latest_station_now_playing',
         'latest_station_now_playing__song',

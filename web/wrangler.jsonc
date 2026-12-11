@@ -1,12 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // An assets-only Worker: there is no `main`, so every request is served from
-  // Cloudflare's asset store and edge cache, with no Worker invocation or CPU time.
+  // The site is static assets served from Cloudflare's asset store and edge cache, with no Worker
+  // invocation or CPU time, plus a small Worker (Astro's Cloudflare adapter) that renders only the
+  // secret agreement pages (`run_worker_first` below), with the page's data already in the HTML.
+  // `astro build` writes the assets to dist/client/ and the Worker, with the config wrangler deploys
+  // (this file, completed), to dist/server/; `.wrangler/deploy/config.json` points wrangler there.
   // Workers Builds runs `npm run build`, then `npx wrangler deploy` (root: web/); for a
   // pull request's branch it runs `npx wrangler preview` instead (see `previews`).
   "name": "radiocrestin-ro",
   "account_id": "c53124cf4d8c039271e3d52917a56b96",
   "compatibility_date": "2026-11-23",
+  "main": "@astrojs/cloudflare/entrypoints/server",
   // www's proxied DNS record (managed in bringes-infrastructure) stays as it is; this
   // route sends its requests here. Remove the route to fall back to that record's origin.
   // Keep the workers.dev URL and per-version preview URLs (pull request previews).
@@ -14,12 +18,22 @@
   "preview_urls": true,
   "routes": [{ "pattern": "www.radiocrestin.ro/*", "zone_name": "radiocrestin.ro" }],
   "assets": {
-    "directory": "./dist/",
-    // dist/404.html, with a 404 status, for any path without a file.
+    "binding": "ASSETS",
+    // Only the agreement pages reach the Worker; every other request is an asset (or the 404 page).
+    // Their slashless URLs stay with the assets, where dist/client/_redirects 308s them to the slash.
+    "run_worker_first": [
+      "/actualizare-radio/",
+      "/actualizare-radio/*/",
+      "/actualizare-producator/",
+      "/actualizare-producator/*/"
+    ],
+    // dist/client/404.html, with a 404 status, for any other path without a file.
     "not_found_handling": "404-page",
     // /radio-gosen -> 308 -> /radio-gosen/, as the canonical URLs and sitemap expect.
     "html_handling": "auto-trailing-slash"
   },
+  // The Worker's secret AGREEMENT_PROXY_KEY (`wrangler secret put AGREEMENT_PROXY_KEY`) tells the API
+  // whose request it is (backend/docs/station-owner-agreements.md, "Server-side rendering").
   // Each branch's Preview (Workers Builds, `wrangler preview`) uses the settings above.
   "previews": {}
 }

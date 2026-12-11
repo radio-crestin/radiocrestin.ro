@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% comment %}
+  Puts the selected stations under one owner: one of their owners, or a new one. Posts back to the stations
+  list's action with confirm=yes. An owner left empty (no station, never answered, no notes) is removed.
+{% endcomment %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+    <div class="max-w-3xl">
+        {% component "unfold/components/card.html" with title=title %}
+            <form method="post" class="flex flex-col gap-4">
+                {% csrf_token %}
+                <input type="hidden" name="confirm" value="yes">
+                <input type="hidden" name="action" value="{{ action_name }}">
+                {% for id in selected_ids %}<input type="hidden" name="_selected_action" value="{{ id }}">{% endfor %}
+
+                <p>{% trans "They then get one update email and one page, with all of them. Their own email, phone and WhatsApp stay theirs." %}</p>
+                <ul class="list-disc pl-6">
+                    {% for station in stations %}
+                        <li>{{ station.title }} <span class="opacity-70">({% if station.owner %}{{ station.owner }}{% else %}{% trans "no owner" %}{% endif %}{% if station.email %} · {{ station.email }}{% endif %})</span></li>
+                    {% endfor %}
+                </ul>
+
+                <fieldset class="flex flex-col gap-2">
+                    <legend class="text-xs opacity-70 mb-1">{% trans "Their owner" %}</legend>
+                    {% for owner in owners %}
+                        <label class="flex items-center gap-2"><input type="radio" name="owner" value="{{ owner.pk }}"{% if choice == owner.pk|stringformat:"s" %} checked{% endif %}> {{ owner }}{% if owner.email %} <span class="opacity-70">({{ owner.email }})</span>{% endif %}</label>
+                    {% endfor %}
+                    <label class="flex items-center gap-2"><input type="radio" name="owner" value="{{ new_owner }}"{% if choice == new_owner %} checked{% endif %}> {% trans "A new owner, named:" %}
+                        <input type="text" name="name" value="{{ name }}" maxlength="200"
+                               class="border border-base-200 rounded-default px-3 py-1 bg-white dark:bg-base-900 dark:border-base-700"></label>
+                </fieldset>
+
+                <div class="flex flex-row gap-2">
+                    {% component "unfold/components/button.html" with submit=1 %}{% trans "Put them under this owner" %}{% endcomponent %}
+                    {% component "unfold/components/button.html" with href=cancel_url variant="default" %}{% trans "Cancel" %}{% endcomponent %}
+                </div>
+            </form>
+        {% endcomponent %}
+    </div>
+{% endblock %}
