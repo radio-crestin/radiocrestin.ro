@@ -1,6 +1,7 @@
 """A partner's home in the admin (/portal/; radio_crestin/views/overview.py hands it partners): a station owner's
 dashboard (dashboard_widgets.py) for all its stations or the one chosen (`?station=<id>`, kept in the session;
-`?station=all` for all; another's station is a 404); a music producer's has no numbers yet."""
+`?station=all` for all; another's station is a 404); a music producer's has no numbers yet. A new terms version
+waiting for the partner's answer shows above it (views/pages.py terms_banner)."""
 from django.http import QueryDict
 from django.utils.translation import gettext_lazy as _
 
@@ -10,12 +11,14 @@ from superapp.apps.admin_portal.ui.pages import PageHeader
 from .. import access
 from ..dashboard_widgets import PAGE
 from ..services import stats
+from .pages import terms_banner
 
 TITLE = _('Home')
 
 
 def partner_home(request, context):
-    context.update(title=TITLE, ui_page=PageHeader(title=TITLE), dashboard_template='partners/admin/home.html')
+    context.update(title=TITLE, ui_page=PageHeader(title=TITLE), dashboard_template='partners/admin/home.html',
+                   terms_banner=terms_banner(request))
     if not access.is_station_owner(request):
         return context
     stats.choose_station(request, request.GET.get('station'))
