@@ -148,6 +148,8 @@ class AnnouncementAdminForm(forms.ModelForm):
         if 'hide_preset' not in self.initial:
             self.initial['hide_preset'] = HidePreset.of(
                 self.instance.hide_after_clicks, self.instance.impressions_after_click)
+        if 'hide_preset' in self.fields:  # the record page reads the preset's words (admin_portal's ui_value)
+            self.fields['hide_preset'].ui_read = lambda value: dict(HidePreset.CHOICES).get(value, value)
 
     def clean_slug(self):
         slug = self.cleaned_data['slug']
