@@ -31,10 +31,10 @@ web-bash:
 web-logs:
 	docker-compose logs -f web -n 1000
 
-start-docker:
+start-docker: ui-css
 	docker-compose up -d --build --remove-orphans
 
-force-start-docker:
+force-start-docker: ui-css
 	docker-compose up -d --build --force-recreate --remove-orphans
 
 stop-docker:
@@ -52,6 +52,15 @@ migrate:
 
 createsuperuser:
 	docker-compose run web python3 manage.py createsuperuser
+
+# The admin theme's stylesheet with the Tailwind classes of every template under superapp/ (Dockerfile ui-assets
+# stage, Node only there), into superapp/static/admin_portal/theme/ui.css (git-ignored), which the compose mount of the
+# working tree needs too. start-docker runs it; run it after changing a template's classes.
+ui-css:
+	docker build --quiet --target ui-css --output type=local,dest=superapp/static/admin_portal/theme . >/dev/null
+	@# The exporter creates the folders for its own user only: the containers' user must read them.
+	chmod 755 superapp/static superapp/static/admin_portal superapp/static/admin_portal/theme
+	find superapp/static/admin_portal/theme -type f -exec chmod 644 {} +
 
 collectstatic:
 	docker-compose exec web python3 manage.py collectstatic --no-input
