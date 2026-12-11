@@ -317,6 +317,8 @@ struct IdleOverlay<Content: View>: View {
     }
 
     var body: some View {
+        /// Out of the app, nothing counts down.
+        let isInFront: Bool
         ZStack {
             if isShowing {
                 content().transition(.opacity)
@@ -329,7 +331,7 @@ struct IdleOverlay<Content: View>: View {
             value: isShowing
         )
         .task(id: Wait(since: activity.lastActivity, delay: currentDelay,
-                       isEnabled: isEnabled)) {
+                       isEnabled: isEnabled, isInFront: scenePhase == .active)) {
             await waitThenShow()
         }
         .onChange(of: activity.lastActivity) { _, _ in
@@ -351,13 +353,16 @@ struct IdleOverlay<Content: View>: View {
             restsSoon = true
         }
         .onChange(of: scenePhase) { _, phase in
-            // Out of the app, the resting screen and the verse go at once:
-            // back in, the app shows itself, and the wait starts again
-            // from that moment (`RootView.handleScenePhase` notes it). The
-            // user: "all the time the app is opened, even from the
-            // background, hide the daily Bible verse … when getting out of
-            // the app reset it too".
-            if phase == .background { hideAtOnce() }
+            // Out of the app, the resting screen and the verse go at once,
+            // already as the app leaves the front (Home, Control Center),
+            // before tvOS keeps its picture of the app to show on the way
+            // back, and they never come while it is away: back in, the app
+            // shows itself, and the wait starts again from that moment
+            // (`RootView.handleScenePhase` notes it). The user: "when i get
+            // inside the app always i want to see the normal app"; a paused
+            // station's verse, come while the app was away, showed on the
+            // way back.
+            if phase != .active { hideAtOnce() }
         }
         .onAppear(perform: fadeOutIfShown)
         .onDisappear(perform: hide)
@@ -374,7 +379,7 @@ struct IdleOverlay<Content: View>: View {
 
     private func waitThenShow() async {
         let delay = currentDelay
-        guard isEnabled, delay > 0 else { return }
+        guard isEnabled, delay > 0, scenePhase == .active else { return }
         let left = activity.lastActivity.addingTimeInterval(delay)
             .timeIntervalSinceNow
         try? await Task.sleep(for: .seconds(max(0, left)))
