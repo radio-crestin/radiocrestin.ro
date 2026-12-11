@@ -6,7 +6,7 @@
                 <a class="el-link" href="{{ decision.terms_version.url }}" target="_blank" rel="noopener">{{ decision.terms_version.title }} ({{ decision.terms_version.version }})</a>
                 <span class="el-hint">{{ decision.created_at|date:"DATETIME_FORMAT" }}{% if decision.method == "tacit" %} · {% translate "tacitly, after 30 days" %}{% endif %}</span>
             </span>
-            {% if decision.decision == "accept" %}<span class="el-pill el-p-ok">{% translate "Accepted" %}</span>{% else %}<span class="el-pill el-p-bad">{% translate "Rejected" %}</span>{% endif %}
+            {% if decision.decision == "accept" %}<span class="el-pill el-p-ok">{% translate "Accepted" %}</span>{% else %}<span class="el-pill el-p-bad">{{ decision.get_decision_display }}</span>{% endif %}
         </li>
     {% empty %}
         <li class="text-text-2">{% translate "No decision yet." %}</li>

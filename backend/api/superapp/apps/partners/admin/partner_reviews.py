@@ -108,7 +108,8 @@ class SongFilter(admin.SimpleListFilter):
 
 @admin.register(PartnerReview, site=superapp_admin_site)
 class PartnerReviewAdmin(PartnerModelAdmin):
-    list_display = ('review_cell', 'reply_status', 'station_name', 'song_name', 'created_at')
+    # The song (when the review is about one) shows in the review's own cell, so the review keeps the room.
+    list_display = ('review_cell', 'reply_status', 'station_name', 'created_at')
     list_filter = (StationFilter, SongFilter)
     list_select_related = ('station', 'song__artist')
     search_fields = ('message', 'station_reply', 'song__name')
@@ -126,6 +127,12 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     ui_empty_text = _('Reviews appear here when listeners rate your stations on the website or in the apps.')
     # The unopened ones first while there are any (changelist_view shows all once they're opened).
     ui_default_view = 'unopened'
+    # The review column's room and its 3 lines: reviews_list.css. A page with its own stylesheet loads in full, not
+    # swapped in by boosted navigation (which keeps the previous page's head).
+    ui_boost = False
+
+    class Media:
+        css = {'all': ('partners/reviews_list.css',)}
 
     def partner_queryset(self, request, queryset):
         return reviews.of_owner(queryset, owner_for(request))
@@ -157,14 +164,18 @@ class PartnerReviewAdmin(PartnerModelAdmin):
 
     @display(description=_('Review'), ordering='created_at')
     def review_cell(self, obj):
-        text = obj.message or _('Stars only, no message')
-        short = text[:90] + '…' if len(text) > 90 else text
-        if obj.message and obj.owner_opened_at is None:
-            return format_html('<span class="flex items-start gap-2"><span class="el-notif-dot"><span class="el-sr">{}'
-                               '</span></span><span class="min-w-0 truncate">{}<br><span class="font-semibold">{}</span></span>'
-                               '</span>', _('Unopened'), stars_text(obj.stars), short)
-        return format_html('{}<br><span class="{}">{}</span>', stars_text(obj.stars),
-                           'text-text-2' if obj.message else 'text-text-3', short)
+        """The stars and the song it is about, then the message on at most 3 lines (reviews_list.css: the column takes
+        the room); unopened, an accent dot before it and the message bold."""
+        unopened = bool(obj.message) and obj.owner_opened_at is None
+        meta = format_html('<span class="partner-review-meta">{}{}</span>', stars_text(obj.stars),
+                           format_html(' · <span class="text-text-2">{}</span>', obj.song) if obj.song_id else '')
+        text = format_html('<span class="partner-review-text {}">{}</span>',
+                           'is-unopened' if unopened else 'text-text-2' if obj.message else 'text-text-3',
+                           obj.message or _('Stars only, no message'))
+        if not unopened:
+            return format_html('{}{}', meta, text)
+        return format_html('<span class="flex items-start gap-2"><span class="el-notif-dot"><span class="el-sr">{}</span>'
+                           '</span><span class="min-w-0">{}{}</span></span>', _('Unopened'), meta, text)
 
     @display(description=_('Reply'), label=REPLY_STATES)
     def reply_status(self, obj):

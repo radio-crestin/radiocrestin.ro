@@ -7,10 +7,10 @@ Ce se schimbă:
 {% endif %}
 Textul complet: {{ terms_url }}
 
-Îi puteți accepta sau respinge până atunci:
+Îi puteți citi și accepta până atunci:
 {{ link }}
 
-Dacă nu ne răspundeți până pe {{ effective_on }}, considerăm că ați acceptat termenii noi.
+Dacă nu ne răspundeți până pe {{ effective_on }}, considerăm că ați acceptat termenii noi. Dacă nu sunteți de acord cu ei, vă puteți șterge contul până atunci, din „Contul meu”.
 
 Mulțumesc,
 {{ sender_name }}
