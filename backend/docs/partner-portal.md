@@ -144,7 +144,7 @@ and device never show (the proxy's name leaves the IP out).
   Their number is the badge on the owner's sidebar "Reviews" (`partners/badges.py`, cached per owner for 10 minutes
   and counted again when a review of its stations is saved or opened); the list opens on "Unopened" while there are
   any and marks those rows (an accent dot, bold text). Star-only ratings (song likes too) are never unopened. The
-  count started at zero: the release marked every earlier review as opened (migration 0095; the user's choice).
+  reviews written before the release are unopened too: they count from day one (the user's choice).
 
 - The reply (`Reviews.station_reply`, `_at`, `_by`; radio_crestin `services/review_replies.py`) is public at once:
   /api/v1/reviews (pages: `limit`, `offset`), the stations' reviews and GraphQL serve `station_reply` and

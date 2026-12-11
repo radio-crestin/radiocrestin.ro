@@ -1,11 +1,10 @@
 """A station owner's unopened reviews: opening a review's page in the admin marks it (once; not staff, not the
 list, not the browser's prefetch), the count per owner behind the sidebar's "Reviews" badge (cached, counted again
 when a review arrives or is opened), the "Unopened" view first while there are any, the marked rows, and the
-migration that counts every earlier review as seen (the count starts at zero)."""
+migration that leaves the earlier reviews unopened (they count from day one)."""
 import importlib
 from datetime import timedelta
 
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import RequestFactory
@@ -17,7 +16,7 @@ from superapp.apps.radio_crestin.models import Reviews, Stations
 
 from .. import badges
 from ..services import reviews
-from .helpers import producer_agreement, station_agreement
+from .helpers import producer_agreement
 from .test_reviews import ReviewsTestCase, change, changelist
 
 
@@ -150,13 +149,12 @@ class ListTests(UnopenedTestCase):
 
 
 class MigrationTests(UnopenedTestCase):
-    def test_every_review_written_before_the_deploy_starts_as_opened(self):
-        old, recent = self.written(), self.written()
-        Reviews.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=400))
+    def test_the_migration_leaves_every_existing_review_unopened(self):
+        """The user's choice: the earlier written reviews count from day one (no backfill)."""
         migration = importlib.import_module('superapp.apps.radio_crestin.migrations.0095_review_owner_opened_at')
-        migration.mark_existing_reviews_opened(apps, None)
-        for review in (old, recent):
-            review.refresh_from_db()
-            self.assertEqual(review.owner_opened_at, review.created_at)
-        reviews.forget_unopened(self.agreement.owner_id)
-        self.assertEqual(self.badge(), 0)
+        self.assertEqual([type(operation).__name__ for operation in migration.Migration.operations],
+                         ['AddField', 'AlterField'])
+        old = self.written()
+        Reviews.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=400))
+        self.written()
+        self.assertEqual(self.badge(), 2)
