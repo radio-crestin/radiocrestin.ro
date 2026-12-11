@@ -9,8 +9,9 @@ from ..middleware.server_timing import QueryCounter, ServerTimingMiddleware
 class _User:
     is_authenticated = True
 
-    def __init__(self, is_staff):
+    def __init__(self, is_staff, is_superuser=False):
         self.is_staff = is_staff
+        self.is_superuser = is_superuser
 
 
 def _request(user):
@@ -24,11 +25,12 @@ class ServerTimingHeaderTests(SimpleTestCase):
     def _middleware(self):
         return ServerTimingMiddleware(lambda request: HttpResponse("ok"))
 
-    def test_staff_gets_the_header(self):
-        response = self._middleware()(_request(_User(is_staff=True)))
+    def test_a_superuser_gets_the_header(self):
+        response = self._middleware()(_request(_User(is_staff=True, is_superuser=True)))
         self.assertRegex(response["Server-Timing"], r'^db;desc="0 queries";dur=[\d.]+, total;dur=[\d.]+$')
 
     def test_others_do_not(self):
+        self.assertNotIn("Server-Timing", self._middleware()(_request(_User(is_staff=True))))  # a partner may be staff
         self.assertNotIn("Server-Timing", self._middleware()(_request(_User(is_staff=False))))
         self.assertNotIn("Server-Timing", self._middleware()(_request(AnonymousUser())))
 
@@ -76,5 +78,5 @@ class ServerTimingQueryTests(TestCase):
                 cursor.execute("SELECT 2")
             return HttpResponse("ok")
 
-        response = ServerTimingMiddleware(view)(_request(_User(is_staff=True)))
+        response = ServerTimingMiddleware(view)(_request(_User(is_staff=True, is_superuser=True)))
         self.assertIn('db;desc="2 queries"', response["Server-Timing"])

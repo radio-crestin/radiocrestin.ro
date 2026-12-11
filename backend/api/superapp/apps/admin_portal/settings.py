@@ -120,7 +120,7 @@ def extend_superapp_settings(main_settings):
     main_settings["MIDDLEWARE"] += [
         "superapp.apps.admin_portal.middleware.RequestCacheMiddleware",
     ]
-    # Server-Timing header (staff only) and slow-request log (middleware/server_timing.py). Right after the security middleware,
+    # Server-Timing header (superusers only) and slow-request log (middleware/server_timing.py). Right after the security middleware,
     # so it times nearly everything else.
     middleware = main_settings["MIDDLEWARE"]
     security = "django.middleware.security.SecurityMiddleware"

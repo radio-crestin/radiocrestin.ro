@@ -471,3 +471,9 @@ class ShellAndContainerGuardsTests(TestCase):
                     self.assertEqual(self.client.get(admin_url('songs', 'add'), headers=headers).status_code, 403)
             change = self.client.get(admin_url('artists', 'change', artist.pk) + '?_edit=1', headers=drawer)
             self.assertEqual(change.status_code, 403)
+
+    @override_settings(DEBUG=False)
+    def test_server_timing_goes_to_superusers_only(self):
+        self.assertNotIn('Server-Timing', self.client.get(admin_url('songs')))
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+        self.assertIn('Server-Timing', self.client.get(admin_url('songs')))
