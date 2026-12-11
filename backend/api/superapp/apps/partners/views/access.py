@@ -1,0 +1,119 @@
+"""The mailed link, /parteneri/acces/<code>/: the first time it makes the partner's login (its password, twice);
+once the login exists it only opens the sign-in page with the address filled in, so a forwarded link can't take the
+account over. Unknown codes answer 404 and count toward a per-IP limit, like the agreements' API."""
+from allauth.account.internal.flows.login import record_authentication
+from django.contrib.auth import get_user_model, login, logout
+from django.shortcuts import redirect, render
+from django.views import View
+from django.views.decorators.cache import never_cache
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
+from django_ratelimit.core import get_usage
+
+from superapp.apps.radio_crestin.models import Agreement
+from superapp.apps.radio_crestin.services import agreements
+from superapp.apps.radio_crestin.utils.client_request import client_ip, safe_ip
+
+from ..forms import PartnerPasswordForm
+from ..models import PartnerAccount
+from ..services import accounts, terms
+from .base import no_store
+
+CODE_LENGTH = (6, 32)
+REQUEST_RATE = ('partners-access-ip', '60/h')
+# Shared with the agreements' API: a code guessed here or there counts once against the same limit.
+MISS_RATE = ('agreement-miss', '20/h')
+LOGIN_EMAIL_KEY = 'partners_login_email'
+LOGIN_BACKEND = 'django.contrib.auth.backends.ModelBackend'
+
+
+def is_staff(request) -> bool:
+    return request.user.is_authenticated and request.user.is_staff
+
+
+def _usage(request, group: str, ip: str, rate: str, increment: bool) -> dict:
+    return get_usage(request, group=group, key=lambda *_: ip, rate=rate, increment=increment) or {}
+
+
+def _limited(request, ip: str) -> bool:
+    asked = _usage(request, REQUEST_RATE[0], ip, REQUEST_RATE[1], increment=True)
+    missed = _usage(request, MISS_RATE[0], ip, MISS_RATE[1], increment=False)
+    return bool(asked and asked['count'] > asked['limit']) or bool(missed and missed['count'] >= missed['limit'])
+
+
+def _private(response):
+    # The address holds the code: never sent to another site as a referrer, never cached. same-origin, not
+    # no-referrer: with that the browser posts "Origin: null" and Django's CSRF check refuses the form.
+    response['Referrer-Policy'] = 'same-origin'
+    return no_store(response)
+
+
+@method_decorator(never_cache, name='dispatch')
+@method_decorator(sensitive_post_parameters('new_password1', 'new_password2'), name='dispatch')
+class AccessView(View):
+    def dispatch(self, request, code):
+        ip = safe_ip(client_ip(request)) or 'unknown'
+        if _limited(request, ip):
+            return _private(render(request, 'partners/link.html', {'problem': 'rate_limited'}, status=429))
+        agreement = None
+        if code.isalnum() and code.islower() and CODE_LENGTH[0] <= len(code) <= CODE_LENGTH[1]:
+            agreement = Agreement.objects.select_related('owner').filter(code=code).first()
+        if agreement is None:
+            _usage(request, MISS_RATE[0], ip, MISS_RATE[1], increment=True)
+            return _private(render(request, 'partners/link.html', {'problem': 'not_found'}, status=404))
+        self.agreement = agreement
+        return _private(super().dispatch(request, code))
+
+    def get(self, request, code):
+        if is_staff(request):
+            return self.staff_notice(request)
+        agreements.mark_opened(self.agreement)
+        return self.answer(request, PartnerPasswordForm(self.new_user()))
+
+    def post(self, request, code):
+        if is_staff(request):
+            return self.staff_notice(request)
+        form = PartnerPasswordForm(self.new_user(), request.POST)
+        if not form.is_valid():
+            return self.answer(request, form)
+        try:
+            account = accounts.create(self.agreement, form.cleaned_data['new_password1'])
+        except accounts.AccountRefused:
+            return self.answer(request, form)
+        if request.user.is_authenticated:
+            logout(request)
+        login(request, account.user, backend=LOGIN_BACKEND)
+        record_authentication(request, account.user, method='password', email=account.user.email)
+        accounts.session_id(request)
+        return redirect('partners:home')
+
+    def staff_notice(self, request):
+        """Someone of the team opened it (the admin's "Open its link"): only the partner sets its password, so the
+        page says where the login stands instead, and the link doesn't count as opened."""
+        account = PartnerAccount.objects.filter(agreement=self.agreement).first()
+        return render(request, 'partners/link.html', {
+            'problem': 'staff', 'agreement': self.agreement, 'account': account,
+            'rejected': terms.rejected_since_invited(self.agreement),
+        })
+
+    def new_user(self):
+        return get_user_model()(email=accounts.email_for(self.agreement))
+
+    def answer(self, request, form):
+        """The password form, or why there is none: the login exists (sign in), the terms were rejected, no
+        address, or the address belongs to another account."""
+        if terms.rejected_since_invited(self.agreement):
+            return render(request, 'partners/link.html', {'problem': 'rejected', 'agreement': self.agreement})
+        account = PartnerAccount.objects.select_related('user').filter(agreement=self.agreement).first()
+        if account is not None:
+            if request.user.is_authenticated and request.user.pk == account.user_id:
+                return redirect('partners:home')
+            request.session[LOGIN_EMAIL_KEY] = account.user.email
+            return redirect('partners:login')
+        problem = accounts.refusal(self.agreement)
+        if problem:
+            return render(request, 'partners/link.html', {'problem': problem, 'agreement': self.agreement})
+        return render(request, 'partners/set_password.html', {
+            'form': form, 'agreement': self.agreement, 'email': accounts.email_for(self.agreement),
+            'partner_name': self.agreement.owner.name if self.agreement.owner_id else self.agreement.title,
+        })

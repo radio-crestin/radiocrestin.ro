@@ -1,0 +1,26 @@
+{% extends "partners/base.html" %}
+{% block title %}Datele mele{% endblock %}
+{% block extrahead %}{{ form.media }}{% endblock %}
+{% block content %}
+    <a class="el-link" href="{% url 'partners:home' %}">← Datele mele</a>
+    {% include "partners/includes/page_title.html" with title="Modificați datele" text="Le verificăm înainte să apară în aplicații." %}
+    <form method="post" enctype="multipart/form-data" class="flex flex-col gap-6" novalidate>
+        {% csrf_token %}
+        {% include "partners/includes/form_errors.html" %}
+        <section class="el-card">
+            <div class="el-card-body flex flex-col gap-4">
+                {% include "partners/includes/field.html" with field=form.name %}
+                {% include "partners/includes/field.html" with field=form.picture %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% include "partners/includes/field.html" with field=form.website %}
+                    {% include "partners/includes/field.html" with field=form.public_email %}
+                </div>
+                {% include "partners/includes/field.html" with field=form.catalogue %}
+            </div>
+        </section>
+        <div class="flex flex-wrap gap-3">
+            <button type="submit" class="el-btn el-btn-primary el-btn-lg">Salvați datele</button>
+            <a class="el-btn el-btn-lg" href="{% url 'partners:home' %}">Renunțați</a>
+        </div>
+    </form>
+{% endblock %}

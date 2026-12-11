@@ -12,8 +12,8 @@ class StationToStationGroup(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station to Group Relationship")
-        verbose_name_plural = _("Station to Group Relationships")
+        verbose_name = _("group membership")
+        verbose_name_plural = _("group memberships")
         db_table = 'station_to_station_group'
         unique_together = (('station', 'group'),)
         ordering = ('group',)

@@ -514,8 +514,9 @@ class ProducerTests(TestCase):
         self.addCleanup(patcher.stop)
 
     def test_its_link_and_page_are_the_producers(self):
+        # The partner portal's access page, on the admin's address (the website's pages redirect there).
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://www.radiocrestin.ro/actualizare-producator/grupul-speranta/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/parteneri/acces/{self.agreement.code}/')
         body = self.client.get(url(self.agreement.code)).json()
         self.assertEqual(body['kind'], 'producer')
         self.assertEqual(body['subject']['title'], 'Grupul Speranța')
@@ -551,16 +552,20 @@ class ProducerTests(TestCase):
         add = reverse('admin:radio_crestin_agreement_add')
         page = self.client.post(add, {'kind': 'producer', 'title': '', 'send_to': 'x@example.com',
                                       'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertContains(page, "Write the producer")
+        # The theme's add form (a drawer, or its page without JavaScript) answers a refused post with 422 and
+        # the errors, which its script swaps in (admin_portal ui/containers.py invalid()).
+        self.assertContains(page, "Write the producer", status_code=422)
         page = self.client.post(add, {'kind': 'station', 'title': 'x', 'send_to': 'x@example.com',
                                       'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertContains(page, 'Pick the station')
-        self.client.post(add, {'kind': 'producer', 'title': 'Corul Harul', 'send_to': 'cor@example.com',
-                               'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertTrue(Agreement.objects.filter(kind='producer', title='Corul Harul').exists())
+        self.assertContains(page, 'Pick the station', status_code=422)
+        page = self.client.post(add, {'kind': 'producer', 'title': 'Corul Harul', 'send_to': 'cor@example.com',
+                                      'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
+        added = Agreement.objects.get(kind='producer', title='Corul Harul')
+        self.assertRedirects(page, reverse('admin:radio_crestin_agreement_change', args=(added.pk,)),
+                             fetch_redirect_response=False)
 
 
 class LinkTests(AgreementTestCase):
-    def test_a_stations_link_reads_its_slug_and_opens_with_its_code(self):
+    def test_a_stations_link_is_the_portal_access_page_opened_with_its_code(self):
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://www.radiocrestin.ro/actualizare-radio/radio-speranta/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/parteneri/acces/{self.agreement.code}/')

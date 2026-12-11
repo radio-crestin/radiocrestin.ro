@@ -4,11 +4,11 @@ Revin cu un mesaj scurt, în caz că nu ați apucat să-l vedeți pe primul.
 {% endif %}
 Sunt Iosif Nicolae, de la Radio Creștin. Pregătim o secțiune de muzică la cerere și am dori să includem melodiile dumneavoastră.
 
-Vă rog să verificați datele și să ne spuneți unde găsim melodiile. Formularul durează două-trei minute:
+Vă rog să deschideți linkul de mai jos și să vă setați o parolă: vă faceți astfel un cont cu această adresă de e-mail, în portalul pentru parteneri. Apoi acceptați termenii, ne spuneți cine deține drepturile, verificați datele și ne spuneți unde găsim melodiile. Durează câteva minute:
 
 {{ page_url }}
 
-Linkul este doar pentru {{ title }}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+Data viitoare intrați în cont cu adresa de e-mail și parola. Linkul este doar pentru {{ title }}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
 
 Mulțumesc,
 {{ sender_name }}

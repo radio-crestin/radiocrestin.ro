@@ -1,0 +1,21 @@
+{% extends "partners/base.html" %}
+{% block title %}Termenii{% endblock %}
+{% block content %}
+    {% include "partners/includes/steps.html" %}
+    {% include "partners/includes/page_title.html" with title="Acceptați termenii" text="Pentru ca Radio Creștin să redea în continuare conținutul dumneavoastră pe site și în aplicații, avem nevoie de acordul titularului." %}
+    {% if version %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{{ version.title }}</h2></div>
+        <div class="el-card-body flex flex-col gap-4">
+            <p class="m-0 text-text-2">Citiți textul complet: <a class="el-link" href="{{ version.url }}" target="_blank" rel="noopener">{{ version.url }}</a>. Păstrăm confirmarea împreună cu data și ora, ca dovadă a acordului.</p>
+            <form method="post" class="flex flex-col gap-4" novalidate>
+                {% csrf_token %}
+                {% include "partners/includes/terms_checks.html" %}
+                <div><button type="submit" class="el-btn el-btn-primary el-btn-lg">Accept termenii</button></div>
+            </form>
+        </div>
+    </section>
+    {% else %}
+    <div class="el-note el-warn"><div class="el-note-text"><span>Termenii nu sunt încă publicați. Reveniți mai târziu sau scrieți-ne la contact@radiocrestin.ro.</span></div></div>
+    {% endif %}
+{% endblock %}

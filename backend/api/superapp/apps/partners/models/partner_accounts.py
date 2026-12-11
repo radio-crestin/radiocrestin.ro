@@ -1,0 +1,30 @@
+"""A partner's login: one account per agreement (a station owner's, or a music producer's)."""
+from django.conf import settings
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+
+class PartnerAccount(models.Model):
+    """Links a non-staff User to the agreement it may see and change. Deleting the User (a rejection of the terms)
+    deletes this link only: the agreement, its answers and its terms decisions stay as evidence."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, verbose_name=_("User"), on_delete=models.CASCADE, related_name='partner_account',
+    )
+    agreement = models.OneToOneField(
+        'radio_crestin.Agreement', verbose_name=_("Agreement"), on_delete=models.CASCADE,
+        related_name='partner_account',
+    )
+    onboarded_at = models.DateTimeField(
+        _("Onboarding finished"), null=True, blank=True,
+        help_text=_("When the partner finished the first steps: password, terms, who owns it."),
+    )
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+
+    class Meta:
+        db_table = 'partner_accounts'
+        verbose_name = _("partner account")
+        verbose_name_plural = _("partner accounts")
+
+    def __str__(self):
+        return self.user.email or str(self.agreement)

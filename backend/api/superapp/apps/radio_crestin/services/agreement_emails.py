@@ -239,10 +239,11 @@ def _signer_copies_left(answer: AgreementAnswer) -> bool:
     return answer.agreement.answers.filter(created_at__gt=since).count() <= SIGNER_COPIES_PER_DAY
 
 
-def send_answer_emails(answer: AgreementAnswer) -> dict:
-    """The signer's copy and the team's notice: {who: sent?}; one failing doesn't stop the other."""
+def send_answer_emails(answer: AgreementAnswer, signer: bool = True) -> dict:
+    """The signer's copy (unless `signer` is False: the partner portal's small edits) and the team's notice:
+    {who: sent?}; one failing doesn't stop the other."""
     emails = {}
-    if answer.representative_email and _signer_copies_left(answer):
+    if signer and answer.representative_email and _signer_copies_left(answer):
         emails['signer'] = confirmation_email
     if contact_notify.recipients():
         emails['team'] = team_email

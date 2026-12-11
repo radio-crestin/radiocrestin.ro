@@ -1,0 +1,51 @@
+{% extends "partners/base.html" %}
+{% load ui %}
+{% block title %}{{ station.title }}{% endblock %}
+{% block extrahead %}{{ form.media }}{% endblock %}
+{% block content %}
+    <a class="el-link" href="{% url 'partners:home' %}">← Stațiile mele</a>
+    {% include "partners/includes/page_title.html" with title=station.title text="Schimbați ce trebuie. Verificăm modificările înainte să apară pe site și în aplicații." %}
+    {% if removal %}
+        <div class="el-note el-warn">{% icon "warning" size=16 %}<div class="el-note-text"><span>Ați cerut eliminarea stației. O verificăm în cel mult 7 zile. Dacă salvați datele de mai jos, cererea de eliminare se anulează.</span></div></div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="flex flex-col gap-6" novalidate>
+        {% csrf_token %}
+        {% include "partners/includes/form_errors.html" %}
+        <section class="el-card">
+            <div class="el-card-head"><h2>Stația</h2></div>
+            <div class="el-card-body flex flex-col gap-4">
+                {% include "partners/includes/field.html" with field=form.name %}
+                {% include "partners/includes/field.html" with field=form.logo %}
+                {% include "partners/includes/field.html" with field=form.stream_url %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% include "partners/includes/field.html" with field=form.website %}
+                    {% include "partners/includes/field.html" with field=form.facebook %}
+                </div>
+            </div>
+        </section>
+        <section class="el-card">
+            <div class="el-card-head"><h2>Date de contact ale stației</h2></div>
+            <div class="el-card-body flex flex-col gap-4">
+                <p class="m-0 text-text-2">Lăsați un câmp gol și afișăm datele de contact publice ale titularului (<a class="el-link" href="{% url 'partners:contacts' %}">le vedeți aici</a>).</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {% include "partners/includes/field.html" with field=form.public_email %}
+                    {% include "partners/includes/field.html" with field=form.phone %}
+                    {% include "partners/includes/field.html" with field=form.whatsapp %}
+                </div>
+            </div>
+        </section>
+        <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="el-btn el-btn-primary el-btn-lg">Salvați datele</button>
+            <a class="el-btn el-btn-lg" href="{% url 'partners:home' %}">Renunțați</a>
+        </div>
+    </form>
+    {% if not only_station and not removal %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>Eliminarea stației</h2></div>
+        <div class="el-card-body flex flex-wrap items-center justify-between gap-3">
+            <p class="m-0 text-text-2">Nu mai doriți ca {{ station.title }} să apară în Radio Creștin?</p>
+            <a class="el-btn el-btn-danger" href="{% url 'partners:station_remove' station.pk %}">Cereți eliminarea</a>
+        </div>
+    </section>
+    {% endif %}
+{% endblock %}

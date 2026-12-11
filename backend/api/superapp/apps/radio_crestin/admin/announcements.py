@@ -152,8 +152,8 @@ def _number(value):
 def push_state(obj):
     """The notification in words: sent (when, to how many), waiting for the start time, being sent, or not sent."""
     if obj.push_sent_at:
-        return _('Sent %(when)s to %(count)s phones') % {
-            'when': short_date(obj.push_sent_at), 'count': _number(obj.push_sent_count)}
+        return format_html(_('Sent {when} to {count} phones'), when=short_date(obj.push_sent_at),
+                           count=_number(obj.push_sent_count))
     if obj.push_confirmed_at and obj.push_schedule == PushSchedule.AT_START and obj.starts_at > timezone.now():
         return _('Sends at the start time')
     if obj.push_confirmed_at:
@@ -355,8 +355,8 @@ class AnnouncementAdmin(SuperAppModelAdmin):
     @display(description=_('Runs'), ordering='starts_at')
     def runs_cell(self, obj):
         if obj.ends_at:
-            return f'{short_date(obj.starts_at)} – {short_date(obj.ends_at)}'
-        return _('From %(start)s') % {'start': short_date(obj.starts_at)}
+            return format_html('{} – {}', short_date(obj.starts_at), short_date(obj.ends_at))
+        return format_html(_('From {start}'), start=short_date(obj.starts_at))
 
     @display(description=_('Notification'), ordering='push_sent_at')
     def push_cell(self, obj):

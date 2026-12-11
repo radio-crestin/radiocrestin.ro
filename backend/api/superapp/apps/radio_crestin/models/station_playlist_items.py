@@ -59,8 +59,8 @@ class StationPlaylistItems(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Playlist Item")
-        verbose_name_plural = _("Station Playlist Items")
+        verbose_name = _("playlist item")
+        verbose_name_plural = _("playlist items")
         db_table = 'station_playlist_items'
         ordering = ('station', 'playlist_item_order',)
 

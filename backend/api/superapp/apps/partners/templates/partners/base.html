@@ -1,0 +1,44 @@
+{% extends "partners/layout.html" %}
+{% load ui %}
+{% comment %}
+The signed-in portal: a top bar (Radio Creștin, the partner's name, its pages, "Ieșiți"), the new terms' banner while a
+version waits for the partner's decision, the page's messages, then the page. Works from 360 px wide.
+{% endcomment %}
+{% block bodyclass %} bg-bg{% endblock %}
+{% block body %}
+<header class="border-b border-border bg-bg">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+        <a class="el-auth-brand" href="{% url 'partners:home' %}">
+            <span class="el-auth-mark" aria-hidden="true">{% icon "wave" size=16 %}</span>
+            <span class="flex flex-col min-w-0">
+                <span class="el-auth-name">Radio Creștin</span>
+                <span class="text-[12px] leading-4 text-text-3 truncate">{{ partner_name }}</span>
+            </span>
+        </a>
+        <nav class="flex items-center gap-1 ml-auto" aria-label="Portal">
+            {% if not onboarding %}
+            <a class="el-btn el-btn-ghost" href="{% url 'partners:home' %}">{% icon "home" size=16 %}<span>Acasă</span></a>
+            <a class="el-btn el-btn-ghost" href="{% url 'partners:account' %}">{% icon "user" size=16 %}<span>Contul meu</span></a>
+            {% endif %}
+            <form method="post" action="{% url 'partners:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="el-btn">{% icon "logout" size=16 %}<span>Ieșiți</span></button>
+            </form>
+        </nav>
+    </div>
+</header>
+<main class="max-w-4xl mx-auto px-4 py-8 flex flex-col gap-6">
+    {% if pending_terms %}
+        {% include "partners/includes/terms_banner.html" with version=pending_terms %}
+    {% endif %}
+    {% for message in messages %}
+        <div class="el-note{% if message.level_tag == 'success' %} el-ok{% elif message.level_tag == 'error' %} el-bad{% elif message.level_tag == 'warning' %} el-warn{% else %} el-info{% endif %}" role="status">
+            {% icon "info" size=16 %}<div class="el-note-text"><span>{{ message }}</span></div>
+        </div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+</main>
+<footer class="max-w-4xl mx-auto px-4 pb-10 text-[12px] leading-4 text-text-3">
+    Întrebări? Scrieți-ne la <a class="el-link" href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a>.
+</footer>
+{% endblock %}

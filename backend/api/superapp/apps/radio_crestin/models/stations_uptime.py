@@ -13,8 +13,8 @@ class StationsUptime(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Uptime")
-        verbose_name_plural = _("Station Uptime")
+        verbose_name = _("uptime")
+        verbose_name_plural = _("uptime")
         db_table = 'stations_uptime'
         ordering = ('-timestamp',)
 

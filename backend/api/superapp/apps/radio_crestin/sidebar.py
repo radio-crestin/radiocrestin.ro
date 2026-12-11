@@ -46,6 +46,7 @@ PAGES = (
     ("partners", _("Contact messages"), "inbox", ("contactmessage",), "i",
      "superapp.apps.radio_crestin.sidebar.open_contact_messages"),
     ("partners", _("Station owners"), "building", ("stationowner", "agreement"), "o", ""),
+    ("partners", _("Terms"), "policy", ("partners.termsversion", "partners.termsdecision"), "", ""),
 )
 
 # Configuration pages staff open rarely: under Administration › Configuration.

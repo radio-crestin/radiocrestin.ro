@@ -1,21 +1,29 @@
 """Station owners: who owns which stations, its details, and its update page and email
 (docs/station-owner-agreements.md)."""
+from contextvars import ContextVar
+
 import unfold.decorators
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.utils.html import format_html, format_html_join
-from django.utils.translation import gettext_lazy as _
+from django.utils.html import format_html_join
+from django.utils.translation import gettext_lazy as _, ngettext
+
+from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep, QuickFilter
+from superapp.apps.admin_portal.ui.record import DetailSection, time_html
+from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.admin_portal.utils.post_actions import shows_own_page
-from ..models import LEGAL_FIELDS, Agreement, StationOwner
+from superapp.apps.partners.services import staff as partner_staff
+from ..models import LEGAL_FIELDS, Agreement, AgreementStatus, StationOwner
 from ..services import station_owners
 from . import update_emails
-from .agreements import badge, status_badge
+from .agreements import PARTNERS_SECTION, STATUS_LABELS, STATUS_TONES
 
 
 class UpdateFilter(admin.SimpleListFilter):
@@ -47,16 +55,42 @@ class UpdateFilter(admin.SimpleListFilter):
         return queryset
 
 
+# Where each owner stands: tabs only for who may view agreements (the station editors see the owners alone).
+OWNER_VIEWS = (
+    QuickFilter('to_review', _('Changes to review'), q=Q(agreement__to_review=True)),
+    QuickFilter('waiting', _('Waiting for an answer'),
+                q=Q(agreement__status__in=[AgreementStatus.SENT, AgreementStatus.OPENED])),
+    QuickFilter('not_sent', _('Not sent'), q=Q(agreement__isnull=True) | Q(agreement__status=AgreementStatus.NOT_SENT)),
+    QuickFilter('accepted', _('Accepted'), q=Q(agreement__status=AgreementStatus.ACCEPTED)),
+    QuickFilter('declined', _('Declined'), q=Q(agreement__status=AgreementStatus.DECLINED), more=True),
+    QuickFilter('no_address', _('No email address'), q=Q(email=''), more=True),
+)
+_shows_views = ContextVar('station_owner_views', default=False)
+
+
 @admin.register(StationOwner, site=superapp_admin_site)
 class StationOwnerAdmin(SuperAppModelAdmin):
-    list_display = ['name', 'email', 'stations_display', 'legal_name', 'update_display', 'updated_at']
+    ui_section = PARTNERS_SECTION
+    ui_summary = _("Who owns which stations, and where each stands with its partner login and the terms.")
+    ui_add_label = _("Add station owner")
+    ui_create_description = _("A person or organisation that owns stations")
+    ui_empty_text = _("Owners appear here once made: \"Create for every station\", or from a station's \"Update email\".")
+    list_display = ['name', 'email', 'stations_display', 'legal_name', 'update_display', 'review_display',
+                    'updated_at']
+    list_select_related = ['agreement']
     list_filter = [UpdateFilter, 'owner_type']
     list_per_page = 100
+    ordering = ['name']
     search_fields = ['name', 'email', 'legal_name', 'tax_id', 'representative_name', 'stations__title',
                      'stations__slug']
     actions = ['send_update_emails']
     actions_list = ['create_missing']
     actions_detail = ['update_email']
+    ui_related = (
+        ('stations', {'columns': ('station_cell', 'status_badge', 'type_cell'), 'title': _('Stations'), 'add': False}),
+        ('contact_messages', {'columns': ('subject', 'status_badge', 'created_at'), 'title': _('Stations it asked to add'),
+                              'add': False}),
+    )
     readonly_fields = ['stations_display', 'update_page_display', 'created_at', 'updated_at']
     fieldsets = [
         (None, {'fields': ['name', 'email', 'stations_display', 'update_page_display', 'admin_notes']}),
@@ -68,12 +102,24 @@ class StationOwnerAdmin(SuperAppModelAdmin):
         (_('Owner'), {
             'fields': ['owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country',
                        'rights_info'],
-            'description': _('From its update page (its latest answer); private.'),
+            'description': _('From the partner portal (or its latest answer on the old page); private.'),
         }),
         (_('Representative'), {'fields': ['representative_name', 'representative_role', 'representative_email',
                                            'representative_phone']}),
-        (_('Activity'), {'fields': ['created_at', 'updated_at']}),
+        (_('Activity'), {'fields': ['created_at', 'updated_at'], 'classes': ('ui-aside', 'collapse')}),
     ]
+
+    @property
+    def ui_quick_filters(self):
+        return OWNER_VIEWS if _shows_views.get() else ()
+
+    def changelist_view(self, request, extra_context=None):
+        token = _shows_views.set(update_emails.can_view(request))
+        try:
+            response = super().changelist_view(request, extra_context)
+            return response.render() if hasattr(response, 'render') and not response.is_rendered else response
+        finally:
+            _shows_views.reset(token)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('agreement').annotate(
@@ -111,7 +157,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     def get_list_display(self, request):
         shown = super().get_list_display(request)
-        hidden = {'update_display', 'legal_name', 'email'}
+        hidden = {'update_display', 'review_display', 'legal_name', 'email'}
         return shown if update_emails.can_view(request) else [f for f in shown if f not in hidden]
 
     def has_send_update_email_permission(self, request, obj=None):
@@ -122,25 +168,91 @@ class StationOwnerAdmin(SuperAppModelAdmin):
     @admin.display(description=_('Stations'), ordering='station_count')
     def stations_display(self, obj):
         stations = station_owners.stations_of(obj) if obj and obj.pk else []
-        return format_html_join(', ', '<a href="{}">{}</a>', (
+        return format_html_join(', ', '<a class="el-link" href="{}">{}</a>', (
             (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title)
             for station in stations
         )) or '-'
 
-    @admin.display(description=_('Update email'))
+    @display(description=_('Update email'), label=STATUS_LABELS)
     def update_display(self, obj):
         agreement = getattr(obj, 'agreement', None) if obj else None
         if agreement is None:
-            return badge('#6b7280', _('Not sent'))
-        review = badge('#7c3aed', _('To review')) if agreement.to_review else ''
-        return format_html('<div style="display:flex;gap:6px">{}{}</div>',
-                           status_badge(agreement.status, agreement.get_status_display()), review)
+            return AgreementStatus.NOT_SENT, _('Not sent')
+        return agreement.status, agreement.get_status_display()
+
+    @display(description=_('Review'), label={'review': 'primary'})
+    def review_display(self, obj):
+        agreement = getattr(obj, 'agreement', None) if obj else None
+        return ('review', _('To review')) if agreement is not None and agreement.to_review else None
 
     @admin.display(description=_('Update page'))
     def update_page_display(self, obj):
         if not obj or not obj.pk:
             return '-'
         return update_emails.update_page(obj, reverse('admin:radio_crestin_stationowner_change', args=(obj.pk,)))
+
+    # The record page --------------------------------------------------------------------------------------
+
+    def _agreement(self, obj):
+        return Agreement.objects.select_related('latest_answer').filter(owner=obj).first()
+
+    def get_ui_detail_facts(self, request, obj):
+        count = len(station_owners.stations_of(obj))
+        facts = [DetailRow(_('Stations'), ngettext('%(count)d station', '%(count)d stations', count) % {'count': count})]
+        if obj.email and update_emails.can_view(request):
+            facts.append(DetailRow(_('Email'), obj.email, copy=True))
+        return facts
+
+    def get_ui_detail_badges(self, request, obj):
+        if not update_emails.can_view(request):
+            return []
+        agreement = self._agreement(obj)
+        if agreement is None:
+            return [('neutral', _('Not sent'))]
+        badges = [(STATUS_TONES.get(agreement.status, 'neutral'), agreement.get_status_display())]
+        if agreement.to_review:
+            badges.append(('brand', _('Changes to review')))
+        return badges
+
+    def get_ui_detail_sections(self, request, obj):
+        if not update_emails.can_view(request):
+            return []
+        agreement = self._agreement(obj)
+        rows = [DetailRow(_('Not made yet'), _('"Update email" makes it'))] if agreement is None else [
+            DetailRow(_('Status'), agreement.get_status_display(),
+                      href=reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))),
+            DetailRow(_('Emails sent'), agreement.sent_count),
+            DetailRow(_('Last opened'), time_html(agreement.last_opened_at) if agreement.last_opened_at else _('Never')),
+            DetailRow(_('Answered'), time_html(agreement.answered_at) if agreement.answered_at else _('Not yet')),
+        ]
+        sections = [DetailSection(str(_('Agreement')), rows)]
+        if agreement is not None:
+            sections += [DetailSection(str(_('Partner login')), partner_staff.account_rows(agreement)),
+                         DetailSection(str(_('Terms')), partner_staff.terms_rows(agreement))]
+        return sections
+
+    def get_ui_next_step(self, request, obj):
+        agreement = self._agreement(obj)
+        if agreement is not None and agreement.to_review and update_emails.can_send(request):
+            return NextStep(_('Changes to review'), _('Its latest answer changes details the apps show.'),
+                            Action(_('Review changes'), reverse('admin:radio_crestin_agreement_review_changes',
+                                                                args=(agreement.pk,)), variant='primary'))
+        return None
+
+    def get_object_actions(self, request, obj):
+        """Review changes while an answer waits, the update email, its agreement; then Edit, history, Delete."""
+        found = []
+        agreement = self._agreement(obj)
+        if agreement is not None and agreement.to_review and update_emails.can_send(request):
+            found.append(ObjectAction(_('Review changes'), reverse(
+                'admin:radio_crestin_agreement_review_changes', args=(agreement.pk,)), kind='primary', icon='check'))
+        if self.has_send_update_email_permission(request):
+            found.append(ObjectAction(_('Update email'), update_emails.update_email_url(obj), icon='mail'))
+        if agreement is not None and update_emails.can_view(request):
+            found.append(ObjectAction(_('Open agreement'), reverse('admin:radio_crestin_agreement_change',
+                                                                   args=(agreement.pk,)), icon='file'))
+        return found + [action for action in super().get_object_actions(request, obj)
+                        if str(action.label) != str(_('Update email'))]
 
     # The update email -------------------------------------------------------------------------------------
 
@@ -171,7 +283,8 @@ class StationOwnerAdmin(SuperAppModelAdmin):
         return redirect(reverse('admin:radio_crestin_stationowner_changelist'))
 
     def has_delete_permission(self, request, obj=None):
-        # An owner that answered keeps the evidence: it can't be deleted.
-        if obj is not None and Agreement.objects.filter(owner=obj, answers__isnull=False).exists():
+        # An owner that answered, or decided on the terms, keeps the evidence: it can't be deleted.
+        if obj is not None and Agreement.objects.filter(owner=obj).filter(
+                Q(answers__isnull=False) | Q(terms_decisions__isnull=False)).exists():
             return False
         return super().has_delete_permission(request, obj)

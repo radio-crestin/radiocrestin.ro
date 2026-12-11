@@ -17,6 +17,7 @@ from unfold.decorators import display
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
+from superapp.apps.admin_portal.ui import record
 from superapp.apps.admin_portal.ui.record import DetailSection, time_html
 
 from ..models import AppUsers
@@ -130,6 +131,16 @@ class AppUsersAdmin(SuperAppModelAdmin):
         ('radio_reviews', {'columns': ('stars_display', 'station', 'message_preview', 'created_at'),
                            'title': _('Reviews'), 'add': False}),
     )
+
+    def get_fieldsets(self, request, obj=None):
+        """The record page leaves out the rare sections that are empty (an anonymous device has no contact details,
+        no verification and often no raw device info); the form keeps them all."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or not record.wants_record_page(request):
+            return fieldsets
+        return [(name, options) for name, options in fieldsets
+                if 'collapse' not in options.get('classes', ()) or 'ui-form-only' in options.get('classes', ())
+                or any(getattr(obj, field) not in (None, '', {}, []) for field in options['fields'])]
 
     def get_queryset(self, request):
         queryset = super().get_queryset(request)

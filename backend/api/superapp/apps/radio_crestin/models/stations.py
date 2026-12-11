@@ -154,8 +154,8 @@ class Stations(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station")
-        verbose_name_plural = _("Stations")
+        verbose_name = _("station")
+        verbose_name_plural = _("stations")
         db_table = 'stations'
         ordering = ('station_order', 'title',)
 
