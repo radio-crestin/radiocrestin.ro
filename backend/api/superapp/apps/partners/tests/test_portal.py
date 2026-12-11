@@ -223,12 +223,21 @@ class StationReviewTests(PortalTestCase):
         self.assertFalse(StationReview.objects.filter(station=other).exists())
 
     def test_home_offers_the_stations_to_review_until_none_is_left(self):
+        # The lead: one station is named and opens its page; several are counted and open the "To check" tab.
+        to_check = f"{reverse('admin:partners_partnerstation_changelist')}?view=to_check"
         home = self.client.get(reverse('admin:index'))
         self.assertContains(home, "Complete your stations' details")
-        self.assertContains(home, '3 of your 3 stations are waiting')
-        self.assertContains(home, f"{reverse('admin:partners_partnerstation_changelist')}?view=to_check")
-        for station in (self.unu, self.doi, self.trei):
-            self.confirm(station)
+        self.assertContains(home, 'All 3 of your stations are waiting for your review')
+        self.assertContains(home, f'href="{to_check}"')
+        self.confirm(self.unu)
+        self.assertContains(self.client.get(reverse('admin:index')),
+                            '2 of your 3 stations are waiting for your review')
+        self.confirm(self.doi)
+        home = self.client.get(reverse('admin:index'))
+        self.assertContains(home, 'The station Radio Trei is waiting for your review: check what listeners see.')
+        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}"')
+        self.assertNotContains(home, f'href="{to_check}"')
+        self.confirm(self.trei)
         self.assertNotContains(self.client.get(reverse('admin:index')), "Complete your stations")
 
     def test_my_stations_counts_the_stations_that_need_a_review(self):

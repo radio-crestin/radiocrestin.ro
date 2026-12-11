@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from ...components.inputs.date_range_picker import DateRangePicker, date_range_picker, read_range
 from . import periods
 from .periods import Window
+from .registry import dashboard_params
 
 # The date range control's periods on a dashboard (Stripe's Home list, without "All time": a window has a start).
 PRESETS = (
@@ -58,10 +59,12 @@ class DashboardFilters(forms.Form):
     interval = forms.ChoiceField(label=_("Interval"), choices=INTERVALS, required=False)
     compare = forms.ChoiceField(label=_("Compare"), choices=COMPARISONS, required=False)
 
-    def __init__(self, data: QueryDict | dict[str, Any] | None = None, **kwargs: Any) -> None:
+    def __init__(self, data: QueryDict | dict[str, Any] | None = None, *, page: str = "", **kwargs: Any) -> None:
         data = data or {}
         super().__init__({name: data.get(name) or "" for name in ("interval", "compare")}, **kwargs)
         self.first, self.last = self._days(*read_range(data, "start", "end"))
+        # The page's own parameters (registry.register_dashboard_params), as given: the page checks them.
+        self.extra = {name: str(data.get(name)) for name in dashboard_params(page) if data.get(name)}
 
     @staticmethod
     def _days(first: dt.date | None, last: dt.date | None) -> tuple[dt.date, dt.date]:
@@ -95,13 +98,23 @@ class DashboardFilters(forms.Form):
         return periods.window_between(self.first, self.last, chosen["interval"], chosen["compare"])
 
     def key(self) -> str:
-        """What a widget's numbers depend on: the window (to the hour), for cache keys."""
-        return self.window().key()
+        """What a widget's numbers depend on: the window (to the hour) and the page's own parameters, for cache keys."""
+        return self.window().key() + self.extra_key()
+
+    def extra_key(self) -> str:
+        return "".join(f"|{name}={value}" for name, value in sorted(self.extra.items()))
 
     def query(self, **changes: str) -> str:
-        """The URL query of these filters with ``changes`` (a chip's options link to these)."""
+        """The URL query of these filters and the page's own parameters with ``changes`` (a chip's options link to
+        these); a change to "" leaves that parameter out."""
         params = QueryDict(mutable=True)
-        params.update({**self.values, **changes})
+        params.update({name: value for name, value in {**self.values, **self.extra, **changes}.items() if value})
+        return params.urlencode()
+
+    def extra_query(self) -> str:
+        """The page's own parameters alone (a widget that doesn't follow the dates still gets them)."""
+        params = QueryDict(mutable=True)
+        params.update(self.extra)
         return params.urlencode()
 
     def picker(self) -> DateRangePicker:

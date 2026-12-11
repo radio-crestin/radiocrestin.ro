@@ -1,7 +1,8 @@
 {% load i18n ui %}{% comment %}
 "Your overview" (DESIGN_SYSTEM.md §8 Overview; ui/dashboard/views.py Board): the heading, a toolbar that sticks under
 the top bar (a GET form: the date range control, whose Apply submits it, the interval and Compare chips; "+ Add",
-"Edit" → "Done"), then the person's widgets in a 6-column grid in an offset well (grid.html; each widget loads as its
+"Edit" → "Done"; a page's own chips after the interval and Compare, its own parameters kept as hidden fields), then
+the person's widgets in a 6-column grid in an offset well (grid.html; each widget loads as its
 own fragment with a skeleton of its size).
 
 "+ Add" opens "Add charts" in the large dialog (catalogue.html, R1's container: ui/containers.py; without JavaScript
@@ -15,7 +16,8 @@ only leaves edit mode. Argument: dashboard (Board).
             <form method="get" class="el-filter-row" role="group" aria-label="{% trans 'Filters' %}">
                 {% include "components/inputs/date_range_picker.html" with picker=dashboard.filters.picker %}
                 <input type="hidden" name="interval" value="{{ values.interval }}"><input type="hidden" name="compare" value="{{ values.compare }}">
-                {% for chip in dashboard.filters.chips %}{% include "ui/dashboard/filter_chip.html" with chip=chip %}{% endfor %}
+                {% for name, value in dashboard.filters.extra.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                {% for chip in dashboard.chips %}{% include chip.template|default:"ui/dashboard/filter_chip.html" with chip=chip %}{% endfor %}
                 <noscript>
                     {% for field in dashboard.filters %}<label class="el-row">{{ field.label }} {{ field }}</label>{% endfor %}
                     <button type="submit" class="el-btn el-btn-sm">{% trans "Apply filters" %}</button>
