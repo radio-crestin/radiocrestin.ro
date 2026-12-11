@@ -8,7 +8,9 @@ partner's login stands. An account page as the admin's sign-in (components/conta
 {% block content %}
     {% if problem == "staff" %}
         {% blocktranslate asvar heading with name=agreement %}The link of {{ name }}{% endblocktranslate %}
-        {% if rejected %}
+        {% if left == "account_deleted" %}
+            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner deleted its account. Send the request email again to invite it back." as subheading %}
+        {% elif left %}
             {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted." as subheading %}
         {% elif account %}
             {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The login exists: the link opens the sign-in page." as subheading %}
@@ -21,6 +23,9 @@ partner's login stands. An account page as the admin's sign-in (components/conta
     {% elif problem == "rate_limited" %}
         {% translate "Too many tries" as heading %}
         {% translate "You opened too many links in a short time. Try again in an hour." as subheading %}
+    {% elif problem == "deleted" %}
+        {% translate "You deleted your account" as heading %}
+        {% translate "The account was deleted at your request. To come back to Radio Creștin, write to us at contact@radiocrestin.ro." as subheading %}
     {% elif problem == "rejected" %}
         {% translate "You rejected the terms" as heading %}
         {% translate "The account was deleted when you rejected the terms. To come back to Radio Creștin, write to us at contact@radiocrestin.ro." as subheading %}

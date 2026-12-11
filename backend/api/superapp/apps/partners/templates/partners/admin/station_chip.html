@@ -1,0 +1,27 @@
+{% load i18n ui %}{% comment %}
+A station owner's "Station" chip in its home's toolbar row (views/home.py station_chip; ui/dashboard/overview.html
+draws it after Compare): "Station | All ▾" opens a menu, all the stations first, then each with its logo, each a
+link to the page with that station and the same dates (?station=<id>). From SEARCH_FROM stations it is a select the
+theme turns into a list with a search field; picking one loads the page through htmx (the dates in hx-vals; without
+JavaScript the toolbar's Apply sends it). Argument: chip.
+{% endcomment %}{% if chip.search %}<label class="inline-flex items-center gap-2">
+    <span class="text-[13px] leading-5 text-text-3">{{ chip.label }}</span>
+    <span class="inline-block w-56">
+        <select name="{{ chip.name }}" hx-get="{{ chip.url }}" hx-vals="{{ chip.dates }}" hx-trigger="change" hx-target="body" hx-push-url="true">
+            {% for option in chip.options %}<option value="{{ option.value }}"{% if option.current %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+        </select>
+    </span>
+</label>{% else %}<div class="el-menu" x-data="elMenu">
+    <span class="el-chip">
+        <button type="button" class="el-chip-main" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()">
+            {{ chip.label }} <span class="el-chip-sep" aria-hidden="true"></span><b>{{ chip.value }}</b>{% icon "chevdown" size=12 %}
+        </button>
+    </span>
+    <div class="el-pop el-menu-pop" role="menu" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-start.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-list">
+            {% for option in chip.options %}
+                <a href="?{{ option.query }}" role="menuitem" tabindex="-1" class="el-pop-opt"{% if option.current %} aria-current="true"{% endif %} x-on:click="close()"><span class="inline-flex min-w-0 items-center gap-3">{{ option.picture }}<span class="el-opt-main">{{ option.label }}</span></span>{% if option.current %}{% icon "check" size=14 css="text-primary-text" %}{% endif %}</a>
+            {% endfor %}
+        </div>
+    </div>
+</div>{% endif %}

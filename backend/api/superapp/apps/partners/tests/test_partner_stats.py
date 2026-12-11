@@ -8,7 +8,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 from django.db import connection
 from django.http import Http404
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -29,6 +29,7 @@ from .test_partner_admin import PartnerAdminTestCase
 HOURS = listening_days.HOURS
 TODAY = timezone.localdate()
 NOW = timezone.now()
+LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 
 def listening_day(station, day, *, average=10, reported_hours=24, peak=None, plays=100, hour=9):
@@ -63,6 +64,7 @@ def week(compare=PREVIOUS_PERIOD, interval=DAY, last=TODAY):
     return window_between(last - timedelta(days=6), last, interval, compare, now=NOW)
 
 
+@override_settings(CACHES=LOCMEM_CACHE)  # the fragments' cache is this process's own (parallel tests share Redis)
 class StatsTestCase(PartnerAdminTestCase):
     def setUp(self):
         super().setUp()
@@ -70,10 +72,9 @@ class StatsTestCase(PartnerAdminTestCase):
         self.main, self.kids = self.station('radio-unu'), self.station('radio-unu-copii')
         self.stranger = self.station('radio-doi')
 
-    def request(self, user=None, session=None):
-        request = RequestFactory().get('/portal/')
+    def request(self, user=None, **params):
+        request = RequestFactory().get('/portal/', params)
         request.user = user or self.partner
-        request.session = session if session is not None else {}
         return request
 
 
@@ -133,16 +134,13 @@ class NumbersTests(StatsTestCase):
         overview_cache.bump(overview_cache.LISTENING)
         self.assertEqual(stats.metric([self.main], week(), stats.AVERAGE).value, 20)
 
-    def test_the_station_chosen_is_one_of_the_owners(self):
-        session = {}
-        request = self.request(session=session)
-        self.assertEqual(stats.shown_stations(request), [self.main, self.kids])
-        stats.choose_station(request, str(self.kids.pk))
-        self.assertEqual(stats.shown_stations(request), [self.kids])
-        with self.assertRaises(Http404):
-            stats.choose_station(request, str(self.stranger.pk))
-        stats.choose_station(request, stats.ALL)
-        self.assertEqual(stats.shown_stations(request), [self.main, self.kids])
+    def test_the_url_chooses_one_of_the_owners_stations(self):
+        self.assertEqual(stats.shown_stations(self.request()), [self.main, self.kids])
+        self.assertEqual(stats.shown_stations(self.request(station=self.kids.pk)), [self.kids])
+        self.assertEqual(stats.shown_stations(self.request(station=stats.ALL)), [self.main, self.kids])
+        for wrong in (self.stranger.pk, 'nu'):
+            with self.assertRaises(Http404):
+                stats.shown_stations(self.request(station=wrong))
         self.assertEqual(stats.shown_stations(self.request(user=self.staff)), [])
 
     def test_top_songs_leave_out_jingles(self):
@@ -177,7 +175,7 @@ class HomeTests(StatsTestCase):
         self.assertEqual(page.context['dashboard'].page, PAGE)
         self.assertEqual([cell.widget.slug for cell in page.context['dashboard'].cells][:3],
                          ['listening_now', 'average_listeners', 'listening_hours'])
-        self.assertContains(page, 'All stations')  # the picker of an owner of several
+        self.assertEqual(str(page.context['dashboard'].title), 'All your stations (2)')
         # An empty card says what is missing.
         self.assertContains(self.widget('listening_now'), 'No listeners reported in the last hour')
         self.assertContains(self.widget('average_listeners'), 'No listener counts on these days yet')
@@ -208,17 +206,37 @@ class HomeTests(StatsTestCase):
         self.assertEqual(self.client.post(reverse('admin:ui_dashboard_layout', args=(OVERVIEW,)),
                                           {'mode': 'arrange', 'widgets': ['stations_live']}).status_code, 400)
 
-    def test_the_chosen_station_is_kept_and_another_owners_is_not_found(self):
+    def test_the_station_chip_sits_in_the_toolbars_row(self):
+        page = self.home().content.decode()
+        row = page[page.index('class="el-filter-row"'):]
+        row = row[:row.index('</form>')]
+        for words in ('Station', 'All (2)', 'Radio Unu', 'Radio Unu Copii', f'station={self.kids.pk}'):
+            self.assertIn(words, row)
+        self.assertNotIn('name="station"', row)  # all: nothing kept
+
+    def test_one_station_through_the_url_and_all_again_without_it(self):
         listening_day(self.main, TODAY - timedelta(days=1), average=30)
         listening_day(self.kids, TODAY - timedelta(days=1), average=5)
-        start, end = (TODAY - timedelta(days=6)).isoformat(), TODAY.isoformat()
+        dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
 
-        self.assertEqual(self.widget('average_listeners', start=start, end=end).context['data'].value, 35)
-        self.assertContains(self.home(station=self.kids.pk), 'Radio Unu Copii')
-        self.assertEqual(self.widget('average_listeners', start=start, end=end).context['data'].value, 5)
+        self.assertEqual(self.widget('average_listeners', **dates).context['data'].value, 35)
+        page = self.home(station=self.kids.pk, **dates)
+        self.assertIn('Radio Unu Copii', str(page.context['dashboard'].title))
+        # Every card loads with it, the toolbar keeps it (its form, the interval and Compare chips).
+        self.assertTrue(all(f'station={self.kids.pk}' in cell.url for cell in page.context['dashboard'].cells))
+        self.assertContains(page, f'<input type="hidden" name="station" value="{self.kids.pk}">', html=True)
+        chips = page.context['dashboard'].chips
+        self.assertTrue(all(f'station={self.kids.pk}' in option['query'] for option in chips[0]['options']))
+        self.assertEqual(self.widget('average_listeners', station=self.kids.pk, **dates).context['data'].value, 5)
+        self.assertEqual(self.widget('listening_now', station=self.kids.pk).status_code, 200)
+        # The next visit without it shows them all: nothing is remembered.
+        self.assertEqual(str(self.home().context['dashboard'].title), 'All your stations (2)')
+        self.assertEqual(self.widget('average_listeners', **dates).context['data'].value, 35)
+
+    def test_another_owners_station_is_not_found(self):
         self.assertEqual(self.home(station=self.stranger.pk).status_code, 404)
-        self.home(station=stats.ALL)
-        self.assertEqual(self.widget('average_listeners', start=start, end=end).context['data'].value, 35)
+        for slug in ('average_listeners', 'listening_now', 'uptime', 'outages', 'top_songs'):
+            self.assertEqual(self.widget(slug, station=self.stranger.pk).status_code, 404, slug)
 
     def test_every_widget_draws_and_the_queries_do_not_grow(self):
         listening_day(self.main, TODAY - timedelta(days=1))
@@ -244,13 +262,22 @@ class HomeTests(StatsTestCase):
                 self.widget(slug, start=start, end=TODAY.isoformat())
             self.assertLessEqual(len(queries), few[slug], slug)
 
-    def test_an_owner_of_one_station_has_no_picker_nor_stations_list(self):
+    def test_an_owner_of_one_station_sees_it_and_no_stations_list(self):
         single = station_agreement('radio-singur', email='singur@exemplu.test')
         user = self.ready_account(single).user
         page = self.home(user)
-        self.assertNotContains(page, 'All stations')
+        self.assertIn('Radio Singur', str(page.context['dashboard'].title))
+        chip = page.context['dashboard'].chips[-1]
+        self.assertEqual((str(chip['value']), len(chip['options'])), ('Radio Singur', 2))  # "All (1)" is the same
         self.assertNotIn('stations', [cell.widget.slug for cell in page.context['dashboard'].cells])
         self.assertEqual(self.widget('stations', user).status_code, 403)
+
+    def test_many_stations_get_a_list_with_a_search(self):
+        many = station_agreement(*(f'radio-{index}' for index in range(9)), email='multe@exemplu.test')
+        page = self.home(self.ready_account(many).user)
+        self.assertTrue(page.context['dashboard'].chips[-1]['search'])
+        self.assertContains(page, 'hx-get="/portal/"')
+        self.assertContains(page, '<option value="all" selected>All (9)</option>')
 
     def test_uptime_and_outages_of_its_own_stations_only(self):
         for station in (self.main, self.kids, self.stranger):
@@ -270,9 +297,9 @@ class HomeTests(StatsTestCase):
             self.assertContains(outages, 'Radio Unu Copii')
             self.assertNotContains(outages, 'radio-doi')
             self.assertContains(self.widget('stations', **week), '% up')
-            self.home(station=self.main.pk)  # one station: its own uptime
-            self.assertEqual(self.widget('uptime', **week).context['data'].value, 100.0)
-            self.assertContains(self.widget('outages', **week), 'Your stations were not down on these dates')
+            one = {**week, 'station': self.main.pk}  # one station: its own uptime
+            self.assertEqual(self.widget('uptime', **one).context['data'].value, 100.0)
+            self.assertContains(self.widget('outages', **one), 'Your stations were not down on these dates')
         self.assertEqual(self.widget('uptime', self.staff).status_code, 403)
 
     def test_a_producer_has_no_numbers(self):

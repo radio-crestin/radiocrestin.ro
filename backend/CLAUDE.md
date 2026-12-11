@@ -191,14 +191,14 @@ def extend_superapp_settings(main_settings):
   `partner_view`), the guard (`PartnerGuardMiddleware`) answers 403 to the rest, and the sidebar switches by role
   (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/portal/acces/<code>/` makes the
   login; then, in the sign-in card, the partner names the owner and its representative, accepts the terms, and a
-  station owner goes through its stations. How it works:
+  station owner reviews each of its stations in My stations. How it works:
   [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
   an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept
   unchanged as evidence (IP, browser, browser session, the confirmations' exact text, each station's details);
   "Evidence for the App Store" prints them in English. Terms have versions (admin "Terms"): publishing one emails
-  the partners, and it counts as accepted 30 days later unless they reject it; every decision is kept. Models
-  `models/station_owners.py`, `models/agreements.py`, `partners/models/`; each kind's first confirmations
-  `services/agreement_terms.py`.
+  the partners, and it counts as accepted 30 days later unless they delete their account (no rejecting: "Delete
+  account" in My account); every decision is kept. Models `models/station_owners.py`, `models/agreements.py`,
+  `partners/models/`; each kind's first confirmations `services/agreement_terms.py`.
 - Update emails go to owners (`admin/update_emails.py`): a station's "Update email" action (its owner's, listing
   all the owner's stations; a station without an owner gets one, with the stations that share its email), the
   stations list's "Update email" filter, "Send the update email to their owners" and "Same owner" (put the

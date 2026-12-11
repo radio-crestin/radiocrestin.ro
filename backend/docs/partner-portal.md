@@ -43,9 +43,10 @@ The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`
   makes the login, signs the partner in and opens the admin, at the first step.
 - A login exists: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
   link can't take the account over.
-- Terms rejected: "You rejected the terms" (the login was deleted), and no new login, until the team invites it again:
-  a request email sent (or counted as sent) after the rejection (`terms.rejected_since_invited`). Rejecting gave
-  the agreement a new code, so only that email's link works.
+- The account deleted: "You deleted your account" (or, for a partner that rejected the terms before 2026-12-11, "You
+  rejected the terms"), and no new login, until the team invites it again: a request email sent (or counted as
+  sent) after it (`terms.left_since_invited`). Leaving gave the agreement a new code, so only that email's link
+  works.
 - Staff opening it ("Open its link" on the agreement) see where the login stands, never the form; it doesn't
   count as opened.
 - Rate limits per IP: 60 requests an hour, and the agreements' API's limit of 20 wrong codes an hour (shared, so
@@ -81,10 +82,15 @@ Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can b
 guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
 done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
-Then a station owner goes through its stations, one at a time (`…/statii/<id>/`, "Station 1 of 3": "Change
-details"'s form, "Save and continue" records an answer for review, "Later" puts it off); after the last, Home.
-The guide isn't forced: leaving it, Home shows "Complete your stations' details" until each station was saved or
-put off (`PartnerAccount.guided_stations`). A producer goes to Home after the terms.
+Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
+saves its details (the edit drawer) or presses "The details are correct" ("Datele sunt corecte") on its page (the user,
+2026-12-11: the stations guide, one station at a time, is gone; its old addresses lead to My stations or the
+station's page). Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and
+agreement, so a station given to another owner waits for that owner's. One definition, `services/station_reviews.py`,
+drives the station page's banner ("Check this station"), My stations' "To review" tab and column (`needs_review_q`,
+`annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
+station is reviewed, saved or deleted) and Home's "Complete your stations' details" (to the list's `?view=review`). After signing in a partner always lands on Home, unless the link was to one of its own
+pages that isn't a list (`middleware.landing`, from the account adapter).
 
 ## The partner's pages
 
@@ -92,18 +98,26 @@ put off (`PartnerAccount.guided_stations`). A producer goes to Home after the te
   home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
-  not disabled, each with where it shows; the record page shows what listeners see, "Change details"
-  (`views/stations.py`: name, logo, website, Facebook, stream address, its own email / phone / WhatsApp; the logo
-  editor, the stream check and "the same number as the phone" are radio_crestin's form fields,
-  `radio_crestin/widgets/`, and the page answers with their wider policy, `StreamCheckPolicyMixin`) and "Ask to
-  remove" (a dialog; never the only station). "Add a station" (up to 5 open requests, each a "New station" contact
-  message linked to the owner) is a page of its own (`views/details.py`).
+  not disabled, each with where it shows. A station opens straight in its edit form, in the right drawer over the
+  list (`<change url>?_edit=1`, as staff's "Edit"; the user, 2026-12-11): name, logo, website, Facebook, stream
+  address, its own email / phone / WhatsApp (`views/stations.py`; the logo editor, the stream check and "the same
+  number as the phone" are radio_crestin's form fields, `radio_crestin/widgets/`). Their script is in the list's
+  and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
+  answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
+  with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
+  remove" (a dialog; never the only station); the old `<id>/details/` address opens the list with the drawer open.
+  Each station waits for the owner's review (above, "The first steps"). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
+  page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
-- **Terms**: what stands, a new version to accept, the decisions so far, "Reject the terms".
-- **My account**: the sign-in (the password through the account pages), the owner and its representative
-  ("Change"), a station owner's public contacts (for its stations without their own; "Change" opens their page,
-  `/portal/partener/contacte/`, reached only from here), the terms, the emails it gets (`views/account.py`
-  `EmailPreferencesForm`: a station owner's switch for the email about each new review), and leaving.
+- **Terms**: what stands, a new version to accept (who doesn't agree deletes its account before it applies), the
+  decisions so far.
+- **My account**: the sign-in, the owner and its representative, a station owner's public contacts (for its stations
+  without their own), the terms, the emails it gets (a station owner's switch for the email about each new review),
+  and leaving. Each "Change", "Change password" and "Delete account" opens in admin_portal's centered dialog (the
+  user, 2026-12-11); a save closes it and loads only its section again (`views/pages.py` `SectionDialogMixin`; each
+  section of `account.html` is a partial named by its id). Their addresses (`/portal/partener/cont/titular/`,
+  `/portal/partener/contacte/`, `/portal/partener/cont/emailuri/`, `/accounts/password/change/`) are pages when
+  opened directly. The password dialog is the authentication app's (`PasswordChangeInDialog`), for staff too.
 - Forms inside the admin use the admin's own field size (`el-input`, 32 px); the first steps, in the sign-in card,
   the large one (`forms.large_inputs`). The stream address and WhatsApp fields follow the same sizes, the play button
   as tall as its input; fields side by side keep their labels on one line.
@@ -121,9 +135,13 @@ the admin (`/portal/`: `radio_crestin/views/overview.py` hands a partner to part
 Overview) is a dashboard of admin_portal widgets on page `partner` (partners `dashboard_widgets.py`; numbers:
 `services/stats.py`): listening now, average listeners, listening hours, peak listeners and songs played over the
 toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; the uptime of
-its streams and their latest outages; each station, for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
-owner's station is a 404). Widgets answer only station owners (403 for staff and producers); a producer's home has no
-numbers.
+its streams and their latest outages; each station, for an owner of several, each row a link to that station's page.
+It opens on all the owner's stations, every time ("All your stations (3)"); the "Station" chip in the toolbar's row
+picks one, with its logo (a list with a search field from 9 stations), and the URL keeps it (`?station=<id>`, so a
+link or the back button shows the same; another owner's station is a 404). The page names it as the dashboard's
+own parameter (admin_portal `register_dashboard_params`): the toolbar's chips and form keep it, every widget's
+fragment gets it, and its cache key counts it. Widgets answer only station owners (403 for staff and producers); a
+producer's home has no numbers.
 
 - Now: each station's own count (reported in the last hour) plus those listening through our stream (sessions active
   in the last minute), as the apps add them.
@@ -154,11 +172,19 @@ staff get 403.
 
 A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
 `PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
-first; views "Not replied" (written reviews without a reply: star-only ratings need none), "Replied", "1–2 stars";
-filters `?station=<id>` (its own stations only) and `?song=<id>` (the songs page links with them). A review's page
-shows the reply; "Reply" / "Edit reply" open a dialog (at most 2000 characters), "Delete reply" asks first.
-Another owner's review is a 404; staff get 403 there and keep their own Reviews admin. The reviewer's address, IP
-and device never show (the proxy's name leaves the IP out).
+first; views "Unopened" (first while there are any), "Not replied" (written reviews without a reply: star-only
+ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only) and `?song=<id>` (the
+songs page links with them). The review column takes the room (its message on 3 lines, the song after the stars),
+the others stay narrow (`partners/static/partners/reviews.css`, the admin's Media; the page loads in full,
+`ui_boost = False`, so the stylesheet is always there). A review's page reads as an email thread
+(`templates/partners/admin/review_thread.html`): the listener's message first (an anonymous listener unless an
+app user's first name, the stars, the station, "acum 2 h" with the date on hover, the song, then the message in
+body text), the station's reply under it as a reply (`review_reply.html`); without one, or while "Edit reply" is
+open, the reply box sits there: saved in place with htmx (the page then shows it, `ui:saved`, and a toast), its
+error under the text, ⌘/Ctrl+Enter sends it (`reviews.js`); without JavaScript a plain form and `?reply=edit`.
+"Delete reply" asks in a dialog. Partners never see the ID, the dates' fields, the IP, the device, the address or
+the other technical fields (staff have them in their own Reviews admin). Another owner's review is a 404; staff get
+403 there and keep their own Reviews admin.
 
 - Unopened: a review with a message whose page the owner hasn't opened yet (`Reviews.owner_opened_at`, set the first
   time the owner opens it; not by staff, the list or the browser's prefetch, which is refused while it is unopened).
@@ -205,19 +231,23 @@ and device never show (the proxy's name leaves the IP out).
   confirmations (`[{key, ro, ro_many, en, en_many}]`: the Romanian ticked, the English the App Store evidence
   prints). Written as a draft in the admin ("Terms"), then **published** ("Publish terms", a dialog naming who is
   emailed): `published_at` now, `effective_at` 30 days later. Published words never change.
-- **`TermsDecision`** (`partner_terms_decisions`): each partner's accept or reject of a version, explicit or
-  tacit, with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
+- **`TermsDecision`** (`partner_terms_decisions`): each partner's acceptance of a version, explicit or tacit, or its
+  account deleted ("Rejected", before 2026-12-11, for a partner that rejected the terms then), with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
   admin; never deleted with the login (`PROTECT`).
 - Publishing emails the partners whose latest decision accepts an earlier version (30 a minute), with a link to
   their Terms page; 7 days before `effective_at` they get a reminder; from `effective_at` the daily task
   (`partners-terms-daily`, 09:00, behind `SETUP_SCHEDULED_TASKS`) records a tacit acceptance for whoever didn't
-  decide, and tells them. Until they decide, their pages show a banner (what changed, the date, "Read and accept").
+  decide, and tells them. Until they decide, their pages show a banner (what changed, the date, "Read and accept",
+  and how to leave: "If you don't agree, delete your account before …").
 - The first versions (2026-12-09) came with migration `0002_first_terms`, with an explicit acceptance for every
   agreement whose latest answer accepted.
 
-## Rejecting the terms
+## Deleting the account
 
-On its own page, which names the consequences. In one transaction (`services/rejection.py`): the decision row;
+The way out, for a partner that doesn't agree any more or doesn't want to be in Radio Creștin (the user, 2026-12-11:
+no "Reject the terms" button anywhere). "Delete account" at the bottom of My account opens a dialog that names the
+consequences (each station by name; for a producer, its songs), with a box to tick. In one transaction
+(`services/leaving.py`): the decision row (`account_deleted`, its own kind; old `reject` rows stay as they were);
 every station of the owner disabled and taken off every platform; a declining `AgreementAnswer`; the agreement
 declined; the login deleted and the session ended; a new code, so every link mailed so far stops working. Staff
 invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets

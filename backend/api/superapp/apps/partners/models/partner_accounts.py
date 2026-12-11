@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class PartnerAccount(models.Model):
-    """Links a partner's User (access.py) to the agreement it may see and change. Deleting the User (a rejection of the terms)
+    """Links a partner's User (access.py) to the agreement it may see and change. Deleting the User (the partner deleting its account)
     deletes this link only: the agreement, its answers and its terms decisions stay as evidence."""
 
     user = models.OneToOneField(
@@ -22,8 +22,6 @@ class PartnerAccount(models.Model):
     # The first steps' answers until the terms are accepted ({"owner": {...}, "representative": {...}}): then they
     # become the accepting answer (services/onboarding.py) and this is emptied.
     draft = models.JSONField(_("First steps in progress"), default=dict, blank=True)
-    # The stations the guide after the first steps went through: saved or put off ("Later").
-    guided_stations = models.JSONField(_("Stations guide"), default=list, blank=True)
     review_emails = models.BooleanField(
         _("Emails about new reviews"), default=True,
         help_text=_("An email for each new review with a message on its stations (at most 20 a day). The partner "

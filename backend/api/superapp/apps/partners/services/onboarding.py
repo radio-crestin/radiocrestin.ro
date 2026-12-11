@@ -7,12 +7,11 @@
    the accepting answer then (the evidence, with the confirmations ticked). Until then they wait in
    PartnerAccount.draft.
 
-Then, for a station owner, a guide through its stations, one at a time. It isn't forced: "Later" puts a station off,
-and the Home page offers the ones not gone through (`stations_left`)."""
+Then a station owner goes to My stations, where each station waits for its review (services/station_reviews.py);
+a producer goes Home."""
 from django.db import transaction
 
-from superapp.apps.radio_crestin.models import AgreementKind, OwnerType
-from superapp.apps.radio_crestin.services import agreements as rc
+from superapp.apps.radio_crestin.models import OwnerType
 
 from ..models import PartnerAccount
 from . import accounts, answers, terms
@@ -22,7 +21,6 @@ PASSWORD = 'password'
 OWNER = 'owner'
 REPRESENTATIVE = 'representative'
 TERMS = 'terms'
-STATIONS = 'stations'
 
 
 def step(account: PartnerAccount) -> str | None:
@@ -96,26 +94,3 @@ def progress(account: PartnerAccount | None, agreement=None) -> list[tuple[str, 
         (REPRESENTATIVE, owner and (REPRESENTATIVE in draft or not needs_representative(draft[OWNER]))),
         (TERMS, False),
     ]
-
-
-# The stations guide ----------------------------------------------------------------------------------------
-
-def guide_stations(account: PartnerAccount) -> list:
-    """A station owner's stations, in their order; none for a producer."""
-    if account.agreement.kind != AgreementKind.STATION:
-        return []
-    return list(rc.stations_of(account.agreement))
-
-
-def stations_left(account: PartnerAccount) -> list:
-    """The stations the guide hasn't gone through yet (neither saved nor put off)."""
-    done = set(account.guided_stations or [])
-    return [station for station in guide_stations(account) if station.pk not in done]
-
-
-def mark_guided(account: PartnerAccount, station):
-    guided = list(account.guided_stations or [])
-    if station.pk not in guided:
-        guided.append(station.pk)
-        account.guided_stations = guided
-        PartnerAccount.objects.filter(pk=account.pk).update(guided_stations=guided)

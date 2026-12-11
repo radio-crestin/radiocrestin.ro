@@ -1,36 +1,40 @@
 """A station owner's "Reviews": the public (verified) reviews of its stations, newest first, with views for the
 written ones still waiting for a reply, and filters by station and song (`?station=<id>`, `?song=<id>`: the songs
-page links here). A review's page shows the station's reply; "Reply" / "Edit reply" open it in a dialog and
-"Delete reply" asks first. The reply is public at once (services/reviews.py); a reply the team hid only shows. The
-reviewer's address, IP and device are never shown.
+page links here). A review's page reads as an email thread (templates/partners/admin/review_thread.html): the
+listener's message first, the station's reply under it as a reply; without a reply (or while "Edit reply" is open)
+the reply box sits there, saved in place with htmx (the page then shows it: `ui:saved`); "Delete reply" asks in a
+dialog. The reply is public at once (services/reviews.py); a reply the team hid only shows, muted. The reviewer's
+address, IP and device, and the other technical fields, are never shown to partners.
 
 Unopened: a review with a message the owner hasn't opened yet is marked in the list (an accent dot, its text bold)
 and counted on the sidebar's "Reviews" (partners/badges.py); "Unopened" is the list's first view while there are
 any. Opening the review's page marks it opened; the browser's own prefetch of an unopened one is refused, so only
 the real opening counts."""
+import json
+
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
+from django.contrib.messages import SUCCESS
+from django.contrib.messages.storage.base import Message
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django.template.defaultfilters import linebreaksbr
+from django.template.loader import render_to_string
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
-from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.text import format_lazy
-from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
-from unfold.widgets import UnfoldAdminTextareaWidget
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui import record_views
 from superapp.apps.admin_portal.ui.htmx import is_speculation
 from superapp.apps.admin_portal.ui.list_views import VIEW_VAR
-from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
-from superapp.apps.admin_portal.ui.record_actions import ObjectAction
+from superapp.apps.admin_portal.ui.pages import QuickFilter
 from superapp.apps.radio_crestin.admin import confirm
-from superapp.apps.radio_crestin.admin.reviews import stars_text
+from superapp.apps.radio_crestin.admin.reviews import review_tab_title, stars_text
 from superapp.apps.radio_crestin.models import Songs, Stations
 from superapp.apps.radio_crestin.models.reviews import MAX_STATION_REPLY_LENGTH
 from superapp.apps.radio_crestin.services.review_replies import ReplyRefused
@@ -48,10 +52,6 @@ REFUSALS = {
 }
 
 
-def when(moment):
-    return date_format(localtime(moment), 'j M Y, H:i') if moment else ''
-
-
 def reply_state(review) -> str:
     if review.station_reply_hidden_at:
         return 'hidden'
@@ -63,11 +63,19 @@ def reply_state(review) -> str:
 class ReplyForm(forms.Form):
     reply = forms.CharField(
         label=_('Your reply'), max_length=MAX_STATION_REPLY_LENGTH, strip=True,
-        help_text=_("Public: it shows under the review on the website and in the apps, with your station's name. If "
-                    "the listener left an email address, we send them the reply; you never see their address."),
-        widget=UnfoldAdminTextareaWidget(attrs={'rows': 6, 'maxlength': MAX_STATION_REPLY_LENGTH}),
         error_messages={'required': REFUSALS['empty'], 'max_length': REFUSALS['too_long']},
     )
+
+
+def reviewer_name(review) -> str:
+    """The listener's name as the website shows it: the app user's first name, else "Anonymous listener" (never an
+    address)."""
+    first_name = (getattr(review.user, 'first_name', '') or '').strip() if review.user_id else ''
+    return first_name or str(_('Anonymous listener'))
+
+
+def is_htmx(request) -> bool:
+    return request.headers.get('HX-Request') == 'true'
 
 
 class StationFilter(admin.SimpleListFilter):
@@ -108,13 +116,13 @@ class SongFilter(admin.SimpleListFilter):
 
 @admin.register(PartnerReview, site=superapp_admin_site)
 class PartnerReviewAdmin(PartnerModelAdmin):
-    list_display = ('review_cell', 'reply_status', 'station_name', 'song_name', 'created_at')
+    # The song (when the review is about one) shows in the review's own cell, so the review keeps the room.
+    list_display = ('review_cell', 'reply_status', 'station_name', 'created_at')
     list_filter = (StationFilter, SongFilter)
     list_select_related = ('station', 'song__artist')
     search_fields = ('message', 'station_reply', 'song__name')
     ordering = ('-created_at', '-pk')
-    readonly_fields = ('station_name', 'song_name', 'rating', 'message_text', 'created_at', 'reply_text',
-                       'reply_written', 'reply_visibility')
+    readonly_fields = ('message_text',)
     ui_status_column = 'reply_status'
     ui_edit_action = False
     ui_quick_filters = (
@@ -126,6 +134,13 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     ui_empty_text = _('Reviews appear here when listeners rate your stations on the website or in the apps.')
     # The unopened ones first while there are any (changelist_view shows all once they're opened).
     ui_default_view = 'unopened'
+    # The list's review column and the review's thread: reviews.css; ⌘/Ctrl+Enter in the reply box: reviews.js. A page
+    # with its own stylesheet loads in full, not swapped in by boosted navigation (which keeps the previous page's head).
+    ui_boost = False
+
+    class Media:
+        css = {'all': ('partners/reviews.css',)}
+        js = ('partners/reviews.js',)
 
     def partner_queryset(self, request, queryset):
         return reviews.of_owner(queryset, owner_for(request))
@@ -157,14 +172,18 @@ class PartnerReviewAdmin(PartnerModelAdmin):
 
     @display(description=_('Review'), ordering='created_at')
     def review_cell(self, obj):
-        text = obj.message or _('Stars only, no message')
-        short = text[:90] + '…' if len(text) > 90 else text
-        if obj.message and obj.owner_opened_at is None:
-            return format_html('<span class="flex items-start gap-2"><span class="el-notif-dot"><span class="el-sr">{}'
-                               '</span></span><span class="min-w-0 truncate">{}<br><span class="font-semibold">{}</span></span>'
-                               '</span>', _('Unopened'), stars_text(obj.stars), short)
-        return format_html('{}<br><span class="{}">{}</span>', stars_text(obj.stars),
-                           'text-text-2' if obj.message else 'text-text-3', short)
+        """The stars and the song it is about, then the message on at most 3 lines (reviews.css: the column takes
+        the room); unopened, an accent dot before it and the message bold."""
+        unopened = bool(obj.message) and obj.owner_opened_at is None
+        meta = format_html('<span class="partner-review-meta">{}{}</span>', stars_text(obj.stars),
+                           format_html(' · <span class="text-text-2">{}</span>', obj.song) if obj.song_id else '')
+        text = format_html('<span class="partner-review-text {}">{}</span>',
+                           'is-unopened' if unopened else 'text-text-2' if obj.message else 'text-text-3',
+                           obj.message or _('Stars only, no message'))
+        if not unopened:
+            return format_html('{}{}', meta, text)
+        return format_html('<span class="flex items-start gap-2"><span class="el-notif-dot"><span class="el-sr">{}</span>'
+                           '</span><span class="min-w-0">{}{}</span></span>', _('Unopened'), meta, text)
 
     @display(description=_('Reply'), label=REPLY_STATES)
     def reply_status(self, obj):
@@ -177,13 +196,7 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     def station_name(self, obj):
         return obj.station.title
 
-    @display(description=_('Song'))
-    def song_name(self, obj):
-        return str(obj.song) if obj.song_id else None
 
-    @display(description=_('Rating'))
-    def rating(self, obj):
-        return stars_text(obj.stars)
 
     @display(description=_('Message'))
     def message_text(self, obj):
@@ -191,63 +204,62 @@ class PartnerReviewAdmin(PartnerModelAdmin):
             return format_html('<span class="text-text-3">{}</span>', _('Stars only, no message'))
         return linebreaksbr(obj.message, autoescape=True)
 
-    @display(description=_('Reply'))
-    def reply_text(self, obj):
-        if not obj.station_reply:
-            return format_html('<span class="text-text-3">{}</span>', _('No reply yet.'))
-        return linebreaksbr(obj.station_reply, autoescape=True)
 
-    @display(description=_('Written'))
-    def reply_written(self, obj):
-        return when(obj.station_reply_at) if obj.station_reply else None
 
-    @display(description=_('Visibility'))
-    def reply_visibility(self, obj):
-        if not obj.station_reply:
-            return None
-        if obj.station_reply_hidden_at:
-            return _('Hidden by the Radio Creștin team')
-        return _('Shown under the review on the website and in the apps')
 
     # ------------------------------------------------------------ record page
 
     def get_fieldsets(self, request, obj=None):
-        """The review, then the reply: only the rows that have something to say."""
-        review = ('station_name', 'song_name', 'rating', 'message_text') if obj and obj.song_id else \
-            ('station_name', 'rating', 'message_text')
-        reply = ('reply_text', 'reply_written', 'reply_visibility') if obj and obj.station_reply else ('reply_text',)
-        return ((_('Review'), {'fields': review}), (_('Your reply'), {'fields': reply}))
+        """Nothing as label / value rows: the page is the thread (ui_record_context)."""
+        return ((None, {'fields': ('message_text',)}),)
+
+    def ui_record_context(self, request, obj, context):
+        """The theme's record page with the thread as its only content: no field rows, no "Details" rail (the ID,
+        dates and the technical fields are staff's); the tab says "Review of <station> | Reviews"."""
+        found = super().ui_record_context(request, obj, context)
+        editing = request.GET.get('reply') == 'edit'
+        found.update(ui_main_modules=[], ui_rail_modules=[], ui_details_rows=[], ui_detail_sections=[],
+                     ui_key_facts=[], ui_cards={'before': {}, 'end': [self.thread_html(request, obj, editing)],
+                                                'aside': []}, **review_tab_title(obj))
+        return found
+
+    def thread_html(self, request, review, editing=False):
+        return render_to_string('partners/admin/review_thread.html', {
+            **self.reply_context(request, review, editing),
+            'reviewer': reviewer_name(review),
+            'reviewer_initial': reviewer_name(review)[:1].upper(),
+            'stars': stars_text(review.stars),
+        }, request=request)
+
+    def reply_context(self, request, review, editing=False, form=None):
+        """The reply under the message: shown, or the box (no reply yet, or `editing`); never for a hidden one."""
+        show_form = not review.station_reply_hidden_at and (editing or not review.station_reply or form is not None)
+        return {
+            'review': review,
+            'show_form': show_form,
+            'editing': show_form and bool(review.station_reply),
+            'form': form or ReplyForm(initial={'reply': review.station_reply}),
+            'max_length': MAX_STATION_REPLY_LENGTH,
+            'reply_url': self._url('reply', review),
+            'remove_url': self._url('remove_reply', review),
+            'change_url': self._url('change', review),
+            'station_initial': review.station.title[:1].upper(),
+        }
 
     def get_ui_detail_title(self, request, obj):
-        return _('%(stars)s-star review of %(station)s') % {'stars': obj.stars, 'station': obj.station.title}
+        return _('Review of %(station)s') % {'station': obj.station.title}
 
     def get_ui_detail_facts(self, request, obj):
-        facts = [DetailRow(_('Rating'), stars_text(obj.stars)), DetailRow(_('Written'), when(obj.created_at))]
-        if obj.song_id:
-            facts.append(DetailRow(_('Song'), str(obj.song)))
-        return facts
+        return []
 
     def get_ui_detail_summary(self, request, obj):
-        if obj.station_reply_hidden_at:
-            return _('The Radio Creștin team hid your reply: it no longer shows on the website or in the apps. Write '
-                     'to contact@radiocrestin.ro with any question.')
-        return _('Your reply shows under the review on the website and in the apps. Listeners who left an email '
-                 'address get it by email; you never see their address.')
+        return None
 
     def get_object_actions(self, request, obj):
-        """"Reply", or "Edit reply" and "Delete reply"; a reply the team hid can't be changed (said why)."""
-        reply_url, remove_url = self._url('reply', obj), self._url('remove_reply', obj)
-        rest = [action for action in super().get_object_actions(request, obj)
-                if action.url not in (reply_url, remove_url) and action.icon != 'history']  # history: staff only
-        if obj.station_reply_hidden_at:
-            return [ObjectAction(_('Edit reply'), '', icon='edit', disabled_reason=REFUSALS['hidden']), *rest]
-        if obj.station_reply:
-            return [ObjectAction(_('Edit reply'), reply_url, kind='primary', container='dialog', icon='edit'),
-                    ObjectAction(_('Delete reply'), remove_url, kind='danger', container='dialog', size='sm',
-                                 icon='trash'), *rest]
-        return [ObjectAction(_('Reply'), reply_url, kind='primary', container='dialog', icon='message'), *rest]
+        """None in the header: the reply is written, changed and deleted under the message."""
+        return []
 
-    # ------------------------------------------------------------ the reply's dialogs
+    # ------------------------------------------------------------ the reply, in place
 
     def get_urls(self):
         view = self.admin_site.admin_view
@@ -261,30 +273,43 @@ class PartnerReviewAdmin(PartnerModelAdmin):
         return reverse(f'admin:partners_partnerreview_{name}', args=(obj.pk,))
 
     def reply_view(self, request, object_id):
-        """Write or edit the reply in a dialog over the review; public once saved."""
+        """The reply under the message, in place (htmx): GET the box (`?cancel=1`: the reply again), POST it saved.
+        Saved, the record page shows it (`ui:saved`: the thread and the header's status), with a toast; refused, the
+        box again with the error under the text. Without JavaScript: back to the review's page, with a message."""
         review = record_views.record_or_404(self, request, object_id)
+        change_url = self._url('change', review)
         if review.station_reply_hidden_at:
-            return confirm.refused(self, request, review, REFUSALS['hidden'])
+            if not is_htmx(request):
+                messages.error(request, REFUSALS['hidden'])
+                return HttpResponseRedirect(change_url)
+            return self._reply_fragment(request, review)
+        if request.method != 'POST':
+            if not is_htmx(request):
+                return HttpResponseRedirect(change_url if request.GET.get('cancel') else f'{change_url}?reply=edit')
+            return self._reply_fragment(request, review, editing=not request.GET.get('cancel'))
         first = not review.station_reply
-        form = ReplyForm(request.POST if request.method == 'POST' else None,
-                         initial={'reply': review.station_reply})
-        if request.method == 'POST' and form.is_valid():
+        form = ReplyForm(request.POST)
+        if form.is_valid():
             try:
                 reviews.reply(review, form.cleaned_data['reply'], request.user)
             except ReplyRefused as refused:
                 form.add_error('reply', REFUSALS[refused.code])
-            else:
-                return record_views.saved_response(
-                    self, request, review, toast=str(_('Reply published') if first else _('Reply saved')))
-        return record_views.dialog_response(request, {
-            **self.admin_site.each_context(request),
-            'title': _('Reply to the review') if first else _('Edit reply'),
-            'quote': review.message or '',
-            'form': form, 'url': self._url('reply', review), 'size': 'md',
-            'cancel': reverse('admin:partners_partnerreview_change', args=(review.pk,)),
-            'submit': _('Publish reply') if first else _('Save reply'),
-            'opts': self.opts, 'original': review,
-        })
+        if form.errors:
+            if not is_htmx(request):
+                messages.error(request, form.errors['reply'][0])
+                return HttpResponseRedirect(f'{change_url}?reply=edit')
+            return self._reply_fragment(request, review, form=form)
+        done = _('Reply published') if first else _('Reply saved')
+        if not is_htmx(request):
+            messages.success(request, done)
+            return HttpResponseRedirect(change_url)
+        toast = render_to_string('ui/shell/toasts_oob.html', {'messages': [Message(SUCCESS, str(done))]},
+                                 request=request)
+        return HttpResponse(toast, headers={'HX-Trigger': json.dumps({'ui:saved': {}}), 'HX-Reswap': 'none'})
+
+    def _reply_fragment(self, request, review, editing=False, form=None):
+        return TemplateResponse(request, 'partners/admin/review_reply.html',
+                                self.reply_context(request, review, editing, form))
 
     def remove_reply_view(self, request, object_id):
         review = record_views.record_or_404(self, request, object_id)

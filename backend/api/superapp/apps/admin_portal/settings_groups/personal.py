@@ -65,7 +65,9 @@ def identity_rows(user: Any, account_links: list[dict[str, Any]]) -> list[dict[s
     "Change in account settings" when the project has account pages."""
     user_model = get_user_model()
     sign_in, email = user_model.USERNAME_FIELD, user_model.get_email_field_name()
-    change = account_links[0]["link"] if account_links else ""
+    # The first account page that isn't a dialog (a dialog link, such as the password change, is not where the email
+    # changes).
+    change = next((link["link"] for link in account_links if not link.get("dialog")), "")
     rows = [
         {
             "label": user_model._meta.get_field(sign_in).verbose_name,

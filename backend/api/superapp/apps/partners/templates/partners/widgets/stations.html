@@ -4,7 +4,7 @@ shows its numbers alone), its peak over the chosen dates, its listeners now and 
 (services/stats.py list of StationNumbers).
 {% endcomment %}<ul class="el-wlist">{% for station in data %}<li>
     <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
-        <a href="{% url 'admin:index' %}?station={{ station.pk }}">{{ station.title }}</a>
+        <a href="{% url 'admin:index' %}?start={{ filters.start }}&amp;end={{ filters.end }}&amp;interval={{ filters.interval }}&amp;compare={{ filters.compare }}&amp;station={{ station.pk }}">{{ station.title }}</a>
         <span class="el-wlist-sub">{% if station.peak is not None %}{% blocktrans with peak=station.peak|floatformat:"0g" %}Peak {{ peak }}{% endblocktrans %} · {% endif %}{% if station.now is not None %}{% blocktrans with now=station.now|floatformat:"0g" %}{{ now }} listening now{% endblocktrans %}{% else %}{% trans "No count in the last hour" %}{% endif %}{% if station.uptime is not None %} · {% blocktrans with percent=station.uptime|floatformat:"2" %}{{ percent }}% up{% endblocktrans %}{% endif %}</span>
     </span></span>
     <span class="el-wlist-end" title="{% trans 'Average listeners' %}">{% if station.average is not None %}{{ station.average|floatformat:"0g" }}{% else %}—{% endif %}</span>

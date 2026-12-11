@@ -4,14 +4,14 @@ hours, the peak and the songs played over the toolbar's dates (each against the 
 the day, the most played songs, the stream's uptime and its latest outages and, for an owner of several, each
 station. Their numbers: services/stats.py and radio_crestin services/uptime.py.
 
-Only station owners see them (403 for anyone else, staff included). The numbers follow the station chosen on the
-home page (kept in the session, which the fragment's cache key doesn't know): the fragments keep nothing themselves
-(timeout 0), services/stats.py keeps the days a few minutes. Registered from apps.py's ready()."""
+Only station owners see them (403 for anyone else, staff included). The numbers are of all the owner's stations, or
+of the one the page's URL names (`?station=<id>`, a parameter of the page's own: the toolbar keeps it, every fragment
+gets it and its cache key counts it; another's station is a 404). Registered from apps.py's ready()."""
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.components.charts import BarChart, Format, LineChart, MeterChart, MetricCard, Series
-from superapp.apps.admin_portal.ui.dashboard import register_widget
+from superapp.apps.admin_portal.ui.dashboard import register_dashboard_params, register_widget
 from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
 from superapp.apps.radio_crestin import uptime_card
@@ -31,7 +31,8 @@ DEFAULTS = (
 NUMBER = Format.number()
 COMPARE = 'chart-compare'
 CARD_CHART_HEIGHT = 160
-KEEP_NOTHING = 0  # the station chosen is in the session: computed each time, from services/stats.py's kept days
+NOW = 60  # seconds the numbers of now (listeners, uptime) are kept
+PERIOD = 300  # seconds the numbers of a period are kept
 SONGS = 'admin:partners_partnersong_changelist'
 
 
@@ -52,7 +53,7 @@ _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
-    _specs[slug] = (title, {'page': PAGE, 'permission': owner_only, 'per_user': True, 'timeout': KEEP_NOTHING,
+    _specs[slug] = (title, {'page': PAGE, 'permission': owner_only, 'per_user': True, 'timeout': PERIOD,
                             'default': True, 'empty_text': EMPTY_TEXTS[slug], **options})
 
 
@@ -118,7 +119,7 @@ def _now_card(now, query):
 
 def _register_now():
     _add(
-        'listening_now', _('Listening now'), group=LISTENERS, kind='metric', span=2, filtered=False,
+        'listening_now', _('Listening now'), group=LISTENERS, kind='metric', span=2, filtered=False, timeout=NOW,
         compute=lambda q: stats.total_now(stats.listening_now(_stations(q))), render=_now_card,
         empty=lambda now: now.total is None, info=NOW_INFO,
     )
@@ -180,7 +181,7 @@ def _register_lists():
                'artist, are left out. ') + DAYS_NOTE,
     )
     _add(
-        'stations', _('Your stations'), group=LISTENERS, kind='list', span=3,
+        'stations', _('Your stations'), group=LISTENERS, kind='list', span=3, timeout=NOW,
         compute=lambda q: stats.per_station(stats.owned_stations(q.request), q.window),
         template='partners/widgets/stations.html', permission=several_stations,
         info=_('Each station: its listeners on average and at the peak over the chosen dates, now, and its uptime.'),
@@ -197,13 +198,13 @@ UPTIME_INFO = _("The share of time your stations' streams were up, from our stre
 
 def _register_stream():
     _add(
-        'uptime', _('Uptime'), group=STREAM, kind='metric', span=2,
+        'uptime', _('Uptime'), group=STREAM, kind='metric', span=2, timeout=NOW,
         compute=lambda q: uptime.uptime(_station_ids(q), q.window, q.now),
         render=lambda data, q: uptime_card.uptime_card(data, q, title=_('Uptime'), info=UPTIME_INFO),
         empty=lambda data: data.empty, info=UPTIME_INFO,
     )
     _add(
-        'outages', _('Latest outages'), group=STREAM, kind='list', span=3,
+        'outages', _('Latest outages'), group=STREAM, kind='list', span=3, timeout=NOW,
         compute=lambda q: uptime.latest_outages(_station_ids(q), q.window, q.now),
         template='partners/widgets/outages.html',
         info=_('When your stations were down over the chosen dates, the latest first, and for how long.'),
@@ -217,6 +218,7 @@ def register():
     _register_hours()
     _register_lists()
     _register_stream()
+    register_dashboard_params(PAGE, stats.STATION)
     for slug in sorted(_specs, key=lambda slug: DEFAULTS.index(slug) if slug in DEFAULTS else len(DEFAULTS)):
         title, options = _specs[slug]
         register_widget(slug, title, **options)

@@ -65,21 +65,32 @@ class Board:
     catalogue_url: str
     layout_url: str
     here: str  # the page's own address, where the catalogue's Apply comes back to
+    extra_chips: tuple[dict[str, Any], ...] = ()  # the page's own chips, after the toolbar's (a chip may name its template)
 
     @property
     def first_loads(self) -> int:
         return FIRST_LOADS
 
+    @property
+    def chips(self) -> list[dict[str, Any]]:
+        return [*self.filters.chips(), *self.extra_chips]
+
 
 def widget_url(page: str, widget: Widget, filters: DashboardFilters) -> str:
     url = reverse("admin:ui_dashboard_widget", args=(page, widget.slug))
-    return f"{url}?{filters.query()}" if widget.filtered else url
+    if widget.filtered:
+        return f"{url}?{filters.query()}"
+    return f"{url}?{filters.extra_query()}" if filters.extra else url
 
 
-def board(request: HttpRequest, page: str, *, title: str | Promise = "", show_filters: bool = True) -> Board:
-    """The person's dashboard ``page`` for this request (no query: widgets load as fragments afterwards)."""
+def board(
+    request: HttpRequest, page: str, *, title: str | Promise = "", show_filters: bool = True,
+    chips: Iterable[dict[str, Any]] = (),
+) -> Board:
+    """The person's dashboard ``page`` for this request (no query: widgets load as fragments afterwards). ``chips``:
+    the page's own, in the toolbar's row after its own (registry.register_dashboard_params keeps their values)."""
     widgets = permitted(request, page)
-    filters = DashboardFilters(request.GET)
+    filters = DashboardFilters(request.GET, page=page)
     slugs = layouts.arrangement(request, page, widgets)
     return Board(
         page=page,
@@ -91,6 +102,7 @@ def board(request: HttpRequest, page: str, *, title: str | Promise = "", show_fi
         catalogue_url=reverse("admin:ui_dashboard_catalogue", args=(page,)),
         layout_url=reverse("admin:ui_dashboard_layout", args=(page,)),
         here=request.get_full_path(),
+        extra_chips=tuple(chips),
     )
 
 
@@ -225,7 +237,7 @@ def catalogue(request: HttpRequest, page: str, chosen: Iterable[str] | None = No
     ``chosen``: the ticks a refused Apply sent)."""
     widgets = permitted(request, page)
     ticked = set(layouts.arrangement(request, page, widgets) if chosen is None else chosen)
-    filters = DashboardFilters(request.GET)
+    filters = DashboardFilters(request.GET, page=page)
     groups: dict[str, dict[str, Any]] = {}
     for widget in widgets.values():
         group = groups.setdefault(str(widget.group), {"title": widget.group, "items": []})

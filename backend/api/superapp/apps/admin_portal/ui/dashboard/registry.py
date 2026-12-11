@@ -156,6 +156,20 @@ def register_widget(slug: str, title: str | Promise, **options: Any) -> Widget:
     return widget
 
 
+_PARAMS: dict[str, tuple[str, ...]] = {}  # page -> its own query parameters (radio_crestin: a partner's station)
+
+
+def register_dashboard_params(page: str, *names: str) -> None:
+    """Query parameters of the page's own (``?station=12``) beside the toolbar's dates: the toolbar keeps them, every
+    widget's fragment gets them (``query.request.GET``) and its cache key counts them. The page draws their control
+    (``board(..., chips=)``) and checks their values."""
+    _PARAMS[page] = tuple(names)
+
+
+def dashboard_params(page: str) -> tuple[str, ...]:
+    return _PARAMS.get(page, ())
+
+
 def unregister_widget(page: str, slug: str) -> None:
     _WIDGETS.get(page, {}).pop(slug, None)
 

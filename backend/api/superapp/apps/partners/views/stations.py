@@ -2,14 +2,19 @@
 changing its details, asking to remove it, and the new logo waiting for review. Each records an answer for staff's
 review; nothing changes the station itself."""
 from django import forms
+from urllib.parse import urlsplit
+
 from django.contrib import messages
-from django.http import Http404
+from django.contrib.messages import SUCCESS
+from django.contrib.messages.storage.base import Message
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.ui import record_views
+from superapp.apps.admin_portal.ui import containers, record_views
 from superapp.apps.admin_portal.ui.pages import Crumb
 from superapp.apps.admin_portal.ui.views import UIFormPage, UIPage
 from superapp.apps.radio_crestin.models import AgreementKind
@@ -19,7 +24,8 @@ from superapp.apps.radio_crestin.widgets import StreamCheckPolicyMixin
 
 from ..forms import StationForm, show_logo
 from ..partner_admin import partner_view
-from ..services import answers, evidence
+from ..models import StationReviewKind
+from ..services import answers, evidence, station_reviews
 from .details import picture
 from .pages import SAVED, PartnerPageMixin
 
@@ -49,12 +55,24 @@ class OneStationMixin(PartnerPageMixin):
 @partner_view
 class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
     """Its details as listeners see them; the stream address is played and checked in the browser (hence the page's
-    policy)."""
+    policy). In the right drawer (admin/partner_stations.py: `<change url>?_edit=1` from a link with data-ui-drawer)
+    it answers the drawer's body and, saved, closes it (the page loads again, with the toast); without JavaScript it is
+    a page."""
 
     title = _('Change details')
     summary = _('Change what needs changing. We check changes before they show on the website and in the apps.')
     template_name = 'partners/admin/station.html'
     form_class = StationForm
+
+    def in_drawer(self) -> bool:
+        return bool(containers.container_of(self.request))
+
+    def get_template_names(self):
+        return ['partners/admin/station_drawer.html'] if self.in_drawer() else super().get_template_names()
+
+    def form_invalid(self, form):
+        response = super().form_invalid(form)
+        return containers.invalid(response) if self.in_drawer() else response
 
     def get_initial(self):
         return answers.station_values(self.agreement, self.station)
@@ -75,8 +93,25 @@ class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
         values = {name: form.cleaned_data.get(name, '') for name in rc.STATION_FIELDS}
         answers.save_station(self.agreement, self.station, values, evidence.from_request(self.request),
                              artwork=form.cleaned_data.get('logo'))
+        # Reviewed: it leaves My stations' "To review" tab and count.
+        station_reviews.record(self.account, self.station, StationReviewKind.SAVED, evidence.from_request(self.request))
+        if self.in_drawer() and self.over_the_list():
+            return saved_over_the_list(self.request)
         messages.success(self.request, str(SAVED))
-        return redirect(self.record_url())
+        return containers.saved() if self.in_drawer() else redirect(self.record_url())
+
+    def over_the_list(self) -> bool:
+        current = urlsplit(self.request.headers.get('HX-Current-URL', '')).path
+        return current == reverse('admin:partners_partnerstation_changelist')
+
+
+def saved_over_the_list(request) -> HttpResponse:
+    """The drawer closes and only the list's rows load again (its ui-results partial), with the toast: a whole page
+    loaded again would open the drawer again from the address it is still in (admin_portal's containers.js reloads
+    before the drawer leaves the history)."""
+    toast = render_to_string('ui/shell/toasts_oob.html', {'messages': [Message(SUCCESS, str(SAVED))]}, request=request)
+    return HttpResponse(toast, headers={'HX-Trigger': containers.saved('ui-results')['HX-Trigger'],
+                                        'HX-Reswap': 'none'})
 
 
 @partner_view
@@ -110,8 +145,26 @@ class StationRemovePage(OneStationMixin, UIPage):
         })
 
 
+@partner_view
+class StationConfirmPage(OneStationMixin, UIPage):
+    """"The details are correct" (the station page's banner while the station waits for the owner's review): the
+    owner checked them and changes nothing. Recorded (services/station_reviews.py), then back to the page."""
+
+    title = _('The details are correct')
+
+    def get(self, request, *args, **kwargs):
+        return redirect(self.record_url())
+
+    def post(self, request, *args, **kwargs):
+        if station_reviews.is_pending(self.station):
+            station_reviews.confirm(self.account, self.station, evidence.from_request(request))
+        messages.success(request, gettext('Thank you! %(title)s no longer waits for your review.') % {
+            'title': self.station.title})
+        return redirect(self.record_url())
+
+
 def can_ask_to_remove(agreement, station) -> bool:
-    """Not while a removal waits, and never the owner's only station (rejecting the terms is that)."""
+    """Not while a removal waits, and never the owner's only station (deleting the account is that)."""
     return not answers.pending_removal(agreement, station) and len(rc.stations_of(agreement)) > 1
 
 

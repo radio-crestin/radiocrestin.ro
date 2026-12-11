@@ -36,8 +36,10 @@ def card_page(view_class, route: str, name: str):
 
 
 def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
+    from superapp.apps.admin_portal.sites import superapp_admin_site
     from superapp.apps.admin_portal.ui.views import ui_page
 
+    from .partner_admin import partner_view
     from .views import access, account, details, onboarding, terms
 
     main_admin_urlpatterns += [
@@ -45,12 +47,17 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
         card_page(onboarding.OwnerStep, 'partener/incepe/titular/', 'partners_start_owner'),
         card_page(onboarding.RepresentativeStep, 'partener/incepe/reprezentant/', 'partners_start_representative'),
         card_page(onboarding.TermsStep, 'partener/incepe/termeni/', 'partners_start_terms'),
-        card_page(onboarding.GuideStart, 'partener/incepe/statii/', 'partners_start_stations'),
-        card_page(onboarding.GuideStationPage, 'partener/incepe/statii/<int:station_id>/', 'partners_start_station'),
+        # The stations guide's old addresses (gone 2026-12-11): My stations, or the station's page.
+        path('partener/incepe/statii/', superapp_admin_site.admin_view(partner_view(onboarding.old_guide)),
+             name='partners_start_stations'),
+        path('partener/incepe/statii/<int:station_id>/', superapp_admin_site.admin_view(partner_view(onboarding.old_guide)),
+             name='partners_start_station'),
         ui_page(terms.TermsPage, 'partener/termeni/', 'partners_terms'),
-        ui_page(terms.RejectPage, 'partener/termeni/respinge/', 'partners_terms_reject'),
         ui_page(account.AccountPage, 'partener/cont/', 'partners_account'),
+        ui_page(account.DeleteAccountPage, 'partener/cont/sterge/', 'partners_account_delete'),
+        path('cont-sters/', account.AccountDeletedPage.as_view(), name='partners_account_deleted'),
         ui_page(account.OwnerPage, 'partener/cont/titular/', 'partners_account_owner'),
+        ui_page(account.EmailsPage, 'partener/cont/emailuri/', 'partners_account_emails'),
         ui_page(details.ContactsPage, 'partener/contacte/', 'partners_contacts'),
         ui_page(details.NewStationPage, 'partener/statie-noua/', 'partners_new_station'),
         ui_page(details.ProducerPage, 'partener/date/', 'partners_producer'),

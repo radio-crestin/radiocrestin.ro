@@ -15,7 +15,7 @@ from superapp.apps.radio_crestin.services import agreement_artwork
 from ..forms import ContactsForm, NewStationForm, ProducerForm, show_logo
 from ..partner_admin import partner_view
 from ..services import answers, evidence
-from .pages import SAVED, PartnerPageMixin
+from .pages import SAVED, PartnerPageMixin, SectionDialogMixin
 
 MY_STATIONS = 'admin:partners_partnerstation_changelist'
 
@@ -41,8 +41,9 @@ class StationOwnerPageMixin(PartnerPageMixin):
 
 
 @partner_view
-class ContactsPage(StationOwnerPageMixin, UIFormPage):
+class ContactsPage(SectionDialogMixin, StationOwnerPageMixin, UIFormPage):
     title = _('Public contacts')
+    section = 'contacts'
     summary = _("Shown for your stations that have no contact details of their own.")
     template_name = 'partners/admin/form.html'
     form_class = ContactsForm
@@ -59,8 +60,7 @@ class ContactsPage(StationOwnerPageMixin, UIFormPage):
 
     def form_valid(self, form):
         answers.save_contacts(self.agreement, form.cleaned_data, evidence.from_request(self.request))
-        messages.success(self.request, str(SAVED))
-        return redirect('admin:partners_account')
+        return self.saved_section(SAVED)
 
 
 @partner_view

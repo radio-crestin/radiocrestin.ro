@@ -99,6 +99,24 @@ def down_q():
     return Q(disabled=False, latest_station_uptime__is_up=False)
 
 
+def stream_works_q():
+    """Stations whose stream works now: up in a report of the last NOT_REPORTING_AFTER that something checked (as
+    live_q, public or not: a partner's view of its stream)."""
+    reported = timezone.now() - NOT_REPORTING_AFTER
+    return Q(disabled=False, latest_station_uptime__is_up=True, latest_station_uptime__timestamp__gte=reported) & \
+        ~Q(latest_station_uptime__in=_skipped_uptimes())
+
+
+def stream_state(station):
+    """The key of a station's stream (uptime_status's UP, DOWN, NOT_REPORTING, NOT_CHECKED, DISABLED), without a
+    query: NOT_CHECKED when it was never checked."""
+    uptime = station.latest_station_uptime
+    if uptime is None:
+        return NOT_CHECKED
+    uptime.station = station
+    return uptime_status(uptime)[0]
+
+
 def stale_metadata_q():
     """Enabled radios with no new song for STALE_AFTER (the Overview's "no new song"), or none at all."""
     no_song = Q(station_type=StationKind.RADIO, latest_station_now_playing__song__isnull=True)

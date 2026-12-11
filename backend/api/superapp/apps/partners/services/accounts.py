@@ -18,7 +18,7 @@ from superapp.apps.radio_crestin.models import Agreement
 from superapp.apps.radio_crestin.services import agreements
 
 from .. import access
-from ..models import PartnerAccount
+from ..models import PartnerAccount, TermsDecisionKind
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +59,9 @@ def refusal(agreement: Agreement) -> str:
     """Why the link can't make an account now ('' when it can)."""
     from . import terms
 
-    if terms.rejected_since_invited(agreement):
-        return 'rejected'
+    left = terms.left_since_invited(agreement)
+    if left:
+        return 'rejected' if left == TermsDecisionKind.REJECT else 'deleted'
     if PartnerAccount.objects.filter(agreement=agreement).exists():
         return 'exists'
     email = email_for(agreement)
