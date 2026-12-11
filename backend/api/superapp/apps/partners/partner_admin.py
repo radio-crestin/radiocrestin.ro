@@ -23,6 +23,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
+from superapp.apps.admin_portal.ui.record_actions import admin_url
 
 from . import access
 
@@ -131,6 +132,11 @@ class PartnerModelAdmin(SuperAppModelAdmin):
 
     def get_ui_timeline(self, request, obj):
         return []  # staff's names and edits are not the partner's to read
+
+    def get_object_actions(self, request, obj):
+        """The record's actions without "View history" (the theme offers it to anyone; history is staff's)."""
+        history = admin_url(self, 'history', obj.pk)
+        return [action for action in super().get_object_actions(request, obj) if not history or action.url != history]
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
         # Staff: 403, as on the list. Another partner's row, or none: 404 (Django's admin would redirect to the home

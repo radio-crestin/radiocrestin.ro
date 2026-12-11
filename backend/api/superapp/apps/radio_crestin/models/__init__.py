@@ -33,7 +33,9 @@ from .form_submissions import FormSubmission
 from .background_images import BackgroundImage, TimeOfDay
 from .daily_verses import DailyVerse
 from .contact_messages import CLOSED_STATUSES, ContactImageRole, ContactKind, ContactMessage, ContactMessageImage, ContactStatus
-from .station_owners import LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, OwnerType, StationOwner
+from .station_owners import (
+    LEGACY_COMPANY, LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, OwnerType, StationOwner, owner_type_of,
+)
 from .agreements import Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, Decision
 
 __all__ = [
@@ -99,6 +101,8 @@ __all__ = [
     'AgreementStatus',
     'Decision',
     'OwnerType',
+    'LEGACY_COMPANY',
+    'owner_type_of',
     'Agreement',
     'AgreementAnswer',
     'AgreementAnswerStation',

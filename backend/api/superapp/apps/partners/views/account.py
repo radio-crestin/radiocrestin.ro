@@ -22,8 +22,8 @@ class EmailPreferencesForm(forms.Form):
     email about each new written review on its stations (services/reviews.py)."""
 
     review_emails = forms.BooleanField(
-        label=_('Email me about each new review with a message'), required=False,
-        help_text=_('At most 20 a day. "Reviews" always shows them all.'))
+        label=_('An email for each new review with a message'), required=False,
+        help_text=_('At most 20 a day, to your sign-in address. You see every review under Reviews.'))
 
     def __init__(self, *args, account=None, **kwargs):
         super().__init__(*args, **kwargs)

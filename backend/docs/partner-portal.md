@@ -31,17 +31,19 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
   page show it only what its permissions and sidebar allow; Platform health and the API docs need permissions it
   doesn't hold; the Users admin counts it as privileged (only a superuser changes its password, email or second
   factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too. The
-  Server-Timing header goes to superusers only. Error reports tag it `is_partner`.
+  Server-Timing header goes to superusers only. Error reports tag it `is_partner`. The account menu and the site's
+  name call it "Partner" (a station owner) or "Producer", not "Staff" or "Admin" (`SUPERAPP_ROLE_LABEL` → `access.role_label`).
 
-## The link: `/parteneri/acces/<code>/`
+## The link: `/portal/acces/<code>/`
 
-The request email (`radio_crestin/agreements/request_email_*.txt`) links here: a page of its own outside the admin,
-in Romanian (its visitor isn't signed in). `Agreement.code` is the secret.
-- No login yet: "Setați parola" (the email shown, read-only; the password twice, Django's validators). Saving
+The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`admin:partners_access`,
+`views/access.py`): an account page of the admin, in the sign-in card with the site's logo, as `/accounts/login/`
+(`templates/partners/access/`; its visitor isn't signed in). `Agreement.code` is the secret.
+- No login yet: "Set your password" (the email shown, disabled; the password twice, Django's validators). Saving
   makes the login, signs the partner in and opens the admin, at the first step.
 - A login exists: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
   link can't take the account over.
-- Terms rejected: "Ați respins termenii" (the login was deleted), and no new login, until the team invites it again:
+- Terms rejected: "You rejected the terms" (the login was deleted), and no new login, until the team invites it again:
   a request email sent (or counted as sent) after the rejection (`terms.rejected_since_invited`). Rejecting gave
   the agreement a new code, so only that email's link works.
 - Staff opening it ("Open its link" on the agreement) see where the login stands, never the form; it doesn't
@@ -51,8 +53,9 @@ in Romanian (its visitor isn't signed in). `Agreement.code` is the secret.
   `no-referrer`: the browser would post `Origin: null` and the CSRF check would refuse the form).
 - "New secret link" (admin) changes the code: the old link stops at once; the login stays.
 - The website's old links, `/actualizare-radio/<slug>/<code>/` and `/actualizare-producator/<slug>/<code>/`,
-  redirect here (`web/src/common/utils/partnerPortal.ts`). Every other `/parteneri/…` address (the old portal's
-  pages) goes to `/portal/`.
+  redirect here (`web/src/common/utils/partnerPortal.ts`). So does `/parteneri/acces/<code>/`, the address of emails
+  sent before the move (with the same private headers); every other `/parteneri/…` address (the old portal's pages)
+  goes to `/portal/`.
 
 Signing in, out and the forgotten password are the admin's (allauth: lockouts, rate limits, session limits).
 `partners/adapters.py` (`ACCOUNT_ADAPTER`) mails a partner the partners' Romanian password emails
@@ -63,9 +66,10 @@ Signing in, out and the forgotten password are the admin's (allauth: lockouts, r
 1. The password (the link above).
 2. The terms (`/portal/partener/incepe/termeni/`): the current version's confirmations, each ticked
    (`TermsDecision`, explicit).
-3. The owner (`/portal/partener/incepe/titular/`): individual, company or organisation, with its legal details; a
-   company or an organisation names its legal representative (name, role, email, phone); an individual is its own
-   (role "Titular", the login's email). Saved into the owner (`apply_legal_details`) and recorded as an
+3. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   entity, with its fiscal code and registration number) or an individual, with its legal details; an organization
+   names its legal representative (name, role, email, phone); an individual is its own (role "Titular", the login's
+   email). Saved into the owner (`apply_legal_details`) and recorded as an
    `AgreementAnswer` (evidence), with the signer's copy of the email.
 
 The guard sends the partner to the first step not done (`services/onboarding.py`, `views/pages.py`); they resume
@@ -92,8 +96,8 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
-in private storage with the answer. Pages are English in the code and Romanian in `partners/locale/ro/` (the old
-portal's words); emails are plain Romanian.
+in private storage with the answer. Pages are English in the code and Romanian in the admin's catalogue, as the
+rest of the admin ([admin-romanian.md](admin-romanian.md)); emails are plain Romanian.
 
 ## Numbers: the home page and "Songs" in the admin
 
@@ -189,7 +193,7 @@ On its own page, which names the consequences. In one transaction (`services/rej
 every station of the owner disabled and taken off every platform; a declining `AgreementAnswer`; the agreement
 declined; the login deleted and the session ended; a new code, so every link mailed so far stops working. Staff
 invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets
-a confirmation (a page outside the admin, and an email) and the team an email and an admin notification. The
+a confirmation (an account page in the sign-in card, and an email) and the team an email and an admin notification. The
 owner, the agreement, its answers and every decision stay, as evidence.
 
 ## Staff

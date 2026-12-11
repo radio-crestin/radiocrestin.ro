@@ -1,8 +1,8 @@
 """An agreement's page (www.radiocrestin.ro/actualizare-radio/<slug>/<code>/, /actualizare-producator/…):
 GET what it shows, POST its answer.
 
-DEPRECATED: partners now update their details in the partner portal (superapp/apps/partners, /parteneri/ on the
-admin's address), and the website's pages redirect there. These endpoints stay for one release: the backend deploys
+DEPRECATED: partners now update their details in the admin (superapp/apps/partners, /portal/ on the admin's
+address), and the website's pages redirect to its access page. These endpoints stay for one release: the backend deploys
 after the website, and a page opened before may still post. Remove them in the next release.
 
 The code is the only credential. Unknown codes answer 404 and count toward a per-IP limit, so codes

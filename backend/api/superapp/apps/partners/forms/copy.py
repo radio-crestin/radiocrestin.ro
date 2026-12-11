@@ -1,5 +1,5 @@
-"""The partner forms' words for errors and choices (Romanian in partners/locale, as the website's update pages had
-them: polite plural, correct diacritics)."""
+"""The partner forms' words for errors and choices (Romanian in the admin's catalogue, as the website's update pages
+had them: polite plural, correct diacritics)."""
 from django.utils.translation import gettext_lazy as _
 
 ERRORS = {
@@ -27,9 +27,9 @@ def error(code: str) -> str:
     return ERRORS.get(code, DEFAULT_ERROR)
 
 
+# Who owns it: (value, label, hint), as radio_crestin's OwnerType.
 OWNER_TYPES = (
-    ('organization', _('Association or church'), _('NGO, denomination or parish')),
-    ('company', _('Company'), _('SRL, SA, PFA or II')),
+    ('organization', _('Organization'), _('A company, an association, a church or another legal entity')),
     ('individual', _('Individual'), _('The owner is a person')),
 )
 

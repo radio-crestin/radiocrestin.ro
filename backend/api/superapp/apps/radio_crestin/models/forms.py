@@ -74,7 +74,7 @@ class Form(models.Model):
 
 
 class FormQuestion(models.Model):
-    form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name='questions')
+    form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name='questions', verbose_name=_("Form"))
     order = models.PositiveIntegerField(_("Order"), default=0, db_index=True)
     type = models.CharField(_("Type"), max_length=32, choices=QuestionType.choices, default=QuestionType.SINGLE_CHOICE)
     text = models.CharField(_("Question"), max_length=300)
