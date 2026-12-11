@@ -16,6 +16,20 @@ class PlatformsField(forms.MultipleChoiceField):
         # Stored in the platforms' own order, whatever order the browser sent.
         return [key for key in Platform.values if key in chosen]
 
+    def ui_read(self, value):
+        """The ticked platforms in words, as a record page shows them (admin_portal's ui_value)."""
+        return platforms_in_words(value)
+
+
+def platforms_in_words(keys):
+    """"All platforms", "None", or the platforms' names in their own order."""
+    chosen = set(keys or ())
+    if not chosen:
+        return _('None')
+    if chosen >= set(Platform.values):
+        return _('All platforms')
+    return ', '.join(str(label) for key, label in Platform.choices if key in chosen)
+
 
 class StationPlatformsForm(forms.ModelForm):
     """The station's platforms, ticked where it may show; kept as `hidden_platforms`, the ones left unticked,

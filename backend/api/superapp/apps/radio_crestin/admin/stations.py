@@ -1,31 +1,61 @@
+"""Stations: the directory staff scan to keep every station streaming and correctly described, and each station's
+page.
+
+The list: the logo and name first, one status badge in words (Live, Down, Private, Disabled, Not checked), type,
+groups, the song playing and the order; tabs for the questions asked of it (which are down, disabled, private,
+playlists, which have stale metadata); the rest behind Filter.
+
+The page: the station's logo, name and status, its slug, type, visibility, owner and order; what it plays now, its
+stream (HLS and the player), its metadata timing, its scrapers, streams, playlist items (playlist stations, with
+their API key), the songs it played and its groups as tables with "+"; the details, visibility, owner, uptime and
+logo in the rail. Its actions follow its state: scrape now (an enabled station), open the player and the HLS
+playlist (live transcoding on), the update email (StationUpdateEmailsMixin) and, for a playlist station, a new API
+key. Editing opens the whole form as a page: its owner and allowed devices are searched as you type, which needs the
+page's scripts.
+"""
+import json
 import os
 import secrets
+from dataclasses import replace
 
-from django.contrib import admin
-from django.utils.translation import gettext_lazy as _
-from django.utils.html import format_html
-from django.urls import reverse
-from django.utils.safestring import mark_safe
-from django.contrib import messages
-from django.http import HttpResponseNotAllowed, HttpResponseRedirect
-from django.template.response import TemplateResponse
-from django.shortcuts import redirect
-from django.urls import reverse_lazy
-from django.conf import settings
 import unfold.decorators
+from django.conf import settings
+from django.contrib import admin, messages
+from django.db.models import Q
+from django.http import HttpResponseNotAllowed, HttpResponseRedirect
+from django.shortcuts import redirect
+from django.template.loader import render_to_string
+from django.template.response import TemplateResponse
+from django.urls import reverse, reverse_lazy
+from django.utils.translation import gettext_lazy as _
 from import_export import resources
+
+from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppStackedInline, SuperAppTabularInline
+from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui import record
+from superapp.apps.admin_portal.ui.pages import DetailCard, DetailRow, MenuItem, QuickFilter
+from superapp.apps.admin_portal.ui.record import time_html
+from superapp.apps.admin_portal.ui.record_actions import ObjectAction, edit_url
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
+
+from ..forms.platform_choices import StationPlatformsForm, platforms_in_words
+from ..models import (
+    StationKind, StationPlaylistItems, Stations, StationsMetadataFetch, StationStreams, StationToStationGroup,
+)
+from . import station_display as show
+from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
 
 # Streaming pod base URL — browser-accessible URL for the HLS streaming pods
 # Dev: http://localhost:8085 (docker-compose maps 8085→8080)
 # Prod: https://live.radiocrestin.ro
 STREAMING_BASE_URL = os.environ.get('STREAMING_BASE_URL', 'http://localhost:8085')
-
-from superapp.apps.admin_portal.utils.post_actions import shows_own_page
-from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline, SuperAppStackedInline
-from superapp.apps.admin_portal.sites import superapp_admin_site
-from ..forms.platform_choices import StationPlatformsForm
-from ..models import Platform, Stations, StationKind, StationToStationGroup, StationStreams, StationsMetadataFetch, StationPlaylistItems
-from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
+PLAYER_BASE_URL = 'https://live.radiocrestin.ro'
+PLAYLIST_API_URL = 'https://api.radiocrestin.ro/api/v1/station-playlist/update'
+# Types whose page lists playlist items (a TV station can carry one too).
+PLAYLIST_KINDS = (StationKind.PLAYLIST, StationKind.TV)
+TEMPLATES = 'admin/radio_crestin/stations'
+# What each table's "+" adds, in ui_related's order.
+TABLE_ADD_LABELS = (_("Add metadata scraper"), _("Add stream"), _("Add playlist item"), '', _("Add to a group"))
 
 
 class StationResource(resources.ModelResource):
@@ -35,296 +65,193 @@ class StationResource(resources.ModelResource):
         import_id_fields = ('id',)
 
 
+# The edit form's rows (the station's page shows them as tables, ui_related) -----------------------------------------
+
 class StationToStationGroupInline(SuperAppTabularInline):
     model = StationToStationGroup
     fk_name = 'station'
     extra = 0
-    tab = True
-    autocomplete_fields = ['group']
     fields = ['group', 'station_to_station_group_order']
     verbose_name = _("Group")
     verbose_name_plural = _("Groups")
+    ui_summary_fields = ('group', 'station_to_station_group_order')
 
 
 class StationStreamsInline(SuperAppTabularInline):
     model = StationStreams
     fk_name = 'station'
     extra = 0
-    tab = True
     fields = ['stream_url', 'type', 'station_stream_order', 'enabled']
     verbose_name = _("Stream")
     verbose_name_plural = _("Streams")
+    ui_summary_fields = ('stream_url', ('type', 'enabled'))
 
 
 class StationPlaylistItemsInline(SuperAppTabularInline):
     model = StationPlaylistItems
     fk_name = 'station'
     extra = 0
-    tab = True
     fields = ['type', 'url', 'title', 'thumbnail', 'thumbnail_url', 'playlist_item_order', 'enabled']
-    verbose_name = _("Playlist Item")
-    verbose_name_plural = _("Playlist Items")
+    verbose_name = _("Playlist item")
+    verbose_name_plural = _("Playlist items")
+    ui_summary_fields = (('title',), ('type', 'url'))
 
 
 class StationsMetadataFetchInline(SuperAppStackedInline):
     model = StationsMetadataFetch
     fk_name = 'station'
     extra = 0
-    tab = True
     ordering = ['-priority']
-    autocomplete_fields = ['station_metadata_fetch_category']
-    readonly_fields = ['url_link']
-    fields = ['station_metadata_fetch_category', 'url', 'url_link', 'priority', 'dirty_metadata', 'split_character', 'station_name_regex', 'artist_regex', 'title_regex']
-    verbose_name = _("Metadata Scraper")
-    verbose_name_plural = _("Metadata Scrapers")
+    fields = ['station_metadata_fetch_category', 'url', 'priority', 'dirty_metadata', 'split_character',
+              'station_name_regex', 'artist_regex', 'title_regex']
+    verbose_name = _("Metadata scraper")
+    verbose_name_plural = _("Metadata scrapers")
+    ui_summary_fields = ('station_metadata_fetch_category', 'url')
 
-    def url_link(self, obj):
-        if obj.url:
-            return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', obj.url, obj.url[:50] + '...' if len(obj.url) > 50 else obj.url)
-        return _("No URL")
-    url_link.short_description = _("URL Link")
+
+# Sentence-case labels for the model's title-case verbose names (the form and the page's rows).
+FIELD_LABELS = {
+    'station_type': _("Type"),
+    'station_order': _("Order"),
+    'is_public': _("Public"),
+    'visible_to_devices': _("Visible to devices"),
+    'transcode_enabled': _("Live transcoding"),
+    'audio_gain_db': _("Audio gain (dB)"),
+    'metadata_timestamp_source': _("Song changes come from"),
+    'metadata_scrape_interval': _("Scrape every (seconds)"),
+    'id3_metadata_delay_offset': _("Title delay (seconds)"),
+    'thumbnail_url': _("Logo URL"),
+    'thumbnail': _("Logo"),
+    'description_action_title': _("Description button"),
+    'description_link': _("Description link"),
+    'rss_feed': _("RSS feed"),
+    'feature_latest_post': _("Feature the latest post"),
+    'facebook_page_id': _("Facebook page ID"),
+    'check_uptime': _("Check uptime"),
+    'latest_station_uptime': _("Latest uptime check"),
+    'latest_station_now_playing': _("Latest now playing"),
+}
 
 
 @admin.register(Stations, site=superapp_admin_site)
 class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
     resource_class = StationResource
-    # Unfold's full add page: the admin theme's add dialog has no tabs or conditional fields.
+    # Unfold's full add page: it fills the slug from the title as you type (prepopulated_fields' script).
     ui_add_dialog = False
+    ui_add_label = _("Add station")
+    ui_create_description = _("A radio, TV or playlist station the apps play")
+    ui_summary = _("Every station the website and the apps play, in their order.")
+    ui_empty_text = _("Stations appear here once you add them.")
     form = StationPlatformsForm
-    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status']
-    list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
-    list_per_page = 100  # every station (~75) on one page
+
+    list_display = ['station_cell', 'status_badge', 'type_cell', 'groups_cell', 'now_playing_cell',
+                    'order_cell', 'website', 'updated_at']
+    default_hidden_columns = ('website', 'updated_at')
+    ui_status_column = 'status_badge'
+    list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'check_uptime',
+                   'metadata_timestamp_source', 'feature_latest_post', 'groups', 'created_at']
+    list_per_page = 100  # every station (~90) on one page
     search_fields = ['title', 'slug', 'website', 'email']
+    ui_quick_filters = (
+        QuickFilter('live', _("Live"), q=show.live_q),
+        QuickFilter('down', _("Down"), q=show.down_q),
+        QuickFilter('stale', _("Stale metadata"), q=show.stale_metadata_q),
+        QuickFilter('disabled', _("Disabled"), q=Q(disabled=True)),
+        QuickFilter('private', _("Private"), q=Q(is_public=False)),
+        QuickFilter('playlists', _("Playlists"), q=Q(station_type=StationKind.PLAYLIST)),
+    )
+    ui_export_date_field = 'created_at'
+
     prepopulated_fields = {'slug': ('title',)}
     autocomplete_fields = ['latest_station_uptime', 'latest_station_now_playing', 'visible_to_devices', 'owner']
-    readonly_fields = [
-        'thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
-        'now_playing_display', 'hls_url_display', 'player_link_display',
-        'hls_data_links',
-        'config_version',
-        'playlist_api_usage',
-        'platforms_display',
-        'update_page_display',
-    ]
+    readonly_fields = ['platforms_display', 'update_page_display']
 
+    # The page: "Station" is the header and its key facts, the cards (get_ui_cards) draw now playing, the stream
+    # and the playlist API; the ui-aside ones are the rail. The form: these as sections, the rare ones collapsed.
     fieldsets = (
-        (_("General"), {
-            'classes': ['tab'],
-            'fields': (
-                'title', 'slug', 'station_type', 'station_order', 'disabled',
-                # Grouped together: the allowlist only applies when not public
-                'is_public', 'visible_to_devices',
-                'owner', 'update_page_display',
-                'website', 'email', 'phone', 'whatsapp',
-                'allowed_platforms', 'platforms_display',
-            ),
+        (_("Station"), {
+            'fields': ('title', 'slug', 'station_type', 'station_order'),
+            'classes': ('ui-form-only',),
         }),
         (_("Streaming"), {
-            'classes': ['tab'],
-            'fields': (
-                'stream_url', 'transcode_enabled', 'audio_gain_db',
-                'hls_url_display', 'player_link_display',
-                'hls_data_links',
-            ),
-        }),
-        (_("Media"), {
-            'classes': ['tab'],
-            'fields': (
-                'thumbnail', 'thumbnail_preview', 'thumbnail_url',
-            ),
-        }),
-        (_("Content"), {
-            'classes': ['tab'],
-            'fields': (
-                'description', 'description_action_title', 'description_link',
-                'rss_feed', 'feature_latest_post', 'facebook_page_id',
-            ),
-        }),
-        (_("Status"), {
-            'classes': ['tab'],
-            'fields': (
-                'check_uptime',
-                'latest_station_uptime', 'latest_station_now_playing',
-                'now_playing_display',
-                'created_at', 'updated_at',
-            ),
+            'fields': ('stream_url', 'transcode_enabled', 'audio_gain_db'),
+            'classes': ('ui-form-only',),
         }),
         (_("Metadata"), {
-            'classes': ['tab'],
-            'fields': (
-                'metadata_timestamp_source',
-                'metadata_scrape_interval',
-                'id3_metadata_delay_offset',
-                'config_version',
-            ),
+            'fields': ('metadata_timestamp_source', 'metadata_scrape_interval', 'id3_metadata_delay_offset'),
+            'description': _("When a new song is detected and how its time is corrected."),
+        }),
+        (_("Description and posts"), {
+            'fields': ('description', 'description_action_title', 'description_link',
+                       'rss_feed', 'feature_latest_post', 'facebook_page_id'),
+            'classes': ('collapse',),
+        }),
+        (_("Details"), {
+            'fields': ('website', 'email', 'phone', 'whatsapp'),
+            'classes': ('ui-aside',),
+        }),
+        # Grouped together: the allowlist only applies when not public
+        (_("Visibility"), {
+            'fields': ('disabled', 'is_public', 'visible_to_devices', 'allowed_platforms', 'platforms_display'),
+            'classes': ('ui-aside',),
+        }),
+        (_("Owner"), {
+            'fields': ('owner', 'update_page_display'),
+            'classes': ('ui-aside',),
+        }),
+        (_("Logo"), {
+            'fields': ('thumbnail', 'thumbnail_url'),
+            'classes': ('ui-aside', 'collapse'),
+        }),
+        (_("Advanced"), {
+            'fields': ('check_uptime', 'latest_station_uptime', 'latest_station_now_playing'),
+            'classes': ('ui-form-only', 'collapse'),
+            'description': _("The scrapers keep the latest uptime check and now playing up to date."),
         }),
     )
 
     inlines = [StationsMetadataFetchInline, StationStreamsInline, StationPlaylistItemsInline, StationToStationGroupInline]
+    ui_related = (
+        ('station_metadata_fetches', {
+            'title': _("Metadata scrapers"),
+            'columns': ('category_cell', 'url_cell', 'priority'),
+        }),
+        ('station_streams', {
+            'title': _("Streams"),
+            'columns': ('stream_cell', 'type', 'order_cell', 'enabled_badge'),
+        }),
+        ('playlist_items', {
+            'title': _("Playlist items"),
+            'columns': ('item_cell', 'type', 'order_cell', 'enabled_badge'),
+        }),
+        ('now_playing_history', {
+            'title': _("History"),
+            'columns': ('song_cell', 'started_cell', 'listeners'),
+            'add': False,
+        }),
+        ('station_to_station_groups', {
+            'title': _("Groups"),
+            'columns': ('group_cell', 'order_cell'),
+        }),
+    )
+    ui_notes = True
+    ui_details_shown = 8
+    ui_card_templates = {_("Logo"): f'{TEMPLATES}/logo_rows.html'}
+    # The record page's modules after its tables (ui_record_context): long text, rarely changed.
+    change_form_after_template = f'{TEMPLATES}/after_tables.html'
+    AFTER_TABLES = (_("Description and posts"),)
 
-    def get_fieldsets(self, request, obj=None):
-        """Append the Playlist API tab on playlist-type stations only."""
-        fieldsets = super().get_fieldsets(request, obj)
-        if obj and obj.station_type == StationKind.PLAYLIST:
-            fieldsets = list(fieldsets) + [
-                (_("Playlist API"), {
-                    'classes': ['tab'],
-                    'fields': ('playlist_api_usage',),
-                }),
-            ]
-        return fieldsets
-
-    def playlist_api_usage(self, obj):
-        if not obj.playlist_api_key:
-            return _("Key is generated when the station is saved.")
-        curl_example = (
-            "curl -X POST https://api.radiocrestin.ro/api/v1/station-playlist/update"
-            f" -H 'X-Api-Key: {obj.playlist_api_key}'"
-            " -H 'Content-Type: application/json'"
-            " -d '{\"station_slug\": \"" + obj.slug + "\", "
-            "\"items\": [{\"type\": \"audio\", \"url\": \"https://example.com/song.mp3\", \"title\": \"Song\"}]}'"
-        )
-        return format_html(
-            '<div style="display:flex; flex-direction:column; gap:8px;">'
-            '<code style="user-select:all; word-break:break-all;">{}</code>'
-            '<small>Authorizes external playlist updates for this station only. '
-            'POST a full-replace items array, oldest&rarr;newest — the last '
-            'element is served first by apps (picked up within ~5-10s):</small>'
-            '<code style="white-space:pre-wrap; word-break:break-all; user-select:all;">{}</code>'
-            '</div>',
-            obj.playlist_api_key,
-            curl_example,
-        )
-    playlist_api_usage.short_description = _("Playlist API Key")
-
-    def hls_url_display(self, obj):
-        if obj.transcode_enabled:
-            base = f"{STREAMING_BASE_URL}/{obj.slug}"
-            aac_url = f"{base}/aac/index.m3u8"
-            master_url = f"{base}/master.m3u8"
-            compat_url = f"{base}/index.m3u8"
-            return format_html(
-                '<div style="display:flex; flex-direction:column; gap:4px;">'
-                '<a href="{}" target="_blank">AAC+: {}</a>'
-                '<a href="{}" target="_blank">Master: {}</a>'
-                '<a href="{}" target="_blank">Compat: {}</a>'
-                '</div>',
-                aac_url, aac_url,
-                master_url, master_url,
-                compat_url, compat_url,
-            )
-        return _("Transcoding disabled")
-    hls_url_display.short_description = _("HLS URLs")
-
-    def hls_data_links(self, obj):
-        if not obj.pk:
-            return '-'
-        history_url = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist') + f'?station__id__exact={obj.pk}'
-        return format_html(
-            '<div style="display:flex; gap:8px; flex-wrap:wrap;">'
-            '<a href="{}" target="_blank" style="padding:4px 12px; background:#1a2a4a; color:#ddd; '
-            'border-radius:4px; text-decoration:none; font-size:12px;">Now Playing History</a>'
-            '</div>',
-            history_url,
-        )
-    hls_data_links.short_description = _("HLS Data")
-
-    def player_link_display(self, obj):
-        if obj.transcode_enabled:
-            player_url = f"https://live.radiocrestin.ro/{obj.slug}/"
-            return format_html(
-                '<a href="{}" target="_blank" style="display:inline-block; padding:6px 16px; '
-                'background:#0f3460; color:#fff; border-radius:4px; text-decoration:none;">'
-                'Open Player</a>',
-                player_url,
-            )
-        return _("Transcoding disabled")
-    player_link_display.short_description = _("Dev Player")
-
-    def status_indicator(self, obj):
-        if obj.disabled:
-            return format_html('<span style="color: red;">●</span> {}', _("Disabled"))
-        return format_html('<span style="color: green;">●</span> {}', _("Active"))
-    status_indicator.short_description = _("Status")
-    status_indicator.admin_order_field = 'disabled'
-
-    def thumbnail_preview(self, obj):
-        if obj.thumbnail_url:
-            return format_html(
-                '<img src="{}" width="50" height="50" style="object-fit: cover; border-radius: 4px;" />',
-                obj.thumbnail_url
-            )
-        return _("No image")
-    thumbnail_preview.short_description = _("Preview")
-
-    def website_link(self, obj):
-        if obj.website:
-            return format_html('<a href="{}" target="_blank">{}</a>', obj.website, obj.website[:30] + "..." if len(obj.website) > 30 else obj.website)
-        return _("No website")
-    website_link.short_description = _("Website")
-
-    def groups_display(self, obj):
-        groups = obj.groups.all()[:3]
-        if groups:
-            group_links = []
-            for group in groups:
-                url = reverse('admin:radio_crestin_stationgroups_change', args=[group.pk])
-                group_links.append(format_html('<a href="{}">{}</a>', url, group.name))
-            result = ', '.join(group_links)
-            if obj.groups.count() > 3:
-                result += f' +{obj.groups.count() - 3} more'
-            return mark_safe(result)
-        return _("No groups")
-    groups_display.short_description = _("Groups")
-
-    def latest_uptime_status(self, obj):
-        if obj.latest_station_uptime:
-            uptime = obj.latest_station_uptime
-            status = _("Up") if uptime.is_up else _("Down")
-            color = "green" if uptime.is_up else "red"
-            return format_html(
-                '<span style="color: {};">{}</span> ({}ms)',
-                color, status, uptime.latency_ms
-            )
-        return _("No data")
-    latest_uptime_status.short_description = _("Latest Status")
-
-    def now_playing_display(self, obj):
-        if obj.latest_station_now_playing:
-            try:
-                now_playing = obj.latest_station_now_playing
-                if now_playing.song:
-                    song_info = f"{now_playing.song.name}"
-                    if hasattr(now_playing.song, 'artist') and now_playing.song.artist:
-                        song_info += f" - {now_playing.song.artist.name}"
-                    return format_html(
-                        '<div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded border border-gray-200 dark:border-gray-600">'
-                        '<strong class="text-gray-900 dark:text-white">{}</strong><br>'
-                        '<small class="text-gray-600 dark:text-gray-400">Listeners: {}</small><br>'
-                        '<small class="text-gray-600 dark:text-gray-400">{} {}</small>'
-                        '</div>',
-                        song_info,
-                        now_playing.listeners or 0,
-                        _("Started:"),
-                        now_playing.timestamp.strftime('%Y-%m-%d %H:%M:%S')
-                    )
-                else:
-                    return format_html(
-                        '<div class="p-2.5 bg-yellow-100 dark:bg-yellow-900 rounded border border-yellow-200 dark:border-yellow-700">'
-                        '<span class="text-yellow-800 dark:text-yellow-200">No song information available</span><br>'
-                        '<small class="text-yellow-700 dark:text-yellow-300">{} {}</small>'
-                        '</div>',
-                        _("Started:"),
-                        now_playing.timestamp.strftime('%Y-%m-%d %H:%M:%S')
-                    )
-            except Exception:
-                return mark_safe(
-                    '<div class="p-2.5 bg-red-100 dark:bg-red-900 rounded border border-red-200 dark:border-red-700">'
-                    '<span class="text-red-800 dark:text-red-200">Error loading now playing info</span>'
-                    '</div>'
-                )
-        return _("No now playing data")
-    now_playing_display.short_description = _("Now Playing Info")
+    # Admin actions for manual scraping + playlist API key management
+    actions = ['send_update_emails', 'same_owner',
+               'scrape_metadata_rss_sync', 'scrape_metadata_rss_async', 'regenerate_playlist_api_key']
+    # Detail actions for individual stations
+    actions_detail = [
+        'scrape_single_station_sync',
+        'scrape_single_station_async',
+        'update_email',
+        'new_playlist_api_key',
+    ]
+    actions_list = ['rebuild_website']
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
@@ -335,9 +262,262 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'owner',
         ).prefetch_related('groups')
 
-    # Admin actions for manual scraping + playlist API key management
-    actions = ['send_update_emails', 'same_owner',
-               'scrape_metadata_rss_sync', 'scrape_metadata_rss_async', 'regenerate_playlist_api_key']
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        for name, label in FIELD_LABELS.items():
+            if name in form.base_fields:
+                form.base_fields[name].label = label
+        return form
+
+    def get_inline_instances(self, request, obj=None):
+        """The edit form's rows. The station's page shows them as tables of their own lists (ui_related) and needs
+        no forms; a station that isn't a playlist or TV has no playlist items to edit."""
+        if obj is not None and record.wants_record_page(request):
+            return []
+        inlines = super().get_inline_instances(request, obj)
+        if obj is not None and not self._has_playlist(obj):
+            inlines = [inline for inline in inlines if not isinstance(inline, StationPlaylistItemsInline)]
+        return inlines
+
+    @staticmethod
+    def _has_playlist(station):
+        return station.station_type in PLAYLIST_KINDS or station.playlist_items.exists()
+
+    # The list ---------------------------------------------------------------------------------------------------
+
+    def get_ui_search_placeholder(self, request):
+        return _("Search by name, slug, website or email")
+
+    @unfold.decorators.display(description=_("Station"), ordering='title')
+    def station_cell(self, obj):
+        return show.station_named(obj)
+
+    @unfold.decorators.display(description=_("Status"), label=show.STATION_STATUS_LABELS)
+    def status_badge(self, obj):
+        return show.station_status(obj)
+
+    @unfold.decorators.display(description=_("Type"), ordering='station_type')
+    def type_cell(self, obj):
+        return obj.get_station_type_display()
+
+    @unfold.decorators.display(description=_("Order"), ordering='station_order')
+    def order_cell(self, obj):
+        return show.order(obj.station_order)
+
+    @unfold.decorators.display(description=_("Groups"))
+    def groups_cell(self, obj):
+        return ', '.join(group.name for group in obj.groups.all()) or None
+
+    @unfold.decorators.display(description=_("Now playing"))
+    def now_playing_cell(self, obj):
+        now_playing = obj.latest_station_now_playing
+        return show.song_words(now_playing.song) if now_playing is not None else None
+
+    def get_ui_menu(self, request):
+        """The list's "…": rebuild the website now (it rebuilds by itself a couple of minutes after a change)."""
+        if not self.has_change_permission(request):
+            return []
+        url = reverse('admin:radio_crestin_stations_rebuild_website')
+        return [MenuItem(_("Rebuild website now"), href=url, icon="refresh")]
+
+    # The page ---------------------------------------------------------------------------------------------------
+
+    def get_ui_detail_title(self, request, obj):
+        return show.named(show.station_logo(obj), obj.title, size=32) if obj.thumbnail_url else obj.title
+
+    def get_ui_detail_facts(self, request, obj):
+        return [DetailRow(_("Slug"), obj.slug, mono=True, copy=True)]
+
+    def get_ui_key_facts(self, request, obj):
+        owner_url = record.related_link(self, request, obj.owner) if obj.owner_id else ''
+        return [
+            DetailRow(_("Type"), obj.get_station_type_display()),
+            DetailRow(_("Visibility"), _("Public") if obj.is_public else _("Private")),
+            DetailRow(_("Owner"), str(obj.owner) if obj.owner_id else None, href=owner_url),
+            DetailRow(_("Order"), show.order(obj.station_order)),
+        ]
+
+    def get_ui_details(self, request, obj):
+        edit = lambda name: self.ui_field_edit_url(request, obj, name)  # noqa: E731
+        return [
+            DetailRow(_("ID"), str(obj.pk), mono=True, copy=True),
+            DetailRow(_("Website"), obj.website or None, href=obj.website or '', edit=edit('website')),
+            DetailRow(_("Email"), obj.email or None, copy=bool(obj.email), edit=edit('email')),
+            DetailRow(_("Public phone"), obj.phone or None, edit=edit('phone')),
+            DetailRow(_("WhatsApp"), obj.whatsapp or None, edit=edit('whatsapp')),
+            DetailRow(_("Config version"), obj.config_version,
+                      hint=_("Goes up with each change of its stream or metadata settings: its streaming pod "
+                             "reloads them.")),
+            DetailRow(_("Created"), time_html(obj.created_at)),
+            DetailRow(_("Updated"), time_html(obj.updated_at)),
+        ]
+
+    def get_ui_cards(self, request, obj):
+        """Now playing (a playlist station: its API instead) and the stream before "Metadata"; the uptime in the
+        rail."""
+        can_change = self.has_change_permission(request, obj)
+        first = self._playlist_api_card(request, obj, can_change) if obj.station_type == StationKind.PLAYLIST \
+            else self._now_playing_card(request, obj)
+        return [
+            DetailCard(first, before=_("Metadata")),
+            DetailCard(self._streaming_card(request, obj, can_change), before=_("Metadata")),
+            DetailCard(self._uptime_card(request, obj), aside=True),
+        ]
+
+    def ui_record_context(self, request, obj, context):
+        """A station without playlist items to show leaves that table out; a playlist station shows it first. The
+        description comes after the tables (after_tables.html). The "+" buttons say what they add."""
+        found = super().ui_record_context(request, obj, context)
+        after = [str(title) for title in self.AFTER_TABLES]
+        found['ui_after_modules'] = [module for module in found['ui_main_modules'] if str(module.title) in after]
+        found['ui_main_modules'] = [module for module in found['ui_main_modules'] if str(module.title) not in after]
+        tables = found['ui_table_modules']
+        add_labels = {f'related-{index}': label for index, label in enumerate(TABLE_ADD_LABELS, start=1)}
+        for module in tables:
+            module.add_label = add_labels.get(module.key, module.add_label)
+        playlist_key = f"related-{[entry[0] for entry in self.ui_related].index('playlist_items') + 1}"
+        playlist = [module for module in tables if module.key == playlist_key]
+        others = [module for module in tables if module not in playlist]
+        if obj.station_type in PLAYLIST_KINDS:
+            found['ui_table_modules'] = playlist + others
+        else:
+            found['ui_table_modules'] = others + [module for module in playlist if module.rows]
+        return found
+
+    def _now_playing_card(self, request, obj):
+        now_playing = obj.latest_station_now_playing
+        song = now_playing.song if now_playing is not None else None
+        status = show.now_playing_status(now_playing) if now_playing is not None else None
+        url = ''
+        if now_playing is not None:
+            url = record.related_link(self, request, now_playing)
+        raw_title = (now_playing.raw_data or {}).get('raw_title', '') if now_playing is not None and \
+            isinstance(now_playing.raw_data, dict) else ''
+        return render_to_string(f'{TEMPLATES}/now_playing_card.html', {
+            'now_playing': now_playing,
+            'song': song,
+            'song_title': song.name if song else '',
+            'artist': song.artist.name if song and song.artist_id else '',
+            'cover': show.song_cover(song, now_playing),
+            'status': status,
+            'tone': show.NOW_PLAYING_LABELS[status[0]] if status else '',
+            'started': show.ago(now_playing.timestamp) if now_playing else None,
+            'reported': show.ago(now_playing.updated_at) if now_playing else None,
+            'raw_title': raw_title if not song else '',
+            'error': json.dumps(now_playing.error, indent=2, ensure_ascii=False)[:2000] if now_playing is not None
+            and now_playing.error else '',
+            'url': url,
+        }, request=request)
+
+    def _streaming_card(self, request, obj, can_change):
+        base = f"{STREAMING_BASE_URL}/{obj.slug}"
+        hls = [
+            (_("AAC+"), f"{base}/aac/index.m3u8"),
+            (_("Master"), f"{base}/master.m3u8"),
+            (_("Compatible"), f"{base}/index.m3u8"),
+        ] if obj.transcode_enabled else []
+        return render_to_string(f'{TEMPLATES}/streaming_card.html', {
+            'station': obj,
+            'gain': f'{obj.audio_gain_db:+g} dB' if obj.audio_gain_db else '0 dB',
+            'hls': hls,
+            'player': self._player_url(obj) if obj.transcode_enabled else '',
+            'edit': edit_url(self, obj, record.fieldset_slug(_("Streaming"))) if can_change else '',
+        }, request=request)
+
+    def _playlist_api_card(self, request, obj, can_change):
+        return render_to_string(f'{TEMPLATES}/playlist_api_card.html', {
+            'station': obj,
+            'endpoint': PLAYLIST_API_URL,
+            'curl': self._playlist_curl(obj) if obj.playlist_api_key else '',
+            'new_key': self._action_url('new_playlist_api_key', obj) if can_change else '',
+        }, request=request)
+
+    def _uptime_card(self, request, obj):
+        uptime = obj.latest_station_uptime
+        status = None
+        if uptime is not None:
+            uptime.station = obj  # uptime_status reads it: no query
+            status = show.uptime_status(uptime)
+        return render_to_string(f'{TEMPLATES}/uptime_card.html', {
+            'station': obj,
+            'uptime': uptime,
+            'status': status,
+            'tone': show.UPTIME_LABELS[status[0]] if status else '',
+            'latency': f'{uptime.latency_ms} ms' if uptime is not None and uptime.latency_ms > 0 else None,
+            'checked': show.ago(uptime.timestamp) if uptime is not None else None,
+            'checked_by': show.uptime_checked_by(uptime) if uptime is not None else '',
+            'problem': show.uptime_problem(uptime) if uptime is not None else '',
+            'url': record.related_link(self, request, uptime) if uptime is not None else '',
+        }, request=request)
+
+    @staticmethod
+    def _player_url(obj):
+        return f"{PLAYER_BASE_URL}/{obj.slug}/"
+
+    @staticmethod
+    def _playlist_curl(obj):
+        return (
+            f"curl -X POST {PLAYLIST_API_URL}"
+            f" -H 'X-Api-Key: {obj.playlist_api_key}'"
+            " -H 'Content-Type: application/json'"
+            " -d '{\"station_slug\": \"" + obj.slug + "\", "
+            "\"items\": [{\"type\": \"audio\", \"url\": \"https://example.com/song.mp3\", \"title\": \"Song\"}]}'"
+        )
+
+    def _action_url(self, name, obj):
+        return reverse(f'{self.admin_site.name}:radio_crestin_stations_{name}', args=(obj.pk,))
+
+    def get_object_actions(self, request, obj):
+        """Edit, "Scrape now" (an enabled station) and "Open player" (live transcoding on) as buttons; the update
+        email, a scrape in the background, the HLS playlist, a new playlist API key, history and delete in the
+        menu."""
+        found = super().get_object_actions(request, obj)
+        by_url = {action.url.split('?')[0].rstrip('/').rsplit('/', 1)[-1]: action for action in found if action.url}
+        scrape = by_url.pop('scrape_single_station_sync', None)
+        background = by_url.pop('scrape_single_station_async', None)
+        new_key = by_url.pop('new_playlist_api_key', None)
+        kept = [self._sentence_case(action) for action in found if action not in (scrape, background, new_key)]
+        edit = [action for action in kept if action.shortcut == 'E']
+        rest = [action for action in kept if action not in edit]
+
+        actions = list(edit)
+        if scrape is not None:
+            reason = _("The station is disabled.") if obj.disabled else None
+            actions.append(ObjectAction(_("Scrape now"), scrape.url, container='post', icon='refresh',
+                                        disabled_reason=reason,
+                                        description=_("Checks its uptime and scrapes its metadata and RSS feed.")))
+        if obj.transcode_enabled:
+            external = {'target': '_blank', 'rel': 'noopener noreferrer'}
+            actions.append(ObjectAction(_("Open player"), self._player_url(obj), icon='play', attrs=external))
+            actions.append(ObjectAction(_("Open HLS playlist"), f"{STREAMING_BASE_URL}/{obj.slug}/master.m3u8",
+                                        icon='external', group=_("Stream"), attrs=external))
+        if background is not None and not obj.disabled:
+            actions.append(ObjectAction(_("Scrape in the background"), background.url, container='post',
+                                        icon='refresh', group=_("Stream")))
+        if new_key is not None and obj.station_type == StationKind.PLAYLIST:
+            actions.append(ObjectAction(_("New playlist API key"), new_key.url, icon='key', group=_("Playlist API"),
+                                        description=_("The current key stops working at once.")))
+        return actions + rest
+
+    @staticmethod
+    def _sentence_case(action):
+        """"Edit station", "Delete station": the theme names them after the model's title-case verbose name."""
+        name = str(Stations._meta.verbose_name)
+        label = str(action.label)
+        return replace(action, label=label.replace(name, name.lower())) if label.endswith(f' {name}') else action
+
+    # Read-only rows ---------------------------------------------------------------------------------------------
+
+    @admin.display(description=_("Shows on"))
+    def platforms_display(self, obj):
+        """Where the station shows now: "Hidden on", its agreement and the Station Platform Settings."""
+        if obj is None or obj.pk is None:  # station 0 is a station
+            return '-'
+        if not obj.platforms:
+            return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
+        return platforms_in_words(obj.platforms)
+
+    # Actions ----------------------------------------------------------------------------------------------------
 
     def regenerate_playlist_api_key(self, request, queryset):
         """Rotate the playlist update API key on selected playlist stations."""
@@ -354,23 +534,19 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             messages.warning(request, f"Skipped {skipped} non-playlist station(s).")
     regenerate_playlist_api_key.short_description = _("Regenerate playlist API key")
 
-    # Detail actions for individual stations
-    actions_detail = [
-        'scrape_single_station_sync',
-        'scrape_single_station_async',
-        'update_email',
-    ]
-    actions_list = ['rebuild_website']
-
-    @admin.display(description=_("Shows on"))
-    def platforms_display(self, obj):
-        """Where the station shows now: "Hidden on", its agreement and the Station Platform Settings."""
-        if not obj or not obj.pk:
-            return '-'
-        if not obj.platforms:
-            return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
-        labels = dict(Platform.choices)
-        return ', '.join(str(labels.get(key, key)) for key in obj.platforms)
+    # Asks to confirm on GET (utils/post_actions.py), acts on the POST.
+    @unfold.decorators.action(description=_("New playlist API key"), permissions=['change'])
+    def new_playlist_api_key(self, request, object_id):
+        """A new key for one playlist station, from its page: the old one stops working at once."""
+        page = reverse('admin:radio_crestin_stations_change', args=(object_id,))
+        station = self.get_object(request, object_id)
+        if station is None or station.station_type != StationKind.PLAYLIST:
+            messages.error(request, _("Only playlist stations have a playlist API key."))
+            return redirect(page)
+        station.playlist_api_key = secrets.token_urlsafe(32)
+        station.save(update_fields=['playlist_api_key'])
+        messages.success(request, _("New playlist API key made"))
+        return redirect(page)
 
     @shows_own_page  # its GET asks to confirm (confirm_action.html); only the POST rebuilds
     @unfold.decorators.action(description=_("Rebuild website now"), permissions=['change'])
