@@ -298,6 +298,7 @@ def edit(station_id) -> str:
 
 
 DRAWER = {'HTTP_X_UI_CONTAINER': 'drawer'}
+DIALOG = {'HTTP_X_UI_CONTAINER': 'dialog', 'HTTP_HX_REQUEST': 'true'}
 
 
 class StationOwnerPortalTests(PortalTestCase):
@@ -444,7 +445,7 @@ class StationOwnerPortalTests(PortalTestCase):
         account = self.client.get(reverse('admin:partners_account'))
         self.assertContains(account, 'Public contacts')
         self.assertContains(account, 'contact@exemplu.test')
-        self.assertContains(account, f'href="{reverse("admin:partners_contacts")}"')
+        self.assertContains(account, f'href="{reverse("admin:partners_contacts")}" data-ui-dialog')
         station = self.client.get(edit(self.station.pk), **DRAWER)
         self.assertContains(station, f'href="{reverse("admin:partners_account")}#contacts"')
 
@@ -543,14 +544,52 @@ class StationOwnerPortalTests(PortalTestCase):
 
     def test_the_review_emails_switch_in_the_account(self):
         page = self.client.get(reverse('admin:partners_account'))
-        self.assertContains(page, 'name="review_emails"')
-        response = self.client.post(reverse('admin:partners_account'), {})
-        self.assertRedirects(response, reverse('admin:partners_account'), fetch_redirect_response=False)
+        self.assertContains(page, f'href="{reverse("admin:partners_account_emails")}" data-ui-dialog')
+        dialog = self.client.get(reverse('admin:partners_account_emails'), **DIALOG)
+        self.assertContains(dialog, 'name="review_emails"')
+        response = self.client.post(reverse('admin:partners_account_emails'), {}, **DIALOG)
+        self.assertEqual(json.loads(response['HX-Trigger']), {'ui:saved': {'refresh': ['account-emails']}})
         self.agreement.partner_account.refresh_from_db()
         self.assertFalse(self.agreement.partner_account.review_emails)
-        self.client.post(reverse('admin:partners_account'), {'review_emails': 'on'})
+        self.client.post(reverse('admin:partners_account_emails'), {'review_emails': 'on'})  # a page without JS
         self.agreement.partner_account.refresh_from_db()
         self.assertTrue(self.agreement.partner_account.review_emails)
+
+    def test_each_section_of_my_account_changes_in_a_dialog_and_comes_back_alone(self):
+        # The user: "when editing .../partener/cont/ make sure to open in a modal and not go to their own page".
+        page = self.client.get(reverse('admin:partners_account'))
+        for name in ('admin:partners_account_owner', 'admin:partners_contacts', 'admin:partners_account_emails',
+                     'account_change_password', 'admin:partners_account_delete'):
+            self.assertContains(page, f'href="{reverse(name)}"', msg_prefix=name)
+        self.assertEqual(page.content.decode().count('data-ui-dialog'), 5)
+        # The forms' scripts are on the page: a dialog's never run.
+        self.assertContains(page, 'partners/admin.js')
+        self.assertContains(page, 'radio_crestin/widgets/widgets.js')
+        # In the dialog: the frame and the form; its problems stay in it.
+        dialog = self.client.get(reverse('admin:partners_account_owner'), **DIALOG)
+        self.assertContains(dialog, 'data-ui-frame')
+        self.assertContains(dialog, 'partnerOwnerForm')
+        self.assertNotContains(dialog, '<html')
+        invalid = self.client.post(reverse('admin:partners_account_owner'), {**ORGANIZATION, 'legal_name': ''},
+                                   **DIALOG)
+        self.assertEqual(invalid.status_code, 422)
+        self.assertContains(invalid, 'data-ui-frame', status_code=422)
+        # Saved: the dialog closes and only the section loads again, with the toast.
+        with patch(EMAILS):
+            saved = self.client.post(reverse('admin:partners_account_owner'),
+                                     {**ORGANIZATION, 'legal_name': 'Asociația Exemplu Nouă'}, **DIALOG)
+        self.assertEqual(json.loads(saved['HX-Trigger']), {'ui:saved': {'refresh': ['account-owner']}})
+        section = self.client.get(reverse('admin:partners_account'), HTTP_HX_REQUEST='true',
+                                  HTTP_HX_TARGET='account-owner')
+        html = section.content.decode()
+        self.assertIn('Asociația Exemplu Nouă', html)
+        self.assertIn('id="account-owner"', html)
+        self.assertNotIn('id="contacts"', html)
+        self.assertIn("The owner&#x27;s details are saved.", html)
+        with patch(EMAILS):
+            saved = self.client.post(reverse('admin:partners_contacts'), {'public_email': 'radio@exemplu.test'},
+                                     **DIALOG)
+        self.assertEqual(json.loads(saved['HX-Trigger']), {'ui:saved': {'refresh': ['contacts']}})
 
     def test_the_owner_changes_its_details_from_the_account(self):
         self.assertContains(self.client.get(reverse('admin:partners_account_owner')), 'Asociația Exemplu')

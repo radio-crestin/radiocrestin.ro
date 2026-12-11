@@ -18,11 +18,11 @@ from superapp.apps.admin_portal.ui.views import UIFormPage, UIPage
 from superapp.apps.radio_crestin.models import AgreementKind
 from superapp.apps.radio_crestin.services import agreements as rc
 
-from ..forms import OwnershipForm
+from ..forms import ContactsForm, OwnershipForm
 from ..partner_admin import partner_view
 from ..services import answers, evidence, leaving, reviews, terms
 from ..tasks.terms import send_leaving_emails
-from .pages import PartnerPageMixin
+from .pages import PartnerPageMixin, SectionDialogMixin
 
 logger = logging.getLogger(__name__)
 LEFT_KEY = 'partners_account_deleted'  # what the confirmation shows, in the new session after signing out
@@ -51,19 +51,16 @@ class EmailPreferencesForm(forms.Form):
 
 
 @partner_view
-class AccountPage(PartnerPageMixin, UIFormPage):
+class AccountPage(PartnerPageMixin, UIPage):
+    """Its sections, each changed in a dialog over it (SectionDialogMixin): the page carries their forms' scripts
+    (the owner's type cards, the WhatsApp field), as scripts in a dialog never run."""
+
     title = _('My account')
     template_name = 'partners/admin/account.html'
-    form_class = EmailPreferencesForm
 
     def get_actions(self):
-        return [Action(_('Change password'), href=reverse('account_change_password'), icon='key')]
-
-    def get_initial(self):
-        return self.form_class.initial_for(self.account)
-
-    def get_form_kwargs(self):
-        return {**super().get_form_kwargs(), 'account': self.account}
+        return [Action(_('Change password'), href=reverse('account_change_password'), icon='key',
+                       attrs={'data-ui-dialog': '', 'data-no-prefetch': ''})]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -72,17 +69,41 @@ class AccountPage(PartnerPageMixin, UIFormPage):
             legal=answers.legal_values(self.agreement),
             accepted=terms.accepted_decision(self.agreement),
             decisions=list(terms.decisions(self.agreement)[:3]),
+            review_emails=self.account.review_emails if self.is_station else None,
+            dialog_media=OwnershipForm().media + ContactsForm().media,
         )
         return context
 
+
+@partner_view
+class EmailsPage(SectionDialogMixin, PartnerPageMixin, UIFormPage):
+    """The emails it gets: a station owner's switch for the email about each new written review."""
+
+    title = _('Emails')
+    template_name = 'partners/admin/form.html'
+    form_class = EmailPreferencesForm
+    section = 'account-emails'
+    kind = AgreementKind.STATION
+
+    def get_initial(self):
+        return self.form_class.initial_for(self.account)
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'account': self.account}
+
+    def get_breadcrumbs(self):
+        return [Crumb(_('My account'), reverse('admin:partners_account'))]
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'cancel': reverse('admin:partners_account')}
+
     def form_valid(self, form):
         form.save_for(self.account)
-        messages.success(self.request, gettext('Saved.'))
-        return redirect('admin:partners_account')
+        return self.saved_section(gettext('Saved.'))
 
 
 @partner_view
-class OwnerPage(PartnerPageMixin, UIFormPage):
+class OwnerPage(SectionDialogMixin, PartnerPageMixin, UIFormPage):
     """The owner and its representative, changed after the first steps (recorded as an accepting answer; they go
     into the owner at once)."""
 
@@ -90,6 +111,9 @@ class OwnerPage(PartnerPageMixin, UIFormPage):
     summary = _('The owner who agrees, and who represents it. These details are not published.')
     template_name = 'partners/admin/owner.html'
     form_class = OwnershipForm
+    section = 'account-owner'
+    dialog_size = 'md'
+    dialog_fields = 'partners/admin/owner_fields.html'
 
     def get_initial(self):
         values = answers.legal_values(self.agreement)
@@ -98,19 +122,14 @@ class OwnerPage(PartnerPageMixin, UIFormPage):
 
     def form_valid(self, form):
         answers.save_ownership(self.agreement, form.cleaned_data, evidence.from_request(self.request))
-        return super().form_valid(form)
+        return self.saved_section(_("The owner's details are saved."))
 
     def get_breadcrumbs(self):
         return [Crumb(_('My account'), reverse('admin:partners_account'))]
 
     def get_context_data(self, **kwargs):
-        return {**super().get_context_data(**kwargs), 'submit': _('Save')}
-
-    def get_success_message(self, form):
-        return _("The owner's details are saved.")
-
-    def get_success_url(self):
-        return reverse('admin:partners_account')
+        return {**super().get_context_data(**kwargs), 'submit': _('Save'),
+                'cancel': reverse('admin:partners_account')}
 
 
 class DeleteAccountForm(forms.Form):

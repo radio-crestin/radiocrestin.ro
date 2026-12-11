@@ -57,6 +57,7 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
         ui_page(account.DeleteAccountPage, 'partener/cont/sterge/', 'partners_account_delete'),
         path('cont-sters/', account.AccountDeletedPage.as_view(), name='partners_account_deleted'),
         ui_page(account.OwnerPage, 'partener/cont/titular/', 'partners_account_owner'),
+        ui_page(account.EmailsPage, 'partener/cont/emailuri/', 'partners_account_emails'),
         ui_page(details.ContactsPage, 'partener/contacte/', 'partners_contacts'),
         ui_page(details.NewStationPage, 'partener/statie-noua/', 'partners_new_station'),
         ui_page(details.ProducerPage, 'partener/date/', 'partners_producer'),

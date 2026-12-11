@@ -77,3 +77,41 @@ class PartnerPageMixin:
         context.update(agreement=self.agreement, account=self.account, is_station=self.is_station,
                        terms_banner=None if self.step else terms_banner(self.request))
         return context
+
+
+class SectionDialogMixin:
+    """A section of My account changed in admin_portal's centered dialog (the user, 2026-12-11: "editing a page
+    section to open it in a modal"; My account's "Change" links carry data-ui-dialog). Inside the dialog the form is
+    its body (section_dialog.html in ui/containers/frame.html) and its problems stay there (422); a save closes it
+    and loads only that section of My account again (`section`: the id of its partial in account.html), the toast
+    with it. Opened directly (a new tab, no JavaScript) it is a page, as before, and goes back to My account."""
+
+    section = ''
+    dialog_size = ''  # "" (496 px) or "md" (648 px), admin_portal's dialog sizes
+    dialog_fields = ''  # the fields' own template; default every field
+
+    def in_dialog(self) -> bool:
+        from superapp.apps.admin_portal.ui import containers
+
+        return bool(containers.container_of(self.request))
+
+    def get_template_names(self):
+        return ['partners/admin/section_dialog.html'] if self.in_dialog() else super().get_template_names()
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'dialog_size': self.dialog_size,
+                'dialog_fields': self.dialog_fields, 'in_dialog': self.in_dialog(), 'summary': self.get_summary()}
+
+    def form_invalid(self, form):
+        from superapp.apps.admin_portal.ui import containers
+
+        response = super().form_invalid(form)
+        return containers.invalid(response) if self.in_dialog() else response
+
+    def saved_section(self, message):
+        from django.contrib import messages
+
+        from superapp.apps.admin_portal.ui import containers
+
+        messages.success(self.request, str(message))
+        return containers.saved(self.section) if self.in_dialog() else redirect('admin:partners_account')
