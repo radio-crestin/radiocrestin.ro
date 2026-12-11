@@ -299,6 +299,25 @@ class StationFormTests(StationsThemeTestCase):
         self.assertEqual(self.private.website, 'https://example.com/nou')
         self.assertEqual(self.private.slug, 'private-radio')
 
+    def test_the_edit_form_costs_the_same_however_many_rows(self):
+        url = change(Stations, 0, '?_edit=1')
+        category = StationMetadataFetchCategories.objects.create(slug='icecast')
+
+        def add_rows(count, start):
+            for index in range(start, start + count):
+                StationsMetadataFetch.objects.create(station=self.zero, station_metadata_fetch_category=category,
+                                                     url=f'https://example.com/{index}')
+                group = StationGroups.objects.create(name=f'Grup {index}', slug=f'grup-{index}')
+                StationToStationGroup.objects.create(station=self.zero, group=group)
+
+        add_rows(1, 0)
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        add_rows(4, 1)
+        with self.assertNumQueries(len(few)):
+            self.client.get(url)
+
     def test_one_line_fields_are_one_line_inputs(self):
         html = self.client.get(change(Stations, 0, '?_edit=1')).content.decode()
         for name in ('title', 'email'):

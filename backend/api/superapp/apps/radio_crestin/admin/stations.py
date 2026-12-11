@@ -71,11 +71,29 @@ class StationResource(resources.ModelResource):
 
 # The edit form's rows (the station's page shows them as tables, ui_related) -----------------------------------------
 
-class StationToStationGroupInline(SuperAppTabularInline):
+class SharedChoicesInline:
+    """An inline whose rows each have a select of another table (a scraper's category, a membership's group): the
+    choices are read once for every row's select, and each row's summary reads its choice from the row's query."""
+    shared_choice_fields = ()
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(*self.shared_choice_fields)
+
+    def get_formset(self, request, obj=None, **kwargs):
+        formset = super().get_formset(request, obj, **kwargs)
+        for name in self.shared_choice_fields:
+            field = formset.form.base_fields.get(name)
+            if field is not None:
+                field.choices = list(field.choices)  # each form's copy keeps the list: no query per row
+        return formset
+
+
+class StationToStationGroupInline(SharedChoicesInline, SuperAppTabularInline):
     model = StationToStationGroup
     fk_name = 'station'
     extra = 0
     fields = ['group', 'station_to_station_group_order']
+    shared_choice_fields = ('group',)
     verbose_name = _("Group")
     verbose_name_plural = _("Groups")
     ui_summary_fields = ('group', 'station_to_station_group_order')
@@ -103,12 +121,13 @@ class StationPlaylistItemsInline(SuperAppTabularInline):
     ui_summary_fields = (('title',), ('type', 'url'))
 
 
-class StationsMetadataFetchInline(SuperAppStackedInline):
+class StationsMetadataFetchInline(SharedChoicesInline, SuperAppStackedInline):
     model = StationsMetadataFetch
     formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     ordering = ['-priority']
+    shared_choice_fields = ('station_metadata_fetch_category',)
     fields = ['station_metadata_fetch_category', 'url', 'priority', 'dirty_metadata', 'split_character',
               'station_name_regex', 'artist_regex', 'title_regex']
     verbose_name = _("Metadata scraper")
