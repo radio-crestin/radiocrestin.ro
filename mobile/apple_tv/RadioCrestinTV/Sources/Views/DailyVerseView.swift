@@ -7,11 +7,11 @@ struct DailyVerseView: View {
     let verse: DailyVerse
     @ObservedObject var gallery: BackgroundGallery
     let background: VerseBackground
-    /// The station played last, in the lower left corner as on the resting
-    /// screen: a click plays it (`RootView.wakeFromScreensaver`).
+    /// The station played last, in the lower left corner: a click plays it
+    /// (`RootView.wakeFromScreensaver`).
     var station: Station? = nil
-    /// What the station's lines say: the song, and whether it is paused.
-    var player: AudioPlayer? = nil
+    /// Whether it is the paused station: a click then plays it again.
+    var stationPlayback: StationCard.Playback = .notCurrent
 
     /// The picture shown for `.anyPicture`, changed as the gallery turns.
     @State private var anyPicture: BackgroundGallery.Picture?
@@ -38,11 +38,8 @@ struct DailyVerseView: View {
                 verseBlock
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack(alignment: .bottom) {
-                    // The resting screen's block, not a button (the user:
-                    // "have the player a bit more neutral.. with the same
-                    // as on the screen saver"; it was a white button).
-                    if let station, let player {
-                        AmbientNowPlaying(station: station, player: player)
+                    if let station {
+                        VerseStation(station: station, playback: stationPlayback)
                             .layoutPriority(1)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
@@ -122,5 +119,55 @@ struct DailyVerseView: View {
     private var credited: BackgroundGallery.Picture? {
         if background == .versePicture, verse.imageURL != nil { return nil }
         return shownPicture
+    }
+}
+
+/// The station played last, in the verse's lower left corner: its logo and
+/// name on a pane of frosted glass, and what a click does, in the verse's
+/// own small capitals. No song (the user: "make sure that the current
+/// station doesn't display the metadata, and have a special nice ui"); it
+/// was a white button, then the playing screen's block.
+struct VerseStation: View {
+    let station: Station
+    let playback: StationCard.Playback
+
+    private static let side: CGFloat = 104
+    private static let corner: CGFloat = 30
+
+    var body: some View {
+        HStack(spacing: 26) {
+            StationArtwork(
+                station: station,
+                cornerRadius: 16,
+                targetSize: CGSize(width: Self.side, height: Self.side)
+            )
+            .frame(width: Self.side, height: Self.side)
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+            VStack(alignment: .leading, spacing: 8) {
+                Label(action.uppercased(), systemImage: "play.fill")
+                    .font(.system(size: 20, weight: .bold))
+                    .tracking(3)
+                    .foregroundStyle(.white.opacity(0.72))
+                Text(station.title)
+                    .font(.system(size: 38, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
+            .padding(.trailing, 22)
+        }
+        .padding(14)
+        .background(.ultraThinMaterial, in: pane)
+        .overlay(pane.strokeBorder(.white.opacity(0.18), lineWidth: 1.5))
+        .environment(\.colorScheme, .dark)
+        .frame(maxWidth: 820, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+
+    private var action: String {
+        HomeHeroText.playButton(kind: station.kind, playback: playback)
+    }
+
+    private var pane: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
     }
 }

@@ -679,8 +679,8 @@ private struct HomeAmbient: View {
                       let verse = verses.verse {
                 DailyVerseView(verse: verse, gallery: gallery,
                                background: ambient.verseBackground,
-                               station: appState.homeHero(in: appState.homeShelves)?.station,
-                               player: player)
+                               station: verseStation,
+                               stationPlayback: verseStationPlayback)
                     .transition(.opacity)
                     .onAppear { verseIsShown = true }
                     .onDisappear { verseIsShown = false }
@@ -738,6 +738,13 @@ private struct HomeAmbient: View {
     private struct PlayingVideo: Equatable {
         let stationId: Int?
         let item: Int
+    }
+
+    /// The station played last, on the verse.
+    private var verseStation: Station? { appState.homeHero(in: appState.homeShelves)?.station }
+
+    private var verseStationPlayback: StationCard.Playback {
+        verseStation?.id == appState.currentStation?.id && player.isPaused ? .paused : .notCurrent
     }
 
     private var currentVideo: PlayingVideo {
