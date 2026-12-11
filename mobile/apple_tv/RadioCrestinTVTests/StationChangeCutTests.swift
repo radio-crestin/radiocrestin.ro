@@ -91,8 +91,9 @@ final class StationChangeCutTests: XCTestCase {
     }
 
     /// The new station's logo, not in memory, loads after the change: the
-    /// placeholder shows at once, then the logo fades in over it.
-    func test_a_picture_that_loads_after_the_change_fades_in_over_the_placeholder() async throws {
+    /// placeholder shows at once, then the logo replaces it as a cut, the
+    /// change's own (the user: "the station thumbnail, very low latency").
+    func test_a_picture_that_loads_after_the_change_replaces_the_placeholder_as_a_cut() async throws {
         let (red, _) = try await preloadedLogos()
         let blue = try picture(.blue)
         let shown = Shown(station(1, logo: red, song: "Unu"))
@@ -109,7 +110,7 @@ final class StationChangeCutTests: XCTestCase {
 
         XCTAssertFalse(seen.contains(.red), "the last station's picture stayed: \(seen)")
         XCTAssertEqual(seen.first, .placeholder)
-        XCTAssertTrue(seen.contains(.between), "no fade: \(seen)")
+        XCTAssertFalse(seen.contains(.between), "it faded: \(seen)")
         XCTAssertEqual(color(of: later, at: heroArtworkCenter), .blue)
     }
 

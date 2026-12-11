@@ -257,8 +257,10 @@ private extension UIImage {
 /// station's picture never stays on the new one: it stayed until the new
 /// one had loaded, seconds for a song's picture on a slow network (the
 /// user: "when i change the station the station thumbnail was not
-/// changed"). What loads after the change fades in over the logo or the
-/// placeholder (`arrivalFade`).
+/// changed"). What loads after the change replaces the logo or the
+/// placeholder as a cut too (the user: "when i press the next button, i
+/// want the station name to render extremly fast and also the station
+/// thumbnail, very low latency"; it faded in over 0.3 s).
 struct ArtworkImage: View {
     let urls: [URL]
     /// Pictures in memory that show while `urls` load: the station's logo
@@ -274,7 +276,7 @@ struct ArtworkImage: View {
     /// newest fades in.
     @State private var layers: [UIImage]
     /// The station changed and its picture from `urls` has not loaded yet:
-    /// it fades in with `arrivalFade`.
+    /// it comes as a cut.
     @State private var stationChangeIsPending = false
     /// The station changed and none of its pictures showed yet: the first
     /// one is the start's `picture` milestone.
@@ -300,10 +302,6 @@ struct ArtworkImage: View {
 
     /// The app's content-change fade.
     static let contentFade = Animation.easeInOut(duration: 0.25)
-
-    /// A station's picture that loads after the station changed, over its
-    /// logo or the placeholder: gentle, the change itself was a cut.
-    static let arrivalFade = Animation.easeInOut(duration: 0.3)
 
     var body: some View {
         Color.clear
@@ -341,11 +339,13 @@ struct ArtworkImage: View {
     }
 
     private func show(_ image: UIImage?) {
-        let animation = stationChangeIsPending ? Self.arrivalFade : fade
+        let isStationsFirst = stationChangeIsPending
         stationChangeIsPending = false
         guard let image else {
             // Nothing loads for these URLs: what is behind shows again.
-            withAnimation(animation) { layers = [] }
+            isStationsFirst
+                ? StationChange.cut { layers = [] }
+                : withAnimation(fade) { layers = [] }
             return
         }
         guard image !== layers.last else { return }
@@ -353,7 +353,11 @@ struct ArtworkImage: View {
             awaitsStationPicture = false
             StationStartTimeline.shared.reached(.picture)
         }
-        withAnimation(animation) {
+        if isStationsFirst {
+            StationChange.cut { layers = [image] }
+            return
+        }
+        withAnimation(fade) {
             // A picture back before the one over it finished fading in
             // (next, then previous at once) moves to the top: twice in
             // the list, its id would name two layers.

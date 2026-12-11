@@ -889,16 +889,20 @@ private struct PlayingStationHero: View {
     /// The app's content-change fade.
     @Environment(\.displayScale) private var displayScale
 
-    /// The pictures of the stations before and after, as this page asks
-    /// for them: previous / next shows the new station's on the first
-    /// frame (the user: "optimize to have low latency, make sure that you
-    /// display it very fast").
+    /// The pictures of the two stations before and after, as this page
+    /// asks for them: previous / next shows the new station's on the first
+    /// frame, also at the second press of a quick run (the user: "optimize
+    /// to have low latency, make sure that you display it very fast"; "the
+    /// station thumbnail, very low latency").
     private func prefetchNeighbours(of station: Station?) async {
         guard let station else { return }
+        let next = appState.nextStation(after: station)
+        let previous = appState.previousStation(before: station)
         let neighbours = [
-            appState.nextStation(after: station),
-            appState.previousStation(before: station),
-        ].compactMap { $0 }
+            next, previous,
+            next.flatMap { appState.nextStation(after: $0) },
+            previous.flatMap { appState.previousStation(before: $0) },
+        ].compactMap { $0 }.filter { $0.id != station.id }
         let requests = neighbours.map {
             StationArtwork.urls(for: $0, width: HomeLayout.tilePictureWidth, scale: displayScale)
         }
