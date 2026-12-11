@@ -412,6 +412,9 @@ class AdminTests(AgreementTestCase):
         self.assertContains(report, STATION.consents[0].en)
         self.assertContains(report, '203.0.113.9')
         self.assertContains(report, 'Not accepted yet')
+        # Where the answers come from: the website's form before the partner portal, the admin since.
+        self.assertContains(report, 'Until December 2026 the link opened a form on www.radiocrestin.ro')
+        self.assertContains(report, 'the answers are given in the Radio Creștin admin, after signing in')
         csv = self.client.get(reverse('admin:radio_crestin_agreement_export_csv')).content.decode()
         self.assertIn('Asociația Speranța', csv)
         self.assertIn('waiting', csv)
