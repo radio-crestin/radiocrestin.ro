@@ -597,40 +597,29 @@ class _Info extends StatelessWidget {
     final model = pane.model;
     final item = model.isPlaylist ? model.playlistItem : null;
     final isRadio = !station.isTv && !station.isPlaylist;
-    final stationLine = _StationLine(model: model, station: station);
-    // A radio: its name, the artist, then the song, both lines kept empty
-    // without them ([TvHomeText.song]), as Apple TV's station page.
-    if (isRadio) {
-      final song = TvHomeText.song(station);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          stationLine,
-          const SizedBox(height: 4),
-          _SecondLine(text: song.artist),
-          const SizedBox(height: 3),
-          _TitleLine(text: song.title),
-        ],
-      );
-    }
-    // Apple TV's `HomeHeroText.title` and `subtitle`.
-    final subtitle = TvHomeText.cardSubtitle(station);
+    // As Apple TV's station page (`HomeHeroText`), for every station: its
+    // line, then a radio's artist or what a TV or a playlist is, then the
+    // song or the playlist's item, each line in its place whatever the
+    // station, kept empty without them ([TvHomeText.song]): a TV's name
+    // isn't said twice.
+    final song = TvHomeText.song(station);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        stationLine,
+        _StationLine(model: model, station: station),
         const SizedBox(height: 4),
-        _TitleLine(text: item?.title ?? station.title as String),
-        const SizedBox(height: 3),
         if (station.isPlaylist)
           _PlaylistLine(
-            text: subtitle,
+            text: TvHomeText.cardSubtitle(station),
             focusNode: pane.focus.playlistLine,
             onSelect: pane.actions.onList,
             onArrow: (to) => pane.actions.onArrow(TvSpot.playlistLine, 0, to),
           )
         else
-          _SecondLine(text: subtitle),
+          _SecondLine(
+              text: isRadio ? song.artist : TvHomeText.cardSubtitle(station)),
+        const SizedBox(height: 3),
+        _TitleLine(text: isRadio ? song.title : item?.title ?? ''),
       ],
     );
   }
@@ -641,8 +630,8 @@ Widget _topLeft(Widget? current, List<Widget> previous) => Stack(
       children: [...previous, if (current != null) current],
     );
 
-/// The page's large line: the song, a playlist's item or the station's
-/// name; one line's height also when empty.
+/// The page's large line: the song or a playlist's item; one line's
+/// height also when empty.
 class _TitleLine extends StatelessWidget {
   const _TitleLine({required this.text});
 
@@ -696,7 +685,7 @@ class _SecondLine extends StatelessWidget {
   }
 }
 
-/// A playlist's line under the title, "Listă de redare · 3 piese ›", which
+/// A playlist's line over its item, "Listă de redare · 3 piese ›", which
 /// opens its items to play another one, as Apple TV's `HeroLineButton`:
 /// at rest the line itself; in focus black on a white capsule, a little
 /// larger from its leading edge. The text keeps its place, in line with
