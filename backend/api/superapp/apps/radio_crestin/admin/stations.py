@@ -29,6 +29,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from import_export import resources
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppStackedInline, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
@@ -56,6 +57,8 @@ PLAYLIST_API_URL = 'https://api.radiocrestin.ro/api/v1/station-playlist/update'
 PLAYLIST_KINDS = (StationKind.PLAYLIST, StationKind.TV)
 TEMPLATES = 'admin/radio_crestin/stations'
 # What each table's "+" adds, in ui_related's order.
+# Text columns that hold one line (a name, an address): a one-line input, not a three-row box.
+ONE_LINE_FIELDS = ('title', 'email', 'description_action_title', 'facebook_page_id')
 TABLE_ADD_LABELS = (_("Add metadata scraper"), _("Add stream"), _("Add playlist item"), '', _("Add to a group"))
 
 
@@ -274,6 +277,9 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
         for name, label in FIELD_LABELS.items():
             if name in form.base_fields:
                 form.base_fields[name].label = label
+        for name in ONE_LINE_FIELDS:
+            if name in form.base_fields:
+                form.base_fields[name].widget = UnfoldAdminTextInputWidget()
         return form
 
     def get_inline_instances(self, request, obj=None):

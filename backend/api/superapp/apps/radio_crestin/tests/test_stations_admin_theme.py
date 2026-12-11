@@ -299,6 +299,12 @@ class StationFormTests(StationsThemeTestCase):
         self.assertEqual(self.private.website, 'https://example.com/nou')
         self.assertEqual(self.private.slug, 'private-radio')
 
+    def test_one_line_fields_are_one_line_inputs(self):
+        html = self.client.get(change(Stations, 0, '?_edit=1')).content.decode()
+        for name in ('title', 'email'):
+            self.assertRegex(html, rf'<input[^>]*name="{name}"')
+            self.assertNotRegex(html, rf'<textarea[^>]*name="{name}"')
+
     def test_the_add_page_fills_the_slug_from_the_title(self):
         response = self.client.get(reverse('admin:radio_crestin_stations_add'))
         self.assertEqual(response.status_code, 200)
