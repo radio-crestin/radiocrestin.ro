@@ -17210,6 +17210,30 @@ msgid "Audit trail"
 msgstr "Jurnal de audit"
 
 #: superapp/apps/radio_crestin/sidebar.py
+msgid "Messages"
+msgstr "Mesaje"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgctxt "sidebar"
+msgid "System"
+msgstr "Sistem"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgctxt "sidebar"
+msgid "Session recording"
+msgstr "Înregistrare sesiuni"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgctxt "sidebar"
+msgid "Directory sign-in"
+msgstr "Conexiune la director"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgctxt "sidebar"
+msgid "Social tokens"
+msgstr "Tokenuri externe"
+
+#: superapp/apps/radio_crestin/sidebar.py
 msgid "Station groups"
 msgstr "Grupuri de stații"
 
