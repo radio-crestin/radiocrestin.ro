@@ -2,6 +2,12 @@ import os
 from django.utils.translation import gettext_lazy as _
 
 
+def _is_partner(user) -> bool:
+    from .error_handlers import is_partner
+
+    return is_partner(user)
+
+
 def add_user_tags(request):
     """
     Add user tags for PostHog middleware tracking
@@ -18,6 +24,7 @@ def add_user_tags(request):
         tags['email'] = getattr(request.user, 'email', '')
         tags['username'] = getattr(request.user, 'username', '')
         tags['is_staff'] = getattr(request.user, 'is_staff', False)
+        tags['is_partner'] = _is_partner(request.user)
         tags['is_superuser'] = getattr(request.user, 'is_superuser', False)
         
         # Add any custom user fields if they exist

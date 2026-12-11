@@ -1,0 +1,5 @@
+{% extends "partners/admin/form.html" %}
+{% load i18n %}
+{% comment %}The last first step (views/steps.py OwnershipStepPage): who owns it and who represents it.{% endcomment %}
+{% block before %}{% include "partners/admin/steps.html" %}{% endblock %}
+{% block fields %}{% include "partners/admin/owner_fields.html" %}{% endblock %}

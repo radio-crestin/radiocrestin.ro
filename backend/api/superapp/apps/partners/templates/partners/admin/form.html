@@ -1,0 +1,33 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+A partner's form page (views/details.py and the pages that extend it): the terms banner, a note while changes are in
+review, then the form's fields in a card, Save and Cancel. Blocks: `fields` (the card's fields; default every
+visible field), `after` (more under the form).
+{% endcomment %}
+{% block extrahead %}{{ block.super }}{{ form.media }}{% endblock %}
+{% block page %}
+<div class="el-stack-lg max-w-2xl">
+    {% if terms_banner %}{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}{% endif %}
+    {% if in_review %}{% component "ui/components/callout.html" with tone="info" icon="clock" %}<span>{% translate "We are still checking changes you sent. Until then, you see here the details you sent." %}</span>{% endcomponent %}{% endif %}
+    {% block before %}{% endblock %}
+    <form class="el-stack-lg" method="post" enctype="multipart/form-data" novalidate data-dirty-guard x-data="elDirtyForm">
+        {% csrf_token %}
+        {% include "partners/admin/errors.html" %}
+        {% block fields %}
+        <section class="el-card">
+            <div class="el-card-body el-stack">
+                {% for field in form.visible_fields %}{% include "partners/admin/field.html" with field=field %}{% endfor %}
+                {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+            </div>
+        </section>
+        {% endblock %}
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" class="el-btn el-btn-primary" data-dirty-save>{{ submit|default:_("Save") }}</button>
+            {% if cancel %}<a class="el-btn" href="{{ cancel }}" data-dirty-cancel>{% translate "Cancel" %}</a>{% endif %}
+        </div>
+    </form>
+    {% block after %}{% endblock %}
+</div>
+{% include "ui/components/leave_guard.html" %}
+{% endblock %}

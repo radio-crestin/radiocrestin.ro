@@ -172,10 +172,12 @@ def extend_superapp_settings(main_settings):
 ## Agreements, station owners and platforms
 - Permission for what the apps carry (App Store guideline 5.2.3), from radio stations and from music producers
   (their songs, for the music on demand). Stations have **owners** (`StationOwner`, admin "Partners"): one
-  owner, one agreement, one login for all its stations in the **partner portal**,
-  https://admin.radiocrestin.ro/parteneri/ (app `partners`, Romanian, not the staff admin): the mailed link
-  `/parteneri/acces/<code>/` makes the login, then the owner accepts the terms, names the titular and updates its
-  stations there. How it works: [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
+  owner, one agreement, one login for all its stations. **Partners work in the admin** (`/portal/`, app
+  `partners`) with their own view: a partner sees only its pages (`PartnerModelAdmin` on proxy models,
+  `partner_view`), the guard (`PartnerGuardMiddleware`) answers 403 to the rest, and the sidebar switches by role
+  (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/parteneri/acces/<code>/` makes the
+  login; then the owner accepts the terms, names the titular and updates its stations. How it works:
+  [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
   an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept
   unchanged as evidence (IP, browser, browser session, the confirmations' exact text, each station's details);
   "Evidence for the App Store" prints them in English. Terms have versions (admin "Terms"): publishing one emails
@@ -203,12 +205,12 @@ def extend_superapp_settings(main_settings):
   out a station whose owner asked to be removed, and, until its owner accepts, the platforms in "Station
   Platforms" settings. A station that shows nowhere is left out of the public lists.
 - The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
-  portal's access page (`web/src/common/utils/partnerPortal.ts`).
+  access page (`web/src/common/utils/partnerPortal.ts`).
 - Reviews (`Reviews`, admin "Reviews"): a station's owner reads them and replies in its own "Reviews" in the admin
   (partners `PartnerReview`); the reply is public (`station_reply`, `station_reply_at` in every review the API
   serves, null once staff hide it), and the reviewer's optional `email` is private (never served or exported; only
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
-  switch in "Contul meu"). How it works:
+  switch in "My account"). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
 - At most 200 emails a day leave the backend, every email counted; notifications stop at 150, the rest is kept for
   sign-in and password emails (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`, `EMAIL_DAILY_NOTIFICATION_LIMIT`). An
