@@ -53,14 +53,13 @@ class ListeningSessionsAdmin(SuperAppModelAdmin):
     list_select_related = ['user', 'station']
     search_fields = ['user__email', 'user__anonymous_id', 'station__title', 'anonymous_session_id', 'ip_address']
     autocomplete_fields = ['user', 'station']
-    readonly_fields = ['created_at', 'updated_at', 'duration_display', 'user_agent_display', 'last_activity']
+    readonly_fields = ['created_at', 'updated_at', 'last_activity']
     ordering = ['-last_activity']
     show_full_result_count = False
     fieldsets = (
         (_('Session'), {'fields': ('user', 'station', 'start_time', 'end_time', 'last_activity', 'duration_seconds',
-                                   'duration_display', 'is_active')}),
-        (_('Listener'), {'fields': ('anonymous_session_id', 'ip_address', 'user_agent', 'user_agent_display',
-                                    'referer')}),
+                                   'is_active')}),
+        (_('Listener'), {'fields': ('anonymous_session_id', 'ip_address', 'user_agent', 'referer')}),
         (_('Traffic'), {'fields': ('total_requests', 'bytes_transferred', 'playlist_requests', 'segment_requests'),
                         'classes': ('collapse',)}),
         (_('Additional data'), {'fields': ('info',), 'classes': ('collapse',)}),
@@ -98,10 +97,6 @@ class ListeningSessionsAdmin(SuperAppModelAdmin):
     @display(description=_('Duration'), ordering='duration_seconds')
     def duration_display(self, obj):
         return duration_text(obj.duration_seconds)
-
-    @display(description=_('User agent'))
-    def user_agent_display(self, obj):
-        return obj.user_agent or _('No user agent')
 
     # ------------------------------------------------------------ record page
 
