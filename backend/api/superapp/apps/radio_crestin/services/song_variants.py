@@ -66,6 +66,7 @@ ARTIST_ALIASES = settings.BASE_DIR / 'assets' / 'artist_aliases.txt'
 # Letters some stations cannot send (rve-hunedoara: "Cristian Vduva i Cristiana").
 DROPPABLE_LETTERS = '[ăĂșȘțȚşŞţŢ]'
 MAX_LETTERED_NAME = 120
+LETTERED_TITLE_WORDS = 3
 BATCH = 2000
 
 
@@ -250,9 +251,29 @@ def _with_letters_back(name: str) -> Optional[Artists]:
     și Cristiana"); None when there is none, or more than one."""
     if re.search(DROPPABLE_LETTERS, name) or not 6 <= len(name) <= MAX_LETTERED_NAME:
         return None     # a station's text makes the pattern: a long one would make it costly
-    pattern = '^' + DROPPABLE_LETTERS + '?' + ''.join(re.escape(c) + DROPPABLE_LETTERS + '?' for c in name) + '$'
-    found = list(Artists.objects.filter(name__regex=pattern).exclude(name=name)[:2])
+    found = list(Artists.objects.filter(name__regex=_letters_between(name)).exclude(name=name)[:2])
     return found[0] if len(found) == 1 else None
+
+
+def _letters_between(text: str) -> str:
+    """A Postgres pattern for `text` with any of ă, ș, ț before or after each of its characters."""
+    return '^' + DROPPABLE_LETTERS + '?' + ''.join(re.escape(c) + DROPPABLE_LETTERS + '?' for c in text) + '$'
+
+
+def _with_letters_from_songs(title: str) -> str:
+    """`title` as the songs we have write it with the ă, ș or ț its station left out in words that are words without
+    them too, so song_names could not tell ("O noapte sfânt" is "O noapte sfântă"): the spelling most songs have.
+    Only a title of LETTERED_TITLE_WORDS words: "Colind" and "Colindă" are two songs."""
+    if len(title.split()) < LETTERED_TITLE_WORDS or len(title) > MAX_LETTERED_NAME:
+        return title
+    spellings = (Songs.objects.filter(name__iregex=_letters_between(title)).values('name')
+                 .annotate(songs=Count('pk')).order_by('-songs', 'name').values_list('name', flat=True)[:10])
+    lettered = [name for name in spellings if _droppable(name) > _droppable(title)]
+    return lettered[0] if lettered else title
+
+
+def _droppable(text: str) -> int:
+    return len(re.findall(DROPPABLE_LETTERS, text or ''))
 
 
 def _drop_if_unused(artist: Optional[Artists]) -> None:
@@ -336,8 +357,9 @@ def _lost_letters(text: str) -> str:
     return '^' + ''.join('[^[:space:]?]' if c == '?' else re.escape(c) for c in text) + '$'
 
 
-def _restored(title: str, artist_name: Optional[str]) -> tuple[str, Optional[str]]:
-    """The title and artist with each lost letter ("Jeanina Iva?cu") as the names we have spell it."""
+def _restored(title: str, artist_name: Optional[str], sent_title: str = '') -> tuple[str, Optional[str]]:
+    """The title and artist with each lost letter ("Jeanina Iva?cu") as the names we have spell it, and the title
+    with the ă, ș and ț its station left out when `sent_title`, as the station sent it, has none ("O noapte sfânt")."""
     if artist_name and '?' in artist_name:
         found = (Artists.objects.filter(name__regex=_lost_letters(artist_name)).annotate(count=Count('songs'))
                  .order_by('-count', 'id').values_list('name', flat=True).first())
@@ -346,6 +368,8 @@ def _restored(title: str, artist_name: Optional[str]) -> tuple[str, Optional[str
         songs = Songs.objects.filter(name__regex=_lost_letters(title))
         songs = songs.filter(artist__name=artist_name) if artist_name else songs.filter(artist__isnull=True)
         title = songs.values_list('name', flat=True).first() or title
+    if sent_title and not re.search(DROPPABLE_LETTERS, sent_title):
+        title = _with_letters_from_songs(title)
     return title, artist_name
 
 
@@ -384,7 +408,7 @@ def name_again(songs) -> Counter:
         if song.not_a_song not in (reason, NotASong.MARKED):
             Songs.objects.filter(pk=song.pk).update(not_a_song=reason, lyrics_not_needed=bool(reason))
             done['flagged' if reason else 'a song after all'] += 1
-        new_title, new_artist = _restored(new_title, new_artist)
+        new_title, new_artist = _restored(new_title, new_artist, title)
         if song.name != new_title or artist_key(_artist_name(song)) != artist_key(new_artist):
             rename(song, new_title, new_artist, Sent(source=SongVariantSource.EXISTING))
             done['renamed'] += 1
@@ -421,7 +445,7 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
     tidy_title, tidy_artist = named(title, artist)
     if not tidy_title:
         return None
-    tidy_title, tidy_artist = _restored(tidy_title, tidy_artist)
+    tidy_title, tidy_artist = _restored(tidy_title, tidy_artist, title)
     song = _song_for(tidy_title, tidy_artist)
     if song is None and (near := _near(tidy_title, tidy_artist)):
         song, keep = near
@@ -746,7 +770,7 @@ def _put_right(song: Songs) -> None:
     existing = Sent(name=song.name, artist=artist or '', source=SongVariantSource.EXISTING)
     title, tidy_artist = song_names.tidy(song.name, artist, is_artist=known_artist)
     if title:
-        title, tidy_artist = _restored(title, tidy_artist)
+        title, tidy_artist = _restored(title, tidy_artist, song.name)
     if not title:
         remember(song, song.name, artist, existing)
         _seen(song)

@@ -444,6 +444,45 @@ class LostDiacriticsTests(TestCase):
 
 
 @override_settings(CACHES=DUMMY_CACHE)
+class LeftOutLettersTests(TestCase):
+    """rve-hunedoara sends "Diana Pup - Vin Srbtorile De Crciun": its software leaves out every ă, ș and ț."""
+
+    def setUp(self):
+        self.station = make_station('rve-hunedoara')
+
+    def test_a_word_that_is_no_word_without_them_gets_them_back(self):
+        scrape(self.station, name='Vin Srbtorile De Crciun', artist='Diana Pup')
+        self.assertEqual(songs(), [('Diana Pup', 'Vin Sărbătorile De Crăciun')])
+
+    def test_a_title_of_words_takes_them_from_another_artists_song(self):
+        Songs.objects.create(name='O noapte sfântă', artist=Artists.objects.create(name='Corul Betel'))
+        scrape(self.station, name='O noapte sfânt', artist='Poarta Cerului')
+        scrape(self.station, name='Cântm slav lui Dumnezeu', artist='Poarta Cerului')
+        self.assertEqual(songs(), [('Corul Betel', 'O noapte sfântă'), ('Poarta Cerului', 'Cântăm slav lui Dumnezeu'),
+                                   ('Poarta Cerului', 'O noapte sfântă')])
+
+    def test_a_short_title_or_one_sent_with_the_letters_keeps_its_words(self):
+        Songs.objects.create(name='Colindă', artist=Artists.objects.create(name='Adi Gliga'))
+        Songs.objects.create(name='Tu ești sfântă mireasă', artist=Artists.objects.create(name='Corul Elim'))
+        scrape(self.station, name='Colind', artist='Simina')
+        scrape(self.station, name='Tu ești sfânt mireasă', artist='Simina')
+        self.assertIn(('Simina', 'Colind'), songs())
+        self.assertIn(('Simina', 'Tu ești sfânt mireasă'), songs())
+
+    def test_a_song_named_without_them_is_renamed_and_merged(self):
+        artist = Artists.objects.create(name='Diana Pup', dirty_metadata=True)
+        damaged = Songs.objects.create(name='Vin Srbtorile De Crciun', artist=artist)
+        SongVariant.objects.create(key=f'#{damaged.pk}', song=damaged, name=damaged.name, artist_name='Diana Pup',
+                                   raw_name='Vin Srbtorile De Crciun', raw_artist='Diana Pup', station=self.station,
+                                   source=SongVariantSource.SCRAPER)
+        Songs.objects.create(name='Vin Sărbătorile De Crăciun', artist=artist)
+        song_variants.name_again(Songs.objects.filter(pk=damaged.pk))
+        self.assertEqual(songs(), [('Diana Pup', 'Vin Sărbătorile De Crăciun')])
+        scrape(self.station, name='Vin Srbtorile De Crciun', artist='Diana Pup')
+        self.assertEqual(songs(), [('Diana Pup', 'Vin Sărbătorile De Crăciun')])
+
+
+@override_settings(CACHES=DUMMY_CACHE)
 class ProgrammesTests(TestCase):
     def test_a_programmes_airings_are_one_song_and_its_name_no_artist(self):
         station = make_station('radio-test')

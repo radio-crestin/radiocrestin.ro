@@ -17,6 +17,8 @@ songs table in December 2026 (242,064 rows, one in three broken), each with the 
 - spacing around punctuation: "Sunny Tranca ,Cristina Chirigut și RPC Kid", "Razvan Reste,Dodo Danciu&Sarah Handaric";
 - the word "și" its station's server sent as "?i" ("Jeanina Iva?cu - Astazi vin ?i"); other lost letters are
   found in the names we have (song_variants.py);
+- ă, ș and ț a station's software left out, its code page lacking them (rve-hunedoara: "Vin Srbtorile De Crciun"),
+  put back in words that are no words without them (`_letters_back`, assets/lost_letter_words.txt);
 - the Name in the Orthodox spelling: we write "Isus", endings and case kept ("Iisuse, Tu ești viața mea"), in
   titles only (an artist's name is theirs); the lyrics worker writes it the same way (its text.house_spelling);
 - text a server encoded wrong (`repaired`), as the songs played in the week to December 9, 2026 showed it:
@@ -26,9 +28,11 @@ songs table in December 2026 (242,064 rows, one in three broken), each with the 
 What no rule can tell (a swap between two unknown names, lost diacritics) is left to the lyrics
 worker, which renames the song after it has heard it (song_recordings.py).
 """
+import functools
 import html
 import re
 import unicodedata
+from pathlib import Path
 from typing import Callable, Optional
 
 # UTF-8 read as Windows-1252, sequence by sequence: a whole string is undone at once (repaired), but a
@@ -439,6 +443,59 @@ def _hyphens_back(title: str) -> str:
             return f"{match['me']}-{match['is']}"
         return f"{match['verb']}-{match['clitic']}"
     return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
+
+
+# Each word a station's software sends without ă, ș and ț, and the word it is ("nscut născut"). The module needs only
+# the standard library (tests/test_song_names.py), so it is found by its path: api/assets/.
+LOST_LETTER_WORDS = Path(__file__).resolve().parents[4] / 'assets' / 'lost_letter_words.txt'
+LOSABLE_LETTER = re.compile('[ăĂșȘțȚşŞţŢ]')
+# A word, not one beside a "?", a letter a server lost (song_variants._restored), nor one inside a number.
+LETTERED_WORD = re.compile(r'(?<![\w?])[^\W\d_]+(?![\w?])')
+# Words of one letter, once another word shows the title lost its letters ("S dm de veste": "Să dăm de veste").
+LOST_ONE_LETTER_WORDS = {'i': 'și', 's': 'să', 'S': 'Să'}
+# What follows a short word that is a form's piece ("S-a", "i-a") or an abbreviation's ("fr.Emanuel").
+PIECE_AFTER = re.compile(r"[-'’.]")
+
+
+@functools.cache
+def _lost_letter_words() -> dict[str, str]:
+    lines = LOST_LETTER_WORDS.read_text(encoding='utf-8').splitlines()
+    return dict(line.split(' ', 1) for line in lines if line and not line.startswith('#'))
+
+
+def _cased_as(sent: str, word: str) -> str:
+    if len(sent) > 1 and sent.isupper():
+        return word.upper()
+    return word[:1].upper() + word[1:] if sent[:1].isupper() else word
+
+
+def _letters_back(title: str) -> str:
+    """`title` with the ă, ș and ț a station's software left out, in each word that is no word without them ("Vin
+    Srbtorile De Crciun" is "Vin Sărbătorile De Crăciun"); "i" as "și" and "s" as "să" once another word shows the
+    title lost them ("S dm de veste"). No word of two letters in capitals ("RU"), nor of one or two beside a hyphen,
+    an apostrophe or a period ("S-a", "It's", "fr.Emanuel"). A title with any of these letters had them to send."""
+    if LOSABLE_LETTER.search(title):
+        return title
+    known = _lost_letter_words()
+
+    def a_piece(match: re.Match) -> bool:
+        text = match.string
+        before, after = text[max(match.start() - 1, 0):match.start()], text[match.end():match.end() + 1]
+        return len(match.group()) <= 2 and bool(PIECE_AFTER.match(before) or PIECE_AFTER.match(after))
+
+    def word_back(match: re.Match) -> str:
+        word = match.group()
+        if len(word) < 2 or (len(word) == 2 and word.isupper()) or a_piece(match):
+            return word
+        return _cased_as(word, found) if (found := known.get(word.lower())) else word
+
+    def one_letter_back(match: re.Match) -> str:
+        return match.group() if a_piece(match) else LOST_ONE_LETTER_WORDS.get(match.group(), match.group())
+
+    restored = LETTERED_WORD.sub(word_back, title)
+    return LETTERED_WORD.sub(one_letter_back, restored) if restored != title else title
+
+
 # A church's or station's live broadcast, named alone: "Betel Alcala LIVE".
 LIVE_BROADCAST = re.compile(r'(?P<name>[^-–|]+?)\s+live!?', re.IGNORECASE)     # "BBSO - Psalmul Live" is a song
 # An album's volume, its name and the track's number before the title ("Vol. 6 - Bucuria Craciunului - 09 - ...").
@@ -638,7 +695,7 @@ def tidy(title: Optional[str], artist: Optional[str],
     if artist and (cut := TRAILING_FEATURING.sub('', title)) and cut.count('(') == cut.count(')'):
         title = cut         # with the artist known, what follows "ft." is who sings with: not the title
     title = SPACED_HYPHEN.sub(lambda m: m.group(0).replace(' - ', '-').replace(' – ', '-'), title)
-    title = _hyphens_back(title)
+    title = _letters_back(_hyphens_back(title))
     if SPACED_LETTERS.fullmatch(title):
         title = title.replace(' ', '')          # "E M A N U E L" as "Emanuel"
         title = title.capitalize() if title.isupper() else title

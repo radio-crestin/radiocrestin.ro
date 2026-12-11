@@ -752,6 +752,32 @@ def test_hyphens_a_station_sent_as_spaces_come_back(title, artist, expected):
     assert tidy(title, artist) == expected
 
 
+@pytest.mark.parametrize('title, expected', [
+    # Sent by rve-hunedoara and radio-flacara-rusaliilor, whose software has no ă, ș or ț (December 2026).
+    ('Vin Srbtorile De Crciun', 'Vin Sărbătorile De Crăciun'),
+    ('Isus S-A Nscut', 'Isus S-A Născut'),
+    ('Nu-l prsi pe ISUS', 'Nu-l părăsi pe ISUS'),
+    ('Clopote rsun', 'Clopote răsună'),
+    ('În cer i pe pmânt e srbtoare', 'În cer și pe pământ e sărbătoare'),
+    ('S dm de veste', 'Să dăm de veste'),
+    ('Fr de Tine nu pot', 'Fără de Tine nu pot'),
+    ('Crciun i-a adus', 'Crăciun i-a adus'),         # "i-a" is a word
+    # Words that are words without the letters stay: song_variants finds them in other songs' names.
+    ('O noapte sfânt', 'O noapte sfânt'),
+    ('Tu esti bun', 'Tu esti bun'),
+    ('Colind', 'Colind'),
+    # Not a Romanian word, an abbreviation, letters a server turned into "?", a title that has the letters.
+    ('Zaph Schastya RU', 'Zaph Schastya RU'),
+    ('Darius si fr.Emanuel', 'Darius si fr.Emanuel'),
+    ('?tefan Ru?ulschi', '?tefan Ru?ulschi'),
+    ('Isus s-a născut fr', 'Isus s-a născut fr'),
+    ('Joy To The World', 'Joy To The World'),
+    ('I Can Only Imagine', 'I Can Only Imagine'),
+])
+def test_letters_a_stations_software_left_out_come_back(title, expected):
+    assert tidy(title, 'Diana Pup') == (expected, 'Diana Pup')
+
+
 def test_a_word_spelled_letter_by_letter_is_one_word():
     assert tidy('E M A N U E L', 'Frații Ursaciuc') == ('Emanuel', 'Frații Ursaciuc')
 
