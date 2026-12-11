@@ -200,6 +200,11 @@ class StationIssue:
     def tone(self) -> str:
         return station_health.TONES[self.issue]
 
+    @property
+    def lasted(self) -> str:
+        """How long the issue has lasted ("2 h"), at the time it is drawn."""
+        return station_health.lasted(self.since)
+
 
 def stations_needing_attention(now: datetime | None = None, shown: int = LISTED) -> Rows:
     """Enabled stations with an issue, the most serious first, then the most recent: the first `shown` and how many

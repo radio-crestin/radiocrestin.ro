@@ -73,6 +73,7 @@ class StationHealthTests(TestCase):
         with_now_playing(cls.live)
         cls.down = make_station('down')
         with_uptime(cls.down, is_up=False, at=NOW - timedelta(seconds=20), reason='ffmpeg exited')
+        StationsUptime.objects.filter(station=cls.down).update(status_since=NOW - timedelta(hours=2))
         cls.silent = make_station('silent')
         with_uptime(cls.silent, at=NOW - timedelta(minutes=30))
         with_now_playing(cls.silent)
@@ -99,6 +100,7 @@ class StationHealthTests(TestCase):
         )
         down, silent, never, stuck = rows
         self.assertEqual((down.reason, down.label, down.tone), ('ffmpeg exited', 'Down', 'bad'))
+        self.assertEqual(down.since, NOW - timedelta(hours=2))  # when it went down, not its last report
         self.assertEqual(silent.since, NOW - timedelta(minutes=30))
         self.assertIsNone(never.since)
         self.assertEqual(stuck.since, NOW - timedelta(hours=5))
@@ -325,6 +327,17 @@ class OverviewPageTests(TestCase):
                 with CaptureQueriesContext(connection) as kept:
                     self.fragment(widget.slug)
                 self.assertEqual(len(first) - len(kept), 1, [q['sql'] for q in first])
+
+    def test_the_attention_list_says_for_how_long_and_since_when(self):
+        station = make_station('gone-quiet')
+        went_down = timezone.now() - timedelta(hours=2, minutes=5)
+        with_uptime(station, is_up=False, at=timezone.now(), reason='ffmpeg exited')
+        StationsUptime.objects.filter(station=station).update(status_since=went_down)
+        self.client.force_login(self.admin)
+        response = self.fragment('stations_attention')
+        self.assertContains(response, 'Down for 2 h · since')
+        self.assertContains(response, f'datetime="{went_down.isoformat()}"')  # the date, with the full one on hover
+        self.assertContains(response, 'ffmpeg exited')
 
     def test_a_new_message_shows_at_once(self):
         self.client.force_login(self.admin)
