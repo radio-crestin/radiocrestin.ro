@@ -143,6 +143,10 @@ _PAST = {
            "day": "vor {n} Tagen", "day1": "gestern", "day2": "vorgestern",
            "week": "vor {n} Wochen", "week1": "letzte Woche",
            "month": "vor {n} Monaten", "month1": "letzten Monat"},
+    # Romanian in Intl's short style, as German (when.js): "acum 5 min.", not the narrow "-5 m".
+    "ro": {"now": "acum", "minute": "acum {n} min.", "hour": "acum {n} h", "day": "acum {n} zile",
+           "day1": "ieri", "day2": "alaltăieri", "week": "acum {n} săpt.", "week1": "săpt. trecută",
+           "month": "acum {n} luni", "month1": "luna trecută"},
 }  # fmt: skip
 _FUTURE = {
     "en": {"minute": "in {n}m", "hour": "in {n}h", "day": "in {n}d", "day1": "tomorrow",
@@ -150,6 +154,9 @@ _FUTURE = {
     "de": {"minute": "in {n} Min.", "hour": "in {n} Std.", "day": "in {n} Tagen",
            "day1": "morgen", "day2": "übermorgen", "week": "in {n} Wochen",
            "week1": "nächste Woche", "month": "in {n} Monaten", "month1": "nächsten Monat"},
+    "ro": {"minute": "peste {n} min.", "hour": "peste {n} h", "day": "peste {n} zile", "day1": "mâine",
+           "day2": "poimâine", "week": "peste {n} săpt.", "week1": "săpt. viitoare", "month": "peste {n} luni",
+           "month1": "luna viitoare"},
 }  # fmt: skip
 _SECONDS = {"minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000}
 

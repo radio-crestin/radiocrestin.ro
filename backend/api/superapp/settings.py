@@ -15,7 +15,6 @@ from pathlib import Path
 
 import dj_database_url
 from django.core.management.utils import get_random_secret_key
-from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -226,7 +225,10 @@ LOGGING = {
 ######################################################################
 # Localization
 ######################################################################
-LANGUAGE_CODE = "en"
+# The admin, the account pages and everything made outside a request (emails, notifications) are in Romanian, for
+# everyone: no other language to choose. The public API keeps answering in the client's language, English by default
+# (radio_crestin/middleware.py PublicApiLanguageMiddleware). The catalogue and its commands: docs/admin-romanian.md.
+LANGUAGE_CODE = "ro"
 
 TIME_ZONE = "Europe/Berlin"
 
@@ -234,13 +236,13 @@ USE_I18N = True
 USE_L10N = True
 USE_TZ = True
 
-LANGUAGES = (
-    ("en", _("English")),
-    ("ro", _("Română")),
-    ("de", _("German")),
-)
+LANGUAGES = [("ro", "Română")]
 LOCALE_PATHS = [os.path.join(BASE_DIR, 'locale')]
 LANGUAGE_COOKIE_NAME = 'django_language'
+# Romanian dates in the theme's way ("15 oct 2026, 11:21"); English and German from the theme.
+FORMAT_MODULE_PATH = ["superapp.formats", "superapp.apps.admin_portal.ui.formats"]
+# Tests assert the English source text: they run in English (superapp/test_runner.py).
+TEST_RUNNER = "superapp.test_runner.EnglishTestRunner"
 
 ######################################################################
 # Static
@@ -322,6 +324,8 @@ SUPERAPP_THEME_ACCENT = "#CF1919"
 # The site's mark (and the favicon drawn from it): audio lines, in the accent.
 UNFOLD = {
     "SIDEBAR": {"show_all_applications": False},
+    # Romanian only: no language switch in the account menu.
+    "SHOW_LANGUAGES": False,
     "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
     "SITE_SYMBOL": "wave",
 }
@@ -382,6 +386,12 @@ extend_superapp_settings(
 from superapp.apps.radio_crestin.sidebar import fold_shared_groups
 
 fold_shared_groups(globals())
+
+# The public API keeps the language it had (radio_crestin/middleware.py says why): right after LocaleMiddleware.
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.locale.LocaleMiddleware") + 1,
+    "superapp.apps.radio_crestin.middleware.PublicApiLanguageMiddleware",
+)
 
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [

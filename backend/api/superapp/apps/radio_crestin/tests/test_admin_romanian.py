@@ -1,0 +1,137 @@
+"""The admin in Romanian (docs/admin-romanian.md): pages render the catalogue's Romanian for everyone, whatever the
+browser asks for or a person once saved; plurals and dates follow Romanian; the public API answers as it did, in the
+client's language, English by default. The rest of the suite runs in English (superapp/test_runner.py): these tests
+use the site's own languages (site_language).
+
+They need the compiled catalogue (locale/ro/LC_MESSAGES/django.mo, git-ignored): built here when it is missing or
+older than the .po and GNU gettext is installed, else run `make compilemessages`."""
+import datetime as dt
+import shutil
+import subprocess
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import formats, translation
+from django.utils.translation import ngettext
+
+from superapp.apps.admin_portal.ui.models import UserPreference
+from superapp.test_runner import site_language
+
+from ..graphql.rest_endpoints import rounded_timestamp
+from .helpers import make_station
+
+CATALOGUE = Path(settings.BASE_DIR) / 'locale' / 'ro' / 'LC_MESSAGES' / 'django.po'
+COMPILED = CATALOGUE.with_suffix('.mo')
+ENGLISH_BROWSER = {'HTTP_ACCEPT_LANGUAGE': 'en-US,en;q=0.9'}
+
+
+def setUpModule():
+    if COMPILED.exists() and COMPILED.stat().st_mtime >= CATALOGUE.stat().st_mtime:
+        return
+    msgfmt = shutil.which('msgfmt')
+    if msgfmt is None:
+        raise RuntimeError(f'{COMPILED} is missing or older than the .po: run make compilemessages (backend/api).')
+    subprocess.run([msgfmt, '--check', '-o', str(COMPILED), str(CATALOGUE)], check=True)
+
+
+@site_language()
+class AdminPagesInRomanianTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        cls.station = make_station('radio-test')
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_a_list_page_is_romanian_for_an_english_browser(self):
+        response = self.client.get(reverse('admin:radio_crestin_stations_changelist'), **ENGLISH_BROWSER)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Language'], 'ro')
+        self.assertContains(response, '<html lang="ro"')
+        self.assertContains(response, 'Adaugă stație')
+        self.assertContains(response, 'Prezentare generală')
+        self.assertNotContains(response, 'Add station')
+
+    def test_a_record_page_is_romanian(self):
+        response = self.client.get(
+            reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)), **ENGLISH_BROWSER)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Modifică stație')
+        self.assertContains(response, 'Adresa fluxului')
+        self.assertNotContains(response, 'Edit station')
+
+    def test_a_language_saved_before_no_longer_applies(self):
+        UserPreference.objects.update_or_create(user=self.admin, defaults={'language': 'en'})
+
+        response = self.client.get(reverse('admin:radio_crestin_stations_changelist'), **ENGLISH_BROWSER)
+
+        self.assertContains(response, 'Adaugă stație')
+
+    def test_the_sign_in_page_is_romanian(self):
+        self.client.logout()
+
+        response = self.client.get(reverse('account_login'), **ENGLISH_BROWSER)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<html lang="ro"')
+        self.assertContains(response, 'Intră în cont')
+        self.assertContains(response, 'Ați uitat parola?')
+
+
+@site_language()
+class RomanianRulesTests(TestCase):
+    def test_plurals_have_romanian_three_forms(self):
+        with translation.override('ro'):
+            forms = [ngettext('%(count)d station', '%(count)d stations', n) % {'count': n} for n in (1, 3, 20, 101)]
+
+        self.assertEqual(forms, ['1 stație', '3 stații', '20 de stații', '101 stații'])
+
+    def test_dates_and_numbers_are_romanian(self):
+        when = dt.datetime(2026, 10, 15, 11, 21)
+        with translation.override('ro'):
+            self.assertEqual(formats.date_format(when, 'DATETIME_FORMAT'), '15 oct 2026, 11:21')
+            self.assertEqual(formats.date_format(when, 'SHORT_DATE_FORMAT'), '15.10.2026')
+            self.assertEqual(formats.number_format(1234.5, decimal_pos=1, force_grouping=True), '1.234,5')
+
+    def test_relative_times_are_romanian(self):
+        from superapp.apps.admin_portal.templatetags.ui import relative
+
+        now = dt.datetime(2026, 10, 15, 11, 21, tzinfo=dt.UTC)
+        with translation.override('ro'):
+            self.assertEqual(relative(now - dt.timedelta(minutes=5), now), 'acum 5 min.')
+            self.assertEqual(relative(now - dt.timedelta(days=1), now), 'ieri')
+
+
+@site_language()
+class PublicApiLanguageTests(TestCase):
+    """The apps and the website read the public API: it answers as before the admin went Romanian."""
+
+    def test_the_api_answers_in_english_unless_the_client_asks_otherwise(self):
+        for asked, answered in ((None, 'en'), ('ro-RO,ro;q=0.9', 'ro'), ('de', 'de'), ('fr-FR,fr', 'en'),
+                                ('fr, ro;q=0.5', 'ro')):
+            with self.subTest(asked=asked):
+                headers = {'HTTP_ACCEPT_LANGUAGE': asked} if asked else {}
+                response = self.client.get('/api/v1/stations', {'timestamp': rounded_timestamp()}, **headers)
+                self.assertEqual(response['Content-Language'], answered)
+
+    def test_the_api_answer_is_the_one_an_english_site_gave(self):
+        make_station('radio-test')
+        romanian = self.client.get('/api/v1/stations', {'timestamp': rounded_timestamp()})
+        cache.clear()
+        with self.settings(LANGUAGE_CODE='en', LANGUAGES=[('en', 'English')]):
+            english = self.client.get('/api/v1/stations', {'timestamp': rounded_timestamp()})
+
+        self.assertEqual(romanian.status_code, 200)
+        self.assertEqual(romanian.json(), english.json())
+
+    def test_people_pages_stay_romanian_whatever_the_browser(self):
+        response = self.client.get(reverse('account_login'), HTTP_ACCEPT_LANGUAGE='de')
+
+        self.assertEqual(response['Content-Language'], 'ro')
