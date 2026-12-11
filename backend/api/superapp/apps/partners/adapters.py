@@ -6,6 +6,7 @@ the partners' plain Romanian ones (templates/partners/emails/), as every email t
 """
 
 from superapp.apps.authentication.adapters import SuperAppAccountAdapter
+from superapp.apps.radio_crestin.mail import capped_backend
 
 PARTNER_EMAILS = {
     'account/email/password_reset_key': 'partners/emails/password_reset_key',
@@ -13,13 +14,18 @@ PARTNER_EMAILS = {
     'account/email/password_changed': 'partners/emails/password_changed',
 }
 
+
 def is_partner(user) -> bool:
     from .access import is_partner as partner
 
     return partner(user)
 
+
 class PartnerAccountAdapter(SuperAppAccountAdapter):
     def render_mail(self, template_prefix, email, context, headers=None):
         if template_prefix in PARTNER_EMAILS and is_partner(context.get('user')):
             template_prefix = PARTNER_EMAILS[template_prefix]
+        # allauth's emails (sign-in, password reset, confirmation, security notices) are account mail: the daily
+        # email limit keeps room for them past the notifications' own (radio_crestin/mail/capped_backend.py).
+        headers = {**(headers or {}), capped_backend.ACCOUNT_HEADER: 'account'}
         return super().render_mail(template_prefix, email, context, headers=headers)
