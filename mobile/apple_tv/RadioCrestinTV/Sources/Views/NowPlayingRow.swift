@@ -17,7 +17,7 @@ struct NowPlayingRow: View {
     static var height: CGFloat { side + 2 * inset }
 
     var body: some View {
-        let title = NowPlayingLines.title(station, player: player)
+        let title = NowPlayingLines.song(station, player: player)
         let artist = NowPlayingLines.artist(station)
         // tvOS's own card: it lifts, shines and tilts with the thumb in
         // focus, as the TV app's do.
@@ -59,7 +59,9 @@ struct NowPlayingRow: View {
                 .font(.system(size: 22))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
-            MarqueeText(text: title, font: .system(size: 30, weight: .bold))
+            // Blank without a song, its line kept: the station's name
+            // stands once, on the line above (it was said twice).
+            MarqueeText(text: title.isEmpty ? " " : title, font: .system(size: 30, weight: .bold))
                 .foregroundStyle(.white)
         }
     }
@@ -75,21 +77,15 @@ struct NowPlayingRow: View {
     }
 
     private func accessibilityText(title: String, artist: String) -> String {
+        guard !title.isEmpty else { return "Se aude acum: \(station.title)" }
         let song = artist.isEmpty ? title : "\(title), \(artist)"
         return "Se aude acum: \(song), pe \(station.title)"
     }
 }
 
-/// What the now-playing blocks say: the song (a playlist's item), else the
-/// station's name; and the song's artist.
+/// What the now-playing blocks say: the song (a playlist's item) and its
+/// artist, each empty without one.
 enum NowPlayingLines {
-    /// The song, else the station's name.
-    @MainActor
-    static func title(_ station: Station, player: AudioPlayer) -> String {
-        let song = song(station, player: player)
-        return song.isEmpty ? station.title : song
-    }
-
     /// The song, or the playlist's item; empty without one.
     @MainActor
     static func song(_ station: Station, player: AudioPlayer) -> String {
