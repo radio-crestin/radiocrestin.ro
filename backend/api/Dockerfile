@@ -56,7 +56,9 @@ RUN adduser -D -u 1001 -s /bin/bash app
 # Copy source code (this layer rebuilds on any code change, but is fast — just a file copy)
 COPY --chown=app:app . /app
 
-RUN python manage.py collectstatic --noinput
+# /app itself stays root's: the app user gets its own media folder (local file storage; production uses S3).
+RUN install -d -o app -g app /app/media && \
+    python manage.py collectstatic --noinput
 
 USER 1001
 
