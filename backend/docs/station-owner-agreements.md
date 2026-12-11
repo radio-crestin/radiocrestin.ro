@@ -13,7 +13,7 @@ answers this release, deprecated.
     `rights_info`, and its representative (`representative_name`, `_role`, `_email`, `_phone`). Private: never
     sent back by any API. `owner_type` is `organization` (a company, an association, a church: any legal entity,
     which names a representative) or `individual` (its own representative). Until 2026-12-11 it could also be
-    `company`: owners were moved to `organization` (migration 0092); answers keep `company` as signed, shown as
+    `company`: owners were moved to `organization` (migration 0093); answers keep `company` as signed, shown as
     "Organization (company)", and an answer that still says it makes an organization.
   - Its **public contacts**, for the listeners of every one of its stations: `public_email`, `phone`, `whatsapp`.
 - **`Stations.owner`**: each station has at most one owner. A station's own `email`, `phone` and `whatsapp`, when

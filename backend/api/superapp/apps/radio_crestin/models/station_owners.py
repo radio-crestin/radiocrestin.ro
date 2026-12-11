@@ -16,7 +16,7 @@ class OwnerType(models.TextChoices):
 
 
 # Before 2026-12-11 an owner could also be a "company". Answers keep it as signed (the evidence) and show it as an
-# organization; owners were moved to "organization" (migration 0092).
+# organization; owners were moved to "organization" (migration 0093).
 LEGACY_COMPANY = 'company'
 SIGNED_OWNER_TYPES = [*OwnerType.choices, (LEGACY_COMPANY, _('Organization (company)'))]
 

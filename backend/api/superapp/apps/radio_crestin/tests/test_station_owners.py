@@ -121,7 +121,7 @@ class PageTests(OwnerTestCase):
 
         from django.apps import apps
 
-        migration = import_module('superapp.apps.radio_crestin.migrations.0092_owner_organization_or_individual')
+        migration = import_module('superapp.apps.radio_crestin.migrations.0093_owner_organization_or_individual')
         kinds = {'company': 'organization', 'organization': 'organization', 'individual': 'individual', '': ''}
         owners = {StationOwner.objects.create(name=f'Titular {kind or "nou"}', owner_type=kind): want
                   for kind, want in kinds.items()}

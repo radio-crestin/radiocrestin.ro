@@ -86,6 +86,20 @@ class RoleTests(PartnerAdminTestCase):
             request.user = user
             self.assertEqual((add_user_tags(request)['is_staff'], add_user_tags(request)['is_partner']), (True, partner))
 
+    def test_the_account_menu_names_a_partners_role_not_staff(self):
+        from superapp.apps.admin_portal.ui.shell import role_label
+
+        def label(user):
+            request = RequestFactory().get('/portal/')
+            request.user = user
+            return role_label(request)
+
+        producer = self.ready_account(producer_agreement()).user
+        self.assertEqual((label(self.partner), label(producer), label(self.staff)), ('Station owner', 'Producer', ''))
+        self.client.force_login(self.partner)
+        page = self.client.get(reverse('admin:partners_partnerstation_changelist')).content.decode()
+        self.assertIn('<span>Station owner</span>', page)
+
     def test_what_the_request_says_of_the_partner(self):
         request = RequestFactory().get('/portal/')
         request.user = self.partner

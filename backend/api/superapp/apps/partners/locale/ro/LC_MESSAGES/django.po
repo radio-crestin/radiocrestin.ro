@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: radiocrestin partners\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 21:26+0100\n"
+"POT-Creation-Date: 2026-12-11 21:30+0100\n"
 "PO-Revision-Date: 2026-12-11 21:05+0100\n"
 "Last-Translator: Radio Creștin\n"
 "Language-Team: Romanian\n"
@@ -15,6 +15,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?"
 "2:1));\n"
+
+#: access.py:63
+#| msgid "Station's name"
+msgid "Station owner"
+msgstr "Titular de stație"
+
+#: access.py:63
+msgid "Producer"
+msgstr "Producător"
 
 #: admin/partner_reviews.py:36
 msgid "Write the reply."
@@ -41,12 +50,14 @@ msgid ""
 msgstr ""
 
 #: admin/partner_reviews.py:67 admin/partner_reviews.py:139
-#: admin/partner_stations.py:82
+#: admin/partner_songs.py:199 admin/partner_songs.py:207
+#: admin/partner_stations.py:82 views/home.py:46
 msgid "Station"
 msgstr ""
 
 #: admin/partner_reviews.py:85 admin/partner_reviews.py:143
-#: admin/partner_reviews.py:190
+#: admin/partner_reviews.py:190 admin/partner_songs.py:111
+#: admin/partner_songs.py:144
 msgid "Song"
 msgstr ""
 
@@ -73,6 +84,7 @@ msgid "Search by message, reply or song"
 msgstr ""
 
 #: admin/partner_reviews.py:125 admin/partner_reviews.py:182
+#: admin/partner_songs.py:207
 msgid "Review"
 msgstr ""
 
@@ -106,6 +118,7 @@ msgid "No reply yet."
 msgstr ""
 
 #: admin/partner_reviews.py:163 admin/partner_reviews.py:188
+#: admin/partner_songs.py:207
 msgid "Written"
 msgstr ""
 
@@ -183,6 +196,104 @@ msgstr ""
 
 #: admin/partner_reviews.py:262
 msgid "Reply deleted"
+msgstr ""
+
+#: admin/partner_songs.py:57
+msgid "period"
+msgstr ""
+
+#: admin/partner_songs.py:61 admin/partner_songs.py:102
+msgid "Last 30 days"
+msgstr ""
+
+#: admin/partner_songs.py:61 admin/partner_songs.py:103
+msgid "Last 7 days"
+msgstr ""
+
+#: admin/partner_songs.py:70
+msgid "station"
+msgstr ""
+
+#: admin/partner_songs.py:81
+msgid "reviews"
+msgstr ""
+
+#: admin/partner_songs.py:85 admin/partner_songs.py:104
+msgid "With reviews"
+msgstr ""
+
+#: admin/partner_songs.py:85
+msgid "Without reviews"
+msgstr ""
+
+#: admin/partner_songs.py:106
+msgid ""
+"The songs your stations played, how many listened and what listeners said. A "
+"day is counted once it is over."
+msgstr ""
+
+#: admin/partner_songs.py:108
+msgid ""
+"Songs appear here the day after your stations play them, when we recognise "
+"the song."
+msgstr ""
+
+#: admin/partner_songs.py:141
+msgid "Search by song or artist"
+msgstr ""
+
+#: admin/partner_songs.py:148 admin/partner_songs.py:180
+msgid "Artist"
+msgstr ""
+
+#: admin/partner_songs.py:152 admin/partner_songs.py:199
+msgid "Plays"
+msgstr ""
+
+#: admin/partner_songs.py:156 admin/partner_songs.py:185
+#: admin/partner_songs.py:199 dashboard_widgets.py:125 dashboard_widgets.py:145
+#: templates/partners/widgets/stations.html:10
+msgid "Average listeners"
+msgstr ""
+
+#: admin/partner_songs.py:160 admin/partner_songs.py:186
+msgid "Reviews"
+msgstr ""
+
+#: admin/partner_songs.py:166 admin/partner_songs.py:187
+msgid "Average stars"
+msgstr ""
+
+#: admin/partner_songs.py:171
+msgid "Cover"
+msgstr ""
+
+#: admin/partner_songs.py:180
+msgid "No artist"
+msgstr ""
+
+#: admin/partner_songs.py:184
+msgid "Plays (30 days)"
+msgstr ""
+
+#: admin/partner_songs.py:198
+msgid "Plays by station (30 days)"
+msgstr ""
+
+#: admin/partner_songs.py:202
+msgid "No plays in the last 30 days"
+msgstr ""
+
+#: admin/partner_songs.py:206
+msgid "Latest reviews"
+msgstr ""
+
+#: admin/partner_songs.py:207
+msgid "Stars"
+msgstr ""
+
+#: admin/partner_songs.py:211
+msgid "No reviews yet"
 msgstr ""
 
 #: admin/partner_stations.py:25
@@ -484,6 +595,128 @@ msgstr ""
 msgid "Partners"
 msgstr ""
 
+#: dashboard_widgets.py:20
+msgid "Listeners"
+msgstr ""
+
+#: dashboard_widgets.py:20
+msgid "Music"
+msgstr ""
+
+#: dashboard_widgets.py:35
+msgid "No listeners reported in the last hour"
+msgstr ""
+
+#: dashboard_widgets.py:36 dashboard_widgets.py:37 dashboard_widgets.py:38
+#: dashboard_widgets.py:40
+msgid "No listener counts on these days yet"
+msgstr ""
+
+#: dashboard_widgets.py:39 dashboard_widgets.py:41
+msgid "No songs counted on these days yet"
+msgstr ""
+
+#: dashboard_widgets.py:42
+msgid "No enabled stations"
+msgstr ""
+
+#: dashboard_widgets.py:77
+msgid "Previous period"
+msgstr ""
+
+#: dashboard_widgets.py:97
+msgid ""
+"Your stations' own servers' listener count from the last hour, plus those "
+"listening through Radio Creștin's stream: the number the apps show."
+msgstr ""
+
+#: dashboard_widgets.py:102
+msgid "Your stations' servers"
+msgstr ""
+
+#: dashboard_widgets.py:102
+msgid "Radio Creștin's stream"
+msgstr ""
+
+#: dashboard_widgets.py:104
+msgid "Listeners now by source"
+msgstr ""
+
+#: dashboard_widgets.py:105 dashboard_widgets.py:110
+msgid "Listening now"
+msgstr ""
+
+#: dashboard_widgets.py:120
+msgid "A day is counted once it is over: today shows tomorrow."
+msgstr ""
+
+#: dashboard_widgets.py:126
+msgid ""
+"How many listened at once on average, from the listener count your stations' "
+"servers report at every change (a count stands until the next, 30 minutes at "
+"most); several stations add up. "
+msgstr ""
+
+#: dashboard_widgets.py:130
+msgid "Listening hours"
+msgstr ""
+
+#: dashboard_widgets.py:131
+msgid ""
+"Listeners multiplied by the time they listened: 10 listeners for an hour are "
+"10 hours. "
+msgstr ""
+
+#: dashboard_widgets.py:134
+msgid "Peak listeners"
+msgstr ""
+
+#: dashboard_widgets.py:135
+msgid "The most listeners one of your stations had at once. "
+msgstr ""
+
+#: dashboard_widgets.py:138
+msgid "Songs played"
+msgstr ""
+
+#: dashboard_widgets.py:139
+msgid "How many times a song we recognise started on your stations. "
+msgstr ""
+
+#: dashboard_widgets.py:147
+msgid "Average listeners at each hour of the day"
+msgstr ""
+
+#: dashboard_widgets.py:152
+msgid "Busiest hours"
+msgstr ""
+
+#: dashboard_widgets.py:155
+msgid ""
+"Listeners on average at each hour of the day (Romania time) over the chosen "
+"dates. "
+msgstr ""
+
+#: dashboard_widgets.py:165
+msgid "Most played songs"
+msgstr ""
+
+#: dashboard_widgets.py:168
+msgid ""
+"The songs your stations played most over the chosen dates; jingles and "
+"shows, which come without an artist, are left out. "
+msgstr ""
+
+#: dashboard_widgets.py:172
+msgid "Your stations"
+msgstr ""
+
+#: dashboard_widgets.py:175
+msgid ""
+"Each station: its listeners on average and at the peak over the chosen "
+"dates, and now."
+msgstr ""
+
 #: forms/__init__.py:75 templates/partners/admin/account.html:12
 msgid "Email address"
 msgstr ""
@@ -515,9 +748,6 @@ msgid "Owner's name"
 msgstr "Numele titularului"
 
 #: forms/__init__.py:123
-#| msgid ""
-#| "The organization's or the company's name, or the person's full name, as "
-#| "in the documents."
 msgid ""
 "The organization's name, or the person's full name, as in the documents."
 msgstr "Numele organizației sau numele și prenumele persoanei, ca în acte."
@@ -856,6 +1086,14 @@ msgstr ""
 
 #: models/partner_reviews.py:12
 msgid "station reviews"
+msgstr ""
+
+#: models/partner_songs.py:11
+msgid "song"
+msgstr ""
+
+#: models/partner_songs.py:12
+msgid "songs"
 msgstr ""
 
 #: models/partner_stations.py:11
@@ -1293,6 +1531,20 @@ msgstr "Avem modificări de la dumneavoastră pe care încă le verificăm. Pân
 msgid "Cancel"
 msgstr ""
 
+#: templates/partners/admin/home.html:11
+msgid ""
+"A day is counted once it is over: today's numbers show tomorrow. Only "
+"totals: nothing about any one listener."
+msgstr ""
+
+#: templates/partners/admin/home.html:16
+msgid "Welcome"
+msgstr ""
+
+#: templates/partners/admin/home.html:17
+msgid "Your pages are in the menu on the left."
+msgstr ""
+
 #: templates/partners/admin/new_station.html:8
 #: templates/partners/admin/new_station.html:10
 msgid "In review"
@@ -1312,9 +1564,6 @@ msgid ""
 msgstr "Aceste date nu se publică. Le folosim doar pentru acordul de difuzare."
 
 #: templates/partners/admin/owner_fields.html:40
-#| msgid ""
-#| "The person who agrees on behalf of the company or the organization. For "
-#| "an individual, the owner is also the representative."
 msgid ""
 "The person who agrees on behalf of the organization. For an individual, the "
 "owner is also the representative."
@@ -1454,6 +1703,28 @@ msgstr "Dacă nu răspundeți până atunci, îi considerăm acceptați."
 msgid "Confirm:"
 msgstr "Confirmați:"
 
+#: templates/partners/widgets/stations.html:8
+#, python-format
+msgid "Peak %(peak)s"
+msgstr ""
+
+#: templates/partners/widgets/stations.html:8
+#, python-format
+msgid "%(now)s listening now"
+msgstr ""
+
+#: templates/partners/widgets/stations.html:8
+msgid "No count in the last hour"
+msgstr ""
+
+#: templates/partners/widgets/top_songs.html:9
+#, python-format
+msgid "%(plays)s play"
+msgid_plural "%(plays)s plays"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: views/account.py:25
 msgid "An email for each new review with a message"
 msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj"
@@ -1535,6 +1806,18 @@ msgstr "Salvați datele"
 #: views/details.py:132
 msgid "New picture"
 msgstr "Imagine nouă"
+
+#: views/home.py:16
+msgid "Home"
+msgstr ""
+
+#: views/home.py:27
+msgid "All your stations"
+msgstr ""
+
+#: views/home.py:44 views/home.py:46
+msgid "All stations"
+msgstr ""
 
 #: views/pages.py:17
 msgid ""

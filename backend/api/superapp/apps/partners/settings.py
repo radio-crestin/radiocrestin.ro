@@ -9,6 +9,9 @@ def extend_superapp_settings(main_settings):
     if guard not in middleware:
         middleware.append(guard)
 
+    # A partner's role in the account menu and under the site's name: not "Staff" (access.role_label).
+    main_settings.setdefault('SUPERAPP_ROLE_LABEL', 'superapp.apps.partners.access.role_label')
+
     # The partners' absolute links in emails: the admin's address (/portal/, and its /portal/acces/<code>/).
     main_settings.setdefault(
         'PARTNER_PORTAL_URL', os.environ.get('PARTNER_PORTAL_URL', 'https://admin.radiocrestin.ro').rstrip('/'))
