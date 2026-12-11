@@ -176,6 +176,12 @@ class StationPageTests(StationsThemeTestCase):
         self.assertIn('class="el-dl', html)  # labels on the left, values on the right
         self.assertNotIn('el-rail-details', html)  # no second "Details" in the rail
 
+    def test_the_header_shows_the_logo_and_the_tab_names_the_list(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-listening"')]
+        self.assertIn('src="https://example.com/logo.png"', head)
+        self.assertRegex(html, r'<title>\s*Aripi Spre Cer \| Stations \| ')
+
     def test_the_header_says_since_when_and_nothing_is_said_twice(self):
         Stations.objects.filter(pk=0).update(title='Aripi Spre Cer')
         StationsUptime.objects.filter(pk=self.zero.latest_station_uptime_id).update(

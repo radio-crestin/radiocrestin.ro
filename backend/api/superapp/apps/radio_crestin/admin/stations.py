@@ -356,7 +356,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     # The page ---------------------------------------------------------------------------------------------------
 
     def get_ui_detail_title(self, request, obj):
-        return show.named(show.station_logo(obj), obj.title, size=32) if obj.thumbnail_url else obj.title
+        return sections.title(obj)
 
     def get_ui_detail_badges(self, request, obj):
         return [sections.status_badge(obj)]
@@ -395,7 +395,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         ]
         for section in station_sections:
             section.tables = [by_relation[name] for name in self.SECTION_TABLES.get(section.key, ()) if name in by_relation]
-        found.update(ui_station_sections=station_sections, ui_table_modules=[], ui_details_rows=[],
+        found.update(title=sections.tab_title(self), ui_station_sections=station_sections, ui_table_modules=[], ui_details_rows=[],
                      ui_details_edit='', ui_rail_modules=[], ui_main_modules=[])
         return found
 
