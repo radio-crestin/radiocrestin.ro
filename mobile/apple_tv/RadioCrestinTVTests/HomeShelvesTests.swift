@@ -918,3 +918,34 @@ final class HomeHeroTitleTests: XCTestCase {
         XCTAssertEqual(HomeHeroText.title(radio(song: nil)), "")
     }
 }
+
+/// What the home screen rests into over a video: the video alone only once
+/// it shows a picture, never a black screen.
+final class VideoRestTests: XCTestCase {
+
+    private func rests(_ state: AudioPlayer.PlaybackState, isVideo: Bool = true,
+                       hasPlayed: Bool = false) -> Bool {
+        VideoRest.showsVideoAlone(isVideo: isVideo, state: state, hasPlayed: hasPlayed)
+    }
+
+    func test_a_loading_video_rests_as_its_station() {
+        XCTAssertFalse(rests(.connecting("TV")))
+    }
+
+    func test_a_channel_that_never_starts_rests_as_its_station() {
+        XCTAssertFalse(rests(.failed("Nu s-a putut conecta la post")))
+    }
+
+    func test_a_playing_or_paused_video_rests_alone() {
+        XCTAssertTrue(rests(.playing("TV")))
+        XCTAssertTrue(rests(.paused("TV")))
+    }
+
+    func test_a_stall_after_it_played_keeps_the_video() {
+        XCTAssertTrue(rests(.connecting("TV"), hasPlayed: true))
+    }
+
+    func test_a_radio_never_rests_as_a_video() {
+        XCTAssertFalse(rests(.playing("Radio"), isVideo: false, hasPlayed: true))
+    }
+}

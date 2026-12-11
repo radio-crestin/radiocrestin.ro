@@ -647,10 +647,13 @@ private struct HomeAmbient: View {
 
     @ObservedObject private var activity = ActivityMonitor.shared
     @State private var showsVerse = false
+    /// The video that has played since the screen rested, so a stall in it
+    /// keeps its frame rather than bringing the station's lines back.
+    @State private var playedVideo: PlayingVideo?
 
     var body: some View {
         ZStack {
-            if player.isVideoContent {
+            if showsVideoAlone {
                 // Resting over a video: the video alone, full screen.
                 VideoSurfaceView(player: player.avPlayer)
                     .ignoresSafeArea()
@@ -683,6 +686,9 @@ private struct HomeAmbient: View {
             }
         }
         .animation(.easeInOut(duration: 1.2), value: showsVerse)
+        .onChange(of: player.isPlaying, initial: true) {
+            if player.isPlaying, player.isVideoContent { playedVideo = currentVideo }
+        }
         // The verse once nothing has been pressed and nothing has played
         // for its delay: a pause shows the paused station first.
         .task(id: VerseWait(since: activity.lastActivity,
@@ -710,6 +716,36 @@ private struct HomeAmbient: View {
         let since: Date
         let stoppedAt: Date
         let isPlaying: Bool
+    }
+
+    private struct PlayingVideo: Equatable {
+        let stationId: Int?
+        let item: Int
+    }
+
+    private var currentVideo: PlayingVideo {
+        PlayingVideo(stationId: appState.currentStation?.id, item: player.playlistIndex)
+    }
+
+    private var showsVideoAlone: Bool {
+        VideoRest.showsVideoAlone(isVideo: player.isVideoContent, state: player.state,
+                                  hasPlayed: playedVideo == currentVideo)
+    }
+}
+
+/// What a screen resting over a video shows.
+enum VideoRest {
+    /// The video alone once it shows a picture: playing, paused on its
+    /// frame, or stalled after it played. While it loads, or when a channel
+    /// never starts (its stream gone: the test TV channel's answered 404),
+    /// it was a black screen: the station and its spinner rest instead.
+    static func showsVideoAlone(isVideo: Bool, state: AudioPlayer.PlaybackState,
+                                hasPlayed: Bool) -> Bool {
+        guard isVideo else { return false }
+        switch state {
+        case .playing, .paused: return true
+        case .connecting, .failed, .idle: return hasPlayed
+        }
     }
 }
 
