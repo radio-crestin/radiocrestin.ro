@@ -18573,3 +18573,161 @@ msgid_plural "%(left)s of your %(total)s stations are waiting: check what listen
 msgstr[0] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii."
 msgstr[1] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
 msgstr[2] "%(left)s din cele %(total)s de stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listening"
+msgstr "Ascultare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Public details"
+msgstr "Date publice"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Technical"
+msgstr "Tehnic"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(seconds)s s"
+msgstr "%(seconds)s s"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "The owner's: the station has none of its own"
+msgstr "Al proprietarului: stația nu are unul propriu"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(status)s for %(lasted)s"
+msgstr "%(status)s de %(lasted)s"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listeners now"
+msgstr "Ascultători acum"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "No HLS playlists and no player."
+msgstr "Fără playlisturi HLS și fără player."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Uptime checks"
+msgstr "Verificări de disponibilitate"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Authorizes playlist updates for this station only."
+msgstr "Permite actualizarea playlistului doar pentru această stație."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its latest post is featured."
+msgstr "Ultimul articol este evidențiat."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View the logo"
+msgstr "Vezi sigla"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Uploaded"
+msgstr "Încărcată ca fișier"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Update link"
+msgstr "Link de actualizare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Song changes detected by"
+msgstr "Melodiile noi sunt detectate prin"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Scraped every"
+msgstr "Colectare la fiecare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Title offset"
+msgstr "Decalajul titlului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Positive: titles arrive late; negative: early."
+msgstr "Pozitiv: titlurile sosesc cu întârziere; negativ: mai devreme."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its scraper or stream sends what plays."
+msgstr "Colectorul sau fluxul stației trimite ce se difuzează."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "Private: %(count)d device sees it"
+msgid_plural "Private: %(count)d devices see it"
+msgstr[0] "Privată: o vede %(count)d dispozitiv"
+msgstr[1] "Privată: o văd %(count)d dispozitive"
+msgstr[2] "Privată: o văd %(count)d de dispozitive"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "The apps and the website leave it out."
+msgstr "Aplicațiile și site-ul nu o afișează."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Lower comes first in the apps."
+msgstr "Valorile mai mici apar primele în aplicații."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "No reviews yet."
+msgstr "Încă nu există recenzii."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View reviews"
+msgstr "Vezi recenziile"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(count)d review"
+msgid_plural "%(count)d reviews"
+msgstr[0] "%(count)d recenzie"
+msgstr[1] "%(count)d recenzii"
+msgstr[2] "%(count)d de recenzii"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Newest"
+msgstr "Cea mai nouă"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Off: nothing checks the stream"
+msgstr "Oprite: nimic nu verifică fluxul"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Stream check"
+msgstr "Verificarea fluxului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Works"
+msgstr "Funcționează"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Doesn't work"
+msgstr "Nu funcționează"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Not checked lately"
+msgstr "Neverificat recent"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Statistics"
+msgstr "Statistici"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View statistics"
+msgstr "Vezi statisticile"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listeners, listening hours and the songs played, by day."
+msgstr "Ascultători, ore de ascultare și melodiile difuzate, pe zile."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Reviews appear here when listeners rate the station."
+msgstr "Recenziile apar aici când ascultătorii evaluează stația."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "out of 5"
+msgstr "din 5"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "From your public contacts: the station has none of its own"
+msgstr "Din datele dumneavoastră de contact publice: stația nu are unele proprii"
