@@ -148,6 +148,33 @@ class ListTests(UnopenedTestCase):
         self.assertEqual(len(many), len(few))
 
 
+class ReviewColumnTests(UnopenedTestCase):
+    """The user: "make sure that the recenzie column width is a bit bigger"."""
+
+    def test_the_review_column_takes_the_room_and_wraps_its_text(self):
+        long = 'Un mesaj lung despre stație. ' * 12
+        self.written(message=long.strip(), song=self.song)
+        page = self.client.get(changelist(view='all')).content.decode()
+        self.assertNotIn('column-song_name', page)  # the song is in the review's cell
+        self.assertIn('Cântarea nouă', page)
+        self.assertIn('partners/reviews_list.css', page)
+        self.assertIn('column-review_cell', page)
+        self.assertIn('class="partner-review-text', page)
+        self.assertIn(long.strip(), page)  # whole: the stylesheet stops it at 3 lines
+        from django.contrib.staticfiles import finders
+
+        with open(finders.find('partners/reviews_list.css')) as stylesheet:
+            css = stylesheet.read()
+        for rule in ('.field-review_cell', 'min-width: 28rem', '-webkit-line-clamp: 3', 'white-space: normal',
+                     '.field-station_name .el-dt-clip'):
+            self.assertIn(rule, css)
+
+    def test_the_list_loads_in_full_for_its_stylesheet(self):
+        from ..admin.partner_reviews import PartnerReviewAdmin
+
+        self.assertFalse(PartnerReviewAdmin.ui_boost)
+
+
 class MigrationTests(UnopenedTestCase):
     def test_the_migration_leaves_every_existing_review_unopened(self):
         """The user's choice: the earlier written reviews count from day one (no backfill)."""
