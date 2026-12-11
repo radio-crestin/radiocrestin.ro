@@ -41,7 +41,6 @@ for values on one line, `(("amount", "currency"), "interval")`; default its firs
 
 from __future__ import annotations
 
-import functools
 import json
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -400,8 +399,6 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
 def delete_blocked(model_admin: Any, request: HttpRequest, obj: Any) -> str:
     """Why the record can't be deleted now ("" when it can): other records protect it, or, for an archivable admin
     (`ui_archive_field`), other records use it: then it can only be archived."""
-    if not getattr(model_admin, "ui_archive_field", None) and not _may_be_protected(obj._meta.concrete_model):
-        return ""  # nothing can keep it: skip walking all its related rows (thousands, on a record page view)
     using = router.db_for_write(obj._meta.model)
     collector = NestedObjects(using=using, origin=obj)
     collector.collect([obj])
@@ -413,31 +410,6 @@ def delete_blocked(model_admin: Any, request: HttpRequest, obj: Any) -> str:
     if collector.protected:
         return _("Other records still use this %(name)s, so it can't be deleted.") % {"name": obj._meta.verbose_name}
     return ""
-
-
-@functools.cache
-def _may_be_protected(model: Any) -> bool:
-    """Whether deleting a record of `model` can meet a PROTECT or RESTRICT relation (or an on_delete of a project's
-    own), itself or through what it cascades to."""
-    from django.db import models  # noqa: PLC0415
-
-    harmless = (models.SET_NULL, models.SET_DEFAULT, models.DO_NOTHING, None)
-    seen: set[Any] = set()
-
-    def walk(current: Any) -> bool:
-        if current in seen:
-            return False
-        seen.add(current)
-        for relation in current._meta.related_objects:
-            on_delete = getattr(relation, "on_delete", None)
-            if on_delete is models.CASCADE:
-                if walk(relation.related_model._meta.concrete_model):
-                    return True
-            elif on_delete not in harmless and getattr(on_delete, "__name__", "") != "set_on_delete":
-                return True
-        return False
-
-    return walk(model)
 
 
 def archive_field(model_admin: Any) -> str:
