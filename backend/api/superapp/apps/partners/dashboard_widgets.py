@@ -30,12 +30,23 @@ KEEP_NOTHING = 0  # the station chosen is in the session: computed each time, fr
 SONGS = 'admin:partners_partnersong_changelist'
 
 
+# What each widget says when it has nothing to show (a new station's first day, today before it is counted).
+EMPTY_TEXTS = {
+    'listening_now': _('No listeners reported in the last hour'),
+    'average_listeners': _('No listener counts on these days yet'),
+    'listening_hours': _('No listener counts on these days yet'),
+    'peak_listeners': _('No listener counts on these days yet'),
+    'songs_played': _('No songs counted on these days yet'),
+    'busiest_hours': _('No listener counts on these days yet'),
+    'top_songs': _('No songs counted on these days yet'),
+    'stations': _('No enabled stations'),
+}
 _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
     _specs[slug] = (title, {'page': PAGE, 'permission': owner_only, 'per_user': True, 'timeout': KEEP_NOTHING,
-                            'default': True, **options})
+                            'default': True, 'empty_text': EMPTY_TEXTS[slug], **options})
 
 
 def _songs_url(query):

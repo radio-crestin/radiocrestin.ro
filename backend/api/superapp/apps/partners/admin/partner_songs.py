@@ -25,7 +25,7 @@ from ..services import stats
 PERIOD, STATION, REVIEWED = 'period', 'station', 'reviewed'
 PERIODS = {'30': 30, '7': 7}
 DEFAULT_PERIOD = '30'
-MOST_PLAYED = ('-plays', 'name')
+MOST_PLAYED = ('-plays',)  # then the newest song first (the list's deterministic order)
 # The partner's "Reviews" (admin/partner_reviews.py), filtered by ?song= and ?station=, and a review's page.
 REVIEWS_LIST = 'admin:partners_partnerreview_changelist'
 REVIEW_PAGE = 'admin:partners_partnerreview_change'
@@ -108,14 +108,17 @@ class PartnerSongAdmin(PartnerModelAdmin):
     ui_empty_text = _('Songs appear here the day after your stations play them, when we recognise the song.')
     ui_edit_action = False
     ui_row_menu = False
-    fieldsets = ((_('Song'), {'fields': ('cover', 'name', 'artist_cell')}),)
-    readonly_fields = ('cover', 'name', 'artist_cell')
+    fieldsets = ((_('Song'), {'fields': ('cover',)}),)  # its name and artist head the page
+    readonly_fields = ('cover',)
 
     def has_module_permission(self, request):
         return access.is_station_owner(request) and super().has_module_permission(request)
 
     def has_view_permission(self, request, obj=None):
         return access.is_station_owner(request) and super().has_view_permission(request, obj)
+
+    def get_fieldsets(self, request, obj=None):
+        return self.fieldsets if obj is not None and obj.thumbnail_url else ()
 
     def get_list_filter(self, request):
         several = len(stats.owned_stations(request)) > 1
