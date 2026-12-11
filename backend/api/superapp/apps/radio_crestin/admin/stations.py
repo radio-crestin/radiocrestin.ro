@@ -264,6 +264,11 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'owner',
         ).prefetch_related('groups')
 
+    def get_prepopulated_fields(self, request, obj=None):
+        # The add page only: Django's script fills an empty slug, and one section's form (a module's pencil,
+        # ?_fieldset=) has no slug to fill (Django's AdminForm then fails on the missing field).
+        return super().get_prepopulated_fields(request, obj) if obj is None else {}
+
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)
         for name, label in FIELD_LABELS.items():

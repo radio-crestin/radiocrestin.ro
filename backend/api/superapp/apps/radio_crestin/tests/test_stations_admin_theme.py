@@ -278,6 +278,25 @@ class StationFormTests(StationsThemeTestCase):
         self.assertEqual(station.hidden_platforms, ['android', 'apple_tv', 'android_tv', 'desktop'])
         self.assertTrue(StationStreams.objects.filter(station=station, stream_url='https://example.com/x.aac').exists())
 
+    def test_each_section_opens_its_own_form(self):
+        from superapp.apps.admin_portal.ui.containers import section_slug
+        from ..admin.stations import StationsAdmin
+
+        for name, options in StationsAdmin.fieldsets:
+            with self.subTest(section=str(name)):
+                response = self.client.get(change(Stations, 0, f'?_fieldset={section_slug(name)}'))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, f'name="{options["fields"][0]}"')
+
+    def test_a_section_saves_only_its_fields(self):
+        url = change(Stations, self.private.pk, '?_fieldset=details')
+        response = self.client.post(url, {'website': 'https://example.com/nou', 'email': 'radio@example.com',
+                                          'phone': '', 'whatsapp': ''})
+        self.assertIn(response.status_code, (302, 204), response.content[:2000])
+        self.private.refresh_from_db()
+        self.assertEqual(self.private.website, 'https://example.com/nou')
+        self.assertEqual(self.private.slug, 'private-radio')
+
     def test_the_add_page_fills_the_slug_from_the_title(self):
         response = self.client.get(reverse('admin:radio_crestin_stations_add'))
         self.assertEqual(response.status_code, 200)
