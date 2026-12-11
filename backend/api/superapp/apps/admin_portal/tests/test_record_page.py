@@ -368,6 +368,7 @@ class TimelineTests(TestCase):
         response = self.client.get(reverse("record_actions_test:auth_group_history", args=[self.group.pk]))
         self.assertContains(response, "Called them")
 
+    @override_settings(TIME_ZONE="Europe/Berlin")  # its own zone: a project's TIME_ZONE (Bucharest here) isn't the test's
     def test_dates_show_the_project_zone_and_utc(self):
         moment = timezone.make_aware(dt.datetime(2001, 2, 24, 10, 44))
         html = str(time_html(moment))

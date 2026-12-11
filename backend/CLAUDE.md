@@ -124,7 +124,7 @@ api/superapp/apps/
 github.com/superapp-labs templates (`.copier-answers.yml` says which version). Update one with
 `django_superapp update superapp/apps/<app>` (pip install django_superapp), do every "Upgrade notes" step it
 prints, and keep our edits small and generic: settings go in `superapp/settings.py`, backup types in
-`backups/config/`, sidebar entries in `radio_crestin/settings.py`.
+`backups/config/`, sidebar entries in `radio_crestin/sidebar.py`.
 - **Dependencies**: `requirements.txt` files give ranges, `constraints.txt` the exact versions; `make lock` (in
   `api/`) recompiles it and runs pip-audit. Django stays on 6.0 until the shared apps support 6.1.
 - **Migrations**: the shared apps ship theirs, except `backups` (`make makemigrations`). `run-migrations.sh`
@@ -165,6 +165,12 @@ class MyModelAdmin(SuperAppModelAdmin):
   `station_song_days` (`services/listening_days.py`). Uptime keeps only each station's latest report, plus
   `status_since`, when its current state (up or down) began: the uptime service moves it in the same UPDATE when
   `is_up` flips ("Down for 2 h · since 14:05").
+
+### The admin's sidebar
+- `radio_crestin/sidebar.py`, in the order of staff's day: the daily entries first (no heading) with a count of what
+  waits on them, then Content (weekly), then Administration (rarely); partners have their own (`PARTNER_PAGES`). A
+  new list joins the entry it belongs to (a section tab, `ui_section`, or a page under it) rather than a new entry;
+  the reachability test (`tests/test_admin_performance.py`) fails for a list nothing links to.
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:

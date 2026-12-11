@@ -3959,7 +3959,7 @@ msgstr "Înainte"
 
 #: site-packages/unfold/templates/unfold/helpers/search.html
 msgid "Search apps and models..."
-msgstr "Caută aplicații și modele…"
+msgstr "Căutați aplicații și modele…"
 
 #: site-packages/unfold/templates/unfold/helpers/shortcuts.html
 msgid "Available shortcuts"
@@ -5059,7 +5059,7 @@ msgstr "Ieși din setări"
 
 #: superapp/apps/admin_portal/settings_groups/templates/admin_portal/settings_groups/index.html
 msgid "Search settings"
-msgstr "Caută în setări"
+msgstr "Căutați în setări"
 
 #: superapp/apps/admin_portal/settings_groups/templates/admin_portal/settings_groups/index.html
 msgid "No settings match your search."
@@ -5362,7 +5362,7 @@ msgstr "%(count)s necesită atenția dumneavoastră"
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/helpers/change_list_filter_vertical.html
 #, python-format
 msgid "Search %(what)s"
-msgstr "Caută %(what)s"
+msgstr "Căutați %(what)s"
 
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/helpers/change_list_filter_vertical.html
 msgid "Reset"
@@ -5385,7 +5385,7 @@ msgstr "Acțiuni"
 
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/helpers/command.html
 msgid "Search records, pages and actions"
-msgstr "Caută înregistrări, pagini și acțiuni"
+msgstr "Căutați înregistrări, pagini și acțiuni"
 
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/helpers/command.html
 #: superapp/apps/radio_crestin/admin/forms.py
@@ -5427,7 +5427,7 @@ msgstr "Nicio potrivire"
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/layouts/skeleton.html
 #: superapp/apps/partners/forms/__init__.py
 msgid "Choose…"
-msgstr "Alege…"
+msgstr "Alegeți…"
 
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/layouts/skeleton.html
 #, python-brace-format
@@ -6275,7 +6275,7 @@ msgstr "Filtrează după %(title)s"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/filter_chips.html
 msgid "More in Filter"
-msgstr "Mai multe în Filtru"
+msgstr "Mai multe în filtru"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/filter_chips.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/data_tables.html
@@ -6611,7 +6611,7 @@ msgstr "Adaugă element"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/lines.html
 msgid "Find or add an item"
-msgstr "Caută sau adaugă un element"
+msgstr "Căutați sau adăugați un element"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/lines.html
 msgid "Items"
@@ -7139,7 +7139,7 @@ msgstr "Toate vizualizările"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/data_tables.html
 msgid "Search by name, email, etc."
-msgstr "Caută după nume, e-mail etc."
+msgstr "Căutați după nume, e-mail etc."
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/data_tables.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/filter.html
@@ -7447,7 +7447,7 @@ msgstr "Filtrează"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/filter.html
 msgid "Search filters"
-msgstr "Caută filtre"
+msgstr "Căutați filtre"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/filter.html
 msgid "No filter by that name."
@@ -7489,7 +7489,7 @@ msgstr "Valoarea maximă"
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/filter_field.html
 #, python-format
 msgid "Search %(title)s"
-msgstr "Caută %(title)s"
+msgstr "Căutați %(title)s"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/filter_field.html
 msgid "Searching…"
@@ -7600,7 +7600,7 @@ msgstr "Adaugă notă"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/activity.html
 msgid "Add a note…"
-msgstr "Adaugă o notă…"
+msgstr "Adăugați o notă…"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/activity.html
 msgid "@mention  **bold**  _italic_"
@@ -7806,13 +7806,13 @@ msgstr "Designul implicit Unfold: gri și violet, fontul Inter, carduri rotunjit
 #: superapp/apps/admin_portal/ui/admin.py
 #, python-format
 msgid "Search by %(fields)s, etc."
-msgstr "Caută după %(fields)s etc."
+msgstr "Căutați după %(fields)s etc."
 
 #: superapp/apps/admin_portal/ui/admin.py
 #: superapp/apps/radio_crestin/admin/station_display.py
 #, python-format
 msgid "Search by %(fields)s"
-msgstr "Caută după %(fields)s"
+msgstr "Căutați după %(fields)s"
 
 #: superapp/apps/admin_portal/ui/admin.py
 #, python-format
@@ -8795,7 +8795,7 @@ msgstr "Referință"
 
 #: superapp/apps/admin_portal/ui/gallery_inputs.py
 msgid "Search customers"
-msgstr "Caută clienți"
+msgstr "Căutați clienți"
 
 #: superapp/apps/admin_portal/ui/gallery_inputs.py
 msgid "Price"
@@ -10786,6 +10786,7 @@ msgstr "Public: apare sub recenzie pe site și în aplicații, cu numele stație
 #: superapp/apps/radio_crestin/models/stations_now_playing.py
 #: superapp/apps/radio_crestin/models/stations_now_playing_history.py
 #: superapp/apps/radio_crestin/models/stations_uptime.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Station"
 msgstr "Stație"
 
@@ -10799,6 +10800,7 @@ msgstr "Stație"
 #: superapp/apps/radio_crestin/models/station_song_days.py
 #: superapp/apps/radio_crestin/models/stations_now_playing.py
 #: superapp/apps/radio_crestin/models/stations_now_playing_history.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Song"
 msgstr "Melodie"
 
@@ -10823,15 +10825,13 @@ msgstr "Recenziile apar aici când ascultătorii dau o notă stațiilor dumneavo
 
 #: superapp/apps/partners/admin/partner_reviews.py
 msgid "Search by message, reply or song"
-msgstr "Caută după mesaj, răspuns sau melodie"
+msgstr "Căutați după mesaj, răspuns sau melodie"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/partners/admin/partner_songs.py
-#: superapp/apps/radio_crestin/admin/agreements.py
 #: superapp/apps/radio_crestin/admin/reviews.py
-#: superapp/apps/radio_crestin/admin/station_owners.py
 msgid "Review"
-msgstr "Verificare"
+msgstr "Recenzie"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 msgid "Stars only, no message"
@@ -10975,22 +10975,23 @@ msgstr "Fără recenzii"
 
 #: superapp/apps/partners/admin/partner_songs.py
 msgid "The songs your stations played, how many listened and what listeners said. A day is counted once it is over."
-msgstr "Melodiile difuzate de stațiile dumneavoastră, câți le-au ascultat și ce au spus ascultătorii. O zi se numără după ce se încheie."
+msgstr "Melodiile difuzate de stațiile dumneavoastră, câți le-au ascultat și ce au spus ascultătorii. O zi se numără după ce s-a încheiat."
 
 #: superapp/apps/partners/admin/partner_songs.py
 msgid "Songs appear here the day after your stations play them, when we recognise the song."
-msgstr "Melodiile apar aici a doua zi după ce le difuzează stațiile dumneavoastră, când recunoaștem melodia."
+msgstr "Melodiile apar aici a doua zi după ce le difuzează stațiile dumneavoastră, dacă le recunoaștem."
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/admin/songs.py
 msgid "Search by song or artist"
-msgstr "Caută după melodie sau artist"
+msgstr "Căutați după melodie sau artist"
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/admin/artists.py
 #: superapp/apps/radio_crestin/admin/songs.py
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/songs.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Artist"
 msgstr "Artist"
 
@@ -11042,7 +11043,7 @@ msgstr "Nicio difuzare în ultimele 30 de zile"
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Latest reviews"
-msgstr "Cele mai recente recenzii"
+msgstr "Ultimele recenzii"
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/models/reviews.py
@@ -11052,7 +11053,7 @@ msgstr "Stele"
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No reviews yet"
-msgstr "Încă nu există recenzii"
+msgstr "Nicio recenzie încă"
 
 #: superapp/apps/partners/admin/partner_stations.py
 msgid "In the apps"
@@ -11353,11 +11354,11 @@ msgstr "Niciun ascultător raportat în ultima oră"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "No listener counts on these days yet"
-msgstr "Încă nu există un număr de ascultători în aceste zile"
+msgstr "Încă nu avem numărul ascultătorilor în aceste zile"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "No songs counted on these days yet"
-msgstr "Încă nu s-a numărat nicio melodie în aceste zile"
+msgstr "Încă nu avem melodii numărate în aceste zile"
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/overview_widgets.py
@@ -11388,7 +11389,7 @@ msgstr "Ascultă acum"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "A day is counted once it is over: today shows tomorrow."
-msgstr "O zi se numără după ce se încheie: ziua de azi apare mâine."
+msgstr "O zi se numără după ce s-a încheiat: ziua de azi apare mâine."
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "How many listened at once on average, from the listener count your stations' servers report at every change (a count stands until the next, 30 minutes at most); several stations add up. "
@@ -11396,7 +11397,7 @@ msgstr "Câți au ascultat în același timp, în medie, după numărul de ascul
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Listening hours"
-msgstr "Ore de ascultare"
+msgstr "Ore ascultate"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Listeners multiplied by the time they listened: 10 listeners for an hour are 10 hours. "
@@ -12144,7 +12145,7 @@ msgstr "Avem modificări de la dumneavoastră pe care încă le verificăm. Pân
 
 #: superapp/apps/partners/templates/partners/admin/home.html
 msgid "A day is counted once it is over: today's numbers show tomorrow. Only totals: nothing about any one listener."
-msgstr "O zi se numără după ce se încheie: cifrele de azi apar mâine. Doar totaluri: nimic despre vreun ascultător anume."
+msgstr "O zi se numără după ce s-a încheiat: cifrele de azi apar mâine. Doar totaluri: nimic despre vreun ascultător anume."
 
 #: superapp/apps/partners/templates/partners/admin/home.html
 msgid "Your pages are in the menu on the left."
@@ -12512,6 +12513,12 @@ msgstr "Activitate"
 #: superapp/apps/radio_crestin/admin/agreements.py
 msgid "Sent to"
 msgstr "Trimis la"
+
+#: superapp/apps/radio_crestin/admin/agreements.py
+#: superapp/apps/radio_crestin/admin/station_owners.py
+msgctxt "changes to check"
+msgid "Review"
+msgstr "Verificare"
 
 #: superapp/apps/radio_crestin/admin/agreements.py
 msgid "nothing applied"
@@ -13140,7 +13147,7 @@ msgstr "Sesiuni de ascultare"
 
 #: superapp/apps/radio_crestin/admin/app_users.py
 msgid "Search by email, device ID or model"
-msgstr "Caută după e-mail, ID de dispozitiv sau model"
+msgstr "Căutați după e-mail, ID de dispozitiv sau model"
 
 #: superapp/apps/radio_crestin/admin/app_users.py
 #: superapp/apps/radio_crestin/admin/share_links.py
@@ -13245,7 +13252,7 @@ msgstr "Un cântăreț, o formație sau un cor, cu fotografie"
 
 #: superapp/apps/radio_crestin/admin/artists.py
 msgid "Search by name"
-msgstr "Caută după nume"
+msgstr "Căutați după nume"
 
 #: superapp/apps/radio_crestin/admin/artists.py
 #: superapp/apps/radio_crestin/admin/songs.py
@@ -13293,7 +13300,7 @@ msgstr "Aplicațiile TV afișează aceste imagini în spatele playerului, în or
 
 #: superapp/apps/radio_crestin/admin/background_images.py
 msgid "Search by description or photographer"
-msgstr "Caută după descriere sau fotograf"
+msgstr "Căutați după descriere sau fotograf"
 
 #: superapp/apps/radio_crestin/admin/background_images.py
 #, python-format
@@ -13490,7 +13497,7 @@ msgstr "Un verset cu dată apare în aplicațiile TV în ziua respectivă."
 
 #: superapp/apps/radio_crestin/admin/daily_verses.py
 msgid "Search by reference or text"
-msgstr "Caută după referință sau text"
+msgstr "Căutați după referință sau text"
 
 #: superapp/apps/radio_crestin/admin/daily_verses.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -13582,7 +13589,7 @@ msgstr "Răspunsurile apar aici când cineva trimite un formular."
 
 #: superapp/apps/radio_crestin/admin/forms.py
 msgid "Search by device ID or form"
-msgstr "Caută după ID de dispozitiv sau formular"
+msgstr "Căutați după ID de dispozitiv sau formular"
 
 #: superapp/apps/radio_crestin/admin/forms.py
 #, python-format
@@ -13644,7 +13651,7 @@ msgstr "O sesiune apare aici când cineva ascultă fluxul unei stații."
 
 #: superapp/apps/radio_crestin/admin/listening_sessions.py
 msgid "Search by station, listener or IP address"
-msgstr "Caută după stație, ascultător sau adresă IP"
+msgstr "Căutați după stație, ascultător sau adresă IP"
 
 #: superapp/apps/radio_crestin/admin/listening_sessions.py
 msgid "Duration"
@@ -13677,7 +13684,7 @@ msgstr "Articolele apar aici când se citește feedul unei stații."
 
 #: superapp/apps/radio_crestin/admin/posts.py
 msgid "Search by title or station"
-msgstr "Caută după titlu sau stație"
+msgstr "Căutați după titlu sau stație"
 
 #: superapp/apps/radio_crestin/admin/reviews.py
 #: superapp/apps/radio_crestin/models/reviews.py
@@ -13711,7 +13718,7 @@ msgstr "Recenziile apar aici când ascultătorii dau o notă unei stații sau un
 
 #: superapp/apps/radio_crestin/admin/reviews.py
 msgid "Search by message, station or song"
-msgstr "Caută după mesaj, stație sau melodie"
+msgstr "Căutați după mesaj, stație sau melodie"
 
 #: superapp/apps/radio_crestin/admin/reviews.py
 msgid "a deleted login"
@@ -13837,7 +13844,7 @@ msgstr "Adăugați un ID de dispozitiv ca să fie înregistrat mereu sau nicioda
 
 #: superapp/apps/radio_crestin/admin/session_recording.py
 msgid "Search by device ID or note"
-msgstr "Caută după ID de dispozitiv sau notă"
+msgstr "Căutați după ID de dispozitiv sau notă"
 
 #: superapp/apps/radio_crestin/admin/share_links.py
 #: superapp/apps/radio_crestin/sidebar.py
@@ -13858,7 +13865,7 @@ msgstr "Ultimele vizite"
 
 #: superapp/apps/radio_crestin/admin/share_links.py
 msgid "Search by link ID or user"
-msgstr "Caută după ID-ul linkului sau utilizator"
+msgstr "Căutați după ID-ul linkului sau utilizator"
 
 #: superapp/apps/radio_crestin/admin/share_links.py
 msgid "Share URL"
@@ -13898,7 +13905,7 @@ msgstr "O vizită apare aici când cineva deschide un link de distribuire."
 
 #: superapp/apps/radio_crestin/admin/share_links.py
 msgid "Search by link ID, IP or referrer"
-msgstr "Caută după ID-ul linkului, IP sau pagina de proveniență"
+msgstr "Căutați după ID-ul linkului, IP sau pagina de proveniență"
 
 #: superapp/apps/radio_crestin/admin/share_links.py
 #: superapp/apps/radio_crestin/models/share_links.py
@@ -13924,7 +13931,7 @@ msgstr "O copertă se verifică prima dată când o trimite o stație."
 
 #: superapp/apps/radio_crestin/admin/song_thumbnail_checks.py
 msgid "Search by URL or SHA-256"
-msgstr "Caută după URL sau SHA-256"
+msgstr "Căutați după URL sau SHA-256"
 
 #: superapp/apps/radio_crestin/admin/song_thumbnail_checks.py
 msgid "Placeholder"
@@ -15024,6 +15031,7 @@ msgstr "Refuză"
 
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/contact_messages.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Station owner"
 msgstr "Proprietar de stație"
 
@@ -17144,6 +17152,14 @@ msgstr "Dispozitive cu aplicația"
 msgid "Devices that opened the app in the period, by platform. A device is forgotten 7 days after it registered and registers again when the app opens."
 msgstr "Dispozitivele care au deschis aplicația în perioada aleasă, după platformă. Un dispozitiv iese din evidență la 7 zile după ce s-a înregistrat și se înregistrează din nou când deschide aplicația."
 
+#: superapp/apps/radio_crestin/search.py
+msgid "Station group"
+msgstr "Grup de stații"
+
+#: superapp/apps/radio_crestin/search.py
+msgid "App user"
+msgstr "Utilizator al aplicației"
+
 #: superapp/apps/radio_crestin/services/agreement_changes.py
 msgid "Radio Creștin"
 msgstr "Radio Creștin"
@@ -18101,6 +18117,14 @@ msgstr "Rezultate de grup"
 #: superapp/apps/tasks/settings.py
 msgid "Scheduled tasks"
 msgstr "Sarcini programate"
+
+#: superapp/templates/components/container.html
+msgid "Back to sign in"
+msgstr "Înapoi la autentificare"
+
+#: superapp/templates/components/container.html
+msgid "Need help?"
+msgstr "Aveți nevoie de ajutor?"
 
 msgid "Algerian Arabic"
 msgstr "Arabă algeriană"

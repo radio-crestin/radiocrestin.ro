@@ -281,6 +281,7 @@ class RecordPageTests(TestCase):
         self.client.force_login(_user("viewer", is_staff=True, is_superuser=True))
         self.group = Group.objects.create(name="Editor One")
 
+    @override_settings(TIME_ZONE="Europe/Berlin")  # its own zone: a project's TIME_ZONE (Bucharest here) isn't the test's
     def test_a_rail_fieldset_shows_dates_as_cells_do(self):
         moment = timezone.make_aware(dt.datetime(2001, 2, 24, 10, 44))
         entry = LogEntry.objects.create(

@@ -29,6 +29,8 @@ RECENT_PLAYS = 5
 # History rows read to find the last five plays: listener-count changes repeat a play's row.
 RECENT_ROWS_READ = 60
 SOURCE_LABELS = {True: '', False: 'info'}
+# The music catalogue, one section in the sidebar ("Music"): its lists as tabs.
+MUSIC_SECTION = (_('Music'), ('radio_crestin.songs', 'radio_crestin.artists', 'radio_crestin.songthumbnailchecks'))
 
 
 def without_cover_q():
@@ -100,6 +102,7 @@ class SongsAdmin(SuperAppModelAdmin):
         QuickFilter('by-hand', _('Added by hand'), q=Q(dirty_metadata=False), more=True),
     )
     ui_empty_text = _('Songs appear here when a station plays them.')
+    ui_section = MUSIC_SECTION
     ui_related = (
         ('reviews', {'columns': ('stars_display', 'message_preview', 'station', 'created_at'), 'add': False}),
     )
