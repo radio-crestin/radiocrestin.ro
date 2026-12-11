@@ -19415,3 +19415,29 @@ msgstr[2] "%(count)d de ascultători acum"
 #: superapp/apps/partners/admin/partner_station_list.py
 msgid "To check"
 msgstr "De revizuit"
+
+#: superapp/apps/partners/templates/partners/admin/home.html
+msgid "A day's numbers appear the next day. We show only totals, never anything about one listener."
+msgstr "Cifrele unei zile apar a doua zi. Arătăm doar totaluri, niciodată date despre un ascultător anume."
+
+#: superapp/apps/partners/templates/partners/admin/station.html
+msgid "The station"
+msgstr "Stația"
+
+#. Translators: on a phone the title has ~160 px beside "+ Add" and "Edit": a soft hyphen (U+00AD) in a long
+#. word says where it may break ("dumnea\u00advoastră").
+#: superapp/apps/partners/views/home.py
+#, python-format
+msgid "All your stations (%(count)s)"
+msgstr "Toate stațiile (%(count)s)"
+
+#: superapp/apps/partners/views/home.py
+#, python-format
+msgctxt "stations"
+msgid "All (%(count)s)"
+msgstr "Toate (%(count)s)"
+
+#: superapp/apps/partners/views/home.py
+msgctxt "stations"
+msgid "All"
+msgstr "Toate"

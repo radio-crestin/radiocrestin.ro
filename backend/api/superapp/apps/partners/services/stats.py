@@ -12,7 +12,7 @@ Where they come from:
   the peak is the most listeners one station had at once.
 - Reviews: the verified reviews (those the apps show) a song got on the owner's stations.
 
-The station shown: all of the owner's, or the one chosen on the home page (kept in the session). Days are cached per
+The stations shown: all of the owner's, or the one the home page's URL names (`?station=<id>`). Days are cached per
 set of stations and range a few minutes (overview_cache.kept), left behind as soon as new days are filled.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ from ..access import owner_for
 
 NOW_SECONDS = 60
 DAYS_SECONDS = 300
-CHOSEN_STATION = 'partners_station'  # the session's key: the station the home page shows (none: all)
+STATION = 'station'  # the home page's ?station=<id>: one of the owner's stations; none (or "all"): all of them
 ALL = 'all'
 AVERAGE, HOURS, PEAK, PLAYS = 'average', 'hours', 'peak', 'plays'
 LISTED = 5
@@ -53,25 +53,17 @@ def owned_stations(request) -> list[Stations]:
     return station_owners.stations_of(owner) if owner is not None else []
 
 
-def choose_station(request, value: str | None) -> None:
-    """Keeps the home page's choice: a station of the owner's (404 for any other), or all of them."""
-    if value is None:
-        return
-    if value in ('', ALL):
-        request.session.pop(CHOSEN_STATION, None)
-        return
-    if not any(str(station.pk) == value for station in owned_stations(request)):
-        raise Http404
-    request.session[CHOSEN_STATION] = int(value)
-
-
 def chosen_station(request, owned: list[Stations] | None = None) -> Stations | None:
-    """The station chosen (one of the owner's still), or the only one."""
+    """The station the URL names (`?station=<id>`: one of the owner's, 404 for any other), or the only one; None: all
+    of them. Only the URL chooses: a visit without it shows them all."""
     owned = owned_stations(request) if owned is None else owned
-    if len(owned) == 1:
-        return owned[0]
-    chosen = request.session.get(CHOSEN_STATION)
-    return next((station for station in owned if station.pk == chosen), None)
+    value = request.GET.get(STATION, '')
+    if value and value != ALL:
+        found = next((station for station in owned if str(station.pk) == value), None)
+        if found is None:
+            raise Http404
+        return found
+    return owned[0] if len(owned) == 1 else None
 
 
 def shown_stations(request) -> list[Stations]:
@@ -412,7 +404,7 @@ def latest_reviews(song_id: int, stations, shown: int = LISTED) -> Rows:
 
 
 __all__ = [
-    'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'by_hour', 'choose_station', 'chosen_station', 'days_of',
+    'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'by_hour', 'chosen_station', 'days_of',
     'latest_reviews', 'listening_now', 'metric', 'owned_stations', 'per_station', 'shown_stations', 'song_on_stations',
     'song_period', 'songs_played', 'top_songs', 'total_now',
 ]

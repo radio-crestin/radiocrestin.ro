@@ -131,9 +131,13 @@ the admin (`/portal/`: `radio_crestin/views/overview.py` hands a partner to part
 Overview) is a dashboard of admin_portal widgets on page `partner` (partners `dashboard_widgets.py`; numbers:
 `services/stats.py`): listening now, average listeners, listening hours, peak listeners and songs played over the
 toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; the uptime of
-its streams and their latest outages; each station, for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
-owner's station is a 404). Widgets answer only station owners (403 for staff and producers); a producer's home has no
-numbers.
+its streams and their latest outages; each station, for an owner of several, each row a link to that station's page.
+It opens on all the owner's stations, every time ("All your stations (3)"); the "Station" chip in the toolbar's row
+picks one, with its logo (a list with a search field from 9 stations), and the URL keeps it (`?station=<id>`, so a
+link or the back button shows the same; another owner's station is a 404). The page names it as the dashboard's
+own parameter (admin_portal `register_dashboard_params`): the toolbar's chips and form keep it, every widget's
+fragment gets it, and its cache key counts it. Widgets answer only station owners (403 for staff and producers); a
+producer's home has no numbers.
 
 - Now: each station's own count (reported in the last hour) plus those listening through our stream (sessions active
   in the last minute), as the apps add them.
