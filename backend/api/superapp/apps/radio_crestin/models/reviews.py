@@ -1,6 +1,10 @@
+from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.validators import MinValueValidator, MaxValueValidator
+
+# The longest station reply (as the longest review message).
+MAX_STATION_REPLY_LENGTH = 2000
 
 
 class Reviews(models.Model):
@@ -60,6 +64,28 @@ class Reviews(models.Model):
     message = models.TextField(_("Message"), blank=True, null=True)
     verified = models.BooleanField(_("Verified"), default=True)
 
+    email = models.EmailField(
+        _("Reviewer's email"), max_length=254, blank=True, default='',
+        help_text=_("Optional and private: kept only to email the reviewer the station's reply. Never served."),
+    )
+
+    # The station's public reply, written by its owner in the partner portal (partners app). Staff can hide it.
+    station_reply = models.TextField(_("Station reply"), max_length=MAX_STATION_REPLY_LENGTH, blank=True, default='')
+    station_reply_at = models.DateTimeField(_("Replied at"), null=True, blank=True,
+                                            help_text=_("When the reply was written or last edited."))
+    station_reply_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name=_("Replied by"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='review_replies',
+    )
+    station_reply_hidden_at = models.DateTimeField(
+        _("Reply hidden at"), null=True, blank=True,
+        help_text=_("Set when staff hide the reply: the API and the apps show none while it is."),
+    )
+    station_reply_emailed_at = models.DateTimeField(
+        _("Reply emailed at"), null=True, blank=True,
+        help_text=_("When the reviewer was last emailed the reply (at most once every 10 minutes)."),
+    )
+
     class Meta:
         managed = True
         verbose_name = _("review")
@@ -84,6 +110,11 @@ class Reviews(models.Model):
             models.Index(fields=['song']),
             models.Index(fields=['created_at'], name='reviews_created_at_idx'),
         ]
+
+    @property
+    def public_reply(self) -> str:
+        """The reply the API serves: none while staff hide it."""
+        return '' if self.station_reply_hidden_at else self.station_reply
 
     def __str__(self):
         station_title = self.station.title if self.station else "Unknown"

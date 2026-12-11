@@ -35,6 +35,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from unfold.admin import checkbox as _unfold_checkbox
 from unfold.decorators import display
+from unfold.paginator import InfinitePaginator
 
 from superapp.apps.admin_portal.ui import list_views, policy
 from superapp.apps.admin_portal.ui.containers import ContainerChangeListMixin
@@ -330,18 +331,34 @@ class UIChangeList(ContainerChangeListMixin, ChangeList):
             return []
         return list(self.paginator.get_elided_page_range(self.page_num, on_each_side=2, on_ends=1))
 
+    # Unfold's InfinitePaginator counts nothing (its count is a sentinel): set by get_results while a full page leaves
+    # the total unknown.
+    ui_uncounted = False
+
+    def get_results(self, request: HttpRequest) -> None:
+        super().get_results(request)
+        if isinstance(self.paginator, InfinitePaginator):
+            # A page that isn't full tells the true total (0 for an empty list: its empty state); a full one doesn't.
+            self.ui_uncounted = len(self.result_list) >= self.list_per_page
+            if not self.ui_uncounted:
+                self.result_count = (self.page_num - 1) * self.list_per_page + len(self.result_list)
+
     def ui_range(self) -> tuple[int, int]:
         start = (self.page_num - 1) * self.list_per_page + 1 if self.result_count else 0
         return start, min(self.result_count, self.page_num * self.list_per_page)
 
     def ui_pager(self) -> dict[str, Any]:
-        """"Viewing 1–20 of 844 results" and the Previous / Next links ("" at the ends)."""
+        """"Viewing 1–20 of 844 results" (just "1–20" when the total isn't counted) and the Previous / Next links
+        ("" at the ends)."""
         start, end = self.ui_range()
-        last = self.paginator.num_pages
+        if isinstance(self.paginator, InfinitePaginator):
+            last = self.page_num + 1 if self.ui_uncounted else self.page_num
+        else:
+            last = self.paginator.num_pages
         return {
             "start": start,
             "end": end,
-            "total": self.result_count,
+            "total": None if self.ui_uncounted else self.result_count,
             "previous": self.get_query_string({PAGE_VAR: self.page_num - 1}, remove=[LOOK_VAR]) if self.page_num > 1 else "",
             "next": self.get_query_string({PAGE_VAR: self.page_num + 1}, remove=[LOOK_VAR]) if self.page_num < last else "",
         }
@@ -352,6 +369,7 @@ class UIChangeListMixin:
     admin needs Unfold's own (ui/policy.py).
 
     ui_summary            one plain sentence under the title (or get_ui_summary)
+    ui_title              the list's title when it isn't the model's plural (default: capfirst(verbose_name_plural))
     ui_section            (title, ("app_label.model_name", ...)): lists shown as one section, Stripe's Transactions
                           ("Payments | Payouts"): the section's title, then a tab per list the person may view, the
                           current one underlined (get_ui_section); set it on each member's admin
@@ -393,6 +411,8 @@ class UIChangeListMixin:
 
     ui_list: ClassVar[bool | None] = None  # None: the theme's list unless the admin needs Unfold's (ui/policy.py)
     ui_summary: ClassVar[str | Promise | None] = None
+    # The list's title when it isn't the model's plural (the sidebar's word for it: "Invitations" for invites).
+    ui_title: ClassVar[str | Promise | None] = None
     ui_section: ClassVar[tuple[str | Promise, tuple[str, ...]] | None] = None
     ui_quick_filters: ClassVar[Sequence[QuickFilter]] = ()
     ui_views: ClassVar[Sequence[tuple[Any, ...]]] = ()
@@ -657,7 +677,7 @@ class UIChangeListMixin:
         section = self.get_ui_section(request)
         return {
             "ui_page": PageHeader(
-                title=section["title"] if section else capfirst(self.opts.verbose_name_plural),
+                title=section["title"] if section else self.ui_title or capfirst(self.opts.verbose_name_plural),
                 summary=None if section else self.get_ui_summary(request, cl),  # Stripe: the tabs right under the title
                 primary=self._ui_add_action(request),
                 actions=self.get_ui_actions(request),
@@ -696,6 +716,8 @@ class UIChangeListMixin:
         context = getattr(response, "context_data", None)
         if self.ui_list and isinstance(context, dict) and isinstance(context.get("cl"), UIChangeList):
             context.update(self.ui_list_context(request, context["cl"]))
+            if self.ui_title:
+                context["title"] = self.ui_title  # the browser tab says it too
             if request.headers.get("X-UI-Push") == "1" and is_htmx(request):
                 # The Filter popover's Apply (js/components/filters.js): htmx puts the new address in the history.
                 response["HX-Push-Url"] = request.get_full_path()

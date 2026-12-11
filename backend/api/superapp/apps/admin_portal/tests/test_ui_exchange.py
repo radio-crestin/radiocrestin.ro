@@ -504,6 +504,46 @@ class ExchangeSettingsTests(SimpleTestCase):
         self.assertEqual([problem.id for problem in check_import_limits()], ["admin_portal.E107"] * 2)
 
 
+class ExportShownImportSetUpTests(SimpleTestCase):
+    """Export what's shown, import if set up (the module's docstring)."""
+
+    def setUp(self):
+        from django.test import RequestFactory  # noqa: PLC0415
+
+        self.request = RequestFactory().get("/")
+
+    def test_import_only_with_a_resource_of_its_own(self):
+        self.assertFalse(_group_admin().import_set_up())
+        self.assertTrue(_group_admin(resource_classes=[ExchangeGroupResource]).import_set_up())
+        self.assertFalse(_group_admin(resource_classes=[ExchangeGroupResource], ui_import=False).import_set_up())
+        self.assertTrue(_group_admin(ui_import=True).import_set_up())
+
+    def test_the_default_export_holds_the_shown_fields_and_no_secret(self):
+        shown = {"list_display": ["name"], "fields": ["name", "permissions"]}
+        self.assertEqual(_group_admin(**shown).default_export_fields(self.request), ["id", "name", "permissions"])
+        self.assertEqual(_group_admin(list_display=["name"], fields=["name"]).default_export_fields(self.request),
+                         ["id", "name"])  # permissions: not shown
+        for secret in ({"secret_fields": ("name",)}, {"export_exclude": ("name",)},
+                       {"export_secret_pattern": "^name$"}):
+            with self.subTest(secret):
+                self.assertNotIn("name", _group_admin(**shown, **secret).default_export_fields(self.request))
+        resource = _group_admin(**shown).get_export_resource_classes(self.request)[0]
+        self.assertEqual([field.column_name for field in resource().get_export_fields()], ["id", "name", "permissions"])
+        named = _group_admin(resource_classes=[ExchangeGroupResource]).get_export_resource_classes(self.request)
+        self.assertEqual(list(named), [ExchangeGroupResource])
+
+    def test_the_secret_pattern(self):
+        import re  # noqa: PLC0415
+
+        from ..ui.data_exchange import EXPORT_SECRET_PATTERN  # noqa: PLC0415
+
+        caught = ["password", "fcm_token", "client_secret", "playlist_api_key", "token_hash", "key_hash", "ip",
+                  "ip_address", "device_last_ip", "visitor_ip", "session_id", "anonymous_session_id", "session_key"]
+        kept = ["name", "description", "zip_code", "email", "listening_session", "shipping"]
+        self.assertEqual([n for n in caught if not re.search(EXPORT_SECRET_PATTERN, n, re.IGNORECASE)], [])
+        self.assertEqual([n for n in kept if re.search(EXPORT_SECRET_PATTERN, n, re.IGNORECASE)], [])
+
+
 class GalleryExchangeTests(TestCase):
     """The gallery's sample dialogs draw the real templates."""
 

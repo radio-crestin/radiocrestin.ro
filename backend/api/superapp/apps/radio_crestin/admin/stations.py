@@ -67,7 +67,8 @@ TABLE_ADD_LABELS = (_("Add metadata scraper"), _("Add stream"), _("Add playlist 
 class StationResource(resources.ModelResource):
     class Meta:
         model = Stations
-        exclude = ('latest_station_uptime', 'latest_station_now_playing')
+        # The playlist API key is a credential: neither exported nor set by an import ("Regenerate playlist API key").
+        exclude = ('latest_station_uptime', 'latest_station_now_playing', 'playlist_api_key')
         import_id_fields = ('id',)
 
 
@@ -171,7 +172,7 @@ FIELD_LABELS = {
 
 @admin.register(Stations, site=superapp_admin_site)
 class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdmin):
-    resource_class = StationResource
+    resource_classes = [StationResource]  # (resource_class is deprecated in django-import-export 4)
     # Unfold's full add page: it fills the slug from the title as you type (prepopulated_fields' script).
     ui_add_dialog = False
     ui_add_label = _("Add station")

@@ -82,6 +82,8 @@ STATION_FIELDS_BLOCK = '''    __typename
       message
       created_at
       updated_at
+      station_reply
+      station_reply_at
     }
     reviews_stats {
       __typename
@@ -147,9 +149,9 @@ query GetStationPlaylist($station_slugs: [String!]) @cached(ttl: 0) {
 '''
 
 REVIEWS_GRAPHQL_QUERY = '''
-query GetReviews($station_id: Int, $station_slug: String) @cache_control(max_age: 30, max_stale: 30, stale_while_revalidate: 30) @cached(ttl: 0) {
+query GetReviews($station_id: Int, $station_slug: String, $limit: Int, $offset: Int) @cache_control(max_age: 30, max_stale: 30, stale_while_revalidate: 30) @cached(ttl: 0) {
   __typename
-  reviews(station_id: $station_id, station_slug: $station_slug) {
+  reviews(station_id: $station_id, station_slug: $station_slug, limit: $limit, offset: $offset) {
     __typename
     id
     station_id
@@ -158,6 +160,8 @@ query GetReviews($station_id: Int, $station_slug: String) @cache_control(max_age
     message
     created_at
     updated_at
+    station_reply
+    station_reply_at
   }
 }
 '''
