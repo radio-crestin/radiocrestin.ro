@@ -17,8 +17,8 @@ class SongThumbnailChecks(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Song Thumbnail Check")
-        verbose_name_plural = _("Song Thumbnail Checks")
+        verbose_name = _("Song cover check")
+        verbose_name_plural = _("Song cover checks")
         db_table = 'song_thumbnail_checks'
         ordering = ('-created_at',)
 

@@ -20,8 +20,8 @@ class StationStreams(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Stream")
-        verbose_name_plural = _("Station Streams")
+        verbose_name = _("Stream")
+        verbose_name_plural = _("Streams")
         db_table = 'station_streams'
         unique_together = (('station', 'stream_url'),)
         ordering = ('station', 'station_stream_order',)

@@ -20,8 +20,8 @@ class FormSubmission(models.Model):
         managed = True
         db_table = 'form_submissions'
         ordering = ('-created_at',)
-        verbose_name = _("Form Submission")
-        verbose_name_plural = _("Form Submissions")
+        verbose_name = _("Form answer")
+        verbose_name_plural = _("Form answers")
         indexes = [models.Index(fields=['form', 'device_id'], name='form_submission_device_idx')]
 
     def __str__(self):

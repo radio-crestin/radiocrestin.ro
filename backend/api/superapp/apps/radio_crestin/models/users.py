@@ -58,8 +58,8 @@ class AppUsers(models.Model):
     class Meta:
         managed = True
         db_table = 'app_users'
-        verbose_name = _("App User")
-        verbose_name_plural = _("App Users")
+        verbose_name = _("App user")
+        verbose_name_plural = _("App users")
 
     def save(self, *args, **kwargs):
         self.device_app_version_code = version_code(self.device_app_version)

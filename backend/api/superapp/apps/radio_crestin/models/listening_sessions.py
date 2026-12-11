@@ -69,8 +69,8 @@ class ListeningSessions(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Listening Session")
-        verbose_name_plural = _("Listening Sessions")
+        verbose_name = _("Listening session")
+        verbose_name_plural = _("Listening sessions")
         db_table = 'listening_sessions'
         ordering = ('-last_activity',)
         indexes = [

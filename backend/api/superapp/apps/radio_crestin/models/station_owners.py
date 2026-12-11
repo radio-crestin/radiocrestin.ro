@@ -66,8 +66,8 @@ class StationOwner(models.Model):
         managed = True
         db_table = 'station_owners'
         ordering = ('name',)
-        verbose_name = _("Station Owner")
-        verbose_name_plural = _("Station Owners")
+        verbose_name = _("Station owner")
+        verbose_name_plural = _("Station owners")
 
     def __str__(self):
         return self.name or self.legal_name or self.email or f'#{self.pk}'

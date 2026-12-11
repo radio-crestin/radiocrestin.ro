@@ -47,8 +47,8 @@ class AnnouncementCategory(models.Model):
         managed = True
         db_table = 'announcement_categories'
         ordering = ('ordering', 'slug')
-        verbose_name = _("Announcement Category")
-        verbose_name_plural = _("Announcement Categories")
+        verbose_name = _("Announcement category")
+        verbose_name_plural = _("Announcement categories")
 
     def __str__(self):
         return self.name

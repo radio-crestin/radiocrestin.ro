@@ -86,8 +86,8 @@ class FormQuestion(models.Model):
         managed = True
         db_table = 'form_questions'
         ordering = ('order', 'id')
-        verbose_name = _("Form Question")
-        verbose_name_plural = _("Form Questions")
+        verbose_name = _("Question")
+        verbose_name_plural = _("Questions")
 
     def __str__(self):
         return self.text

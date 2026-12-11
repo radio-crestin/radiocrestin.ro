@@ -77,8 +77,8 @@ class ContactMessage(models.Model):
         managed = True
         db_table = 'contact_messages'
         ordering = ('-created_at',)
-        verbose_name = _("Contact Message")
-        verbose_name_plural = _("Contact Messages")
+        verbose_name = _("Contact message")
+        verbose_name_plural = _("Contact messages")
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.subject or self.email}"
@@ -107,8 +107,8 @@ class ContactMessageImage(models.Model):
         managed = True
         db_table = 'contact_message_images'
         ordering = ('message', 'id')
-        verbose_name = _("Contact Message Image")
-        verbose_name_plural = _("Contact Message Images")
+        verbose_name = _("Contact message image")
+        verbose_name_plural = _("Contact message images")
 
     def __str__(self):
         return self.image.name

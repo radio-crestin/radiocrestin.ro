@@ -355,8 +355,8 @@ class AnnouncementImage(models.Model):
         managed = True
         db_table = 'announcement_images'
         ordering = ('created_at',)
-        verbose_name = _("Announcement Image")
-        verbose_name_plural = _("Announcement Images")
+        verbose_name = _("Page image")
+        verbose_name_plural = _("Page images")
 
     def __str__(self):
         return self.caption or self.image.name

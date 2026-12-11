@@ -67,8 +67,8 @@ class AnnouncementSettings(models.Model):
     class Meta:
         managed = True
         db_table = 'announcement_settings'
-        verbose_name = _("Announcement Settings")
-        verbose_name_plural = _("Announcement Settings")
+        verbose_name = _("Announcement settings")
+        verbose_name_plural = _("Announcement settings")
 
     def __str__(self):
         autoplay = f'{self.autoplay_seconds}s' if self.autoplay_seconds else 'no autoplay'
