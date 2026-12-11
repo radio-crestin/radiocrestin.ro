@@ -33,10 +33,17 @@ struct StationReviewsSheet: View {
     var body: some View {
         ZStack {
             Theme.background.opacity(0.96).ignoresSafeArea()
+            // Each column a focus section down the whole screen: Left from a
+            // review far down the list reaches the buttons at the top, and
+            // Right from them a review.
             HStack(alignment: .top, spacing: 80) {
                 side
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .focusSection()
                 content
                     .frame(width: 1040, alignment: .topLeading)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .focusSection()
             }
             .padding(.horizontal, Theme.Spacing.xxl)
             .padding(.top, 70)
