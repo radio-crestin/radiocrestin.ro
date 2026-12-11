@@ -1,6 +1,9 @@
 {% extends "ui/layouts/page.html" %}
 {% load i18n ui unfold %}
-{% comment %}"My account" (views/account.py AccountPage): the sign-in, the owner, the terms, the emails, the way out.{% endcomment %}
+{% comment %}
+"My account" (views/account.py AccountPage): the sign-in, the owner, a station owner's public contacts (changed on
+their own page, views/details.py ContactsPage), the terms, the emails, the way out.
+{% endcomment %}
 {% block page %}
 <div class="el-stack-lg max-w-2xl">
     {% if terms_banner %}{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}{% endif %}
@@ -22,6 +25,19 @@
             </dl>
         </div>
     </section>
+    {% if contacts is not None %}
+    <section class="el-card" id="contacts">
+        <div class="el-card-head"><h2>{% translate "Public contacts" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_contacts' %}">{% translate "Change" %}</a></div>
+        <div class="el-card-body el-stack">
+            <p class="m-0 text-text-2">{% translate "Shown for your stations that have no contact details of their own." %}</p>
+            <dl class="grid grid-cols-1 md:grid-cols-3 gap-4 m-0">
+                <div><dt class="el-hint">{% translate "Public email address" %}</dt><dd class="m-0 text-text break-all">{{ contacts.public_email|default:"—" }}</dd></div>
+                <div><dt class="el-hint">{% translate "Phone" %}</dt><dd class="m-0 text-text">{{ contacts.phone|default:"—" }}</dd></div>
+                <div><dt class="el-hint">WhatsApp</dt><dd class="m-0 text-text">{{ contacts.whatsapp|default:"—" }}</dd></div>
+            </dl>
+        </div>
+    </section>
+    {% endif %}
     <section class="el-card">
         <div class="el-card-head"><h2>{% translate "Terms" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_terms' %}">{% translate "See the terms" %}</a></div>
         <div class="el-card-body">{% include "partners/admin/decisions.html" %}</div>

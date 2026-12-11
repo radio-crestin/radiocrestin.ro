@@ -30,6 +30,8 @@
   .el-auth-or::before, .el-auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
   .el-auth-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 0; font-size: 14px; }
   .el-auth-links a { text-decoration: none; }
+  /* A link under a field (allauth's "Forgot your password?") reads as the card's other links, not as a 12 px hint. */
+  .el-auth-form .el-hint a { font-size: 14px; line-height: 20px; }
   .el-auth-note { margin: 0; padding: 10px 12px; border-radius: var(--r-control); background: var(--info-bg); color: var(--info-fg); font-size: 14px; }
   .el-auth-err { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-control); background: var(--bad-bg); color: var(--bad-fg); font-size: 14px; line-height: 20px; }
   .el-auth-err p { margin: 0; }
@@ -39,6 +41,10 @@
   .el-auth-ic.el-bad { background: var(--bad-bg); color: var(--bad-fg); }
   .el-auth-ic.el-warn { background: var(--warn-bg); color: var(--warn-fg); }
   .el-auth-ic.el-info { background: var(--info-bg); color: var(--info-fg); }
+  /* A finger's target: the card's links are 44 px tall on a touch screen. */
+  @media (pointer: coarse) {
+    .el-auth-form .el-hint a, .el-auth-label-row .el-link, .el-auth-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  }
   @media (max-width: 639.98px) {
     body.el-auth { background: var(--bg) !important; }
     .el-auth-wrap { place-items: start center; padding: 24px 16px; }

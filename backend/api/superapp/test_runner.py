@@ -4,11 +4,20 @@ one place that pins the language; a test that checks the Romanian wraps itself i
 
     @site_language()                      # the site's own settings again: Romanian
     class StationsListInRomanianTests(TestCase): ...
+
+The Romanian catalogues' compiled files (locale/ro/LC_MESSAGES/django.mo and djangojs.mo, git-ignored) are built here
+once, before any test or --parallel worker reads them, when missing or older than their .po; a test that renders
+Romanian calls romanian_catalogue() first.
 """
 
 import importlib
 import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 
+from django.conf import settings
 from django.core.signals import request_finished
 from django.test.runner import DiscoverRunner, ParallelTestSuite, _init_worker
 from django.test.utils import override_settings
@@ -22,6 +31,46 @@ def site_language() -> override_settings:
     settings module itself, which the English pin leaves as it is."""
     module = importlib.import_module(os.environ["DJANGO_SETTINGS_MODULE"])
     return override_settings(LANGUAGE_CODE=module.LANGUAGE_CODE, LANGUAGES=list(module.LANGUAGES))
+
+
+def _catalogues() -> list[tuple[Path, Path]]:
+    """(.po, .mo) of the pages' texts (django) and of the admin's JavaScript (djangojs)."""
+    folder = Path(settings.BASE_DIR) / "locale" / "ro" / "LC_MESSAGES"
+    return [(folder / f"{domain}.po", folder / f"{domain}.mo") for domain in ("django", "djangojs")]
+
+
+def _fresh(po: Path, mo: Path) -> bool:
+    return mo.exists() and mo.stat().st_mtime >= po.stat().st_mtime
+
+
+def compile_the_catalogue() -> None:
+    """Builds each .mo from its .po when it is missing or older, if GNU gettext is installed: into a file beside it,
+    then moved over it in one step, so no reader ever sees half a catalogue. Without msgfmt it leaves it as it is
+    (romanian_catalogue() then says what to run)."""
+    msgfmt = shutil.which("msgfmt")
+    for po, mo in _catalogues():
+        if _fresh(po, mo) or msgfmt is None:
+            continue
+        handle, partial = tempfile.mkstemp(dir=mo.parent, suffix=".mo.partial")
+        os.close(handle)
+        try:
+            subprocess.run([msgfmt, "--check", "-o", partial, str(po)], check=True)
+            os.replace(partial, mo)
+        finally:
+            if os.path.exists(partial):
+                os.remove(partial)
+
+
+def romanian_catalogue() -> None:
+    """For a test that renders Romanian: the compiled catalogue is there and current (the runner built it), and this
+    process reads it again rather than translations it may have loaded before."""
+    from django.utils.translation import trans_real
+
+    for po, mo in _catalogues():
+        if not _fresh(po, mo):
+            raise RuntimeError(f"{mo} is missing or older than the .po: run make compilemessages (backend/api).")
+    trans_real._translations = {}
+    trans_real._default = None
 
 
 def _back_to_the_default_language(**kwargs):
@@ -52,6 +101,7 @@ class EnglishTestRunner(DiscoverRunner):
 
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
+        compile_the_catalogue()  # before the --parallel workers start: none of them writes it
         self.english = _in_english()
 
     def teardown_test_environment(self, **kwargs):

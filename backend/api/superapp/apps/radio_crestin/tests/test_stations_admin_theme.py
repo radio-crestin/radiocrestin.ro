@@ -12,11 +12,13 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from superapp.apps.admin_portal.ui.containers import section_slug
+
 from ..admin import station_display as show
 from ..models import (
-    Artists, Songs, StationGroups, StationKind, StationMetadataFetchCategories, StationPlatformSettings,
+    Artists, Reviews, Songs, StationGroups, StationKind, StationMetadataFetchCategories, StationPlatformSettings,
     StationPlaylistItems, Stations, StationsMetadataFetch, StationsNowPlaying, StationsNowPlayingHistory,
-    StationStreams, StationsUptime, StationToStationGroup,
+    StationOwner, StationStreams, StationsUptime, StationToStationGroup,
 )
 from .helpers import make_station
 
@@ -150,20 +152,85 @@ class StationPageTests(StationsThemeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Aripi Spre Cer')
         self.assertContains(response, 'el-pill el-p-ok">Live')
-        # Now playing: the song, its cover, when it started.
+        # The header: the song playing, its cover, when it started, its listeners.
         self.assertContains(response, 'Cântec nou')
         self.assertContains(response, 'src="https://example.com/cover.jpg"')
         self.assertContains(response, 'Started')
-        # The stream: its HLS playlists and the player (live transcoding is on).
+        self.assertContains(response, 'Listeners now')
+        # Listening: the HLS playlists and the player (live transcoding is on), who checked it.
         self.assertContains(response, '/aripi-spre-cer/master.m3u8')
         self.assertContains(response, 'https://live.radiocrestin.ro/aripi-spre-cer/')
-        # The uptime, the tables, the rail's details.
         self.assertContains(response, 'Its streaming pod')
-        for title in ('Metadata scrapers', 'Streams', 'History', 'Groups', 'Visibility', 'Owner', 'Logo'):
-            self.assertContains(response, f'>{title}</h2>')
+        for title in ('Metadata scrapers', 'Streams', 'History', 'Groups'):
+            self.assertContains(response, f'>{title}</h3>')
         self.assertContains(response, 'All platforms')  # "Shows on" of station 0, not "-"
         # The tables come from the lists; the page builds no inline forms.
         self.assertNotIn('station_streams-TOTAL_FORMS', response.content.decode())
+
+    def test_the_sections_come_in_the_order_staff_look_for_things(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        titles = ('Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Reviews', 'Technical',
+                  'Recent activity')
+        places = [html.index(f'>{title}</h2>') for title in titles]
+        self.assertEqual(places, sorted(places))
+        self.assertIn('class="el-dl', html)  # labels on the left, values on the right
+        self.assertNotIn('el-rail-details', html)  # no second "Details" in the rail
+
+    def test_the_header_says_since_when_and_nothing_is_said_twice(self):
+        Stations.objects.filter(pk=0).update(title='Aripi Spre Cer')
+        StationsUptime.objects.filter(pk=self.zero.latest_station_uptime_id).update(
+            status_since=timezone.now() - timedelta(hours=3))
+        html = self.client.get(change(Stations, 0)).content.decode()
+        self.assertIn('Live for 3 h', html)
+        self.assertEqual(html.count('Listeners now'), 1)
+        self.assertNotIn('>Now playing</h2>', html)  # the header's, not a section's
+
+    def test_each_section_edits_its_own_fields_in_the_drawer(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        for name in ('Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Technical'):
+            with self.subTest(name=name):
+                url = change(Stations, 0, f'?_fieldset={section_slug(name)}')
+                self.assertIn(f'href="{url}" data-ui-drawer', html)
+
+    def test_an_empty_contact_is_the_owners_else_a_muted_dash(self):
+        owner = StationOwner.objects.create(name='Asociația Exemplu', email='a@exemplu.test',
+                                            public_email='public@exemplu.test')
+        Stations.objects.filter(pk=self.private.pk).update(owner=owner, email='', phone='')
+        html = self.client.get(change(Stations, self.private.pk)).content.decode()
+        public = html[html.index('id="ui-public"'):html.index('id="ui-owner"')]
+        self.assertIn('public@exemplu.test', public)
+        self.assertIn("The owner&#x27;s: the station has none of its own", public)
+        self.assertIn('<span class="el-muted">—</span>', public)  # no phone, its own or the owner's
+
+    def test_a_long_description_folds_after_four_lines(self):
+        Stations.objects.filter(pk=0).update(description='Cuvinte despre stație. ' * 40)
+        html = self.client.get(change(Stations, 0)).content.decode()
+        self.assertIn("'line-clamp-4': !more", html)
+        self.assertIn('Show more', html)
+
+    def test_technical_details_are_folded(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        technical = html[html.index('id="ui-technical"'):]
+        self.assertTrue(technical.split('>', 1)[1].lstrip().startswith('<details class="group">'))
+        self.assertIn('aripi-spre-cer', technical)
+        self.assertIn('Config version', technical)
+
+    def test_reviews_say_the_rating_how_many_and_the_newest(self):
+        for number, (stars, message, verified) in enumerate(
+                [(5, 'Frumos', True), (4, 'Cel mai nou mesaj', True), (1, 'Neverificat', False)]):
+            Reviews.objects.create(station=self.zero, stars=stars, message=message, verified=verified,
+                                   ip_address=f'192.0.2.{number + 1}')
+        html = self.client.get(change(Stations, 0)).content.decode()
+        reviews = html[html.index('id="ui-reviews"'):html.index('id="ui-technical"')]
+        self.assertIn('4.5', reviews)
+        self.assertIn('2 reviews', reviews)
+        self.assertIn('Cel mai nou mesaj', reviews)
+        self.assertIn(reverse('admin:radio_crestin_reviews_changelist') + '?station__id__exact=0', reviews)
+        self.assertNotIn('Neverificat', reviews)
+
+    def test_a_station_without_reviews_says_so(self):
+        reviews = self.client.get(change(Stations, 0)).content.decode()
+        self.assertIn('No reviews yet.', reviews[reviews.index('id="ui-reviews"'):])
 
     def test_actions_follow_the_state(self):
         response = self.client.get(change(Stations, 0))
@@ -188,11 +255,11 @@ class StationPageTests(StationsThemeTestCase):
         self.assertContains(response, self.playlist.playlist_api_key)
         self.assertContains(response, 'X-Api-Key: ' + self.playlist.playlist_api_key)
         self.assertContains(response, 'Primul')
-        self.assertNotContains(response, 'user-select:all')  # the old card's inline styles are gone
-        self.assertNotContains(response, '>Now playing</h2>')
+        self.assertNotContains(response, 'user-select:all')  # no inline styles
+        self.assertContains(response, '>Playlist items</h3>')
 
     def test_a_radio_without_items_has_no_playlist_table(self):
-        self.assertNotContains(self.client.get(change(Stations, 0)), '>Playlist items</h2>')
+        self.assertNotContains(self.client.get(change(Stations, 0)), '>Playlist items</h3>')
 
     def test_a_down_station_says_why(self):
         response = self.client.get(change(Stations, self.down.pk))
@@ -288,7 +355,6 @@ class StationFormTests(StationsThemeTestCase):
         self.assertTrue(StationStreams.objects.filter(station=station, stream_url='https://example.com/x.aac').exists())
 
     def test_each_section_opens_its_own_form(self):
-        from superapp.apps.admin_portal.ui.containers import section_slug
         from ..admin.stations import StationsAdmin
 
         for name, options in StationsAdmin.fieldsets:
@@ -297,10 +363,23 @@ class StationFormTests(StationsThemeTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, f'name="{options["fields"][0]}"')
 
+    def test_a_section_with_the_slug_still_fills_it_from_the_name(self):
+        response = self.client.get(change(StationGroups, self.group.pk, '?_fieldset=group'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(dict(response.context['adminform'].prepopulated_fields[0]['field'].form.fields).keys()
+                         >= {'name', 'slug'}, True)
+
+    def test_a_record_page_reads_its_record_once(self):
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get(change(Stations, 0))
+        reads = [q['sql'] for q in queries.captured_queries
+                 if q['sql'].startswith('SELECT "stations"."id"') and '"stations"."id" = 0' in q['sql']]
+        self.assertEqual(len(reads), 1, reads)
+
     def test_a_section_saves_only_its_fields(self):
-        url = change(Stations, self.private.pk, '?_fieldset=details')
+        url = change(Stations, self.private.pk, f'?_fieldset={section_slug("Public details")}')
         response = self.client.post(url, {'website': 'https://example.com/nou', 'email': 'radio@example.com',
-                                          'phone': '', 'whatsapp': ''})
+                                          'phone': '', 'whatsapp': '', 'feature_latest_post': 'on'})
         self.assertIn(response.status_code, (302, 204), response.content[:2000])
         self.private.refresh_from_db()
         self.assertEqual(self.private.website, 'https://example.com/nou')

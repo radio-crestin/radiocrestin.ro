@@ -2,7 +2,8 @@
 (themes/dashboard/DESIGN_SYSTEM.md §12, components/README.md).
 
     from superapp.apps.admin_portal.components.charts import (
-        Series, Format, LineChart, AreaChart, BarChart, Sparkline, MeterChart, DonutChart, MetricCard, ChartSkeleton)
+        Series, Format, LineChart, AreaChart, BarChart, Sparkline, MeterChart, DonutChart, MetricCard, ChartSkeleton,
+        ChartPlaceholder)
 
     chart = LineChart(series=[Series(_("Gross volume"), points)], y_format=Format.currency("EUR"))
 
@@ -19,6 +20,7 @@ from .formats import Format
 from .line import LineChart
 from .meter import MeterChart
 from .metric_card import MetricCard
+from .placeholder import ChartPlaceholder
 from .series import COLORS, Series
 from .skeleton import ChartSkeleton
 from .sparkline import Sparkline
@@ -28,6 +30,7 @@ __all__ = [
     "AreaChart",
     "BarChart",
     "Chart",
+    "ChartPlaceholder",
     "ChartSkeleton",
     "DonutChart",
     "Format",

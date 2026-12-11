@@ -242,9 +242,10 @@ TRANSLATING = {"_", "gettext", "gettext_lazy", "pgettext", "pgettext_lazy", "nge
 
 
 def _wordy(node):
-    return isinstance(node, (ast.Constant, ast.JoinedStr)) and any(
-        char.isalpha() for char in (node.value if isinstance(node, ast.Constant) else ast.unparse(node))
-        if isinstance(node, ast.JoinedStr) or isinstance(node.value, str))
+    """Text with words in it: a string, or an f-string whose own parts (not what it puts in) have letters."""
+    if isinstance(node, ast.JoinedStr):
+        return any(_wordy(part) for part in node.values if isinstance(part, ast.Constant))
+    return isinstance(node, ast.Constant) and isinstance(node.value, str) and any(char.isalpha() for char in node.value)
 
 
 def _translated(node):

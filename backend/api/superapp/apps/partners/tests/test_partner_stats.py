@@ -15,10 +15,11 @@ from django.utils import timezone
 
 from superapp.apps.admin_portal.ui.dashboard.periods import DAY, HOUR, NO_COMPARISON, PREVIOUS_PERIOD, window_between
 from superapp.apps.radio_crestin.models import (
-    Artists, Reviews, Songs, StationListeningDay, Stations, StationsNowPlaying, StationSongDay,
+    Artists, Reviews, Songs, StationListeningDay, StationOutage, Stations, StationsNowPlaying, StationSongDay,
+    StationsUptime,
 )
 from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
-from superapp.apps.radio_crestin.services import listening_days, overview_cache
+from superapp.apps.radio_crestin.services import listening_days, overview_cache, uptime
 
 from ..dashboard_widgets import DEFAULTS, PAGE
 from ..services import stats
@@ -251,6 +252,29 @@ class HomeTests(StatsTestCase):
         self.assertNotIn('stations', [cell.widget.slug for cell in page.context['dashboard'].cells])
         self.assertEqual(self.widget('stations', user).status_code, 403)
 
+    def test_uptime_and_outages_of_its_own_stations_only(self):
+        for station in (self.main, self.kids, self.stranger):
+            row = StationsUptime.objects.create(station=station, timestamp=timezone.now(), is_up=True, raw_data={})
+            Stations.objects.filter(pk=station.pk).update(latest_station_uptime=row,
+                                                          created_at=timezone.now() - timedelta(days=60))
+        now = timezone.now()
+        StationOutage.objects.create(station=self.kids, started_at=now - timedelta(hours=3),
+                                     ended_at=now - timedelta(hours=2))
+        StationOutage.objects.create(station=self.stranger, started_at=now - timedelta(hours=5))
+        week = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
+        with patch.object(uptime, 'log_started', return_value=now - timedelta(days=30)):
+            card = self.widget('uptime', **week)
+            self.assertLess(card.context['data'].value, 100)
+            self.assertEqual(card.context['data'].outages, 1)
+            outages = self.widget('outages', **week)
+            self.assertContains(outages, 'Radio Unu Copii')
+            self.assertNotContains(outages, 'radio-doi')
+            self.assertContains(self.widget('stations', **week), '% up')
+            self.home(station=self.main.pk)  # one station: its own uptime
+            self.assertEqual(self.widget('uptime', **week).context['data'].value, 100.0)
+            self.assertContains(self.widget('outages', **week), 'Your stations were not down on these dates')
+        self.assertEqual(self.widget('uptime', self.staff).status_code, 403)
+
     def test_a_producer_has_no_numbers(self):
         producer = self.ready_account(producer_agreement()).user
         page = self.home(producer)
@@ -343,6 +367,7 @@ class SongsAdminTests(StatsTestCase):
             song = played(self.main if index % 2 else self.kids, f'Cântec {index}', day=self.yesterday, average=index)
             review(self.main, song, 4, 'Da', ip=f'10.0.2.{index}')
             review(self.kids, song, 2, 'Nu', ip=f'10.0.3.{index}')
+        self.list()  # the sidebar's count of reviews waiting for a reply follows the new reviews once
         with CaptureQueriesContext(connection) as many:
             page = self.list()
         self.assertEqual(len(page.context['cl'].result_list), 25)

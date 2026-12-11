@@ -124,7 +124,7 @@ api/superapp/apps/
 github.com/superapp-labs templates (`.copier-answers.yml` says which version). Update one with
 `django_superapp update superapp/apps/<app>` (pip install django_superapp), do every "Upgrade notes" step it
 prints, and keep our edits small and generic: settings go in `superapp/settings.py`, backup types in
-`backups/config/`, sidebar entries in `radio_crestin/settings.py`.
+`backups/config/`, sidebar entries in `radio_crestin/sidebar.py`.
 - **Dependencies**: `requirements.txt` files give ranges, `constraints.txt` the exact versions; `make lock` (in
   `api/`) recompiles it and runs pip-audit. Django stays on 6.0 until the shared apps support 6.1.
 - **Migrations**: the shared apps ship theirs, except `backups` (`make makemigrations`). `run-migrations.sh`
@@ -163,8 +163,17 @@ class MyModelAdmin(SuperAppModelAdmin):
 - The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`): widgets on it show older buckets as
   gaps. Longer listener and song numbers come from the daily roll-ups `station_listening_days` and
   `station_song_days` (`services/listening_days.py`). Uptime keeps only each station's latest report, plus
-  `status_since`, when its current state (up or down) began: the uptime service moves it in the same UPDATE when
-  `is_up` flips ("Down for 2 h · since 14:05").
+  `status_since`, when its current state (up or down) began ("Down for 2 h · since 14:05"); an ordinary report is
+  one UPDATE, a flip moves `status_since` and opens or closes the station's outage (`station_outages`, kept a year,
+  recorded from its migration on). The Overview's and a partner's "Uptime" cards read it: `services/uptime.py`.
+
+### The admin's sidebar
+- `radio_crestin/sidebar.py`, in the order of staff's day: the daily entries first (no heading) with a count of what
+  waits on them, then Content (weekly), then Administration (rarely); partners have their own (`PARTNER_PAGES`). A
+  new list joins the entry it belongs to (a section tab, `ui_section`, or a page under it) rather than a new entry;
+  the reachability test (`tests/test_admin_performance.py`) fails for a list nothing links to. A title must fit in
+  Romanian (about 145 px of text, ~22 letters; check in the browser): one that doesn't gets the sidebar's own wording,
+  `pgettext_lazy("sidebar", ...)` (sidebar.py's `SHORT_TITLES` for the shared apps' pages).
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
@@ -181,7 +190,8 @@ def extend_superapp_settings(main_settings):
   `partners`) with their own view: a partner sees only its pages (`PartnerModelAdmin` on proxy models,
   `partner_view`), the guard (`PartnerGuardMiddleware`) answers 403 to the rest, and the sidebar switches by role
   (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/portal/acces/<code>/` makes the
-  login; then the owner accepts the terms, names the titular and updates its stations. How it works:
+  login; then, in the sign-in card, the partner names the owner and its representative, accepts the terms, and a
+  station owner goes through its stations. How it works:
   [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
   an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept
   unchanged as evidence (IP, browser, browser session, the confirmations' exact text, each station's details);

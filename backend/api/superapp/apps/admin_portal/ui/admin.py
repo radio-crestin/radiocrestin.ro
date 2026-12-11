@@ -470,7 +470,14 @@ class UIChangeListMixin:
         key = (self.model, str(object_id), from_field)
         if known is not None and key in known:
             return known[key]
-        return super().get_object(request, object_id, from_field)  # type: ignore[misc]
+        found = super().get_object(request, object_id, from_field)  # type: ignore[misc]
+        if found is not None and request.method in ("GET", "HEAD"):
+            # A page asks more than once (admin_confirm's changeform_view, then Django's): one read per GET; a POST
+            # reads again, after its save locked the row (ui/model_admin.py).
+            if known is None:
+                known = request._ui_objects = {}  # type: ignore[attr-defined]
+            known[key] = found
+        return found
 
     def get_changelist_instance(self, request: HttpRequest) -> Any:
         """The change list keeps its request: each row's "…" menu (ui_row_menu)

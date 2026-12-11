@@ -15,6 +15,12 @@ PARTNER_EMAILS = {
 }
 
 
+def user_display(user) -> str:
+    """How allauth names a person (ACCOUNT_USER_DISPLAY): "Ana Admin", else the email. The user's own str() is
+    "Admin Ana admin@example.com", the directory's order and the address, which "Signed in as ..." doesn't need."""
+    return user.get_full_name() or user.email or str(user)
+
+
 def is_partner(user) -> bool:
     from .access import is_partner as partner
 

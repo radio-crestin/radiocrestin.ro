@@ -19,8 +19,9 @@ After code adds or changes texts: `make messages`, translate the entries it prin
 hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
 `make compilemessages` and look at the pages. A local server shows English for a text until its `.mo` is compiled
 again. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a missing page, a plural, dates, permission
-names and the API's language; it compiles the `.mo` when it is older than the `.po`) and
-`tests/test_romanian_catalogue.py`, in CI, in a second, without a database:
+names, the admin's JavaScript and the API's language; the test runner, `superapp/test_runner.py`, compiles the `.mo`
+files once before the tests start when they are older than the `.po`) and `tests/test_romanian_catalogue.py`, in CI,
+in a second, without a database:
 
 - every text a gettext call or a template tag in `superapp/` shows is in the catalogue, translated, not fuzzy (read
   as `make messages` reads it); none is formatted before gettext sees it (`_(f"…")`, `_("…" % x)`); none is

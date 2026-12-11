@@ -27,6 +27,7 @@ from .announcements import (
 from .announcement_events import AnnouncementEvent, AnnouncementEventTarget, AnnouncementEventType
 from .announcement_stat_buckets import AnnouncementStatBucket, StatGranularity
 from .station_listening_days import StationListeningDay
+from .station_outages import StationOutage
 from .station_song_days import StationSongDay
 from .forms import Form, FormKind, FormQuestion, QuestionType
 from .form_submissions import FormSubmission
@@ -59,6 +60,7 @@ __all__ = [
     'StationsNowPlayingHistory',
     'StationsUptime',
     'StationListeningDay',
+    'StationOutage',
     'StationSongDay',
     'ListeningSessions',
     'Reviews',

@@ -7,20 +7,21 @@ from allauth.account.internal.flows.login import record_authentication
 from django.contrib.auth import get_user_model, login, logout
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 from django_ratelimit.core import get_usage
 
-from superapp.apps.radio_crestin.models import Agreement
+from superapp.apps.radio_crestin.models import Agreement, AgreementKind
 from superapp.apps.radio_crestin.services import agreements
 from superapp.apps.radio_crestin.utils.client_request import client_ip, safe_ip
 
 from .. import access
 from ..forms import PartnerPasswordForm
 from ..models import PartnerAccount
-from ..services import accounts, terms
+from ..services import accounts, onboarding, terms
 
 CODE_LENGTH = (6, 32)
 REQUEST_RATE = ('partners-access-ip', '60/h')
@@ -139,7 +140,18 @@ class AccessView(View):
         problem = accounts.refusal(self.agreement)
         if problem:
             return render(request, LINK, {'problem': problem, 'agreement': self.agreement})
+        from .onboarding import stepper
+
+        name = self.agreement.owner.name if self.agreement.owner_id else self.agreement.title
+        if self.agreement.kind == AgreementKind.STATION:
+            summary = gettext("For %(name)s. With this account you keep your stations' details current and see the "
+                              "terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address "
+                              "and password.") % {'name': name}
+        else:
+            summary = gettext('For %(name)s. With this account you keep your details current and see the terms you '
+                              'accepted. Next time, sign in at admin.radiocrestin.ro with your email address and '
+                              'password.') % {'name': name}
         return render(request, 'partners/access/set_password.html', {
-            'form': form, 'is_station': self.agreement.owner_id is not None,
-            'partner_name': self.agreement.owner.name if self.agreement.owner_id else self.agreement.title,
+            'form': form, 'title': gettext('Set your password'), 'summary': summary,
+            'steps': stepper(self.agreement.kind, onboarding.PASSWORD),
         })

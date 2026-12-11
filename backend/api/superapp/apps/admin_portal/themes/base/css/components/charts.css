@@ -80,6 +80,37 @@
   .el-chart-skel-plot .el-skel:nth-child(4n + 3) { height: 34%; }
   .el-chart-skel-plot .el-skel:nth-child(4n) { height: 82%; }
 
+  /* An empty chart's stand-in (components/charts/placeholder.html; a widget with nothing to show): its kind's shape
+     in the border greys at low opacity, never a data colour, deaf to the pointer. Added by radio-crestin. */
+  .el-chart-ph {
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; width: 100%; min-height: 120px;
+    color: var(--border-strong); opacity: .7; pointer-events: none; user-select: none;
+  }
+  .el-chart-ph:is(.is-list, .is-meter) { justify-content: flex-start; gap: 0; }
+  .el-chart-ph.is-meter { gap: 4px; padding-top: 4px; }
+  .el-ph-plot { flex: 1 1 0; width: 100%; min-height: 72px; overflow: visible; }
+  .el-ph-grid { stroke: var(--border); stroke-width: 1px; }
+  .el-ph-base { stroke: currentColor; stroke-width: 1px; }
+  .el-ph-line { fill: none; stroke: currentColor; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+  .el-ph-fill { fill: currentColor; opacity: .18; }
+  .el-ph-shape { fill: currentColor; opacity: .45; }
+  .el-ph-ring { flex: 1 1 auto; align-self: center; width: auto; height: 100%; max-height: 140px; }
+  .el-ph-ring-track { fill: none; stroke: currentColor; stroke-width: 14; opacity: .45; }
+  .el-ph-bar { display: block; height: 10px; border-radius: 5px; background: currentColor; opacity: .45; }
+  .el-ph-bar.is-value { flex: none; width: 34%; height: 20px; border-radius: 6px; }
+  .el-ph-bar.is-sub { width: 48%; height: 8px; }
+  .el-ph-bar.is-meter { height: 16px; border-radius: 4px; margin-bottom: 8px; }
+  .el-ph-bar.is-end { flex: none; width: 12%; margin-left: auto; }
+  .el-ph-bar.is-w1 { width: 64%; }
+  .el-ph-bar.is-w2 { width: 48%; }
+  .el-ph-bar.is-w3 { width: 56%; }
+  .el-chart-ph.is-metric .el-ph-bar.is-sub { flex: none; width: 26%; margin-bottom: 6px; }
+  .el-ph-row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--border); }
+  .el-chart-ph.is-meter .el-ph-row { min-height: 36px; }
+  .el-ph-lines { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  .el-ph-dot { flex: none; width: 32px; height: 32px; border-radius: var(--r-control); background: currentColor; opacity: .35; }
+  .el-ph-dot.is-square { width: 10px; height: 10px; border-radius: 2px; }
+
   /* Sparkline, meter, donut. */
   .el-spark { display: block; flex: none; overflow: visible; }
   .el-spark-line { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; }

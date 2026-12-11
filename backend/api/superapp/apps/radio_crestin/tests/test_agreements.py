@@ -272,9 +272,12 @@ class ApiTests(AgreementTestCase):
                 self.assertEqual(errors, {'stream_url': 'invalid_url'})
         self.assertEqual(self.post(accept(public_email='contact@')).json()['errors'], {'public_email': 'invalid_email'})
 
-    def test_decline_needs_only_a_name_and_email_and_keeps_nothing_else(self):
-        self.assertEqual(self.post(decline(representative_email='')).json()['errors'],
-                         {'representative_email': 'required'})
+    def test_decline_needs_only_a_name_and_keeps_nothing_else(self):
+        self.assertEqual(self.post(decline(representative_name='')).json()['errors'],
+                         {'representative_name': 'required'})
+        # No representative's email is asked any more (2026-12-11); one the old page sends is kept as evidence.
+        self.assertEqual(self.post(decline(representative_email='')).status_code, 200)
+        AgreementAnswer.objects.all().delete()
         response = self.post(decline())
         self.assertEqual(response.status_code, 200, response.content)
         submission = AgreementAnswer.objects.get()

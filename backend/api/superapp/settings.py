@@ -10,13 +10,13 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 import os
-
-from django.templatetags.static import static
+import sys
 from os import environ
 from pathlib import Path
 
 import dj_database_url
 from django.core.management.utils import get_random_secret_key
+from django.templatetags.static import static
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -160,6 +160,13 @@ CACHES = {
     }
 }
 
+# `manage.py test`, its parallel processes included: each process its own in-memory cache. A test's counters
+# (sign-in limits), cached counts and cache.clear() (a flush of the whole Redis database) then never reach another
+# process's, nor a dev server's sharing the Redis.
+if sys.argv[1:2] == ['test']:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'tests',
+                          'TIMEOUT': 3600}}
+
 # Always log to console
 LOGGING = {
     'version': 1,
@@ -234,7 +241,9 @@ LOGGING = {
 # (radio_crestin/middleware.py PublicApiLanguageMiddleware). The catalogue and its commands: docs/admin-romanian.md.
 LANGUAGE_CODE = "ro"
 
-TIME_ZONE = "Europe/Berlin"
+# Romania's: the admin's dates and times, its "today" and the Overview's days. Celery beat doesn't follow it: the
+# schedules run on UTC (CELERY_TIMEZONE, tasks/celery_entrypoint.py), so each task keeps its UTC time.
+TIME_ZONE = "Europe/Bucharest"
 
 USE_I18N = True
 USE_L10N = True
@@ -323,6 +332,8 @@ SUPERAPP_SITE_NAME = "Radio Creștin"
 # The admin theme's accent: the red of radiocrestin.ro's logo (its favicon tile, #FF0057), as saturated as the logo;
 # the theme keeps white text readable on it (buttons #E80E50) in light and dark.
 SUPERAPP_THEME_ACCENT = "#FF0057"
+# The admin's Settings opens from the top bar's gear (and g then ","): no sidebar entry repeating it.
+SUPERAPP_SETTINGS_SIDEBAR_GROUP = None
 # The sidebar lists only the navigation the apps configure (radio_crestin/sidebar.py), not every model. The home
 # page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py).
 # The site's mark and favicons are radiocrestin.ro's own (web/public/favicon/, copied to radio_crestin/static/
@@ -345,6 +356,8 @@ UNFOLD = {
         {"rel": "apple-touch-icon", "sizes": "180x180", "href": _brand("apple-touch-icon.png")},
     ],
     "SITE_SYMBOL": "wave",  # only where an image can't go (the theme's fallbacks)
+    # ⌘K: stations, groups, owners, songs, artists and app users first, then admin_portal's pages and actions.
+    "COMMAND": {"search_callback": "superapp.apps.radio_crestin.search.search_callback"},
 }
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
@@ -354,6 +367,7 @@ SOCIALACCOUNT_PROVIDERS = {}
 SUPERAPP_SECOND_FACTOR_REQUIRED = False
 # The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails.
 ACCOUNT_ADAPTER = "superapp.apps.partners.adapters.PartnerAccountAdapter"
+ACCOUNT_USER_DISPLAY = "superapp.apps.partners.adapters.user_display"
 
 # Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
 SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]

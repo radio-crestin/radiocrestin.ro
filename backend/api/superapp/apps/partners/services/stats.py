@@ -30,7 +30,7 @@ from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, bucket_start, 
 from superapp.apps.radio_crestin.models import (
     ListeningSessions, Reviews, StationListeningDay, Stations, StationSongDay,
 )
-from superapp.apps.radio_crestin.services import listening_days, overview, overview_cache, station_owners
+from superapp.apps.radio_crestin.services import listening_days, overview, overview_cache, station_owners, uptime
 from superapp.apps.radio_crestin.services.overview import Metric
 
 from ..access import owner_for
@@ -290,18 +290,21 @@ class StationNumbers:
     average: int | None
     peak: int | None
     hours: float | None
+    uptime: float | None  # percent (radio_crestin services/uptime.py)
 
 
 def per_station(stations, window) -> list[StationNumbers]:
     """Each station's numbers over the window, the most listened first."""
     days = days_of(stations, *day_range(window.start, window.end))
     now = listening_now(stations)
+    up = {row.pk: row.percent for row in uptime.per_station([station.pk for station in stations], window.start,
+                                                              window.end)}
     rows = []
     for station in stations:
         found = [day for day in days if day.station_id == station.pk]
         rows.append(StationNumbers(station.pk, station.title, station.thumbnail_url or '', now[station.pk].total
                                    if station.pk in now else None, measure(found, AVERAGE), measure(found, PEAK),
-                                   measure(found, HOURS)))
+                                   measure(found, HOURS), up.get(station.pk)))
     return sorted(rows, key=lambda row: (-(row.average or 0), row.title))
 
 

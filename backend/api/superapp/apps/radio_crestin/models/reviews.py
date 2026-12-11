@@ -83,7 +83,13 @@ class Reviews(models.Model):
     )
     station_reply_emailed_at = models.DateTimeField(
         _("Reply emailed at"), null=True, blank=True,
-        help_text=_("When the reviewer was last emailed the reply (at most once every 10 minutes)."),
+        help_text=_("When the reviewer was last emailed the reply (10 minutes after it was written; one reply email a "
+                    "day per address)."),
+    )
+    owner_opened_at = models.DateTimeField(
+        _("Opened by the station's owner at"), null=True, blank=True,
+        help_text=_("When the station's owner first opened the review in the admin; empty: not yet (it counts in "
+                    "their Reviews badge)."),
     )
 
     class Meta:
