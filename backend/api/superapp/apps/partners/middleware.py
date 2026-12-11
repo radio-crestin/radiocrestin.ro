@@ -24,7 +24,7 @@ PARTNER_ADMIN_URLS = frozenset({
 })
 # What a partner on its first steps may open besides them (the step pages send it to its step themselves).
 DURING_STEPS = frozenset({
-    'partners_start_terms', 'partners_start_owner', 'logout', 'jsi18n', 'ui_favicon', 'ui_preferences',
+    'partners_start_owner', 'partners_start_representative', 'partners_start_terms', 'partners_access', 'logout', 'jsi18n', 'ui_favicon', 'ui_preferences',
     'notifications_panel', 'notifications_poll', 'notifications_read_all', 'notifications_read',
     'notifications_dismiss', 'settings_appearance_apply',
 })

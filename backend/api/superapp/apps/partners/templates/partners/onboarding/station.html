@@ -1,0 +1,29 @@
+{% extends "partners/onboarding/layout.html" %}
+{% load i18n %}
+{% comment %}
+One station of the guide after the first steps (views/onboarding.py GuideStationPage): its details as listeners see
+them, then "Save and continue" (an answer for review) or "Later"; the next station after either.
+{% endcomment %}
+{% block kicker %}<p class="el-auth-kicker">{% blocktranslate %}Station {{ position }} of {{ total }}{% endblocktranslate %}</p>{% endblock %}
+{% block heading %}{{ station.title }}{% endblock %}
+{% block card %}
+<p class="el-auth-text">{% translate "Check what listeners see of this station and change what needs changing. We check changes before they show on the website and in the apps." %}</p>
+<form class="el-auth-form" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% include "partners/admin/errors.html" %}
+    {% include "partners/admin/field.html" with field=form.name %}
+    {% include "partners/admin/field.html" with field=form.logo %}
+    {% include "partners/admin/field.html" with field=form.stream_url %}
+    {% include "partners/admin/field.html" with field=form.website %}
+    {% include "partners/admin/field.html" with field=form.facebook %}
+    <p class="el-auth-sub m-0">{% translate "The station's contacts" %}</p>
+    <p class="el-auth-text">{% translate "Leave a field empty and we show the owner's public contacts." %}</p>
+    {% include "partners/admin/field.html" with field=form.public_email %}
+    {% include "partners/admin/field.html" with field=form.phone %}
+    {% include "partners/admin/field.html" with field=form.whatsapp %}
+    <div class="el-auth-actions">
+        <button type="submit" name="save" class="el-btn el-btn-primary el-auth-submit">{% translate "Save and continue" %}</button>
+        <button type="submit" name="later" value="1" formnovalidate class="el-btn el-auth-submit">{% translate "Later" %}</button>
+    </div>
+</form>
+{% endblock %}

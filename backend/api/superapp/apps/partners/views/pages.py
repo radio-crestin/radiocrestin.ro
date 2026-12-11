@@ -1,5 +1,6 @@
-"""What every partner page of the admin has (views/steps.py, terms.py, account.py, details.py): the partner's
-account and agreement, its onboarding step, and the terms banner while a new version waits for its decision.
+"""What every partner page of the admin has (terms.py, account.py, details.py; the first steps are
+views/onboarding.py): the partner's account and agreement, its onboarding step, and the terms banner while a new
+version waits for its decision.
 
 Each page is a theme page (UIPage, UIFormPage) marked with `partner_view` and added to the admin's URLs in urls.py.
 """
@@ -13,7 +14,9 @@ from superapp.apps.radio_crestin.models import AgreementKind
 from .. import access
 from ..services import onboarding, terms
 
-STEP_PAGES = {onboarding.TERMS: 'admin:partners_start_terms', onboarding.OWNERSHIP: 'admin:partners_start_owner'}
+STEP_PAGES = {onboarding.OWNER: 'admin:partners_start_owner',
+              onboarding.REPRESENTATIVE: 'admin:partners_start_representative',
+              onboarding.TERMS: 'admin:partners_start_terms'}
 SAVED = _('We have your changes. We check them before they show on the website and in the apps.')
 
 

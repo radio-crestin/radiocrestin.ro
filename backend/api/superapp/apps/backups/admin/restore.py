@@ -109,10 +109,10 @@ class RestoreAdmin(BackupStorageAdminMixin, SuperAppModelAdmin):
                     request, _("Restore '%(name)s' failed: %(error)s") % {"name": restore.name, "error": restore.error}
                 )
             else:
-                messages.success(request, f"Restore '{restore.name}' was successfully processed.")
+                messages.success(request, _("Restore '%(name)s' was successfully processed.") % {"name": restore.name})
         except Exception as e:
             # Capture and display the error directly to the user
-            messages.error(request, f"Error processing restore: {str(e)}")
+            messages.error(request, _("Error processing restore: %(error)s") % {"error": e})
             if settings.DEBUG:
                 raise e
 

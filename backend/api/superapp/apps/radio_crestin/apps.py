@@ -17,3 +17,6 @@ class RadioCrestinConfig(AppConfig):
         from superapp.apps.radio_crestin import overview_widgets
 
         overview_widgets.register()  # the admin Overview's widgets (/portal/)
+        from superapp.apps.radio_crestin import foreign_labels
+
+        foreign_labels.apply()  # other apps' English labels and permission names, in the admin's language

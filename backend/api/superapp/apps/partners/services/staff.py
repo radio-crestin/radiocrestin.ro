@@ -9,7 +9,8 @@ from superapp.apps.admin_portal.ui.record import time_html
 from ..models import PartnerAccount, TermsDecisionKind, TermsDecisionMethod
 from . import onboarding, terms
 
-STEP_NAMES = {'password': 'Password', onboarding.TERMS: 'Terms', onboarding.OWNERSHIP: 'Ownership'}
+STEP_NAMES = {onboarding.PASSWORD: 'Password', onboarding.OWNER: 'Owner', onboarding.REPRESENTATIVE: 'Representative',
+              onboarding.TERMS: 'Terms'}
 
 
 def account_of(agreement) -> PartnerAccount | None:

@@ -1,0 +1,17 @@
+{% load i18n %}{% comment %}The owner type as two cards, each with its hint (forms OwnerForm.owner_type_cards); inside an
+x-data="partnerOwnerForm" (admin.js), which draws the chosen one selected.{% endcomment %}
+<fieldset class="el-field el-stack-sm m-0 p-0 border-0{% if form.owner_type.errors %} el-field-bad{% endif %}">
+    <legend class="el-label">{{ form.owner_type.label }}</legend>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+        {% for choice, hint in form.owner_type_cards %}
+            <label class="el-radio-card" for="{{ choice.id_for_label }}" x-bind:class="cardClass('{{ choice.data.value }}')">
+                {{ choice.tag }}
+                <span class="el-stack-sm">
+                    <span class="font-medium text-text">{{ choice.choice_label }}</span>
+                    {% if hint %}<span class="el-hint">{{ hint }}</span>{% endif %}
+                </span>
+            </label>
+        {% endfor %}
+    </div>
+    {% for error in form.owner_type.errors %}<p class="el-err" role="alert">{{ error }}</p>{% endfor %}
+</fieldset>

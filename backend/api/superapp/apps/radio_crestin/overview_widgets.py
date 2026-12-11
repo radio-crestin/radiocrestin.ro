@@ -12,7 +12,8 @@ from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
 from .models.agreements import AgreementStatus
 from .models.contact_messages import ContactStatus
-from .services import overview
+from . import uptime_card
+from .services import overview, uptime
 from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, versioned
 
 PAGE = 'home'
@@ -22,7 +23,7 @@ STATIONS_GROUP, LISTENERS, MUSIC, INBOX_GROUP, CONTENT, APPS = (
 # A new person's overview, in this order: thirds, halves, thirds, halves.
 DEFAULTS = (
     'stations_live', 'listening_now', 'new_messages',
-    'stations_attention', 'agreements',
+    'stations_attention', 'uptime', 'most_downtime', 'agreements',
     'reported_listeners', 'songs_played', 'top_songs',
     'announcements', 'latest_reviews',
 )
@@ -52,6 +53,8 @@ EMPTY_TEXTS = {
     'announcements': _('Nothing scheduled or sent'),
     'latest_reviews': _('No reviews yet'),
     'app_devices': _('No app opened in this period'),
+    'uptime': uptime_card.EMPTY_TEXT,
+    'most_downtime': _('No station was down in this period'),
 }
 
 
@@ -103,6 +106,9 @@ def _stations_live_card(counts, query):
 
 
 STATIONS_LIVE_INFO = _('Enabled stations whose stream is up and reported in the last 10 minutes.')
+UPTIME_INFO = _("The share of time the enabled stations' streams were up, all together, from their stream checks; "
+                "the bars are the minutes down in each interval. Outages are recorded from the day this card was "
+                "added.")
 
 
 def _register_stations():
@@ -119,6 +125,20 @@ def _register_stations():
         template='radio_crestin/overview/station_issues.html', permission='radio_crestin.view_stations',
         info=_('Enabled stations that are down, sent no report for 10 minutes, or kept one song for 2 hours.'),
         href=lambda q: _url('stations_changelist', 'view=attention'),
+    )
+    _add(
+        'uptime', _('Uptime'), group=STATIONS_GROUP, kind='metric', span=2, timeout=NOW,
+        compute=lambda q: uptime.uptime(None, q.window, q.now),
+        render=lambda data, q: uptime_card.uptime_card(data, q, title=_('Uptime'), info=UPTIME_INFO),
+        empty=lambda data: data.empty, info=UPTIME_INFO, permission='radio_crestin.view_stationsuptime',
+        href='admin:radio_crestin_stationsuptime_changelist',
+    )
+    _add(
+        'most_downtime', _('Stations down the longest'), group=STATIONS_GROUP, kind='list', span=2, timeout=NOW,
+        compute=lambda q: uptime.most_down(None, q.window, q.now),
+        template='radio_crestin/overview/most_downtime.html', permission='radio_crestin.view_stationsuptime',
+        info=_('The enabled stations whose stream was down longest in the period, and their uptime.'),
+        href=lambda q: _url('stationsuptime_changelist', 'view=down'),
     )
     _add(
         'stations_with_song_info', _('Stations with song info'), group=STATIONS_GROUP, kind='chart', span=3,

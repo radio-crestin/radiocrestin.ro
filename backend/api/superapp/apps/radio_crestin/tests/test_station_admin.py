@@ -15,9 +15,10 @@ class NowPlayingDisplayTests(TestCase):
         station.save(update_fields=['latest_station_now_playing'])
         self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
         html = self.client.get(f'/portal/radio_crestin/stations/{station.pk}/change/').content.decode()
-        card = html[html.index('id="ui-now-playing"'):html.index('id="ui-streaming"')]
-        self.assertIn('Last report', card)  # no song: when it last reported
-        self.assertNotIn('Updated:', card)
+        self.assertIn('No song information', html[:html.index('id="ui-listening"')])  # the header
+        metadata = html[html.index('id="ui-metadata"'):html.index('id="ui-platforms"')]
+        self.assertIn('Last report', metadata)  # no song: when it last reported
+        self.assertNotIn('Updated:', metadata)
 
 
 class StationListRowActionsTests(TestCase):

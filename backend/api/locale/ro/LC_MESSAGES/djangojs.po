@@ -1,0 +1,186 @@
+# The admin's Romanian catalogue: make messages updates it, docs/admin-romanian.md says how to translate.
+msgid ""
+msgstr ""
+"Project-Id-Version: Radio Creștin admin\n"
+"PO-Revision-Date: 2026-12-11 22:00+0200\n"
+"Last-Translator: Radio Creștin <contact@radiocrestin.ro>\n"
+"Language-Team: Radio Creștin <contact@radiocrestin.ro>\n"
+"Language: ro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));\n"
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:49
+#, javascript-format
+msgid "Choose %s by selecting them and then select the \"Choose\" arrow button."
+msgstr "Alegeți %s selectându-le, apoi apăsați săgeata „Alege”."
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:73
+#, javascript-format
+msgid "Choose all %s"
+msgstr "Alege toate (%s)"
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:84
+#, javascript-format
+msgid "Choose selected %s"
+msgstr "Alege selecția (%s)"
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:91
+#, javascript-format
+msgid "Remove selected %s"
+msgstr "Elimină selecția (%s)"
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:106
+#, javascript-format
+msgid "Remove %s by selecting them and then select the \"Remove\" arrow button."
+msgstr "Eliminați %s selectându-le, apoi apăsați săgeata „Elimină”."
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:118
+#, javascript-format
+msgid "Type into this box to filter down the list of selected %s."
+msgstr "Scrieți aici ca să filtrați lista aleasă (%s)."
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:139
+msgid "(click to clear)"
+msgstr "(apăsați pentru a goli)"
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:143
+#, javascript-format
+msgid "Remove all %s"
+msgstr "Elimină toate (%s)"
+
+#: contrib/admin/static/admin/js/SelectFilter2.js:236
+#, javascript-format
+msgid "%s selected option not visible"
+msgid_plural "%s selected options not visible"
+msgstr[0] "%s opțiune selectată nu este vizibilă"
+msgstr[1] "%s opțiuni selectate nu sunt vizibile"
+msgstr[2] "%s de opțiuni selectate nu sunt vizibile"
+
+#: contrib/admin/static/admin/js/actions.js:175
+msgid "You have selected an action, and you haven’t made any changes on individual fields. You’re probably looking for the Run button rather than the Save button."
+msgstr "Ați ales o acțiune, dar nu ați modificat niciun câmp. Probabil căutați butonul „Rulează”, nu „Salvează”."
+
+#: contrib/admin/static/admin/js/calendar.js:25
+msgctxt "abbrev. month January"
+msgid "Jan"
+msgstr "ian."
+
+#: contrib/admin/static/admin/js/calendar.js:26
+msgctxt "abbrev. month February"
+msgid "Feb"
+msgstr "feb."
+
+#: contrib/admin/static/admin/js/calendar.js:27
+msgctxt "abbrev. month March"
+msgid "Mar"
+msgstr "mar."
+
+#: contrib/admin/static/admin/js/calendar.js:28
+msgctxt "abbrev. month April"
+msgid "Apr"
+msgstr "apr."
+
+#: contrib/admin/static/admin/js/calendar.js:29
+msgctxt "abbrev. month May"
+msgid "May"
+msgstr "mai"
+
+#: contrib/admin/static/admin/js/calendar.js:30
+msgctxt "abbrev. month June"
+msgid "Jun"
+msgstr "iun."
+
+#: contrib/admin/static/admin/js/calendar.js:31
+msgctxt "abbrev. month July"
+msgid "Jul"
+msgstr "iul."
+
+#: contrib/admin/static/admin/js/calendar.js:32
+msgctxt "abbrev. month August"
+msgid "Aug"
+msgstr "aug."
+
+#: contrib/admin/static/admin/js/calendar.js:33
+msgctxt "abbrev. month September"
+msgid "Sep"
+msgstr "sept."
+
+#: contrib/admin/static/admin/js/calendar.js:34
+msgctxt "abbrev. month October"
+msgid "Oct"
+msgstr "oct."
+
+#: contrib/admin/static/admin/js/calendar.js:35
+msgctxt "abbrev. month November"
+msgid "Nov"
+msgstr "nov."
+
+#: contrib/admin/static/admin/js/calendar.js:36
+msgctxt "abbrev. month December"
+msgid "Dec"
+msgstr "dec."
+
+#: contrib/admin/static/admin/js/calendar.js:39
+msgid "Sunday"
+msgstr "duminică"
+
+#: contrib/admin/static/admin/js/calendar.js:40
+msgid "Monday"
+msgstr "luni"
+
+#: contrib/admin/static/admin/js/calendar.js:41
+msgid "Tuesday"
+msgstr "marți"
+
+#: contrib/admin/static/admin/js/calendar.js:42
+msgid "Wednesday"
+msgstr "miercuri"
+
+#: contrib/admin/static/admin/js/calendar.js:43
+msgid "Thursday"
+msgstr "joi"
+
+#: contrib/admin/static/admin/js/calendar.js:44
+msgid "Friday"
+msgstr "vineri"
+
+#: contrib/admin/static/admin/js/calendar.js:45
+msgid "Saturday"
+msgstr "sâmbătă"
+
+#: contrib/admin/static/admin/js/calendar.js:48
+msgctxt "abbrev. day Sunday"
+msgid "Sun"
+msgstr "dum."
+
+#: contrib/admin/static/admin/js/calendar.js:49
+msgctxt "abbrev. day Monday"
+msgid "Mon"
+msgstr "lun."
+
+#: contrib/admin/static/admin/js/calendar.js:50
+msgctxt "abbrev. day Tuesday"
+msgid "Tue"
+msgstr "mar."
+
+#: contrib/admin/static/admin/js/calendar.js:51
+msgctxt "abbrev. day Wednesday"
+msgid "Wed"
+msgstr "mie."
+
+#: contrib/admin/static/admin/js/calendar.js:52
+msgctxt "abbrev. day Thursday"
+msgid "Thur"
+msgstr "joi"
+
+#: contrib/admin/static/admin/js/calendar.js:53
+msgctxt "abbrev. day Friday"
+msgid "Fri"
+msgstr "vin."
+
+#: contrib/admin/static/admin/js/calendar.js:54
+msgctxt "abbrev. day Saturday"
+msgid "Sat"
+msgstr "sâm."

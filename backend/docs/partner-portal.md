@@ -63,17 +63,28 @@ Signing in, out and the forgotten password are the admin's (allauth: lockouts, r
 
 ## The first steps, in order, can't be skipped
 
-1. The password (the link above).
-2. The terms (`/portal/partener/incepe/termeni/`): the current version's confirmations, each ticked
-   (`TermsDecision`, explicit).
-3. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
-   entity, with its fiscal code and registration number) or an individual, with its legal details; an organization
-   names its legal representative (name, role, email, phone); an individual is its own (role "Titular", the login's
-   email). Saved into the owner (`apply_legal_details`) and recorded as an
-   `AgreementAnswer` (evidence), with the signer's copy of the email.
+Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views/onboarding.py`,
+`templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
-The guard sends the partner to the first step not done (`services/onboarding.py`, `views/pages.py`); they resume
-where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home page.
+1. The password (the link above; the address shown, disabled).
+2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
+   phone (not published) and its rights.
+3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
+   address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
+4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each
+   confirmation ticked (`TermsDecision`, explicit). Then the owner and the representative become an accepting
+   `AgreementAnswer` (evidence, with these confirmations; into the owner at once, `apply_legal_details`), and the
+   signer's copy goes to the account's address.
+
+Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can be opened again from the stepper. The
+guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
+done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
+
+Then a station owner goes through its stations, one at a time (`…/statii/<id>/`, "Station 1 of 3": "Change
+details"'s form, "Save and continue" records an answer for review, "Later" puts it off); after the last, Home.
+The guide isn't forced: leaving it, Home shows "Complete your stations' details" until each station was saved or
+put off (`PartnerAccount.guided_stations`). A producer goes to Home after the terms.
 
 ## The partner's pages
 
@@ -86,12 +97,16 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
   editor, the stream check and "the same number as the phone" are radio_crestin's form fields,
   `radio_crestin/widgets/`, and the page answers with their wider policy, `StreamCheckPolicyMixin`) and "Ask to
   remove" (a dialog; never the only station). "Add a station" (up to 5 open requests, each a "New station" contact
-  message linked to the owner) and "Public contacts" (the owner's) are pages of their own (`views/details.py`).
+  message linked to the owner) is a page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
 - **Terms**: what stands, a new version to accept, the decisions so far, "Reject the terms".
 - **My account**: the sign-in (the password through the account pages), the owner and its representative
-  ("Change"), the terms, the emails it gets (`views/account.py` `EmailPreferencesForm`: a station owner's switch
-  for the email about each new review), and leaving.
+  ("Change"), a station owner's public contacts (for its stations without their own; "Change" opens their page,
+  `/portal/partener/contacte/`, reached only from here), the terms, the emails it gets (`views/account.py`
+  `EmailPreferencesForm`: a station owner's switch for the email about each new review), and leaving.
+- Forms inside the admin use the admin's own field size (`el-input`, 32 px); the first steps, in the sign-in card,
+  the large one (`forms.large_inputs`). The stream address and WhatsApp fields follow the same sizes, the play button
+  as tall as its input; fields side by side keep their labels on one line.
 
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
@@ -105,8 +120,8 @@ A station owner's numbers, aggregates only (never a device, IP, browser or email
 the admin (`/portal/`: `radio_crestin/views/overview.py` hands a partner to partners `views/home.py`; staff keep the
 Overview) is a dashboard of admin_portal widgets on page `partner` (partners `dashboard_widgets.py`; numbers:
 `services/stats.py`): listening now, average listeners, listening hours, peak listeners and songs played over the
-toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; each station,
-for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
+toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; the uptime of
+its streams and their latest outages; each station, for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
 owner's station is a 404). Widgets answer only station owners (403 for staff and producers); a producer's home has no
 numbers.
 
@@ -118,6 +133,12 @@ numbers.
   A count stands until the station's next report, 30 minutes at most. A station's average is its time-weighted count
   while it reported one; stations together add their averages; hours add listeners × time; the peak is one station's.
   Song days are kept 35 days, listening days for good.
+- Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
+  checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
+  year). A station counts from when the log began (its migration; no history before it) or when it was made, until
+  now; an outage still open runs until now; the bars are the minutes down per interval. Disabled stations and
+  stations without a stream check don't count. The staff Overview has the same card for every station, and
+  "Stations down the longest".
 - A day without numbers (today, or before the station reported) is a gap, not a zero, and the period before counts
   only the days whose counterpart has numbers. Days are cached 5 minutes per set of stations and dates, and dropped
   as soon as new days are filled (`overview_cache.LISTENING`).

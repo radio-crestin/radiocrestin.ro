@@ -11,7 +11,8 @@ from superapp.apps.radio_crestin.widgets import LogoField, LogoInput, StreamUrlF
 
 from . import copy
 
-INPUT = 'el-input el-input-lg'
+# Inside the admin, the admin's own size; the first steps, in the sign-in card, enlarge them (large_inputs).
+INPUT = 'el-input'
 TEXTAREA = 'el-textarea'
 
 
@@ -60,6 +61,16 @@ class RulesForm(forms.Form):
         return cleaned
 
 
+def large_inputs(form):
+    """The sign-in card's size for a form's text inputs (their widgets' `el-input`, the stream and WhatsApp fields'
+    too): 40 px, 16 px, as the card's own fields."""
+    for field in form.fields.values():
+        classes = field.widget.attrs.get('class', '').split()
+        if 'el-input' in classes and 'el-input-lg' not in classes:
+            field.widget.attrs['class'] = ' '.join([*classes, 'el-input-lg'])
+    return form
+
+
 def show_logo(form, name, *, subject, current_url='', pending_url=''):
     """What the logo's row draws (radio_crestin/widgets LogoField): the picture shown now and one waiting for review."""
     form.fields[name].widget.show(subject=subject, current_url=current_url or '', pending_url=pending_url or '')
@@ -74,7 +85,7 @@ class PartnerPasswordForm(SetPasswordForm):
     email = forms.EmailField(
         label=_('Email address'), disabled=True, required=False,
         help_text=_('The address we sent the link to. For another, write to us at contact@radiocrestin.ro.'),
-        widget=forms.EmailInput(attrs={'autocomplete': 'username'}))
+        widget=forms.EmailInput(attrs={'class': INPUT, 'autocomplete': 'username'}))
 
     field_order = ('email', 'new_password1', 'new_password2')
 
@@ -82,7 +93,8 @@ class PartnerPasswordForm(SetPasswordForm):
         super().__init__(user, *args, **kwargs)
         self.order_fields(self.field_order)
         for name in ('new_password1', 'new_password2'):
-            self.fields[name].widget.attrs.update({'autocomplete': 'new-password'})
+            self.fields[name].widget.attrs.update({'class': INPUT, 'autocomplete': 'new-password'})
+        large_inputs(self)
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
 
@@ -105,17 +117,24 @@ class TermsForm(forms.Form):
         return [consent for consent in self.consents if self.cleaned_data.get(f'consent_{consent["key"]}')]
 
 
-OWNER_SPECS = {name: rc.OWNER_FIELDS[name] for name in (
-    'owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country', 'rights_info',
-    'representative_name', 'representative_role', 'representative_email', 'representative_phone')}
-REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_email', 'representative_phone')
+# Who owns it: the owner's step, then its representative's (an organization's only).
+OWNER_PART = ('owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country',
+              'representative_phone', 'rights_info')
+REPRESENTATIVE_PART = ('representative_name', 'representative_role')
+INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'address', 'country')
+ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id')
 
 
-class OwnershipForm(RulesForm):
-    """Who owns it, an organization (a company, an association, a church) or a person, and who represents an
-    organization. A person is its own representative: its name, the account's address and its phone."""
+def own_representative(values: dict) -> dict:
+    """An individual represents itself: its name, as "Titular"."""
+    return {'representative_name': values.get('legal_name', ''), 'representative_role': 'Titular'}
 
-    specs = OWNER_SPECS
+
+class OwnerForm(RulesForm):
+    """Who owns it: an organization (a company, an association, a church: with its codes, and a representative named
+    next) or a person (its own representative)."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in OWNER_PART}
     owner_type = forms.ChoiceField(
         label=_('The owner is'), choices=[(key, label) for key, label, _hint in copy.OWNER_TYPES],
         widget=forms.RadioSelect(attrs={'class': 'el-radio'}),
@@ -127,38 +146,55 @@ class OwnershipForm(RulesForm):
                                hint=_('From the Trade Register or the register of associations.'))
     address = text(_('Address'), hint=_("The registered office, or a person's home."), autocomplete='street-address')
     country = text(_('Country'), placeholder='România', autocomplete='country-name')
+    representative_phone = text(_('Contact phone'), kind='phone', placeholder='0712 345 678', autocomplete='tel',
+                                hint=_('For us only: not published.'))
     rights_info = text(_('Rights and licences (optional)'), textarea=True,
                        hint=_('For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or "we broadcast only our '
                               'own content". It helps us show that the owner holds the rights needed.'))
-    representative_name = text(_("Representative's full name"), autocomplete='name')
-    representative_role = text(_('Position'), placeholder=_('Director, president or administrator'))
-    representative_email = text(_("Representative's email"), kind='email', placeholder='nume@exemplu.ro',
-                                autocomplete='email')
-    representative_phone = text(_('Contact phone'), kind='phone', placeholder='0712 345 678', autocomplete='tel',
-                                hint=_("The representative's, or the owner's for an individual. Not published."))
-
-    def __init__(self, *args, account_email: str = '', **kwargs):
-        super().__init__(*args, **kwargs)
-        self.account_email = account_email
 
     def owner_type_cards(self):
         """Each owner type's radio with its hint, for the cards (owner_fields.html)."""
         hints = {value: hint for value, _label, hint in copy.OWNER_TYPES}
         return [(choice, hints.get(choice.data['value'], '')) for choice in self['owner_type']]
 
+    def is_individual(self, values) -> bool:
+        return values.get('owner_type') == OwnerType.INDIVIDUAL
+
     def required_names(self, values):
-        if values.get('owner_type') == OwnerType.INDIVIDUAL:
-            return ('owner_type', 'legal_name', 'address', 'country')
-        return (*rc.OWNER_ACCEPT_REQUIRED, *rc.ENTITY_REQUIRED)
+        return INDIVIDUAL_REQUIRED if self.is_individual(values) else ORGANIZATION_REQUIRED
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get('owner_type') == OwnerType.INDIVIDUAL:
-            # Their own representative: not asked again.
-            for name in ('representative_name', 'representative_role', 'representative_email'):
+        if self.is_individual(cleaned):  # a person has no codes
+            cleaned.update(tax_id='', registration_number='')
+        return cleaned
+
+
+class RepresentativeForm(RulesForm):
+    """Who agrees on the organization's behalf: name and position. No email: the account's address is the one."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in REPRESENTATIVE_PART}
+    required = REPRESENTATIVE_PART
+    representative_name = text(_("Representative's full name"), autocomplete='name')
+    representative_role = text(_('Position'), placeholder=_('Director, president or administrator'))
+
+
+class OwnershipForm(OwnerForm):
+    """The owner and, for an organization, its representative, on one page ("My account › Owner")."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in (*OWNER_PART, *REPRESENTATIVE_PART)}
+    representative_name = RepresentativeForm.base_fields['representative_name']
+    representative_role = RepresentativeForm.base_fields['representative_role']
+
+    def required_names(self, values):
+        return INDIVIDUAL_REQUIRED if self.is_individual(values) else (*ORGANIZATION_REQUIRED, *REPRESENTATIVE_PART)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.is_individual(cleaned):
+            for name in REPRESENTATIVE_PART:
                 self.errors.pop(name, None)
-            cleaned.update(representative_name=cleaned.get('legal_name', ''), representative_role='Titular',
-                           representative_email=self.account_email, tax_id=cleaned.get('tax_id', ''))
+            cleaned.update(own_representative(cleaned))
         return cleaned
 
 
@@ -178,14 +214,14 @@ class StationForm(RulesForm):
     facebook = text('Facebook', kind='url', placeholder='facebook.com/radio-exemplu')
     public_email = text(_("Station's public email address"), kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
-    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
+    whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
 
 class ContactsForm(RulesForm):
     specs = rc.OWNER_CONTACT_FIELDS
     public_email = text(_('Public email address'), kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
-    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
+    whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
 
 class ProducerForm(RulesForm):

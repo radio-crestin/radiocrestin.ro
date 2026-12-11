@@ -65,7 +65,7 @@ class AccessLinkTests(PortalTestCase):
         self.assertEqual(user.partner_account.agreement, self.agreement)
         self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
         # The first step after the password is the terms.
-        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))
+        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_owner'))
 
     def test_weak_or_different_passwords_are_refused(self):
         response = self.set_password(password='parola')
@@ -136,7 +136,7 @@ class SignInTests(PortalTestCase):
     def test_a_partner_signs_in_to_the_admin_and_lands_on_its_first_step(self):
         response = self.sign_in()
         self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
-        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))
+        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_owner'))
 
     def test_a_wrong_password_is_refused_and_counts_toward_the_lockout(self):
         from superapp.apps.authentication.models import SignInLockout
@@ -148,7 +148,7 @@ class SignInTests(PortalTestCase):
 
     def test_partners_reach_only_their_part_of_the_admin(self):
         self.client.force_login(self.user)
-        self.assertRedirects(self.client.get('/portal/'), reverse('admin:partners_start_terms'))
+        self.assertRedirects(self.client.get('/portal/'), reverse('admin:partners_start_owner'))
         self.assertEqual(self.client.get(reverse('admin:radio_crestin_stations_changelist')).status_code, 403)
 
     def test_the_old_portal_addresses_go_to_the_admin(self):

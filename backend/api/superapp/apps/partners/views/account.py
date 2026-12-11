@@ -11,10 +11,10 @@ from superapp.apps.admin_portal.ui.pages import Action, Crumb
 from superapp.apps.admin_portal.ui.views import UIFormPage
 from superapp.apps.radio_crestin.models import AgreementKind
 
+from ..forms import OwnershipForm
 from ..partner_admin import partner_view
-from ..services import answers, reviews, terms
+from ..services import answers, evidence, reviews, terms
 from .pages import PartnerPageMixin
-from .steps import OwnershipFormMixin
 
 
 class EmailPreferencesForm(forms.Form):
@@ -57,6 +57,7 @@ class AccountPage(PartnerPageMixin, UIFormPage):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(
+            contacts=answers.owner_contacts(self.agreement) if self.is_station else None,
             legal=answers.legal_values(self.agreement),
             accepted=terms.accepted_decision(self.agreement),
             decisions=list(terms.decisions(self.agreement)[:3]),
@@ -70,12 +71,23 @@ class AccountPage(PartnerPageMixin, UIFormPage):
 
 
 @partner_view
-class OwnerPage(PartnerPageMixin, OwnershipFormMixin, UIFormPage):
-    """The owner and its representative, changed after the first steps (they go into the owner at once)."""
+class OwnerPage(PartnerPageMixin, UIFormPage):
+    """The owner and its representative, changed after the first steps (recorded as an accepting answer; they go
+    into the owner at once)."""
 
     title = _('Owner')
     summary = _('The owner who agrees, and who represents it. These details are not published.')
     template_name = 'partners/admin/owner.html'
+    form_class = OwnershipForm
+
+    def get_initial(self):
+        values = answers.legal_values(self.agreement)
+        values['country'] = values.get('country') or 'România'
+        return values
+
+    def form_valid(self, form):
+        answers.save_ownership(self.agreement, form.cleaned_data, evidence.from_request(self.request))
+        return super().form_valid(form)
 
     def get_breadcrumbs(self):
         return [Crumb(_('My account'), reverse('admin:partners_account'))]
