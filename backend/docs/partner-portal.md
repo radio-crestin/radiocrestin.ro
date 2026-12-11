@@ -73,6 +73,8 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
 
 ## The partner's pages
 
+- **Home** and **Songs** (station owners): below, "Numbers: the home page and "Songs" in the admin"; a producer's
+  home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
   not disabled, each with where it shows; the record page shows what listeners see, "Change details"
