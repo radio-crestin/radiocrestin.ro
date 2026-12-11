@@ -23,6 +23,7 @@ from superapp.apps.admin_portal.helpers import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from . import admin_directory, invites, lockout, privileged, roles, step_up  # noqa: F401 - registers its admin
+from .admin_exchange import NoImportExport
 from .models import (
     Invite,
     User,
@@ -70,7 +71,7 @@ class RoleFilter(SimpleListFilter):
 
 
 @admin.register(User, site=superapp_admin_site)
-class UserAdmin(BaseUserAdmin, SuperAppModelAdmin):
+class UserAdmin(NoImportExport, BaseUserAdmin, SuperAppModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
@@ -432,7 +433,7 @@ class UserAdmin(BaseUserAdmin, SuperAppModelAdmin):
 
 
 @admin.register(Invite, site=superapp_admin_site)
-class InviteAdmin(SuperAppModelAdmin):
+class InviteAdmin(NoImportExport, SuperAppModelAdmin):
     """Sent invites (read only). Users › "Send invite" creates them; a new invite cancels the older ones."""
 
     ui_title = _("Invitations")  # as the sidebar calls them
@@ -454,7 +455,9 @@ class InviteAdmin(SuperAppModelAdmin):
         return False
 
     # The state as the theme's badge (a colour per state), not plain text.
-    @display(description=_("State"), label={"used": "success", "pending": "info", "expired": "warning", "cancelled": ""})
+    @display(
+        description=_("State"), label={"used": "success", "pending": "info", "expired": "warning", "cancelled": ""}
+    )
     def display_state(self, instance: Invite):
         if instance.used_at:
             return "used", _("Used")
@@ -475,7 +478,7 @@ class InviteAdmin(SuperAppModelAdmin):
 
 
 @admin.register(Group, site=superapp_admin_site)
-class GroupAdmin(BaseGroupAdmin, SuperAppModelAdmin):  # the theme's list and record page, as every other admin
+class GroupAdmin(NoImportExport, BaseGroupAdmin, SuperAppModelAdmin):  # the theme's list and record page
     """Django's groups. A role's group (roles.py) is shown read only: SUPERAPP_ROLES decides its name, permissions
     and members, and the next migrate (or ``manage.py sync_roles``) would undo a change made here."""
 
@@ -526,13 +529,15 @@ if apps.is_installed("allauth.account"):
     if admin.site.is_registered(EmailAddress):
         superapp_admin_site.register(
             EmailAddress,
-            (lambda: type("EmailAddressAdmin", (EmailAddressAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("EmailAddressAdmin", (NoImportExport, EmailAddressAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(EmailConfirmation):
         superapp_admin_site.register(
             EmailConfirmation,
-            (lambda: type("EmailConfirmationAdmin", (EmailConfirmationAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type(
+                "EmailConfirmationAdmin", (NoImportExport, EmailConfirmationAdmin, SuperAppModelAdmin), {}
+            ))(),
         )
 
 if apps.is_installed("allauth.usersessions"):
@@ -542,14 +547,14 @@ if apps.is_installed("allauth.usersessions"):
     if admin.site.is_registered(UserSession):
         superapp_admin_site.register(
             UserSession,
-            (lambda: type("UserSessionAdmin", (UserSessionAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("UserSessionAdmin", (NoImportExport, UserSessionAdmin, SuperAppModelAdmin), {}))(),
         )
 
 if apps.is_installed("allauth.mfa"):
     from allauth.mfa.models import Authenticator
 
     @admin.register(Authenticator, site=superapp_admin_site)
-    class AuthenticatorAdmin(SuperAppModelAdmin):
+    class AuthenticatorAdmin(NoImportExport, SuperAppModelAdmin):
         """Second factors of the users: who has which, never their secrets.
 
         allauth's own admin edits ``data``, which holds the TOTP secret and the recovery-code seed: anyone with
@@ -599,19 +604,19 @@ if apps.is_installed("allauth.socialaccount"):
     if admin.site.is_registered(SocialApp):
         superapp_admin_site.register(
             SocialApp,
-            (lambda: type("SocialAppAdmin", (SocialAppAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("SocialAppAdmin", (NoImportExport, SocialAppAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(SocialToken):
         superapp_admin_site.register(
             SocialToken,
-            (lambda: type("SocialTokenAdmin", (SocialTokenAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("SocialTokenAdmin", (NoImportExport, SocialTokenAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(SocialAccount):
         superapp_admin_site.register(
             SocialAccount,
-            (lambda: type("SocialAccountAdmin", (SocialAccountAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("SocialAccountAdmin", (NoImportExport, SocialAccountAdmin, SuperAppModelAdmin), {}))(),
         )
 
 
@@ -622,11 +627,11 @@ if apps.is_installed("allauth.socialaccount.providers.openid"):
     if admin.site.is_registered(OpenIDStore):
         superapp_admin_site.register(
             OpenIDStore,
-            (lambda: type("OpenIDStoreAdmin", (OpenIDStoreAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("OpenIDStoreAdmin", (NoImportExport, OpenIDStoreAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(OpenIDNonce):
         superapp_admin_site.register(
             OpenIDNonce,
-            (lambda: type("OpenIDNonceAdmin", (OpenIDNonceAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type("OpenIDNonceAdmin", (NoImportExport, OpenIDNonceAdmin, SuperAppModelAdmin), {}))(),
         )
