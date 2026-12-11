@@ -12,7 +12,7 @@ from ..utils.data_types import StationRssFeedData, RssFeedPost
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='radio_crestin_scraping.scrape_station_rss_feed', time_limit=120)
+@shared_task(name='radio_crestin_scraping.scrape_station_rss_feed', time_limit=120, soft_time_limit=120)
 def scrape_station_rss_feed(station_id: int) -> Dict[str, Any]:
     """
     Scrape RSS feed for a single station.

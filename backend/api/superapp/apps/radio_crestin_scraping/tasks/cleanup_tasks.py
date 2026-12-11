@@ -10,7 +10,7 @@ from ..services.station_service import StationService
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='radio_crestin_scraping.cleanup_old_scraped_data', time_limit=60)
+@shared_task(name='radio_crestin_scraping.cleanup_old_scraped_data', time_limit=60, soft_time_limit=60)
 def cleanup_old_scraped_data(days_to_keep: int = 30) -> Dict[str, Any]:
     """
     Clean up old station data.
@@ -39,7 +39,7 @@ def cleanup_old_scraped_data(days_to_keep: int = 30) -> Dict[str, Any]:
         return {"success": False, "error": str(error)}
 
 
-@shared_task(name='radio_crestin_scraping.cleanup_old_dirty_metadata', time_limit=60)
+@shared_task(name='radio_crestin_scraping.cleanup_old_dirty_metadata', time_limit=60, soft_time_limit=60)
 def cleanup_old_dirty_metadata(days_to_keep: int = 7) -> Dict[str, Any]:
     """
     Clean up old songs and artists marked as dirty metadata.
