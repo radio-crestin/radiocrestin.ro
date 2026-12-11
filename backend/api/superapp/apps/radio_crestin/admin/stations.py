@@ -160,7 +160,7 @@ FIELD_LABELS = {
 
 
 @admin.register(Stations, site=superapp_admin_site)
-class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
+class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdmin):
     resource_class = StationResource
     # Unfold's full add page: it fills the slug from the title as you type (prepopulated_fields' script).
     ui_add_dialog = False
@@ -320,8 +320,7 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
 
     # The list ---------------------------------------------------------------------------------------------------
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by name, slug, website or email")
+    ui_search_words = _("name, slug, website or email")  # the search box and "No results"
 
     @unfold.decorators.display(description=_("Station"), ordering='title')
     def station_cell(self, obj):

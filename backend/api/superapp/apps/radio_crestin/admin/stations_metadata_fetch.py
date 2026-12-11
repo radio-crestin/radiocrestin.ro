@@ -14,7 +14,7 @@ from . import station_display as show
 
 
 @admin.register(StationsMetadataFetch, site=superapp_admin_site)
-class StationsMetadataFetchAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
@@ -39,8 +39,7 @@ class StationsMetadataFetchAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
         }),
     )
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station, URL or scraper")
+    ui_search_words = _("station, URL or scraper")  # the search box and "No results"
 
     @display(description=_("Scraper"), ordering='station_metadata_fetch_category__slug')
     def category_cell(self, obj):

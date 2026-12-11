@@ -457,6 +457,12 @@ class SetupListsTests(StationsThemeTestCase):
                 html = self.client.get(url).content.decode()
                 self.assertRegex(html, rf'<input[^>]*name="{name}"')
 
+    def test_no_results_says_what_the_search_looks_in(self):
+        url = reverse('admin:radio_crestin_stationplaylistitems_changelist') + '?q=zzzz'
+        response = self.client.get(url)
+        self.assertContains(response, 'Search by title, URL or station')
+        self.assertContains(response, 'Try searching by title, URL or station.')
+
     def test_setup_section(self):
         response = self.client.get(reverse('admin:radio_crestin_stationstreams_changelist'))
         self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],

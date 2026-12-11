@@ -19,7 +19,7 @@ from . import station_display as show
 
 
 @admin.register(StationsNowPlaying, site=superapp_admin_site)
-class StationsNowPlayingAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationsNowPlayingAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     ui_section = show.LIVE_SECTION
     ui_live = 30
     list_display = ['song_cell', 'station_cell', 'status_badge', 'started_cell', 'reported_cell', 'listeners']
@@ -50,8 +50,7 @@ class StationsNowPlayingAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def has_add_permission(self, request):
         return False  # every station has its row, made and kept by its scraper or its streaming pod
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station, song or artist")
+    ui_search_words = _("station, song or artist")  # the search box and "No results"
 
     @display(description=_("Song"), ordering='song__name')
     def song_cell(self, obj):

@@ -18,7 +18,7 @@ SOURCES = {'id3_metadata': _("Stream title"), 'scraper': _("Scraper")}
 
 
 @admin.register(StationsNowPlayingHistory, site=superapp_admin_site)
-class StationsNowPlayingHistoryAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     ui_section = show.LIVE_SECTION
     list_display = ['song_cell', 'station_cell', 'started_cell', 'listeners', 'source_cell', 'timestamp']
     default_hidden_columns = ('timestamp',)
@@ -55,8 +55,7 @@ class StationsNowPlayingHistoryAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def has_add_permission(self, request):
         return False  # rows come from the scrapers and the streaming pods; the form has nothing to fill in
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station, song or artist")
+    ui_search_words = _("station, song or artist")  # the search box and "No results"
 
     @display(description=_("Song"), ordering='song__name')
     def song_cell(self, obj):

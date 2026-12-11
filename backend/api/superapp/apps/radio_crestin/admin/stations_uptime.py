@@ -15,7 +15,7 @@ from . import station_display as show
 
 
 @admin.register(StationsUptime, site=superapp_admin_site)
-class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationsUptimeAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     ui_section = show.LIVE_SECTION
     ui_live = 30
     list_display = ['station_cell', 'status_badge', 'latency_cell', 'checked_cell', 'checked_by_cell', 'problem_cell']
@@ -48,8 +48,7 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def has_add_permission(self, request):
         return False  # every station has its row, made and kept by its streaming pod or the uptime task
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station")
+    ui_search_words = _("station")  # the search box and "No results"
 
     @display(description=_("Station"), ordering='station__title')
     def station_cell(self, obj):

@@ -286,6 +286,20 @@ SECTION_TABS = {
 }
 
 
+class SearchWords:
+    """One phrase for what a list's search finds (`ui_search_words`, "title, URL or station"): the search box says
+    "Search by ..." and "No results" says "Try searching by ...", not the columns' names ("media url")."""
+    ui_search_words = ''
+
+    def get_ui_search_placeholder(self, request):
+        if not self.ui_search_words:
+            return super().get_ui_search_placeholder(request)
+        return _('Search by %(fields)s') % {'fields': self.ui_search_words}
+
+    def get_ui_search_hint(self, request):
+        return str(self.ui_search_words) or super().get_ui_search_hint(request)
+
+
 class SectionTabsMixin:
     """A list of a section, its tabs named by SECTION_TABS."""
 
