@@ -10,6 +10,7 @@ from unfold.contrib.filters.admin import AutocompleteSelectFilter
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import LyricsReport
+from ..models.lyrics_reports import forget_open_reports_count, open_reports_count
 
 LYRICS_PREVIEW_LENGTH = 1500
 
@@ -17,9 +18,10 @@ LYRICS_PREVIEW_LENGTH = 1500
 def open_reports_badge(request):
     """Sidebar badge: how many reports wait, as the list shows by default.
 
-    Unfold always draws the badge, so None would read "NONE"; 0 reads 0.
+    Unfold always draws the badge, so None would read "NONE"; 0 reads 0. Every admin page draws it: the
+    count is cached (`open_reports_count`), so it costs most pages no query.
     """
-    return str(LyricsReport.objects.filter(resolved=False).count())
+    return str(open_reports_count())
 
 
 class ResolvedFilter(admin.SimpleListFilter):
@@ -115,14 +117,21 @@ class LyricsReportAdmin(SuperAppModelAdmin):
             text = text[:LYRICS_PREVIEW_LENGTH] + '…'
         return format_html('<div style="white-space:pre-wrap;max-height:24rem;overflow:auto">{}</div>', text)
 
+    def delete_queryset(self, request, queryset):
+        # "Delete selected" deletes without each report's delete().
+        super().delete_queryset(request, queryset)
+        forget_open_reports_count()
+
     @admin.action(description=_('Mark as resolved'), permissions=['change'])
     def mark_resolved(self, request, queryset):
         count = queryset.filter(resolved=False).update(resolved=True, resolved_at=timezone.now())
+        forget_open_reports_count()
         self.message_user(request, ngettext(
             '%d report marked as resolved.', '%d reports marked as resolved.', count) % count, messages.SUCCESS)
 
     @admin.action(description=_('Mark as to check'), permissions=['change'])
     def mark_open(self, request, queryset):
         count = queryset.filter(resolved=True).update(resolved=False, resolved_at=None)
+        forget_open_reports_count()
         self.message_user(request, ngettext(
             '%d report to check again.', '%d reports to check again.', count) % count, messages.SUCCESS)
