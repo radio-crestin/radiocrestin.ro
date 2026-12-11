@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ..models import LyricsReport
+from ..models.lyrics_reports import forget_open_reports_count
 
 
 def upsert(song, device_id: str, **fields) -> tuple[LyricsReport, bool]:
@@ -17,4 +18,5 @@ def upsert(song, device_id: str, **fields) -> tuple[LyricsReport, bool]:
     except IntegrityError:
         # The same device's report of the same song, created by a request that ran alongside.
         LyricsReport.objects.filter(song=song, device_id=device_id).update(**values)
+        forget_open_reports_count()
         return LyricsReport.objects.get(song=song, device_id=device_id), False

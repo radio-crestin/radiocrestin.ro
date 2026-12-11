@@ -1,9 +1,27 @@
+from django.core.cache import cache
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .songs import Songs
 from .stations import Stations
+
+
+# The admin's sidebar badge counts the open reports on every page: cached, and forgotten when one changes.
+OPEN_COUNT_KEY = 'lyrics_reports:open_count'
+OPEN_COUNT_SECONDS = 60
+
+
+def open_reports_count() -> int:
+    """How many reports wait to be checked."""
+    return cache.get_or_set(
+        OPEN_COUNT_KEY, lambda: LyricsReport.objects.filter(resolved=False).count(), OPEN_COUNT_SECONDS,
+    )
+
+
+def forget_open_reports_count():
+    """A report came, went, or changed its status: the next count is read again."""
+    cache.delete(OPEN_COUNT_KEY)
 
 
 class LyricsReportReason(models.TextChoices):
@@ -69,3 +87,9 @@ class LyricsReport(models.Model):
         if update_fields is not None and 'resolved' in update_fields:
             kwargs['update_fields'] = {*update_fields, 'resolved_at'}
         super().save(*args, **kwargs)
+        forget_open_reports_count()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        forget_open_reports_count()
+        return result
