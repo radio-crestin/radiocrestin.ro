@@ -27,6 +27,10 @@ LOGIN_EMAIL_KEY = 'partners_login_email'
 LOGIN_BACKEND = 'django.contrib.auth.backends.ModelBackend'
 
 
+def is_staff(request) -> bool:
+    return request.user.is_authenticated and request.user.is_staff
+
+
 def _usage(request, group: str, ip: str, rate: str, increment: bool) -> dict:
     return get_usage(request, group=group, key=lambda *_: ip, rate=rate, increment=increment) or {}
 
@@ -61,10 +65,14 @@ class AccessView(View):
         return _private(super().dispatch(request, code))
 
     def get(self, request, code):
+        if is_staff(request):
+            return self.staff_notice(request)
         agreements.mark_opened(self.agreement)
         return self.answer(request, PartnerPasswordForm(self.new_user()))
 
     def post(self, request, code):
+        if is_staff(request):
+            return self.staff_notice(request)
         form = PartnerPasswordForm(self.new_user(), request.POST)
         if not form.is_valid():
             return self.answer(request, form)
@@ -78,6 +86,15 @@ class AccessView(View):
         record_authentication(request, account.user, method='password', email=account.user.email)
         accounts.session_id(request)
         return redirect('partners:home')
+
+    def staff_notice(self, request):
+        """Someone of the team opened it (the admin's "Open its link"): only the partner sets its password, so the
+        page says where the login stands instead, and the link doesn't count as opened."""
+        account = PartnerAccount.objects.filter(agreement=self.agreement).first()
+        return render(request, 'partners/link.html', {
+            'problem': 'staff', 'agreement': self.agreement, 'account': account,
+            'rejected': terms.has_rejected(self.agreement),
+        })
 
     def new_user(self):
         return get_user_model()(email=accounts.email_for(self.agreement))
