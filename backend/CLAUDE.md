@@ -158,7 +158,9 @@ class MyModelAdmin(SuperAppModelAdmin):
   numbers, one aggregate query each and what each means: `services/overview.py`; which stations need attention:
   `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
 - The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`) and uptime keeps only each station's
-  latest report: widgets on them show older buckets as gaps, and "down since" is not known.
+  latest report: widgets on them show older buckets as gaps, and "down since" is not known. Longer listener and song
+  numbers come from the daily roll-ups `station_listening_days` / `station_song_days` (`services/listening_days.py`,
+  the partner portal's "Statistici": [docs/partner-portal.md](docs/partner-portal.md#statistici-station-owners)).
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:

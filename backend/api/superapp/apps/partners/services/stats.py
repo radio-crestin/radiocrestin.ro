@@ -14,10 +14,10 @@ Where they come from:
 Each result is cached per owner a few minutes (overview_cache.kept), and left behind when new days are filled or a
 review changes.
 """
+import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from django.core.paginator import Paginator
 from django.db.models import Avg, Count, F, IntegerField, OuterRef, Q, Subquery, Sum, Value, Window
 from django.db.models.functions import Coalesce, RowNumber
 from django.utils import timezone
@@ -295,8 +295,12 @@ def _songs(stations: list[Stations], window: Period, search: str, sort: str, pag
     if search:
         played = played.filter(Q(song__name__icontains=search) | Q(song__artist__name__icontains=search))
     reviews = Reviews.objects.filter(station_id__in=ids, song_id=OuterRef('song_id'), verified=True).order_by()
+    songs_played = played.values('song_id').annotate(plays=Sum('plays')).filter(plays__gt=0)
+    count = songs_played.count()  # without the reviews' subqueries
+    pages = max(math.ceil(count / SONGS_PER_PAGE), 1)
+    number = min(page, pages)
     rows = (
-        played.values('song_id').annotate(plays=Sum('plays')).filter(plays__gt=0)
+        songs_played
         .annotate(
             name=F('song__name'), artist=F('song__artist__name'), thumbnail_url=F('song__thumbnail_url'),
             listener_seconds=Sum('listener_seconds'), reported_seconds=Sum('reported_seconds'),
@@ -305,9 +309,7 @@ def _songs(stations: list[Stations], window: Period, search: str, sort: str, pag
         )
         .order_by(*SORTS[sort])
     )
-    paginator = Paginator(rows, SONGS_PER_PAGE)
-    found = paginator.get_page(page)
-    page_rows = list(found.object_list)
+    page_rows = list(rows[(number - 1) * SONGS_PER_PAGE:number * SONGS_PER_PAGE])
     latest = _latest_reviews(ids, [row['song_id'] for row in page_rows if row['reviews']], several=len(ids) > 1)
     return SongsPage(
         period=window,
@@ -320,7 +322,7 @@ def _songs(stations: list[Stations], window: Period, search: str, sort: str, pag
             )
             for row in page_rows
         ],
-        count=paginator.count, number=found.number, pages=paginator.num_pages,
+        count=count, number=number, pages=pages,
     )
 
 
