@@ -121,10 +121,13 @@ struct NowPlayingArtwork: View {
                 ArtworkImage(urls: [url])
                     .background(Theme.surfaceVariant)
             } else {
+                // The picture the station's card asks for: from memory,
+                // as the cards and the prefetch keep it.
                 StationArtwork(
                     station: station,
                     cornerRadius: cornerRadius,
-                    targetSize: CGSize(width: side, height: side)
+                    targetSize: CGSize(width: side, height: side),
+                    requestWidth: HomeLayout.tilePictureWidth
                 )
             }
         }

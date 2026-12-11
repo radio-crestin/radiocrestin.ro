@@ -11,6 +11,9 @@ struct StationInfoLine: View {
     /// (the user: "i want the station name bigger, easier to see"); without
     /// it, in small grey capitals.
     var nameSize: CGFloat? = nil
+    /// Off where the name stands elsewhere: the band's song line, without
+    /// a song (`AmbientNowPlaying`).
+    var showsName = true
 
     var body: some View {
         // A long name, large, keeps its words: the stars give way first,
@@ -28,7 +31,7 @@ struct StationInfoLine: View {
 
     private func items(showsListeners: Bool, showsRating: Bool) -> some View {
         HStack(spacing: Theme.Spacing.md) {
-            name
+            if showsName { name }
             if showsListeners, let listeners = station.totalListeners, listeners > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: "headphones")

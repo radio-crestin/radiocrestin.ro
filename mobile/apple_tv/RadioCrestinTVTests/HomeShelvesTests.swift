@@ -842,38 +842,37 @@ final class StationCatalogTests: XCTestCase {
     }
 }
 
-/// The station page's lines and buttons: one group in the middle of the
-/// artwork, the buttons right under the lines; a playlist station's
-/// scrubber has its own room between them.
-final class HeroScrubberLayoutTests: XCTestCase {
+/// The station page is the playing screen with its buttons in the band at
+/// the bottom: the buttons in the row the band keeps under its lines, a
+/// playlist's scrubber over them, its line where the artist's is.
+final class BandLayoutTests: XCTestCase {
 
-    private var artworkTop: CGFloat { HomeLayout.heroContentTop }
-    private var linesBottom: CGFloat {
-        artworkTop + HomeLayout.heroLinesInset + HomeHero.linesHeight
+    private var bottom: CGFloat { AmbientLayout.screenHeight - AmbientLayout.bottomInset }
+
+    func test_the_buttons_stand_on_the_bands_lower_edge() {
+        XCTAssertEqual(HomeLayout.heroControlsTop + AmbientLayout.controlsHeight, bottom)
     }
 
-    func test_the_scrubber_stands_under_the_playlist_line() {
-        let lineBottom = HomeLayout.heroSubtitleTop + HomeHero.songHeight
-        XCTAssertGreaterThan(HomeLayout.scrubberTop, lineBottom + 12)
+    func test_the_buttons_start_where_the_lines_do() {
+        XCTAssertEqual(HomeLayout.heroTextLeading,
+                       AmbientLayout.sideInset + AmbientLayout.artworkSide + AmbientLayout.artworkGap)
     }
 
-    func test_a_playlists_buttons_stand_under_its_scrubber() {
-        XCTAssertGreaterThan(
-            HomeLayout.heroControlsTop(scrubberRoom: true),
-            HomeLayout.scrubberTop + HomeLayout.scrubberHeight
-        )
+    func test_the_lines_end_where_the_buttons_room_begins() {
+        let artistBottom = AmbientLayout.artistTop(hasScrubber: false) + AmbientLayout.artistHeight
+        XCTAssertEqual(artistBottom + AmbientLayout.controlsGap, HomeLayout.heroControlsTop)
     }
 
-    func test_a_radios_buttons_follow_its_lines_closely() {
-        let gap = HomeLayout.heroControlsTop(scrubberRoom: false) - linesBottom
-        XCTAssertEqual(gap, HomeLayout.groupGap)
-        XCTAssertLessThan(gap, 50)
+    func test_a_playlists_scrubber_stands_between_its_line_and_its_buttons() {
+        let lineBottom = HomeLayout.heroSubtitleTop + AmbientLayout.artistHeight
+        XCTAssertLessThanOrEqual(lineBottom, HomeLayout.scrubberTop)
+        XCTAssertLessThan(HomeLayout.scrubberTop + HomeLayout.scrubberHeight, HomeLayout.heroControlsTop)
     }
 
-    func test_a_radios_group_stands_in_the_middle_of_the_artwork() {
-        let below = artworkTop + HomeLayout.heroArtworkSide
-            - HomeLayout.heroControlsTop(scrubberRoom: false) - HomeLayout.heroPlaySide
-        XCTAssertEqual(below, HomeLayout.heroLinesInset, accuracy: 1)
+    func test_the_picture_is_as_tall_as_a_radios_lines_and_buttons() {
+        XCTAssertEqual(AmbientLayout.artworkSide,
+                       bottom - AmbientLayout.artistTop(hasScrubber: false)
+                       + AmbientLayout.textHeight - AmbientLayout.artistHeight, accuracy: 0.5)
     }
 }
 

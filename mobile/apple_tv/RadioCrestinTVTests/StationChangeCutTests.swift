@@ -24,7 +24,7 @@ final class StationChangeCutTests: XCTestCase {
     func test_the_hero_shows_another_station_whole_in_the_first_frame() async throws {
         let (red, blue) = try await preloadedLogos()
         let shown = Shown(station(1, logo: red, song: "Unu"))
-        let window = try show(HeroHost(shown: shown))
+        let window = try show(HeroHost(shown: shown, player: makePlayer()))
         _ = await settled(window)
 
         StationChange.cut { shown.station = station(2, logo: blue, song: "Doi") }
@@ -39,7 +39,7 @@ final class StationChangeCutTests: XCTestCase {
     func test_the_hero_fades_to_a_new_song_of_the_same_station() async throws {
         let (red, _) = try await preloadedLogos()
         let shown = Shown(station(1, logo: red, song: "Unu"))
-        let window = try show(HeroHost(shown: shown))
+        let window = try show(HeroHost(shown: shown, player: makePlayer()))
         _ = await settled(window)
 
         shown.station = station(1, logo: red, song: "Doi")
@@ -56,7 +56,7 @@ final class StationChangeCutTests: XCTestCase {
         let server = try SilentServer()
         let cover = try XCTUnwrap(URL(string: "http://127.0.0.1:\(server.port)/cover.png"))
         let shown = Shown(station(1, logo: red, song: "Unu"))
-        let window = try show(HeroHost(shown: shown))
+        let window = try show(HeroHost(shown: shown, player: makePlayer()))
         _ = await settled(window)
 
         StationChange.cut {
@@ -78,7 +78,7 @@ final class StationChangeCutTests: XCTestCase {
         let server = try SilentServer()
         let logo = try XCTUnwrap(URL(string: "http://127.0.0.1:\(server.port)/logo.png"))
         let shown = Shown(station(1, logo: red, song: "Unu"))
-        let window = try show(HeroHost(shown: shown))
+        let window = try show(HeroHost(shown: shown, player: makePlayer()))
         _ = await settled(window)
         XCTAssertEqual(color(of: snapshot(window), at: heroArtworkCenter), .red)
 
@@ -97,7 +97,7 @@ final class StationChangeCutTests: XCTestCase {
         let (red, _) = try await preloadedLogos()
         let blue = try picture(.blue)
         let shown = Shown(station(1, logo: red, song: "Unu"))
-        let window = try show(HeroHost(shown: shown))
+        let window = try show(HeroHost(shown: shown, player: makePlayer()))
         _ = await settled(window)
 
         StationChange.cut { shown.station = station(2, logo: blue, song: "Doi") }
@@ -144,10 +144,11 @@ final class StationChangeCutTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// The band's picture, in the screen's lower left corner.
     private var heroArtworkCenter: CGPoint {
         CGPoint(
-            x: HomeLayout.heroLeading + HomeLayout.heroArtworkSide / 2,
-            y: HomeLayout.heroContentTop + HomeLayout.heroArtworkSide / 2
+            x: AmbientLayout.sideInset + AmbientLayout.artworkSide / 2,
+            y: AmbientLayout.screenHeight - AmbientLayout.bottomInset - AmbientLayout.artworkSide / 2
         )
     }
 
@@ -290,18 +291,17 @@ private final class Shown: ObservableObject {
     }
 }
 
+/// The station page's band, where the page draws it.
 private struct HeroHost: View {
     @ObservedObject var shown: Shown
+    let player: AudioPlayer
 
     var body: some View {
-        HomeHero(
-            station: shown.station,
-            playback: .notCurrent,
-            isConnecting: false,
-            wasHeardLast: false,
-            isFavorite: false
-        )
-        .background(Color.black)
+        AmbientNowPlaying(station: shown.station, player: player, isStationPage: true)
+            .padding(.leading, AmbientLayout.sideInset)
+            .padding(.bottom, AmbientLayout.bottomInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .background(Color.black)
     }
 }
 

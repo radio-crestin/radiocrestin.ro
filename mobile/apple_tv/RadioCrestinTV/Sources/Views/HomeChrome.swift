@@ -106,8 +106,7 @@ struct HomeChrome: View {
                     // section is their line only: over the whole room above
                     // them it kept Up from reaching the scrubber.
                     .focusSection()
-                    .padding(.top, HomeLayout.heroControlsTop(
-                        scrubberRoom: hero.station.kind == .playlist))
+                    .padding(.top, HomeLayout.heroControlsTop)
             }
             corner(hero: hero?.station)
         }
@@ -793,12 +792,12 @@ private struct HeroLineButton: View {
             HStack(spacing: 10) {
                 Text(text).lineLimit(1)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: HomeHero.songSize * 0.7, weight: .semibold))
+                    .font(.system(size: AmbientLayout.artistSize * 0.7, weight: .semibold))
             }
-            .font(.system(size: HomeHero.songSize))
+            .font(.system(size: AmbientLayout.artistSize))
             .foregroundStyle(isFocused ? Color.black : Theme.textSecondary)
             .padding(.horizontal, Self.inset)
-            .frame(height: HomeHero.songHeight + 14)
+            .frame(height: AmbientLayout.artistHeight + 14)
             .background(Capsule().fill(Color.white).opacity(isFocused ? 1 : 0))
             .shadow(color: .black.opacity(isFocused ? 0.35 : 0.6),
                     radius: isFocused ? 16 : 10, y: isFocused ? 8 : 2)

@@ -9,6 +9,51 @@ enum AmbientLayout {
     /// top (the user: "move on the screensaver the credit and the metadata
     /// station a bit lower"; the golden ratio's 129 pt sat high).
     static let bottomInset: CGFloat = sideInset
+    static let screenHeight: CGFloat = 1080
+
+    // The band at the bottom, as on a TV (`AmbientNowPlaying`): the
+    // picture, then the station's line, the song, large, its artist, and
+    // the row the station page's buttons stand in, empty while the screen
+    // rests: the lines stay in place as the buttons come and go.
+    static let labelSize: CGFloat = 24
+    static let titleSize: CGFloat = 56
+    static let artistSize: CGFloat = 30
+    static let labelHeight = lineHeight(labelSize, .bold)
+    static let titleHeight = lineHeight(titleSize, .heavy)
+    static let artistHeight = lineHeight(artistSize, .regular)
+    static let lineGap: CGFloat = 4
+    static let textHeight = labelHeight + lineGap + titleHeight + lineGap + artistHeight
+    /// Between the artist and the buttons.
+    static let controlsGap: CGFloat = 28
+    /// The buttons' row: the play button's height.
+    static let controlsHeight: CGFloat = 88
+    /// A playlist item's scrubber (`VodProgressBar`): its dot's box, then
+    /// the times under it; over the buttons.
+    static let scrubberHeight: CGFloat = 36 + 4 + 22
+    static let scrubberGap: CGFloat = 16
+
+    /// Under the lines, the buttons' room: a playlist's has its scrubber's.
+    static func controlsRoom(hasScrubber: Bool) -> CGFloat {
+        controlsGap + controlsHeight + (hasScrubber ? scrubberGap + scrubberHeight : 0)
+    }
+
+    /// The picture: as tall as the lines and the buttons' room.
+    static let artworkSide = textHeight + controlsRoom(hasScrubber: false)
+    static let artworkGap: CGFloat = Theme.Spacing.xl
+    /// From the screen's left edge to the lines and the buttons.
+    static let textLeading = sideInset + artworkSide + artworkGap
+    /// From the top of the screen to the buttons.
+    static let controlsTop = screenHeight - bottomInset - controlsHeight
+    /// From the top of the screen to a playlist item's scrubber.
+    static let scrubberTop = controlsTop - scrubberGap - scrubberHeight
+    /// From the top of the screen to the artist's line.
+    static func artistTop(hasScrubber: Bool) -> CGFloat {
+        screenHeight - bottomInset - controlsRoom(hasScrubber: hasScrubber) - artistHeight
+    }
+
+    private static func lineHeight(_ size: CGFloat, _ weight: UIFont.Weight) -> CGFloat {
+        UIFont.systemFont(ofSize: size, weight: weight).lineHeight.rounded(.up)
+    }
 }
 
 /// The idle screen, shown when the remote rests: the background picture
@@ -24,36 +69,54 @@ struct AmbientView: View {
     /// The song's lyrics above it, or a notice that it has some
     /// (`AmbientLyrics`); none where the screen shows no lyrics.
     var lyrics: AmbientLyricsSource? = nil
+    /// Under the station page's controls (`HomeChrome`), which bring the
+    /// brand, the corner's buttons and the play button: no clock, brand or
+    /// "În pauză" of its own. Otherwise the same screen, so resting only
+    /// takes the buttons away (the user: "remove the radio page view and
+    /// integrate in this section to the bottom.. like it's on a normal tv").
+    var isStationPage = false
+    /// A video plays behind it: no picture of its own.
+    var showsPicture = true
 
     @ObservedObject private var fire = Fireplace.shared
 
     var body: some View {
         ZStack {
-            Theme.background
-            // While the fireplace burns, the fire alone: no picture under
-            // it to show through as the screen fades in (the user: "the
-            // animation is not going through the unsplash image but use
-            // directly the fireplace").
-            if !fire.isShowing {
-                BackgroundPicture(gallery: gallery, fallback: station)
+            if showsPicture {
+                Theme.background
+                // While the fireplace burns, the fire alone: no picture
+                // under it to show through as the screen fades in (the
+                // user: "the animation is not going through the unsplash
+                // image but use directly the fireplace").
+                if !fire.isShowing {
+                    BackgroundPicture(gallery: gallery, fallback: station)
+                }
+                // Part of this screen as it fades in, not faded in on its
+                // own over it.
+                FireplaceBackdrop(fadesIn: false)
             }
-            // Part of this screen as it fades in, not faded in on its own
-            // over it.
-            FireplaceBackdrop(fadesIn: false)
             legibilityShade
             VStack(alignment: .leading) {
                 HStack(alignment: .top) {
                     Spacer()
+                    // Its room kept: the lines under it stay in place.
                     AmbientClock()
+                        .opacity(isStationPage ? 0 : 1)
                 }
-                Spacer()
-                lyricsBlock
+                // The lyrics over the room above the band, out of the
+                // layout: however tall, they never push the band (a
+                // playlist's, with its scrubber's room, pushed the whole
+                // screen 54 pt past its edge, and the page's buttons off
+                // their row).
+                Spacer(minLength: 0)
+                    .overlay(alignment: .bottomLeading) { lyricsBlock }
                 HStack(alignment: .bottom) {
                     if let station {
                         // The song takes the row up to the credit, which
                         // keeps its whole width.
                         AmbientNowPlaying(station: station, player: player,
-                                          showsLyricsNotice: showsLyricsNotice)
+                                          showsLyricsNotice: showsLyricsNotice,
+                                          isStationPage: isStationPage)
                             .layoutPriority(1)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
@@ -65,7 +128,7 @@ struct AmbientView: View {
             .padding(.top, 60)
             .padding(.bottom, AmbientLayout.bottomInset)
         }
-        .brandInCorner()
+        .modifier(BrandUnlessPage(isStationPage: isStationPage))
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
     }
@@ -150,47 +213,62 @@ struct AmbientClock: View {
     }
 }
 
-/// What plays: its picture and, beside it, the artist over the song (or
-/// the playlist's item), over the station's name, large, on the picture's
-/// lower edge (the user: "i want the station name bigger, easier to see
-/// and to the bottom, so that the songs without metadata … not create
-/// layout shift"). The song's lines keep their room, blank without a
-/// song: the station's name never moves, nor anything over it.
+/// The brand in the top left corner, except under the station page's
+/// controls, which draw it in the same place.
+private struct BrandUnlessPage: ViewModifier {
+    let isStationPage: Bool
+
+    func body(content: Content) -> some View {
+        if isStationPage { content } else { content.brandInCorner() }
+    }
+}
+
+/// What plays, as a TV's band at the bottom (the user: "integrate in this
+/// section to the bottom.. like it's on a normal tv"): its picture, then the
+/// station's line in small capitals with who listens, the song, largest, its
+/// artist, and the room of the station page's buttons (`HomeChrome`), empty
+/// while the screen rests. The song leads, the station names where it plays
+/// (the user: "the text structure and priority is not good"); without a
+/// song, the station's name takes the song's line, said once. Every line
+/// keeps its room: nothing moves when a song comes or goes.
 struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
-    /// "Melodia are versuri" over the song (`AmbientLyricsNotice`).
+    /// "Melodia are versuri" over the lines (`AmbientLyricsNotice`).
     var showsLyricsNotice = false
-
-    static let side: CGFloat = 220
+    /// Under the station page's controls: no "În pauză" (its play button
+    /// says it), and a playlist's line is the page's button, which opens
+    /// its items.
+    var isStationPage = false
 
     var body: some View {
-        // The text stands on the picture's lower edge, as the whole block
-        // stands in the screen's lower left corner.
-        HStack(alignment: .bottom, spacing: Theme.Spacing.lg) {
-            NowPlayingArtwork(station: station, player: player, side: Self.side,
-                              cornerRadius: 18)
+        HStack(alignment: .bottom, spacing: AmbientLayout.artworkGap) {
+            NowPlayingArtwork(station: station, player: player,
+                              side: AmbientLayout.artworkSide, cornerRadius: 20)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
-            VStack(alignment: .leading, spacing: 14) {
-                // Over the lines, beside the picture's upper half: the lines
-                // stand where they were.
+            VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
                 if showsLyricsNotice {
                     AmbientLyricsNotice()
-                        .padding(.bottom, 6)
+                        .padding(.bottom, 10)
                 }
-                song
                 stationLine
+                    .frame(height: AmbientLayout.labelHeight, alignment: .leading)
+                song
+                Color.clear
+                    .frame(height: AmbientLayout.controlsRoom(hasScrubber: station.kind == .playlist)
+                           - AmbientLayout.lineGap)
             }
-            .shadow(color: .black.opacity(0.4), radius: 10)
+            .shadow(color: .black.opacity(0.45), radius: 10)
         }
         // As wide as its row lets it: a long song name reads further
         // before it ends in "…" and slides.
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Another station shows whole in one frame; its song fades.
+        .cutsOnStationChange(station.id)
     }
 
     /// The song's lines in their room. Another song fades in over the last
-    /// in place; none leaves the room blank (the user: "when it's not
-    /// displayed, display nothing"), where the station's name stood before.
+    /// in place.
     private var song: some View {
         ZStack(alignment: .bottomLeading) {
             songLines(title: " ", artist: " ")
@@ -203,44 +281,57 @@ struct AmbientNowPlaying: View {
         .animation(.easeInOut(duration: 0.4), value: title + artist)
     }
 
-    /// The artist over the song (the user: "show the artist ABOVE the song
-    /// title"), its line kept, blank, without one: the title never moves.
-    /// One line each: too long, a line ends in "…" and now and then slides
-    /// to its end; the artist's later, so the two don't move together.
+    /// The song, largest, over its artist. One line each: too long, a line
+    /// ends in "…" and now and then slides to its end; the artist's later,
+    /// so the two don't move together.
     private func songLines(title: String, artist: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SkeletonLine(isBlank: artist.isEmpty, isLoading: isLoading,
-                         bar: CGSize(width: 200, height: 18)) {
-                MarqueeText(text: artist.isEmpty ? " " : artist, font: .system(size: 28),
-                            startDelay: .seconds(6), truncatesAtRest: true)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .accessibilityHidden(artist.isEmpty)
-            }
+        VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
             SkeletonLine(isBlank: title.isEmpty, isLoading: isLoading,
-                         bar: CGSize(width: 320, height: 28)) {
+                         bar: CGSize(width: 380, height: 34)) {
                 MarqueeText(text: title.isEmpty ? " " : title,
-                            font: .system(size: 44, weight: .heavy),
+                            font: .system(size: AmbientLayout.titleSize, weight: .heavy),
                             truncatesAtRest: true)
                     .foregroundStyle(.white)
                     .accessibilityHidden(title.isEmpty)
             }
+            .frame(height: AmbientLayout.titleHeight, alignment: .leading)
+            SkeletonLine(isBlank: artist.isEmpty, isLoading: isLoading,
+                         bar: CGSize(width: 220, height: 20)) {
+                MarqueeText(text: artist.isEmpty ? " " : artist,
+                            font: .system(size: AmbientLayout.artistSize),
+                            startDelay: .seconds(6), truncatesAtRest: true)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .accessibilityHidden(artist.isEmpty)
+            }
+            .frame(height: AmbientLayout.artistHeight, alignment: .leading)
         }
+    }
+
+    /// The station's name in small capitals, who listens, and whether it
+    /// is paused; without a song, the name stands on the song's line.
+    private var stationLine: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            StationInfoLine(station: station, size: AmbientLayout.labelSize,
+                            showsRating: false, showsName: hasSong)
+            if !isStationPage {
+                PlaybackSign(shown: .of(station, player: player), size: 18)
+            }
+        }
+    }
+
+    private var songTitle: String { NowPlayingLines.song(station, player: player) }
+
+    private var hasSong: Bool { !songTitle.isEmpty }
+
+    /// The song, or the station's name without one.
+    private var title: String { hasSong ? songTitle : station.title }
+
+    /// The artist; on the station page, a playlist's line is its button.
+    private var artist: String {
+        isStationPage && station.kind == .playlist ? "" : NowPlayingLines.artist(station)
     }
 
     private var isLoading: Bool { PlaybackSign.Shown.of(station, player: player) == .loading }
-
-    /// The station's name, who listens, and after them whether it loads or
-    /// is paused: after the name, the sign never moves it.
-    private var stationLine: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            StationInfoLine(station: station, size: 26, showsRating: false, nameSize: 38)
-            PlaybackSign(shown: .of(station, player: player), size: 18)
-        }
-    }
-
-    private var title: String { NowPlayingLines.song(station, player: player) }
-
-    private var artist: String { NowPlayingLines.artist(station) }
 }
 
 /// The photographer's name, as the Unsplash License asks politely.

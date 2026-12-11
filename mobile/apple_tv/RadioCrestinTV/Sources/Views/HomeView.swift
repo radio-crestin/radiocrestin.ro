@@ -8,61 +8,24 @@ enum HomeLayout {
     /// ignores the safe area, so the rows scroll to the screen's edges.
     static let margin: CGFloat = 80
 
-    // The station page: the station that plays, full screen.
+    // The station page: the playing screen, its band at the bottom
+    // (`AmbientLayout`), the buttons in the band's row.
     /// The station page's height: the screen.
-    static let heroHeight: CGFloat = 1080
+    static let heroHeight: CGFloat = AmbientLayout.screenHeight
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 70
-    /// From the top of the screen to the station page's artwork: in the
-    /// middle of the room between the corner's buttons and the screen's
-    /// lower edge.
-    static let heroContentTop: CGFloat = {
-        let top = topBarTop + cornerButtonSide
-        return ((top + heroHeight) / 2 - heroArtworkSide / 2).rounded()
-    }()
-    /// As large as on the player it replaced.
-    static let heroArtworkSide: CGFloat = 440
-    static let heroGap: CGFloat = 72
-    /// The artwork, the lines and the buttons stand as one group in the
-    /// middle of the screen's width.
-    static let heroLeading: CGFloat =
-        ((screenWidth - heroArtworkSide - heroGap - heroLinesWidth) / 2).rounded()
-    /// From the screen's left edge to the hero's lines and buttons.
-    static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
-    /// The player's lines: a long title slides within them.
+    /// From the screen's left edge to the band's lines and buttons.
+    static let heroTextLeading: CGFloat = AmbientLayout.textLeading
+    /// A playlist item's scrubber's width.
     static let heroLinesWidth: CGFloat = 820
-    // The lines and the buttons, one group in the middle of the artwork's
-    // height, the gap between them the golden part of the room above and
-    // under it (the user: "there is some space between metadata and the
-    // controls.. remove that space and align things properly"; every
-    // station kept a playlist item's scrubber room there, empty for a
-    // radio). The lines stand in the same place for every station (the
-    // user: "when i press next, there is no layout shift"); a playlist
-    // station's scrubber comes between them and its buttons.
-    static let goldenRatio: CGFloat = 1.618
-    /// The scrubber's height (`VodProgressBar`): its dot's box, then the
-    /// times under it.
-    static let scrubberHeight: CGFloat = 36 + 4 + 22
-    private static var groupRoom: CGFloat {
-        heroArtworkSide - HomeHero.linesHeight - heroPlaySide
-    }
-    /// From the artwork's top to the station's line, as from the buttons to
-    /// its lower edge.
-    static let heroLinesInset: CGFloat = (groupRoom / (2 + 1 / goldenRatio)).rounded()
-    /// Between the lines and the buttons, and around a scrubber.
-    static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
+    static let scrubberHeight: CGFloat = AmbientLayout.scrubberHeight
     /// From the top of the screen to a playlist item's scrubber.
-    static let scrubberTop: CGFloat =
-        heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
-    /// From the top of the screen to the hero's buttons: a playlist
-    /// station's under its scrubber's room.
-    static func heroControlsTop(scrubberRoom: Bool) -> CGFloat {
-        scrubberRoom ? scrubberTop + scrubberHeight + groupGap : scrubberTop
-    }
-    /// From the top of the screen to the line over the title: a
-    /// playlist's, which opens its items (`HomeChrome`).
-    static let heroSubtitleTop: CGFloat =
-        heroContentTop + heroLinesInset + HomeHero.statusHeight + HomeHero.subtitleGap
+    static let scrubberTop: CGFloat = AmbientLayout.scrubberTop
+    /// From the top of the screen to the buttons.
+    static let heroControlsTop: CGFloat = AmbientLayout.controlsTop
+    /// From the top of the screen to a playlist's line, the artist's in the
+    /// band: its button opens the items (`HomeChrome`).
+    static let heroSubtitleTop: CGFloat = AmbientLayout.artistTop(hasScrubber: true)
 
     /// The play button, larger than the buttons beside it. A little
     /// smaller than Now Playing's, in the measure of the station page's
@@ -349,8 +312,8 @@ struct HomeView: View {
 
     private func stationPage(_ shelves: [StationShelf]) -> some View {
         ZStack(alignment: .top) {
-            PlayingStationHero(appState: appState, player: player, shelves: shelves)
-                .frame(height: HomeLayout.heroHeight, alignment: .top)
+            PlayingStationPage(appState: appState, player: player, gallery: gallery,
+                               ambient: ambient, shelves: shelves)
             HomeChrome(
                 appState: appState,
                 focus: focus,
@@ -813,80 +776,48 @@ final class HomeTop: ObservableObject {
     }
 }
 
-/// The hero for the station that plays (see `HomeHeroStation`). A view
-/// of its own, so that a new song or listener count redraws the hero and
-/// not the rows.
-private struct PlayingStationHero: View {
+/// The station page: the playing screen itself, under the page's controls
+/// (`HomeChrome`), its picture and the band at the bottom with the station
+/// and its song, as on a TV (the user: "remove the radio page view and
+/// integrate in this section to the bottom"). Resting takes the buttons
+/// away and nothing else moves. A view of its own, so that a new song or
+/// listener count redraws the page and not the rows.
+private struct PlayingStationPage: View {
     @ObservedObject var appState: AppState
     @ObservedObject var player: AudioPlayer
+    let gallery: BackgroundGallery
+    @ObservedObject var ambient: AmbientSettings
     let shelves: [StationShelf]
 
-    /// The station has been connecting for long enough to say so (see
-    /// `connectingGrace`).
-    @State private var saysConnecting = false
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let hero = appState.homeHero(in: shelves)
-        let connecting = Connecting(
-            stationId: hero?.station.id,
-            isOn: hero?.reason == .current && appState.isPlaybackConnecting
-        )
         Group {
-            if let hero {
-                let station = hero.station
-                let isCurrent = hero.reason == .current
-                HomeHero(
+            if let station = hero?.station {
+                let isCurrent = appState.currentStation?.id == station.id
+                AmbientView(
                     station: station,
-                    playback: .init(
-                        isCurrent: isCurrent,
-                        isPaused: appState.isPlaybackPaused
-                    ),
-                    isConnecting: connecting.isOn && saysConnecting,
-                    wasHeardLast: hero.reason == .heardLast,
-                    isFavorite: appState.isFavorite(station),
-                    itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
-                    showsVideo: isCurrent && player.isVideoContent,
-                    subtitleIsButton: station.kind == .playlist,
-                    isLoading: connecting.isOn
+                    player: player,
+                    gallery: gallery,
+                    lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
+                                                showsWords: ambient.showsRestingLyrics),
+                    isStationPage: true,
+                    // A video plays behind the page (`VideoBackdrop`).
+                    showsPicture: !(isCurrent && player.isVideoContent)
                 )
             } else {
                 Color.clear
             }
         }
-        // Another station's lines and picture replace the last one's as a
-        // cut, in the same places (see `HomeHero`): its logo from memory
-        // (`StationLogos`), and for the stations before and after, its
-        // song's picture too (`prefetchNeighbours`).
+        // Another station's band replaces the last one's as a cut, its
+        // logo from memory (`StationLogos`), and for the two stations each
+        // way, its song's picture too (`prefetchNeighbours`).
         .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
-        .task(id: connecting) {
-            saysConnecting = false
-            guard connecting.isOn else { return }
-            try? await Task.sleep(for: Self.connectingGrace)
-            guard !Task.isCancelled else { return }
-            saysConnecting = true
-        }
     }
 
-    /// A station that is connecting, to tell one station's wait from the
-    /// next one's.
-    private struct Connecting: Equatable {
-        let stationId: Int?
-        let isOn: Bool
-    }
-
-    /// How long a station connects before the hero says so. A station
-    /// usually plays within a second: "SE CONECTEAZĂ" came and went at
-    /// every change of station, a line flashing over the name. The hero
-    /// says "SE AUDE ACUM" from the press, as the phone's play button
-    /// shows the listener's intent at once, and names the wait only once
-    /// there is one (the phone's grace, 3 s).
-    private static let connectingGrace: Duration = .seconds(3)
-
-    /// The app's content-change fade.
-    @Environment(\.displayScale) private var displayScale
-
-    /// The pictures of the two stations before and after, as this page
-    /// asks for them: previous / next shows the new station's on the first
+    /// The pictures of the two stations before and after, as the band asks
+    /// for them: previous / next shows the new station's on the first
     /// frame, also at the second press of a quick run (the user: "optimize
     /// to have low latency, make sure that you display it very fast"; "the
     /// station thumbnail, very low latency").
