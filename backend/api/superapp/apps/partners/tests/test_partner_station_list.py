@@ -14,6 +14,8 @@ from superapp.apps.radio_crestin.models import (
 from superapp.apps.radio_crestin.services import listening_days, uptime
 
 from ..models import PartnerAccount
+from ..services import station_reviews
+from ..services.evidence import Evidence
 from .helpers import PortalTestCase, make_station, station_agreement
 
 LIST = reverse('admin:partners_partnerstation_changelist')
@@ -144,9 +146,11 @@ class FilterTests(StationListTestCase):
         self.assertEqual(self.titles('?view=down'), ['radio-doi'])
         self.assertEqual(self.titles('?view=unopened'), ['radio-trei'])
 
-    def test_to_check_lists_what_the_stations_guide_hasnt_gone_through(self):
+    def test_to_check_lists_the_stations_waiting_for_the_owners_review(self):
+        # Reviewed: its details saved or confirmed (services/station_reviews.py).
         account = PartnerAccount.objects.get(agreement=self.agreement)
-        PartnerAccount.objects.filter(pk=account.pk).update(guided_stations=[self.unu.pk, self.doi.pk])
+        for station in (self.unu, self.doi):
+            station_reviews.confirm(account, station, Evidence())
         self.assertEqual(self.titles('?view=to_check'), ['radio-trei'])
         rows = self.client.get(LIST).content.decode().split('<tbody', 1)[1]
         self.assertEqual(rows.count('>To check</span>'), 1)  # the pill after its name

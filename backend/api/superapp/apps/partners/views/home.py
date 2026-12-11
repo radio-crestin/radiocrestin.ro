@@ -2,8 +2,8 @@
 dashboard (dashboard_widgets.py) for all its stations, or for the one the URL names (`?station=<id>`; another's
 station is a 404), picked with the "Station" chip in the toolbar's row; a music producer's has no numbers yet. A new
 terms version waiting for the partner's answer shows above it (views/pages.py terms_banner), and a station owner's
-stations the guide after the first steps hasn't gone through yet (views/onboarding.py: "Complete your stations'
-details")."""
+stations that still need its review (services/station_reviews.py: "Complete your stations' details", to My stations'
+tab)."""
 import json
 
 from django.urls import reverse
@@ -18,7 +18,7 @@ from superapp.apps.radio_crestin.admin.picture_cells import thumb
 
 from .. import access
 from ..dashboard_widgets import PAGE
-from ..services import onboarding, stats
+from ..services import station_reviews, stats
 from .pages import terms_banner
 
 TITLE = _('Home')
@@ -70,10 +70,10 @@ def station_chip(request, owned, chosen) -> dict:
 
 
 def stations_guide(request) -> dict | None:
-    """The stations the guide hasn't gone through (saved or put off), until there are none."""
-    account = access.account_for(request)
-    left = onboarding.stations_left(account) if account is not None else []
+    """How many of its stations wait for the owner's review, until none does."""
+    owner = access.owner_for(request)
+    left = station_reviews.count(owner)
     if not left:
         return None
-    return {'left': len(left), 'total': len(onboarding.guide_stations(account))}
+    return {'left': left, 'total': owner.stations.filter(disabled=False).count()}
 

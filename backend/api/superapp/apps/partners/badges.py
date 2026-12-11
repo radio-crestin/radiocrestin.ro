@@ -1,7 +1,7 @@
 """Counts on the partners' sidebar entries (radio_crestin/sidebar.py PARTNER_PAGES): each a callable(request) that
 admin_portal's sidebar runs on every admin page the partner opens, so each is one cached count."""
-from .access import account_for, owner_for
-from .services import onboarding, reviews
+from .access import owner_for
+from .services import reviews, station_reviews
 
 
 def unopened_reviews(request) -> int:
@@ -10,6 +10,6 @@ def unopened_reviews(request) -> int:
 
 
 def stations_to_review(request) -> int:
-    """"My stations": the station owner's stations that still need its review (services/onboarding.py
-    stations_left, as the guide and Home's card)."""
-    return onboarding.stations_to_review(account_for(request))
+    """"My stations": the station owner's stations that still need its review, neither saved nor confirmed
+    (services/station_reviews.py, as the list's "To review" tab and Home's card)."""
+    return station_reviews.count(owner_for(request))
