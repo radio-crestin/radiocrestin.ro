@@ -670,7 +670,8 @@ private struct HomeAmbient: View {
                       let verse = verses.verse {
                 DailyVerseView(verse: verse, gallery: gallery,
                                background: ambient.verseBackground,
-                               station: appState.homeHero(in: appState.homeShelves)?.station)
+                               station: appState.homeHero(in: appState.homeShelves)?.station,
+                               player: player)
                     .transition(.opacity)
                     .onAppear { verseIsShown = true }
                     .onDisappear { verseIsShown = false }
