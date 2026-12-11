@@ -88,7 +88,7 @@ struct HomeHero: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Theme.Spacing.md) {
                 StationInfoLine(station: station, size: 24, nameSize: Self.nameSize)
-                PlaybackSign(shown: sign, size: 20)
+                PlaybackSign(shown: sign, size: 20, showsPaused: false)
             }
             .frame(height: Self.statusHeight, alignment: .leading)
             Text(HomeHeroText.subtitle(station))

@@ -82,14 +82,22 @@ struct PlaybackSign: View {
     let shown: Shown
     /// The badge's text size.
     var size: CGFloat = 18
+    /// Off on a page whose play button already says it (the user: "in the
+    /// station page, don't display In pauza, because we already have the
+    /// pause button"): only the spinner, in its own room.
+    var showsPaused = true
 
     enum Shown: Equatable { case none, loading, paused }
 
     var body: some View {
         ZStack(alignment: .leading) {
             // The badge keeps the room, shown or not.
-            PausedBadge(size: size)
-                .opacity(shown == .paused ? 1 : 0)
+            if showsPaused {
+                PausedBadge(size: size)
+                    .opacity(shown == .paused ? 1 : 0)
+            } else {
+                Color.clear.frame(width: size * 1.5, height: size * 1.5)
+            }
             // Turning only while it shows. The system's spinner came out
             // small and grey beside the name.
             if shown == .loading {
@@ -99,7 +107,7 @@ struct PlaybackSign: View {
         }
         .animation(.easeInOut(duration: 0.15), value: shown)
         .accessibilityElement(children: .ignore)
-        .accessibilityHidden(shown == .none)
+        .accessibilityHidden(shown == .none || (shown == .paused && !showsPaused))
         .accessibilityLabel(shown == .loading ? "Se încarcă" : "În pauză")
     }
 

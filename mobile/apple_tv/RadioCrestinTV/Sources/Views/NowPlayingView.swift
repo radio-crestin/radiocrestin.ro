@@ -690,7 +690,7 @@ struct NowPlayingView: View {
                     .font(.system(size: Self.stationNameSize, weight: .bold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
-                PlaybackSign(shown: .of(station, player: player), size: 20)
+                PlaybackSign(shown: .of(station, player: player), size: 20, showsPaused: false)
                 if player.playlistCount > 0 {
                     Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
@@ -814,7 +814,7 @@ struct NowPlayingView: View {
     private var stationLineItems: some View {
         HStack(spacing: Theme.Spacing.md) {
             StationInfoLine(station: station, size: 24, nameSize: Self.stationNameSize)
-            PlaybackSign(shown: .of(station, player: player), size: 20)
+            PlaybackSign(shown: .of(station, player: player), size: 20, showsPaused: false)
         }
     }
 
