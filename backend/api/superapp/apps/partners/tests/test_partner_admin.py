@@ -15,7 +15,7 @@ from superapp.apps.admin_portal.ui.views import UIPage, ui_page
 from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
 
 from .. import access
-from ..models import PartnerAccount
+from ..models import PartnerAccount, PartnerStation
 from ..partner_admin import is_partner_safe, partner_view
 from .helpers import PortalTestCase, make_station, producer_agreement, station_agreement
 
@@ -118,6 +118,17 @@ class ScopingTests(PartnerAdminTestCase):
         theirs = self.station('radio-doi')
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_change', args=(theirs.pk,))), 404)
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_row_menu', args=(theirs.pk,))), 404)
+
+    def test_the_record_menu_offers_no_history(self):
+        from ..partner_admin import PartnerModelAdmin
+
+        own = self.station('radio-unu')
+        model_admin = superapp_admin_site._registry[PartnerStation]
+        request = RequestFactory().get('/portal/')
+        request.user = self.partner
+        history = reverse('admin:partners_partnerstation_history', args=(own.pk,))
+        urls = [action.url for action in PartnerModelAdmin.get_object_actions(model_admin, request, own)]
+        self.assertNotIn(history, urls)
 
     def test_a_station_without_an_owner_is_nobodys(self):
         loose = make_station('radio-fara-titular')
