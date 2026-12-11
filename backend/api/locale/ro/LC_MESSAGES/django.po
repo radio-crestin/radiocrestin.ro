@@ -19354,3 +19354,87 @@ msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 
+# t4 (portal-accounts): Delete account, the "My stations" count, the evidence (2026-12-11). Formal, as the rest.
+msgid "They apply from %(day)s."
+msgstr "Se aplică din %(day)s."
+
+msgid "What partners accept. Publish a new version: partners who accepted an earlier one are emailed, and it counts as accepted 30 days later unless they delete their account."
+msgstr "Ce acceptă partenerii. Publicați o versiune nouă: partenerii care au acceptat una anterioară primesc un e-mail, iar după 30 de zile se consideră acceptată, dacă nu și-au șters contul."
+
+msgid "Each partner's acceptance of a version, or its account deleted, with who, when and from where."
+msgstr "Acceptarea unei versiuni de către fiecare partener sau contul șters, cu cine, când și de unde."
+
+msgid "Decisions appear here as partners accept the terms or delete their account."
+msgstr "Deciziile apar aici pe măsură ce partenerii acceptă termenii sau își șterg contul."
+
+msgid "Account deleted"
+msgstr "Cont șters"
+
+msgid "None (tacit, a deleted account, or a rejection)."
+msgstr "Niciuna (tacit, cont șters sau respingere)."
+
+msgid "Left"
+msgstr "Au plecat"
+
+msgid "It applies in %(days)d days, with a reminder 7 days before; then it counts as accepted by every partner that kept its account. Its words can't change once published."
+msgstr "Se aplică peste %(days)d zile, cu o reamintire cu 7 zile înainte; apoi se consideră acceptată de fiecare partener care și-a păstrat contul. Textul nu se mai poate schimba după publicare."
+
+msgid "Tacitly (30 days, account kept)"
+msgstr "Tacit (30 de zile, cont păstrat)"
+
+msgid "%(name)s deleted its account"
+msgstr "%(name)s și-a șters contul"
+
+msgid "Your account was deleted"
+msgstr "Contul dumneavoastră a fost șters"
+
+msgid "We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
+msgstr "Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
+
+msgid "We keep only the record of the agreement and of the decisions."
+msgstr "Păstrăm doar evidența acordului și a deciziilor."
+
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner deleted its account. Send the request email again to invite it back."
+msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul și-a șters contul. Trimiteți din nou e-mailul de solicitare ca să-l invitați înapoi."
+
+msgid "You deleted your account"
+msgstr "V-ați șters contul"
+
+msgid "The account was deleted at your request. To come back to Radio Creștin, write to us at contact@radiocrestin.ro."
+msgstr "Contul a fost șters la cererea dumneavoastră. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
+
+msgid "Delete account"
+msgstr "Șterge contul"
+
+msgid "Your stations are disabled and taken off the website and the apps, and your login is deleted. We keep what you signed, as evidence."
+msgstr "Stațiile dumneavoastră sunt dezactivate și scoase de pe site și din aplicații, iar contul se șterge. Păstrăm ce ați semnat, ca dovadă."
+
+msgid "Your songs are no longer included in Radio Creștin, and your login is deleted. We keep what you signed, as evidence."
+msgstr "Melodiile dumneavoastră nu mai sunt incluse în Radio Creștin, iar contul se șterge. Păstrăm ce ați semnat, ca dovadă."
+
+msgid "Your login is deleted and you are signed out."
+msgstr "Contul se șterge și sunteți deconectat."
+
+msgid "We keep the answers you signed and your decisions on the terms, as evidence for the app stores."
+msgstr "Păstrăm răspunsurile semnate și deciziile dumneavoastră privind termenii, ca dovadă pentru magazinele de aplicații."
+
+msgid "To come back, write to us at contact@radiocrestin.ro."
+msgstr "Dacă doriți să reveniți, scrieți-ne la contact@radiocrestin.ro."
+
+msgid "If you don't agree, <a class=\"el-link\" href=\"%(delete_url)s\" data-ui-dialog data-no-prefetch>delete your account</a> before %(day)s."
+msgstr "Dacă nu sunteți de acord, <a class=\"el-link\" href=\"%(delete_url)s\" data-ui-dialog data-no-prefetch>vă puteți șterge contul</a> până pe %(day)s."
+
+msgid "Delete your account?"
+msgstr "Vă ștergeți contul?"
+
+msgid "I understand that this can't be undone"
+msgstr "Înțeleg că acțiunea nu poate fi anulată"
+
+msgid "It deleted its account (or rejected the terms). The email carries a new link that makes its login again; its stations stay disabled until you enable them."
+msgstr "Și-a șters contul (sau a respins termenii). E-mailul conține un link nou cu care își face din nou contul; stațiile rămân dezactivate până le activați."
+
+msgid "Your station is disabled and taken off the Radio Creștin website and apps: %(titles)s."
+msgid_plural "Your %(count)s stations are disabled and taken off the Radio Creștin website and apps: %(titles)s."
+msgstr[0] "Stația dumneavoastră este dezactivată și scoasă de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
+msgstr[1] "Cele %(count)s stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
+msgstr[2] "Cele %(count)s de stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
