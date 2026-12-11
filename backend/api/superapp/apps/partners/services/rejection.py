@@ -66,7 +66,8 @@ def staff_to_tell():
     found = Q(is_superuser=True)
     if permission is not None:
         found |= Q(user_permissions=permission) | Q(groups__permissions=permission)
-    return get_user_model().objects.filter(is_active=True, is_staff=True).filter(found).distinct()
+    staff = get_user_model().objects.filter(is_active=True, is_staff=True, partner_account__isnull=True)
+    return staff.filter(found).distinct()
 
 
 def tell_staff(rejected: Rejected):

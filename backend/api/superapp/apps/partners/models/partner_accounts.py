@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class PartnerAccount(models.Model):
-    """Links a non-staff User to the agreement it may see and change. Deleting the User (a rejection of the terms)
+    """Links a partner's User (access.py) to the agreement it may see and change. Deleting the User (a rejection of the terms)
     deletes this link only: the agreement, its answers and its terms decisions stay as evidence."""
 
     user = models.OneToOneField(
