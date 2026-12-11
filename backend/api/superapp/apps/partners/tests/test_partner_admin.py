@@ -76,6 +76,14 @@ class RoleTests(PartnerAdminTestCase):
         self.assertTrue(self.partner.is_staff)
         self.assertTrue(self.partner.groups.filter(name=access.PARTNER_GROUP).exists())
 
+    def test_error_reports_tell_partners_from_staff(self):
+        from superapp.apps.posthog_error_tracking.settings import add_user_tags
+
+        request = RequestFactory().get('/portal/')
+        for user, partner in ((self.partner, True), (self.staff, False)):
+            request.user = user
+            self.assertEqual((add_user_tags(request)['is_staff'], add_user_tags(request)['is_partner']), (True, partner))
+
     def test_what_the_request_says_of_the_partner(self):
         request = RequestFactory().get('/portal/')
         request.user = self.partner
