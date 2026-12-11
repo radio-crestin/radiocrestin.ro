@@ -109,7 +109,10 @@ api/superapp/apps/
 - Use `django-unfold` with `SuperAppModelAdmin` for admin
 - Register with `superapp_admin_site` from `superapp.apps.admin_portal.sites`
 - Prefer `autocomplete_fields` for ForeignKey/ManyToMany relationships
-- All user-facing strings must use Django i18n: `_('Text')`
+- All user-facing strings must use Django i18n: `_('Text')`, in English. The admin shows them in Romanian, for
+  everyone: after adding or changing texts, `make messages` (in `api/`) lists what to translate in
+  `api/locale/ro/LC_MESSAGES/django.po`; the rules and the glossary: [docs/admin-romanian.md](docs/admin-romanian.md).
+  Tests run in English; the public API keeps the client's language.
 
 ### Services Pattern
 - Keep services with just two operations: `upsert` and `delete`

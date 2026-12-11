@@ -12,17 +12,20 @@ the project catalogue `api/locale/ro/LC_MESSAGES/django.po` holds the Romanian. 
 
 | Command | What it does |
 |---|---|
-| `make messages` | Extracts every text the admin can show (our apps, the shared apps, Unfold and the other installed apps that ship no Romanian), keeps the translations made, and prints what is left: the untranslated and the fuzzy entries (`scripts/messages.sh`). |
-| `make compilemessages` | Builds `django.mo` from the `.po` (`msgfmt --check`). The image builds it itself (Dockerfile, `messages` stage); the `.mo` is not committed. |
+| `make messages` | Extracts every text the admin can show into the `.po`, keeps the translations made, and prints what is left: the untranslated and the fuzzy entries (`scripts/messages.sh`; needs GNU gettext). |
+| `make compilemessages` | Builds `django.mo` (git-ignored) from the `.po` with `msgfmt --check`, through Docker where gettext is missing; `make start-docker` runs it. The image builds and checks its own (Dockerfile, `messages` stage). |
 
 After code adds or changes texts: `make messages`, translate the entries it prints in `django.po` (an editor or by
-hand), remove each `#, fuzzy` flag you checked, `make compilemessages`, look at the pages. Tests:
-`radio_crestin/tests/test_admin_romanian.py` (pages render Romanian) and `tests/test_romanian_catalogue.py` (no
-empty or fuzzy entry, placeholders kept, three plural forms, no cedilla letters).
+hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
+`make compilemessages` and look at the pages. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a
+plural, dates and the API's language; it compiles the `.mo` when it is older than the `.po`) and
+`tests/test_romanian_catalogue.py` (CI: no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla).
 
-Django, allauth and phonenumber_field ship Romanian: their texts are not copied here. Only the texts their
-catalogues leave in English are added (and translated here); `make messages` drops a text they translate unless it
-is translated here on purpose.
+What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,
+Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of their own), and of allauth (its own
+Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
+dates); only the texts it leaves in English are added here. A text of ours that Django also has ("Save", "Cancel")
+is translated here, by the glossary: the project catalogue wins.
 
 ## Where Romanian applies
 
@@ -33,10 +36,13 @@ is translated here on purpose.
   Romanian or German, by `Accept-Language`), English when it asks for none (`radio_crestin/middleware.py`,
   `PublicApiLanguageMiddleware`). Its answers are codes and data, not sentences, but help texts and Django's own
   messages would otherwise change.
-- Dates and numbers: Romanian formats (`superapp/formats/ro/formats.py`): "15 oct. 2026, 11:21", "15.10.2026",
-  "1.234,5".
-- Tests run in English (the test runner `superapp/test_runner.py`): every test asserts the English source text.
-  A test that checks Romanian uses `site_language()` from there.
+- Dates and numbers: Romanian formats (`superapp/formats/ro/formats.py`): "15 oct 2026, 11:21", "15.10.2026",
+  "1.234,5"; relative times "acum 5 min.", "ieri".
+- Tests run in English (the test runner `superapp/test_runner.py`, also in `--parallel` workers and after each
+  request): every test asserts the English source text. A test that checks Romanian uses `site_language()` from
+  there.
+- Text a model, form or template writes without `gettext` stays English: a model field without a label gets an
+  English one from its name ("First name"), so give every field a `_("…")` label.
 
 ## Rules for the Romanian
 
