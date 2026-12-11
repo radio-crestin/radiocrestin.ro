@@ -28,7 +28,7 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
     readonly_fields = [
         'timestamp', 'song_started_at', 'station', 'song', 'listeners',
         'start_epoch', 'end_timestamp', 'end_epoch',
-        'id3_timestamp', 'scraper_timestamp', 'timestamp_source',
+        'id3_timestamp', 'scraper_timestamp', 'source_cell',
     ]
     list_select_related = ['station', 'song', 'song__artist']
     ordering = ['-timestamp']
@@ -45,11 +45,11 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
         }),
         (_("Segments and times"), {
             'fields': ('start_epoch', 'end_timestamp', 'end_epoch'),
-            'description': _("Segment numbers are epoch-based (hls_start_number_source=epoch). "
-                             "End timestamp is the start of the next now playing entry for this station."),
+            'description': _("Segment numbers count seconds since 1970 (the HLS pods' epoch numbering). A song ends "
+                             "when the station's next one starts."),
         }),
         (_("Detection sources"), {
-            'fields': ('id3_timestamp', 'scraper_timestamp', 'timestamp_source'),
+            'fields': ('id3_timestamp', 'scraper_timestamp', 'source_cell'),
         }),
     )
 
@@ -84,7 +84,7 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
         if obj.timestamp:
             return int(obj.timestamp.timestamp())
         return '-'
-    start_epoch.short_description = _("Start Epoch (≈ segment number)")
+    start_epoch.short_description = _("First segment (epoch)")
 
     def _next_start(self, obj):
         """The next row's timestamp for the station (once per page: both end fields read it)."""
@@ -99,12 +99,12 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
         next_entry = self._next_start(obj)
         if next_entry:
             return next_entry
-        return _("(current / no next entry)")
-    end_timestamp.short_description = _("End Timestamp")
+        return _("Still playing")
+    end_timestamp.short_description = _("Ended")
 
     def end_epoch(self, obj):
         next_entry = self._next_start(obj)
         if next_entry:
             return int(next_entry.timestamp())
         return '-'
-    end_epoch.short_description = _("End Epoch (≈ segment number)")
+    end_epoch.short_description = _("Last segment (epoch)")

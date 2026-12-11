@@ -479,6 +479,25 @@ class SetupListsTests(StationsThemeTestCase):
         self.assertContains(response, 'Search by title, URL or station')
         self.assertContains(response, 'Try searching by title, URL or station.')
 
+    def test_labels_are_sentence_case(self):
+        pages = {
+            change(StationsMetadataFetch, self.scraper.pk, '?_edit=1'): ['Split character', 'Station name regex',
+                                                                         'Dirty metadata'],
+            change(Stations, 0, '?_edit=1'): ['Split character', 'Order'],
+        }
+        for url, labels in pages.items():
+            html = self.client.get(url).content.decode()
+            for label in labels:
+                self.assertIn(f'>{label}', html)
+            for old in ('Split Character', 'Station Stream Order', 'Station to Station Group Order'):
+                self.assertNotIn(old, html)
+
+    def test_station_page_leaves_the_latest_pointers_to_their_modules(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        self.assertNotIn('Latest Station Uptime', html)
+        self.assertNotIn('Latest Now Playing', html)
+        self.assertIn('name="latest_station_uptime"', self.client.get(change(Stations, 0, '?_edit=1')).content.decode())
+
     def test_setup_section(self):
         response = self.client.get(reverse('admin:radio_crestin_stationstreams_changelist'))
         self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],

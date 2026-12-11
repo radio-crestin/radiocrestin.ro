@@ -13,6 +13,17 @@ from ..models import StationsMetadataFetch
 from . import station_display as show
 
 
+# The scraper's fields as people say them (the model names them in Title Case).
+FORM_LABELS = {
+    'station_metadata_fetch_category': _("Scraper"),
+    'dirty_metadata': _("Dirty metadata"),
+    'split_character': _("Split character"),
+    'station_name_regex': _("Station name regex"),
+    'artist_regex': _("Artist regex"),
+    'title_regex': _("Title regex"),
+}
+
+
 @admin.register(StationsMetadataFetch, site=superapp_admin_site)
 class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
@@ -41,6 +52,9 @@ class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperA
     )
 
     ui_search_words = _("station, URL or scraper")  # the search box and "No results"
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        return show.relabel(super().get_form(request, obj, change=change, **kwargs), FORM_LABELS)
 
     @display(description=_("Scraper"), ordering='station_metadata_fetch_category__slug')
     def category_cell(self, obj):

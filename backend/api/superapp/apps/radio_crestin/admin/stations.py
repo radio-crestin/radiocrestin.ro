@@ -46,6 +46,7 @@ from ..models import (
 from ..services import station_health
 from . import station_display as show
 from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
+from .stations_metadata_fetch import FORM_LABELS as METADATA_LABELS
 
 # Streaming pod base URL — browser-accessible URL for the HLS streaming pods
 # Dev: http://localhost:8085 (docker-compose maps 8085→8080)
@@ -57,6 +58,7 @@ PLAYLIST_API_URL = 'https://api.radiocrestin.ro/api/v1/station-playlist/update'
 PLAYLIST_KINDS = (StationKind.PLAYLIST, StationKind.TV)
 TEMPLATES = 'admin/radio_crestin/stations'
 # What each table's "+" adds, in ui_related's order.
+ADVANCED = _("Advanced")
 # Text columns that hold one line (a name, an address): a one-line input, not a three-row box.
 ONE_LINE_FIELDS = ('title', 'email', 'description_action_title', 'facebook_page_id')
 TABLE_ADD_LABELS = (_("Add metadata scraper"), _("Add stream"), _("Add playlist item"), '', _("Add to a group"))
@@ -71,13 +73,16 @@ class StationResource(resources.ModelResource):
 
 # The edit form's rows (the station's page shows them as tables, ui_related) -----------------------------------------
 
-class SharedChoicesInline:
-    """An inline whose rows each have a select of another table (a scraper's category, a membership's group): the
-    choices are read once for every row's select, and each row's summary reads its choice from the row's query."""
+class StationRowsInline:
+    """The station form's rows (its groups, streams, playlist items, scrapers): `form_labels` in sentence case where
+    the models say Title Case; a select of another table (a scraper's category, a membership's group) reads its
+    choices once for every row, and each row's summary reads its choice from the row's query."""
     shared_choice_fields = ()
+    form_labels = {}
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related(*self.shared_choice_fields)
+        queryset = super().get_queryset(request)
+        return queryset.select_related(*self.shared_choice_fields) if self.shared_choice_fields else queryset
 
     def get_formset(self, request, obj=None, **kwargs):
         formset = super().get_formset(request, obj, **kwargs)
@@ -85,49 +90,54 @@ class SharedChoicesInline:
             field = formset.form.base_fields.get(name)
             if field is not None:
                 field.choices = list(field.choices)  # each form's copy keeps the list: no query per row
+        show.relabel(formset.form, self.form_labels)
         return formset
 
 
-class StationToStationGroupInline(SharedChoicesInline, SuperAppTabularInline):
+class StationToStationGroupInline(StationRowsInline, SuperAppTabularInline):
     model = StationToStationGroup
     fk_name = 'station'
     extra = 0
     fields = ['group', 'station_to_station_group_order']
     shared_choice_fields = ('group',)
+    form_labels = {'station_to_station_group_order': _("Order")}
     verbose_name = _("Group")
     verbose_name_plural = _("Groups")
     ui_summary_fields = ('group', 'station_to_station_group_order')
 
 
-class StationStreamsInline(SuperAppTabularInline):
+class StationStreamsInline(StationRowsInline, SuperAppTabularInline):
     model = StationStreams
     formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     fields = ['stream_url', 'type', 'station_stream_order', 'enabled']
+    form_labels = {'station_stream_order': _("Order")}
     verbose_name = _("Stream")
     verbose_name_plural = _("Streams")
     ui_summary_fields = ('stream_url', ('type', 'enabled'))
 
 
-class StationPlaylistItemsInline(SuperAppTabularInline):
+class StationPlaylistItemsInline(StationRowsInline, SuperAppTabularInline):
     model = StationPlaylistItems
     formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     fields = ['type', 'url', 'title', 'thumbnail', 'thumbnail_url', 'playlist_item_order', 'enabled']
+    form_labels = {'playlist_item_order': _("Order")}
     verbose_name = _("Playlist item")
     verbose_name_plural = _("Playlist items")
     ui_summary_fields = (('title',), ('type', 'url'))
 
 
-class StationsMetadataFetchInline(SharedChoicesInline, SuperAppStackedInline):
+class StationsMetadataFetchInline(StationRowsInline, SuperAppStackedInline):
     model = StationsMetadataFetch
     formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     ordering = ['-priority']
     shared_choice_fields = ('station_metadata_fetch_category',)
+    form_labels = METADATA_LABELS
     fields = ['station_metadata_fetch_category', 'url', 'priority', 'dirty_metadata', 'split_character',
               'station_name_regex', 'artist_regex', 'title_regex']
     verbose_name = _("Metadata scraper")
@@ -234,7 +244,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             'fields': ('thumbnail', 'thumbnail_url'),
             'classes': ('ui-aside', 'collapse'),
         }),
-        (_("Advanced"), {
+        (ADVANCED, {
             'fields': ('check_uptime', 'latest_station_uptime', 'latest_station_now_playing'),
             'classes': ('ui-form-only', 'collapse'),
             'description': _("The scrapers keep the latest uptime check and now playing up to date."),
@@ -307,6 +317,14 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             if name in form.base_fields:
                 form.base_fields[name].widget = UnfoldAdminTextInputWidget()
         return form
+
+    def get_fieldsets(self, request, obj=None):
+        """The station's page leaves out "Advanced" (form only): its latest uptime check and now playing would come
+        back in the rail's Details as "Latest Station Uptime" links, next to their own modules."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is not None and record.wants_record_page(request):
+            return [fieldset for fieldset in fieldsets if str(fieldset[0]) != str(ADVANCED)]
+        return fieldsets
 
     def get_inline_instances(self, request, obj=None):
         """The edit form's rows. The station's page shows them as tables of their own lists (ui_related) and needs

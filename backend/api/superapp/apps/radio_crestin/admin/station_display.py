@@ -286,6 +286,15 @@ SECTION_TABS = {
 }
 
 
+def relabel(form, labels):
+    """Sentence-case labels on a form's fields whose models name them in Title Case ("Split Character"): renaming
+    the model fields would need a migration. The record page reads the same labels."""
+    for name, label in labels.items():
+        if name in form.base_fields:
+            form.base_fields[name].label = label
+    return form
+
+
 def titled(model, field_path, title):
     """A list_filter entry: the theme's filter for `field_path` (admin_portal.ui.filters) under `title`, the
     column's name or a plain one, not the field's verbose name ("Timestamp", "Station Type")."""
