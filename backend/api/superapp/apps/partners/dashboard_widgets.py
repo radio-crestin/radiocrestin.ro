@@ -171,7 +171,8 @@ def _register_lists():
     _add(
         'stations', _('Your stations'), group=LISTENERS, kind='list', span=2,
         compute=lambda q: stats.per_station(stats.owned_stations(q.request), q.window),
-        template='partners/widgets/stations.html', permission=several_stations, info=_('Each station: listeners now, and on average over the chosen dates.'),
+        template='partners/widgets/stations.html', permission=several_stations,
+        info=_('Each station: its listeners on average and at the peak over the chosen dates, and now.'),
     )
 
 

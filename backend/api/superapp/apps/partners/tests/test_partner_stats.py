@@ -204,6 +204,8 @@ class HomeTests(StatsTestCase):
         played(self.main, 'Cântec', day=TODAY - timedelta(days=1))
         slugs = [cell.widget.slug for cell in self.home().context['dashboard'].cells]
         self.assertIn('stations', slugs)
+        start = (TODAY - timedelta(days=6)).isoformat()
+        self.assertContains(self.widget('stations', start=start, end=TODAY.isoformat()), 'Peak 20')
         few = {}
         for slug in slugs:
             cache.clear()
