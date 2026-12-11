@@ -92,8 +92,8 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
-in private storage with the answer. Pages are English in the code and Romanian in `partners/locale/ro/` (the old
-portal's words); emails are plain Romanian.
+in private storage with the answer. Pages are English in the code and Romanian in the admin's catalogue, as the
+rest of the admin ([admin-romanian.md](admin-romanian.md)); emails are plain Romanian.
 
 ## Numbers: the home page and "Songs" in the admin
 
