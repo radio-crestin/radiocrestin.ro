@@ -53,12 +53,14 @@ class ReviewResource(ModelResource):
 
     class Meta:
         model = Reviews
-        exclude = ('email',)
+        # Never the reviewer's address, IP or device id (the device id guards who may change the address).
+        exclude = ('email', 'ip_address', 'user_identifier')
 
 
 @admin.register(Reviews, site=superapp_admin_site)
 class ReviewsAdmin(SuperAppModelAdmin):
     resource_classes = [ReviewResource]
+    ui_import = False  # export only: reviews are written by listeners, never imported
     list_display = ['stars_display', 'message_preview', 'verified_status', 'reply_state', 'station', 'song',
                     'user_identifier', 'created_at', 'ip_address']
     default_hidden_columns = ('ip_address',)

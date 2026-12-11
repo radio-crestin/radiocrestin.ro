@@ -3,6 +3,11 @@ counted: sign-in and password emails, the partners' and the reviews' emails, the
 Romania's. Each recipient counts as one email, as the provider counts them. Past the limit the rest of the day's
 emails are dropped and logged, and the team (CONTACT_NOTIFY_EMAILS) gets one alert, sent past the limit.
 
+Within the 200, notification mail (partners, reviews, terms, the team's notices: anything that anonymous traffic can
+set off) stops at EMAIL_DAILY_NOTIFICATION_LIMIT (150), so account mail (sign-in, password reset, email
+confirmation, security notices: allauth's, marked ACCOUNT_HEADER by the account adapter) keeps the rest: review or
+contact-form spam can't use up the day and lock people out.
+
 The count lives in the default cache (Redis in production): without it the email goes out (failing open: a
 lost count must not stop sign-in emails)."""
 import logging
@@ -24,24 +29,40 @@ def today() -> str:
     return f'{timezone.now().astimezone(ROMANIA):%Y-%m-%d}'
 
 
-def count_key(day: str) -> str:
-    return f'email-daily-count:{day}'
+ACCOUNT_HEADER = 'X-Radio-Crestin-Mail'  # "account" on allauth's emails (partners/adapters.py)
+
+
+def count_key(day: str, kind: str = '') -> str:
+    return f'email-daily-count:{kind + ":" if kind else ""}{day}'
 
 
 def limit() -> int:
     return int(getattr(settings, 'EMAIL_DAILY_LIMIT', 200))
 
 
+def notification_limit() -> int:
+    return min(limit(), int(getattr(settings, 'EMAIL_DAILY_NOTIFICATION_LIMIT', 150)))
+
+
+def is_account_mail(message) -> bool:
+    return (getattr(message, 'extra_headers', None) or {}).get(ACCOUNT_HEADER) == 'account'
+
+
 def recipients(message) -> int:
     return max(1, len(message.recipients()))
 
 
-def take(count: int, day: str) -> bool:
-    """Counts `count` more emails today; False once they would pass the limit."""
+def _counted(key: str, count: int) -> int:
+    cache.add(key, 0, timeout=TWO_DAYS)
+    return cache.incr(key, count)
+
+
+def take(count: int, day: str, account: bool = True) -> bool:
+    """Counts `count` more emails today; False once they would pass the limit (notification mail: its own, lower)."""
     try:
-        key = count_key(day)
-        cache.add(key, 0, timeout=TWO_DAYS)
-        return cache.incr(key, count) <= limit()
+        if not account and _counted(count_key(day, 'notification'), count) > notification_limit():
+            return False
+        return _counted(count_key(day), count) <= limit()
     except Exception as error:  # no cache: send rather than lose sign-in emails
         logger.error('Daily email count unavailable (%s): sending', error)
         return True
@@ -64,7 +85,7 @@ class CappedEmailBackend(BaseEmailBackend):
         day = today()
         allowed, dropped = [], []
         for message in email_messages:
-            (allowed if take(recipients(message), day) else dropped).append(message)
+            (allowed if take(recipients(message), day, account=is_account_mail(message)) else dropped).append(message)
         for message in dropped:
             logger.warning('Daily email limit (%s) reached: not sent: %r to %s recipient(s)', limit(),
                            message.subject, recipients(message))
@@ -74,19 +95,28 @@ class CappedEmailBackend(BaseEmailBackend):
         return sent or 0
 
     def alert(self, day: str, first_dropped):
-        """One email to the team the first time the limit stops one that day (past the limit itself)."""
+        """One email to the team the first time a limit stops one that day (past the limit itself): once for the
+        notifications' limit, once for the whole day's."""
         from superapp.apps.radio_crestin.services import contact_notify
 
+        account = is_account_mail(first_dropped)
+        kind, number = ('all', limit()) if account else ('notification', notification_limit())
         team = contact_notify.recipients()
-        if not team or not cache.add(f'email-daily-alert:{day}', 1, timeout=TWO_DAYS):
+        if not team or not cache.add(f'email-daily-alert:{kind}:{day}', 1, timeout=TWO_DAYS):
             return
+        if account:
+            stopped = 'niciun e-mail: autentificare, parole, parteneri, recenzii, notificări'
+        else:
+            stopped = ('notificări (parteneri, recenzii, termeni, mesaje); e-mailurile de autentificare și parole '
+                       f'merg în continuare, până la {limit()} pe zi')
         body = (
-            f'Am atins limita zilnică de {limit()} de e-mailuri ({day}, ora României). Până la miezul nopții nu mai '
-            'trimitem niciun e-mail: autentificare, parole, parteneri, recenzii, notificări.\n\n'
+            f'Am atins limita zilnică de {number} de e-mailuri ({day}, ora României). Până la miezul nopții nu mai '
+            f'trimitem {stopped}.\n\n'
             f'Primul e-mail oprit: „{first_dropped.subject}”.\n\n'
-            'Limita se schimbă cu EMAIL_DAILY_LIMIT. Cele oprite apar în jurnalul serverului (capped_backend).'
+            'Limitele se schimbă cu EMAIL_DAILY_LIMIT și EMAIL_DAILY_NOTIFICATION_LIMIT. Cele oprite apar în jurnalul '
+            'serverului (capped_backend).'
         )
-        message = EmailMessage(subject=f'[Radio Crestin] Limita zilnică de e-mailuri atinsă ({limit()})',
+        message = EmailMessage(subject=f'[Radio Crestin] Limita zilnică de e-mailuri atinsă ({number})',
                                body=body, to=team)
         try:
             self.inner.send_messages([message])

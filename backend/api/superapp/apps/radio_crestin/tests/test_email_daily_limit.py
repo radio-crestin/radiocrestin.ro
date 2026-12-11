@@ -73,3 +73,41 @@ class SettingsTests(SimpleTestCase):
         self.assertEqual(found['EMAIL_BACKEND'], CAPPED_BACKEND)
         self.assertEqual(found['CAPPED_EMAIL_BACKEND'], 'django.core.mail.backends.smtp.EmailBackend')
         self.assertEqual(found['EMAIL_DAILY_LIMIT'], 200)
+
+
+@override_settings(**{**CAPPED, 'EMAIL_DAILY_LIMIT': 5, 'EMAIL_DAILY_NOTIFICATION_LIMIT': 3})
+@patch.dict('os.environ', {'CONTACT_NOTIFY_EMAILS': TEAM})
+class AccountMailKeepsItsRoomTests(SimpleTestCase):
+    """Notifications stop at their own limit, so spam that sets them off can't block sign-in and password emails."""
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+
+    def account_mail(self, subject):
+        message = EmailMessage(subject, 'Text', to=['partener@exemplu.test'],
+                               headers={capped_backend.ACCOUNT_HEADER: 'account'})
+        return message.send()
+
+    def test_account_mail_goes_on_after_notifications_stop(self):
+        self.assertEqual([send_mail(f'Recenzie {i}', 'Text', None, ['statie@exemplu.test']) for i in range(4)],
+                         [1, 1, 1, 0])
+        self.assertEqual([self.account_mail('Resetare parolă 1'), self.account_mail('Resetare parolă 2')], [1, 1])
+        self.assertEqual(self.account_mail('Resetare parolă 3'), 0)  # the whole day's 5 are used
+        alerts = [message.subject for message in mail.outbox if 'Limita zilnică' in message.subject]
+        self.assertEqual(alerts, ['[Radio Crestin] Limita zilnică de e-mailuri atinsă (3)',
+                                  '[Radio Crestin] Limita zilnică de e-mailuri atinsă (5)'])
+
+    def test_allauth_emails_are_marked_as_account_mail(self):
+        from django.test import RequestFactory
+
+        from superapp.apps.partners.adapters import PartnerAccountAdapter
+
+        from allauth.core import context as allauth_context
+
+        request = RequestFactory().get('/accounts/password/reset/')
+        with allauth_context.request_context(request):
+            message = PartnerAccountAdapter(request).render_mail(
+                'account/email/password_reset_key', 'partener@exemplu.test',
+                {'password_reset_url': 'https://admin.radiocrestin.ro/x/', 'user': None, 'request': request})
+        self.assertTrue(capped_backend.is_account_mail(message))
