@@ -110,7 +110,8 @@ class DecidingTests(TermsTestCase):
         self.client.force_login(self.account.user)
 
     def test_a_banner_on_every_page_until_the_partner_decides(self):
-        for name in ('admin:partners_partnerstation_changelist', 'admin:partners_account', 'admin:partners_contacts'):
+        for name in ('admin:index', 'admin:partners_partnerstation_changelist', 'admin:partners_account',
+                     'admin:partners_contacts'):
             self.assertContains(self.client.get(reverse(name)), 'Am adăugat podcasturile.')
         page = self.client.get(reverse('admin:partners_terms'))
         self.assertContains(page, 'I accept the new terms')

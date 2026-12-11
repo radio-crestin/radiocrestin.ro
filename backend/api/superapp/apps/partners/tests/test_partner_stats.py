@@ -20,7 +20,7 @@ from superapp.apps.radio_crestin.models import (
 from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
 from superapp.apps.radio_crestin.services import listening_days, overview_cache
 
-from ..dashboard_widgets import PAGE
+from ..dashboard_widgets import DEFAULTS, PAGE
 from ..services import stats
 from .helpers import producer_agreement, station_agreement
 from .test_partner_admin import PartnerAdminTestCase
@@ -177,6 +177,9 @@ class HomeTests(StatsTestCase):
         self.assertEqual([cell.widget.slug for cell in page.context['dashboard'].cells][:3],
                          ['listening_now', 'average_listeners', 'listening_hours'])
         self.assertContains(page, 'All stations')  # the picker of an owner of several
+        # An empty card says what is missing.
+        self.assertContains(self.widget('listening_now'), 'No listeners reported in the last hour')
+        self.assertContains(self.widget('average_listeners'), 'No listener counts on these days yet')
         self.assertNotContains(page, reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live')))
 
     def test_staff_keep_their_overview_and_never_open_a_partners_widget(self):
@@ -186,6 +189,23 @@ class HomeTests(StatsTestCase):
         self.client.force_login(self.partner)
         staff_widget = reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live'))
         self.assertEqual(self.client.get(staff_widget, HTTP_HX_REQUEST='true').status_code, 403)
+
+    def test_add_and_edit_offer_a_partner_only_its_own_widgets(self):
+        catalogue = self.client.get(reverse('admin:ui_dashboard_catalogue', args=(PAGE,)))
+        offered = {item['widget'].slug for group in catalogue.context['groups'] for item in group['items']}
+        self.assertEqual(offered, set(DEFAULTS))
+        staff_catalogue = self.client.get(reverse('admin:ui_dashboard_catalogue', args=(OVERVIEW,)))
+        self.assertEqual(staff_catalogue.context['groups'], [])
+
+        layout = reverse('admin:ui_dashboard_layout', args=(PAGE,))
+        refused = self.client.post(layout, {'mode': 'arrange', 'widgets': ['listening_now', 'stations_live']})
+        self.assertEqual(refused.status_code, 400)  # a staff widget is no choice of a partner's
+        self.assertEqual(self.client.post(layout, {'mode': 'arrange', 'widgets': ['busiest_hours', 'listening_now']},
+                                          HTTP_HX_REQUEST='true').status_code, 204)
+        self.assertEqual([cell.widget.slug for cell in self.home().context['dashboard'].cells],
+                         ['busiest_hours', 'listening_now'])
+        self.assertEqual(self.client.post(reverse('admin:ui_dashboard_layout', args=(OVERVIEW,)),
+                                          {'mode': 'arrange', 'widgets': ['stations_live']}).status_code, 400)
 
     def test_the_chosen_station_is_kept_and_another_owners_is_not_found(self):
         listening_day(self.main, TODAY - timedelta(days=1), average=30)
