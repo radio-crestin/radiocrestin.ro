@@ -228,7 +228,9 @@ LOGGING = {
 ######################################################################
 LANGUAGE_CODE = "en"
 
-TIME_ZONE = "Europe/Berlin"
+# Romania's: the admin's dates and times, its "today" and the Overview's days. Celery beat doesn't follow it: the
+# schedules run on UTC (CELERY_TIMEZONE, tasks/celery_entrypoint.py), so each task keeps its UTC time.
+TIME_ZONE = "Europe/Bucharest"
 
 USE_I18N = True
 USE_L10N = True
