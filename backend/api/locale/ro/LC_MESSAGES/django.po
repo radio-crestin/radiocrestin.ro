@@ -10786,6 +10786,7 @@ msgstr "Public: apare sub recenzie pe site și în aplicații, cu numele stație
 #: superapp/apps/radio_crestin/models/stations_now_playing.py
 #: superapp/apps/radio_crestin/models/stations_now_playing_history.py
 #: superapp/apps/radio_crestin/models/stations_uptime.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Station"
 msgstr "Stație"
 
@@ -10799,6 +10800,7 @@ msgstr "Stație"
 #: superapp/apps/radio_crestin/models/station_song_days.py
 #: superapp/apps/radio_crestin/models/stations_now_playing.py
 #: superapp/apps/radio_crestin/models/stations_now_playing_history.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Song"
 msgstr "Melodie"
 
@@ -10989,6 +10991,7 @@ msgstr "Căutați după melodie sau artist"
 #: superapp/apps/radio_crestin/admin/songs.py
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/songs.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Artist"
 msgstr "Artist"
 
@@ -15028,6 +15031,7 @@ msgstr "Refuză"
 
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/contact_messages.py
+#: superapp/apps/radio_crestin/search.py
 msgid "Station owner"
 msgstr "Proprietar de stație"
 
@@ -17148,6 +17152,14 @@ msgstr "Dispozitive cu aplicația"
 msgid "Devices that opened the app in the period, by platform. A device is forgotten 7 days after it registered and registers again when the app opens."
 msgstr "Dispozitivele care au deschis aplicația în perioada aleasă, după platformă. Un dispozitiv iese din evidență la 7 zile după ce s-a înregistrat și se înregistrează din nou când deschide aplicația."
 
+#: superapp/apps/radio_crestin/search.py
+msgid "Station group"
+msgstr "Grup de stații"
+
+#: superapp/apps/radio_crestin/search.py
+msgid "App user"
+msgstr "Utilizator al aplicației"
+
 #: superapp/apps/radio_crestin/services/agreement_changes.py
 msgid "Radio Creștin"
 msgstr "Radio Creștin"
@@ -18105,6 +18117,14 @@ msgstr "Rezultate de grup"
 #: superapp/apps/tasks/settings.py
 msgid "Scheduled tasks"
 msgstr "Sarcini programate"
+
+#: superapp/templates/components/container.html
+msgid "Back to sign in"
+msgstr "Înapoi la autentificare"
+
+#: superapp/templates/components/container.html
+msgid "Need help?"
+msgstr "Aveți nevoie de ajutor?"
 
 msgid "Algerian Arabic"
 msgstr "Arabă algeriană"
