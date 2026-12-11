@@ -48,6 +48,16 @@ RUN mkdir -p /out \
 FROM scratch AS ui-css
 COPY --from=ui-assets /out/ /
 
+# The admin's Romanian (docs/admin-romanian.md): django.mo from the .po, checked (a broken entry fails the build).
+# gettext stays in this stage. make compilemessages exports it (messages-mo) where the host has no gettext.
+FROM ${WOLFI_BASE} AS messages
+RUN apk add --no-cache gettext
+COPY locale /locale
+RUN msgfmt --check -o /locale/ro/LC_MESSAGES/django.mo /locale/ro/LC_MESSAGES/django.po
+
+FROM scratch AS messages-mo
+COPY --from=messages /locale/ro/LC_MESSAGES/django.mo /ro/LC_MESSAGES/django.mo
+
 # Runtime stage: no compilers or -dev packages
 FROM ${WOLFI_BASE}
 
@@ -74,6 +84,7 @@ RUN adduser -D -u 1001 -s /bin/bash app
 # Copy source code (this layer rebuilds on any code change, but is fast — just a file copy)
 COPY --chown=app:app . /app
 COPY --from=ui-assets /out/ /app/superapp/static/admin_portal/theme/
+COPY --from=messages /locale/ro/LC_MESSAGES/django.mo /app/locale/ro/LC_MESSAGES/django.mo
 
 # /app itself stays root's: the app user gets its own media folder (local file storage; production uses S3).
 RUN install -d -o app -g app /app/media && \

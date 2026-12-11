@@ -1,6 +1,6 @@
 """The partners' forms. Each field follows the rules of the website's update pages (radio_crestin
 services/agreements.py: lengths, emails, web addresses, phones, a Facebook page), so a value a partner saves is one
-the page would have saved; the errors are the page's sentences (forms/copy.py; Romanian in partners/locale)."""
+the page would have saved; the errors are the page's sentences (forms/copy.py; Romanian in the admin's catalogue)."""
 from django import forms
 from django.contrib.auth.forms import SetPasswordForm
 from django.utils.translation import gettext_lazy as _
