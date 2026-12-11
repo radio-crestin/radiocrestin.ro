@@ -1,0 +1,14 @@
+{% comment %}The partner's decisions on the terms, newest first.{% endcomment %}
+<ul class="flex flex-col gap-3 m-0 p-0">
+    {% for decision in decisions %}
+        <li class="flex flex-wrap items-center justify-between gap-2">
+            <span class="flex flex-col">
+                <a class="el-link" href="{{ decision.terms_version.url }}" target="_blank" rel="noopener">{{ decision.terms_version.title }} ({{ decision.terms_version.version }})</a>
+                <span class="text-[12px] leading-4 text-text-3">{{ decision.created_at|date:"j E Y, H:i" }}{% if decision.method == "tacit" %} · tacit, după 30 de zile{% endif %}</span>
+            </span>
+            {% if decision.decision == "accept" %}<span class="el-pill el-p-ok">Acceptați</span>{% else %}<span class="el-pill el-p-bad">Respinși</span>{% endif %}
+        </li>
+    {% empty %}
+        <li class="text-text-2">Nicio decizie încă.</li>
+    {% endfor %}
+</ul>

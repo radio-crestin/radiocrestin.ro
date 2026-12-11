@@ -1,0 +1,16 @@
+{% autoescape off %}Bună ziua,
+
+Am primit refuzul dumneavoastră pentru termenii {{ version.title }}.
+
+{% if stations %}Am scos din Radio Creștin (de pe site și din aplicații) {% if stations|length == 1 %}stația {{ stations.0 }}{% else %}stațiile:
+{% for title in stations %}- {{ title }}
+{% endfor %}{% endif %}{% elif is_station %}Nu mai aveți stații active în Radio Creștin.{% else %}Nu vom mai include melodiile {{ name }} în Radio Creștin.{% endif %}
+
+Contul dumneavoastră de acces a fost șters. Păstrăm doar evidența acordului și a deciziilor, așa cum cer regulile magazinelor de aplicații.
+
+Dacă v-ați răzgândit sau ați respins termenii din greșeală, scrieți-ne la {{ contact_email }}.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

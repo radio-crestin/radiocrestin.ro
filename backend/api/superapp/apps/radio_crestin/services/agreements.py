@@ -221,6 +221,11 @@ def _station_values(station: Stations, rows: dict, owner_contacts: dict | None =
     return values
 
 
+# For the partner portal (superapp/apps/partners), which builds its answers from what stands.
+answered_rows = _answered_rows
+station_values = _station_values
+
+
 def facebook_url(page_id: str | None) -> str:
     """The page's address from the station's Facebook page id (what follows facebook.com/)."""
     return FACEBOOK_PAGE + page_id.strip().strip('/') if page_id and page_id.strip() else ''
@@ -431,6 +436,13 @@ def _read(post, specs: dict, prefix: str, answer: Answer) -> dict:
     return values
 
 
+def read_fields(post, specs: dict, prefix: str = '') -> tuple[dict, dict]:
+    """The fields `<prefix><name>` of `specs`, cleaned as the page's are, and their {name: error code}."""
+    answer = Answer()
+    values = _read(post, specs, prefix, answer)
+    return values, answer.errors
+
+
 def _check(kind: str, value: str):
     if kind == 'email' and not is_email(value):
         return 'invalid_email'
@@ -496,10 +508,12 @@ def _require(answer: Answer, names, values: dict | None = None, prefix: str = ''
             answer.errors[name] = 'required'
 
 
-def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> AgreementAnswer:
+def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='',
+           terms_version: str | None = None) -> AgreementAnswer:
     """Stores the answer, unchanged from then on, and moves the agreement to Accepted or Declined. What it
     changes on the stations waits for an admin's review (services/agreement_changes.py); the owner's private
-    details are the owner's at once. Each station it asks us to add becomes a contact message."""
+    details are the owner's at once. Each station it asks us to add becomes a contact message. `terms_version`:
+    the version the party accepted (the partner portal's); None, this kind's current one (TERMS)."""
     kept = agreement_artwork.pending_answer(agreement) if answer.keep_artwork else None
     kept_logos = {part.station.pk: agreement_artwork.pending_station(agreement, part.station)
                   for part in answer.stations if part.keep_artwork}
@@ -509,7 +523,8 @@ def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', us
             decision=answer.decision,
             session_id=answer.session_id,
             consents=answer.consents,
-            terms_version=terms.terms_for(agreement).version if answer.decision == Decision.ACCEPT else '',
+            terms_version=(terms_version or terms.terms_for(agreement).version)
+            if answer.decision == Decision.ACCEPT else '',
             ip=ip,
             country_code=(country_code or '')[:2],
             user_agent=(user_agent or '')[:300],

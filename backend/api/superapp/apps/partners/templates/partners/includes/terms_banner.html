@@ -1,0 +1,13 @@
+{% load ui %}{% comment %}A new version of the terms waits for the partner's decision: what changed, when it applies, accept or reject.{% endcomment %}
+<div class="el-note el-warn" role="region" aria-label="Termeni noi">
+    {% icon "info" size=16 %}
+    <div class="el-note-text">
+        <b>{{ version.title }}: se aplică din {{ version.effective_at|date:"j E Y" }}</b>
+        {% if version.summary %}<span class="whitespace-pre-line">{{ version.summary }}</span>{% endif %}
+        <span>Dacă nu răspundeți până atunci, îi considerăm acceptați.</span>
+    </div>
+    <div class="el-note-action flex flex-wrap gap-2">
+        <a class="el-btn el-btn-primary" href="{% url 'partners:terms' %}#accept">Acceptați termenii</a>
+        <a class="el-btn" href="{% url 'partners:reject' %}">Respingeți</a>
+    </div>
+</div>

@@ -1,15 +1,15 @@
 """What each kind of party agrees to: its page, its terms and the two confirmations it ticks.
 
-The confirmations are shown on the page from here (the API sends them), stored word for word with each
-answer, and translated for the App Store evidence report. The full terms are the website's pages
-(/termeni-statii/, /termeni-producatori/): when one changes, bump its version here and on that page
-together, and keep the old text published (see the page's comment). The version isn't shown to the
-party; it's stored with each answer.
+TERMS are the first versions (2026-12-09): the website's old update pages and their API still use them. Since the
+partner portal (superapp/apps/partners) the versions are `partners.TermsVersion` rows, published from the admin;
+its data migration copied these. The full terms are the website's pages (/termeni-statii/, /termeni-producatori/):
+a new version gets its own page, and the old text stays published. The party's page is now the portal's access
+link (page_url): /parteneri/acces/<code>/ on the admin's address.
 """
 import os
 from dataclasses import dataclass
 
-from django.utils.text import slugify
+from django.conf import settings
 
 from ..models import Agreement, AgreementKind
 
@@ -19,6 +19,9 @@ CONTACT_EMAIL = 'contact@radiocrestin.ro'
 SITE_URL_ENV = 'STATION_AGREEMENT_SITE_URL'
 DEFAULT_SITE_URL = 'https://www.radiocrestin.ro'
 PRIVACY_PATH = '/privacy-policy/'
+DEFAULT_PORTAL_URL = 'https://admin.radiocrestin.ro'
+# The partner portal's page that opens with the code (partners/urls.py, name "access").
+PORTAL_ACCESS_PATH = '/parteneri/acces/'
 
 
 @dataclass(frozen=True)
@@ -98,10 +101,13 @@ def site_url() -> str:
     return os.environ.get(SITE_URL_ENV, DEFAULT_SITE_URL).rstrip('/')
 
 
+def portal_url() -> str:
+    return str(getattr(settings, 'PARTNER_PORTAL_URL', '') or DEFAULT_PORTAL_URL).rstrip('/')
+
+
 def page_url(agreement: Agreement) -> str:
-    """/actualizare-radio/<owner's name>/<code>/: the slug only reads well, the code opens the page."""
-    slug = slugify(agreement.owner.name if agreement.owner_id else agreement.title)
-    return f'{site_url()}{terms_for(agreement).page_prefix}{slug or "pagina"}/{agreement.code}/'
+    """The party's link: the partner portal's access page, where it sets its password (then signs in)."""
+    return f'{portal_url()}{PORTAL_ACCESS_PATH}{agreement.code}/'
 
 
 def terms_url(agreement: Agreement) -> str:
@@ -119,13 +125,27 @@ def consents_shown(agreement: Agreement) -> list[dict]:
             for consent in terms_for(agreement).consents]
 
 
-def english_text(kind: str, key: str, shown_text: str) -> str:
-    """The English translation of a stored confirmation, if its Romanian text is still the one shown."""
-    for consent in TERMS[kind].consents:
-        if consent.key != key:
+def english_text(kind: str, key: str, shown_text: str, published: list[dict] | None = None) -> str:
+    """The English translation of a stored confirmation: of the first terms (TERMS), or of a later version
+    published in the partner portal (partners.TermsVersion), whose Romanian text is the one shown. `published`:
+    those versions' confirmations, read once by a caller that translates many (published_consents)."""
+    consents = [{'key': c.key, 'ro': c.ro, 'ro_many': c.ro_many, 'en': c.en, 'en_many': c.en_many}
+                for c in TERMS[kind].consents]
+    consents += published_consents(kind) if published is None else published
+    for consent in consents:
+        if consent.get('key') != key:
             continue
-        if consent.ro == shown_text:
-            return consent.en
-        if consent.ro_many and consent.ro_many == shown_text:
-            return consent.en_many
+        if consent.get('ro') == shown_text:
+            return consent.get('en', '')
+        if consent.get('ro_many') and consent.get('ro_many') == shown_text:
+            return consent.get('en_many', '')
     return ''
+
+
+def published_consents(kind: str) -> list[dict]:
+    from django.apps import apps
+
+    if not apps.is_installed('superapp.apps.partners'):
+        return []
+    versions = apps.get_model('partners', 'TermsVersion').objects.filter(kind=kind).values_list('consents', flat=True)
+    return [consent for consents in versions for consent in consents or []]

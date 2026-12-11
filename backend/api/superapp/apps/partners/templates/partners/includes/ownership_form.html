@@ -1,0 +1,45 @@
+{% load ui %}{% comment %}
+Who owns it and who represents it. A person is its own representative: the representative's part hides for one
+(portal.js "ownerForm"; without scripts it shows and is ignored for a person).
+{% endcomment %}
+<form method="post" class="flex flex-col gap-6" novalidate x-data="ownerForm('{{ form.owner_type.value|default:'' }}')">
+    {% csrf_token %}
+    {% include "partners/includes/form_errors.html" %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>Titularul</h2></div>
+        <div class="el-card-body flex flex-col gap-4">
+            <fieldset class="flex flex-col gap-2 m-0 p-0 border-0" x-on:change="pick">
+                <legend class="el-label mb-2">{{ form.owner_type.label }}</legend>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {% for choice in form.owner_type %}
+                        <label class="el-radio-card" for="{{ choice.id_for_label }}">
+                            {{ choice.tag }}
+                            <span class="flex flex-col"><span class="font-medium text-text">{{ choice.choice_label }}</span></span>
+                        </label>
+                    {% endfor %}
+                </div>
+                {% for error in form.owner_type.errors %}<span class="el-err" role="alert">{{ error }}</span>{% endfor %}
+            </fieldset>
+            {% include "partners/includes/field.html" with field=form.legal_name %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% include "partners/includes/field.html" with field=form.tax_id %}
+                {% include "partners/includes/field.html" with field=form.registration_number %}
+            </div>
+            {% include "partners/includes/field.html" with field=form.address %}
+            {% include "partners/includes/field.html" with field=form.country %}
+            {% include "partners/includes/field.html" with field=form.representative_phone %}
+            {% include "partners/includes/field.html" with field=form.rights_info %}
+            <p class="m-0 text-[12px] leading-4 text-text-3">Aceste date nu se publică. Le folosim doar pentru acordul de difuzare.</p>
+        </div>
+    </section>
+    <section class="el-card" x-show="isEntity">
+        <div class="el-card-head"><h2>Reprezentantul</h2></div>
+        <div class="el-card-body flex flex-col gap-4">
+            <p class="m-0 text-text-2">Persoana care acceptă în numele firmei sau al organizației. Pentru o persoană fizică, titularul este și reprezentantul.</p>
+            {% include "partners/includes/field.html" with field=form.representative_name %}
+            {% include "partners/includes/field.html" with field=form.representative_role %}
+            {% include "partners/includes/field.html" with field=form.representative_email %}
+        </div>
+    </section>
+    <div><button type="submit" class="el-btn el-btn-primary el-btn-lg">{{ submit }}</button></div>
+</form>

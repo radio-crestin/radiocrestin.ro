@@ -15,7 +15,7 @@ Confirmări:
 Termenii: {{ terms_url }}
 Trimis de {{ answer.representative_name }}, din adresa IP {{ answer.ip|default:"-" }}.
 {% endif %}
-Puteți actualiza datele oricând folosind același link:
+Puteți actualiza datele oricând din contul dumneavoastră de partener:
 {{ page_url }}
 
 Vă mulțumim,

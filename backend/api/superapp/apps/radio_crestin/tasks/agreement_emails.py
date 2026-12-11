@@ -24,8 +24,8 @@ def send_agreement_request(agreement_id: int):
 
 
 @shared_task
-def send_agreement_answer_emails(answer_id: int):
+def send_agreement_answer_emails(answer_id: int, signer: bool = True):
     answer = AgreementAnswer.objects.select_related('agreement__owner').filter(pk=answer_id).first()
     if answer is None:
         return {'success': False, 'message': 'not found'}
-    return {'success': True, 'sent': agreement_emails.send_answer_emails(answer)}
+    return {'success': True, 'sent': agreement_emails.send_answer_emails(answer, signer=signer)}

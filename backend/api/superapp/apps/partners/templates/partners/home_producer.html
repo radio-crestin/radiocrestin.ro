@@ -1,0 +1,23 @@
+{% extends "partners/base.html" %}
+{% load ui %}
+{% block title %}Datele mele{% endblock %}
+{% block content %}
+    {% include "partners/includes/page_title.html" with title="Datele mele" text="Cum apar melodiile dumneavoastră în Radio Creștin și unde le găsim." %}
+    {% if in_review %}
+        <div class="el-note el-info">{% icon "clock" size=16 %}<div class="el-note-text"><span>Avem modificări de la dumneavoastră pe care încă le verificăm.</span></div></div>
+    {% endif %}
+    <section class="el-card">
+        <div class="el-card-head">
+            <h2>{{ values.name|default:partner_name }}</h2>
+            <a class="el-btn el-btn-primary" href="{% url 'partners:producer' %}">Modificați datele</a>
+        </div>
+        <div class="el-card-body flex flex-col gap-4">
+            {% if picture_url %}<img class="w-16 h-16 rounded-control object-cover" src="{{ picture_url }}" alt="" width="64" height="64">{% endif %}
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="text-[12px] leading-4 text-text-3">Site web</dt><dd class="m-0 text-text">{{ values.website|default:"—" }}</dd></div>
+                <div><dt class="text-[12px] leading-4 text-text-3">E-mail public</dt><dd class="m-0 text-text">{{ values.public_email|default:"—" }}</dd></div>
+                <div class="md:col-span-2"><dt class="text-[12px] leading-4 text-text-3">Unde găsim melodiile</dt><dd class="m-0 text-text whitespace-pre-line">{{ values.catalogue|default:"—" }}</dd></div>
+            </dl>
+        </div>
+    </section>
+{% endblock %}

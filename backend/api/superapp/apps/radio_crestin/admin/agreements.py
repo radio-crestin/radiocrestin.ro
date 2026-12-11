@@ -319,6 +319,7 @@ class AgreementAdmin(SuperAppModelAdmin):
     def evidence_report(self, request):
         everything = list(Agreement.objects.select_related('owner', 'latest_answer'))
         accepted = [a for a in everything if a.status == AgreementStatus.ACCEPTED and a.latest_answer]
+        published = {kind: terms.published_consents(kind) for kind in AgreementKind.values}
         for agreement in accepted:
             answer = agreement.latest_answer
             agreement.station_rows = list(answer.stations.select_related('station'))
@@ -326,7 +327,7 @@ class AgreementAdmin(SuperAppModelAdmin):
                 shows_on = row.station.platforms if row.station_id else []
                 row.platform_names = ', '.join(str(PLATFORM_NAMES.get(key, key)) for key in shows_on)
             agreement.consent_rows = [
-                (item['text'], terms.english_text(agreement.kind, item['key'], item['text']))
+                (item['text'], terms.english_text(agreement.kind, item['key'], item['text'], published[agreement.kind]))
                 for item in answer.consents
             ]
         others = [a for a in everything if a not in accepted]
