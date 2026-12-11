@@ -79,6 +79,9 @@ class Widget:
     href: str | Callable[[WidgetQuery], str] = ""  # a URL name or path ("View more"), or a callable
     link_label: str | Promise = ""  # default: "View more" (a list of Rows: "3 of 12 results")
     empty: Callable[[Any], bool] | None = None
+    # The dashed box's words when there is nothing to show ("No new messages"); default "No data". Added by
+    # radio-crestin (its Overview says what is missing): a candidate for upstream.
+    empty_text: str | Promise = ""
     default: bool = False  # on the dashboard of somebody who never changed it
     filtered: bool = True  # follows the toolbar's window (else one cache entry for every window)
     per_user: bool = False  # its numbers differ per person (else per set of permissions)

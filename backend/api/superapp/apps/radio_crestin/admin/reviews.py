@@ -98,6 +98,9 @@ class ReviewsAdmin(SuperAppModelAdmin):
     )
     ui_empty_text = _('Reviews appear here when listeners rate a station or a song.')
 
+    def has_add_permission(self, request):
+        return False  # listeners write reviews from the apps and the website: staff never make one up
+
     def get_ui_search_placeholder(self, request):
         return _('Search by message, station or song')
 

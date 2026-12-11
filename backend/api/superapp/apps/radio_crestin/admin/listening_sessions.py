@@ -74,6 +74,9 @@ class ListeningSessionsAdmin(SuperAppModelAdmin):
     )
     ui_empty_text = _('A session appears here when someone listens to a station’s stream.')
 
+    def has_add_permission(self, request):
+        return False  # the apps' streams write the sessions: staff never make one up
+
     def get_ui_search_placeholder(self, request):
         return _('Search by station, listener or IP address')
 

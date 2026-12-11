@@ -23,7 +23,7 @@ from ..models import (
 from ..models.agreements import AgreementStatus
 from ..models.contact_messages import ContactStatus
 from ..services import overview, station_health
-from ..overview_widgets import DEFAULTS, PAGE
+from ..overview_widgets import DEFAULTS, EMPTY_TEXTS, PAGE
 from .helpers import make_station
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
@@ -300,13 +300,26 @@ class OverviewPageTests(TestCase):
         self.assertContains(self.fragment('latest_reviews'), 'Frumos')
         self.assertContains(self.fragment('stations_attention'), '/portal/radio_crestin/stations/?view=attention')
 
-    def test_every_widget_says_no_data_when_empty(self):
+    def test_every_widget_says_what_is_missing_when_empty(self):
         for model in (ContactMessage, Agreement, Reviews, Announcement, StationsNowPlaying, Stations):
             model.objects.all().delete()
         self.client.force_login(self.admin)
         for widget in registered(PAGE):
             with self.subTest(widget=widget.slug):
-                self.assertContains(self.fragment(widget.slug), 'No data')
+                response = self.fragment(widget.slug)
+                self.assertContains(response, f'<span class="el-wcard-pill">{EMPTY_TEXTS[widget.slug]}</span>',
+                                    html=True)
+                self.assertNotContains(response, 'No data')
+
+    def test_listening_now_counts_only_fresh_reports(self):
+        """A local copy of production's data says "No listeners reported" an hour after its last report: its
+        counts are no longer fresh (FRESH_REPORT), which is the number changing, not a cache race."""
+        station = Stations.objects.get(slug='page-station')
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.fragment('listening_now'), EMPTY_TEXTS['listening_now'])
+        StationsNowPlaying.objects.filter(station=station).update(updated_at=timezone.now() - timedelta(hours=2))
+        cache.clear()  # what the widget kept for its NOW seconds
+        self.assertContains(self.fragment('listening_now'), EMPTY_TEXTS['listening_now'])
 
     def test_a_widget_is_hidden_and_refused_without_its_permission(self):
         self.client.force_login(staff('inbox@example.com', 'view_contactmessage'))
