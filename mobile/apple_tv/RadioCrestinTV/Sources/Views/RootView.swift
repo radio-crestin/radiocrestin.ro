@@ -624,15 +624,21 @@ private struct HomeAmbient: View {
                     .ignoresSafeArea()
                     .overlay { NowPlayingFlash(station: appState.currentStation, player: player) }
                     .transition(.opacity)
-            } else if showsVerse, let verse = verses.verse {
+            } else if showsVerse || appState.currentStation == nil,
+                      let verse = verses.verse {
                 DailyVerseView(verse: verse, gallery: gallery,
                                background: ambient.verseBackground)
                     .transition(.opacity)
             } else {
                 AmbientView(
-                    // Paused, it stays, marked paused, until the verse comes.
-                    station: player.wantsToPlay || appState.isPlaybackPaused
-                        ? appState.currentStation : nil,
+                    // The station tuned in, also paused or one that can't
+                    // play here (a playlist of YouTube clips), until the
+                    // verse comes. Shown only while it played, the screen
+                    // showed the picture alone after a tune-in to "Test
+                    // BCEV Live" (the user: "i see only the background
+                    // without any station or something playing"). With no
+                    // station at all, the verse comes at once.
+                    station: appState.currentStation,
                     player: player,
                     gallery: gallery,
                     lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
