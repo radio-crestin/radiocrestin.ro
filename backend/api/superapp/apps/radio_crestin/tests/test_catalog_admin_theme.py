@@ -337,6 +337,22 @@ class SharedPagesTests(TestCase):
         self.assertContains(response, '>Failed<')
         self.assertNotContains(response, 'Add task result')
 
+    def test_what_the_apps_and_celery_write_has_no_new_in_the_create_menu(self):
+        from django.test import RequestFactory
+
+        from superapp.apps.admin_portal.ui import search
+
+        request = RequestFactory().get('/portal/')
+        request.user = self.admin
+        offered = {str(entry.title) for _list, entry in search.creatable(request)}
+        self.assertIn('New announcement', offered)  # staff do write those
+        for name in ('listening session', 'review', 'app user', 'group result', 'task result', 'share link visit',
+                     'form submission'):
+            self.assertNotIn(f'New {name}', offered)
+        for name in ('listeningsessions', 'reviews', 'appusers'):
+            self.assertEqual(self.client.get(admin_url(name, 'add')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin:django_celery_results_groupresult_add')).status_code, 403)
+
     def test_groups_are_on_the_theme_list(self):
         from django.contrib.auth.models import Group
 

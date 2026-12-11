@@ -522,6 +522,14 @@ class GroupAdmin(NoImportExport, BaseGroupAdmin, SuperAppModelAdmin):  # the the
         return super().has_delete_permission(request, obj)
 
 
+class WrittenAtSignIn:
+    """Rows that sign-up and sign-in write (email addresses, social accounts and their tokens): staff don't add them,
+    and an added one would put a way to sign in on someone else's account."""
+
+    def has_add_permission(self, request):
+        return False
+
+
 if apps.is_installed("allauth.account"):
     from allauth.account.admin import EmailAddressAdmin, EmailConfirmationAdmin
     from allauth.account.models import EmailAddress, EmailConfirmation
@@ -529,7 +537,9 @@ if apps.is_installed("allauth.account"):
     if admin.site.is_registered(EmailAddress):
         superapp_admin_site.register(
             EmailAddress,
-            (lambda: type("EmailAddressAdmin", (NoImportExport, EmailAddressAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type(
+                "EmailAddressAdmin", (WrittenAtSignIn, NoImportExport, EmailAddressAdmin, SuperAppModelAdmin), {}
+            ))(),
         )
 
     if admin.site.is_registered(EmailConfirmation):
@@ -610,13 +620,17 @@ if apps.is_installed("allauth.socialaccount"):
     if admin.site.is_registered(SocialToken):
         superapp_admin_site.register(
             SocialToken,
-            (lambda: type("SocialTokenAdmin", (NoImportExport, SocialTokenAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type(
+                "SocialTokenAdmin", (WrittenAtSignIn, NoImportExport, SocialTokenAdmin, SuperAppModelAdmin), {}
+            ))(),
         )
 
     if admin.site.is_registered(SocialAccount):
         superapp_admin_site.register(
             SocialAccount,
-            (lambda: type("SocialAccountAdmin", (NoImportExport, SocialAccountAdmin, SuperAppModelAdmin), {}))(),
+            (lambda: type(
+                "SocialAccountAdmin", (WrittenAtSignIn, NoImportExport, SocialAccountAdmin, SuperAppModelAdmin), {}
+            ))(),
         )
 
 
