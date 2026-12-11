@@ -71,6 +71,8 @@ shows skeleton rows after 150 ms (a search keeps the old rows), a failed one a b
                         {% else %}
                             {% with table=cl.ui_table %}{% include "ui/admin/results.html" %}{% endwith %}
                         {% endif %}
+                        {# list_editable: the row fields post with _save, as Django's own list does (there was no button to save them) #}
+                        {% if cl.formset %}<div class="flex justify-end mt-2"><button type="submit" name="_save" value="1" class="el-btn el-btn-sm el-btn-primary">{% trans "Save changes" %}</button></div>{% endif %}
                     </form>
                     {% include "ui/admin/pager.html" %}
                     {% if ui_footer or ui_live %}<p class="el-dt-foot">{% if ui_live %}{% trans "Updated just now" %}{% endif %}{% if ui_footer and ui_live %} · {% endif %}{{ ui_footer }}</p>{% endif %}
