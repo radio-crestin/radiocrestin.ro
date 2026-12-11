@@ -162,8 +162,10 @@ class RomanianSidebarTests(TestCase):
 class PartnerSidebarTests(PortalTestCase):
     def test_a_station_owner_sees_its_day(self):
         partner = self.account(station_agreement('radio-unu')).user
-        # Public contacts and the terms are in My account (the user's decision).
-        self.assertEqual(outline(partner), [('', ['Home', 'My stations', 'Songs', 'Reviews', 'My account'])])
+        # The stations' work under "Stations", My account (public contacts, terms) under "Settings" (the user's decision).
+        self.assertEqual(outline(partner), [
+            ('', ['Home']), ('Stations', ['My stations', 'Songs', 'Reviews']), ('Settings', ['My account']),
+        ])
 
     def test_a_partner_page_shows_what_waits_on_it_as_a_badge(self):
         # The partners app counts (PARTNER_COUNTS names its callables); the sidebar shows the number.
@@ -176,4 +178,4 @@ class PartnerSidebarTests(PortalTestCase):
 
     def test_a_producer_has_no_stations_nor_reviews(self):
         producer = self.account(producer_agreement()).user
-        self.assertEqual(outline(producer), [('', ['Home', 'My details', 'My account'])])
+        self.assertEqual(outline(producer), [('', ['Home', 'My details']), ('Settings', ['My account'])])
