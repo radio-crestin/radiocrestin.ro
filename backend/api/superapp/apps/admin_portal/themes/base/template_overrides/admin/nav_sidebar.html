@@ -1,0 +1,80 @@
+{% load i18n ui ui_shell %}{% comment %}
+Our copy of Unfold's admin/nav_sidebar.html (pinned): the theme's sidebar (themes/dashboard/DESIGN_SYSTEM.md §7)
+instead of Unfold's resizable one, measured by the theme's tokens (--side-w, --side-px, --nav-h, --nav-*).
+- On top, the account switcher (ui/shell/switcher.html): the site's mark and name, the environment below.
+- The groups of UNFOLD["SIDEBAR"]["navigation"] (items the user may not see are already gone,
+  SuperAppAdminSite.get_sidebar_list), each item with its icon, its count ("3/9") or badge (a number that needs
+  you). Only the links scroll, fading at the edge where more are hidden, and they keep their scroll position.
+- An item with sub-items (its "items") is an accordion: the chevron opens and closes it (height and fade). It is
+  drawn open while the current page is in it or the person left it open (their ui_nav_open cookie, kept in step
+  with the screen by shell.js), so a page change never closes it and opens it again. A parent without a link of its
+  own ("#") is the toggle itself.
+- "All applications" (Unfold's SIDEBAR show_all_applications: the home page lists them); "…" in the rail.
+- At the bottom: the person's account (ui/shell/account.html).
+- The rail (64 px of icons, .el-rail on #page, admin/base.html): labels become tooltips (data-tip), groups are set
+  apart by space, the switcher shows its mark, the account its avatar. Stripe's handle on the sidebar's right edge
+  switches it (and "["): a short bar that bends into a chevron on hover, ‹ to collapse, › to expand.
+Links to pages that can be swapped in (UIPages, the theme's lists) are boosted: htmx loads only the page's
+content, showing the skeleton of that kind of page (data-skeleton) meanwhile; the others load fully. At phone
+width it is a drawer: the top bar's menu button opens it, Esc or the scrim closes it. A held account (ui_held: it
+may open only its own account pages for now) sees the links, each of which sends it back with the reason; no
+numbers (nav_extras), and no link that could not say why (ui_not_while_held: e.g. a page that opens in a new tab).
+{% endcomment %}{% ui_held as held %}
+<div class="el-side-scrim" x-cloak x-show="sideOpen" x-transition:enter="el-fade-in" x-transition:enter-start="el-fade-from" x-transition:leave="el-fade-out" x-transition:leave-end="el-fade-from" x-on:click="closeSide()"></div>
+<nav id="nav-sidebar" class="el-side" aria-label="{% trans 'Main' %}" x-bind:class="{ 'open': sideOpen }" x-on:keydown.escape="closeSide()">
+    {% include "ui/shell/switcher.html" %}
+    <div class="el-side-nav" id="nav-sidebar-apps" x-data="elSideNav" x-on:scroll.passive="remember()" hx-boost="true" hx-target="#main-content" hx-select="#main-content" hx-swap="outerHTML" hx-select-oob="#ui-toasts">
+        {% for group in sidebar_navigation %}
+            {% if group.items %}
+                <div class="el-nav-group"{% if group.title %} role="group" aria-label="{{ group.title }}"{% endif %}>
+                    {% if group.title %}<span class="el-nav-label" aria-hidden="true"><span class="el-nav-label-text">{{ group.title }}</span></span>{% endif %}
+                    {% for item in group.items %}
+                        {% if item.ui_children %}
+                            <div class="el-nav-tree{% if item.ui_open %} open{% endif %}{% if item.ui_current %} current{% endif %}" data-tree="{{ item.ui_tree_id }}">
+                                <div class="el-nav-row">
+                                    {% if item.link == "#" and not item.link_callback %}
+                                        {% nav_extras item as extra %}<button type="button" class="el-nav-item" data-nav-toggle aria-expanded="{% if item.ui_open %}true{% else %}false{% endif %}" aria-controls="nav-sub-{{ forloop.parentloop.counter }}-{{ forloop.counter }}" data-tip="{{ item.title|striptags }}" data-tip-rail>
+                                            {% icon item.icon|default:"info" size=16 %}
+                                            <span class="el-nav-text">{{ item.title|safe }}</span>
+                                            {% partial nav-numbers %}
+                                            {% icon "chevdown" size=14 css="el-nav-chev-ic" %}
+                                        </button>
+                                    {% else %}
+                                        {% partial nav-item %}
+                                        <button type="button" class="el-nav-chev" data-nav-toggle aria-expanded="{% if item.ui_open %}true{% else %}false{% endif %}" aria-controls="nav-sub-{{ forloop.parentloop.counter }}-{{ forloop.counter }}" aria-label="{% blocktrans with name=item.title|striptags %}Show the pages of {{ name }}{% endblocktrans %}">{% icon "chevdown" size=14 css="el-nav-chev-ic" %}</button>
+                                    {% endif %}
+                                </div>
+                                <div class="el-nav-sub" id="nav-sub-{{ forloop.parentloop.counter }}-{{ forloop.counter }}"{% if not item.ui_open %} inert{% endif %}>
+                                    <div class="el-nav-sub-in">
+                                        {% for child in item.ui_children %}{% with item=child sub=True %}{% partial nav-item %}{% endwith %}{% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            {% partial nav-item %}
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endfor %}
+        {% if sidebar_show_all_applications %}
+            <div class="el-nav-group">
+                {% url 'admin:index' as index_url %}
+                <a class="el-nav-item" href="{{ index_url }}" data-skeleton="overview" data-tip="{% trans 'All applications' %}" data-tip-rail>{% icon "apps" size=16 css="el-nav-full-ic" %}{% icon "dots" size=16 css="el-nav-rail-ic" %}<span class="el-nav-text">{% trans "All applications" %}</span></a>
+            </div>
+        {% endif %}
+    </div>
+    <div class="el-side-foot">
+        {% include "ui/shell/account.html" %}
+    </div>
+</nav>
+{% if request.COOKIES.ui_sidebar == "rail" %}{% trans "Expand" as handle_tip %}{% else %}{% trans "Collapse" as handle_tip %}{% endif %}
+<button type="button" class="el-rail-handle" x-on:click="toggleRail()" aria-controls="nav-sidebar" aria-expanded="{% if request.COOKIES.ui_sidebar == "rail" %}false{% else %}true{% endif %}" aria-keyshortcuts="[" aria-label="{% trans 'Toggle navigation menu' %}" data-tip="{{ handle_tip }}" data-tip-right data-label-rail="{% trans 'Expand' %}" data-label-full="{% trans 'Collapse' %}"><span class="el-rail-handle-bars" aria-hidden="true"><span></span><span></span></span></button>
+{% partialdef nav-item %}{% if not held or not item|ui_not_while_held %}{% nav_extras item as extra %}{% ui_boost_safe item.link_callback|default:item.link as boost %}
+<a class="el-nav-item{% if sub %} el-nav-subitem{% endif %}{% if item.active %} active{% endif %}" href="{% if item.link_callback %}{{ item.link_callback }}{% else %}{{ item.link }}{% endif %}"{% if item.active %} aria-current="page"{% endif %}{% if not boost %} hx-boost="false"{% else %} data-skeleton="{{ item.link_callback|default:item.link|ui_skeleton_for }}"{% endif %}{% if not sub %} data-tip="{{ item.title|striptags }}" data-tip-rail{% endif %}{% attrs item.link_attrs %}>
+    {% if not sub %}{% icon item.icon|default:"info" size=16 %}{% endif %}
+    <span class="el-nav-text">{{ item.title|safe }}</span>
+    {% partial nav-numbers %}
+</a>{% endif %}
+{% endpartialdef %}
+{% partialdef nav-numbers %}<span class="el-nav-nums" id="nav-nums-{{ item.link_callback|default:item.link|ui_dom_id }}"{% if oob %} hx-swap-oob="true"{% endif %}>{% if extra.count %}<span class="el-nav-count el-num"{% if extra.refresh %} hx-get="{{ extra.refresh }}" hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-select="unset" hx-select-oob="unset"{% endif %}>{{ extra.count }}</span>{% endif %}{% if extra.badge %}<span class="el-nav-badge el-num" title="{% blocktrans with count=extra.badge %}{{ count }} need you{% endblocktrans %}">{{ extra.badge }}</span>{% endif %}</span>{% endpartialdef %}

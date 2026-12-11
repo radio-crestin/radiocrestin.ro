@@ -108,7 +108,8 @@ function placeInlineCopyPasteButtons() {
     });
 }
 
-$(function() {
+// Django's own jQuery (admin/js/jquery.init.js takes the global $ away): the inline's Media loads this file after it.
+django.jQuery(function($) {
     placeInlineCopyPasteButtons();
 
     $(document).on('click', '.export-tabularinline', function (event) {

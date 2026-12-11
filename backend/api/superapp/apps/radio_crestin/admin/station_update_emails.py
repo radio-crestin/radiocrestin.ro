@@ -10,7 +10,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.post_actions import shows_own_page
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from ..models import AgreementStatus, StationOwner, Stations
 from ..services import station_owners
 from . import update_emails

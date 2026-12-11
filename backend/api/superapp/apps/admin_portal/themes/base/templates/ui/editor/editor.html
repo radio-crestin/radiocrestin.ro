@@ -1,0 +1,63 @@
+{% extends "unfold/layouts/skeleton.html" %}
+{% load i18n ui ui_shell %}
+{% comment %}
+The document editor (ui/editor.py; themes/dashboard/DESIGN_SYSTEM.md §8 Editor): a full page without the shell. A 68 px
+top bar (✕ | the breadcrumbs into the title, "Invoices › ACME-0042 › Edit invoice" … the autosave status, "Hide
+preview", the primary), then two panes that scroll on their own:
+the form (form.html: the editor's fieldsets as sections, a column of at most 608 px) and the preview (one tab per
+get_preview_tabs, the document in an iframe drawn from what the form holds). js/components/editor.js (elEditor)
+saves drafts, draws the preview again after each committed change and runs the line items. Without JavaScript the
+form posts as Django's own (the primary saves, then the review page), the preview shows the saved record. Without
+autosave the form is guarded: leaving with changes asks first (leave_guard.html, "Exit").
+On a phone the editor is the whole screen and the preview a pane of its own behind "Show preview".
+{% endcomment %}
+{% block title %}{{ ui_editor.title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+{% block bodyclass %}el-ed-body{% endblock %}
+{% block base %}
+    {% with editor=ui_editor %}
+    <div id="ui-editor" class="el-ed" x-data="elEditor"
+         data-autosave="{% if editor.autosave %}1{% endif %}"
+         data-key-field="{{ editor.key_field }}"
+         data-keyed="{% if editor.keyed %}1{% endif %}"
+         data-preview-url="{{ editor.preview_url }}"
+         data-catalogue-url="{{ editor.catalogue_url }}"
+         data-currency-field="{{ editor.currency_field }}"
+         data-saving="{% trans 'Saving…' %}"
+         data-save-failed="{% trans "Couldn't save. Check the highlighted fields." %}"
+         data-show-preview="{% trans 'Show preview' %}"
+         data-hide-preview="{% trans 'Hide preview' %}"
+         data-new-line="{% trans 'Add a new line item' %}"
+         data-new-line-named="{% trans 'Add “{text}” as a new line item' %}">
+        <header class="el-ed-top">
+            <a class="el-btn el-btn-ghost el-btn-icon el-ed-close" href="{{ editor.close }}" data-ed-close title="{% trans 'Close' %}" aria-label="{% trans 'Close' %}">{% icon "x" size=16 %}</a>
+            <span class="el-ed-divider" aria-hidden="true"></span>
+            <div class="el-ed-where">{% ui_breadcrumbs editor.crumbs lead=True %}<h1 class="el-ed-title" data-ed-title>{{ editor.title }}</h1></div>
+            <div class="el-ed-top-actions">
+                <span class="el-ed-status" data-ed-status role="status" aria-live="polite">{{ editor.saved_at }}</span>
+                {% if editor.tabs %}<button type="button" class="el-btn el-btn-sm el-ed-preview-btn" data-ed-preview-toggle aria-controls="ui-editor-preview" aria-expanded="true" hidden>{% trans "Hide preview" %}</button>{% endif %}
+                <button type="submit" form="ui-editor-form" name="_ui_editor" value="review" class="el-btn el-btn-primary el-btn-sm el-ed-submit" data-ed-submit title="{% trans '⌘ + Enter' %}"><span class="el-spinner" aria-hidden="true"></span>{{ editor.submit }}</button>
+            </div>
+        </header>
+        <div class="el-ed-panes" data-ed-panes>
+            <div class="el-ed-form-pane">
+                <div class="el-ed-col">
+                    <form id="ui-editor-form" class="el-ed-form" method="post" action="{{ editor.action }}" novalidate{% if has_file_field %} enctype="multipart/form-data"{% endif %}{% if not editor.autosave %} data-dirty-guard x-data="elDirtyForm"{% endif %}>
+                        {% csrf_token %}
+                        {% if ui_seen %}<input type="hidden" name="{{ ui_seen_field }}" value="{{ ui_seen }}" data-ed-seen>{% endif %}
+                        {% include "ui/editor/form.html" %}
+                    </form>
+                </div>
+            </div>
+            {% if editor.tabs %}
+                <aside id="ui-editor-preview" class="el-ed-preview-pane" aria-labelledby="ui-editor-preview-title" data-ed-preview>
+                    <div class="el-ed-preview-col">
+                        <h2 class="el-ed-preview-title" id="ui-editor-preview-title">{% trans "Preview" %}</h2>
+                        {% include "ui/editor/preview_frame.html" with tabs=editor.tabs preview_url=editor.preview_url live=True %}
+                    </div>
+                </aside>
+            {% endif %}
+        </div>
+        {% if not editor.autosave %}{% include "ui/components/leave_guard.html" with leave=_("Exit") %}{% endif %}
+    </div>
+    {% endwith %}
+{% endblock %}

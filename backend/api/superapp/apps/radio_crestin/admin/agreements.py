@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.post_actions import shows_own_page
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.agreement import AgreementForm

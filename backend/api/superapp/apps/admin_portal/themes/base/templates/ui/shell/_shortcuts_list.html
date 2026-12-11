@@ -1,0 +1,43 @@
+{% load i18n ui ui_shell %}{% comment %}
+The keyboard shortcuts drawer's content (shortcuts.html, shortcuts_page.html): the person's switch, then the keys by
+section. Context: the page's (sidebar_navigation for the "g" chords, the request).
+{% endcomment %}{% ui_prefs as prefs %}{% url_or_empty "admin:ui_preferences" as prefs_url %}{% ui_go_shortcuts as go %}{% ui_create_entries as creates %}
+<div class="el-keys">
+    {% if prefs_url %}
+        <form class="el-keys-toggle" method="post" action="{{ prefs_url }}" hx-post="{{ prefs_url }}" hx-trigger="change" hx-swap="none">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="shortcuts" value="off">
+            <label class="el-toggle-row" for="ui-keys-on"><input type="checkbox" role="switch" class="el-toggle" name="shortcuts" value="on" id="ui-keys-on"{% if prefs.shortcuts != "off" %} checked{% endif %}><span class="el-toggle-text"><span>{% trans "Enable keyboard shortcuts" %}</span><span class="el-hint">{% trans "Off: only ? and the search's ⌘K work." %}</span></span></label>
+            <noscript><button type="submit" class="el-btn el-btn-sm">{% trans "Save setting" %}</button></noscript>
+        </form>
+    {% endif %}
+    <section class="el-keys-sec" aria-labelledby="ui-keys-app">
+        <h3 id="ui-keys-app" class="el-keys-sub">{% trans "Application" %}</h3>
+        <dl class="el-keys-list">
+            <div><dt>{% trans "Keyboard shortcuts" %}</dt><dd><kbd>?</kbd></dd></div>
+            <div><dt>{% trans "Search" %}</dt><dd><kbd>/</kbd> <span class="el-keys-or">{% trans "or" %}</span> <kbd class="js-mod">Ctrl</kbd><kbd>K</kbd></dd></div>
+            <div><dt>{% trans "Create on this page" %}</dt><dd><kbd>N</kbd></dd></div>
+            <div><dt>{% trans "Collapse or expand the sidebar" %}</dt><dd><kbd>[</kbd></dd></div>
+            <div><dt>{% trans "Close the drawer, dialog or menu" %}</dt><dd><kbd>Esc</kbd></dd></div>
+        </dl>
+    </section>
+    {% if go %}
+        <section class="el-keys-sec" aria-labelledby="ui-keys-go">
+            <h3 id="ui-keys-go" class="el-keys-sub">{% trans "Navigation" %}</h3>
+            <dl class="el-keys-list">{% for entry in go %}<div><dt>{{ entry.title }}</dt><dd><kbd>g</kbd><span class="el-keys-or">{% trans "then" %}</span><kbd>{{ entry.key }}</kbd></dd></div>{% endfor %}</dl>
+        </section>
+    {% endif %}
+    {% if creates %}
+        <section class="el-keys-sec" aria-labelledby="ui-keys-create">
+            <h3 id="ui-keys-create" class="el-keys-sub">{% trans "Create" %}</h3>
+            <dl class="el-keys-list">{% for entry in creates %}{% if entry.key %}<div><dt>{{ entry.title }}</dt><dd><kbd>c</kbd><span class="el-keys-or">{% trans "then" %}</span><kbd>{{ entry.key }}</kbd></dd></div>{% endif %}{% endfor %}</dl>
+        </section>
+    {% endif %}
+    <section class="el-keys-sec" aria-labelledby="ui-keys-search">
+        <h3 id="ui-keys-search" class="el-keys-sub">{% trans "In search" %}</h3>
+        <dl class="el-keys-list">
+            <div><dt>{% trans "Move" %}</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div>
+            <div><dt>{% trans "Open" %}</dt><dd><kbd>↵</kbd></dd></div>
+            <div><dt>{% trans "Open in a new tab" %}</dt><dd><kbd class="js-mod">Ctrl</kbd><kbd>↵</kbd></dd></div>
+        </dl>
+    </section>
+</div>

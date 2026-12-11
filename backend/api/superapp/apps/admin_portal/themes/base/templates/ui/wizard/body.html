@@ -1,0 +1,7 @@
+{% load i18n ui unfold %}{% comment %}
+A wizard's step in the drawer (ui/wizard.py; ui/containers/frame.html; DESIGN_SYSTEM.md §9 "Wizard"): the eyebrow
+with the step ("Change invoice status · Step 2 of 3"), the step's title, ×; the step (_step.html); the footer: Cancel
+on the first step (discards), else Back; Next, or Confirm on the last. 385 px, 730 px with the summary column. The
+frame posts back into the drawer: a step with errors returns with them (422), Confirm closes it (ui:saved).
+{% endcomment %}{% with wizard=ui_wizard %}{% capture as foot silent %}{% if wizard.first %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel>{% translate "Cancel" %}</button>{% else %}<button type="submit" class="el-btn el-btn-sm" name="_wizard_go" value="back" formnovalidate>{% translate "Back" %}</button>{% endif %}{% if not wizard.blocked %}{% if wizard.last %}{% include "ui/containers/_primary.html" with label=wizard.confirm name="_wizard_go" value="confirm" %}{% else %}{% translate "Next" as next %}{% include "ui/containers/_primary.html" with label=next name="_wizard_go" value="next" %}{% endif %}{% endif %}{% endcapture %}
+{% component "ui/containers/frame.html" with title=wizard.step.title eyebrow=wizard.heading size=wizard.size action=wizard.url errors=wizard.errors errors_shown=wizard.invalid foot=foot css="el-wizard" %}{% include "ui/wizard/_step.html" %}{% endcomponent %}{% endwith %}

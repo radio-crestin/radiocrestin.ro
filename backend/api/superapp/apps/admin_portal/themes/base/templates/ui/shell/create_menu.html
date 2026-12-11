@@ -1,0 +1,26 @@
+{% load i18n ui %}{% comment %}
+The top bar's create button and its "Create" menu (themes/dashboard/DESIGN_SYSTEM.md §7; settings-shell.md "Create"): a
+28 px accent circle with "+", opening "New <model>" for the models the person may add (`entries`: ui_create_entries,
+the sidebar's models first), each with its one line (`ui_create_description`) and its chord (`c` then the key: shell.js
+clicks the entry, so it opens as the menu would open it). An entry opens in the add drawer (`data-ui-drawer`), or as a
+page for a document editor. The entry for the page's own create action (data-hotkey="n" or data-ui-primary: what "N"
+runs) also shows N (shell.js marks it when the menu opens). The palette finds the rest ("Search all").
+{% endcomment %}
+<div class="el-create" x-data="elCreateMenu">
+    <button type="button" class="el-create-btn" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" aria-label="{% trans 'Create' %}" data-tip="{% trans 'Create' %}">{% icon "plus" size=16 %}</button>
+    <div class="el-pop el-create-pop el-pop-motion" role="menu" aria-label="{% trans 'Create' %}" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-anchor.bottom-end.offset.8="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-head" role="presentation">{% trans "Create" %}</div>
+        <div class="el-pop-list">
+            {% for entry in entries %}
+                <a role="menuitem" tabindex="-1" class="el-pop-opt el-create-opt" href="{{ entry.link }}"{% if entry.container == "drawer" %} data-ui-drawer{% endif %}{% if entry.key %} data-chord="c {{ entry.key }}" aria-keyshortcuts="C {{ entry.key|upper }}"{% endif %} x-on:click="close()">
+                    {% icon "plus" size=15 css="el-opt-ic" %}
+                    <span class="el-opt-main"><span>{{ entry.title }}</span>{% if entry.description %}<span class="el-opt-sub">{{ entry.description }}</span>{% endif %}</span>
+                    <kbd class="el-create-kbd" aria-hidden="true">N</kbd>
+                    {% if entry.key %}<span class="el-chord" aria-hidden="true"><kbd>c</kbd><kbd>{{ entry.key }}</kbd></span>{% endif %}
+                </a>
+            {% endfor %}
+            <div class="el-pop-sep" role="separator"></div>
+            <button type="button" role="menuitem" tabindex="-1" class="el-pop-opt" x-on:click="searchAll()">{% icon "search" size=15 css="el-opt-ic" %}<span class="el-opt-main">{% trans "Search all" %}</span><span class="el-chord" aria-hidden="true"><kbd>/</kbd></span></button>
+        </div>
+    </div>
+</div>

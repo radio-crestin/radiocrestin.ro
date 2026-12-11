@@ -1,0 +1,48 @@
+{% load i18n ui ui_record %}{% comment %}
+"Recent activity" or the admin's `ui_activity_title` ("Timeline"; ui/timeline.py; DESIGN_SYSTEM.md §9 "Timeline"): the
+record's notes, events and its creation, newest first, as Stripe draws it: an icon per entry on a hairline (in the
+entry's tone), the title 14/20, the note's text or the event's words under it, "View details" when it has a page,
+who, then its date 12/16 with the time conversion popover. With `ui_notes`, "+ Add note" opens a composer above the
+timeline (the hints "@mention **bold** _italic_" on the left, Cancel [Esc] / Add note [⌘ + ↵] on the right, disabled
+until there is text); a note's "…" pins it to the rail or deletes it (a small confirmation). Posting swaps this module
+and the rail's pinned note (activity_response.html). Empty: a dashed box. Context: record_views.activity_context.
+{% endcomment %}<section class="el-module el-activity" id="ui-activity" aria-labelledby="ui-activity-title" x-data="elNoteComposer({{ ui_note_form.errors|yesno:'true,false' }})">
+    <div class="el-module-head">
+        <h2 id="ui-activity-title">{{ ui_activity_title }}</h2>
+        {% if ui_note_url %}<button type="button" class="el-btn el-btn-sm" x-ref="opener" x-on:click="open()" x-bind:disabled="composing" aria-controls="ui-note-composer"><span class="el-btn-ic">{% icon "plus" size=14 %}</span>{% trans "Add note" %}</button>{% endif %}
+    </div>
+    {% if ui_note_url %}
+        <form id="ui-note-composer" class="el-note-composer" method="post" action="{{ ui_note_url }}" hx-post="{{ ui_note_url }}" hx-target="#ui-activity" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]"{% if not ui_note_form.errors %} hidden{% endif %} x-bind:hidden="!composing" x-ref="form" x-on:keydown.escape.prevent.stop="cancel()" x-on:keydown.meta.enter.prevent="submit()" x-on:keydown.ctrl.enter.prevent="submit()">
+            {% csrf_token %}
+            <label class="sr-only" for="ui-note-body">{% trans "Note" %}</label>
+            <textarea id="ui-note-body" name="body" rows="3" maxlength="5000" class="el-note-input" placeholder="{% trans 'Add a note…' %}" x-ref="body" x-model="text"{% if ui_note_form.errors %} aria-invalid="true" aria-describedby="ui-note-error"{% endif %}>{{ ui_note_form.body.value|default:"" }}</textarea>
+            {% if ui_note_form.errors %}<p class="el-err" id="ui-note-error" role="alert">{% icon "error" size=12 %}<span>{% for error in ui_note_form.body.errors %}{{ error }} {% endfor %}</span></p>{% endif %}
+            <div class="el-note-composer-foot">
+                <span class="el-note-hint">{% trans "@mention  **bold**  _italic_" %}</span>
+                <span class="el-note-composer-btns">
+                    <button type="button" class="el-btn el-btn-sm" x-on:click="cancel()">{% trans "Cancel" %}<kbd class="el-btn-kbd" aria-hidden="true">Esc</kbd></button>
+                    <button type="submit" class="el-btn el-btn-sm el-btn-primary" x-bind:disabled="empty"><span class="el-spinner" aria-hidden="true"></span>{% trans "Add note" %}<span class="el-btn-keys" aria-hidden="true"><kbd class="el-btn-kbd js-mod">Ctrl</kbd>+<kbd class="el-btn-kbd">↵</kbd></span></button>
+                </span>
+            </div>
+        </form>
+    {% endif %}
+    {% if ui_activity %}
+        <ol class="el-timeline">
+            {% for entry in ui_activity %}
+                <li class="el-tl-item tone-{{ entry.tone }}{% if forloop.first %} is-latest{% endif %}"{% if entry.note %} id="ui-note-{{ entry.note.pk }}"{% endif %}>
+                    <span class="el-tl-icon" aria-hidden="true">{% icon entry.shown_icon size=14 %}</span>
+                    <div class="el-tl-main">
+                        <p class="el-tl-title">{{ entry.title }}{% if entry.note.pinned %}<span class="el-tl-pin" data-tip="{% trans 'Pinned' %}" aria-label="{% trans 'Pinned' %}">{% icon "pin" size=12 %}</span>{% endif %}</p>
+                        {% if entry.body %}<div class="el-tl-body{% if entry.note %} el-tl-note{% endif %}">{{ entry.body }}</div>{% endif %}
+                        {% if entry.href %}<a class="el-tl-link" href="{{ entry.href }}">{% trans "View details" %}<span class="sr-only">: {{ entry.title }}</span></a>{% endif %}
+                        <p class="el-tl-when">{% if entry.by %}{{ entry.by }} · {% endif %}{% ui_time entry.at %}</p>
+                    </div>
+                    {% if entry.note %}{% note_menu entry.note %}{% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+        {% if ui_activity_more and ui_history_url %}<a class="el-module-more" href="{{ ui_history_url }}">{% trans "View all activity" %}</a>{% endif %}
+    {% else %}
+        <p class="el-module-empty">{% trans "No recent activity" %}</p>
+    {% endif %}
+</section>

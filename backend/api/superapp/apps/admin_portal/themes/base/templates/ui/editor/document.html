@@ -1,0 +1,17 @@
+<!DOCTYPE html>{% load i18n static ui %}{% comment %}
+A preview document (ui/editor.py preview_view; DESIGN_SYSTEM.md §8 Editor): what an admin's preview templates extend.
+A page of its own inside the editor's iframe: the theme's stylesheet, the light tokens (a document is paper), no
+script. Blocks: doc (the document), and title.
+    {% extends "ui/editor/document.html" %}{% block doc %}<div class="el-doc-paper">…</div>{% endblock %}
+{% endcomment %}{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" data-theme="{{ ui_theme.tokens }}"{% if ui_accent_css %} data-accent{% endif %} class="el-doc-html">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% trans "Preview" %}{% endblock %}</title>
+    <link href="{% ui_static 'admin_portal/theme/ui.css' %}" rel="stylesheet">
+    {% for stylesheet in ui_theme.stylesheets %}<link href="{% static stylesheet %}" rel="stylesheet">{% endfor %}
+    {% if ui_accent_css %}<style>{{ ui_accent_css }}</style>{% endif %}
+</head>
+<body class="el-doc-body">{% block doc %}{% endblock %}</body>
+</html>

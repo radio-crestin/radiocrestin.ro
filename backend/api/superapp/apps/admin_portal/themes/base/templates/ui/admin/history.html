@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}
+A record's history (Django's history view; ui/admin.py UIDetailMixin.history_view): breadcrumbs of its ancestors
+(the list, the record), then what happened, by whom and when, newest first, in the theme's table (each event's
+words link to its audit entry for whoever may read the audit trail); "Nothing has happened to it yet." when empty.
+{% endcomment %}
+{% block content %}
+    <div class="el-page-body el-dt-page">
+        {% component "ui/components/page_header.html" with title=ui_page.title summary=ui_page.summary crumbs=ui_page.crumbs %}{% endcomponent %}
+        {% if ui_events %}
+            <div class="el-dt-scroll" data-dt-scroll data-no-row-link>
+                <table class="el-dt el-dt-history">
+                    <thead><tr><th scope="col">{% trans "What" %}</th><th scope="col">{% trans "By" %}</th><th scope="col">{% trans "When" %}</th></tr></thead>
+                    <tbody>
+                        {% for event in ui_events %}
+                            <tr>
+                                <td class="el-dt-text" data-role="key"><span class="el-dt-event">{% icon event.icon size=16 css="el-dt-event-ic" %}{% if event.href %}<a class="el-link" href="{{ event.href }}">{{ event.what }}</a>{% else %}<span>{{ event.what }}</span>{% endif %}</span></td>
+                                <td data-role="fact">{{ event.by }}</td>
+                                <td class="el-dt-date" data-role="fact">{% when event.at %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="el-dt-empty-state">
+                <span class="el-dt-empty-tile" aria-hidden="true">{% icon "history" size=24 %}</span>
+                <h2>{% trans "Nothing has happened to it yet." %}</h2>
+                <p>{% trans "Changes, actions and sign-ins appear here as they happen." %}</p>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

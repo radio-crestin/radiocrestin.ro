@@ -1,0 +1,4 @@
+{% comment %}
+A notification marked read through htmx (notifications/views.py _answer): the row again, read (the target the row's
+button named), and the bell's new state out of band.
+{% endcomment %}{% if notification %}{% include "notifications/_row.html" with n=notification %}{% endif %}{% include "notifications/_state.html" %}

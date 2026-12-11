@@ -22,6 +22,13 @@ class MailSettings(SettingsGroup):
     settings_icon = "mail"
     secret_fields = ("password",)
     audit_values = ("enabled", "host", "port", "security", "username", "from_address")
+    settings_fieldsets = (
+        (_("Relay"), {"fields": ("enabled", "host", "port", "security"),
+                      "description": _("The SMTP server every mail of the project goes through.")}),
+        (_("Sign-in"), {"fields": ("username", "password"),
+                        "description": _("What the relay asks for, if anything. A saved password is never shown.")}),
+        (_("Sender"), {"fields": ("from_address",), "description": _("The address people see the mail come from.")}),
+    )  # fmt: skip
 
     enabled = models.BooleanField(
         _("Send mail through this relay"),
@@ -39,6 +46,7 @@ class MailSettings(SettingsGroup):
         choices=[("starttls", _("STARTTLS (port 587)")), ("tls", _("TLS (port 465)")), ("none", _("None"))],
     )
     username = models.CharField(_("User name"), max_length=254, blank=True, default="")
+    # Stored as typed (the relay needs it back): protect the database and its backups like the project's other secrets.
     password = models.CharField(_("Password"), max_length=512, blank=True, default="")
     from_address = models.EmailField(
         _("Sender address"),

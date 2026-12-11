@@ -8,8 +8,8 @@
 
 Action names are ``"<area>.<verb>"``. Never put secrets in ``details``: values under keys that look secret (password,
 token, secret, api_key, ...) are replaced by "[redacted]", and ``details`` is bounded in size (long strings, long lists
-and deep nesting are cut, and anything still larger than ``SUPERAPP_AUDIT_DETAILS_MAX_BYTES`` is replaced by a
-preview), so one entry can never stall forwarding or bloat the table.
+and deep nesting are cut, and anything still larger than ``SUPERAPP_AUDIT_DETAILS_MAX_BYTES``, default 8192, is
+replaced by a preview), so one entry can never stall forwarding or bloat the table.
 
 Recording is one INSERT (two while forwarding is configured: the event and its outbox row, in one transaction), so it
 works inside any caller's transaction: if the caller's transaction rolls back, the entry goes with it.
@@ -143,7 +143,9 @@ def record(  # noqa: PLR0913 - keyword-only options
     """Append one event.
 
     ``request`` fills in the signed-in user and the client address; without it, the current request's (the
-    middleware's context) or the actor of an ``acting`` block. ``obj`` fills in the object type, ID and label.
+    middleware's context) or the actor of an ``acting`` block. ``obj`` fills in the object type, ID and label, and
+    the entry then shows in that record's "Recent activity" (ui/timeline.py), with ``details["summary"]`` (one short
+    sentence) under its label.
     """
     context = current()
     if request is None and context is not None:

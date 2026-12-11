@@ -1,0 +1,9 @@
+{% load i18n ui unfold %}{% comment %}
+A small dialog's form for an object action (ui/record_views.py dialog_response; DESIGN_SYSTEM.md §9 "Drawer and
+dialog"): R1's container frame (ui/containers/frame.html) with the consequence notice, the problems of the whole form
+in its banner, the fields (ui/forms/field.html), then Cancel and the primary that repeats the title's verb [⌘↵] (red
+for a destructive one). It posts back into the container: errors come back in place (422); a save answers
+containers.saved() (the container closes, the record page re-renders). Without JavaScript it is a page
+(dialog_page.html). Context: title, summary, url, submit, cancel, notice, quote (a note's text being deleted), errors,
+errors_shown, form, formset, template (the form's own rows), danger, size.
+{% endcomment %}{% component "ui/containers/frame.html" with title=title summary=summary size=size action=url submit=submit danger=danger errors=errors errors_shown=errors_shown css="el-rdialog" %}{% include "ui/record/dialog_body.html" %}{% endcomponent %}

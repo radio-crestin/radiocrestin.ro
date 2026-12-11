@@ -1,0 +1,8 @@
+{% load i18n ui unfold %}{% comment %}
+The export in a dialog over the list (ui/containers.py; data_exchange.py `_ui_exchange`), Stripe's anatomy: a white
+header with a divider (the title, what it covers as the summary), the fields on --bg-sub, a white footer with a
+divider: Cancel and "Export" (⌘↵), which posts the form as a plain request: the file downloads and the dialog closes.
+{% endcomment %}{% capture as foot silent %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel>{% trans "Cancel" %}</button>{% if ui_exchange.count %}{% trans "Export" as export_word %}{% include "ui/containers/_primary.html" with label=export_word type="submit" name="_export" attrs='form="ui-export-form" x-bind:disabled="!ready"' %}{% endif %}{% endcapture %}
+{% component "ui/containers/frame.html" with title=ui_page.title summary=ui_exchange.scope size="md" foot=foot css="el-xp-c" attrs='x-data="elExportFields"' %}
+    {% include "ui/admin/export_form.html" %}
+{% endcomponent %}

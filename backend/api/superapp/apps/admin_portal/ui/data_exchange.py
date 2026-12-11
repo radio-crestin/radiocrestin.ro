@@ -1,23 +1,30 @@
-"""Import and export on every SuperAppModelAdmin (README.md "Import and export").
+"""Import and export on every SuperAppModelAdmin.
 
-SuperAppModelAdmin is django-import-export's `ImportExportModelAdmin`; `DataExchangeAdminMixin` makes it safe and
-plain-spoken on every admin, theme or not:
+SuperAppModelAdmin is django-import-export's `ImportExportModelAdmin`; an admin imports and exports once it names a
+resource (`resource_classes = [CustomerResource]`; the showcase's: example/superapp/apps/showcase/resources.py).
+`DataExchangeAdminMixin` makes it safe and plain-spoken on every admin, theme or not:
 
 - **Formats** (exchange_formats.py): CSV, Excel (XLSX), JSON and YAML, bounded while they are read (rows, size, what
   an Excel file unpacks to, nesting, YAML aliases); a refused file says why. A project's own format settings win.
 - **Storage** (upload_store.py): the file waits for Confirm in the database, not in one container's temp folder.
 - **Permissions**: plain Django. An import needs the admin's add and change permissions, an export its view
   permission, each on top of django-import-export's own rule (`IMPORT_EXPORT_IMPORT_PERMISSION_CODE` /
-  `IMPORT_EXPORT_EXPORT_PERMISSION_CODE`, when the project sets them). `get_import_refusal(request)` lets an admin
-  refuse imports for a reason of its own (shown, and recorded as denied).
+  `IMPORT_EXPORT_EXPORT_PERMISSION_CODE`, when the project sets them: "import" then needs the model's
+  `import_<model>` permission, which the project creates, as Django makes only add, change, delete and view).
+  Without it the menu item is gone and the page answers 403. `get_import_refusal(request)` lets an admin refuse
+  imports for a reason of its own (shown, and recorded as denied).
+- **Which rows an import touches** is the resource's call, not the admin's: an `id` column updates the row with that
+  id, also one the admin's `get_queryset` hides. Where that matters, scope the resource's `get_queryset`, or leave
+  `id` out of its `import_id_fields`.
 - **Preview**: every row checked; rows with a problem are listed and left out, the others can be imported
   (`import_partial = False`: all rows or none). Confirm saves all of them or none.
 - **Audit trail**: every import and export, a refused file, a refused or denied import and a denied export
   ("data.import" / "data.export", with the model, format, file name and counts; never cell values).
 
-With the theme's list the steps open as dialogs over it (`ui_exchange_dialogs`, ui/admin.py; README "Import and
-export"); opened directly each step is a page. The import shows its columns (`get_import_columns`) and offers a
-template file per format with every column and one example row (XLSX: a second sheet describes the columns).
+With the theme's list the steps open as dialogs over it (`ui_exchange_dialogs`, ui/admin.py; ui/policy.py says when an
+admin keeps django-import-export's pages instead); opened directly each step is a page. The import shows its columns
+(`get_import_columns`) and offers a template file per format with every column and one example row (XLSX: a second
+sheet describes the columns). The Export dialog's time zone, date range and columns: list_export.py.
 """
 
 from __future__ import annotations
@@ -41,7 +48,7 @@ from import_export.results import RowResult
 from unfold.contrib.import_export.forms import ImportForm, SelectableFieldsExportForm
 
 from superapp.apps.admin_portal.audit import Category, Result, record
-from superapp.apps.admin_portal.ui import exchange_formats
+from superapp.apps.admin_portal.ui import exchange_formats, list_export
 from superapp.apps.admin_portal.ui.exchange_formats import FileRefusedError, bounded, max_bytes, max_rows, megabytes
 from superapp.apps.admin_portal.ui.upload_store import DatabaseStorage
 
@@ -65,7 +72,7 @@ _REQUEST: ContextVar[HttpRequest | None] = ContextVar("admin_portal_import_reque
 # -------------------------------------------------------------------------------------------------------------- forms
 class FormatLabels:
     """The format list shows each format's `label` ("Excel (XLSX)"), not the library's lower-case title, and starts on
-    the first (an import's file name picks its own, frontend/js/components/exchange.js)."""
+    the first (an import's file name picks its own, themes/base/js/components/exchange.js)."""
 
     def _init_formats(self, formats: list[Any]) -> None:
         super()._init_formats(formats)  # type: ignore[misc]
@@ -283,6 +290,15 @@ def _totals(result: Any) -> dict[str, int]:
 
 
 # ------------------------------------------------------------------------------------------------------------ admin
+def _in_dialog(request: HttpRequest) -> bool:
+    """Asked for from a container (X-UI-Container) or from Unfold's modal (htmx targeting #modal-content)."""
+    from superapp.apps.admin_portal.ui.containers import container_of  # noqa: PLC0415
+
+    htmx = getattr(request, "htmx", None)
+    unfold_modal = bool(getattr(htmx, "request", False) and getattr(htmx, "target", None) == "modal-content")
+    return unfold_modal or bool(container_of(request))
+
+
 class DataExchangeAdminMixin:
     """Import and export on an admin (see the module's docstring). Mixed in before the ModelAdmin classes
     (SuperAppModelAdmin does)."""
@@ -588,9 +604,47 @@ class DataExchangeAdminMixin:
         self._allowed(request, "export")
         return self._ui_exchange(request, super().export_action(request), "export")  # type: ignore[misc]
 
+    def get_export_queryset(self, request: HttpRequest) -> Any:
+        """The list's rows (its search, filters and view), within the export's date range (ui/list_export.py)."""
+        queryset = super().get_export_queryset(request)  # type: ignore[misc]
+        return list_export.within_range(self, request, queryset) if request.method == "POST" else queryset
+
+    def get_data_for_export(self, request: HttpRequest, queryset: Any, **kwargs: Any) -> Any:
+        """The library's table, its date-time columns in the export's time zone and named so ("created (UTC)")."""
+        form = kwargs.get("export_form")
+        resource_class = self.choose_export_resource_class(form, request)  # type: ignore[attr-defined]
+        resource = resource_class(**self.get_export_resource_kwargs(request, **kwargs))  # type: ignore[attr-defined]
+        fields = self.get_export_resource_fields_from_form(form)  # type: ignore[attr-defined]
+        return list_export.export_in_zone(resource, queryset, fields, list_export.posted_zone(request), **kwargs)
+
     def get_export_data(self, file_format: Any, request: HttpRequest, queryset: Any, **kwargs: Any) -> Any:
         data = super().get_export_data(file_format, request, queryset, **kwargs)  # type: ignore[misc]
-        form = kwargs.get("export_form")
+        self._record_export(request, file_format, queryset, kwargs.get("export_form"))
+        return data
+
+    def _do_file_export(self, file_format: Any, request: HttpRequest, queryset: Any, export_form: Any = None) -> Any:
+        """CSV streams (rows written as they are read: list_export.csv_rows); the other formats are built whole."""
+        from django.http import StreamingHttpResponse  # noqa: PLC0415
+        from import_export.signals import post_export  # noqa: PLC0415
+
+        resource_class = self.choose_export_resource_class(export_form, request)  # type: ignore[attr-defined]
+        resource = resource_class(**self.get_export_resource_kwargs(request, export_form=export_form))  # type: ignore[attr-defined]
+        if not list_export.streams(resource, file_format):
+            return super()._do_file_export(file_format, request, queryset, export_form=export_form)  # type: ignore[misc]
+        if not self.has_export_permission(request):
+            raise PermissionDenied
+        fields = self.get_export_resource_fields_from_form(export_form)  # type: ignore[attr-defined]
+        rows = list_export.csv_rows(
+            resource, queryset, fields, encoding=self.to_encoding or "utf-8",  # type: ignore[attr-defined]
+            zone=list_export.posted_zone(request), export_form=export_form,
+        )  # fmt: skip
+        response = StreamingHttpResponse(rows, content_type=file_format.get_content_type())
+        response["Content-Disposition"] = f'attachment; filename="{self.get_export_filename(request, queryset, file_format)}"'
+        self._record_export(request, file_format, queryset, export_form)
+        post_export.send(sender=None, model=self.model)  # type: ignore[attr-defined]
+        return response
+
+    def _record_export(self, request: HttpRequest, file_format: Any, queryset: Any, form: Any) -> None:
         fields = self.get_export_resource_fields_from_form(form) if form is not None else None  # type: ignore[attr-defined]
         record_exchange(
             self,
@@ -600,8 +654,9 @@ class DataExchangeAdminMixin:
             rows=queryset.count(),
             fields=list(fields or []),
             filters={key: value for key, value in request.GET.items() if key not in {"p", "look"}},
+            range=str(request.POST.get(list_export.RANGE_FIELD) or "all"),
+            time_zone=list_export.zone_name(list_export.posted_zone(request)),
         )
-        return data
 
     def get_export_filename(self, request: HttpRequest, queryset: Any, file_format: Any) -> str:
         """Named after the list and the day: "orders-2026-10-19.csv"."""
@@ -642,9 +697,8 @@ class DataExchangeAdminMixin:
         return self._admin_url("changelist")
 
     def _exchange_redirect(self, request: HttpRequest, url: str) -> HttpResponse:
-        """A redirect; asked for from the dialog, the page loads fully (its message shows there)."""
-        htmx = getattr(request, "htmx", None)
-        if getattr(htmx, "request", False) and getattr(htmx, "target", None) == "modal-content":
+        """A redirect; asked for from a dialog or a container, the page loads fully (its message shows there)."""
+        if _in_dialog(request):
             return HttpResponse(headers={"HX-Redirect": url})
         return HttpResponseRedirect(url)
 
@@ -652,10 +706,12 @@ class DataExchangeAdminMixin:
         """The theme's dialog and page: its header and words (only for the theme's own templates)."""
         from django.template.response import TemplateResponse  # noqa: PLC0415
 
-        from superapp.apps.admin_portal.ui.pages import Crumb, PageHeader  # noqa: PLC0415
+        from superapp.apps.admin_portal.ui.containers import container_of  # noqa: PLC0415
+        from superapp.apps.admin_portal.ui import crumbs  # noqa: PLC0415
+        from superapp.apps.admin_portal.ui.pages import PageHeader  # noqa: PLC0415
 
-        htmx = getattr(request, "htmx", None)
-        dialog = bool(getattr(htmx, "request", False) and getattr(htmx, "target", None) == "modal-content")
+        container = container_of(request)
+        dialog = _in_dialog(request)
         if dialog and isinstance(response, HttpResponseRedirect):
             return HttpResponse(headers={"HX-Redirect": response["Location"]})
         if not getattr(self, "ui_exchange_dialogs", False):
@@ -683,6 +739,15 @@ class DataExchangeAdminMixin:
             exchange["accept"] = ",".join(
                 sorted({f".{fmt().get_extension()}" for fmt in self.get_import_formats()} | {".yml"})
             )
+            result, form = context.get("result"), context.get("form")
+            exchange["invalid"] = "confirm_form" not in context and bool(
+                (form is not None and form.is_bound and form.errors)
+                or (result is not None and (result.has_errors() or result.has_validation_errors()))
+            )
+            if container:
+                response.template_name = "ui/admin/import_container.html"
+                if exchange["invalid"]:
+                    response.status_code = 422  # containers.invalid: the form again, with its problems
         else:
             count = self.get_export_queryset(request).count()  # type: ignore[attr-defined]
             filtered = any(key not in {"p", "per", "o", "look"} for key in request.GET)
@@ -696,11 +761,29 @@ class DataExchangeAdminMixin:
                 ) % {"count": count}
             else:
                 scope = ngettext("Exports the %(count)d row.", "Exports all %(count)d rows.", count) % {"count": count}
-            exchange.update(count=count, scope=scope, more_fields=self._visible_first(request, context.get("form")))
+            form = context.get("form")
+            hidden = self._visible_first(request, form)
+            boxes = [b for b in (form or ()) if getattr(b.field, "is_selectable_field", False)]
+            date_name = list_export.date_field(self, request)
+            exchange.update(
+                count=count,
+                scope=scope,
+                more_fields=hidden,
+                all_count=len(boxes),
+                default_count=sum(1 for b in boxes if b.field.initial is not False),
+                groups=list_export.column_groups(self, request, form) if form is not None else [],
+                ranges=list_export.range_choices(request) if date_name else [],
+                zones=list_export.zone_choices(request),
+                columns_default=", ".join(str(b.label) for b in boxes if b.field.initial is not False),
+                columns_all=", ".join(str(b.label) for b in boxes),
+                date_label=capfirst(self.model._meta.get_field(date_name).verbose_name) if date_name else "",
+                picker=list_export.custom_picker(request) if date_name else None,
+                custom=request.POST.get(list_export.RANGE_FIELD) == "custom",
+            )
+            if container and request.method == "GET":
+                response.template_name = "ui/admin/export_container.html"
         context.update(
-            ui_page=PageHeader(
-                title=capfirst(title % {"things": things}), crumbs=[Crumb(capfirst(things), changelist)]
-            ),
+            ui_page=PageHeader(title=capfirst(title % {"things": things}), crumbs=crumbs.trail(self, request)),
             ui_exchange=exchange,
         )
         return response

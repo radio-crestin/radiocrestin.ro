@@ -1,0 +1,15 @@
+{% load i18n ui ui_record %}{% comment %}
+The newest pinned note at the top of a record's rail (ui/notes.py; DESIGN_SYSTEM.md §9 "Note card"): yellow paper
+(--note-bg, --note-border), its text, "Note by <name> · <time>", and "View in activity" (the note in the timeline).
+The wrapper is always there (empty without a note), so a note's answer can replace it out of band. Arguments: note,
+oob.
+{% endcomment %}<div id="ui-rail-note"{% if oob %} hx-swap-oob="true"{% endif %}>{% if note %}
+    <section class="el-module" aria-labelledby="ui-rail-note-title">
+        <div class="el-module-head"><h2 id="ui-rail-note-title">{% trans "Notes" %}</h2></div>
+        <div class="el-note-card">
+            <div class="el-note-card-body">{{ note.html }}</div>
+            <p class="el-note-card-by">{% blocktrans with name=note.author_name %}Note by {{ name }}{% endblocktrans %} · {% ui_time note.created %}</p>
+            <a class="el-note-card-foot" href="#ui-note-{{ note.pk }}">{% trans "View in activity" %}</a>
+        </div>
+    </section>
+{% endif %}</div>

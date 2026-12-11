@@ -1,4 +1,4 @@
-"""Plain data the theme's components take (README.md "Components"): a view
+"""Plain data the theme's components take (themes/dashboard/DESIGN_SYSTEM.md): a view
 builds these, a component template draws them. Labels are already
 translated strings (or lazy translations)."""
 
@@ -21,8 +21,12 @@ ButtonVariant = Literal["default", "primary", "danger", "ghost"]
 
 @dataclass(frozen=True)
 class Crumb:
+    """A breadcrumb (ui/crumbs.py). Without `href` at the end of a trail it is the page itself and isn't drawn;
+    `plain`: an ancestor drawn as words alone (a page the person may not open)."""
+
     label: Text
     href: str = ""
+    plain: bool = False
 
 
 @dataclass(frozen=True)
@@ -40,7 +44,7 @@ class Action:
     # Extra classes, e.g. "el-btn-dangerous" (a red ghost button).
     css: str = ""
     # A button in a form that POSTs to href with the CSRF token (an admin
-    # action that changes something: utilities/post_actions.py); `token` is
+    # action that changes something: utils/post_actions.py); `token` is
     # that token (templates without the request can't make it).
     post: bool = False
     token: str = field(default="", repr=False)
@@ -80,6 +84,8 @@ class DetailRow:
     copy: bool = False
     href: str = ""
     hint: Text = ""
+    icon: str = ""  # a small icon before the value (ui/icons.py)
+    edit: str = ""  # an "Edit ✎" link after the value: a one-field dialog (ui/record.py field_edit_url)
 
 
 @dataclass(frozen=True)
@@ -93,6 +99,7 @@ class MenuItem:
     attrs: dict[str, str] = field(default_factory=dict)
     separator: bool = False
     hint: Text = ""
+    shortcut: str = ""  # its key, shown at the right ("⌘E")
     # A button in a form that POSTs to href (see Action.post).
     post: bool = False
     token: str = field(default="", repr=False)

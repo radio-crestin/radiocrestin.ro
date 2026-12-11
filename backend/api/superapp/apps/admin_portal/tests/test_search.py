@@ -5,8 +5,8 @@ from django.contrib.auth.models import Group, Permission
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
-from .. import search
-from ..search import search_callback
+from ..ui import search
+from ..ui.search import search_callback
 from .urls import CALLS, search_site
 
 URLS = "superapp.apps.admin_portal.tests.urls"
@@ -103,7 +103,7 @@ class SearchEndpointTests(TestCase):
     def test_unfold_search_view_includes_the_callback_results(self):
         user = _user("root", is_staff=True, is_superuser=True)
         self.client.force_login(user)
-        unfold = {"COMMAND": {"search_callback": "superapp.apps.admin_portal.search.search_callback"}, **SIDEBAR}
+        unfold = {"COMMAND": {"search_callback": "superapp.apps.admin_portal.ui.search.search_callback"}, **SIDEBAR}
         with override_settings(UNFOLD=unfold), mock.patch.object(search, "_site", lambda: search_site):
             response = self.client.get(reverse("search_test:search"), {"s": "recount"})
         self.assertEqual(response.status_code, 200)

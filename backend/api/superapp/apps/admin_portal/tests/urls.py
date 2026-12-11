@@ -15,7 +15,7 @@ from unfold.sites import UnfoldAdminSite
 from superapp.urls import urlpatterns as project_urlpatterns
 
 from ..admin import SuperAppModelAdmin, SuperAppTabularInline
-from ..post_actions import shows_own_page
+from ..utils.post_actions import shows_own_page
 
 CALLS: list[str] = []
 

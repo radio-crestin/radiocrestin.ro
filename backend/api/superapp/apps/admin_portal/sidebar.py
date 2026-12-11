@@ -1,25 +1,34 @@
 """Sidebar builder: apps add their entries from their own ``settings.py``, into groups whose order is fixed.
 
-    from superapp.apps.admin_portal.sidebar import add_sidebar_item, register_sidebar_group
+    from superapp.apps.admin_portal.sidebar import add_sidebar_item, allowed, register_sidebar_group
 
     def extend_superapp_settings(main_settings):
-        register_sidebar_group(main_settings, "administration", _("Administration"), order=30)
-        add_sidebar_item(main_settings, "administration", {
-            "title": _("Audit trail"),
-            "icon": "history",
-            "link": reverse_lazy("admin:admin_portal_auditevent_changelist"),
-            "permission": "admin_portal.view_auditevent",
-            "count": "my_app.sidebar.unread_events",  # or a callable(request) -> int | str | None
+        register_sidebar_group(main_settings, "reports", _("Reports"), order=20)
+        add_sidebar_item(main_settings, "reports", {
+            "title": _("Open invoices"),
+            "icon": "receipt",
+            "link": reverse_lazy("admin:billing_invoice_changelist"),
+            "permission": "billing.view_invoice",       # or a list (all required), or a callable(request)
+            "count": "billing.sidebar.open_invoices",  # or a callable(request) -> int | str | None
         }, order=10)
+        add_sidebar_item(main_settings, "reports", {
+            "title": _("Exports"),
+            "items": [                                   # sub-items; the parent needs no link
+                {"title": _("Daily"), "link": "/portal/exports/daily/", "permission": allowed("billing.export")},
+            ],
+        }, order=20)
 
 Both write into ``UNFOLD["SIDEBAR"]["navigation"]``, so they work next to apps that append whole groups there
 (``main_settings.setdefault("UNFOLD", {})...append(...)``) and whether the app's settings run before or after
-admin_portal's. The order is applied per request (``SuperAppAdminSite.get_sidebar_list``): groups by their ``order``,
-items by theirs, ties broken by the group key and the item's link, so the result never depends on the order the apps
-load in. Groups appended the old way have no ``order`` and count as ``UNORDERED_GROUP``; among themselves they keep
-the order they were appended in. A project that only appends sees no change.
+admin_portal's. Apps append, never assign ``UNFOLD``, its ``SIDEBAR`` or ``navigation``: that drops what the project
+and the apps before them added. The order is applied per request (``SuperAppAdminSite.get_sidebar_list``): groups by
+their ``order``, items by theirs, ties broken by the group key and the item's link, so the result never depends on
+the order the apps load in. Groups appended the old way have no ``order`` and count as ``UNORDERED_GROUP``; among
+themselves they keep the order they were appended in. A project that only appends sees no change.
 
-Groups come from ``SUPERAPP_SIDEBAR_GROUPS`` or ``register_sidebar_group``, permissions are Django permissions.
+The project names, orders or renames groups in its own settings, which run before the apps' and win over what they
+declare: ``SUPERAPP_SIDEBAR_GROUPS = [{"key": "reports", "title": _("Reports"), "order": 5}]`` (unfold's group options,
+``separator`` or ``collapsible``, may be given there too).
 """
 
 from __future__ import annotations
@@ -133,8 +142,12 @@ def add_sidebar_item(
 
     ``item`` takes unfold's keys (title, icon, link, permission, active, badge, link_attrs, items) plus ``count``: a
     callable(request) or an import path returning a number or short text shown as the item's badge (0, None or ""
-    show none; an error is logged and shows none). ``permission`` may be a Django permission name or a list of them
-    (all required). ``items`` are sub-items, shown under the item when it is clicked; they need no link on the parent.
+    show none; an error is logged and shows none). ``count`` runs on every admin page, only for the items the user
+    may see: keep it to one indexed count. ``permission`` may be a Django permission name ("app_label.codename",
+    exactly one dot) or a list of them (all required); any other text is an import path to unfold, so pass a
+    callable for anything else. ``items`` are sub-items, shown under the item when it is clicked; they need no link
+    on the parent. ``title`` may be a callable(request); it is shown as text (escaped): wrap it in ``format_html`` or
+    ``mark_safe`` yourself to show HTML. ``shortcut``: the key after "g" that opens the item (else one from its words).
     A group that was never declared is created after the declared ones, titled after its key.
     """
     made = _item(item, order)

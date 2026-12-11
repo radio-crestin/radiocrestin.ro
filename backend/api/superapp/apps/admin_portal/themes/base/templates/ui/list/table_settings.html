@@ -1,0 +1,46 @@
+{% load i18n ui %}{% comment %}
+"Table settings" by the Filter button (ui/columns.py; DESIGN_SYSTEM.md §10 "Table settings"), Stripe's: "Wrap cells",
+the columns as boxes that apply at once (the first one, the admin's link and editable columns stay: a lock), each
+dragged by its handle into another order (mouse, or Alt + ↑ / ↓ on its box), rows per page, and "Reset to default".
+Saved per person and list (ColumnChoice); the results refresh behind it, the popover stays open (elTableSettings,
+js/components/table_settings.js). Without JavaScript the boxes post with "Show". Its own form: the table's form
+(actions) is a sibling. Context: column_choice [(name, label, shown, fixed)], columns_field, ui_per_choices,
+ui_wrap, request.
+{% endcomment %}<div class="el-menu el-tset" x-data="elTableSettings" data-columns data-moved="{% trans 'Moved' %}">
+    <button type="button" class="el-btn el-btn-icon el-tset-btn" x-ref="trigger" aria-haspopup="dialog" x-bind:aria-expanded="open" aria-controls="ui-tset-pop" x-on:click="toggle()" aria-label="{% trans 'Table settings' %}" data-tip="{% trans 'Table settings' %}">{% icon "sliders" size=16 %}</button>
+    <div class="el-pop el-menu-pop el-tset-pop" id="ui-tset-pop" role="dialog" aria-labelledby="ui-tset-title" x-ref="pop" x-cloak x-show="open" x-anchor.bottom-end.offset.6="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)"><template x-if="built"><div class="el-pop-body">
+        <form method="post" action="{{ request.get_full_path|ui_without_drawer }}" hx-boost="false" x-ref="form" x-on:change="save($event)" x-on:submit="submitted($event)">
+            {% csrf_token %}
+            <input type="hidden" name="{{ columns_field }}" value="1">
+            <input type="hidden" name="next" value="{{ request.get_full_path|ui_without_drawer }}">
+            <h2 class="el-tset-title" id="ui-tset-title">{% trans "Table settings" %}</h2>
+            <label class="el-tset-wrap"><span>{% trans "Wrap cells" %}</span>{% include "ui/components/_toggle_input.html" with name="wrap" value="1" checked=ui_wrap %}</label>
+            <div class="el-tset-sep" role="separator"></div>
+            <div class="el-tset-head">{% trans "Columns" %}</div>
+            <ul class="el-tset-cols" x-ref="cols" aria-describedby="ui-tset-hint">
+                {% for name, label, shown, fixed in column_choice %}
+                    <li class="el-tset-col{% if forloop.first %} is-first{% endif %}" data-col="{{ name }}"{% if not forloop.first %} draggable="true"{% endif %}>
+                        <span class="el-tset-grip" aria-hidden="true">{% if not forloop.first %}{% icon "grip" size=14 %}{% endif %}</span>
+                        <label class="el-tset-opt{% if fixed %} is-fixed{% endif %}"><input class="el-check" type="checkbox" name="columns" value="{{ name }}"{% if shown %} checked{% endif %}{% if fixed %} disabled{% endif %}{% if not forloop.first %} data-movable{% endif %}><span>{{ label|capfirst }}</span>{% if fixed %}{% icon "lock" size=12 css="el-tset-lock" %}<span class="el-sr">{% trans "Always shown" %}</span>{% endif %}</label>
+                        <input type="hidden" name="order" value="{{ name }}">
+                    </li>
+                {% endfor %}
+            </ul>
+            <p class="el-sr" id="ui-tset-hint">{% trans "Drag a column by its handle, or press Alt and an arrow key on its box, to move it." %}</p>
+            <noscript><div class="el-tset-foot"><button type="submit" class="el-btn el-btn-sm el-btn-primary">{% trans "Show" %}</button></div></noscript>
+        </form>
+        {% if ui_per_choices %}
+            <div class="el-tset-sep" role="separator"></div>
+            <div class="el-tset-per" role="group" aria-labelledby="ui-per-title">
+                <span class="el-tset-head" id="ui-per-title">{% trans "Rows per page" %}</span>
+                <span class="el-colpick-per-opts">{% for per in ui_per_choices %}<a class="el-colpick-per-opt el-num" href="{{ per.href }}" data-per="{{ per.n }}" x-on:click="perPage($event)"{% if per.current %} aria-current="true"{% endif %}>{{ per.n }}</a>{% endfor %}</span>
+            </div>
+        {% endif %}
+        <div class="el-tset-sep" role="separator"></div>
+        <form method="post" action="{{ request.get_full_path|ui_without_drawer }}" hx-boost="false" class="el-tset-reset" x-on:submit="reset($event)">
+            {% csrf_token %}<input type="hidden" name="{{ columns_field }}" value="1"><input type="hidden" name="reset" value="1"><input type="hidden" name="next" value="{{ request.get_full_path|ui_without_drawer }}">
+            <button type="submit" class="el-btn el-btn-link el-btn-sm">{% trans "Reset to default" %}</button>
+        </form>
+    </div></template>
+    </div>
+</div>

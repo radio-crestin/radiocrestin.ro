@@ -17,6 +17,8 @@ from django.utils.translation import gettext_lazy
 from import_export import fields, resources
 from import_export.forms import ConfirmImportForm
 
+from superapp.apps.admin_portal.ui import list_export
+from superapp.apps.admin_portal.ui.containers import container_of
 from superapp.apps.admin_portal.ui.data_exchange import ImportColumn, LabelledExportForm, LimitedImportForm
 from superapp.apps.admin_portal.ui.exchange_formats import FORMATS, CsvFormat, max_bytes, max_rows, megabytes
 from superapp.apps.admin_portal.ui.pages import PageHeader
@@ -71,9 +73,7 @@ def _exchange(here: str, dialog: bool) -> dict[str, Any]:
 
 def _preview() -> SimpleNamespace:
     def changed(old: str, new: str) -> Any:
-        return format_html(
-            '<del style="background:#ffe6e6;">{}</del><ins style="background:#e6ffe6;">{}</ins>', old, new
-        )
+        return format_html("<del>{}</del><ins>{}</ins>", old, new)
 
     rows = [
         SimpleNamespace(import_type="new", diff=["", "C-20417", "draft", "640.00", "2026-10-20"]),
@@ -99,6 +99,10 @@ def respond(request: HttpRequest, part: str) -> HttpResponse:
     formats = [format_class for format_class in FORMATS if format_class.is_available()]
     if part == "import-confirm":
         messages.success(request, _("Sample only: nothing was imported."))
+        if container_of(request):
+            from superapp.apps.admin_portal.ui.containers import go  # noqa: PLC0415
+
+            return go(f"{here}#g-exchange")
         return HttpResponseRedirect(f"{here}#g-exchange")
     if part == "export":
         form = LabelledExportForm(formats, resources_, data=request.POST or None)
@@ -108,9 +112,10 @@ def respond(request: HttpRequest, part: str) -> HttpResponse:
             response = HttpResponse(CsvFormat().export_data(data), content_type="text/csv")
             response["Content-Disposition"] = 'attachment; filename="sample-invoices.csv"'
             return response
-        for name, field in form.fields.items():  # the list's columns ticked, the site folded
+        for name, field in form.fields.items():  # the list's columns ticked, the site not
             if getattr(field, "is_selectable_field", False):
                 field.initial = not name.endswith("_site")
+        boxes = [bound for bound in form if getattr(bound.field, "is_selectable_field", False)]
         context = {
             "form": form,
             "ui_page": PageHeader(title=_("Export invoices")),
@@ -118,10 +123,23 @@ def respond(request: HttpRequest, part: str) -> HttpResponse:
                 **_exchange(here, dialog),
                 "count": len(SAMPLE_ROWS),
                 "scope": _("Exports the 3 rows of this view, with its search and filters."),
-                "more_fields": 1,
+                "ranges": list_export.range_choices(request),
+                "date_label": _("Issued"),
+                "picker": list_export.custom_picker(request),
+                "groups": [
+                    list_export.ColumnGroup(_("Invoice"), [b for b in boxes if not b.name.endswith("_site")]),
+                    list_export.ColumnGroup(_("Other"), [b for b in boxes if b.name.endswith("_site")]),
+                ],
+                "default_count": len(boxes) - 1,
+                "all_count": len(boxes),
+                "zones": list_export.zone_choices(request),
+                "columns_default": ", ".join(str(b.label) for b in boxes if not b.name.endswith("_site")),
+                "columns_all": ", ".join(str(b.label) for b in boxes),
             },
         }
-        return TemplateResponse(request, "ui/admin/export_body.html", {**context, "dialog": True})
+        if container_of(request):
+            return TemplateResponse(request, "ui/admin/export_container.html", context)
+        return TemplateResponse(request, "ui/admin/export_form.html", context)
     form = LimitedImportForm(formats, resources_, data=request.POST or None, files=request.FILES or None)
     context: dict[str, Any] = {
         "form": form,
@@ -139,4 +157,6 @@ def respond(request: HttpRequest, part: str) -> HttpResponse:
                 number=5, field_specific_errors={_("Total"): [_("Enter a number.")]}, non_field_specific_errors=[]
             )
         ]
+    if container_of(request):
+        return TemplateResponse(request, "ui/admin/import_container.html", context)
     return TemplateResponse(request, "ui/admin/import_body.html", context)

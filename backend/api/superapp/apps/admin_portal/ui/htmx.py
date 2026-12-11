@@ -1,4 +1,4 @@
-"""htmx on the server (README.md "Pages"): what a request wants, and what the
+"""htmx on the server (ui/views.py): what a request wants, and what the
 response must look like for htmx. No dependency: django-htmx would add a
 package for these few lines.
 

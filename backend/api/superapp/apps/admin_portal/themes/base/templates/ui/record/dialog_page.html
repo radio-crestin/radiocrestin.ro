@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}A record dialog's form as a page (no JavaScript, a new tab): the same form in a card, Cancel back to the record.{% endcomment %}
+{% block page_title %}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=title summary=summary %}{% endcomponent %}
+        <section class="el-card el-c-page el-rdialog">
+            <form class="el-c-form" method="post" action="{{ url }}" novalidate>
+                {% csrf_token %}
+                <div class="el-c-body">
+                    {% if errors %}<div class="el-c-errors" role="alert">{% component "ui/components/callout.html" with tone="bad" icon="error" %}{% for error in errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}</div>{% endif %}
+                    {% include "ui/record/dialog_body.html" %}
+                </div>
+                <footer class="el-c-foot">
+                    <a class="el-btn el-btn-sm" href="{{ cancel }}">{% translate "Cancel" %}</a>
+                    {% include "ui/containers/_primary.html" with label=submit danger=danger %}
+                </footer>
+            </form>
+        </section>
+    </div>
+{% endblock %}

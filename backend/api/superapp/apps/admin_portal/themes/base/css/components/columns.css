@@ -1,0 +1,43 @@
+/* The column chooser (ui/portal/columns.html): a box per column in the
+ * theme's popover, the fixed ones greyed out with a lock. */
+@layer components {
+  .el-colpick { flex: none; }
+  .el-colpick-pop { min-width: 240px; }
+  .el-colpick-opt { user-select: none; }
+  .el-colpick-opt input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+  .el-colpick-fixed { color: var(--text-3); cursor: default; }
+  .el-colpick-fixed input { cursor: default; }
+  .el-colpick-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-top: 1px solid var(--border); }
+  /* On Unfold's list: next to its search field. */
+  .el-colpick-unfold { display: flex; align-items: center; }
+}
+/* "Table settings" on the theme's list (ui/list/table_settings.html): Wrap cells, the columns as boxes with drag
+ * handles (the first one fixed in place), rows per page, Reset to default. */
+@layer components {
+  .el-tset { flex: none; }
+  .el-tset-btn { width: 36px; height: 36px; border-radius: var(--r-card); }
+  .el-tset-pop { width: 260px; padding: 12px 8px 8px; }
+  .el-tset-title { padding: 0 8px 8px; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-tset-wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 8px; color: var(--text); font-size: 14px; cursor: pointer; }
+  .el-tset-sep { height: 1px; margin: 6px 0; background: var(--border); }
+  .el-tset-head { display: block; padding: 4px 8px; color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 600; }
+  .el-tset-cols { display: flex; flex-direction: column; max-height: min(320px, 50vh); overflow-y: auto; }
+  .el-tset-col { display: flex; align-items: center; gap: 2px; min-height: 32px; border-radius: 6px; }
+  .el-tset-col:hover { background: var(--bg-sub); }
+  .el-tset-col[draggable="true"] .el-tset-grip { cursor: grab; }
+  .el-tset-col.is-dragging { opacity: .45; }
+  .el-tset-grip { display: grid; place-items: center; flex: none; width: 20px; color: var(--text-3); }
+  .el-tset-opt { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; min-height: 32px; padding-right: 8px; color: var(--text); font-size: 14px; cursor: pointer; user-select: none; }
+  .el-tset-opt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el-tset-opt.is-fixed { color: var(--text-3); cursor: default; }
+  .el-tset-lock { flex: none; margin-left: auto; color: var(--text-3); }
+  .el-tset-per { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 4px; }
+  .el-tset-per .el-tset-head { padding-right: 0; white-space: nowrap; }
+  .el-colpick-per-opts { display: inline-flex; gap: 2px; }
+  .el-colpick-per-opt { display: inline-grid; place-items: center; min-width: 36px; height: 28px; padding: 0 6px; border-radius: 6px; color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: none; }
+  .el-colpick-per-opt:hover { background: var(--bg-sub); color: var(--text); }
+  .el-colpick-per-opt[aria-current="true"] { background: var(--brand-bg); color: var(--primary-text); }
+  .el-colpick-per-opt:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-tset-reset { padding: 2px 8px; }
+  .el-tset-foot { display: flex; justify-content: flex-end; padding: 8px; }
+}

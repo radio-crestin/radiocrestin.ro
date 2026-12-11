@@ -1,0 +1,25 @@
+{% load i18n ui %}{% comment %}
+A breakdown module (ui/record.py breakdown_card; DESIGN_SYSTEM.md §9 "Breakdown"), as Stripe's "Payment breakdown": the
+title with a rule under it, then rows of label and amount (right, tabular) split by hairlines; an info icon with a
+tooltip after a label; a row with lines of its own (a refunded amount's refunds) opens with its chevron (<details>,
+no script); the total last, bold, a rule above. Context: title, rows (BreakdownRow).
+{% endcomment %}<section class="el-module el-breakdown" aria-labelledby="ui-breakdown-title">
+    <div class="el-module-head el-module-head-ruled"><h2 id="ui-breakdown-title">{{ title }}</h2></div>
+    <div class="el-bd">
+        {% for row in rows %}
+            {% if row.children %}
+                <details class="el-bd-row el-bd-group">
+                    <summary class="el-bd-line"><span class="el-bd-label">{% icon "chevron" size=14 css="el-bd-chev" %}{{ row.label }}</span><span class="el-bd-value">{{ row.value }}</span></summary>
+                    <ul class="el-bd-children">
+                        {% for label, value in row.children %}<li class="el-bd-line el-bd-child"><span class="el-bd-label">{{ label }}</span><span class="el-bd-value">{{ value }}</span></li>{% endfor %}
+                    </ul>
+                </details>
+            {% else %}
+                <div class="el-bd-row el-bd-line{% if row.total %} el-bd-total{% endif %}">
+                    <span class="el-bd-label">{{ row.label }}{% if row.info %}<button type="button" class="el-bd-info" aria-label="{{ row.info }}" data-tip="{{ row.info }}">{% icon "info" size=14 %}</button>{% endif %}</span>
+                    <span class="el-bd-value">{{ row.value }}</span>
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</section>

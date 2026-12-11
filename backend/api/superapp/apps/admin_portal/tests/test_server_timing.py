@@ -3,7 +3,7 @@ from django.db import connection
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
-from ..server_timing import QueryCounter, ServerTimingMiddleware
+from ..middleware.server_timing import QueryCounter, ServerTimingMiddleware
 
 
 class _User:
@@ -38,7 +38,7 @@ class ServerTimingHeaderTests(SimpleTestCase):
 
     @override_settings(SUPERAPP_SERVER_TIMING_SLOW_MS=0)
     def test_slow_request_is_logged(self):
-        with self.assertLogs("superapp.apps.admin_portal.server_timing", "WARNING") as logs:
+        with self.assertLogs("superapp.apps.admin_portal.middleware.server_timing", "WARNING") as logs:
             self._middleware()(_request(AnonymousUser()))
         self.assertIn("Slow request: GET '/somewhere/'", logs.output[0])
 
@@ -48,7 +48,7 @@ class ServerTimingHeaderTests(SimpleTestCase):
         request = RequestFactory().get("/x%0D%0AWARNING:forged/")
         request.user = AnonymousUser()
         self.assertIn("\n", request.path)
-        with self.assertLogs("superapp.apps.admin_portal.server_timing", "WARNING") as logs:
+        with self.assertLogs("superapp.apps.admin_portal.middleware.server_timing", "WARNING") as logs:
             self._middleware()(request)
         message = logs.records[0].getMessage()
         self.assertNotIn("\n", message)
@@ -57,7 +57,7 @@ class ServerTimingHeaderTests(SimpleTestCase):
 
     @override_settings(SUPERAPP_SERVER_TIMING_SLOW_MS=None)
     def test_slow_log_can_be_turned_off(self):
-        with self.assertNoLogs("superapp.apps.admin_portal.server_timing", "WARNING"):
+        with self.assertNoLogs("superapp.apps.admin_portal.middleware.server_timing", "WARNING"):
             self._middleware()(_request(AnonymousUser()))
 
     def test_counter_counts_each_query(self):

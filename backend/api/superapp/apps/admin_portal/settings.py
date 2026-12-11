@@ -48,11 +48,7 @@ def extend_superapp_settings(main_settings):
     from .ui import tokens  # noqa: PLC0415
 
     # static/ is found by AppDirectoriesFinder (the app is in INSTALLED_APPS); listing it in STATICFILES_DIRS as well
-    # made collectstatic find every file twice. templates/ stays in DIRS on purpose: DIRS are searched before app
-    # directories, which lets projects override unfold's templates here although "unfold" is listed first.
-    main_settings["TEMPLATES"][0]["DIRS"] += [
-        main_settings["BASE_DIR"] / "superapp" / "apps" / "admin_portal" / "templates",
-    ]
+    # made collectstatic find every file twice. The templates are in the themes' folders (_theme).
     main_settings["INSTALLED_APPS"] = (
         [
             "admin_confirm",
@@ -82,7 +78,8 @@ def extend_superapp_settings(main_settings):
         }
     )
 
-    # Projects set SUPERAPP_SITE_NAME in their own settings instead of editing this file.
+    # Projects set SUPERAPP_SITE_NAME in their own settings, before they call extend_superapp_settings (it is read
+    # here), instead of editing this file. A site name set in Settings > General wins (settings_groups/general.py).
     site_name = main_settings.get("SUPERAPP_SITE_NAME", _("SuperApp"))
     # Merged into an UNFOLD dict that may exist already, never replacing it: see merge_unfold_settings. Apps add their
     # sidebar entries with main_settings.setdefault("UNFOLD", {}).setdefault("SIDEBAR", {})
@@ -107,12 +104,13 @@ def extend_superapp_settings(main_settings):
             # "image": lambda request: static("images/login-bg.jpg"),
         },
         "SIDEBAR": {"show_search": False, "show_all_applications": True, "navigation": []},
-        # The search palette (Cmd/Ctrl+K) also finds sidebar pages, "New ..." and list actions (search.py), only those
+        # The search palette (Cmd/Ctrl+K) also finds sidebar pages, "New ..." and list actions (ui/search.py), only those
         # the user may open; a search_callback set before this runs wins (merge_unfold_settings).
-        "COMMAND": {"search_callback": "superapp.apps.admin_portal.search.search_callback"},
+        "COMMAND": {"search_callback": "superapp.apps.admin_portal.ui.search.search_callback"},
         # The theme draws the page itself (ui.css in the skeleton): Unfold's shipped stylesheet is not needed.
         "STYLES": [],
-        # ApexCharts for dashboards that draw charts of their own (window.ApexCharts).
+        # ApexCharts for dashboards that draw charts of their own (window.ApexCharts), loaded with defer so it never
+        # holds up the first paint: use it from DOMContentLoaded on (the theme's own charts are SVG: components/charts).
         "SCRIPTS": [lambda request: static("admin_portal/js/apex.min.js")],
     }
     main_settings["UNFOLD"] = merge_unfold_settings(unfold_defaults, main_settings.get("UNFOLD") or {})
@@ -122,15 +120,15 @@ def extend_superapp_settings(main_settings):
     main_settings["MIDDLEWARE"] += [
         "superapp.apps.admin_portal.middleware.RequestCacheMiddleware",
     ]
-    # Server-Timing header (staff only) and slow-request log (server_timing.py). Right after the security middleware,
+    # Server-Timing header (staff only) and slow-request log (middleware/server_timing.py). Right after the security middleware,
     # so it times nearly everything else.
     middleware = main_settings["MIDDLEWARE"]
     security = "django.middleware.security.SecurityMiddleware"
     middleware.insert(
         middleware.index(security) + 1 if security in middleware else 0,
-        "superapp.apps.admin_portal.server_timing.ServerTimingMiddleware",
+        "superapp.apps.admin_portal.middleware.server_timing.ServerTimingMiddleware",
     )
-    # Request body limits (body_limit.py), by the declared length before anything reads the body: after the
+    # Request body limits (middleware/body_limit.py), by the declared length before anything reads the body: after the
     # session (it tells a signed-in person) and the locale (its words), before the CSRF check reads the form.
     # Always on; SUPERAPP_BODY_LIMITS (a dict) raises or lowers the limits.
     after = [
@@ -145,7 +143,7 @@ def extend_superapp_settings(main_settings):
     position = max(after) + 1 if after else len(middleware)
     if csrf in middleware:
         position = min(position, middleware.index(csrf))
-    middleware.insert(position, "superapp.apps.admin_portal.body_limit.BodyLimitMiddleware")
+    middleware.insert(position, "superapp.apps.admin_portal.middleware.body_limit.BodyLimitMiddleware")
     # Who acts and from where, for audit entries recorded without a request (audit/context.py). After the
     # authentication middleware, which sets request.user.
     authentication = "django.contrib.auth.middleware.AuthenticationMiddleware"
@@ -162,10 +160,10 @@ def extend_superapp_settings(main_settings):
 
 
 # The Content Security Policy admin_portal enforces when the project sets none (SECURE_CSP): scripts only from the site
-# or with the request's nonce, no inline handlers, no 'unsafe-eval' (Alpine runs as its CSP build: frontend/js/csp.js
-# and template_overrides/ carry what Unfold wrote inline). Inline styles stay allowed: Unfold writes style="". A view
-# whose third-party UI needs more (GraphiQL) widens its own response with Django's @csp_override. `assets`: where
-# static and media files are served from besides the site (an S3 bucket: storage_sources).
+# or with the request's nonce, no inline handlers, no 'unsafe-eval' (Alpine runs as its CSP build: themes/base/js/csp.js
+# and themes/base/template_overrides/ carry what Unfold wrote inline). Inline styles stay allowed: Unfold writes
+# style="". A view whose third-party UI needs more (GraphiQL) widens its own response with Django's @csp_override.
+# `assets`: where static and media files are served from besides the site (an S3 bucket: storage_sources).
 def strict_csp(assets=()):
     from django.utils.csp import CSP  # noqa: PLC0415
 
@@ -203,19 +201,49 @@ def storage_sources(main_settings):
     return [f"{endpoint.scheme}://{endpoint.netloc}/{bucket}/"]
 
 
+THEME_LOADER = "superapp.apps.admin_portal.themes.loaders.Loader"
+CACHED_LOADER = "django.template.loaders.cached.Loader"
+FILESYSTEM_LOADER = "django.template.loaders.filesystem.Loader"
+APP_DIRECTORIES_LOADER = "django.template.loaders.app_directories.Loader"
+
+
+def _add_theme_loader(template):
+    """The themes' folders (themes/loaders.py): after the project's own (DIRS), before every app's templates (Unfold's
+    among them), so a project's copy of a template wins and ours beat Unfold's."""
+    options = template.setdefault("OPTIONS", {})
+    if "loaders" not in options:
+        # Django's own loaders for these settings, written out: a loader can only be added to a written list.
+        loaders = [FILESYSTEM_LOADER]
+        if template.pop("APP_DIRS", False):
+            loaders.append(APP_DIRECTORIES_LOADER)
+        options["loaders"] = [(CACHED_LOADER, loaders)]
+    options["loaders"] = _with_theme_loader(list(options["loaders"]))
+
+
+def _with_theme_loader(loaders):
+    """The loaders with the theme's before the apps' loader (inside the cached loader, when there is one)."""
+    names = [entry[0] if isinstance(entry, list | tuple) else entry for entry in loaders]
+    if CACHED_LOADER in names:
+        at = names.index(CACHED_LOADER)
+        _, inner, *rest = loaders[at]
+        loaders[at] = (CACHED_LOADER, _with_theme_loader(list(inner)), *rest)
+    elif THEME_LOADER not in names:
+        at = names.index(APP_DIRECTORIES_LOADER) if APP_DIRECTORIES_LOADER in names else len(loaders)
+        loaders.insert(at, THEME_LOADER)
+    return loaders
+
+
 def _theme(main_settings):
-    """The admin theme (README.md "Admin theme"): its template overrides, its middleware and context processors."""
-    app_dir = main_settings["BASE_DIR"] / "superapp" / "apps" / "admin_portal"
+    """The admin theme (ui/model_admin.py): which one (SUPERAPP_THEME, the import path of a Theme: ours or
+    another mini app's, themes/README.md), its templates, its middleware and context processors."""
+    from .themes import DEFAULT, PATHS  # noqa: PLC0415
+
+    main_settings.setdefault("SUPERAPP_THEME", PATHS[DEFAULT])
     template = main_settings["TEMPLATES"][0]
-    # After the project's own folders (a project's override of an Unfold template still wins), before
-    # admin_portal/templates and every app's templates (unfold's among them).
-    dirs = template.setdefault("DIRS", [])
-    overrides = app_dir / "template_overrides"
-    ours = app_dir / "templates"
-    dirs.insert(dirs.index(ours) if ours in dirs else len(dirs), overrides)
-    # Form widgets render through the same templates, so template_overrides/ applies to them too (unfold.contrib.forms'
-    # unfold/forms/array.html): Django's default form renderer reads only app folders, where unfold's own copy wins.
-    # TemplatesSetting finds Django's built-in widget templates through the django.forms app.
+    _add_theme_loader(template)
+    # Form widgets render through the same templates, so the themes' template_overrides/ apply to them too
+    # (unfold.contrib.forms' unfold/forms/array.html): Django's default form renderer reads only app folders, where
+    # unfold's own copy wins. TemplatesSetting finds Django's built-in widget templates through the django.forms app.
     main_settings.setdefault("FORM_RENDERER", "django.forms.renderers.TemplatesSetting")
     if "django.forms" not in main_settings["INSTALLED_APPS"]:
         main_settings["INSTALLED_APPS"] += ["django.forms"]
@@ -223,6 +251,7 @@ def _theme(main_settings):
     for processor in (
         "django.template.context_processors.csp",
         "superapp.apps.admin_portal.ui.project.context",
+        "superapp.apps.admin_portal.themes.context",
     ):
         if processor not in processors:
             processors.append(processor)
@@ -230,7 +259,7 @@ def _theme(main_settings):
     middleware = main_settings["MIDDLEWARE"]
     # Unfold's Material Symbols as inline SVG (ui/material_icons.py): just inside Server-Timing, so it sees every
     # page and fragment as rendered.
-    timing = "superapp.apps.admin_portal.server_timing.ServerTimingMiddleware"
+    timing = "superapp.apps.admin_portal.middleware.server_timing.ServerTimingMiddleware"
     middleware.insert(
         middleware.index(timing) + 1 if timing in middleware else 0,
         "superapp.apps.admin_portal.ui.material_icons.MaterialIconsMiddleware",

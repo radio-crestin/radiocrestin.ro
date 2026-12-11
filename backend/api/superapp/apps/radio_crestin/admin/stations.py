@@ -20,7 +20,7 @@ from import_export import resources
 # Prod: https://live.radiocrestin.ro
 STREAMING_BASE_URL = os.environ.get('STREAMING_BASE_URL', 'http://localhost:8085')
 
-from superapp.apps.admin_portal.post_actions import shows_own_page
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline, SuperAppStackedInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..forms.platform_choices import StationPlatformsForm

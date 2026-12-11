@@ -1,5 +1,9 @@
 """The audit trail page: read-only list with tabs (all, changes, sign-ins, failures), filters, search and a CSV export
-of the filtered list (itself audited)."""
+of the filtered list (itself audited).
+
+The page needs ``admin_portal.view_auditevent``, the export ``admin_portal.export_auditevent``. No sidebar entry is
+added: sidebar.py's docstring adds this page as its example.
+"""
 
 import csv
 import json
@@ -17,8 +21,8 @@ from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action
 
 from ..admin import SuperAppModelAdmin
-from ..post_actions import shows_own_page
 from ..sites import superapp_admin_site
+from ..utils.post_actions import shows_own_page
 from .labels import humanize_action, registered_label
 from .models import AuditEvent, Category, Result
 from .services import record

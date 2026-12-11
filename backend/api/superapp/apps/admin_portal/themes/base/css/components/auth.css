@@ -1,0 +1,48 @@
+/* Sign-in, its second step and the error pages (admin_portal/layouts/auth.html: the admin's login.html and
+ * errors/base.html; the authentication app's allauth/layouts/base.html uses the same classes): one card in the
+ * middle of a --bg-sub page, the site's mark and name above it, the way back below. The title is the theme's page
+ * title (--title-*: 28/36 bold in the dashboard theme), labels sit above the fields, the primary button is full width.
+ * Tokens only; at phone width the card is the page itself. */
+@layer components {
+  body.el-auth { background: var(--bg-sub) !important; }
+  .el-auth-wrap { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 40px 16px; }
+  .el-auth-col { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 440px; }
+  .el-auth-col.el-wide { max-width: 560px; }
+  .el-auth-brand { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; color: var(--text); text-decoration: none; }
+  .el-auth-mark, .el-auth-brand .el-brand-mark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; overflow: hidden; border-radius: var(--r-control); background: var(--primary); color: var(--on-primary); }
+  .el-auth-logo { background: transparent; }
+  .el-auth-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .el-auth-name, .el-auth-brand .el-brand-name b { font-size: 16px; line-height: 24px; font-weight: 600; }
+  .el-auth-card { display: flex; flex-direction: column; gap: 20px; padding: 40px; border-radius: var(--r-card); background: var(--raised); box-shadow: 0 0 0 1px var(--border), var(--sh-3); }
+  .el-auth-title { margin: 0; font-family: var(--font-head); font-size: var(--title-fs); line-height: var(--title-lh); font-weight: var(--title-fw); letter-spacing: var(--title-ls); color: var(--text); }
+  .el-auth-sub { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--text); }
+  .el-auth-text { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
+  .el-auth-kicker { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--primary-text); }
+  .el-auth-error { display: flex; flex-direction: column; gap: 8px; }
+  .el-auth-form { display: flex; flex-direction: column; gap: 20px; }
+  .el-auth-form .el-field > label, .el-auth-label-row > label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text); }
+  .el-auth-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .el-auth-label-row .el-link { font-size: 14px; line-height: 20px; text-decoration: none; }
+  .el-input.el-input-lg { height: 40px; font-size: 16px; }
+  .el-auth-submit { width: 100%; height: 40px; font-size: 14px; }
+  .el-auth-actions { display: flex; flex-direction: column; gap: 8px; }
+  .el-auth-or { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-3); }
+  .el-auth-or::before, .el-auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .el-auth-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 0; font-size: 14px; }
+  .el-auth-links a { text-decoration: none; }
+  .el-auth-note { margin: 0; padding: 10px 12px; border-radius: var(--r-control); background: var(--info-bg); color: var(--info-fg); font-size: 14px; }
+  .el-auth-err { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-control); background: var(--bad-bg); color: var(--bad-fg); font-size: 14px; line-height: 20px; }
+  .el-auth-err p { margin: 0; }
+  .el-auth-err ul { margin: 0; padding: 0; list-style: none; }
+  .el-auth-code { height: 44px !important; font-family: var(--mono); font-size: 18px !important; letter-spacing: 0.3em; text-align: center; }
+  .el-auth-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9999px; }
+  .el-auth-ic.el-bad { background: var(--bad-bg); color: var(--bad-fg); }
+  .el-auth-ic.el-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .el-auth-ic.el-info { background: var(--info-bg); color: var(--info-fg); }
+  @media (max-width: 639.98px) {
+    body.el-auth { background: var(--bg) !important; }
+    .el-auth-wrap { place-items: start center; padding: 24px 16px; }
+    .el-auth-card { padding: 0; box-shadow: none; background: transparent; }
+    .el-auth-title { font-size: 24px; line-height: 32px; }
+  }
+}

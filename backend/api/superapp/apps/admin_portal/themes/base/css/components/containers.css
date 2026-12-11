@@ -1,0 +1,135 @@
+/* The containers (ui/containers/host.html, frame.html; js/components/containers.js; DESIGN_SYSTEM.md §9 "Drawer and
+ * dialog"): the right drawer (673 px, full height; sm 385, md 730, lg 1119) and the centred dialog (496 px, at most
+ * 80 % of the height; sm 368, md 648, lg 944), each over a light slate scrim, the dialog above the drawer. The drawer
+ * slides in 240 ms ease-out while the scrim fades, out in 200 ms; the dialog fades and scales .95 → 1 in 120 ms, out
+ * in 200 ms. On a phone the drawer is a full-screen sheet and the dialog a sheet from the bottom. Nothing moves with
+ * reduced motion. A container's body: a header (20/28 title in the drawer; ×), a body that scrolls, a footer that
+ * stays (a divider once the body scrolls under it). A dialog follows Stripe's: a white header with a 16/24 600 title
+ * and a divider, the body of a form on --bg-sub (data-body="sub"), a white footer with a divider; a short
+ * confirmation all white without dividers (data-body="plain"). On a phone the drawer is a full-screen sheet with
+ * its title centred, × at the right and one full-width 48 px primary at the bottom. */
+@layer components {
+  .el-chost { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+  .el-chost[hidden] { display: none; }
+  /* One column no wider than the screen: wide content (an import preview) scrolls inside the panel, never off-centre. */
+  .el-chost-dialog { z-index: 88; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; }
+  .el-cscrim {
+    position: absolute; inset: 0; background: var(--scrim); opacity: 0; pointer-events: auto;
+    transition: opacity var(--dur-4) var(--ease-out);
+  }
+  .el-chost[data-state="open"] .el-cscrim { opacity: 1; }
+  .el-chost[data-state="closing"] .el-cscrim { transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1); }
+  .el-cpanel {
+    position: relative; display: flex; flex-direction: column; min-height: 0; pointer-events: auto;
+    background: var(--raised); color: var(--text-body); box-shadow: var(--modal); outline: none;
+  }
+
+  /* The drawer */
+  .el-cdrawer {
+    position: absolute; top: 0; right: 0; bottom: 0; width: min(673px, calc(100vw - 48px));
+    border-radius: var(--r-card) 0 0 var(--r-card); transform: translateX(100%);
+    transition: transform var(--dur-4) var(--ease-out);
+  }
+  .el-cdrawer[data-size="sm"] { width: min(385px, calc(100vw - 48px)); }
+  .el-cdrawer[data-size="md"] { width: min(730px, calc(100vw - 48px)); }
+  .el-cdrawer[data-size="lg"] { width: min(1119px, calc(100vw - 48px)); }
+  .el-chost[data-state="open"] .el-cdrawer { transform: none; }
+  .el-chost[data-state="closing"] .el-cdrawer { transition: transform 200ms cubic-bezier(0.4, 0, 1, 1); }
+  .el-cdrawer[inert] { filter: saturate(0.9); }
+
+  /* The dialog */
+  .el-cdialog {
+    width: min(496px, 100%); max-height: 80vh; border-radius: 12px; opacity: 0; transform: scale(0.95);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .el-cdialog[data-size="sm"] { width: min(368px, 100%); }
+  .el-cdialog[data-size="md"] { width: min(648px, 100%); }
+  .el-cdialog[data-size="lg"] { width: min(944px, 100%); }
+  .el-chost[data-state="open"] .el-cdialog { opacity: 1; transform: none; }
+  .el-chost[data-state="closing"] .el-cdialog {
+    transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1), transform 200ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  /* A container's body (frame.html) */
+  .el-cslot, .el-c, .el-c > .el-c-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .el-cdialog .el-cslot, .el-cdialog .el-c, .el-cdialog .el-c > .el-c-form { flex: 0 1 auto; }
+  .el-c-head {
+    display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 64px; padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .el-cdialog .el-c-head { min-height: 0; align-items: center; padding: 14px 14px 14px 20px; }
+  .el-cdialog .el-c[data-body="plain"] .el-c-head { padding-bottom: 4px; border-bottom: 0; }
+  .el-c-heading { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-c-eyebrow { color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .el-c-title { color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; overflow-wrap: anywhere; }
+  .el-cdialog .el-c-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+  .el-c-summary { color: var(--text-3); font-size: 14px; line-height: 20px; }
+  .el-c-x { flex: none; margin: 0 -6px 0 0; }
+  .el-c-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+  .el-cdialog .el-c-body { padding: 20px; }
+  .el-cdialog .el-c[data-body="sub"] .el-c-body { background: var(--bg-inset); }
+  .el-cdialog .el-c[data-body="plain"] .el-c-body { padding: 12px 20px 16px; }
+  .el-c[data-body="plain"] .el-c-fields { gap: 12px; }
+  .el-c-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 24px; }
+  .el-c-fields:disabled { opacity: 0.6; }
+  .el-c-errors { margin-bottom: 16px; }
+  .el-c-view { display: flex; flex-direction: column; gap: 24px; }
+  .el-c-view[hidden] { display: none; }
+  [data-ui-frame] .el-c-subhead { display: none; }
+  .el-c-foot {
+    display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+    padding: 12px 20px; border-top: 1px solid transparent; background: var(--raised);
+    border-radius: 0 0 0 var(--r-card); transition: border-color var(--dur-2) var(--ease-ui);
+  }
+  .el-cdialog .el-c-foot { border-radius: 0 0 12px 12px; }
+  .el-cdialog .el-c[data-body="sub"] .el-c-foot { border-top-color: var(--divider); }
+  .el-c[data-overflow] .el-c-foot { border-top-color: var(--divider); }
+  .el-c-foot-start { margin-right: auto; display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+  .el-c-foot [hidden] { display: none; }
+  /* The ⌘↵ hint in the primary (or danger) button: the button's own text colour on a translucent chip of it, none of
+   * the page kbd's grey text and border (base.css). */
+  .el-c-kbd {
+    display: inline-flex; align-items: center; height: 16px; min-width: 0; padding: 0 4px; margin-left: 2px;
+    border-radius: 4px; color: inherit; background: color-mix(in srgb, currentColor 20%, transparent); box-shadow: none;
+    font: 500 11px/16px var(--font); opacity: 0.8;
+  }
+  .el-c-wait { display: grid; place-items: center; min-height: 160px; }
+  .el-c-spin { width: 20px; height: 20px; opacity: 0; animation: spin 0.7s linear infinite, fade var(--dur-4) var(--ease-out) 200ms forwards; }
+  .el-c-failed { margin-bottom: 12px; text-align: center; }
+  .el-c-wait:has(.el-c-failed) { place-items: center; align-content: center; gap: 4px; }
+
+  /* A form of the container opened as a page (admin_page.html) */
+  .el-c-page { max-width: 720px; padding: 0; }
+  .el-c-page .el-c-foot { position: sticky; bottom: 0; border-top-color: var(--divider); border-radius: 0 0 var(--r-card) var(--r-card); }
+
+  @media (max-width: 639.98px) {
+    .el-drawer, .el-drawer.wide { inset: 0; width: 100%; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+    .el-cdrawer, .el-cdrawer[data-size] {
+      inset: 0; width: 100%; border-radius: 0; transform: translateY(100%);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .el-chost-dialog { place-items: end stretch; padding: 0; }
+    .el-cdialog, .el-cdialog[data-size] {
+      width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+      border-radius: 16px 16px 0 0; transform: translateY(24px);
+    }
+    .el-c-foot, .el-cdialog .el-c-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 0; }
+    .el-c-foot .el-btn { flex: 1 1 0; height: 48px; font-size: 16px; }
+    .el-c-foot .el-c-foot-start { flex-basis: 100%; }
+    /* The drawer as a sheet (Stripe's app): the title centred, × at the right, no dividers, and the primary alone
+     * at the bottom (× closes; Back stays for a row's form). */
+    .el-cdrawer .el-c-head { position: relative; justify-content: center; min-height: 56px; padding: 16px 52px; border-bottom: 0; }
+    .el-cdrawer .el-c-heading { align-items: center; text-align: center; }
+    .el-cdrawer .el-c-title { font-size: 17px; line-height: 24px; font-weight: 600; }
+    .el-cdrawer .el-c-x { position: absolute; top: 12px; right: 12px; margin: 0; width: 32px; height: 32px; }
+    .el-cdrawer .el-c-body { padding: 8px 16px 16px; }
+    .el-cdrawer .el-c-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-top-color: transparent; }
+    .el-cdrawer .el-c-foot [data-ui-cancel] { display: none; }
+    .el-c-kbd { display: none; }
+    .el-c :is(input, select, textarea) { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .el-cscrim, .el-cdrawer, .el-cdialog, .el-chost[data-state] :is(.el-cscrim, .el-cdrawer, .el-cdialog) { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-cscrim, .el-cdrawer, .el-cdialog) { transition: none; }
+}

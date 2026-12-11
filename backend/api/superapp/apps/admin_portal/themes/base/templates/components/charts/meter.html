@@ -1,0 +1,13 @@
+{% load l10n %}{% comment %}
+A meter (components/charts/meter.py): one bar of the parts of a whole, 2 px gaps between them, then the legend:
+colour square, label, value, share (rows: a 16 px bar, then divided rows of colour, label and value). Widths are
+percentages of a viewBox 100 wide (unlocalised).
+{% endcomment %}{% localize off %}<figure class="el-meter{% if chart.rows %} is-rows{% endif %}">
+    {% if chart.title %}<figcaption class="el-chart-title">{{ chart.title }}</figcaption>{% endif %}
+    {% with bar_h=chart.rows|yesno:"16,8" %}<svg class="el-meter-bar" width="100%" height="{{ bar_h }}" viewBox="0 0 100 {{ bar_h }}" preserveAspectRatio="none" role="img" aria-label="{{ summary }}" focusable="false">
+        <rect class="el-meter-track" x="0" y="0" width="100" height="{{ bar_h }}"/>
+        {% for row in rows %}{% if row.width %}<rect class="el-meter-seg el-c-{{ row.color }}" x="{{ row.x }}" y="0" width="{{ row.width }}" height="{{ bar_h }}"><title>{{ row.label }}: {{ row.text }} ({{ row.share_text }})</title></rect>{% endif %}{% endfor %}
+        {% for row in rows %}{% if row.width and row.x %}<line class="el-meter-gap" x1="{{ row.x }}" x2="{{ row.x }}" y1="0" y2="{{ bar_h }}" vector-effect="non-scaling-stroke"/>{% endif %}{% endfor %}
+    </svg>{% endwith %}
+    {% if chart.legend %}<ul class="el-chart-parts{% if chart.rows %} is-rows{% endif %}">{% for row in rows %}<li><i class="el-chart-key el-c-{{ row.color }}" aria-hidden="true"></i><span class="el-chart-part-label">{{ row.label }}</span><span class="el-chart-part-value el-num">{{ row.text }}</span>{% if not chart.rows %}<span class="el-chart-part-share el-num">{{ row.share_text }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</figure>{% endlocalize %}

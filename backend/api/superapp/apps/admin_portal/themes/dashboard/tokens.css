@@ -1,0 +1,117 @@
+/* The dashboard theme's tokens: every value the admin's components use, light and dark (DESIGN_SYSTEM.md explains
+ * each). Light mode is Stripe's dashboard (its Sail tokens: slate neutrals, the system font, 6/8 px radii,
+ * 120-400 ms motion); dark mode is near-neutral zinc with Stripe's status colours; the accent is cobalt (#314EF4) in
+ * both (DESIGN_SYSTEM.md §2). It is also the admin's default, so it sits on :root as well: a page without data-theme
+ * looks the same. Every token a theme sets is set again in its dark block, so nothing of light mode stays in dark. */
+:root, :root[data-theme="dashboard"] {
+  /* Surfaces: the page, panels and hover (offset), a raised card or popover. */
+  --bg: #FFFFFF; --bg-sub: #F4F7FA; --bg-sub2: #F9FAFC; --raised: #FFFFFF; --offset: #F4F7FA;
+  /* Text: headings and values, body, subdued, captions; placeholders. */
+  --text: #1A2C44; --text-body: #273951; --text-2: #3C4F69; --text-3: #50617A; --placeholder: #62728D;
+  /* Lines: dividers and cards, controls, a hovered control. */
+  --border: #E1EAF3; --border-strong: #D4DEE9; --border-hover: #95A4BA;
+  --divider: var(--border); --bg-inset: var(--bg-sub); /* lines and the grey body inside a raised surface (a dialog) */
+  --control-edge: #818FA5; --control-edge-hover: #6E7C91; /* a checkbox or radio's edge: 3:1 on every surface */
+  /* The accent: themes/colors.py's accent_tokens("#314EF4") (another colour's, when one is chosen). */
+  --primary: #314EF4; --primary-hover: #273BE2; --primary-pressed: #202AD4; --primary-text: #314EF4;
+  --primary-soft: #F3F7FF; --on-primary: #FFFFFF;
+  --danger: #E61947; --danger-hover: #C0123C; --danger-text: #C0123C;
+  /* Feedback: background, text and border of badges, banners and notices. */
+  --ok-bg: #D1FAB3; --ok-fg: #217005; --ok-border: #A8F170;
+  --bad-bg: #FDE9EE; --bad-fg: #C0123C; --bad-border: #FBD3DC;
+  --warn-bg: #FCEEB5; --warn-fg: #B13600; --warn-border: #FBD992;
+  /* A pinned note on a record (a sticky note): its paper and edge. */
+  --note-bg: #FDF8C9; --note-border: #FBD992;
+  --info-bg: #CBF5FD; --info-fg: #045AD0; --info-border: #A7E7FC;
+  --neutral-bg: #ECF1F6; --neutral-fg: #50617A; --neutral-border: #D4DEE9;
+  --brand-bg: #E3EBFF; --brand-fg: #314EF4; --brand-border: #C8D7FD;
+  --ok-dot: #3DA00B; --bad-dot: #E61947; --warn-dot: #E46602; --neutral-dot: #95A4BA; --info-dot: #088EF9;
+  --code-bg: #F4F7FA; --code-fg: #1A2C44; --code-key: var(--primary-text); --code-str: #217005; --code-com: #667691; --code-tpl: #B13600; --code-num: #045AD0;
+  /* Charts: the accent first, then Stripe's categorical order; the comparison series is dashed slate. */
+  --chart-1: #314EF4; --chart-2: #00A1C2; --chart-3: #ED6804; --chart-4: #B3063D; --chart-5: #3DA00B; --chart-6: #0055BC;
+  --chart-compare: #BAC8DA; --chart-grid: #ECF1F6; --chart-band: rgba(186, 200, 218, 0.24);
+  --term-bg: #F4F7FA; --term-fg: #1A2C44; --term-dim: #50617A; --term-src: var(--primary-text);
+  --term-ok: #217005; --term-bad: #C0123C; --term-warn: #B13600; --term-info: #045AD0; --term-debug: #50617A;
+  --term-hover: rgba(26, 44, 68, 0.05); --term-sel: rgba(49, 78, 244, 0.18); --term-focus: #314EF4;
+  /* Elevation: a control's outline, the accent's, the focus ring, a popover, a dialog, the backdrop. */
+  --ring: 0 0 0 1px #D4DEE9, 0 1px 1px rgba(16, 17, 26, 0.12);
+  --ring-primary: 0 0 0 1px #314EF4, 0 1px 1px rgba(16, 17, 26, 0.24);
+  --ring-hover: 0 0 0 1px #95A4BA, 0 1px 1px rgba(16, 17, 26, 0.12);
+  --ring-danger: 0 0 0 1px #E61947, 0 1px 1px rgba(16, 17, 26, 0.12);
+  --focus: 0 0 0 4px rgba(49, 78, 244, 0.28);
+  --pop: 0 0 0 1px #D4DEE9, 0 3px 6px rgba(0, 0, 0, 0.12), 0 7px 14px rgba(48, 49, 61, 0.08);
+  --modal: 0 0 0 1px rgba(26, 44, 68, 0.06), 0 5px 15px rgba(0, 0, 0, 0.12), 0 15px 35px rgba(48, 49, 61, 0.08), 0 50px 100px rgba(48, 49, 61, 0.08);
+  --scrim: rgba(186, 200, 218, 0.7);
+  --sh-1: 0 1px 1px rgba(0, 0, 0, 0.12), 0 2px 5px rgba(48, 49, 61, 0.08);
+  --sh-2: 0 3px 6px rgba(0, 0, 0, 0.12), 0 7px 14px rgba(48, 49, 61, 0.08);
+  --sh-3: 0 5px 15px rgba(0, 0, 0, 0.12), 0 15px 35px rgba(48, 49, 61, 0.08);
+  --press: 0 -1px 1px rgba(16, 17, 26, 0.12);
+  --lift: 0 1px 1px rgba(16, 17, 26, 0.12); /* the drop under a danger button */
+  /* Skeletons: the block and the shimmer that runs over it. */
+  --skeleton: #ECF1F6; --skeleton-shine: rgba(255, 255, 255, 0.7);
+  /* Type: the system font (nothing to download), Menlo for code and IDs. */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica Neue", "Ubuntu", sans-serif;
+  --font-head: var(--font);
+  --mono: "Menlo", "Consolas", "Roboto Mono", ui-monospace, monospace;
+  --title-fs: 28px; --title-lh: 36px; --title-fw: 700; --title-ls: 0;
+  /* Shape. */
+  --r-control: 6px; --r-card: 8px; --r-badge: 4px;
+  /* The shell: sidebar, top bar, navigation items, the page. */
+  --side-w: 240px; --side-w-rail: 64px; --side-bg: var(--bg); --side-border: transparent; --side-px: 20px;
+  --top-h: 60px; --top-bg: var(--bg); --top-border: transparent;
+  --nav-h: 30px; --nav-fg: var(--text); --nav-icon: var(--text-2); --nav-weight: 400; --nav-hover-bg: var(--bg-sub);
+  --nav-active-bg: transparent; --nav-active-fg: var(--primary-text); --nav-active-weight: 600; --nav-label-fg: var(--text-2); --nav-label-weight: 400;
+  /* The page (Stripe's): 40 px gutters; a list fills the window (--list-max), every other page is a 1280 px content
+     box centred beside the sidebar (--page-max counts the gutters). Lists start 16 px under the top bar, other
+     pages 24. */
+  --page-px: 40px; --page-max: 1360px; --page-pt: 24px; --list-max: none; --list-pt: 16px;
+  --tab-h: 36px; --tab-fw: 600; --tab-gap: 4px;
+  --crumb-fw: 600; /* breadcrumb links: Stripe's 14/20 semibold */
+  --row-h: 44px; --row-h-compact: 32px; --row-hover: #F6F8FA;
+  /* Motion (Sail's durations; controls ease out quickly). */
+  --ease-ui: cubic-bezier(0.2, 0, 0.1, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 80ms; --dur-2: 120ms; --dur-3: 160ms; --dur-4: 240ms; --dur-5: 320ms; --dur-6: 400ms;
+}
+
+:root.dark, :root[data-theme="dashboard"].dark {
+  --toast-bg: #3F3F46; /* zinc 700: the toast as a raised surface of the dark page, not a navy one */
+  --bg: #111113; --bg-sub: #18181B; --bg-sub2: #141416; --raised: #1C1C1F; --offset: #141416;
+  --text: #FAFAFA; --text-body: #E4E4E7; --text-2: #D4D4D8; --text-3: #A1A1AA; --placeholder: #83838C;
+  --border: #27272A; --border-strong: #3F3F46; --border-hover: #52525B;
+  --control-edge: #676770; --control-edge-hover: #83838C;
+  --divider: var(--border); --bg-inset: var(--bg-sub);
+  --primary: #314EF4; --primary-hover: #4064FB; --primary-pressed: #293FE6; --primary-text: #7FA0FB;
+  --primary-soft: #182448; --on-primary: #FFFFFF;
+  --danger: #E61947; --danger-hover: #FA4A67; --danger-text: #FA7E91;
+  --ok-bg: #112A0D; --ok-fg: #7CD548; --ok-border: #184310;
+  --bad-bg: #3A0A1C; --bad-fg: #FA7E91; --bad-border: #4E0322;
+  --warn-bg: #3A1E05; --warn-fg: #FCAF4F; --warn-border: #4A0F02;
+  --note-bg: #2A2410; --note-border: #4D4115;
+  --info-bg: #0A2156; --info-fg: #6DC9FC; --info-border: #0D3485;
+  --neutral-bg: #27272A; --neutral-fg: #D4D4D8; --neutral-border: #3F3F46;
+  --brand-bg: #1D2A56; --brand-fg: #7FA0FB; --brand-border: #30447D;
+  --ok-dot: #58BA27; --bad-dot: #FA4A67; --warn-dot: #F7870F; --neutral-dot: #71717A; --info-dot: #3BABFD;
+  --code-bg: #141416; --code-fg: #F4F4F5; --code-key: var(--primary-text); --code-str: #7CD548; --code-com: #A1A1AA; --code-tpl: #FCAF4F; --code-num: #6DC9FC;
+  --chart-1: #4C71FB; --chart-2: #22C7E0; --chart-3: #F7870F; --chart-4: #FA4A67; --chart-5: #58BA27; --chart-6: #3BABFD;
+  --chart-compare: #52525B; --chart-grid: #27272A; --chart-band: rgba(113, 113, 122, 0.16);
+  --term-bg: #09090B; --term-fg: #F4F4F5; --term-dim: #D4D4D8; --term-src: var(--primary-text);
+  --term-ok: #7CD548; --term-bad: #FA7E91; --term-warn: #FCAF4F; --term-info: #6DC9FC; --term-debug: #D4D4D8;
+  --term-hover: rgba(255, 255, 255, 0.05); --term-sel: rgba(127, 160, 251, 0.34); --term-focus: #7FA0FB;
+  --ring: 0 0 0 1px #3F3F46, 0 1px 1px rgba(0, 0, 0, 0.3);
+  --ring-primary: 0 0 0 1px #4064FB, 0 1px 1px rgba(0, 0, 0, 0.3);
+  --ring-hover: 0 0 0 1px #52525B, 0 1px 1px rgba(0, 0, 0, 0.3);
+  --ring-danger: 0 0 0 1px #EF4444, 0 1px 1px rgba(0, 0, 0, 0.3);
+  --focus: 0 0 0 4px rgba(127, 160, 251, 0.35);
+  --pop: 0 0 0 1px #3F3F46, 0 3px 6px rgba(0, 0, 0, 0.4), 0 7px 14px rgba(0, 0, 0, 0.35);
+  --modal: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 15px 35px rgba(0, 0, 0, 0.5), 0 50px 100px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(9, 9, 11, 0.6);
+  --sh-1: 0 1px 1px rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.25);
+  --sh-2: 0 3px 6px rgba(0, 0, 0, 0.4), 0 7px 14px rgba(0, 0, 0, 0.35);
+  --sh-3: 0 5px 15px rgba(0, 0, 0, 0.45), 0 15px 35px rgba(0, 0, 0, 0.4);
+  --press: 0 -1px 1px rgba(0, 0, 0, 0.4);
+  --lift: 0 1px 1px rgba(0, 0, 0, 0.3);
+  --skeleton: #27272A; --skeleton-shine: rgba(255, 255, 255, 0.06);
+  --row-hover: #141417;
+  --nav-hover-bg: var(--bg-sub);
+  color-scheme: dark;
+}

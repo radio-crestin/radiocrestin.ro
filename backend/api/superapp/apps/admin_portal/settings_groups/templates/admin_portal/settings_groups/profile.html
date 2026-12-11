@@ -1,0 +1,28 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+Profile (settings_groups/personal_pages.py ProfileSettingsPage; DESIGN_SYSTEM.md §15): the person's name (the user
+model's first and last name, when it has them: _profile_name.html, saved with its own Cancel and Save), then how they
+sign in, read only: the sign-in name and the email address, with "Change in account settings" when the project has
+account pages (they confirm who is asking, so a stolen session can't take the account over).
+{% endcomment %}
+{% block page %}
+    <div class="el-set-page">
+        {% if form %}{% include "admin_portal/settings_groups/_profile_name.html" %}{% endif %}
+        <section class="el-set-section" aria-labelledby="section-sign-in-title">
+            <div class="el-set-head">
+                <h2 id="section-sign-in-title" class="el-set-heading">{% translate "Sign-in" %}</h2>
+                <p class="el-set-desc">{% translate "What you sign in with. It is never changed here." %}</p>
+            </div>
+            <div class="el-set-rows">
+                {% for row in identity %}
+                    {% component "admin_portal/settings_groups/_row.html" with label=row.label hint=row.hint %}
+                        <span class="el-set-value">{{ row.value|default:"-" }}</span>
+                        {% if row.change %}<a class="el-link" href="{{ row.change }}">{% translate "Change in account settings" %}</a>{% endif %}
+                    {% endcomponent %}
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+    {% if form %}{% include "ui/components/leave_guard.html" with leave=_("Leave settings") %}{% endif %}
+{% endblock %}

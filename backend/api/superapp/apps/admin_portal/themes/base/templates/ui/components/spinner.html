@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+A spinner (DESIGN_SYSTEM.md §9): size sm (12, in a cell or a button), md (20, a section; default), lg (32, a page).
+It shows only after 200 ms; screen readers hear label (default "Loading…").
+{% endcomment %}<span class="el-spin{% if size == "sm" %} is-sm{% elif size == "lg" %} is-lg{% endif %}" role="status"><span class="el-sr">{% firstof label _("Loading…") %}</span></span>

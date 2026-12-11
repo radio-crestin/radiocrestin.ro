@@ -1,0 +1,35 @@
+{% load i18n ui ui_shell %}{% comment %}
+The floating setup guide (themes/dashboard/DESIGN_SYSTEM.md §8 "First run", §9): a card at the bottom right with the
+guide's title, a progress bar in the accent, "Next: <the first step not done>", and buttons to expand it (the
+list of steps), collapse it and close it. The person's choice (expanded, collapsed, closed) is kept in the
+browser per guide id (elSetupGuide), so a closed guide stays closed.
+    {% include "ui/components/setup_guide.html" with guide=guide %}
+`guide`: {"id": "billing", "title": _("Set up billing"), "steps": [{"title": _("Add a product"),
+"url": "/portal/shop/product/add/", "done": True, "description": _("optional one line")}, ...]}.
+A page whose context has `setup_guide` gets it from admin/base.html; it shows only while a step is left.
+{% endcomment %}{% ui_guide guide as state %}{% if state.next %}
+<aside class="el-guide" x-data="elSetupGuide" data-guide="{{ guide.id|default:'setup' }}" x-show="!closed" x-bind:class="{ 'open': expanded }" aria-labelledby="ui-guide-{{ guide.id|default:'setup'|ui_dom_id }}">
+    <div class="el-guide-head">
+        <div class="el-guide-titles">
+            <h2 class="el-guide-title" id="ui-guide-{{ guide.id|default:'setup'|ui_dom_id }}">{{ guide.title }}</h2>
+            <span class="el-guide-count">{% blocktrans with done=state.done total=state.total %}{{ done }} of {{ total }} done{% endblocktrans %}</span>
+        </div>
+        <button type="button" class="el-icon-btn el-guide-toggle" x-on:click="toggle()" x-bind:aria-expanded="expanded" aria-controls="ui-guide-steps-{{ guide.id|default:'setup'|ui_dom_id }}" aria-label="{% trans 'Show the steps' %}">{% icon "chevdown" size=16 %}</button>
+        <button type="button" class="el-icon-btn" x-on:click="close()" aria-label="{% trans 'Close the setup guide' %}">{% icon "x" size=16 %}</button>
+    </div>
+    <progress class="el-guide-bar" value="{{ state.done }}" max="{{ state.total }}" aria-label="{% blocktrans with percent=state.percent %}{{ percent }}% done{% endblocktrans %}">{{ state.percent }}%</progress>
+    <p class="el-guide-next">{% trans "Next:" %} <a class="el-link" href="{{ state.next.url }}">{{ state.next.title }}</a></p>
+    <ol class="el-guide-steps" id="ui-guide-steps-{{ guide.id|default:'setup'|ui_dom_id }}" x-show="expanded" x-transition:enter="el-fade-in" x-transition:enter-start="el-fade-from" x-transition:leave="el-fade-out" x-transition:leave-end="el-fade-from">
+        {% for step in state.steps %}
+            <li class="el-guide-step{% if step.done %} done{% elif step == state.next %} next{% endif %}">
+                <span class="el-guide-dot" aria-hidden="true">{% if step.done %}{% icon "check" size=12 %}{% endif %}</span>
+                <span class="el-guide-step-main">
+                    {% if step.url and not step.done %}<a href="{{ step.url }}">{{ step.title }}</a>{% else %}<span>{{ step.title }}</span>{% endif %}
+                    {% if step.done %}<span class="el-sr">{% trans "(done)" %}</span>{% endif %}
+                    {% if step.description %}<span class="el-guide-desc">{{ step.description }}</span>{% endif %}
+                </span>
+            </li>
+        {% endfor %}
+    </ol>
+</aside>
+{% endif %}

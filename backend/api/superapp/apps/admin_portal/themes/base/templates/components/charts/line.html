@@ -1,0 +1,33 @@
+{% load i18n l10n %}{% comment %}
+A line chart (components/charts/line.py; area.html draws an AreaChart with this markup). The plot stretches to its
+box (a viewBox 1000 wide, strokes that don't scale); the y and x labels are SVGs of their own, so no text stretches.
+Coordinates are written unlocalised (localize off: "12.5", never "12,5"). elChart (js/components/charts/chart.js)
+reads data-chart for the hover crosshair, the tooltip and the arrow keys; without it the chart is a picture with a
+data table for screen readers.
+{% endcomment %}{% localize off %}<figure class="el-chart is-{{ chart.filled|yesno:'area,line' }}"{% if not empty %} x-data="elChart" data-chart="{{ data_json }}"{% endif %}>
+    {% include "components/charts/_head.html" %}
+    {% if empty %}{% include "components/charts/_empty.html" %}{% else %}
+    <div class="el-chart-body{% if chart.y_axis == 'left' %} is-left{% elif chart.y_axis == 'ends' %} is-ends{% elif not chart.y_axis %} is-bare{% endif %}">
+        <div class="el-chart-plot" x-ref="plot" tabindex="0" role="group" aria-label="{{ summary }}" aria-describedby="{{ uid }}-keys" x-on:pointermove="move($event)" x-on:pointerleave="leave()" x-on:focus="enter()" x-on:blur="leave()" x-on:keydown="key($event)">
+            <svg class="el-chart-svg" width="100%" height="{{ plot_h }}" viewBox="0 0 {{ view_w }} {{ plot_h }}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <defs>
+                    <clipPath id="{{ uid }}-clip"><rect class="el-chart-reveal" x="-20" y="-20" width="{{ view_w|add:40 }}" height="{{ plot_h|add:40 }}"/></clipPath>
+                    {% for line in drawn %}{% if line.area %}<linearGradient id="{{ line.gradient }}" class="el-c-{{ line.color }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="el-chart-stop"/><stop offset="1" class="el-chart-stop is-end"/></linearGradient>{% endif %}{% endfor %}
+                </defs>
+                {% if chart.grid %}{% for tick in ticks %}<line class="el-chart-gridline" x1="0" x2="{{ view_w }}" y1="{{ tick.y }}" y2="{{ tick.y }}" vector-effect="non-scaling-stroke"/>{% endfor %}{% endif %}
+                <line class="el-chart-cross" x-ref="cross" x1="0" x2="0" y1="0" y2="{{ plot_h }}" vector-effect="non-scaling-stroke"/>
+                <g clip-path="url(#{{ uid }}-clip)">
+                    {% for line in drawn %}{% if line.area %}<path class="el-chart-area" d="{{ line.area }}" fill="url(#{{ line.gradient }})"/>{% endif %}<path class="el-chart-line el-c-{{ line.color }}{% if line.dashed %} is-dashed{% endif %}" d="{{ line.line }}" vector-effect="non-scaling-stroke"/>{% endfor %}
+                </g>
+            </svg>
+            <svg class="el-chart-dots" width="100%" height="{{ plot_h }}" aria-hidden="true" focusable="false">
+                {% if live_dot %}<circle class="el-chart-halo el-c-{{ live_dot.color }}" cx="{{ live_dot.pct }}%" cy="{{ live_dot.y }}" r="9"/><circle class="el-chart-live el-c-{{ live_dot.color }}" cx="{{ live_dot.pct }}%" cy="{{ live_dot.y }}" r="3.5"/>{% endif %}
+                {% for dot in dots %}<circle class="el-chart-dot el-c-{{ dot.color }}" data-dot="{{ dot.index }}" cx="0" cy="0" r="4"/>{% endfor %}
+            </svg>
+            <div class="el-chart-tip" x-ref="tip" aria-hidden="true"></div>
+        </div>
+        {% include "components/charts/_axes.html" %}
+    </div>
+    {% include "components/charts/_a11y.html" %}
+    {% endif %}
+</figure>{% endlocalize %}

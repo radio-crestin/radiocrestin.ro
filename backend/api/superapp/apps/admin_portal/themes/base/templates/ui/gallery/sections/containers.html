@@ -1,0 +1,10 @@
+{% load i18n ui unfold %}{% comment %}The gallery's drawers and dialogs (ui/containers.py; DESIGN_SYSTEM.md §8 Form, §9): a link opens its URL in one; the view answers with ui/containers/frame.html. Saving the sample closes it; nothing is stored.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-containers">
+    <h2 id="g-containers" class="el-sec-title">{% trans "Drawers & dialogs" %}</h2>
+    <p class="el-muted">{% trans "Adding and editing open in the drawer, one section or a confirmation in a dialog. Change a field, then press Esc: it asks before anything is lost." %}</p>
+    <div class="el-row">
+        <a class="el-btn el-btn-primary" href="{{ container_urls|lookup:'c-drawer' }}" data-ui-drawer data-no-prefetch>{% trans "Open the drawer" %}</a>
+        <a class="el-btn" href="{{ container_urls|lookup:'c-dialog' }}" data-ui-dialog data-no-prefetch>{% trans "Open a dialog" %}</a>
+        <a class="el-btn el-btn-danger" href="{{ container_urls|lookup:'c-confirm' }}" data-ui-dialog data-ui-size="sm" data-no-prefetch>{% trans "Delete sample" %}</a>
+    </div>
+    <p class="el-hint"><code>&lt;a href="…" data-ui-drawer&gt;</code> · <code>data-ui-dialog</code> · <code>data-ui-size="sm"</code></p>
+</section>

@@ -1,0 +1,15 @@
+{% load i18n %}{% comment %}
+The Profile page's name section (personal_pages.py ProfileSettingsPage), a form of its own with Cancel and Save. With
+htmx the Save swaps only this section; the answer to an htmx request whose target is "section-name" is this template
+alone, with the toasts out of band. Arguments: form (the profile's ModelForm), section_only.
+{% endcomment %}<form id="section-name" class="el-set-section" method="post" action="{% url 'admin:settings_profile' %}" novalidate aria-labelledby="section-name-title" data-dirty-guard x-data="elDirtyForm" hx-post="{% url 'admin:settings_profile' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find [data-dirty-save]"{% if form.errors %} data-dirty-start{% endif %}>
+    {% csrf_token %}
+    <div class="el-set-head">
+        <h2 id="section-name-title" class="el-set-heading">{% translate "Name" %}</h2>
+        <p class="el-set-desc">{% translate "Shown in the admin next to what you do." %}</p>
+    </div>
+    <div class="el-set-rows">
+        {% for field in form %}{% include "admin_portal/settings_groups/_field.html" %}{% endfor %}
+    </div>
+    {% include "admin_portal/settings_groups/_section_actions.html" with failed=form.errors %}
+</form>{% if section_only %}{% include "ui/shell/toasts_oob.html" %}{% endif %}

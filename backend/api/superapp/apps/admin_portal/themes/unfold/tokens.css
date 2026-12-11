@@ -1,0 +1,109 @@
+/* The Unfold theme's tokens: Unfold's own defaults (django-unfold 0.111 settings.py: Tailwind's gray as "base",
+ * Tailwind's purple as "primary", Inter, 6 px controls), light and dark. Unfold's markup reads its palette from
+ * --color-base-* and --color-primary-*: set here too, more specific than the UNFOLD["COLORS"] the page writes.
+ * Every token is set again in the dark block (see themes/dashboard/tokens.css). */
+:root[data-theme="unfold"] {
+  --color-base-50: oklch(98.5% .002 247.839); --color-base-100: oklch(96.7% .003 264.542); --color-base-200: oklch(92.8% .006 264.531);
+  --color-base-300: oklch(87.2% .01 258.338); --color-base-400: oklch(70.7% .022 261.325); --color-base-500: oklch(55.1% .027 264.364);
+  --color-base-600: oklch(44.6% .03 256.802); --color-base-700: oklch(37.3% .034 259.733); --color-base-800: oklch(27.8% .033 256.848);
+  --color-base-900: oklch(21% .034 264.665); --color-base-950: oklch(13% .028 261.692);
+  --color-primary-50: oklch(97.7% .014 308.299); --color-primary-100: oklch(94.6% .033 307.174); --color-primary-200: oklch(90.2% .063 306.703);
+  --color-primary-300: oklch(82.7% .119 306.383); --color-primary-400: oklch(71.4% .203 305.504); --color-primary-500: oklch(62.7% .265 303.9);
+  --color-primary-600: oklch(55.8% .288 302.321); --color-primary-700: oklch(49.6% .265 301.924); --color-primary-800: oklch(43.8% .218 303.724);
+  --color-primary-900: oklch(38.1% .176 304.987); --color-primary-950: oklch(29.1% .149 302.717);
+
+  --bg: #FFFFFF; --bg-sub: #F9FAFB; --bg-sub2: #FCFCFD; --raised: #FFFFFF; --offset: #F9FAFB;
+  --text: #111827; --text-body: #4B5563; --text-2: #4B5563; --text-3: #6B7280; --placeholder: #9CA3AF;
+  --border: #E5E7EB; --border-strong: #D1D5DB; --border-hover: #9CA3AF;
+  --divider: var(--border); --bg-inset: var(--bg-sub); /* lines and the grey body inside a raised surface (a dialog) */
+  --control-edge: var(--border-strong); --control-edge-hover: var(--border-hover); /* a checkbox or radio's edge */
+  --primary: #9333EA; --primary-hover: #7E22CE; --primary-pressed: #6B21A8; --primary-text: #9333EA;
+  --primary-soft: #FAF5FF; --on-primary: #FFFFFF;
+  --danger: #DC2626; --danger-hover: #B91C1C; --danger-text: #B91C1C;
+  --ok-bg: #DCFCE7; --ok-fg: #15803D; --ok-border: #BBF7D0;
+  --bad-bg: #FEE2E2; --bad-fg: #B91C1C; --bad-border: #FECACA;
+  --warn-bg: #FEF3C7; --warn-fg: #B45309; --warn-border: #FDE68A;
+  --note-bg: #FEFCE8; --note-border: #FDE68A;
+  --info-bg: #DBEAFE; --info-fg: #1D4ED8; --info-border: #BFDBFE;
+  --neutral-bg: #F3F4F6; --neutral-fg: #4B5563; --neutral-border: #E5E7EB;
+  --brand-bg: #F3E8FF; --brand-fg: #7E22CE; --brand-border: #E9D5FF;
+  --ok-dot: #22C55E; --bad-dot: #EF4444; --warn-dot: #F59E0B; --neutral-dot: #9CA3AF; --info-dot: #3B82F6;
+  --code-bg: #F9FAFB; --code-fg: #111827; --code-key: #9333EA; --code-str: #15803D; --code-com: #6B7280; --code-tpl: #B45309; --code-num: #1D4ED8;
+  --chart-1: #9333EA; --chart-2: #3B82F6; --chart-3: #14B8A6; --chart-4: #F59E0B; --chart-5: #EF4444; --chart-6: #22C55E;
+  --chart-compare: #D1D5DB; --chart-grid: #F3F4F6; --chart-band: rgba(209, 213, 219, 0.3);
+  --term-bg: #F9FAFB; --term-fg: #111827; --term-dim: #4B5563; --term-src: #9333EA;
+  --term-ok: #15803D; --term-bad: #B91C1C; --term-warn: #B45309; --term-info: #1D4ED8; --term-debug: #4B5563;
+  --term-hover: rgba(17, 24, 39, 0.05); --term-sel: rgba(147, 51, 234, 0.18); --term-focus: #9333EA;
+  --ring: 0 0 0 1px #E5E7EB, 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ring-primary: 0 0 0 1px #9333EA, 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ring-hover: 0 0 0 1px #9CA3AF, 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ring-danger: 0 0 0 1px #DC2626, 0 1px 2px rgba(0, 0, 0, 0.05);
+  --focus: 0 0 0 4px rgba(147, 51, 234, 0.2);
+  --pop: 0 0 0 1px #E5E7EB, 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --modal: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --scrim: rgba(17, 24, 39, 0.6);
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --sh-2: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --sh-3: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --press: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  --lift: 0 1px 1px rgba(16, 17, 26, 0.12); /* the drop under a button */
+  --skeleton: #F3F4F6; --skeleton-shine: rgba(255, 255, 255, 0.7);
+  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: var(--font);
+  --mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
+  --title-fs: 24px; --title-lh: 32px; --title-fw: 600; --title-ls: -0.01em;
+  --r-control: 6px; --r-card: 8px; --r-badge: 6px;
+  --side-w: 288px; --side-w-rail: 72px; --side-bg: #FFFFFF; --side-border: #E5E7EB; --side-px: 16px;
+  --top-h: 64px; --top-bg: #FFFFFF; --top-border: #E5E7EB;
+  --nav-h: 36px; --nav-fg: #4B5563; --nav-icon: #6B7280; --nav-weight: 500; --nav-hover-bg: #F9FAFB;
+  --nav-active-bg: #F3F4F6; --nav-active-fg: #9333EA; --nav-active-weight: 600; --nav-label-fg: #6B7280; --nav-label-weight: 600;
+  --page-px: 32px; --page-max: 1440px; --page-pt: 32px; --list-max: 1440px; --list-pt: 32px;
+  --tab-h: 40px; --tab-fw: 500; --tab-gap: 24px;
+  --crumb-fw: 500;
+  --row-h: 44px; --row-h-compact: 36px; --row-hover: #F9FAFB;
+  --ease-ui: cubic-bezier(0.4, 0, 0.2, 1); --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --dur-1: 75ms; --dur-2: 100ms; --dur-3: 150ms; --dur-4: 200ms; --dur-5: 300ms; --dur-6: 500ms;
+}
+
+:root[data-theme="unfold"].dark {
+  --bg: #111827; --bg-sub: #1F2937; --bg-sub2: #161E2C; --raised: #1F2937; --offset: #161E2C;
+  --text: #F3F4F6; --text-body: #D1D5DB; --text-2: #D1D5DB; --text-3: #9CA3AF; --placeholder: #6B7280;
+  --border: #1F2937; --border-strong: #374151; --border-hover: #4B5563;
+  --divider: var(--border-strong); --bg-inset: var(--offset); /* --border and --bg-sub are the raised surface itself */
+  --control-edge: var(--border-strong); --control-edge-hover: var(--border-hover);
+  --primary: #9333EA; --primary-hover: #A855F7; --primary-pressed: #7E22CE; --primary-text: #C084FC;
+  --primary-soft: #2E1065; --on-primary: #FFFFFF;
+  --danger: #DC2626; --danger-hover: #EF4444; --danger-text: #F87171;
+  --ok-bg: #052E16; --ok-fg: #4ADE80; --ok-border: #14532D;
+  --bad-bg: #450A0A; --bad-fg: #F87171; --bad-border: #7F1D1D;
+  --warn-bg: #451A03; --warn-fg: #FBBF24; --warn-border: #78350F;
+  --note-bg: #2B2410; --note-border: #554515;
+  --info-bg: #172554; --info-fg: #60A5FA; --info-border: #1E3A8A;
+  --neutral-bg: #1F2937; --neutral-fg: #D1D5DB; --neutral-border: #374151;
+  --brand-bg: #3B0764; --brand-fg: #D8B4FE; --brand-border: #581C87;
+  --ok-dot: #4ADE80; --bad-dot: #F87171; --warn-dot: #FBBF24; --neutral-dot: #6B7280; --info-dot: #60A5FA;
+  --code-bg: #161E2C; --code-fg: #F3F4F6; --code-key: #C084FC; --code-str: #4ADE80; --code-com: #9CA3AF; --code-tpl: #FBBF24; --code-num: #60A5FA;
+  --chart-1: #C084FC; --chart-2: #60A5FA; --chart-3: #2DD4BF; --chart-4: #FBBF24; --chart-5: #F87171; --chart-6: #4ADE80;
+  --chart-compare: #4B5563; --chart-grid: #1F2937; --chart-band: rgba(75, 85, 99, 0.25);
+  --term-bg: #0B0F19; --term-fg: #F3F4F6; --term-dim: #D1D5DB; --term-src: #C084FC;
+  --term-ok: #4ADE80; --term-bad: #F87171; --term-warn: #FBBF24; --term-info: #60A5FA; --term-debug: #D1D5DB;
+  --term-hover: rgba(255, 255, 255, 0.05); --term-sel: rgba(192, 132, 252, 0.34); --term-focus: #C084FC;
+  --ring: 0 0 0 1px #374151, 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ring-primary: 0 0 0 1px #A855F7, 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ring-hover: 0 0 0 1px #4B5563, 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ring-danger: 0 0 0 1px #EF4444, 0 1px 2px rgba(0, 0, 0, 0.3);
+  --focus: 0 0 0 4px rgba(192, 132, 252, 0.3);
+  --pop: 0 0 0 1px #374151, 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+  --modal: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(3, 7, 18, 0.7);
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --sh-2: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+  --sh-3: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+  --press: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  --lift: 0 1px 1px rgba(16, 17, 26, 0.12);
+  --skeleton: #1F2937; --skeleton-shine: rgba(255, 255, 255, 0.05);
+  --side-bg: #111827; --side-border: #1F2937; --top-bg: #111827; --top-border: #1F2937;
+  --nav-fg: #D1D5DB; --nav-icon: #9CA3AF; --nav-hover-bg: #1F2937; --nav-active-bg: #1F2937; --nav-active-fg: #C084FC; --nav-label-fg: #9CA3AF;
+  --row-hover: #161E2C;
+  color-scheme: dark;
+}

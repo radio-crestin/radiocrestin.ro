@@ -1,0 +1,173 @@
+/* Dashboards (ui/dashboard/overview.html, grid.html, widget.html, catalogue.html; DESIGN_SYSTEM.md §8 Overview):
+ * "Your overview" with its sticky toolbar, the 6-column grid of widgets in an offset well (2 or 3 columns each: a
+ * third or a half; 2 columns on a narrow page, 1 on a phone: container queries, so the sidebar's width counts), edit
+ * mode (raised cards with a ×, dragged with a dashed place where they land), and "Add charts" (944 px, grey body,
+ * three preview cards a row). Motion (§6): the others slide 160 ms as a card moves (dashboard.js); none with reduced
+ * motion. */
+@layer components {
+  .el-dash { display: flex; flex-direction: column; min-width: 0; }
+  /* "Your overview" as Stripe's Home draws it (payments.md "Home"): the page title's size, then the toolbar. */
+  .el-dash-head { display: flex; align-items: center; min-height: 32px; }
+  .el-dash-title { margin: 0; font-family: var(--font-head); font-size: var(--title-fs); line-height: var(--title-lh); font-weight: var(--title-fw); letter-spacing: var(--title-ls); color: var(--text); }
+  /* The toolbar sticks under the top bar, a hairline under it: 24 px chips 6 px apart, 28 px buttons, 16 px above
+     and below them, the well 8 px under it (Stripe's Home). */
+  .el-dash-bar {
+    position: sticky; top: var(--top-h, 60px); z-index: 30;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 16px 0;
+    background: var(--bg); border-bottom: 1px solid var(--border-strong);
+  }
+  .el-dash-bar .el-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; margin: 0; }
+  .el-dash-bar :is(.el-chip, .el-drp-chip) { height: 24px; }
+  .el-dash-bar :is(.el-chip-main, .el-drp-chip) { padding-left: 10px; font-weight: 500; }
+  .el-dash-bar :is(.el-chip-main b, .el-drp-chip-value) { font-weight: 600; }
+  .el-dash-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  /* A phone (payments.md, the iPhone's Home): "Your overview" with "+ Add" and "Edit" on its row, then the chips in
+     one row that scrolls sideways (their menus open as sheets from the bottom), not sticky. */
+  @media (max-width: 639.98px) {
+    .el-dash { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+    .el-dash > * { grid-column: 1 / -1; }
+    .el-dash-head { grid-row: 1; grid-column: 1; margin: 0; }
+    .el-dash-title { font-size: 24px; line-height: 32px; }
+    .el-dash-bar { display: contents; }
+    .el-dash-bar > .el-grow { display: none; }
+    .el-dash-tools { grid-row: 1; grid-column: 2; margin: 0; }
+    .el-dash-bar .el-filter-row {
+      grid-column: 1 / -1; flex-wrap: nowrap; margin: 12px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 16px; padding: 2px max(16px, env(safe-area-inset-left, 0px)) 14px;
+      overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border-bottom: 1px solid var(--border-strong);
+    }
+    .el-dash-bar .el-filter-row::-webkit-scrollbar { display: none; }
+    .el-dash-bar .el-filter-row > * { flex: none; }
+    .el-dash-bar :is(.el-chip, .el-drp-chip) { height: 36px; }
+    .el-dash-bar .el-menu-pop {
+      position: fixed !important; inset: auto 0 0 0 !important; width: 100%; max-width: none; max-height: calc(100dvh - 48px);
+      overflow-y: auto; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  }
+
+  /* The well and its grid. */
+  .el-dash-well { container-type: inline-size; padding: 8px; border-radius: 12px; background: var(--offset); }
+  .el-dash-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .el-dash-grid > .el-span-2 { grid-column: span 2; }
+  .el-dash-grid > .el-span-3 { grid-column: span 3; }
+  @container (max-width: 760px) {
+    .el-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .el-dash-grid > .el-span-2 { grid-column: span 1; }
+    .el-dash-grid > .el-span-3 { grid-column: span 2; }
+  }
+  @container (max-width: 520px) {
+    .el-dash-grid { grid-template-columns: minmax(0, 1fr); }
+    .el-dash-grid > .el-span-2, .el-dash-grid > .el-span-3 { grid-column: auto; }
+  }
+  .el-dash-cell { position: relative; display: flex; min-width: 0; min-height: 300px; }
+  .el-dash-body { display: flex; flex: 1 1 auto; min-width: 0; }
+  .el-dash-body > *, .el-dash-alone > * { flex: 1 1 auto; min-width: 0; }
+  .el-dash-alone { display: flex; max-width: 640px; }
+
+  /* A widget's card: the metric card's frame, its foot at the bottom whatever the cell's height. */
+  .el-wcard { height: 100%; }
+  .el-dash-body .el-mcard { display: flex; flex-direction: column; }
+  .el-dash-body .el-mcard-foot, .el-dcat-preview .el-mcard-foot { margin-top: auto; }
+  .el-dash-body .el-mcard-chart { margin-bottom: 12px; }
+  .el-wcard-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin-top: 8px; }
+  .el-wcard-loading { align-items: center; justify-content: center; }
+  .el-wcard-empty {
+    display: grid; place-items: center; flex: 1 1 auto; min-height: 120px; margin-bottom: 12px;
+    border: 1px dashed var(--border-strong); border-radius: var(--r-card);
+  }
+  .el-wcard-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--r-control);
+    background: var(--bg-sub); color: var(--text-2); font-size: 12px; line-height: 16px; font-weight: 500;
+  }
+  .el-wcard-pill .el-spinner { width: 12px; height: 12px; }
+  .el-wlist-skel { gap: 14px; padding-top: 8px; }
+  .el-wlist-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+  /* A list widget's rows (a widget's own template: <ul class="el-wlist">; payments.md "Your overview"): the main
+     line in bold (an amount, a name), a caption under it ("6 Dec, 00:41 · email"), a badge or an amount on the
+     right; a divider under every row, the foot after the last. */
+  .el-wlist { list-style: none; margin: 0; padding: 0; }
+  .el-wlist > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .el-wlist-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-wlist-main > a, .el-wlist-main > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); text-decoration: none; }
+  .el-wlist-main > a:hover { color: var(--primary-text); }
+  .el-wlist-sub { font-size: 13px; line-height: 18px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el-wlist-end { flex: none; display: flex; align-items: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+  .el-wcard-count .el-link { font-weight: 500; }
+
+  /* No widgets at all. */
+  .el-dash-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 24px; text-align: center;
+    border: 1px dashed var(--border-strong); border-radius: var(--r-card); color: var(--text-3);
+  }
+  .el-dash-empty b { color: var(--text); font-weight: 600; }
+  .el-dash-empty .el-btn { margin-top: 12px; }
+
+  /* Edit mode: raised cards, a handle over each (drag, or Space and the arrows) and its ×. */
+  .el-dash-handle {
+    position: absolute; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0; border-radius: 12px;
+    background: transparent; cursor: grab; touch-action: none;
+  }
+  .el-dash-handle:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--primary), var(--focus); }
+  .el-dash-remove {
+    position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px;
+    padding: 0; border: 0; border-radius: var(--r-control); background: var(--raised); color: var(--text-2); cursor: pointer;
+    transition: background-color var(--dur-2) var(--ease-ui), color var(--dur-2) var(--ease-ui);
+  }
+  .el-dash-remove:hover { background: var(--bg-sub); color: var(--text); }
+  .el-dash-remove:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-dash.is-editing .el-dash-body .el-mcard { border-radius: 12px; box-shadow: var(--sh-1); transition: box-shadow var(--dur-3) var(--ease-ui); }
+  .el-dash-cell.is-lifted .el-mcard { box-shadow: var(--sh-3), 0 0 0 2px var(--primary); }
+  .el-dash-cell.is-dragging { position: fixed; z-index: 90; pointer-events: none; }
+  .el-dash-cell.is-dragging .el-mcard { box-shadow: var(--sh-3); transform: rotate(-0.6deg); }
+  .el-dash-place { min-height: 0; border: 1px dashed var(--border-hover); border-radius: 12px; background: var(--bg-sub2); }
+  .el-dash-place > * { visibility: hidden; }
+
+  /* "Add charts": the large dialog (944 px, containers.css) with a grey body, three preview cards a row; on a phone
+     the dialog is a sheet and the cards one a row. Without JavaScript: a page (.el-dcat-page). */
+  .el-c.el-dcat .el-c-body { padding: 16px 20px 24px; background: var(--offset); }
+  .el-c.el-dcat .el-c-fields { gap: 0; }
+  .el-dcat-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .el-dcat-page .el-dcat-body { padding: 16px 20px 24px; }
+  .el-dcat-group + .el-dcat-group { margin-top: 24px; }
+  .el-dcat-group-title { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); }
+  .el-dcat-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .el-dcat-card {
+    position: relative; display: flex; height: 280px; overflow: hidden; border-radius: var(--r-card); background: var(--raised);
+    box-shadow: 0 0 0 1px var(--border); cursor: pointer; transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-dcat-card:hover { box-shadow: 0 0 0 1px var(--border-hover), var(--sh-1); }
+  .el-dcat-card:has(.el-dcat-check:checked) { box-shadow: 0 0 0 2px var(--primary); }
+  .el-dcat-preview { display: flex; flex: 1 1 auto; min-width: 0; pointer-events: none; }
+  .el-dcat-preview > * { flex: 1 1 auto; min-width: 0; }
+  .el-dcat-preview .el-mcard { display: flex; flex-direction: column; box-shadow: none; overflow: hidden; }
+  /* A preview is the widget itself in a 280 px card: what doesn't fit is cut off above its foot. */
+  .el-dcat-preview :is(.el-wcard-body, .el-mcard-chart) { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .el-dcat-tick {
+    position: absolute; top: 12px; right: 12px; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px;
+    border-radius: 9999px; background: var(--raised); color: var(--text-3); box-shadow: inset 0 0 0 1.5px var(--border-hover); cursor: pointer;
+  }
+  .el-dcat-tick svg { grid-area: 1 / 1; }
+  .el-dcat-on { display: none; }
+  .el-dcat-check:checked + .el-dcat-tick { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+  .el-dcat-check:checked + .el-dcat-tick .el-dcat-on { display: block; }
+  .el-dcat-check:checked + .el-dcat-tick .el-dcat-off { display: none; }
+  .el-dcat-check:focus-visible + .el-dcat-tick { box-shadow: inset 0 0 0 1.5px var(--primary), var(--focus); }
+  .el-dcat-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--raised); }
+  .el-dcat-page { width: 100%; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px var(--border); }
+  .el-dcat-page .el-dcat-form { background: var(--offset); }
+  @media (max-width: 899.98px) { .el-dcat-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 639.98px) {
+    .el-dcat-list { grid-template-columns: minmax(0, 1fr); }
+    .el-c.el-dcat .el-c-body, .el-dcat-page .el-dcat-body { padding: 16px; }
+    .el-dcat-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .el-dash-remove { width: 36px; height: 36px; }
+    .el-dash-tools .el-btn { height: 36px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .el-dash-cell.is-dragging .el-mcard { transform: none; }
+    .el-dash.is-editing .el-dash-body .el-mcard, .el-dcat-card, .el-dash-remove { transition: none; }
+  }
+  html[data-motion="reduced"] .el-dash-cell.is-dragging .el-mcard { transform: none; }
+  html[data-motion="reduced"] :is(.el-dash.is-editing .el-dash-body .el-mcard, .el-dcat-card, .el-dash-remove) { transition: none; }
+}

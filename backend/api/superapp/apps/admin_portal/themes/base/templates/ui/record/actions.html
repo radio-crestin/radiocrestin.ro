@@ -1,0 +1,7 @@
+{% load i18n ui %}{% comment %}
+A record page's actions, right of its title (ui/record_actions.py header_actions; DESIGN_SYSTEM.md §8 Detail): up to
+three 28 px buttons, the primary one first, then "More actions" (a "…" menu: actions_menu.html). A disabled action
+keeps its place, says why in a tooltip (and to screen readers), and does nothing. A shortcut shows in the button's
+tooltip ("Shortcut: R"), never as a chip on it (Stripe's header buttons carry none). An action that changes something at
+once ("post") is a button in a form with the CSRF token. Argument: header (HeaderActions).
+{% endcomment %}{% for action in header.buttons %}{% include "ui/record/action_button.html" with primary=False css="" %}{% endfor %}{% if header.menu %}{% include "ui/record/actions_menu.html" with sections=header.menu title=_("More actions") size="sm" teleport=None label=None ghost=None %}{% endif %}

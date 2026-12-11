@@ -1,0 +1,17 @@
+{% load i18n ui %}{% comment %}
+The preview (editor.html, review_body.html; js/components/editor.js elPreview): a tab per document the record makes
+(ui.editor.PreviewTab: PDF, Email, …) over an iframe that draws it from the server's template. live: the editor's
+(drawn again from what #ui-editor-form holds, ~500 ms after each committed change; nothing is saved); otherwise the
+saved record. "Loading preview…" while it is drawn (after 200 ms). The iframe runs no scripts (sandbox).
+Arguments: tabs, preview_url (ends in "preview/": the tab's slug and "/" follow), saved (the record, or None), live.
+{% endcomment %}{% with first=tabs.0 %}<div class="el-ed-preview" x-data="elPreview" data-preview-url="{{ preview_url }}"{% if live %} data-live{% endif %} data-tab="{{ first.slug }}">
+    {% if tabs|length > 1 %}
+        <div class="el-tabs el-ed-tabs" role="tablist" aria-label="{% trans 'Preview' %}">
+            {% for tab in tabs %}<button type="button" role="tab" class="el-ed-tab" id="ui-preview-tab-{{ tab.slug }}{{ live|yesno:'-live,' }}" data-ed-tab="{{ tab.slug }}" aria-selected="{{ forloop.first|yesno:'true,false' }}" aria-controls="ui-preview-panel{{ live|yesno:'-live,' }}" tabindex="{{ forloop.first|yesno:'0,-1' }}">{{ tab.label }}</button>{% endfor %}
+        </div>
+    {% endif %}
+    <div class="el-ed-frame-wrap" id="ui-preview-panel{{ live|yesno:'-live,' }}" role="tabpanel"{% if tabs|length > 1 %} aria-labelledby="ui-preview-tab-{{ first.slug }}{{ live|yesno:'-live,' }}"{% endif %}>
+        <iframe class="el-ed-frame" data-ed-frame title="{% blocktrans with name=first.label %}Preview: {{ name }}{% endblocktrans %}" sandbox="allow-same-origin"{% if saved %} src="{{ preview_url }}{{ first.slug }}/"{% endif %}></iframe>
+        <div class="el-ed-loading" data-ed-loading hidden><span class="el-spinner" aria-hidden="true"></span>{% trans "Loading preview…" %}</div>
+    </div>
+</div>{% endwith %}

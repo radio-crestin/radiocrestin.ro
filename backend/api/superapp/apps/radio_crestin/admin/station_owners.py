@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from superapp.apps.admin_portal.post_actions import shows_own_page
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from ..models import LEGAL_FIELDS, Agreement, StationOwner
 from ..services import station_owners
 from . import update_emails

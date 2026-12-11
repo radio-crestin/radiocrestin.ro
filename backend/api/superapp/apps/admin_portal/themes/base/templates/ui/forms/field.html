@@ -1,0 +1,20 @@
+{% load i18n ui ui_forms %}{% comment %}
+One field of a container's form (ui/containers.py; DESIGN_SYSTEM.md §11 "Field anatomy"): the label above (14/20
+600; "(required)" after it only when the form mixes required and optional fields: `mixed`; on a phone an
+"Optional" chip on the optional ones instead, as in Stripe's app), the help text between
+label and input (12/16, --text-3), the input, then its error (a 1 px red ring on the input, ⚠ and a 12 px message;
+aria-invalid and aria-describedby on the input). The error line is always there, hidden while there is none, so a
+check in the page (an inline's Next) can fill it. A single checkbox comes before its label; a group of choices is a
+fieldset with the label as its legend.
+    {% include "ui/forms/field.html" with field=bound mixed=True %}
+{% endcomment %}{% with id=field.auto_id checkbox=field|ui_checkbox %}<{{ field.use_fieldset|yesno:"fieldset,div" }} class="el-field el-ff{% if field.errors %} el-field-bad{% endif %}{% if checkbox %} el-ff-check{% endif %}"{{ field|ui_show_when }}{% if field.field.required %} data-ui-required{% endif %}>
+    {% if checkbox %}
+        <div class="el-ff-checkrow">{{ field|ui_widget }}<label class="el-ff-label" for="{{ field.id_for_label }}">{{ field.label|capfirst }}</label></div>
+        {% if field.help_text %}<p class="el-ff-help" id="{{ id }}_helptext">{{ field.help_text|safe }}</p>{% endif %}
+    {% else %}
+        {% if field.use_fieldset %}<legend class="el-ff-label">{% else %}<label class="el-ff-label" for="{{ field.id_for_label }}">{% endif %}{{ field.label|capfirst }}{% if mixed and field.field.required %} <span class="el-ff-req">{% translate "(required)" %}</span>{% elif mixed %} <span class="el-ff-opt">{% translate "Optional" %}</span>{% endif %}{% if field.use_fieldset %}</legend>{% else %}</label>{% endif %}
+        {% if field.help_text %}<p class="el-ff-help" id="{{ id }}_helptext">{{ field.help_text|safe }}</p>{% endif %}
+        {{ field|ui_widget }}
+    {% endif %}
+    <p class="el-ff-err" id="{{ id }}_error" data-ui-error role="alert"{% if not field.errors %} hidden{% endif %}>{% icon "alert" size=12 %}<span data-ui-error-text>{% for error in field.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</span></p>
+</{{ field.use_fieldset|yesno:"fieldset,div" }}>{% endwith %}

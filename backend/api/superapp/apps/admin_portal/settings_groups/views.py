@@ -1,20 +1,33 @@
-"""The Settings page (``/portal/settings/``): every settings group the user may see, grouped under their headings,
-each opened in place; a search across them; a Save per group, handed to the change handler (changes.py)."""
+"""The Settings pages (DESIGN_SYSTEM.md §15).
+
+    settings/               SettingsIndexPage (admin:settings): cards under "Personal settings" and each group's
+                            heading, a search across them; ?open=<key> (an older link) goes to that group's page
+    settings/personal/...   personal_pages.py: Profile, Appearance and Notifications, a page each
+    settings/<key>/         SettingsGroupPage (admin:settings_group, also admin:settings_save): one group, a form per
+                            section (one fieldset), each saved alone and handed to the change handler (changes.py)
+    settings/mail/test/     POST: a test mail to the signed-in user
+
+A group needs its view permission to be seen and its change permission to be saved (models/settings_group.py); every
+saved change is audited by the change handler.
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING, Any, ClassVar
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import BadRequest, PermissionDenied
 from django.core.mail import EmailMessage, get_connection
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
-from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
+from ..ui.pages import Crumb
+from ..ui.views import UIPage
 from . import changes
 from .forms import CLEAR_PREFIX, build_form
 from .registry import group_by_key, visible_groups
@@ -25,94 +38,133 @@ if TYPE_CHECKING:
 
     from .models import SettingsGroup
 
-TEMPLATE = "admin_portal/settings_groups/page.html"
 MAIL_TEST_ACTION = "settings.mail_test"
+SECTION_FIELD = "_section"  # which section a POST saves (its number, from 1)
+SECTION_TEMPLATE = "admin_portal/settings_groups/_group_section.html"
+
+
+def group_link(key: str) -> str:
+    return reverse("admin:settings_group", args=[key])
 
 
 def page_link(*open_keys: str, query: str = "") -> str:
-    """The Settings page with these groups open (and scrolled to the first one)."""
-    params = {key: value for key, value in (("q", query), ("open", ",".join(open_keys))) if value}
-    found = reverse("admin:settings")
-    if params:
-        found += f"?{urlencode(params)}"
+    """The first group's page; without one, the Settings index (searched for ``query``). Kept for older callers."""
     if open_keys:
-        found += f"#{open_keys[0]}"
-    return found
+        return group_link(open_keys[0])
+    found = reverse("admin:settings")
+    return f"{found}?{urlencode({'q': query})}" if query else found
 
 
-def _matches(group: type[SettingsGroup], words: list[str]) -> bool:
+def haystack(group: type[SettingsGroup]) -> str:
+    """What the search looks through: the group's label, description, heading and its fields' labels and help."""
     texts = [group.label(), str(group.settings_description), str(group.settings_section)]
-    for name in group.settings_fields or group.value_fields():
-        field = group._meta.get_field(name)
-        texts += [str(field.verbose_name), str(field.help_text)]
-    haystack = " ".join(texts).casefold()
-    return all(word in haystack for word in words)
+    for heading, description, names in group.fieldsets():
+        texts += [heading, description]
+        for name in names:
+            field = group._meta.get_field(name)
+            texts += [str(field.verbose_name), str(field.help_text)]
+    return " ".join(texts).casefold()
 
 
-def _fields(form: forms.ModelForm) -> list[dict[str, Any]]:
-    """The form's fields, each secret one with its "Remove" box beside it."""
-    rows = []
-    for bound in form:
-        if bound.name.startswith(CLEAR_PREFIX):
-            continue
-        clear_name = f"{CLEAR_PREFIX}{bound.name}"
-        rows.append({"field": bound, "clear": form[clear_name] if clear_name in form.fields else None})
-    return rows
+@dataclass(frozen=True)
+class SettingsLink:
+    """A Settings page someone may open: its card on the index, its "Go to" result in the search palette."""
+
+    key: str
+    icon: str
+    label: str
+    description: str
+    href: str
+    section: str
+    search: str  # the words a search looks through, in lower case
 
 
-def _entry(
-    request: HttpRequest, group: type[SettingsGroup], open_keys: set[str], bound: dict[str, forms.ModelForm]
-) -> dict[str, Any]:
-    from .models import MailSettings  # noqa: PLC0415
+def personal_links() -> list[SettingsLink]:
+    """Everyone's own pages, under "Personal settings"."""
+    section = _("Personal settings")
+    pages = [
+        ("profile", "user", _("Profile"), _("Your name, and how you sign in"), _("name email account sign-in")),
+        ("appearance", "sun", _("Appearance"), _("Mode, density, motion and language"),
+         _("light dark system theme compact comfortable reduced language")),
+        ("notifications", "bell", _("Notifications"), _("What you hear about, in the app and by email"),
+         _("in the app email action required updates")),
+    ]  # fmt: skip
+    return [
+        SettingsLink(
+            key=f"personal-{key}",
+            icon=icon,
+            label=label,
+            description=description,
+            href=reverse(f"admin:settings_{key}"),
+            section=section,
+            search=f"{label} {description} {words} {section}".casefold(),
+        )
+        for key, icon, label, description, words in pages
+    ]
 
-    key = group.key()
-    form = bound.get(key) or build_form(group, request, group.load())
-    instance = form.instance
-    states = [state for state in (instance.state(), changes.handler().state(request, group)) if state]
-    return {
-        "key": key,
-        "label": group.label(),
-        "description": group.settings_description,
-        "icon": group.settings_icon,
-        "states": states,
-        "form": form,
-        "fields": _fields(form),
-        "may_change": group.may_change(request.user),
-        "open": key in open_keys or key in bound,
-        # Only once someone saved it: the row made after migrate has a time too, but nobody chose those values.
-        "changed_at": instance.changed_at if version_of(group._meta.label) else None,
-        "mail_test": group is MailSettings and group.may_change(request.user),
-    }
+
+def _group_settings_link(group: type[SettingsGroup]) -> SettingsLink:
+    return SettingsLink(
+        key=group.key(),
+        icon=group.settings_icon,
+        label=group.label(),
+        description=str(group.settings_description),
+        href=group_link(group.key()),
+        section=str(group.settings_section),
+        search=haystack(group),
+    )
 
 
-def render_page(
-    request: HttpRequest, admin_site: Any, bound: dict[str, forms.ModelForm] | None = None, status: int = 200
-) -> TemplateResponse:
-    bound = bound or {}
-    groups = visible_groups(request.user)
-    if not groups:
-        raise PermissionDenied
-    query = request.GET.get("q", "").strip()
-    words = query.casefold().split()
-    open_keys = {key for key in request.GET.get("open", "").split(",") if key}
-    if words:
-        groups = [group for group in groups if _matches(group, words)]
-        open_keys |= {group.key() for group in groups}
-    sections: list[dict[str, Any]] = []
-    for group in groups:
-        title = str(group.settings_section)
-        if not sections or sections[-1]["title"] != title:
-            sections.append({"title": title, "groups": []})
-        sections[-1]["groups"].append(_entry(request, group, open_keys, bound))
-    context = {
-        **admin_site.each_context(request),
-        "title": _("Settings"),
-        "sections": sections,
-        "query": query,
-        "open_keys": ",".join(sorted(open_keys)),
-    }
-    request.current_app = admin_site.name
-    return TemplateResponse(request, TEMPLATE, context, status=status)
+def group_links(user: Any) -> list[SettingsLink]:
+    """The groups ``user`` may see, in the index's order."""
+    return [_group_settings_link(group) for group in visible_groups(user)]
+
+
+def settings_links(user: Any) -> list[SettingsLink]:
+    """Every Settings page ``user`` may open: their own first, then the groups they may see (search.py's "Go to")."""
+    return personal_links() + group_links(user)
+
+
+def _group_states(request: HttpRequest, group: type[SettingsGroup]) -> list[str]:
+    """The words next to a group's title: its own state, a change waiting, "Read only"."""
+    states = [state for state in (group.load().state(), changes.handler().state(request, group)) if state]
+    if not group.may_change(request.user):
+        states.append(_("Read only"))
+    return states
+
+
+class SettingsIndexPage(UIPage):
+    """Every setting a person may open, as cards: their own first ("Personal settings"), then each group under its
+    heading."""
+
+    title = gettext_lazy("Settings")
+    permission = None  # everyone the admin lets in has personal settings
+    template_name = "admin_portal/settings_groups/index.html"
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        opened = [key for key in request.GET.get("open", "").split(",") if key]
+        if opened:  # a link from before groups had pages of their own
+            return HttpResponseRedirect(group_link(opened[0]))
+        return super().get(request, *args, **kwargs)
+
+    def cards(self) -> list[dict[str, Any]]:
+        cards = [{**asdict(link), "states": []} for link in personal_links()]
+        for group in visible_groups(self.request.user):
+            cards.append({**asdict(_group_settings_link(group)), "states": _group_states(self.request, group)})
+        return cards
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        query = self.request.GET.get("q", "").strip()
+        words = query.casefold().split()
+        sections: list[dict[str, Any]] = []
+        for card in self.cards():
+            if not sections or sections[-1]["title"] != card["section"]:
+                sections.append({"title": card["section"], "cards": []})
+            if all(word in card["search"] for word in words):
+                sections[-1]["cards"].append(card)
+        context.update(query=query, sections=[section for section in sections if section["cards"]])
+        return context
 
 
 def _group_or_404(request: HttpRequest, key: str) -> type[SettingsGroup]:
@@ -122,44 +174,156 @@ def _group_or_404(request: HttpRequest, key: str) -> type[SettingsGroup]:
     return group
 
 
-def settings_page_view(admin_site: Any):
-    """GET: the page (sign-in and staff check by the admin site; then at least one group the user may see)."""
+@dataclass
+class Section:
+    """One section of a group's page: a fieldset, with a form of its own fields, saved alone."""
 
-    def view(request: HttpRequest) -> HttpResponse:
-        return render_page(request, admin_site)
+    number: int
+    heading: str
+    description: str
+    names: list[str]
+    form: forms.ModelForm
+    # The form just posted, whose errors this section says ("Couldn't save"; it starts as changed).
+    shows_errors: bool = False
+    # Its heading and description are shown (not for the one section of a group without fieldsets: the page's title
+    # and line say them already).
+    titled: bool = True
 
-    return admin_site.admin_view(view)
+    @property
+    def id(self) -> str:
+        return f"section-{self.number}"
+
+    @property
+    def failed(self) -> bool:
+        return self.shows_errors and bool(self.form.errors)
+
+    def rows(self) -> list[dict[str, Any]]:
+        """The section's fields, each secret one with its "Remove" box."""
+        rows = []
+        for name in self.names:
+            if name not in self.form.fields:
+                continue
+            clear_name = f"{CLEAR_PREFIX}{name}"
+            clear = self.form[clear_name] if clear_name in self.form.fields else None
+            rows.append({"field": self.form[name], "clear": clear})
+        return rows
 
 
-def settings_save_view(admin_site: Any):
-    """POST settings/<key>/: save one group (through the change handler), or show the page with its problems."""
+class SettingsGroupPage(UIPage):
+    """One settings group: its sections (heading and description on top, label-left rows), each with its own Cancel
+    and Save. Seen with the group's view permission (else 404), saved with its change permission (else 403).
 
-    @require_POST
-    def view(request: HttpRequest, key: str) -> HttpResponse:
-        group = _group_or_404(request, key)
+    A POST names its section (``_section``, its number) and saves only that section's fields; one without (an older
+    form posting the whole page) saves every field. An htmx request whose target is a section (``section-<n>``) gets
+    only that section, with the toasts out of band: a section's Save swaps only its section, so the others keep what
+    was typed in them."""
+
+    template_name = "admin_portal/settings_groups/group.html"
+    boost_safe: ClassVar[bool] = False  # unfold's widgets start with the page
+
+    group: type[SettingsGroup]
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        if request.user.is_authenticated:
+            self.group = _group_or_404(request, kwargs["key"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_title(self) -> str:
+        return self.group.label()
+
+    def get_summary(self) -> str:
+        return str(self.group.settings_description)
+
+    def get_breadcrumbs(self) -> list[Crumb]:
+        return [Crumb(gettext_lazy("Settings"), reverse("admin:settings"))]
+
+    def get_badges(self) -> list[tuple[str, Any]]:
+        return [("neutral", state) for state in _group_states(self.request, self.group)]
+
+    def get_template_names(self) -> list[str]:
+        return [SECTION_TEMPLATE] if self.asked_section() else [self.template_name]
+
+    def asked_section(self) -> int | None:
+        """The section an htmx request asks for alone (its target is the section's id), or None."""
+        htmx = self.request.htmx
+        if not (htmx.partial and htmx.target):
+            return None
+        for number in range(1, len(self.group.fieldsets()) + 1):
+            if htmx.target == f"section-{number}":
+                return number
+        return None
+
+    def sections(self, posted: int | None = None, bound: forms.ModelForm | None = None) -> list[Section]:
+        """The page's sections, each with a form of its own fields; ``bound`` (the form just posted for section
+        ``posted``, or for every field when ``posted`` is None) stands in for the forms it covers."""
+        group = self.group
+        found = []
+        for number, (heading, description, names) in enumerate(group.fieldsets(), start=1):
+            covered = bound is not None and posted in (None, number)
+            form = bound if covered else build_form(group, self.request, group.load(), fields=names)
+            # A whole-page form's errors not of one field show in the first section.
+            shows_errors = covered and (posted == number or number == 1)
+            found.append(
+                Section(number, heading, description, names, form, shows_errors, titled=bool(group.settings_fieldsets))
+            )
+        return found
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        from .models import MailSettings  # noqa: PLC0415
+
+        bound = kwargs.pop("bound", (None, None))
+        context = super().get_context_data(**kwargs)
+        group = self.group
+        sections = self.sections(*bound)
+        asked = self.asked_section()
+        may_change = group.may_change(self.request.user)
+        context.update(
+            group=group,
+            sections=sections,
+            section=sections[asked - 1] if asked else None,
+            section_only=bool(asked),
+            may_change=may_change,
+            locked="" if may_change else _("Ask an administrator to change this."),
+            # Only once someone saved it: the row made after migrate has a time too, but nobody chose those values.
+            changed_at=group.load().changed_at if version_of(group._meta.label) else None,
+            mail_test=group is MailSettings and may_change,
+        )
+        return context
+
+    def posted_section(self) -> int | None:
+        """The section a POST saves (``_section``), None for the whole page; another value is a bad request."""
+        raw = self.request.POST.get(SECTION_FIELD)
+        if raw is None:
+            return None
+        if not raw.isdigit() or not 1 <= int(raw) <= len(self.group.fieldsets()):
+            msg = f"No section {raw!r} in {self.group.key()}."
+            raise BadRequest(msg)
+        return int(raw)
+
+    def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        group = self.group
         if not group.may_change(request.user):
             raise PermissionDenied
+        posted = self.posted_section()
+        fields = group.page_fields() if posted is None else group.fieldsets()[posted - 1][2]
         before = group.load()
-        form = build_form(group, request, group.load(), data=request.POST)
-        query = request.POST.get("q", "")
+        form = build_form(group, request, group.load(), data=request.POST, fields=fields)
         if not form.is_valid():
-            messages.error(request, _("%(group)s was not saved: check the fields below.") % {"group": group.label()})
-            return render_page(request, admin_site, bound={key: form}, status=400)
+            context = self.get_context_data(bound=(posted, form), **kwargs)
+            return self.render_to_response(context, status=400)
         after = form.save(commit=False)
         changed = [name for name in group.value_fields() if getattr(before, name) != getattr(after, name)]
         if not changed:
             messages.info(request, _("Nothing changed in %(group)s.") % {"group": group.label()})
-        else:
-            change = changes.SettingsChange(group=group, before=before, after=after, changed=changed, request=request)
-            outcome = changes.handler().submit(change)
-            if outcome.message:
-                (messages.success if outcome.applied else messages.info)(request, outcome.message)
-        return HttpResponseRedirect(page_link(key, query=query))
-
-    return admin_site.admin_view(view)
+            return HttpResponseRedirect(group_link(group.key()))
+        change = changes.SettingsChange(group=group, before=before, after=after, changed=changed, request=request)
+        outcome = changes.handler().submit(change)
+        if outcome.message:
+            (messages.success if outcome.applied else messages.info)(request, outcome.message)
+        return HttpResponseRedirect(group_link(group.key()))
 
 
-def mail_test_view(admin_site: Any):
+def mail_test_view(admin_site: Any) -> Any:
     """POST settings/mail/test/: a test mail to the signed-in user, through the project's mail backend."""
     from ..audit import Result, record  # noqa: PLC0415
 
@@ -173,7 +337,7 @@ def mail_test_view(admin_site: Any):
         to = getattr(request.user, "email", "")
         if not to:
             messages.error(request, _("Your account has no email address to send the test mail to."))
-            return HttpResponseRedirect(page_link(group.key()))
+            return HttpResponseRedirect(group_link(group.key()))
         site = admin_site.each_context(request).get("site_title") or ""
         message = EmailMessage(
             subject=_("Test mail from %(site)s") % {"site": site} if site else _("Test mail"),
@@ -192,6 +356,6 @@ def mail_test_view(admin_site: Any):
         else:
             record(MAIL_TEST_ACTION, request=request, details={"to": to})
             messages.success(request, _("A test mail went out to %(to)s.") % {"to": to})
-        return HttpResponseRedirect(page_link(group.key()))
+        return HttpResponseRedirect(group_link(group.key()))
 
     return admin_site.admin_view(view)

@@ -16,7 +16,7 @@ import logging
 import re
 from typing import TYPE_CHECKING
 
-from superapp.apps.admin_portal.ui.icons import MATERIAL, PATHS
+from superapp.apps.admin_portal.ui.icons import MATERIAL, PATHS, stroke_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,27 +26,39 @@ if TYPE_CHECKING:
 
 # The element, its attributes, the name (whitespace around it allowed), its end.
 ELEMENT = re.compile(
-    r'(<(span|div)\b[^>]*\bclass="[^"]*\bmaterial-symbols-outlined\b[^"]*"[^>]*>)' r"\s*([a-z0-9_]+)\s*(</\2>)"
+    r'(<(span|div)\b[^>]*\bclass="([^"]*\bmaterial-symbols-outlined\b[^"]*)"[^>]*>)' r"\s*([a-z0-9_]+)\s*(</\2>)"
 )
 # data-icon: the name, so js/components/a11y.js can name a control that is
 # only this icon (the word the font's ligature used to be).
 SVG = (
     '<svg class="el-msi" width="1em" height="1em" viewBox="0 0 24 24" fill="none" '
-    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+    'stroke="currentColor" stroke-width="{}" stroke-linecap="round" '
     'stroke-linejoin="round" aria-hidden="true" focusable="false" data-icon="{}">{}</svg>'
 )
+# The glyph is 1em: its size comes from these classes on the element, else Unfold's 18 px for
+# .material-symbols-outlined. The stroke is the one for that size (icons.stroke_for).
+SIZE_CLASSES = {
+    "md-16": 16, "md-18": 18, "md-20": 20, "md-24": 24, "text-xs": 12, "text-sm": 14, "text-base": 16,
+    "text-lg": 18, "text-xl": 20, "text-2xl": 24,
+}  # fmt: skip
+DEFAULT_SIZE = 18
 _UNKNOWN: set[str] = set()  # names logged once
 
 
-def svg_for(name: str) -> str | None:
-    """Our SVG for a Material Symbols name (or one of ours), None if unknown."""
+def size_of(classes: str) -> int:
+    """The px size of a Material Symbols element with these classes."""
+    return next((SIZE_CLASSES[c] for c in classes.split() if c in SIZE_CLASSES), DEFAULT_SIZE)
+
+
+def svg_for(name: str, size: int = DEFAULT_SIZE) -> str | None:
+    """Our SVG for a Material Symbols name (or one of ours) drawn at `size` px, None if unknown."""
     ours = name if name in PATHS else MATERIAL.get(name)
-    return SVG.format(name, PATHS[ours]) if ours else None
+    return SVG.format(stroke_for(size), name, PATHS[ours]) if ours else None
 
 
 def _replace(match: re.Match[str]) -> str:
-    name = match.group(3)
-    svg = svg_for(name)
+    name = match.group(4)
+    svg = svg_for(name, size_of(match.group(3)))
     if svg is None:
         # Not one of ours: the glyph stays as it is, drawn by Unfold's Material Symbols font (linked on every page;
         # the browser downloads it only when a page has such a glyph).
@@ -54,7 +66,7 @@ def _replace(match: re.Match[str]) -> str:
             _UNKNOWN.add(name)
             logging.getLogger(__name__).debug("No SVG icon for the Material Symbols name %r: the font draws it.", name)
         return match.group(0)
-    return f"{match.group(1)}{svg}{match.group(4)}"
+    return f"{match.group(1)}{svg}{match.group(5)}"
 
 
 def inline_icons(html: str) -> str:

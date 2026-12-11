@@ -123,7 +123,7 @@ class DirectTests(PageAssertions, TestCase):
         self.assertEqual(response["Retry-After"], "5")
 
     def test_plain_words_when_the_page_cannot_render(self):
-        with mock.patch.object(errors, "render_to_string", side_effect=RuntimeError("template broken")):
+        with mock.patch.object(errors.pages, "render_to_string", side_effect=RuntimeError("template broken")):
             with self.assertLogs("superapp.apps.admin_portal.errors", "ERROR"):
                 response = errors.server_error(self._request())
         self.assertEqual(response.status_code, 500)

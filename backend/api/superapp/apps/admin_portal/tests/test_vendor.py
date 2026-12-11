@@ -3,9 +3,9 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from .. import vendor
+from ..utils import vendor
 
-ROOT = Path(vendor.__file__).resolve().parent
+ROOT = Path(vendor.__file__).resolve().parent.parent  # the component's folder
 
 
 class VendorTests(SimpleTestCase):

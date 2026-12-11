@@ -1,0 +1,11 @@
+{% load i18n ui unfold %}{% comment %}
+An admin's own add form (`ui_add_form`, ui/containers.py UIContainersMixin._ui_add_own_form) in its container: the
+fields in the theme's anatomy (ui/forms/field.html), the admin's preview under them (`ui_add_preview`, posted again
+as the fields change), the footer's Cancel and "Create payment".
+{% endcomment %}{% component "ui/containers/frame.html" with title=title summary=summary action=request.get_full_path submit=title errors=errors errors_shown=form.errors multipart=multipart %}
+    {% for field in hidden %}{{ field }}{% endfor %}
+    <div class="el-fsec-fields">{% for field in fields %}{% include "ui/forms/field.html" with field=field mixed=mixed %}{% endfor %}</div>
+    {% if preview %}
+        <div class="el-c-preview" aria-live="polite" data-ui-quiet hx-post="{{ preview_url }}" hx-trigger="input delay:300ms from:closest form, change from:closest form" hx-include="closest form" hx-target="this" hx-swap="innerHTML" hx-sync="this:replace">{% include preview %}</div>
+    {% endif %}
+{% endcomponent %}

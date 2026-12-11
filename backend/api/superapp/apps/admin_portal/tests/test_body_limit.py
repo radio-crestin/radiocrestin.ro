@@ -9,9 +9,16 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
-from .. import body_limit
-from ..body_limit import DEADLINE_KEY, FORM, KB, MB, BodyLimitMiddleware, parse_limits
 from ..checks import body_limit_errors
+from ..middleware import body_limit
+from ..middleware.body_limit import (
+    DEADLINE_KEY,
+    FORM,
+    KB,
+    MB,
+    BodyLimitMiddleware,
+    parse_limits,
+)
 from . import error_urls
 
 URLS = "superapp.apps.admin_portal.tests.error_urls"
@@ -193,7 +200,7 @@ class SignedInTests(TestCase):
         from django.conf import settings
 
         middleware = settings.MIDDLEWARE
-        ours = middleware.index("superapp.apps.admin_portal.body_limit.BodyLimitMiddleware")
+        ours = middleware.index("superapp.apps.admin_portal.middleware.body_limit.BodyLimitMiddleware")
         self.assertGreater(ours, middleware.index("django.contrib.sessions.middleware.SessionMiddleware"))
         self.assertLess(ours, middleware.index("django.middleware.csrf.CsrfViewMiddleware"))
 
@@ -225,7 +232,7 @@ class SignedInTests(TestCase):
 
     @override_settings(
         FILE_UPLOAD_MAX_MEMORY_SIZE=1,
-        FILE_UPLOAD_HANDLERS=["superapp.apps.admin_portal.body_limit.SpoolingHandler"],
+        FILE_UPLOAD_HANDLERS=["superapp.apps.admin_portal.middleware.body_limit.SpoolingHandler"],
     )
     def test_spooled_files_are_removed_when_the_request_ends(self):
         error_urls.SPOOLED.clear()

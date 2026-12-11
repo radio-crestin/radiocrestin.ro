@@ -1,4 +1,4 @@
-"""Import and export (README.md "Import and export"): the bounded formats, the upload store, the dialogs and pages,
+"""Import and export (ui/data_exchange.py): the bounded formats, the upload store, the dialogs and pages,
 permissions, the audit trail, the template files and the settings."""
 
 import datetime as dt
@@ -33,6 +33,7 @@ from .urls import ExchangeGroupResource
 
 URLS = "superapp.apps.admin_portal.tests.urls"
 HTMX = {"HX-Request": "true", "HX-Target": "modal-content"}
+CONTAINER = {"HX-Request": "true", "X-UI-Container": "dialog"}
 
 
 def _user(name, **flags):
@@ -240,8 +241,8 @@ class ExchangePageTests(TestCase):
 
     def test_the_list_menu_opens_dialogs(self):
         body = self.client.get(reverse("exchange_test:auth_group_changelist")).content.decode()
-        self.assertIn('hx-get="/exchange-test/auth/group/import/"', body)
-        self.assertIn('hx-get="/exchange-test/auth/group/export/"', body)
+        self.assertIn('href="/exchange-test/auth/group/import/" data-ui-dialog', body)  # a container
+        self.assertIn('href="/exchange-test/auth/group/export/" data-ui-dialog', body)  # a container (ui/containers.py)
 
     def test_import_dialog_and_page(self):
         dialog = self.client.get(reverse("exchange_test:auth_group_import"), headers=HTMX)
@@ -258,12 +259,37 @@ class ExchangePageTests(TestCase):
         self.assertIn("Import groups", page)
         self.assertIn('id="ui-import-form"', page)
 
+    def test_import_in_a_container(self):
+        url = reverse("exchange_test:auth_group_import")
+        step1 = self.client.get(url, headers=CONTAINER)
+        body = step1.content.decode()
+        self.assertIn("data-ui-frame", body)
+        self.assertIn('id="ui-import-form"', body)
+        self.assertIn('enctype="multipart/form-data"', body)
+        self.assertIn('hx-post="/exchange-test/auth/group/import/"', body)
+        upload = SimpleUploadedFile("groups.csv", b"id,name\n,Writers\n", content_type="text/csv")
+        preview = self.client.post(url, {"import_file": upload, "format": "0", "resource": "0"}, headers=CONTAINER)
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn('id="ui-import-confirm"', preview.content.decode())
+        self.assertIn("Confirm import", preview.content.decode())
+        confirm = preview.context["confirm_form"]
+        data = {name: confirm[name].value() for name in confirm.fields}
+        done = self.client.post(reverse("exchange_test:auth_group_process_import"), data, headers=CONTAINER)
+        self.assertEqual(done["HX-Redirect"], reverse("exchange_test:auth_group_changelist"))  # the list loads
+        self.assertTrue(Group.objects.filter(name="Writers").exists())
+        bad = self.client.post(url, {"format": "0", "resource": "0"}, headers=CONTAINER)
+        self.assertEqual(bad.status_code, 422)  # the form again, with its problem (containers.invalid)
+        self.assertIn('id="ui-import-form"', bad.content.decode())
+
     def test_export_dialog_and_page(self):
-        dialog = self.client.get(reverse("exchange_test:auth_group_export"), headers=HTMX).content.decode()
+        dialog = self.client.get(reverse("exchange_test:auth_group_export"), headers=CONTAINER).content.decode()
         self.assertNotIn("<html", dialog[:300].lower())
+        self.assertIn("data-ui-frame", dialog)
         self.assertIn('id="ui-export-form"', dialog)
+        self.assertIn('hx-boost="false"', dialog)  # the download is a plain post
+        self.assertIn('form="ui-export-form"', dialog)  # the footer's Export posts it
         self.assertIn("Exports the 1 row.", dialog)
-        filtered = self.client.get(reverse("exchange_test:auth_group_export") + "?q=nobody", headers=HTMX)
+        filtered = self.client.get(reverse("exchange_test:auth_group_export") + "?q=nobody", headers=CONTAINER)
         self.assertIn("This view has no rows", filtered.content.decode())
         page = self.client.get(reverse("exchange_test:auth_group_export")).content.decode()
         self.assertIn("Export groups", page)
@@ -340,7 +366,7 @@ class ExchangePageTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn(f"groups-{timezone.localdate().isoformat()}.csv", response["Content-Disposition"])
-        self.assertIn("Editors", response.content.decode())
+        self.assertIn("Editors", b"".join(response.streaming_content).decode())  # CSV streams
         event = AuditEvent.objects.get(action="data.export")
         self.assertEqual((event.result, event.category), (Result.SUCCESS, Category.EXPORT))
         self.assertEqual((event.details["rows"], event.details["format"]), (1, "CSV"))
@@ -493,8 +519,10 @@ class GalleryExchangeTests(TestCase):
         preview = self.client.post(f"{url}?part=import", headers=HTMX).content.decode()
         self.assertIn('id="ui-import-confirm"', preview)
         self.assertIn("1 left out", preview)
-        export = self.client.get(f"{url}?part=export", headers=HTMX).content.decode()
-        self.assertIn("1 more field", export)
+        export = self.client.get(f"{url}?part=export", headers=CONTAINER).content.decode()
+        self.assertIn("data-ui-frame", export)
+        self.assertIn("Default (5)", export)
+        self.assertIn("All columns (6)", export)
         download = self.client.post(f"{url}?part=export", {"format": "0", "resource": "0"})
         self.assertIn("INV-2026-0042", download.content.decode())
         done = self.client.post(f"{url}?part=import-confirm")

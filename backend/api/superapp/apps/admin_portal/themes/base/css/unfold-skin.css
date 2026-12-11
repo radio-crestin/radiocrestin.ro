@@ -1,0 +1,110 @@
+/* Our skin over Unfold's own markup. Not in a layer, and last: Unfold's
+ * source has unlayered rules too, and only a later unlayered rule beats them. */
+
+/* <html> has no x-cloak (no blank page while Alpine starts, skeleton.html):
+ * until Alpine has started, Unfold's closed overlays and menus stay hidden.
+ * Fieldsets and inlines of the open tab ("activeTab") show at once. */
+html:not(.ui-ready) [x-show]:not([x-show*="activeTab"]):not([x-show="sidebarOpen"]) {
+  display: none !important;
+}
+@media (max-width: 1279.98px) {
+  html:not(.ui-ready) [x-show="sidebarOpen"] {
+    display: none !important;
+  }
+}
+
+/* The page itself is the theme's --bg (white / near-black), not Unfold's grey. */
+body { background-color: var(--bg); }
+
+/* Unfold's tabs (tab_items.html) as the theme's segmented tabs (.useg). */
+#tabs-items { gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); box-shadow: var(--ring); }
+#tabs-items > a { height: 28px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-weight: 500; }
+#tabs-items > a:hover { background: transparent; color: var(--text); }
+#tabs-items > a.active, #tabs-items > a.active:hover { background: var(--bg-sub); color: var(--text); font-weight: 600; box-shadow: none; }
+
+/* Dark mode: Unfold's links and muted text bright enough on dark cards (4.5:1). */
+.dark .text-primary-600 { color: var(--color-primary-400); }
+.dark .text-base-500 { color: var(--color-base-400); }
+/* Narrow screens: the add button shows only its "+". */
+@media (max-width: 640px) { .el-add-label { display: none; } }
+
+/* Unfold's widgets in a record page's edit card (ui/admin/edit_card.html):
+ * the same 32 px as the read value (Unfold's border and padding utilities
+ * would make them 38), so opening a card moves nothing. Rows whose field is
+ * taller than one line (text areas, structured inputs, multiple selects)
+ * line up at the top in both modes: the value starts where it was. The
+ * theme's ring instead of Unfold's border (its shadow utility would hide it). */
+.el-erow-input :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input[type="search"], input:not([type]), select:not([multiple])):not(:where(.el-control *, .el-otp-box, .el-native-select)) { height: 32px; padding: 0 10px; border: 0; box-shadow: var(--ring); }
+.el-erow-input :is(input, select, textarea):not(:where(.el-control *, .el-otp-box, .el-native-select)):hover { box-shadow: var(--ring-hover); }
+.el-erow-input :is(input, select, textarea):not(:where(.el-control *, .el-otp-box, .el-native-select, [type="checkbox"], [type="radio"], [type="file"])):focus { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+.el-erow-input :is(input, select, textarea)[aria-invalid="true"]:not(:where(.el-control *, .el-otp-box, .el-native-select)) { box-shadow: var(--ring-danger); }
+.el-erow-input textarea { padding: 6px 10px; border: 0; line-height: 20px; box-shadow: var(--ring); }
+.el-erow:has(.el-erow-input :is(textarea, .structured-input, select[multiple])) { align-items: start; }
+.el-erow:has(.el-erow-input :is(textarea, .structured-input, select[multiple])) .el-erow-v { align-items: flex-start; }
+
+/* A select a combo took over (js/components/combo.js): kept in the form, out
+ * of sight and out of the layout; Unfold's arrow next to it hidden. */
+select.el-combo-src { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.el-combo-hide { display: none !important; }
+
+/* Unfold's widgets in the containers' forms (ui/forms/field.html) and the import and export dialogs: the theme's
+ * 32 px input, full width of its column. */
+:is(.el-add, .el-c-form) .el-field :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input[type="password"], input:not([type]), select:not([multiple])):not(:where(.el-control *, .el-otp-box, .el-native-select)) { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; max-width: 100%; }
+:is(.el-add, .el-c-form) .el-field textarea { field-sizing: content; min-height: 52px; max-height: 240px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; max-width: 100%; line-height: 20px; }
+:is(.el-add, .el-c-form) .el-field :is(input, select, textarea):not(:where(.el-control *, .el-otp-box, .el-native-select, [type="checkbox"], [type="radio"], [type="file"])):focus { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+/* An invalid field's red ring outranks the plain ring above (input[type=…] weighs more than a class). */
+:is(.el-add, .el-c-form) .el-field.el-field-bad :is(input, select, textarea, .el-cb):not(:where(.el-control *, [type="checkbox"], [type="radio"], [type="file"])) { box-shadow: var(--ring-danger); }
+:is(.el-add, .el-c-form) .el-field.el-field-bad :is(input, select, textarea, .el-cb):not(:where(.el-control *, [type="checkbox"], [type="radio"], [type="file"])):focus { box-shadow: var(--ring-danger), var(--focus); }
+:is(.el-add, .el-c-form) .el-field .el-cb { max-width: 100%; }
+/* A container's collapsed fieldset (ui/forms/section.html) is the theme's disclosure: none of Unfold's icon (an
+ * absolute ::after on every `fieldset details > summary`, drawn by unfold-glyphs.css with an !important content)
+ * and none of its gap under an open one. */
+.el-fsec-disc > summary.el-fdisc { display: inline-flex; margin-bottom: 0; }
+.el-fsec-disc > summary.el-fdisc::after { display: none; }
+
+/* A fieldset line of several fields (ui/admin/edit_card.html el-erow-parts):
+ * small inputs side by side in one row, at most 104 px each (a combo 140),
+ * narrower on a phone rather than wrapping: one line, like the values they
+ * replace, so opening the card moves nothing. */
+.el-erow-parts .el-erow-input { flex-wrap: nowrap; gap: 8px; }
+.el-erow-parts .el-erow-input > :is(div, input, select:not([multiple])) { flex: 0 1 104px; min-width: 0; width: auto; }
+.el-erow-parts .el-erow-input > :is(div:has(.el-cb), .el-cb) { flex-basis: 140px; }
+.el-erow-parts .el-erow-input > div :is(input, select:not([multiple]), .el-cb) { width: 100%; }
+.el-erow-parts .el-erow-read { gap: 6px; }
+
+/* Unfold's sort controls in a list header: readable (4.5:1), not the faint
+ * grey; they show only on a sorted column (Unfold). */
+#result_list thead .sortoptions a { color: var(--text-2); }
+#result_list thead .sortoptions a:hover { color: var(--text); }
+
+/* Unfold's own list (an admin with ui_list = False, or one that keeps Unfold's list: ui/policy.py) in the theme's
+ * table look (themes/dashboard/DESIGN_SYSTEM.md §10): header 12/16 600 in --text-3, rows of --row-h with a --border
+ * divider and --row-hover, no stripes, ticked rows in --primary-soft. The theme's own table is .el-dt. */
+#result_list:not(.el-dt) thead th { height: 32px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 600; text-align: left; white-space: nowrap; }
+#result_list:not(.el-dt) thead th a { color: inherit; }
+#result_list:not(.el-dt) thead th:is(.sorted, :hover) { color: var(--text); }
+#result_list:not(.el-dt) > tbody { background-color: var(--bg); }
+#result_list:not(.el-dt) > tbody > tr > :is(td, th) { height: var(--row-h); padding-top: 0; padding-bottom: 0; border-color: var(--border); color: var(--text-body); font-size: 14px; line-height: 20px; transition: background-color var(--dur-2) var(--ease-ui); }
+html[data-density="compact"] #result_list:not(.el-dt) > tbody > tr > :is(td, th) { height: var(--row-h-compact); }
+#result_list:not(.el-dt) > tbody > tr > th, #result_list:not(.el-dt) > tbody > tr > td:first-of-type:not(.action-checkbox) { color: var(--text); font-weight: 600; }
+#result_list:not(.el-dt) > tbody:hover > tr > :is(td, th) { background-color: var(--row-hover); }
+#result_list:not(.el-dt) > tbody > tr.sel > :is(td, th) { background-color: var(--primary-soft); }
+#result_list:not(.el-dt) a.text-important { color: inherit; }
+#result_list:not(.el-dt) .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Phones: a list's rows stack - the tick box and the
+ * name on the first line, the other cells as short items under it, the "…"
+ * at the end. Unlayered: it must beat Unfold's padding and border utilities. */
+@media (max-width: 640px) {
+  .el-list-table #result_list, .el-list-table #result_list tbody { display: block; width: 100%; }
+  .el-list-table #result_list thead { display: none; }
+  .el-list-table #result_list tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .el-list-table #result_list tbody tr > :is(td, th) { display: block; flex: 0 1 auto; width: auto; height: auto; min-width: 0; padding: 0; border: 0; }
+  .el-list-table #result_list tbody tr > :is(td, th):first-child:not(.action-checkbox),
+  .el-list-table #result_list tbody tr > .action-checkbox + :is(td, th) { flex: 1 1 calc(100% - 64px); }
+  /* The "…" sits at the row's top right, beside the name: never a line of its own (212 X11). */
+  .el-list-table #result_list tbody tr { position: relative; }
+  .el-list-table #result_list tbody tr > .el-row-menu-cell { position: absolute; top: 6px; right: 6px; margin: 0; }
+  .el-list-table #result_list tbody tr > :is(td, th):first-child:not(.action-checkbox),
+  .el-list-table #result_list tbody tr > .action-checkbox + :is(td, th) { padding-right: 36px; }
+}

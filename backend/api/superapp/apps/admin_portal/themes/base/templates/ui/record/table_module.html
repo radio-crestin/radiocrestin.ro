@@ -1,0 +1,30 @@
+{% load i18n ui ui_record %}{% comment %}
+Related records as a compact read-only table (ui/record.py TableModule: an inline, or a `ui_related` relation;
+DESIGN_SYSTEM.md §8 Detail): a 20/28 title with "+" on the right (add one with this record filled in, in the drawer, or as a page for a document editor),
+then at most five rows (12/16 600 headers, no outer border; each row a link to its record, its "…" on hover with the
+record's actions), "N results" under it (the related list filtered to this record); empty, an 84 px dashed box "No
+payments". Context: module.
+{% endcomment %}<section class="el-module el-table-module" id="ui-{{ module.key }}" aria-labelledby="ui-{{ module.key }}-title">
+    <div class="el-module-head">
+        <h2 id="ui-{{ module.key }}-title">{{ module.title }}</h2>
+        {% if module.add %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch aria-label="{{ module.add_label|capfirst }}" data-tip="{{ module.add_label|capfirst }}">{% icon "plus" size=14 %}</a>{% endif %}
+    </div>
+    {% if module.rows %}
+        <div class="el-dt-scroll" data-dt-scroll data-no-row-link>
+            <table class="el-dt el-dt-mini el-dt-related">
+                <thead><tr>{% for column, numeric in module.heads %}<th scope="col"{% if numeric %} class="el-dt-num"{% endif %}>{{ column }}</th>{% endfor %}{% if module.menus %}<th scope="col" class="el-dt-menu"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}</tr></thead>
+                <tbody>
+                    {% for row, cells in module.body %}
+                        <tr{% if row.href %} class="has-link"{% endif %}>
+                            {% for cell, numeric in cells %}<td{% if numeric %} class="el-dt-num"{% endif %}>{% if forloop.first and row.href %}<a class="el-row-link" href="{{ row.href }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
+                            {% if module.menus %}<td class="el-dt-menu">{% if row.obj %}{% object_actions_menu row.obj %}{% endif %}</td>{% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if module.more %}<a class="el-module-more" href="{{ module.more }}">{{ module.more_label }}</a>{% elif module.count > module.rows|length %}<p class="el-module-more el-muted">{{ module.more_label }}</p>{% endif %}
+    {% else %}
+        <p class="el-module-empty">{{ module.empty|capfirst }}</p>
+    {% endif %}
+</section>

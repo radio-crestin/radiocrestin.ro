@@ -15,8 +15,9 @@ class SettingsGroup(models.Model):
     """One row (pk 1) holding an app's settings.
 
     Declare it in the app that uses it, with a default for every field (the row is made after ``migrate`` with
-    them), and inherit ``SettingsGroup.Meta`` in the model's own ``Meta`` (the one-row constraint lives there). The
-    class attributes below say how the Settings page shows it; all of them are optional.
+    them), and inherit ``SettingsGroup.Meta`` in the model's own ``Meta`` (the one-row constraint lives there);
+    ``manage.py check`` names a group that breaks a rule (checks.py). The class attributes below say how the Settings
+    page shows it; all of them are optional.
     """
 
     # The group's name in URLs, audit entries and ?open= (default: the model's name, e.g. "mailsettings").
@@ -33,8 +34,13 @@ class SettingsGroup(models.Model):
     settings_icon: ClassVar[str] = "tune"
     # The fields shown on the page, in this order (default: every value field).
     settings_fields: ClassVar[tuple[str, ...] | None] = None
-    # A ModelForm subclass (or its import path) for the page, e.g. to group or check several fields together.
-    # Subclass settings_groups.forms.SettingsGroupForm to keep the secret fields' handling.
+    # The group's page in sections, like a ModelAdmin's fieldsets: ((heading, {"fields": (...), "description": ...}),
+    # ...). Each section shows its heading and description on the left, its fields on the right (default: one section,
+    # the group's label and description, with every field).
+    settings_fieldsets: ClassVar[tuple[tuple[Any, dict[str, Any]], ...] | None] = None
+    # A ModelForm subclass (or its import path) for the page. It is made per section, with only that fieldset's
+    # fields, so a check across sections belongs in the model's clean() (it sees the whole row: the section's new
+    # values, the others as saved). Subclass settings_groups.forms.SettingsGroupForm to keep the secrets' handling.
     settings_form: ClassVar[Any] = None
     # Fields whose value is never shown: the page shows only whether one is set, and an empty input keeps it.
     secret_fields: ClassVar[tuple[str, ...]] = ()
@@ -77,8 +83,8 @@ class SettingsGroup(models.Model):
 
     @classmethod
     def load(cls) -> Self:
-        """The group as saved, or its defaults (unsaved) while it has no row. Kept per process until the group is
-        saved again (``SettingsVersion``); within a web request the versions of all groups cost one query."""
+        """A copy of the group as saved, or its defaults (unsaved) while it has no row. Kept per process until the
+        group is saved again (``SettingsVersion``); within a web request the versions of all groups cost one query."""
         from ..versions import loaded  # noqa: PLC0415
 
         return loaded(cls)
@@ -99,6 +105,24 @@ class SettingsGroup(models.Model):
     @classmethod
     def key(cls) -> str:
         return cls.settings_key or cls._meta.model_name
+
+    @classmethod
+    def page_fields(cls) -> list[str]:
+        """The fields the group's page shows, in their order: those of ``settings_fieldsets``, else
+        ``settings_fields``, else every value field."""
+        if cls.settings_fieldsets:
+            return [name for _heading, options in cls.settings_fieldsets for name in options.get("fields", ())]
+        return list(cls.settings_fields or cls.value_fields())
+
+    @classmethod
+    def fieldsets(cls) -> list[tuple[str, str, list[str]]]:
+        """The page's sections: (heading, description, field names); ``settings_fieldsets`` or one for all fields."""
+        if not cls.settings_fieldsets:
+            return [(cls.label(), str(cls.settings_description), cls.page_fields())]
+        return [
+            (str(heading or cls.label()), str(options.get("description", "")), list(options.get("fields", ())))
+            for heading, options in cls.settings_fieldsets
+        ]
 
     @classmethod
     def label(cls) -> str:

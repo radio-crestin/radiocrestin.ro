@@ -1,0 +1,32 @@
+/* Unfold's modal (modal.html, dialog.html) and the theme's own dialogs and drawers (DESIGN_SYSTEM.md §6, §9): a light
+ * slate scrim that fades in (240 ms), the box radius 12 with the modal shadow, entering with a fade and a scale from
+ * .96 (240 ms); a submit that comes back with errors shakes it once (400 ms, dialog.js). Unfold's own z-indexes are
+ * kept, so its palette and shortcuts still sit on top. Nothing moves with reduced motion. */
+@layer components {
+  .el-modal-scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); animation: fade var(--dur-4) var(--ease-out); }
+  .el-modal-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: start center; padding: 12vh 16px 16px; pointer-events: none; perspective: 800px; }
+  #modal-content.el-dialog { pointer-events: auto; display: flex; flex-direction: column; min-height: 0; max-height: 76vh; overflow-y: auto; }
+  #modal-content:empty { display: none; }
+  #modal-content .el-dialog-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+  /* A dialog with a body: the body scrolls, the head and the foot stay. */
+  #modal-content.el-dialog:has(> .el-dialog-body) { overflow-y: hidden; }
+  #modal-content .el-dialog-head, #modal-content .el-dialog-foot { flex: none; }
+  .el-shake { animation: el-shake 400ms var(--ease-ui) both; }
+  .el-shaken { animation: none; }
+  @keyframes el-dialog-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes el-dialog-in-centred { from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); } to { opacity: 1; transform: translate(-50%, -50%); } }
+  @keyframes el-shake {
+    0%, 100% { transform: none; }
+    20% { transform: translateX(-6px) rotateY(-5deg); }
+    40% { transform: translateX(6px) rotateY(5deg); }
+    60% { transform: translateX(-4px) rotateY(-3deg); }
+    80% { transform: translateX(4px) rotateY(3deg); }
+  }
+  @media (max-width: 900px) {
+    .el-modal-wrap { padding-top: max(16px, env(safe-area-inset-top, 0px)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .el-modal-scrim, .el-dialog, #modal-content.el-dialog, .el-drawer, .el-shake { animation: none; }
+  }
+  html[data-motion="reduced"] :is(.el-modal-scrim, .el-dialog, #modal-content.el-dialog, .el-drawer, .el-shake) { animation: none; }
+}

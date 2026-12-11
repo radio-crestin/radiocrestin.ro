@@ -1,0 +1,5 @@
+{% comment %}
+A list's section as tabs under the page title (UIChangeListMixin.ui_section; DESIGN_SYSTEM.md §10 "Section tabs"),
+Stripe's Transactions ("Payments | Payouts"): a link per list the person may view, the current one in --text with a
+2 px underline under its words, a 1 px rule under them all. Context: section ({"title", "tabs"}).
+{% endcomment %}<nav class="el-stabs" aria-label="{{ section.title }}">{% for tab in section.tabs %}<a class="el-stab" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>

@@ -1,0 +1,27 @@
+{% load i18n ui ui_shell unfold %}{% comment %}The gallery's menus and overlays (DESIGN_SYSTEM.md §9 Menu, Tooltip, Segmented control, Breadcrumbs, Tabs, Dialog / drawer).{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-menus">
+    <h2 id="g-menus" class="el-sec-title">{% trans "Menus & overlays" %}</h2>
+    <div class="el-row">
+        {% component "ui/components/menu.html" with items=menu_items label=_("Actions") %}{% endcomponent %}
+        {% component "ui/components/menu.html" with items=menu_items title=_("More actions") %}{% endcomponent %}
+        <span class="el-gallery-tipdemo" tabindex="0" data-tip="{% trans 'Payments before refunds and fees.' %}">{% trans "Hover or focus me: a tooltip" %}</span>
+    </div>
+    <div class="el-row">
+        {% component "ui/components/segmented.html" with choices=view_choices value=view label=_("Status") %}{% endcomponent %}
+        {% component "ui/components/segmented.html" with choices=seg_choices value="50" name="per" label=_("Rows per page") mono=1 %}{% endcomponent %}
+    </div>
+    <div class="el-gallery-trails">{% for trail in sample_trails %}{% ui_breadcrumbs trail %}{% endfor %}</div>
+    <nav class="el-tabs" aria-label="{% trans 'Sample tabs' %}"><a href="#g-menus" aria-current="page">{% trans "Overview" %}</a><a href="#g-menus">{% trans "Payments" %} <span class="el-num">12</span></a><a href="#g-menus">{% trans "Invoices" %}</a><a href="#g-menus">{% trans "Events" %}</a></nav>
+    {% component "ui/components/toggle.html" with name="sample_toggle" id="g-toggle" label=_("Approvals need a second person") hint=_("Off: the author can approve their own request.") checked=1 %}{% endcomponent %}
+    <div class="el-row">
+        {% capture as open_drawer silent %}x-on:click="$dispatch('ui-open', 'g-drawer')"{% endcapture %}
+        {% component "unfold/components/button.html" with variant="default" icon="eye" extra_attrs=open_drawer %}{% trans "Quick look" %}{% endcomponent %}
+        {% capture as open_dialog silent %}hx-get="{{ dialog_url }}" hx-target="#modal-content" hx-select="#dialog" x-on:htmx:after-on-load="openModal = true"{% endcapture %}
+        {% component "unfold/components/button.html" with variant="danger" icon="trash" extra_attrs=open_dialog %}{% trans "Cancel the order" %}{% endcomponent %}
+        <span class="el-hint">{% trans "The dialog shakes when it is sent without the name typed." %}</span>
+    </div>
+    {% capture as drawer_pills silent %}{% pill "ok" _("Paid") %}{% endcapture %}
+    {% capture as drawer_foot silent %}{% component "unfold/components/button.html" with variant="default" icon_end="arrow" %}{% trans "Open the order's page" %}{% endcomponent %}{% endcapture %}
+    {% component "ui/components/drawer.html" with id="g-drawer" title="INV-2026-0042" sub=_("Customer order · Berlin") pills=drawer_pills foot=drawer_foot %}
+        {% component "ui/components/details_list.html" with rows=details %}{% endcomponent %}
+    {% endcomponent %}
+</section>

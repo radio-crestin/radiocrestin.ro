@@ -1,8 +1,11 @@
 """Who acts, and from where, without passing ``request`` around.
 
-``AuditContextMiddleware`` puts each web request in a context, so ``record()`` called without ``request`` (from a
-service, a signal handler) still names the signed-in user and the client's address. Management commands and background
-jobs can name themselves with ``acting(label="worker")``.
+``AuditContextMiddleware`` (in MIDDLEWARE right after Django's AuthenticationMiddleware) puts each web request in a
+context, so ``record()`` called without ``request`` (from a service, a signal handler) still names the signed-in user
+and the client's address. Management commands and background jobs name themselves::
+
+    with acting(label="nightly-sync"):
+        record("sync.done", details={"rows": 120})
 
 The context also counts the entries recorded in it: an automatic admin entry is written only when the code behind the
 page recorded none during that save (it says it better), so a change never gets two entries.

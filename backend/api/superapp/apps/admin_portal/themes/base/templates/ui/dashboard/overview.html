@@ -1,0 +1,36 @@
+{% load i18n ui %}{% comment %}
+"Your overview" (DESIGN_SYSTEM.md §8 Overview; ui/dashboard/views.py Board): the heading, a toolbar that sticks under
+the top bar (a GET form: the date range control, whose Apply submits it, the interval and Compare chips; "+ Add",
+"Edit" → "Done"), then the person's widgets in a 6-column grid in an offset well (grid.html; each widget loads as its
+own fragment with a skeleton of its size).
+
+"+ Add" opens "Add charts" in the large dialog (catalogue.html, R1's container: ui/containers.py; without JavaScript
+a page of its own); its Apply closes it and loads the grid again (saved("dashboard-grid")). "Edit" turns every card into a sortable one with a × (dashboard.js elDashboard): drag it, or press Space
+on it, the arrows, Space again (Esc puts it back); every move and removal is kept at once (LayoutView), so "Done"
+only leaves edit mode. Argument: dashboard (Board).
+{% endcomment %}<section class="el-dash" x-data="elDashboard" data-layout-url="{{ dashboard.layout_url }}" data-label-picked="{% trans 'Picked up %(title)s. Use the arrow keys to move it, Space to drop it, Escape to cancel.' %}" data-label-moved="{% trans '%(title)s moved to position %(position)s of %(count)s.' %}" data-label-dropped="{% trans '%(title)s dropped at position %(position)s of %(count)s.' %}" data-label-cancelled="{% trans 'Move cancelled. %(title)s is back at position %(position)s.' %}" data-label-removed="{% trans '%(title)s removed from your overview.' %}" data-label-editing="{% trans 'Editing your overview. Drag a chart, or press Space on it, to move it.' %}" data-label-failed="{% trans "Couldn't save your overview" %}" x-bind:class="{ 'is-editing': editing }" x-on:keydown.escape="escape($event)" aria-labelledby="ui-dash-title-{{ dashboard.page }}">
+    <div class="el-dash-head"><h2 id="ui-dash-title-{{ dashboard.page }}" class="el-dash-title">{{ dashboard.title }}</h2></div>
+    <div class="el-dash-bar">
+        {% if dashboard.show_filters %}{% with values=dashboard.filters.values %}
+            <form method="get" class="el-filter-row" role="group" aria-label="{% trans 'Filters' %}">
+                {% include "components/inputs/date_range_picker.html" with picker=dashboard.filters.picker %}
+                <input type="hidden" name="interval" value="{{ values.interval }}"><input type="hidden" name="compare" value="{{ values.compare }}">
+                {% for chip in dashboard.filters.chips %}{% include "ui/dashboard/filter_chip.html" with chip=chip %}{% endfor %}
+                <noscript>
+                    {% for field in dashboard.filters %}<label class="el-row">{{ field.label }} {{ field }}</label>{% endfor %}
+                    <button type="submit" class="el-btn el-btn-sm">{% trans "Apply filters" %}</button>
+                </noscript>
+            </form>
+        {% endwith %}{% endif %}
+        <span class="el-grow"></span>
+        <div class="el-dash-tools">
+            {% if dashboard.can_add %}<a class="el-btn el-btn-sm" href="{{ dashboard.catalogue_url }}?{{ dashboard.filters.query }}&amp;next={{ dashboard.here|urlencode }}" x-ref="dashAdd" data-ui-dialog data-ui-size="lg" data-ui-title="{% trans 'Add charts' %}" data-no-prefetch aria-haspopup="dialog">{% icon "plus" size=14 %}{% trans "Add" %}</a>{% endif %}
+            <button type="button" class="el-btn el-btn-sm" x-ref="dashEdit" x-cloak x-show="!editing" x-on:click="edit()">{% icon "edit" size=14 %}{% trans "Edit" %}</button>
+            <button type="button" class="el-btn el-btn-sm el-btn-primary" x-ref="dashDone" x-cloak x-show="editing" x-on:click="done()">{% trans "Done" %}</button>
+        </div>
+    </div>
+    <p id="ui-dash-help-{{ dashboard.page }}" class="el-sr">{% trans "To pick up a chart, press Space. While it is picked up, use the arrow keys to move it. Press Space again to drop it in its new place, or Escape to cancel." %}</p>
+    <div class="el-sr" role="status" aria-live="assertive" x-ref="dashLive"></div>
+
+    {% include "ui/dashboard/grid.html" %}
+</section>

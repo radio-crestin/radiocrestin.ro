@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui admin_urls %}
+{% comment %}
+Deleting a record (Django's delete view; ui/admin.py UIDetailMixin): a red
+dialog over the record ("Delete" in its "…" menu; htmx asks for the
+modal-content partial), or opened directly as a page with the same card.
+What else goes with it is counted; what stops it (protected records, rights)
+is said in words instead of the button.
+{% endcomment %}
+{% block page_title %}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% url opts|admin_urlname:"change" object.pk|admin_urlquote as back %}
+        {% component "ui/components/page_header.html" with title=ui_delete_page.title|default:object crumbs=ui_delete_page.crumbs %}{% endcomponent %}
+        <section class="el-card el-add-page">{% include "ui/admin/delete_body.html" with dialog=False back=back %}</section>
+    </div>
+    {% partialdef modal-content %}{% include "ui/admin/delete_body.html" with dialog=True %}{% endpartialdef %}
+{% endblock %}

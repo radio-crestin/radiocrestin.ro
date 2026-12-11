@@ -1,0 +1,20 @@
+/* Skeletons (themes/dashboard/DESIGN_SYSTEM.md §9, §13): blocks shaped like what is coming, one shimmer moving over
+ * all of them together (background-attachment: fixed lines the bands up), none with reduced motion.
+ * themes/base/templates/ui/components/skeleton.html draws the common shapes; pages compose these classes for their own. */
+@layer components {
+  .el-skel {
+    display: block; border-radius: 4px; background-color: var(--skeleton);
+    background-image: linear-gradient(100deg, transparent 20%, var(--skeleton-shine) 50%, transparent 80%);
+    background-size: 200vw 100%; background-repeat: no-repeat; background-attachment: fixed;
+    animation: el-skel-shimmer 1.2s linear infinite;
+  }
+  .el-skel-line { height: 12px; border-radius: 6px; }
+  .el-skel-title { height: 24px; width: 220px; border-radius: 6px; }
+  .el-skel-circle { border-radius: 9999px; }
+  .el-skel-card { height: 88px; border-radius: var(--r-card); }
+  .el-skel-stack { display: flex; flex-direction: column; gap: 10px; }
+  .el-skel-row { display: flex; align-items: center; gap: 16px; height: var(--row-h); border-bottom: 1px solid var(--border); }
+  @keyframes el-skel-shimmer { from { background-position: -100vw 0; } to { background-position: 100vw 0; } }
+  @media (prefers-reduced-motion: reduce) { .el-skel { animation: none; background-image: none; } }
+  html[data-motion="reduced"] .el-skel { animation: none; background-image: none; }
+}

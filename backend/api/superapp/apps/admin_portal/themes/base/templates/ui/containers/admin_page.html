@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}
+An admin's add or edit form as a page (ui/containers.py UIContainersMixin): what the drawer shows, opened directly
+(a new tab, no JavaScript, a form whose widgets bring scripts). The same form (_admin_body.html) in a card; Cancel goes
+back to the record (or the list); a save goes to the record's page.
+{% endcomment %}
+{% comment %}admin:jsi18n before the form's media, as on Django's pages: the date and time shortcuts call its gettext.{% endcomment %}
+{% block extrahead %}{{ block.super }}<script src="{% url 'admin:jsi18n' %}"></script>{{ media }}{% endblock %}
+{% block page_title %}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_c.title summary=ui_c.summary crumbs=ui_c.crumbs %}{% endcomponent %}
+        <section class="el-card el-c-page">
+            <form class="el-c-form" method="post" action="{{ ui_c.action }}" novalidate{% if ui_c.multipart %} enctype="multipart/form-data"{% endif %} data-dirty-guard x-data="elDirtyForm"{% if ui_c.invalid %} data-dirty-start{% endif %}{% if ui_c.open_row %} data-inline-open="{{ ui_c.open_row }}"{% endif %}>
+                {% csrf_token %}
+                <div class="el-c-body">
+                    {% if ui_c.errors %}<div class="el-c-errors" role="alert">{% component "ui/components/callout.html" with tone="bad" icon="error" %}{% for error in ui_c.errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}</div>{% endif %}
+                    <fieldset class="el-c-fields" data-ui-fields>{% include "ui/containers/_admin_body.html" %}</fieldset>
+                </div>
+                <footer class="el-c-foot">
+                    <a class="el-btn el-btn-sm" href="{{ ui_c.cancel }}" data-dirty-skip data-inline-main>{% translate "Cancel" %}</a>
+                    {% include "ui/containers/_primary.html" with label=ui_c.submit attrs="data-inline-main" %}
+                    {% if ui_c.rows_inlines %}<button type="button" class="el-btn el-btn-sm" data-inline-act="back" data-inline-sub hidden>{% translate "Back" %}</button>{% translate "Next" as next %}{% include "ui/containers/_primary.html" with label=next type="button" attrs='data-inline-act="next" data-inline-sub hidden' %}{% endif %}
+                </footer>
+            </form>
+        </section>
+    </div>
+{% endblock %}

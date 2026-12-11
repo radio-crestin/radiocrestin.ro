@@ -1,5 +1,6 @@
-// Deprecated: misspelled name kept for projects that still reference it. Use tabular_inline_import_export.js;
-// this copy will be removed in a later version (see CHANGELOG.md then). Do not load both files.
+// Deprecated: misspelled name kept for projects that still reference it. Use tabular_inline_import_export.js
+// (SuperAppTabularInline loads it); this older copy will be removed in a later version (see CHANGELOG.md then).
+// Do not load both files: both bind the inline's export and import buttons, so a click would run twice.
 function escapeCSV(str) {
     if (typeof str !== 'string') {
         str = String(str);

@@ -1,0 +1,31 @@
+{% load i18n ui ui_shell %}{% comment %}
+A record page's header (detail_form.html; themes/dashboard/DESIGN_SYSTEM.md §8 Detail): the breadcrumbs (ui/crumbs.py:
+"Transactions", back to the list as the person left it; or the opt-in eyebrow, `ui_eyebrow`: an icon and "PAYMENT"
+in place of a lone list crumb), the record's
+name (28/36) with its status badges (the list's status column, or the admin's: (tone, text) or (tone, text, icon)), one line of key
+facts (get_ui_detail_facts: links, mono IDs, copy buttons; the record's ID by default), the admin's sentence, and the
+actions on the right (ui/record/actions.html: up to three buttons, "More actions"). Drawn with the page, and again out
+of band (oob) when its content re-renders, so a new name or status shows at once. The facts sit under the title on
+every width; on a phone the actions come after them (detail.css), or stay at the title's right when they are only
+"More actions" (no bottom bar then).
+{% endcomment %}<div id="ui-detail-head"{% if oob %} hx-swap-oob="true"{% endif %}>
+    <header class="el-page-header el-record-head{% if ui_header_actions and not ui_header_actions.buttons %} is-menu-only{% endif %}">
+        {% with ancestors=ui_page.crumbs|ui_ancestors %}{% if not ui_eyebrow or ancestors|length > 1 %}{% ui_breadcrumbs ancestors %}{% endif %}{% endwith %}
+        {% if ui_eyebrow %}<p class="el-eyebrow"><a href="{{ ui_eyebrow.href }}">{% icon ui_eyebrow.icon size=14 %}<span>{{ ui_eyebrow.label }}</span></a></p>{% endif %}
+        <div class="el-ph">
+            <div class="el-ph-title">
+                <h1 class="el-title" data-guide="page-title">{{ ui_page.title }}</h1>
+                {{ ui_detail_badge }}{% for badge in ui_page.badges %}{% if badge.2 %}{% include "ui/components/badge.html" with tone=badge.0 text=badge.1 icon=badge.2 %}{% else %}{% pill badge.0 badge.1 %}{% endif %}{% endfor %}
+            </div>
+            {% if ui_header_actions or ui_detail_status %}<div class="el-ph-actions">{{ ui_detail_status }}{% include "ui/record/actions.html" with header=ui_header_actions %}</div>{% endif %}
+            {% if ui_facts %}
+                <p class="el-facts">
+                    {% for fact in ui_facts %}{% if fact.value is not None and fact.value != "" %}<span class="el-fact" title="{{ fact.label }}">{% if fact.href %}<a class="el-link" href="{{ fact.href }}">{% endif %}<span{% if fact.mono %} class="el-mono"{% endif %}>{{ fact.value }}</span>{% if fact.href %}</a>{% endif %}{% if fact.copy %}<button type="button" class="el-copy" data-copy="{{ fact.value|striptags }}" data-copied="{% trans 'Copied' %}" aria-label="{% blocktrans with label=fact.label %}Copy {{ label }}{% endblocktrans %}" data-tip="{% blocktrans with label=fact.label %}Copy {{ label }}{% endblocktrans %}">{% icon "clipboard" size=13 %}</button>{% endif %}</span>{% endif %}{% endfor %}
+                </p>
+            {% endif %}
+            {% if ui_page.summary %}<p class="el-ph-desc">{{ ui_page.summary }}</p>{% endif %}
+        </div>
+        {% ui_unfold_tabs %}
+    </header>
+    {% include "ui/record/phone_bar.html" with header=ui_header_actions %}
+</div>
