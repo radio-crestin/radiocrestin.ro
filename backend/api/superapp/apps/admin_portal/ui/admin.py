@@ -369,6 +369,7 @@ class UIChangeListMixin:
     admin needs Unfold's own (ui/policy.py).
 
     ui_summary            one plain sentence under the title (or get_ui_summary)
+    ui_title              the list's title when it isn't the model's plural (default: capfirst(verbose_name_plural))
     ui_section            (title, ("app_label.model_name", ...)): lists shown as one section, Stripe's Transactions
                           ("Payments | Payouts"): the section's title, then a tab per list the person may view, the
                           current one underlined (get_ui_section); set it on each member's admin
@@ -410,6 +411,8 @@ class UIChangeListMixin:
 
     ui_list: ClassVar[bool | None] = None  # None: the theme's list unless the admin needs Unfold's (ui/policy.py)
     ui_summary: ClassVar[str | Promise | None] = None
+    # The list's title when it isn't the model's plural (the sidebar's word for it: "Invitations" for invites).
+    ui_title: ClassVar[str | Promise | None] = None
     ui_section: ClassVar[tuple[str | Promise, tuple[str, ...]] | None] = None
     ui_quick_filters: ClassVar[Sequence[QuickFilter]] = ()
     ui_views: ClassVar[Sequence[tuple[Any, ...]]] = ()
@@ -667,7 +670,7 @@ class UIChangeListMixin:
         section = self.get_ui_section(request)
         return {
             "ui_page": PageHeader(
-                title=section["title"] if section else capfirst(self.opts.verbose_name_plural),
+                title=section["title"] if section else self.ui_title or capfirst(self.opts.verbose_name_plural),
                 summary=None if section else self.get_ui_summary(request, cl),  # Stripe: the tabs right under the title
                 primary=self._ui_add_action(request),
                 actions=self.get_ui_actions(request),
@@ -706,6 +709,8 @@ class UIChangeListMixin:
         context = getattr(response, "context_data", None)
         if self.ui_list and isinstance(context, dict) and isinstance(context.get("cl"), UIChangeList):
             context.update(self.ui_list_context(request, context["cl"]))
+            if self.ui_title:
+                context["title"] = self.ui_title  # the browser tab says it too
             if request.headers.get("X-UI-Push") == "1" and is_htmx(request):
                 # The Filter popover's Apply (js/components/filters.js): htmx puts the new address in the history.
                 response["HX-Push-Url"] = request.get_full_path()

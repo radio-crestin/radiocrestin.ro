@@ -336,3 +336,43 @@ class SharedPagesTests(TestCase):
         response = self.client.get(reverse('admin:django_celery_results_taskresult_changelist'))
         self.assertContains(response, '>Failed<')
         self.assertNotContains(response, 'Add task result')
+
+    def test_groups_are_on_the_theme_list(self):
+        from django.contrib.auth.models import Group
+
+        Group.objects.create(name='Editori (test)')
+        response = self.client.get(reverse('admin:auth_group_changelist'))
+        self.assertIn('ui/admin/change_list.html', [template.name for template in response.templates])
+
+    def test_users_open_on_people_without_a_filter_or_the_anonymous_user(self):
+        from guardian.utils import get_anonymous_user
+
+        anonymous = get_anonymous_user()
+        app_account = get_user_model().objects.create_user(email='app@example.invalid', password=None)
+        app_account.anonymous_id = 'synthetic'
+        app_account.save()
+        url = reverse('admin:authentication_user_changelist')
+        response = self.client.get(url)
+        people = list(response.context['cl'].result_list)
+        self.assertIn(self.admin, people)
+        self.assertNotIn(anonymous, people)
+        self.assertFalse(any(user.anonymous_id for user in people))
+        body = response.content.decode()
+        self.assertNotIn('href="/portal/authentication/user/?user_type=authenticated"', body)  # the sidebar's link
+        self.assertEqual(response.context['cl'].ui_pills(), [])  # no filter shown as applied
+        self.assertIn('Authenticated users', body)
+        self.assertIn('class="el-dt-cell-label">Active<', body)  # a phone card says what the ✓ means
+        anonymous_rows = self.client.get(url, {'user_type': 'anonymous'}).context['cl'].result_list
+        self.assertEqual([user.email for user in anonymous_rows], ['app@example.invalid'])
+
+    def test_invitations_are_called_so_and_their_state_is_a_badge(self):
+        from datetime import timedelta as days
+
+        from superapp.apps.authentication.models import Invite
+
+        invited = get_user_model().objects.create_user(email='invited@example.invalid', password=None)
+        Invite.objects.create(user=invited, email=invited.email, token_hash='0' * 64,
+                              expires_at=timezone.now() + days(days=7), created_by=self.admin)
+        response = self.client.get(reverse('admin:authentication_invite_changelist'))
+        self.assertContains(response, 'Invitations</h1>', html=False)
+        self.assertContains(response, '>Pending<')
