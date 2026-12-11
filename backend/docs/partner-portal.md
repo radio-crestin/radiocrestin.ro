@@ -97,12 +97,16 @@ put off (`PartnerAccount.guided_stations`). A producer goes to Home after the te
   editor, the stream check and "the same number as the phone" are radio_crestin's form fields,
   `radio_crestin/widgets/`, and the page answers with their wider policy, `StreamCheckPolicyMixin`) and "Ask to
   remove" (a dialog; never the only station). "Add a station" (up to 5 open requests, each a "New station" contact
-  message linked to the owner) and "Public contacts" (the owner's) are pages of their own (`views/details.py`).
+  message linked to the owner) is a page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
 - **Terms**: what stands, a new version to accept, the decisions so far, "Reject the terms".
 - **My account**: the sign-in (the password through the account pages), the owner and its representative
-  ("Change"), the terms, the emails it gets (`views/account.py` `EmailPreferencesForm`: a station owner's switch
-  for the email about each new review), and leaving.
+  ("Change"), a station owner's public contacts (for its stations without their own; "Change" opens their page,
+  `/portal/partener/contacte/`, reached only from here), the terms, the emails it gets (`views/account.py`
+  `EmailPreferencesForm`: a station owner's switch for the email about each new review), and leaving.
+- Forms inside the admin use the admin's own field size (`el-input`, 32 px); the first steps, in the sign-in card,
+  the large one (`forms.large_inputs`). The stream address and WhatsApp fields follow the same sizes, the play button
+  as tall as its input; fields side by side keep their labels on one line.
 
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.

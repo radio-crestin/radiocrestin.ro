@@ -57,6 +57,7 @@ class AccountPage(PartnerPageMixin, UIFormPage):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(
+            contacts=answers.owner_contacts(self.agreement) if self.is_station else None,
             legal=answers.legal_values(self.agreement),
             accepted=terms.accepted_decision(self.agreement),
             decisions=list(terms.decisions(self.agreement)[:3]),

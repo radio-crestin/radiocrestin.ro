@@ -368,11 +368,30 @@ class StationOwnerPortalTests(PortalTestCase):
 
     def test_owner_contacts(self):
         with patch(EMAILS):
-            self.client.post(reverse('admin:partners_contacts'), {
+            response = self.client.post(reverse('admin:partners_contacts'), {
                 'public_email': 'Contact@Exemplu.test', 'phone': '', 'whatsapp': '0712 345 678'})
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.latest_answer.owner_contacts,
                          {'public_email': 'contact@exemplu.test', 'phone': '', 'whatsapp': '0712 345 678'})
+        # The public contacts are a section of My account (the user: "datele de contact publice should be in contul
+        # meu"): their page goes back there, and My account shows them with a way to change them.
+        self.assertRedirects(response, reverse('admin:partners_account'), fetch_redirect_response=False)
+        account = self.client.get(reverse('admin:partners_account'))
+        self.assertContains(account, 'Public contacts')
+        self.assertContains(account, 'contact@exemplu.test')
+        self.assertContains(account, f'href="{reverse("admin:partners_contacts")}"')
+        station = self.client.get(reverse('admin:partners_partnerstation_details', args=(self.station.pk,)))
+        self.assertContains(station, f'href="{reverse("admin:partners_account")}#contacts"')
+
+    def test_every_field_of_a_form_inside_the_admin_has_the_same_size(self):
+        # The admin's own size inside it; the sign-in card's large one only in the first steps.
+        for name, args in (('admin:partners_contacts', ()), ('admin:partners_account_owner', ()),
+                           ('admin:partners_new_station', ()),
+                           ('admin:partners_partnerstation_details', (self.station.pk,))):
+            with self.subTest(name):
+                html = self.client.get(reverse(name, args=args)).content.decode()
+                self.assertIn('el-input', html)
+                self.assertNotIn('el-input-lg', html)
 
     def test_asking_to_add_a_station(self):
         with patch(EMAILS):
