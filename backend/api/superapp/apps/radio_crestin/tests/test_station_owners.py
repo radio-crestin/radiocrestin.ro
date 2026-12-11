@@ -226,6 +226,9 @@ class ReviewTests(OwnerTestCase):
 
 @override_settings(CACHES=LOCMEM_CACHE, DEBUG_TOOLBAR_CONFIG={"SHOW_TOOLBAR_CALLBACK": lambda request: False})
 class StationsApiTests(TestCase):
+    def setUp(self):
+        cache.clear()  # another test's /api/v1/stations of the same 10-second timestamp may be kept
+
     def test_a_station_without_its_own_contacts_shows_its_owners(self):
         own = titled_station('own', 'Own', email='own@example.com', phone='0264 1')
         bare = titled_station('bare', 'Bare', email='')
