@@ -155,6 +155,7 @@ class ReplyTests(ReviewsTestCase):
         page = self.client.get(change(review))
         self.assertContains(page, remove_url(review))
         self.assertContains(page, 'Mulțumim!<br>Vă așteptăm.')
+        self.assertNotContains(page, reverse('admin:partners_partnerreview_history', args=(review.pk,)))
 
         with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
             self.client.post(reply_url(review), {'reply': 'Mulțumim mult!'})

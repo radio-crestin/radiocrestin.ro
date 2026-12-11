@@ -103,10 +103,6 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     list_select_related = ('station', 'song__artist')
     search_fields = ('message', 'station_reply', 'song__name')
     ordering = ('-created_at', '-pk')
-    fieldsets = (
-        (_('Review'), {'fields': ('station_name', 'song_name', 'rating', 'message_text', 'created_at')}),
-        (_('Your reply'), {'fields': ('reply_text', 'reply_written', 'reply_visibility')}),
-    )
     readonly_fields = ('station_name', 'song_name', 'rating', 'message_text', 'created_at', 'reply_text',
                        'reply_written', 'reply_visibility')
     ui_status_column = 'reply_status'
@@ -178,6 +174,13 @@ class PartnerReviewAdmin(PartnerModelAdmin):
 
     # ------------------------------------------------------------ record page
 
+    def get_fieldsets(self, request, obj=None):
+        """The review, then the reply: only the rows that have something to say."""
+        review = ('station_name', 'song_name', 'rating', 'message_text') if obj and obj.song_id else \
+            ('station_name', 'rating', 'message_text')
+        reply = ('reply_text', 'reply_written', 'reply_visibility') if obj and obj.station_reply else ('reply_text',)
+        return ((_('Review'), {'fields': review}), (_('Your reply'), {'fields': reply}))
+
     def get_ui_detail_title(self, request, obj):
         return _('%(stars)s-star review of %(station)s') % {'stars': obj.stars, 'station': obj.station.title}
 
@@ -198,7 +201,7 @@ class PartnerReviewAdmin(PartnerModelAdmin):
         """"Reply", or "Edit reply" and "Delete reply"; a reply the team hid can't be changed (said why)."""
         reply_url, remove_url = self._url('reply', obj), self._url('remove_reply', obj)
         rest = [action for action in super().get_object_actions(request, obj)
-                if action.url not in (reply_url, remove_url)]
+                if action.url not in (reply_url, remove_url) and action.icon != 'history']  # history: staff only
         if obj.station_reply_hidden_at:
             return [ObjectAction(_('Edit reply'), '', icon='edit', disabled_reason=REFUSALS['hidden']), *rest]
         if obj.station_reply:
