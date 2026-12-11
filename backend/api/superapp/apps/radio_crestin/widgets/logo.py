@@ -8,6 +8,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from ..services import agreement_artwork
 from .media import WIDGET_MEDIA, with_class
@@ -20,53 +21,53 @@ MB = 1024 * 1024
 
 COPY = {
     'station': {
-        'rule': _('Pătrată, de cel puțin 512 pixeli.'),
-        'pending': _('Am primit sigla nouă. O verificăm înainte să o afișăm.'),
-        'new': _('Sigla nouă se trimite odată cu formularul.'),
-        'change': _('Schimbați sigla'),
-        'choose': _('Alegeți sigla'),
-        'discard_label': _('Renunțați la sigla nouă'),
-        'view': _('Vedeți sau încadrați sigla'),
-        'editor_title': _('Încadrați sigla'),
-        'editor_title_named': _('Sigla stației {name}'),
+        'rule': _('Square, at least 512 pixels.'),
+        'pending': _('We have the new logo. We check it before it shows.'),
+        'new': _('The new logo is sent with the form.'),
+        'change': _('Change the logo'),
+        'choose': _('Choose the logo'),
+        'discard_label': _('Discard the new logo'),
+        'view': _('View or frame the logo'),
+        'editor_title': _('Frame the logo'),
+        'editor_title_named': _('Logo of {name}'),
         'icon': 'wave',
     },
     'producer': {
-        'rule': _('Pătrată, de cel puțin 512 pixeli.'),
-        'pending': _('Am primit imaginea nouă. O verificăm înainte să o afișăm.'),
-        'new': _('Imaginea nouă se trimite odată cu formularul.'),
-        'change': _('Schimbați imaginea'),
-        'choose': _('Alegeți imaginea'),
-        'discard_label': _('Renunțați la imaginea nouă'),
-        'view': _('Vedeți sau încadrați imaginea'),
-        'editor_title': _('Încadrați imaginea'),
-        'editor_title_named': _('Imaginea pentru {name}'),
+        'rule': _('Square, at least 512 pixels.'),
+        'pending': _('We have the new picture. We check it before it shows.'),
+        'new': _('The new picture is sent with the form.'),
+        'change': _('Change the picture'),
+        'choose': _('Choose the picture'),
+        'discard_label': _('Discard the new picture'),
+        'view': _('View or frame the picture'),
+        'editor_title': _('Frame the picture'),
+        'editor_title_named': _('Picture for {name}'),
         'icon': 'disc',
     },
 }
 EDITOR_COPY = {
-    'discard': _('Renunțați'),
-    'hint': _('Mutați imaginea în pătrat pentru a o încadra. În aplicații, colțurile siglei sunt rotunjite.'),
-    'opening': _('Se pregătește imaginea…'),
-    'open_failed': _('Nu am putut deschide imaginea. Încercați alt fișier.'),
-    'canvas_label': _('Previzualizare. Mutați imaginea cu mouse-ul sau cu săgețile; măriți cu + și −.'),
-    'zoom': _('Mărire'),
-    'rotate': _('Rotire'),
-    'background': _('Fundal'),
-    'backgrounds': (('transparent', _('Transparent')), ('white', _('Alb')), ('black', _('Negru'))),
-    'close': _('Închideți'),
-    'cancel': _('Anulați'),
-    'use': _('Folosiți imaginea'),
+    'discard': _('Discard'),
+    'hint': _("Move the picture in the square to frame it. In the apps, the logo's corners are rounded."),
+    'opening': _('Preparing the picture…'),
+    'open_failed': _("We couldn't open the picture. Try another file."),
+    'canvas_label': _('Preview. Move the picture with the mouse or the arrow keys; zoom with + and −.'),
+    'zoom': _('Zoom'),
+    'rotate': pgettext_lazy('picture', 'Rotate'),
+    'background': _('Background'),
+    'backgrounds': (('transparent', _('Transparent')), ('white', _('White')), ('black', _('Black'))),
+    'close': _('Close'),
+    'cancel': _('Cancel'),
+    'use': _('Use the picture'),
     # What the browser finds before the server sees the file.
-    'not_image': _('Alegeți o imagine în format PNG, JPG sau WebP.'),
-    'too_large': format_lazy(_('Imaginea depășește {mb} MB. Alegeți un fișier mai mic.'), mb=BROWSER_MAX_BYTES // MB),
+    'not_image': _('Choose a PNG, JPG or WebP image.'),
+    'too_large': format_lazy(_('The image is over {mb} MB. Choose a smaller file.'), mb=BROWSER_MAX_BYTES // MB),
 }
 # The server's answers (agreement_artwork.ArtworkError codes).
 ERRORS = {
-    'invalid_image': _('Alegeți o imagine în format PNG, JPG sau WebP.'),
-    'too_small': format_lazy(_('Alegeți o imagine de cel puțin {side} × {side} pixeli.'),
+    'invalid_image': _('Choose a PNG, JPG or WebP image.'),
+    'too_small': format_lazy(_('Choose an image of at least {side} × {side} pixels.'),
                              side=agreement_artwork.MIN_SIDE),
-    'too_large': format_lazy(_('Imaginea depășește {mb} MB. Alegeți un fișier mai mic.'),
+    'too_large': format_lazy(_('The image is over {mb} MB. Choose a smaller file.'),
                              mb=agreement_artwork.MAX_UPLOAD_BYTES // MB),
 }
 

@@ -281,6 +281,7 @@ msgstr "Introduceți numărul de telefon cu prefixul țării (de ex. +40 pentru 
 #: site-packages/allauth/account/forms.py
 #: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/radio_crestin/models/contact_messages.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Phone"
 msgstr "Telefon"
 
@@ -672,6 +673,7 @@ msgstr "Cere un cod nou"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/contactmessage/create_draft_confirmation.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/same_owner.html
 #: superapp/apps/radio_crestin/templates/radio_crestin/partner_widgets_demo.html
+#: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Cancel"
 msgstr "Renunță"
 
@@ -3533,6 +3535,7 @@ msgstr "Modifică istoricul"
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/editor.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/buttons.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/shortcuts.html
+#: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Close"
 msgstr "Închide"
 
@@ -4400,7 +4403,7 @@ msgstr "Ultimele 7 zile"
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 #: superapp/apps/admin_portal/ui/list_export.py
 msgid "Last 4 weeks"
-msgstr "Ultimele 4 săptămâni"
+msgstr "Ultimele 4 săpt."
 
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
@@ -4410,12 +4413,12 @@ msgstr "Ultimele 3 luni"
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 msgid "Month to date"
-msgstr "Luna curentă până azi"
+msgstr "Luna aceasta"
 
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 msgid "Year to date"
-msgstr "Anul curent până azi"
+msgstr "Anul acesta"
 
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
@@ -4460,7 +4463,7 @@ msgstr "Ultimele 12 luni"
 
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 msgid "Quarter to date"
-msgstr "Trimestrul curent până azi"
+msgstr "Acest trimestru"
 
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 #: superapp/apps/admin_portal/ui/list_export.py
@@ -11578,10 +11581,12 @@ msgid "Station's name"
 msgstr "Numele stației"
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Station's logo"
 msgstr "Sigla stației"
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Live stream address"
 msgstr "Adresa fluxului live"
 
@@ -11664,6 +11669,8 @@ msgid "Logo (optional)"
 msgstr "Sigla (opțional)"
 
 #: superapp/apps/partners/forms/copy.py
+#: superapp/apps/radio_crestin/widgets/stream.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
 msgid "Fill in this field."
 msgstr "Completați acest câmp."
 
@@ -11684,6 +11691,7 @@ msgid "Check the address. Example: example.ro"
 msgstr "Verificați adresa. Exemplu: exemplu.ro"
 
 #: superapp/apps/partners/forms/copy.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
 msgid "Check the phone number. Example: 0712 345 678"
 msgstr "Verificați numărul de telefon. Exemplu: 0712 345 678"
 
@@ -11696,6 +11704,7 @@ msgid "Choose one of the options."
 msgstr "Alegeți una dintre variante."
 
 #: superapp/apps/partners/forms/copy.py
+#: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Choose a PNG, JPG or WebP image."
 msgstr "Alegeți o imagine în format PNG, JPG sau WebP."
 
@@ -18117,18 +18126,6 @@ msgid "Stream addresses to try"
 msgstr "Adrese de flux de încercat"
 
 #: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "Sigla stației"
-msgstr "Sigla stației"
-
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "Adresa fluxului live"
-msgstr "Adresa fluxului live"
-
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "Telefon"
-msgstr "Telefon"
-
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Direct (MP3)"
 msgstr "Direct (MP3)"
 
@@ -18145,105 +18142,106 @@ msgid "The logo editor, the stream address check and WhatsApp, as the partner po
 msgstr "Editorul de sigle, verificarea adresei fluxului și WhatsApp, așa cum le va folosi portalul partenerilor."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Pătrată, de cel puțin 512 pixeli."
+msgid "Square, at least 512 pixels."
 msgstr "Pătrată, de cel puțin 512 pixeli."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Am primit sigla nouă. O verificăm înainte să o afișăm."
+msgid "We have the new logo. We check it before it shows."
 msgstr "Am primit sigla nouă. O verificăm înainte să o afișăm."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Sigla nouă se trimite odată cu formularul."
+msgid "The new logo is sent with the form."
 msgstr "Sigla nouă se trimite odată cu formularul."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Schimbați sigla"
-msgstr "Schimbați sigla"
+msgid "Change the logo"
+msgstr "Schimbă sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alegeți sigla"
-msgstr "Alegeți sigla"
+msgid "Choose the logo"
+msgstr "Alege sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Renunțați la sigla nouă"
-msgstr "Renunțați la sigla nouă"
+msgid "Discard the new logo"
+msgstr "Renunță la sigla nouă"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Vedeți sau încadrați sigla"
-msgstr "Vedeți sau încadrați sigla"
+msgid "View or frame the logo"
+msgstr "Vezi sau încadrează sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Încadrați sigla"
-msgstr "Încadrați sigla"
+msgid "Frame the logo"
+msgstr "Încadrează sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Sigla stației {name}"
+msgid "Logo of {name}"
 msgstr "Sigla stației {name}"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Am primit imaginea nouă. O verificăm înainte să o afișăm."
+msgid "We have the new picture. We check it before it shows."
 msgstr "Am primit imaginea nouă. O verificăm înainte să o afișăm."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Imaginea nouă se trimite odată cu formularul."
+msgid "The new picture is sent with the form."
 msgstr "Imaginea nouă se trimite odată cu formularul."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Schimbați imaginea"
-msgstr "Schimbați imaginea"
+msgid "Change the picture"
+msgstr "Schimbă imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alegeți imaginea"
-msgstr "Alegeți imaginea"
+msgid "Choose the picture"
+msgstr "Alege imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Renunțați la imaginea nouă"
-msgstr "Renunțați la imaginea nouă"
+msgid "Discard the new picture"
+msgstr "Renunță la imaginea nouă"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Vedeți sau încadrați imaginea"
-msgstr "Vedeți sau încadrați imaginea"
+msgid "View or frame the picture"
+msgstr "Vezi sau încadrează imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Încadrați imaginea"
-msgstr "Încadrați imaginea"
+msgid "Frame the picture"
+msgstr "Încadrează imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Imaginea pentru {name}"
+msgid "Picture for {name}"
 msgstr "Imaginea pentru {name}"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Renunțați"
-msgstr "Renunțați"
+msgid "Discard"
+msgstr "Renunță"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Mutați imaginea în pătrat pentru a o încadra. În aplicații, colțurile siglei sunt rotunjite."
+msgid "Move the picture in the square to frame it. In the apps, the logo's corners are rounded."
 msgstr "Mutați imaginea în pătrat pentru a o încadra. În aplicații, colțurile siglei sunt rotunjite."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Se pregătește imaginea…"
+msgid "Preparing the picture…"
 msgstr "Se pregătește imaginea…"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Nu am putut deschide imaginea. Încercați alt fișier."
+msgid "We couldn't open the picture. Try another file."
 msgstr "Nu am putut deschide imaginea. Încercați alt fișier."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Previzualizare. Mutați imaginea cu mouse-ul sau cu săgețile; măriți cu + și −."
+msgid "Preview. Move the picture with the mouse or the arrow keys; zoom with + and −."
 msgstr "Previzualizare. Mutați imaginea cu mouse-ul sau cu săgețile; măriți cu + și −."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Mărire"
+msgid "Zoom"
 msgstr "Mărire"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Rotire"
+msgctxt "picture"
+msgid "Rotate"
 msgstr "Rotire"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Fundal"
+msgid "Background"
 msgstr "Fundal"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
@@ -18251,92 +18249,71 @@ msgid "Transparent"
 msgstr "Transparent"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alb"
+msgid "White"
 msgstr "Alb"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Negru"
+msgid "Black"
 msgstr "Negru"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Închideți"
-msgstr "Închideți"
-
-#: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Anulați"
-msgstr "Anulați"
-
-#: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Folosiți imaginea"
-msgstr "Folosiți imaginea"
-
-#: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alegeți o imagine în format PNG, JPG sau WebP."
-msgstr "Alegeți o imagine în format PNG, JPG sau WebP."
+msgid "Use the picture"
+msgstr "Folosește imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Imaginea depășește {mb} MB. Alegeți un fișier mai mic."
+msgid "The image is over {mb} MB. Choose a smaller file."
 msgstr "Imaginea depășește {mb} MB. Alegeți un fișier mai mic."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Alegeți o imagine de cel puțin {side} × {side} pixeli."
+msgid "Choose an image of at least {side} × {side} pixels."
 msgstr "Alegeți o imagine de cel puțin {side} × {side} pixeli."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Ascultați fluxul live"
-msgstr "Ascultați fluxul live"
+msgid "Listen to the live stream"
+msgstr "Ascultă fluxul live"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Opriți"
-msgstr "Opriți"
+msgid "Stop"
+msgstr "Oprește"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Verificăm adresa…"
+msgid "Checking the address…"
 msgstr "Verificăm adresa…"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Fluxul live funcționează."
+msgid "The live stream works."
 msgstr "Fluxul live funcționează."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Nu am putut reda fluxul live. Verificați adresa."
+msgid "We couldn't play the live stream. Check the address."
 msgstr "Nu am putut reda fluxul live. Verificați adresa."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Adresa începe cu http:// și nu poate fi redată în această pagină. O vom verifica după ce salvați datele."
+msgid "The address starts with http:// and can't play in this page. We check it after you save the details."
 msgstr "Adresa începe cu http:// și nu poate fi redată în această pagină. O vom verifica după ce salvați datele."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Se încarcă fluxul live…"
+msgid "Loading the live stream…"
 msgstr "Se încarcă fluxul live…"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Fluxul live se redă."
+msgid "The live stream is playing."
 msgstr "Fluxul live se redă."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Verificați adresa fluxului live. Exemplu: https://stream.radio-exemplu.ro/live"
+msgid "Check the live stream address. Example: https://stream.radio-exemplu.ro/live"
 msgstr "Verificați adresa fluxului live. Exemplu: https://stream.radio-exemplu.ro/live"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
 #: superapp/apps/radio_crestin/widgets/whatsapp.py
 #, python-format
-msgid "Scrieți cel mult %(limit_value)d de caractere."
+msgid "Write at most %(limit_value)d characters."
 msgstr "Scrieți cel mult %(limit_value)d de caractere."
 
-#: superapp/apps/radio_crestin/widgets/stream.py
 #: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "Completați acest câmp."
-msgstr "Completați acest câmp."
-
-#: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "Verificați numărul de telefon. Exemplu: 0712 345 678"
-msgstr "Verificați numărul de telefon. Exemplu: 0712 345 678"
-
-#: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "Același număr ca la telefon"
+msgid "Same number as the phone"
 msgstr "Același număr ca la telefon"
 
 #: superapp/apps/radio_crestin_scraping/apps.py

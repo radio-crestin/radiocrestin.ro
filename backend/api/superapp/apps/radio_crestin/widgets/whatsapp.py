@@ -14,9 +14,9 @@ from .media import WIDGET_MEDIA, with_class
 
 MAX_LENGTH = 40
 ERRORS = {
-    'invalid': _('Verificați numărul de telefon. Exemplu: 0712 345 678'),
-    'max_length': _('Scrieți cel mult %(limit_value)d de caractere.'),
-    'required': _('Completați acest câmp.'),
+    'invalid': _('Check the phone number. Example: 0712 345 678'),
+    'max_length': _('Write at most %(limit_value)d characters.'),
+    'required': _('Fill in this field.'),
 }
 
 
@@ -52,7 +52,7 @@ class WhatsAppInput(forms.TextInput):
             not self.form_is_bound and bool(value) and str(value).strip() == str(self.phone_value or '').strip()
         )
         context['widget'].update(same=same, same_name=self.same_name(name), phone_name=self.phone_name,
-                                 same_label=_('Același număr ca la telefon'))
+                                 same_label=_('Same number as the phone'))
         return context
 
 

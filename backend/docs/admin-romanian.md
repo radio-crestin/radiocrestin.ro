@@ -23,7 +23,8 @@ names and the API's language; it compiles the `.mo` when it is older than the `.
 `tests/test_romanian_catalogue.py`, in CI, in a second, without a database:
 
 - every text a gettext call or a template tag in `superapp/` shows is in the catalogue, translated, not fuzzy (read
-  as `make messages` reads it); none is formatted before gettext sees it (`_(f"…")`, `_("…" % x)`);
+  as `make messages` reads it); none is formatted before gettext sees it (`_(f"…")`, `_("…" % x)`); none is
+  written in Romanian in the code (the msgid is English; only names and quoted page titles may have diacritics);
 - in our apps (radio_crestin, partners, radio_crestin_scraping) every model field has a `_()` label, and no label,
   help text, description or admin message is plain text;
 - no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla.
