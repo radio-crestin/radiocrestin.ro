@@ -2,7 +2,7 @@
 import json
 
 from django.contrib.admin.utils import flatten_fieldsets
-from django.forms import CheckboxSelectMultiple
+from django.forms import CheckboxSelectMultiple, MultiWidget
 from django.utils.safestring import mark_safe
 from unfold.templatetags import unfold as unfold_tags
 from unfold.widgets import UnfoldAdminMoneyWidget, UnfoldAdminSplitDateTimeWidget
@@ -21,7 +21,7 @@ def changeform_data(adminform) -> str:
         if form_field is None:  # a readonly field
             continue
         widget = form_field.widget
-        if isinstance(widget, (UnfoldAdminSplitDateTimeWidget, UnfoldAdminMoneyWidget)):
+        if isinstance(widget, (UnfoldAdminSplitDateTimeWidget, UnfoldAdminMoneyWidget, MultiWidget)):
             for index in range(len(widget.widgets)):
                 fields[f'{name}{widget.widgets_names[index]}'] = None
         elif isinstance(widget, CheckboxSelectMultiple):

@@ -314,6 +314,9 @@ CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 # Shared apps (superapp-labs): this project's choices
 ######################################################################
 SUPERAPP_SITE_NAME = "Radio Creștin"
+# The admin theme's accent: radiocrestin.ro's red highlight (its favourite heart, #CF1919); the theme keeps its
+# contrast in light and dark.
+SUPERAPP_THEME_ACCENT = "#CF1919"
 # The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model.
 UNFOLD = {"SIDEBAR": {"show_all_applications": False}}
 
@@ -366,6 +369,11 @@ extend_superapp_settings(
     main_settings=globals(),
     superapp_apps=superapp_apps
 )
+
+# The shared apps' own sidebar groups (users, backups, Celery) go under Administration, after Radio Creștin's work.
+from superapp.apps.radio_crestin.sidebar import fold_shared_groups
+
+fold_shared_groups(globals())
 
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
