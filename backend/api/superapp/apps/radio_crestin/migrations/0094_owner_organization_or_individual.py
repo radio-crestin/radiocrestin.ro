@@ -14,7 +14,7 @@ def owners_become_organizations(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('radio_crestin', '0092_listening_days'),
+        ('radio_crestin', '0093_field_labels'),
     ]
 
     operations = [
