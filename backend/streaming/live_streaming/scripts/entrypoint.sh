@@ -208,10 +208,10 @@ start_ffmpeg() {
     #   - FFMPEG_INPUT_OPTS                        input reconnect policy (FFMPEG_INPUT_RECONNECT)
     #   - AUDIO_GAIN_ARGS                          the station's loudness gain (audio_gain.sh)
     #   - -loglevel level+verbose, through         the StreamTitles this connection reads (only
-    #     ffmpeg_log.py                            verbose prints them all) are published as read,
+    #     ffmpeg_log.py (spawn_ffmpeg)             verbose prints them all) are published as read,
     #                                              so songs are dated with their audio; the pod
     #                                              log keeps the warnings and errors
-    local mode input relay_out ffmpeg_log
+    local mode input
     mode=$(ffmpeg_input_mode)
     FFMPEG_INPUT_MODE=$mode
     if [ "$mode" = relay ]; then
@@ -239,23 +239,7 @@ start_ffmpeg() {
             -hls_segment_filename "/data/hls/aac/${SEGMENT_PREFIX}-%d.ts"
             '/data/hls/aac/live.m3u8'
     )
-    # ffmpeg's stderr is the only writer of this pipe: ffmpeg_log.py ends
-    # with ffmpeg.
-    exec {ffmpeg_log}> >(exec python3 /app/scripts/ffmpeg_log.py)
-    if [ "$mode" = relay ]; then
-        # The relay is this shell's child, not part of ffmpeg's job, so
-        # ffmpeg_loop gets ffmpeg's own exit code and can stop the relay
-        # first. The relay ends as soon as ffmpeg has (it watches the pipe).
-        exec {relay_out}< <(exec python3 /app/scripts/input_relay.py "$STREAM_URL" {ffmpeg_log}>&-)
-        RELAY_PID=$!
-        ffmpeg "${args[@]}" <&"$relay_out" {relay_out}<&- 2>&"$ffmpeg_log" {ffmpeg_log}>&- &
-        FFMPEG_PID=$!
-        exec {relay_out}<&-
-    else
-        ffmpeg "${args[@]}" 2>&"$ffmpeg_log" {ffmpeg_log}>&- &
-        FFMPEG_PID=$!
-    fi
-    exec {ffmpeg_log}>&-
+    spawn_ffmpeg "$mode" "${args[@]}"
     echo "FFmpeg started (PID $FFMPEG_PID, input: $mode${RELAY_PID:+, relay PID $RELAY_PID})"
 }
 
