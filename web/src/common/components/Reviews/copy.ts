@@ -3,7 +3,8 @@
 export const REVIEW_COPY = {
   emailLabel: "E-mail (opțional)",
   emailHint: "Vă scriem doar dacă stația vă răspunde. Nu îl publicăm.",
-  emailInvalid: "Adresa de e-mail nu pare corectă.",
+  // The API's own words (`INVALID_EMAIL_MESSAGE`), so the form and the API say the same.
+  emailInvalid: "Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.",
   replyHeading: "Răspunsul stației",
 } as const;
 
