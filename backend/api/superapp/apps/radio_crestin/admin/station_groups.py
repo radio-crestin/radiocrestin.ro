@@ -3,7 +3,7 @@ order. A group's page lists its stations with their order in it, with "+" to add
 from django.contrib import admin
 from django.db.models import Count
 from django.urls import reverse
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
@@ -21,7 +21,7 @@ class StationGroupsAdmin(SuperAppModelAdmin):
     ui_summary = _("The groups the apps and the website sort stations into, in their order.")
     ui_add_label = _("Add group")
     ui_empty_text = _("Groups appear here once you add them.")
-    list_display = ['name', 'slug', 'order_cell', 'station_count', 'created_at']
+    list_display = ['name', 'station_count', 'slug', 'order_cell', 'created_at']  # a phone's card: name, count, slug
     list_filter = ['created_at', 'updated_at']
     search_fields = ['name', 'slug']
     prepopulated_fields = {'slug': ('name',)}
@@ -48,7 +48,8 @@ class StationGroupsAdmin(SuperAppModelAdmin):
 
     @display(description=_("Stations"), ordering='stations_in')
     def station_count(self, obj):
-        return getattr(obj, 'stations_in', 0)
+        count = getattr(obj, 'stations_in', 0)
+        return ngettext("%(count)s station", "%(count)s stations", count) % {'count': count}
 
     def get_ui_detail_title(self, request, obj):
         return obj.name

@@ -406,6 +406,10 @@ class SetupListsTests(StationsThemeTestCase):
                 self.assertContains(listed, words)
                 self.assertEqual(self.client.get(change(model, pk)).status_code, 200)
 
+    def test_groups_say_how_many_stations(self):
+        response = self.client.get(reverse('admin:radio_crestin_stationgroups_changelist'))
+        self.assertContains(response, '1 station<')  # a phone's card has no column titles
+
     def test_setup_section(self):
         response = self.client.get(reverse('admin:radio_crestin_stationstreams_changelist'))
         self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],
