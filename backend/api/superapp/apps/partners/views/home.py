@@ -2,13 +2,14 @@
 dashboard (dashboard_widgets.py) for all its stations, or for the one the URL names (`?station=<id>`; another's
 station is a 404), picked with the "Station" chip in the toolbar's row; a music producer's has no numbers yet. A new
 terms version waiting for the partner's answer shows above it (views/pages.py terms_banner), and a station owner's
-stations that still need its review (services/station_reviews.py: "Complete your stations' details", to My stations'
-tab)."""
+stations that still wait for its review (services/station_reviews.py: "Complete your stations' details", to the
+station, or to My stations' "To check" tab)."""
 import json
 
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from django.utils.translation import pgettext_lazy
 
 from superapp.apps.admin_portal.ui.dashboard.filters import DashboardFilters
@@ -70,10 +71,25 @@ def station_chip(request, owned, chosen) -> dict:
 
 
 def stations_guide(request) -> dict | None:
-    """How many of its stations wait for the owner's review, until none does."""
+    """Its stations waiting for the owner's review, until none is ({text, url}): one is named and opens its page;
+    several open My stations' "To check" tab."""
     owner = access.owner_for(request)
     left = station_reviews.count(owner)
     if not left:
         return None
-    return {'left': left, 'total': owner.stations.filter(disabled=False).count()}
+    if left == 1:
+        station = station_reviews.pending(owner)[0]
+        return {'url': reverse('admin:partners_partnerstation_change', args=(station.pk,)),
+                'text': _('The station %(title)s is waiting for your review: check what listeners see.') % {
+                    'title': station.title}}
+    total = owner.stations.filter(disabled=False).count()
+    if left >= total:
+        text = ngettext('Your %(count)d station is waiting for your review: check what listeners see.',
+                        'All %(count)d of your stations are waiting for your review: check what listeners see of each.',
+                        total) % {'count': total}
+    else:
+        text = ngettext('%(left)d of your %(count)d station is waiting for your review: check what listeners see.',
+                        '%(left)d of your %(count)d stations are waiting for your review: check what listeners see '
+                        'of each.', total) % {'left': left, 'count': total}
+    return {'url': f"{reverse('admin:partners_partnerstation_changelist')}?view=to_check", 'text': text}
 

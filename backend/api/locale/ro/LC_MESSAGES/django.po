@@ -19466,3 +19466,24 @@ msgstr "Adresa partenerului când a verificat stația (păstrată și dacă îi 
 
 msgid "Thank you! %(title)s no longer waits for your review."
 msgstr "Vă mulțumim! %(title)s nu mai așteaptă verificarea dumneavoastră."
+
+msgid "The station %(title)s is waiting for your review: check what listeners see."
+msgstr "Stația %(title)s așteaptă verificarea dumneavoastră: verificați ce văd ascultătorii."
+
+msgctxt "verb, stations to review"
+msgid "Check"
+msgstr "Verificați"
+
+#, python-format
+msgid "Your %(count)d station is waiting for your review: check what listeners see."
+msgid_plural "All %(count)d of your stations are waiting for your review: check what listeners see of each."
+msgstr[0] "Stația dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii."
+msgstr[1] "Toate cele %(count)d stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
+msgstr[2] "Toate cele %(count)d de stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
+
+#, python-format
+msgid "%(left)d of your %(count)d station is waiting for your review: check what listeners see."
+msgid_plural "%(left)d of your %(count)d stations are waiting for your review: check what listeners see of each."
+msgstr[0] "%(left)d din %(count)d stație așteaptă verificarea dumneavoastră: verificați ce văd ascultătorii."
+msgstr[1] "%(left)d din cele %(count)d stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
+msgstr[2] "%(left)d din cele %(count)d de stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
