@@ -55,6 +55,15 @@ class StaffSearchTests(SearchTestCase):
         station = found[0]
         self.assertTrue(station.link.startswith(reverse('admin:radio_crestin_stations_changelist')))
 
+    def test_romanian_words_with_or_without_diacritics(self):
+        make_station('radio-crestin-exemplu', title='Radio Creștin Exemplu')
+        artist = Artists.objects.create(name='Corul Exemplu')
+        Songs.objects.create(name='Isus s-a născut', artist=artist)
+        self.assertIn('Station · Radio Creștin Exemplu', titles(self.find(self.staff, 'crestin')))
+        self.assertIn('Station · Radio Creștin Exemplu', titles(self.find(self.staff, 'CREȘTIN')))
+        self.assertIn('Song · Isus s-a născut', titles(self.find(self.staff, 's-a nascut')))
+        self.assertEqual([title for title in titles(self.find(self.staff, 'a.b(')) if ' · ' in title], [])  # as typed
+
     def test_an_app_user_by_email_or_id_only(self):
         self.assertIn('App user · ascultator@exemplu.test', titles(self.find(self.staff, 'ascultator@')))
         self.assertIn('App user · ascultator@exemplu.test', titles(self.find(self.staff, str(self.listener.pk))))
@@ -88,7 +97,7 @@ class PartnerSearchTests(SearchTestCase):
     def setUp(self):
         super().setUp()
         self.agreement = station_agreement('radio-unu', 'radio-unu-copii')
-        self.partner = self.account(self.agreement).user
+        self.partner = self.ready_account(self.agreement).user  # past the first steps: else the guard holds the palette
         other = station_agreement('radio-unu-altul', email='altul@exemplu.test')
         self.account(other)
         Artists.objects.create(name='Radio Unu Band')

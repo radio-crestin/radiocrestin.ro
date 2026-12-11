@@ -4,10 +4,13 @@ finds (pages, "New ...", list actions: ui/search.py). UNFOLD["COMMAND"]["search_
 Each kind of record is looked up through its admin on this site, for whoever may view that admin, in that admin's
 queryset: a partner's admins (partners.partner_admin) hold only the partner's rows, and staff admins are not a
 partner's to view, so a partner finds only their own stations. At most LIMIT records of a kind, each lookup narrow:
-a name (those starting with the words first), an app user only by id or email.
+a name (those starting with the words first, with or without Romanian diacritics: "crestin" finds "Creștin"), an
+app user only by id or email.
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -25,6 +28,17 @@ LIMIT = 5
 SHORTEST = 2
 # Songs and artists: thousands of names, with trigram indexes, which need three letters.
 SHORTEST_IN_BIG_TABLES = 3
+# The letters people type for Romanian ones (the old cedilla forms too); a regex of them still uses the trigram indexes.
+ROMANIAN_LETTERS = {'a': 'aăâ', 'i': 'iî', 's': 'sșş', 't': 'tțţ'}
+
+
+def loose(term: str) -> str:
+    """A regex for `term` with or without Romanian diacritics: "crestin" → "cre[sșşSȘŞ][tțţTȚŢ][iîIÎ]n"."""
+    folded = ''.join(c for c in unicodedata.normalize('NFKD', term) if not unicodedata.combining(c))
+    return ''.join(
+        f'[{ROMANIAN_LETTERS[c.lower()]}{ROMANIAN_LETTERS[c.lower()].upper()}]' if c.lower() in ROMANIAN_LETTERS
+        else re.escape(c) for c in folded
+    )
 
 
 def by_name(field: str, *more: str, shortest: int = SHORTEST) -> Callable[[QuerySet, str], QuerySet | None]:
@@ -32,10 +46,11 @@ def by_name(field: str, *more: str, shortest: int = SHORTEST) -> Callable[[Query
     def match(queryset, term):
         if len(term) < shortest:
             return None
-        words = Q(**{f'{field}__icontains': term})
+        pattern = loose(term)
+        words = Q(**{f'{field}__iregex': pattern})
         for lookup in more:
-            words |= Q(**{f'{lookup}__icontains': term})
-        first = Case(When(**{f'{field}__istartswith': term}, then=Value(0)), default=Value(1),
+            words |= Q(**{f'{lookup}__iregex': pattern})
+        first = Case(When(**{f'{field}__iregex': f'^{pattern}'}, then=Value(0)), default=Value(1),
                      output_field=IntegerField())
         return queryset.filter(words).annotate(_starts=first).order_by('_starts', field, 'pk')
     return match
