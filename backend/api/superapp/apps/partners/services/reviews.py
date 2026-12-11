@@ -7,7 +7,11 @@ the emails they cause.
   (radio_crestin services/reviewer_email.py).
 - The owner's login gets an email for each new review with a message on its stations (radio_crestin's
   `review_written` signal), unless turned off (`PartnerAccount.review_emails`), and at most 20 a day: past that,
-  "Recenzii" shows them.
+  "Reviews" shows them.
+- Unopened: a review with a message the owner hasn't opened yet (`Reviews.owner_opened_at`, set the first time the
+  owner opens its page in the admin; staff opening it in their own admin don't count). Their number is the badge on
+  the owner's "Reviews" entry (`unopened_count`), kept in the cache and forgotten when a review of its stations is
+  saved or opened. Star-only ratings (song likes included) have nothing to open: never unopened.
 """
 import logging
 from datetime import datetime, time, timedelta
@@ -45,6 +49,52 @@ def unanswered(reviews: QuerySet) -> QuerySet:
 
 def unanswered_count(owner: StationOwner | None) -> int:
     return unanswered(of_owner(Reviews.objects.all(), owner)).count()
+
+
+# Unopened --------------------------------------------------------------------------------------------------------
+
+UNOPENED = WITH_MESSAGE & Q(owner_opened_at__isnull=True)
+UNOPENED_CACHE_SECONDS = 10 * 60
+COUNTED_FIELDS = {'message', 'verified', 'station', 'owner_opened_at'}
+
+
+def unopened_key(owner_id: int) -> str:
+    return f'partners:unopened-reviews:{owner_id}'
+
+
+def unopened_count(owner: StationOwner | None) -> int:
+    """How many of the owner's public reviews with a message it hasn't opened yet: one count, then the cache."""
+    if owner is None:
+        return 0
+    return cache.get_or_set(unopened_key(owner.pk),
+                            lambda: of_owner(Reviews.objects.all(), owner).filter(UNOPENED).count(),
+                            UNOPENED_CACHE_SECONDS)
+
+
+def forget_unopened(owner_id: int | None):
+    if owner_id:
+        cache.delete(unopened_key(owner_id))
+
+
+def mark_opened(review: Reviews) -> bool:
+    """The owner opened the review: the first time only (one UPDATE, none once it is set)."""
+    if review.owner_opened_at is not None:
+        return False
+    opened = Reviews.objects.filter(pk=review.pk, owner_opened_at__isnull=True).update(owner_opened_at=timezone.now())
+    if opened:
+        forget_unopened(review.station.owner_id)
+    return bool(opened)
+
+
+def on_review_saved(sender, instance: Reviews, **kwargs):
+    """A review arrived, changed (its message, verified) or went: its station's owner counts again, after the
+    commit."""
+    update_fields = kwargs.get('update_fields')
+    if update_fields and not COUNTED_FIELDS & set(update_fields):
+        return  # a reply, an email: the count doesn't change
+    station_id = instance.station_id
+    transaction.on_commit(lambda: forget_unopened(
+        Stations.objects.filter(pk=station_id).values_list('owner_id', flat=True).first()))
 
 
 # Replies ---------------------------------------------------------------------------------------------------------

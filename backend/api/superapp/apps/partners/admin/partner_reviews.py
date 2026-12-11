@@ -2,10 +2,17 @@
 written ones still waiting for a reply, and filters by station and song (`?station=<id>`, `?song=<id>`: the songs
 page links here). A review's page shows the station's reply; "Reply" / "Edit reply" open it in a dialog and
 "Delete reply" asks first. The reply is public at once (services/reviews.py); a reply the team hid only shows. The
-reviewer's address, IP and device are never shown."""
+reviewer's address, IP and device are never shown.
+
+Unopened: a review with a message the owner hasn't opened yet is marked in the list (an accent dot, its text bold)
+and counted on the sidebar's "Reviews" (partners/badges.py); "Unopened" is the list's first view while there are
+any. Opening the review's page marks it opened; the browser's own prefetch of an unopened one is refused, so only
+the real opening counts."""
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.utils import unquote
 from django.db.models import Q
+from django.http import HttpResponse
 from django.template.defaultfilters import linebreaksbr
 from django.urls import path, reverse
 from django.utils.formats import date_format
@@ -18,11 +25,13 @@ from unfold.widgets import UnfoldAdminTextareaWidget
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui import record_views
+from superapp.apps.admin_portal.ui.htmx import is_speculation
+from superapp.apps.admin_portal.ui.list_views import VIEW_VAR
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.admin import confirm
 from superapp.apps.radio_crestin.admin.reviews import stars_text
-from superapp.apps.radio_crestin.models import Songs
+from superapp.apps.radio_crestin.models import Songs, Stations
 from superapp.apps.radio_crestin.models.reviews import MAX_STATION_REPLY_LENGTH
 from superapp.apps.radio_crestin.services.review_replies import ReplyRefused
 
@@ -71,8 +80,9 @@ class StationFilter(admin.SimpleListFilter):
         owner = owner_for(request)
         if owner is None:
             return []
-        return [(str(station.pk), station.title)
-                for station in owner.stations.filter(disabled=False).order_by('title').only('pk', 'title')]
+        # values_list: deferred stations from owner.stations each load their owner_id again (a query per station).
+        return [(str(pk), title) for pk, title in
+                Stations.objects.filter(owner=owner, disabled=False).order_by('title').values_list('pk', 'title')]
 
     def queryset(self, request, queryset):
         value = self.value()
@@ -108,14 +118,37 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     ui_status_column = 'reply_status'
     ui_edit_action = False
     ui_quick_filters = (
+        QuickFilter('unopened', _('Unopened'), q=reviews.UNOPENED),
         QuickFilter('unanswered', _('Not replied'), q=reviews.WITH_MESSAGE & Q(station_reply='')),
         QuickFilter('replied', _('Replied'), q=~Q(station_reply='')),
         QuickFilter('low', _('1–2 stars'), q=Q(stars__lte=2)),
     )
     ui_empty_text = _('Reviews appear here when listeners rate your stations on the website or in the apps.')
+    # The unopened ones first while there are any (changelist_view shows all once they're opened).
+    ui_default_view = 'unopened'
 
     def partner_queryset(self, request, queryset):
         return reviews.of_owner(queryset, owner_for(request))
+
+    def changelist_view(self, request, extra_context=None):
+        if VIEW_VAR not in request.GET and not reviews.unopened_count(owner_for(request)):
+            request.GET = request.GET.copy()
+            request.GET[VIEW_VAR] = 'all'
+        return super().changelist_view(request, extra_context)
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        """The owner opening the review's page marks it opened, the first time, before the page (and its sidebar
+        badge) is drawn."""
+        review = self.get_object(request, unquote(object_id)) if request.method == 'GET' and \
+            self.has_view_permission(request) else None
+        if review is not None and is_speculation(request):
+            # The browser fetching ahead (the pointer resting on a row) isn't the owner opening it: refused while it
+            # is unopened, so the click loads it for real.
+            if review.owner_opened_at is None:
+                return HttpResponse(status=503, headers={'Cache-Control': 'no-store'})
+        elif review is not None:
+            reviews.mark_opened(review)
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def get_ui_search_placeholder(self, request):
         return _('Search by message, reply or song')
@@ -126,6 +159,10 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     def review_cell(self, obj):
         text = obj.message or _('Stars only, no message')
         short = text[:90] + '…' if len(text) > 90 else text
+        if obj.message and obj.owner_opened_at is None:
+            return format_html('<span class="flex items-start gap-2"><span class="el-notif-dot"><span class="el-sr">{}'
+                               '</span></span><span class="min-w-0 truncate">{}<br><span class="font-semibold">{}</span></span>'
+                               '</span>', _('Unopened'), stars_text(obj.stars), short)
         return format_html('{}<br><span class="{}">{}</span>', stars_text(obj.stars),
                            'text-text-2' if obj.message else 'text-text-3', short)
 
