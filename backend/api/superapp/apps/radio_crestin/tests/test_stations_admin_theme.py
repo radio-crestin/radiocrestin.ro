@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -48,6 +49,10 @@ def with_song(station, name='Cântec nou', artist='Artist', started=None):
     return station
 
 
+# Its own cache, emptied before a measured request: the sidebar's and the Overview's counts are cached, and a
+# station saved between two requests clears them, so the dev server's shared Redis made query counts flaky.
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                                       'LOCATION': 'stations-admin-theme'}})
 class StationsThemeTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -71,6 +76,14 @@ class StationsThemeTestCase(TestCase):
 
     def setUp(self):
         self.client.force_login(self.admin)
+
+    def queries(self, url):
+        """The queries of a request after a first one (per-process caches warm) with the cache emptied."""
+        self.client.get(url)
+        cache.clear()
+        with CaptureQueriesContext(connection) as captured:
+            self.client.get(url)
+        return captured
 
     def pks(self, response):
         return {row.pk for row in response.context['cl'].result_list}
@@ -117,15 +130,12 @@ class StationsListTests(StationsThemeTestCase):
         self.assertContains(self.client.get(LIST), reverse('admin:radio_crestin_stations_rebuild_website'))
 
     def test_the_list_costs_the_same_however_many_stations(self):
-        self.client.get(LIST)  # warms per-process caches
-        with CaptureQueriesContext(connection) as small:
-            self.client.get(LIST)
+        few = len(self.queries(LIST))
         for index in range(12):
             station = with_song(with_uptime(make_station(f'more-{index}')))
             StationToStationGroup.objects.create(station=station, group=self.group)
-        with self.assertNumQueries(len(small)):
-            self.client.get(LIST)
-        self.assertLessEqual(len(small), 22)
+        self.assertEqual(len(self.queries(LIST)), few)
+        self.assertLessEqual(few, 30)
 
     def test_the_row_menu_of_station_0_has_its_actions(self):
         response = self.client.get(reverse('admin:radio_crestin_stations_row_menu', args=(0,)))
@@ -205,12 +215,9 @@ class StationPageTests(StationsThemeTestCase):
             ])
 
         played(6, 0)  # more than the table shows: it counts them
-        self.client.get(url)
-        with CaptureQueriesContext(connection) as small:
-            self.client.get(url)
+        few = len(self.queries(url))
         played(40, 10)
-        with self.assertNumQueries(len(small)):
-            self.client.get(url)
+        self.assertEqual(len(self.queries(url)), few)
 
 
 class StationActionsTests(StationsThemeTestCase):
@@ -311,12 +318,9 @@ class StationFormTests(StationsThemeTestCase):
                 StationToStationGroup.objects.create(station=self.zero, group=group)
 
         add_rows(1, 0)
-        self.client.get(url)
-        with CaptureQueriesContext(connection) as few:
-            self.client.get(url)
+        few = len(self.queries(url))
         add_rows(4, 1)
-        with self.assertNumQueries(len(few)):
-            self.client.get(url)
+        self.assertEqual(len(self.queries(url)), few)
 
     def test_one_line_fields_are_one_line_inputs(self):
         html = self.client.get(change(Stations, 0, '?_edit=1')).content.decode()
