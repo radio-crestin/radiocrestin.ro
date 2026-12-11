@@ -36,13 +36,30 @@ AGREEMENT_COLORS = {
     AgreementStatus.NOT_SENT: COMPARE, AgreementStatus.DECLINED: 'chart-4',
 }
 PLATFORM_NAMES = {'android': _('Android'), 'ios': _('iOS'), 'web': _('Website'), '': _('Other')}
+# What each widget says when it has nothing to show, instead of "No data".
+EMPTY_TEXTS = {
+    'stations_live': _('No enabled stations'),
+    'stations_attention': _('No station needs attention'),
+    'stations_with_song_info': _('No songs reported in this period'),
+    'listening_now': _('No listeners reported in the last hour'),
+    'reported_listeners': _('No listener counts in this period'),
+    'top_stations': _('No listener counts in this period'),
+    'new_messages': _('No new messages'),
+    'agreements': _('No agreements yet'),
+    'songs_played': _('No songs played in this period'),
+    'top_songs': _('No songs played in this period'),
+    'new_songs': _('No new songs in this period'),
+    'announcements': _('Nothing scheduled or sent'),
+    'latest_reviews': _('No reviews yet'),
+    'app_devices': _('No app opened in this period'),
+}
 
 
 _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
-    _specs[slug] = (title, options)
+    _specs[slug] = (title, {'empty_text': EMPTY_TEXTS[slug], **options})
 
 
 def _x_format(interval):

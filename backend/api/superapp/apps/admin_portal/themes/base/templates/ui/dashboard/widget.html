@@ -1,7 +1,7 @@
 {% load i18n ui %}{% comment %}
 One widget's card (ui/dashboard/views.py WidgetView; DESIGN_SYSTEM.md §12 "Metric card"): a metric widget's
 MetricCard is the whole card; a chart or a list gets this frame: the title with its (i), the chart or the widget's
-template, then "More details" / "View all" (a list's Rows: "3 of 12 results") and "Updated 11:05". Nothing to show: the dashed "No data" box.
+template, then "More details" / "View all" (a list's Rows: "3 of 12 results") and "Updated 11:05". Nothing to show: the dashed box with the widget's empty_text (default "No data").
 Context: widget, data, chart, empty, link, updated, query.
 {% endcomment %}{% if widget.kind == "metric" and chart and not widget.template %}{{ chart }}{% else %}<article class="el-mcard el-wcard" aria-labelledby="ui-w-{{ widget.slug }}">
     <header class="el-mcard-head">
@@ -9,7 +9,7 @@ Context: widget, data, chart, empty, link, updated, query.
         {% if widget.info %}<span class="el-mcard-info" tabindex="0" role="img" aria-label="{{ widget.info }}" data-tip="{{ widget.info }}">{% icon "info" size=14 %}</span>{% endif %}
     </header>
     <div class="el-wcard-body">
-        {% if empty %}<div class="el-wcard-empty"><span class="el-wcard-pill">{% trans "No data" %}</span></div>
+        {% if empty %}<div class="el-wcard-empty"><span class="el-wcard-pill">{% if widget.empty_text %}{{ widget.empty_text }}{% else %}{% trans "No data" %}{% endif %}</span></div>
         {% elif widget.template %}{% include widget.template %}
         {% else %}{{ chart }}{% endif %}
     </div>
