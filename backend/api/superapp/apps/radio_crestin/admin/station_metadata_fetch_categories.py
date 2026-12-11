@@ -9,10 +9,12 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from ..models import StationMetadataFetchCategories
+from . import station_display as show
 
 
 @admin.register(StationMetadataFetchCategories, site=superapp_admin_site)
 class StationMetadataFetchCategoriesAdmin(SuperAppModelAdmin):
+    formfield_overrides = show.ONE_LINE_TEXT
     ui_summary = _("The kinds of metadata scraper a station's scrapers use.")
     ui_add_label = _("Add category")
     list_display = ['slug', 'scraper_count', 'created_at', 'updated_at']

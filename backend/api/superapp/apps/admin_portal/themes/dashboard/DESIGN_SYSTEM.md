@@ -228,8 +228,9 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   (Back and Forward: where it was left), fading in over 120 ms (`cubic-bezier(0, 0, .4, 1)`; none with reduced
   motion). When the page's box changes (a list's full width, a record's centred box), the top bar's row fades in
   with it, so the search never slides or jumps in sight. No scroll anyone sees; nothing waits for the fade. Only an
-  answer slower than 300 ms shows the page's skeleton first. Popovers are placed (x-anchor) only once they open, so a page of closed menus costs nothing
-  to show (`themes/base/js/components/anchor.js`).
+  answer slower than 300 ms shows the page's skeleton first. A pager's "‹ ›" (§10 "Pagination") changes the page
+  the same way. Popovers are placed (x-anchor) only once they open, so a page of closed menus costs nothing to show
+  (`themes/base/js/components/anchor.js`).
 - **Don't** animate layout on page load, loop anything but a spinner or shimmer, or delay a click's result.
 
 ## 7. Shell
@@ -553,7 +554,8 @@ Where each one is (the gallery shows them with their arguments):
 - **Empty cells** show "—" in the text's colour (`get_empty_value_display`, unless the admin or its site chose another).
 - **Pagination** (Stripe's): under the table on the left, "‹ ›" (ghost 28 px buttons, disabled where there is no
   previous or next page), then "1 – 20 of 844 results" in `--text-2`. Cursor-like: no page numbers. Rows per page in
-  Table settings.
+  Table settings. "‹ ›" turn the page as a page change does (§6 "Page change"): the next rows show at the page's
+  top, fading in (their skeleton rows too, after 150 ms); Back returns to where the person was.
 - **Export** (a dialog, md; Stripe's 07): a white header with a divider (the title, what it covers as the summary:
   the view's rows, with its search and filters), the fields on `--bg-sub`, a white footer with a divider (Cancel,
   Export ⌘↵). The fields: "Time zone" (the project's, "Europe/Berlin (UTC+01:00)", the default, or UTC; absent on a

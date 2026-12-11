@@ -8,15 +8,17 @@ A station is enabled (`disabled=False`) and has one issue, the most serious that
 - no new song: a radio whose current song started over NO_NEW_SONG_AFTER ago (or never): its song info is stuck or
   missing. Playlists and TV have no song info, so they never get this one.
 
-Uptime keeps only each station's latest report (`StationsUptime` is one row per station), so "since when it is down"
-is not known; the report's time and reason are.
+Uptime keeps each station's latest report (`StationsUptime` is one row per station) and `status_since`, when its
+current state began (the uptime service moves it when the state flips), so a down station says for how long.
 """
 
 from datetime import timedelta
 
 from django.db.models import Case, F, IntegerField, Q, Value, When
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from ..models import StationKind
 
@@ -61,9 +63,26 @@ def issue(now=None) -> Case:
 
 
 def issue_since(now=None) -> Case:
-    """When the issue shows from, as an annotation: the last uptime report (down, not reporting; none when the
-    station never reported) or the current song's start (no new song)."""
+    """When the issue began, as an annotation: when the station went down (its report's time for a row older than
+    status_since), its last uptime report (not reporting; none when it never reported) or the current song's start
+    (no new song)."""
     return Case(
-        When(down_q() | not_reporting_q(now), then=F('latest_station_uptime__timestamp')),
+        When(down_q(), then=Coalesce('latest_station_uptime__status_since', 'latest_station_uptime__timestamp')),
+        When(not_reporting_q(now), then=F('latest_station_uptime__timestamp')),
         default=F('latest_station_now_playing__timestamp'),
     )
+
+
+def lasted(since, now=None) -> str:
+    """How long a state has lasted, short: "45 min", "3 h", "2 days" ("" without a start)."""
+    if since is None:
+        return ''
+    seconds = max((now or timezone.now()) - since, timedelta()).total_seconds()
+    if seconds < 3600:
+        minutes = max(round(seconds / 60), 1)
+        return ngettext('%(count)d min', '%(count)d min', minutes) % {'count': minutes}
+    if seconds < 2 * 86400:
+        hours = round(seconds / 3600)
+        return ngettext('%(count)d h', '%(count)d h', hours) % {'count': hours}
+    days = round(seconds / 86400)
+    return ngettext('%(count)d day', '%(count)d days', days) % {'count': days}

@@ -283,6 +283,17 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertContains(page, reverse('admin:partners_terms_reject'))
         self.assertContains(page, reverse('account_change_password'))
 
+    def test_the_review_emails_switch_in_the_account(self):
+        page = self.client.get(reverse('admin:partners_account'))
+        self.assertContains(page, 'name="review_emails"')
+        response = self.client.post(reverse('admin:partners_account'), {})
+        self.assertRedirects(response, reverse('admin:partners_account'), fetch_redirect_response=False)
+        self.agreement.partner_account.refresh_from_db()
+        self.assertFalse(self.agreement.partner_account.review_emails)
+        self.client.post(reverse('admin:partners_account'), {'review_emails': 'on'})
+        self.agreement.partner_account.refresh_from_db()
+        self.assertTrue(self.agreement.partner_account.review_emails)
+
     def test_the_owner_changes_its_details_from_the_account(self):
         self.assertContains(self.client.get(reverse('admin:partners_account_owner')), 'Asociația Exemplu')
         with patch(EMAILS):
@@ -312,6 +323,9 @@ class ProducerPortalTests(PortalTestCase):
         for name in ('admin:partners_contacts', 'admin:partners_new_station'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 404, name)
         self.assertEqual(self.client.get(reverse('admin:partners_partnerstation_changelist')).status_code, 403)
+
+    def test_no_review_emails_switch_for_a_producer(self):
+        self.assertNotContains(self.client.get(reverse('admin:partners_account')), 'name="review_emails"')
 
     def test_counts_as_answered(self):
         self.assertEqual(AgreementAnswer.objects.filter(agreement=self.agreement).count(), 1)

@@ -222,6 +222,7 @@
   /* The tick boxes: always there, a 48 px column, the box centred; 16 px, radius 4, --bg-sub with a 1 px
    * --control-edge border (3:1, like every checkbox); ticked: the accent with a white check. */
   .el-dt .el-dt-check { width: 40px; min-width: 40px; max-width: 40px; padding: 0; text-align: center; }
+  .el-dt-cell-label { display: none; }  /* shown on a phone card only (the column's header says it elsewhere) */
   .el-dt-box { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; vertical-align: middle; }
   .el-dt-box .el-hit { display: grid; place-items: center; min-width: 24px; min-height: 24px; }
   .el-dt-box input[type="checkbox"] {
@@ -351,6 +352,8 @@
     .el-dt:not(.el-dt-mini) tbody > tr > :is(td, th) { display: none; height: auto; padding: 0; border: 0; background: transparent; white-space: normal; }
     .el-dt:not(.el-dt-mini) tbody > tr:hover > :is(td, th), .el-dt:not(.el-dt-mini) tbody > tr.sel > :is(td, th) { background: transparent; }
     .el-dt:not(.el-dt-mini) tbody > tr > [data-role] { display: block; min-width: 0; }
+    /* A yes/no fact says which (the card has no header): "Active ✓". */
+    .el-dt:not(.el-dt-mini) tbody .el-dt-cell-label { display: inline; margin-right: 6px; }
     /* A list_editable field stays on the card (the card shows only a few facts; a toggle was out of reach). */
     .el-dt:not(.el-dt-mini) tbody > tr > :is(td, th):not(.el-dt-check):has(:is(input:not([type="hidden"]), select, textarea)) { display: block; grid-column: 1 / 3; min-width: 0; }
     .el-dt:not(.el-dt-mini) tbody > tr > [data-role="key"] { grid-row: 1; grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; text-align: left; }

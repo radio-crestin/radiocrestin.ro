@@ -19,7 +19,7 @@ only #ui-content (htmx); "Mark all as read" is the header's action.
                 {% endif %}
             </div>
             {% if page_obj.paginator.count %}
-                <nav class="el-notif-pager" aria-label="{% translate 'Pages' %}">
+                <nav class="el-notif-pager" aria-label="{% translate 'Pages' %}" data-ui-page-turn>
                     <span class="el-num">{% blocktranslate with start=page_obj.start_index end=page_obj.end_index total=page_obj.paginator.count trimmed %}Viewing <b>{{ start }}–{{ end }}</b> of <b>{{ total }}</b> results{% endblocktranslate %}</span>
                     <span class="el-grow"></span>
                     {% if page_obj.has_previous %}{% querystring p=page_obj.previous_page_number as previous %}<a class="el-btn el-btn-sm" href="{{ previous }}" hx-get="{{ previous }}" hx-target="#ui-content" hx-swap="outerHTML" hx-push-url="true">{% translate "Previous" %}</a>{% else %}<button type="button" class="el-btn el-btn-sm" disabled>{% translate "Previous" %}</button>{% endif %}

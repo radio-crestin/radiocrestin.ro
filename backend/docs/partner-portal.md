@@ -27,8 +27,11 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
 - **`partner_view`**: marks a function view or a theme page (`UIPage`, `UIFormPage`) as a partner's (anyone else 403).
 - **The sidebar** (`radio_crestin/sidebar.py`): staff's pages never show to a partner; `PARTNER_PAGES` show only
   to partners, by kind. Partners have "Home"; staff "Overview".
-- Partners' Server-Timing headers, error tags and "privileged" checks still read `is_staff`: see the audit in the
-  release's notes.
+- What `is_staff` still means for a partner: the admin lets it in; search, shortcuts, the bell and the settings
+  page show it only what its permissions and sidebar allow; Platform health and the API docs need permissions it
+  doesn't hold; the Users admin counts it as privileged (only a superuser changes its password, email or second
+  factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too; it gets
+  the admin's Server-Timing header. Error reports tag it `is_partner`.
 
 ## The link: `/parteneri/acces/<code>/`
 
@@ -70,6 +73,7 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
 
 ## The partner's pages
 
+- **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
   not disabled, each with where it shows; the record page shows what listeners see, "Change details"
   (`views/stations.py`: name, logo, website, Facebook, stream address, its own email / phone / WhatsApp; the logo
@@ -80,13 +84,50 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
 - **My details** (music producers): name, picture, website, email, where its songs are.
 - **Terms**: what stands, a new version to accept, the decisions so far, "Reject the terms".
 - **My account**: the sign-in (the password through the account pages), the owner and its representative
-  ("Change"), the terms, the emails it gets (`views/account.py` `EmailPreferencesForm`), and leaving.
+  ("Change"), the terms, the emails it gets (`views/account.py` `EmailPreferencesForm`: a station owner's switch
+  for the email about each new review), and leaving.
 
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
 in private storage with the answer. Pages are English in the code and Romanian in `partners/locale/ro/` (the old
 portal's words); emails are plain Romanian.
+
+## Reviews and the station's reply
+
+A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
+`PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
+first; views "Not replied" (written reviews without a reply: star-only ratings need none), "Replied", "1–2 stars";
+filters `?station=<id>` (its own stations only) and `?song=<id>` (the songs page links with them). A review's page
+shows the reply; "Reply" / "Edit reply" open a dialog (at most 2000 characters), "Delete reply" asks first.
+Another owner's review is a 404; staff get 403 there and keep their own Reviews admin. The reviewer's address, IP
+and device never show (the proxy's name leaves the IP out).
+
+- The reply (`Reviews.station_reply`, `_at`, `_by`; radio_crestin `services/review_replies.py`) is public at once:
+  /api/v1/reviews (pages: `limit`, `offset`), the stations' reviews and GraphQL serve `station_reply` and
+  `station_reply_at` (null when hidden); the public GET answers per 10-second window, so it shows within seconds.
+  Saving it leaves the review's own `updated_at` alone.
+- Staff see it on the review's admin page (who wrote it, when, whether the reviewer was emailed) and can "Hide
+  reply" (`station_reply_hidden_at`: the API stops serving it; the owner sees it marked hidden and can no longer
+  change or delete it) or "Show reply" again (no email).
+- The reviewer's email (`Reviews.email`, optional when writing a review) is private: never served, never shown to
+  the owner, left out of exports, on the admin page only for people who may change reviews; kept only for the
+  reply email and deleted with the review. Anyone can type any address, so: an update sets it only when the review
+  has none or comes from the device that wrote it (`user_identifier`), and every reply email carries a "not me /
+  stop" link (radio_crestin `services/reviewer_email.py`: a signed token naming the review and a fingerprint of the
+  address; `/api/v1/reviews/email/<token>/` asks, then takes the address off). No confirmation email first (it
+  would cost one more email per review against the 200 a day).
+- Emails (Romanian, `services/emails.py`, through Celery after the commit, Reply-To contact@radiocrestin.ro):
+  - to the reviewer who left an address, 10 minutes after the reply is published or edited (a quick fix goes in
+    the same email): the station's name, the stars, the date, the reply, the station's reviews on radiocrestin.ro
+    and the stop link, never the review's own text; at most one reply email a day per address
+    (`station_reply_emailed_at`); a deleted or hidden reply sends nothing.
+  - to the owner's login, for each new review with a message (radio_crestin's `review_written`: a new review with
+    one, or a star-only one that gets one), with the link to its page in the admin; only once the login finished
+    its first steps; off with the switch in "My account" (`PartnerAccount.review_emails`, on by default); at most
+    20 a day per owner (Romania's day; a counter in the cache), then nothing more that day: "Reviews" shows them.
+- Every email the backend sends counts toward 200 a day (radio_crestin `mail/capped_backend.py`,
+  `EMAIL_DAILY_LIMIT`); past it the rest of the day's are dropped and the team gets one alert.
 
 ## Terms and their versions
 

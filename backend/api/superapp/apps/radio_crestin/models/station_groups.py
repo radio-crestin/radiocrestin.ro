@@ -18,7 +18,7 @@ class StationGroups(models.Model):
         ordering = ('station_group_order',)
 
     def __str__(self):
-        return f"{self.name} (station_group_order: {self.station_group_order})"
+        return self.name
 
     def save(self, *args, **kwargs):
         self.order = round(self.station_group_order)

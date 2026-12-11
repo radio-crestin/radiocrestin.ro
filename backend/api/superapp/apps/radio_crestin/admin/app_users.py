@@ -211,5 +211,8 @@ class AppUsersAdmin(SuperAppModelAdmin):
             self.message_user(request, _('%(count)s anonymous users deleted.') % {'count': count}, messages.SUCCESS)
         return redirect(reverse_lazy('admin:radio_crestin_appusers_changelist'))
 
+    def has_add_permission(self, request):
+        return False  # the app registers its device (POST /api/v1/devices/register/): staff never add one
+
     def has_delete_permission(self, request, obj=None):
         return True

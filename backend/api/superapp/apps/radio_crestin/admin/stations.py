@@ -29,6 +29,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from import_export import resources
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppStackedInline, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
@@ -45,6 +46,7 @@ from ..models import (
 from ..services import station_health
 from . import station_display as show
 from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
+from .stations_metadata_fetch import FORM_LABELS as METADATA_LABELS
 
 # Streaming pod base URL — browser-accessible URL for the HLS streaming pods
 # Dev: http://localhost:8085 (docker-compose maps 8085→8080)
@@ -56,53 +58,87 @@ PLAYLIST_API_URL = 'https://api.radiocrestin.ro/api/v1/station-playlist/update'
 PLAYLIST_KINDS = (StationKind.PLAYLIST, StationKind.TV)
 TEMPLATES = 'admin/radio_crestin/stations'
 # What each table's "+" adds, in ui_related's order.
+ADVANCED = _("Advanced")
+# Text columns that hold one line (a name, an address): a one-line input, not a three-row box.
+ONE_LINE_FIELDS = ('title', 'email', 'description_action_title', 'facebook_page_id')
 TABLE_ADD_LABELS = (_("Add metadata scraper"), _("Add stream"), _("Add playlist item"), '', _("Add to a group"))
 
 
 class StationResource(resources.ModelResource):
     class Meta:
         model = Stations
-        exclude = ('latest_station_uptime', 'latest_station_now_playing')
+        # The playlist API key is a credential: neither exported nor set by an import ("Regenerate playlist API key").
+        exclude = ('latest_station_uptime', 'latest_station_now_playing', 'playlist_api_key')
         import_id_fields = ('id',)
 
 
 # The edit form's rows (the station's page shows them as tables, ui_related) -----------------------------------------
 
-class StationToStationGroupInline(SuperAppTabularInline):
+class StationRowsInline:
+    """The station form's rows (its groups, streams, playlist items, scrapers): `form_labels` in sentence case where
+    the models say Title Case; a select of another table (a scraper's category, a membership's group) reads its
+    choices once for every row, and each row's summary reads its choice from the row's query."""
+    shared_choice_fields = ()
+    form_labels = {}
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        return queryset.select_related(*self.shared_choice_fields) if self.shared_choice_fields else queryset
+
+    def get_formset(self, request, obj=None, **kwargs):
+        formset = super().get_formset(request, obj, **kwargs)
+        for name in self.shared_choice_fields:
+            field = formset.form.base_fields.get(name)
+            if field is not None:
+                field.choices = list(field.choices)  # each form's copy keeps the list: no query per row
+        show.relabel(formset.form, self.form_labels)
+        return formset
+
+
+class StationToStationGroupInline(StationRowsInline, SuperAppTabularInline):
     model = StationToStationGroup
     fk_name = 'station'
     extra = 0
     fields = ['group', 'station_to_station_group_order']
+    shared_choice_fields = ('group',)
+    form_labels = {'station_to_station_group_order': _("Order")}
     verbose_name = _("Group")
     verbose_name_plural = _("Groups")
     ui_summary_fields = ('group', 'station_to_station_group_order')
 
 
-class StationStreamsInline(SuperAppTabularInline):
+class StationStreamsInline(StationRowsInline, SuperAppTabularInline):
     model = StationStreams
+    formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     fields = ['stream_url', 'type', 'station_stream_order', 'enabled']
+    form_labels = {'station_stream_order': _("Order")}
     verbose_name = _("Stream")
     verbose_name_plural = _("Streams")
     ui_summary_fields = ('stream_url', ('type', 'enabled'))
 
 
-class StationPlaylistItemsInline(SuperAppTabularInline):
+class StationPlaylistItemsInline(StationRowsInline, SuperAppTabularInline):
     model = StationPlaylistItems
+    formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     fields = ['type', 'url', 'title', 'thumbnail', 'thumbnail_url', 'playlist_item_order', 'enabled']
+    form_labels = {'playlist_item_order': _("Order")}
     verbose_name = _("Playlist item")
     verbose_name_plural = _("Playlist items")
     ui_summary_fields = (('title',), ('type', 'url'))
 
 
-class StationsMetadataFetchInline(SuperAppStackedInline):
+class StationsMetadataFetchInline(StationRowsInline, SuperAppStackedInline):
     model = StationsMetadataFetch
+    formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     ordering = ['-priority']
+    shared_choice_fields = ('station_metadata_fetch_category',)
+    form_labels = METADATA_LABELS
     fields = ['station_metadata_fetch_category', 'url', 'priority', 'dirty_metadata', 'split_character',
               'station_name_regex', 'artist_regex', 'title_regex']
     verbose_name = _("Metadata scraper")
@@ -135,8 +171,8 @@ FIELD_LABELS = {
 
 
 @admin.register(Stations, site=superapp_admin_site)
-class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
-    resource_class = StationResource
+class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdmin):
+    resource_classes = [StationResource]  # (resource_class is deprecated in django-import-export 4)
     # Unfold's full add page: it fills the slug from the title as you type (prepopulated_fields' script).
     ui_add_dialog = False
     ui_add_label = _("Add station")
@@ -149,8 +185,12 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
                     'order_cell', 'website', 'updated_at']
     default_hidden_columns = ('website', 'updated_at')
     ui_status_column = 'status_badge'
-    list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'check_uptime',
-                   'metadata_timestamp_source', 'feature_latest_post', 'groups', 'created_at']
+    list_filter = [
+        UpdateEmailFilter, 'disabled', 'is_public',
+        *(show.titled(Stations, name, FIELD_LABELS[name]) for name in (
+            'station_type', 'transcode_enabled', 'check_uptime', 'metadata_timestamp_source', 'feature_latest_post')),
+        'groups', 'created_at',
+    ]
     list_per_page = 100  # every station (~90) on one page
     search_fields = ['title', 'slug', 'website', 'email']
     ui_quick_filters = (
@@ -205,7 +245,7 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'fields': ('thumbnail', 'thumbnail_url'),
             'classes': ('ui-aside', 'collapse'),
         }),
-        (_("Advanced"), {
+        (ADVANCED, {
             'fields': ('check_uptime', 'latest_station_uptime', 'latest_station_now_playing'),
             'classes': ('ui-form-only', 'collapse'),
             'description': _("The scrapers keep the latest uptime check and now playing up to date."),
@@ -264,12 +304,28 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'owner',
         ).prefetch_related('groups')
 
+    def get_prepopulated_fields(self, request, obj=None):
+        # The add page only: Django's script fills an empty slug, and one section's form (a module's pencil,
+        # ?_fieldset=) has no slug to fill (Django's AdminForm then fails on the missing field).
+        return super().get_prepopulated_fields(request, obj) if obj is None else {}
+
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)
         for name, label in FIELD_LABELS.items():
             if name in form.base_fields:
                 form.base_fields[name].label = label
+        for name in ONE_LINE_FIELDS:
+            if name in form.base_fields:
+                form.base_fields[name].widget = UnfoldAdminTextInputWidget()
         return form
+
+    def get_fieldsets(self, request, obj=None):
+        """The station's page leaves out "Advanced" (form only): its latest uptime check and now playing would come
+        back in the rail's Details as "Latest Station Uptime" links, next to their own modules."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is not None and record.wants_record_page(request):
+            return [fieldset for fieldset in fieldsets if str(fieldset[0]) != str(ADVANCED)]
+        return fieldsets
 
     def get_inline_instances(self, request, obj=None):
         """The edit form's rows. The station's page shows them as tables of their own lists (ui_related) and needs
@@ -287,8 +343,7 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
 
     # The list ---------------------------------------------------------------------------------------------------
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by name, slug, website or email")
+    ui_search_words = _("name, slug, website or email")  # the search box and "No results"
 
     @unfold.decorators.display(description=_("Station"), ordering='title')
     def station_cell(self, obj):
@@ -445,8 +500,10 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'uptime': uptime,
             'status': status,
             'tone': show.UPTIME_LABELS[status[0]] if status else '',
-            'latency': f'{uptime.latency_ms} ms' if uptime is not None and uptime.latency_ms > 0 else None,
+            'latency': show.latency(uptime),
             'checked': show.ago(uptime.timestamp) if uptime is not None else None,
+            'since': show.state_since(uptime) if uptime is not None else None,
+            'lasted': station_health.lasted(uptime.status_since) if uptime is not None else '',
             'checked_by': show.uptime_checked_by(uptime) if uptime is not None else '',
             'problem': show.uptime_problem(uptime) if uptime is not None else '',
             'url': record.related_link(self, request, uptime) if uptime is not None else '',

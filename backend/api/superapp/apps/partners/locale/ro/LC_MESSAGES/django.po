@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: radiocrestin partners\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 21:01+0100\n"
+"POT-Creation-Date: 2026-12-11 21:09+0100\n"
 "PO-Revision-Date: 2026-12-11 21:05+0100\n"
 "Last-Translator: Radio Creștin\n"
 "Language-Team: Romanian\n"
@@ -15,6 +15,175 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?"
 "2:1));\n"
+
+#: admin/partner_reviews.py:36
+msgid "Write the reply."
+msgstr ""
+
+#: admin/partner_reviews.py:37
+#, python-brace-format
+msgid "The reply can have at most {max} characters."
+msgstr ""
+
+#: admin/partner_reviews.py:38
+msgid "The Radio Creștin team hid this reply, so it can no longer be changed."
+msgstr ""
+
+#: admin/partner_reviews.py:56 admin/partner_reviews.py:182
+msgid "Your reply"
+msgstr ""
+
+#: admin/partner_reviews.py:57
+msgid ""
+"Public: it shows under the review on the website and in the apps, with your "
+"station's name. If the listener left an email address, we send them the "
+"reply; you never see their address."
+msgstr ""
+
+#: admin/partner_reviews.py:67 admin/partner_reviews.py:139
+#: admin/partner_stations.py:82
+msgid "Station"
+msgstr ""
+
+#: admin/partner_reviews.py:85 admin/partner_reviews.py:143
+#: admin/partner_reviews.py:190
+msgid "Song"
+msgstr ""
+
+#: admin/partner_reviews.py:111 admin/partner_reviews.py:134
+msgid "Not replied"
+msgstr ""
+
+#: admin/partner_reviews.py:112 admin/partner_reviews.py:134
+msgid "Replied"
+msgstr ""
+
+#: admin/partner_reviews.py:113
+msgid "1–2 stars"
+msgstr ""
+
+#: admin/partner_reviews.py:115
+msgid ""
+"Reviews appear here when listeners rate your stations on the website or in "
+"the apps."
+msgstr ""
+
+#: admin/partner_reviews.py:121
+msgid "Search by message, reply or song"
+msgstr ""
+
+#: admin/partner_reviews.py:125 admin/partner_reviews.py:182
+msgid "Review"
+msgstr ""
+
+#: admin/partner_reviews.py:127 admin/partner_reviews.py:154
+msgid "Stars only, no message"
+msgstr ""
+
+#: admin/partner_reviews.py:132 admin/partner_reviews.py:157
+#: admin/partner_reviews.py:211
+msgid "Reply"
+msgstr ""
+
+#: admin/partner_reviews.py:134
+msgid "Hidden by the team"
+msgstr ""
+
+#: admin/partner_reviews.py:135
+msgid "No message"
+msgstr ""
+
+#: admin/partner_reviews.py:147 admin/partner_reviews.py:188
+msgid "Rating"
+msgstr ""
+
+#: admin/partner_reviews.py:151
+msgid "Message"
+msgstr ""
+
+#: admin/partner_reviews.py:160
+msgid "No reply yet."
+msgstr ""
+
+#: admin/partner_reviews.py:163 admin/partner_reviews.py:188
+msgid "Written"
+msgstr ""
+
+#: admin/partner_reviews.py:167
+msgid "Visibility"
+msgstr ""
+
+#: admin/partner_reviews.py:172
+msgid "Hidden by the Radio Creștin team"
+msgstr ""
+
+#: admin/partner_reviews.py:173
+msgid "Shown under the review on the website and in the apps"
+msgstr ""
+
+#: admin/partner_reviews.py:185 models/partner_reviews.py:16
+#, python-format
+msgid "%(stars)s-star review of %(station)s"
+msgstr ""
+
+#: admin/partner_reviews.py:195
+msgid ""
+"The Radio Creștin team hid your reply: it no longer shows on the website or "
+"in the apps. Write to contact@radiocrestin.ro with any question."
+msgstr ""
+
+#: admin/partner_reviews.py:197
+msgid ""
+"Your reply shows under the review on the website and in the apps. Listeners "
+"who left an email address get it by email; you never see their address."
+msgstr ""
+
+#: admin/partner_reviews.py:206 admin/partner_reviews.py:208
+#: admin/partner_reviews.py:244
+msgid "Edit reply"
+msgstr ""
+
+#: admin/partner_reviews.py:209 admin/partner_reviews.py:258
+msgid "Delete reply"
+msgstr ""
+
+#: admin/partner_reviews.py:241
+msgid "Reply published"
+msgstr ""
+
+#: admin/partner_reviews.py:241
+msgid "Reply saved"
+msgstr ""
+
+#: admin/partner_reviews.py:244
+msgid "Reply to the review"
+msgstr ""
+
+#: admin/partner_reviews.py:248
+msgid "Publish reply"
+msgstr ""
+
+#: admin/partner_reviews.py:248
+msgid "Save reply"
+msgstr ""
+
+#: admin/partner_reviews.py:256
+msgid "This review has no reply."
+msgstr ""
+
+#: admin/partner_reviews.py:258
+msgid "Delete reply?"
+msgstr ""
+
+#: admin/partner_reviews.py:259
+msgid ""
+"It stops showing under the review on the website and in the apps. An email "
+"already sent to the listener stays."
+msgstr ""
+
+#: admin/partner_reviews.py:262
+msgid "Reply deleted"
+msgstr ""
 
 #: admin/partner_stations.py:25
 msgid "In the apps"
@@ -70,10 +239,6 @@ msgid ""
 "We are checking the changes you sent. Until then, the website and the apps "
 "show the details below."
 msgstr "Verificăm modificările trimise. Până atunci, pe site și în aplicații apar datele de mai jos."
-
-#: admin/partner_stations.py:82
-msgid "Station"
-msgstr ""
 
 #: admin/partner_stations.py:86 admin/terms.py:149
 msgid "Status"
@@ -659,16 +824,34 @@ msgid ""
 "When the partner finished the first steps: password, terms, who owns it."
 msgstr ""
 
-#: models/partner_accounts.py:22 models/terms.py:50
+#: models/partner_accounts.py:23
+msgid "Emails about new reviews"
+msgstr ""
+
+#: models/partner_accounts.py:24
+msgid ""
+"An email for each new review with a message on its stations (at most 20 a "
+"day). The partner turns it off in the portal's \"Contul meu\"."
+msgstr ""
+
+#: models/partner_accounts.py:27 models/terms.py:50
 msgid "Created at"
 msgstr ""
 
-#: models/partner_accounts.py:26
+#: models/partner_accounts.py:31
 msgid "partner account"
 msgstr ""
 
-#: models/partner_accounts.py:27
+#: models/partner_accounts.py:32
 msgid "partner accounts"
+msgstr ""
+
+#: models/partner_reviews.py:11
+msgid "station review"
+msgstr ""
+
+#: models/partner_reviews.py:12
+msgid "station reviews"
 msgstr ""
 
 #: models/partner_stations.py:11
@@ -895,7 +1078,7 @@ msgid "Account made on"
 msgstr "Cont făcut pe"
 
 #: templates/partners/admin/account.html:18
-#: templates/partners/admin/owner_fields.html:8 views/account.py:62
+#: templates/partners/admin/owner_fields.html:8 views/account.py:76
 #: views/steps.py:13
 msgid "Owner"
 msgstr ""
@@ -922,7 +1105,7 @@ msgid "Emails"
 msgstr ""
 
 #: templates/partners/admin/account.html:36
-#: templates/partners/admin/form.html:26 views/account.py:70
+#: templates/partners/admin/form.html:26 views/account.py:84
 msgid "Save"
 msgstr ""
 
@@ -1123,24 +1306,32 @@ msgstr "Dacă nu răspundeți până atunci, îi considerăm acceptați."
 msgid "Confirm:"
 msgstr "Confirmați:"
 
-#: views/account.py:33 views/account.py:67
+#: views/account.py:25
+msgid "Email me about each new review with a message"
+msgstr "Trimiteți-mi un e-mail pentru fiecare recenzie nouă cu mesaj"
+
+#: views/account.py:26
+msgid "At most 20 a day. \"Reviews\" always shows them all."
+msgstr "Cel mult 20 pe zi. La „Recenzii” le vedeți mereu pe toate."
+
+#: views/account.py:44 views/account.py:81
 msgid "My account"
 msgstr "Contul meu"
 
-#: views/account.py:38
+#: views/account.py:49
 msgid "Change password"
 msgstr "Schimbați parola"
 
-#: views/account.py:54
+#: views/account.py:68
 msgid "Saved."
 msgstr ""
 
-#: views/account.py:63 views/steps.py:75
+#: views/account.py:77 views/steps.py:75
 msgid ""
 "The owner who agrees, and who represents it. These details are not published."
 msgstr "Titularul care își dă acordul și cine îl reprezintă. Aceste date nu se publică."
 
-#: views/account.py:73
+#: views/account.py:87
 msgid "The owner's details are saved."
 msgstr "Am salvat datele titularului."
 
