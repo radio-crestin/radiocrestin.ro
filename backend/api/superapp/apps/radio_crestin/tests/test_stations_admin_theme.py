@@ -297,6 +297,19 @@ class StationFormTests(StationsThemeTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, f'name="{options["fields"][0]}"')
 
+    def test_a_section_with_the_slug_still_fills_it_from_the_name(self):
+        response = self.client.get(change(StationGroups, self.group.pk, '?_fieldset=group'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(dict(response.context['adminform'].prepopulated_fields[0]['field'].form.fields).keys()
+                         >= {'name', 'slug'}, True)
+
+    def test_a_record_page_reads_its_record_once(self):
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get(change(Stations, 0))
+        reads = [q['sql'] for q in queries.captured_queries
+                 if q['sql'].startswith('SELECT "stations"."id"') and '"stations"."id" = 0' in q['sql']]
+        self.assertEqual(len(reads), 1, reads)
+
     def test_a_section_saves_only_its_fields(self):
         url = change(Stations, self.private.pk, '?_fieldset=details')
         response = self.client.post(url, {'website': 'https://example.com/nou', 'email': 'radio@example.com',

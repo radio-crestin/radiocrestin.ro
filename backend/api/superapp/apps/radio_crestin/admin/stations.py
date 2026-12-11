@@ -303,11 +303,6 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             'owner',
         ).prefetch_related('groups')
 
-    def get_prepopulated_fields(self, request, obj=None):
-        # The add page only: Django's script fills an empty slug, and one section's form (a module's pencil,
-        # ?_fieldset=) has no slug to fill (Django's AdminForm then fails on the missing field).
-        return super().get_prepopulated_fields(request, obj) if obj is None else {}
-
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)
         for name, label in FIELD_LABELS.items():
@@ -442,6 +437,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
 
     def _now_playing_card(self, request, obj):
         now_playing = obj.latest_station_now_playing
+        if now_playing is not None and now_playing.station_id == obj.pk:
+            now_playing.station = obj  # its status reads the station: the page has it
         song = now_playing.song if now_playing is not None else None
         status = show.now_playing_status(now_playing) if now_playing is not None else None
         url = ''

@@ -586,6 +586,17 @@ class UIContainersMixin:
             raise Http404(_("This record has no such section."))
         return found[:1]
 
+    def get_prepopulated_fields(self, request: HttpRequest, obj: Any = None) -> dict[str, Any]:
+        """`?_fieldset=<slug>`: only what that fieldset's form holds, a field and the ones it fills from (Django's
+        AdminForm fails on one the form doesn't have: a slug filled from a title, opened in another section)."""
+        found: dict[str, Any] = super().get_prepopulated_fields(request, obj)  # type: ignore[misc]
+        if obj is None or not self._ui_section(request):
+            return found
+        from django.contrib.admin.utils import flatten_fieldsets  # noqa: PLC0415
+
+        shown = set(flatten_fieldsets(self.get_fieldsets(request, obj)))
+        return {name: sources for name, sources in found.items() if name in shown and set(sources) <= shown}
+
     def get_inline_instances(self, request: HttpRequest, obj: Any = None) -> list[Any]:
         """A dialog (one fieldset, a quick-create) has no inlines."""
         if container_of(request) == "dialog" or self._ui_section(request):
