@@ -18,7 +18,8 @@ the project catalogue `api/locale/ro/LC_MESSAGES/django.po` holds the Romanian. 
 After code adds or changes texts: `make messages`, translate the entries it prints in `django.po` (an editor or by
 hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
 `make compilemessages` and look at the pages. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a
-plural, dates and the API's language; it compiles the `.mo` when it is older than the `.po`) and
+plural, dates and the API's language; the test runner, `superapp/test_runner.py`, compiles the `.mo` once
+before the tests start when it is older than the `.po`) and
 `tests/test_romanian_catalogue.py` (CI: no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla).
 
 What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,

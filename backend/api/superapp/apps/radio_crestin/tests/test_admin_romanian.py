@@ -3,14 +3,11 @@ browser asks for or a person once saved; plurals and dates follow Romanian; the 
 client's language, English by default. The rest of the suite runs in English (superapp/test_runner.py): these tests
 use the site's own languages (site_language).
 
-They need the compiled catalogue (locale/ro/LC_MESSAGES/django.mo, git-ignored): built here when it is missing or
-older than the .po and GNU gettext is installed, else run `make compilemessages`."""
+They need the compiled catalogue (locale/ro/LC_MESSAGES/django.mo, git-ignored): the test runner builds it before
+the tests start when it is missing or older than the .po and GNU gettext is installed, else run
+`make compilemessages`."""
 import datetime as dt
-import shutil
-import subprocess
-from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
@@ -19,23 +16,16 @@ from django.utils import formats, translation
 from django.utils.translation import ngettext
 
 from superapp.apps.admin_portal.ui.models import UserPreference
-from superapp.test_runner import site_language
+from superapp.test_runner import romanian_catalogue, site_language
 
 from ..graphql.rest_endpoints import rounded_timestamp
 from .helpers import make_station
 
-CATALOGUE = Path(settings.BASE_DIR) / 'locale' / 'ro' / 'LC_MESSAGES' / 'django.po'
-COMPILED = CATALOGUE.with_suffix('.mo')
 ENGLISH_BROWSER = {'HTTP_ACCEPT_LANGUAGE': 'en-US,en;q=0.9'}
 
 
 def setUpModule():
-    if COMPILED.exists() and COMPILED.stat().st_mtime >= CATALOGUE.stat().st_mtime:
-        return
-    msgfmt = shutil.which('msgfmt')
-    if msgfmt is None:
-        raise RuntimeError(f'{COMPILED} is missing or older than the .po: run make compilemessages (backend/api).')
-    subprocess.run([msgfmt, '--check', '-o', str(COMPILED), str(CATALOGUE)], check=True)
+    romanian_catalogue()
 
 
 @site_language()
