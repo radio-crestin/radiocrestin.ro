@@ -14,6 +14,7 @@ from superapp.apps.radio_crestin.models import Agreement
 from superapp.apps.radio_crestin.services import agreements
 from superapp.apps.radio_crestin.utils.client_request import client_ip, safe_ip
 
+from .. import access
 from ..forms import PartnerPasswordForm
 from ..models import PartnerAccount
 from ..services import accounts, terms
@@ -28,7 +29,8 @@ LOGIN_BACKEND = 'django.contrib.auth.backends.ModelBackend'
 
 
 def is_staff(request) -> bool:
-    return request.user.is_authenticated and request.user.is_staff
+    """Signed in as staff (partners sign in to the admin too, as staff: not them)."""
+    return request.user.is_authenticated and request.user.is_staff and not access.is_partner(request.user)
 
 
 def _usage(request, group: str, ip: str, rate: str, increment: bool) -> dict:

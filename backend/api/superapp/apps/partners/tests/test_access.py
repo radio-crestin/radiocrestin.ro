@@ -39,7 +39,9 @@ class AccessLinkTests(PortalTestCase):
         response = self.set_password()
         self.assertRedirects(response, reverse('partners:home'), fetch_redirect_response=False)
         user = get_user_model().objects.get(email='radio@exemplu.test')
-        self.assertFalse(user.is_staff)
+        # Partners sign in to the admin: staff, in the "Parteneri" group, kept on their pages by the guard.
+        self.assertTrue(user.is_staff)
+        self.assertEqual(list(user.groups.values_list('name', flat=True)), ['Parteneri'])
         self.assertFalse(user.is_superuser)
         self.assertIsNotNone(user.email_verified)
         self.assertTrue(user.check_password(PASSWORD))
@@ -133,10 +135,10 @@ class SignInTests(PortalTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertNotIn('/parteneri/', response['Location'])
 
-    def test_partners_never_reach_the_admin(self):
+    def test_partners_reach_only_their_part_of_the_admin(self):
         self.client.force_login(self.user)
-        response = self.client.get('/portal/')
-        self.assertNotEqual(response.status_code, 200)
+        self.assertEqual(self.client.get('/portal/').status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin:radio_crestin_stations_changelist')).status_code, 403)
 
     def test_signing_out(self):
         self.client.force_login(self.user)
