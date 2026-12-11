@@ -358,7 +358,8 @@ class ReviewsApiEndpoint(RestApiEndpoint):
             'message': body.get('message'),
             'user_identifier': body.get('user_identifier'),
         }
-        if body.get('station_id'):
+        # Station 0 (Aripi Spre Cer) is a station too.
+        if body.get('station_id') is not None:
             input_vars['station_id'] = body.get('station_id')
         if body.get('station_slug'):
             input_vars['station_slug'] = body.get('station_slug')
@@ -412,7 +413,8 @@ class DeleteReviewApiEndpoint(RestApiEndpoint):
             body = {}
 
         input_vars: Dict[str, Any] = {}
-        if body.get('station_id'):
+        # Station 0 (Aripi Spre Cer) is a station too.
+        if body.get('station_id') is not None:
             input_vars['station_id'] = body.get('station_id')
         if body.get('station_slug'):
             input_vars['station_slug'] = body.get('station_slug')
