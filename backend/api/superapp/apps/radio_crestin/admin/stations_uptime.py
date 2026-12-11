@@ -59,9 +59,9 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def status_badge(self, obj):
         return show.uptime_status(obj)
 
-    @display(description=_("Latency (ms)"), ordering='latency_ms')
+    @display(description=_("Latency"), ordering='latency_ms')
     def latency_cell(self, obj):
-        return obj.latency_ms if obj.latency_ms > 0 else None
+        return show.latency(obj)
 
     @display(description=_("Checked"), ordering='timestamp')
     def checked_cell(self, obj):
@@ -83,7 +83,7 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
 
     def get_ui_key_facts(self, request, obj):
         return [
-            DetailRow(_("Latency"), f'{obj.latency_ms} ms' if obj.latency_ms > 0 else None),
+            DetailRow(_("Latency"), show.latency(obj)),
             DetailRow(_("Checked"), show.ago(obj.timestamp)),
             DetailRow(_("Checked by"), show.uptime_checked_by(obj)),
         ]

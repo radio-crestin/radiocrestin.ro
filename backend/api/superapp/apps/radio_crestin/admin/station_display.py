@@ -5,6 +5,7 @@ Nothing here queries: it reads what the lists and record pages fetched (their se
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
@@ -232,6 +233,13 @@ def song_cover(song, now_playing=None):
     """The song's cover as the apps show it: the now playing's, else the song's (station logos left out)."""
     url = getattr(now_playing, 'thumbnail_url', None) or (song.thumbnail_url if song is not None else None)
     return clean_song_thumbnail_url(url)
+
+
+def latency(uptime):
+    """An uptime check's latency in words ("3,792 ms"), or None when nothing was measured."""
+    if uptime is None or not uptime.latency_ms or uptime.latency_ms <= 0:
+        return None
+    return _('%(ms)s ms') % {'ms': number_format(uptime.latency_ms, force_grouping=True)}
 
 
 def order(value):

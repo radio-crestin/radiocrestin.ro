@@ -333,6 +333,7 @@ class LiveListsTests(StationsThemeTestCase):
         for words in ('Up', 'Down', 'Not reporting', 'Not checked', 'Station disabled'):
             self.assertContains(response, f'>{words}</span>')
         self.assertContains(response, 'Its streaming pod')
+        self.assertContains(response, '120 ms')  # on a phone the column's title is hidden: the cell says its unit
         down = self.client.get(f'{url}?view=down')
         self.assertEqual({row.station_id for row in down.context['cl'].result_list}, {self.down.pk})
         quiet = self.client.get(f'{url}?view=not_reporting')
