@@ -111,10 +111,13 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
 - **My details** (music producers): name, picture, website, email, where its songs are.
 - **Terms**: what stands, a new version to accept (who doesn't agree deletes its account before it applies), the
   decisions so far.
-- **My account**: the sign-in (the password through the account pages), the owner and its representative
-  ("Change"), a station owner's public contacts (for its stations without their own; "Change" opens their page,
-  `/portal/partener/contacte/`, reached only from here), the terms, the emails it gets (`views/account.py`
-  `EmailPreferencesForm`: a station owner's switch for the email about each new review), and leaving.
+- **My account**: the sign-in, the owner and its representative, a station owner's public contacts (for its stations
+  without their own), the terms, the emails it gets (a station owner's switch for the email about each new review),
+  and leaving. Each "Change", "Change password" and "Delete account" opens in admin_portal's centered dialog (the
+  user, 2026-12-11); a save closes it and loads only its section again (`views/pages.py` `SectionDialogMixin`; each
+  section of `account.html` is a partial named by its id). Their addresses (`/portal/partener/cont/titular/`,
+  `/portal/partener/contacte/`, `/portal/partener/cont/emailuri/`, `/accounts/password/change/`) are pages when
+  opened directly. The password dialog is the authentication app's (`PasswordChangeInDialog`), for staff too.
 - Forms inside the admin use the admin's own field size (`el-input`, 32 px); the first steps, in the sign-in card,
   the large one (`forms.large_inputs`). The stream address and WhatsApp fields follow the same sizes, the play button
   as tall as its input; fields side by side keep their labels on one line.
