@@ -112,16 +112,16 @@ REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_
 
 
 class OwnershipForm(RulesForm):
-    """Who owns it (a person, a company or an organization) and, for the last two, who represents it. A person is
-    its own representative: its name, the account's address and its phone."""
+    """Who owns it, an organization (a company, an association, a church) or a person, and who represents an
+    organization. A person is its own representative: its name, the account's address and its phone."""
 
     specs = OWNER_SPECS
     owner_type = forms.ChoiceField(
         label=_('The owner is'), choices=[(key, label) for key, label, _hint in copy.OWNER_TYPES],
         widget=forms.RadioSelect(attrs={'class': 'el-radio'}),
         error_messages={'required': copy.error('required'), 'invalid_choice': copy.error('invalid_choice')})
-    legal_name = text(_("Owner's name"), hint=_("The organization's or the company's name, or the person's full "
-                                                "name, as in the documents."))
+    legal_name = text(_("Owner's name"), hint=_("The organization's name, or the person's full name, as in the "
+                                                "documents."))
     tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder='RO12345678')
     registration_number = text(_('Registration number (optional)'),
                                hint=_('From the Trade Register or the register of associations.'))
@@ -140,6 +140,11 @@ class OwnershipForm(RulesForm):
     def __init__(self, *args, account_email: str = '', **kwargs):
         super().__init__(*args, **kwargs)
         self.account_email = account_email
+
+    def owner_type_cards(self):
+        """Each owner type's radio with its hint, for the cards (owner_fields.html)."""
+        hints = {value: hint for value, _label, hint in copy.OWNER_TYPES}
+        return [(choice, hints.get(choice.data['value'], '')) for choice in self['owner_type']]
 
     def required_names(self, values):
         if values.get('owner_type') == OwnerType.INDIVIDUAL:

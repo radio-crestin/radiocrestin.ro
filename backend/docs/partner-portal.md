@@ -65,9 +65,10 @@ Signing in, out and the forgotten password are the admin's (allauth: lockouts, r
 1. The password (the link above).
 2. The terms (`/portal/partener/incepe/termeni/`): the current version's confirmations, each ticked
    (`TermsDecision`, explicit).
-3. The owner (`/portal/partener/incepe/titular/`): individual, company or organisation, with its legal details; a
-   company or an organisation names its legal representative (name, role, email, phone); an individual is its own
-   (role "Titular", the login's email). Saved into the owner (`apply_legal_details`) and recorded as an
+3. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   entity, with its fiscal code and registration number) or an individual, with its legal details; an organization
+   names its legal representative (name, role, email, phone); an individual is its own (role "Titular", the login's
+   email). Saved into the owner (`apply_legal_details`) and recorded as an
    `AgreementAnswer` (evidence), with the signer's copy of the email.
 
 The guard sends the partner to the first step not done (`services/onboarding.py`, `views/pages.py`); they resume

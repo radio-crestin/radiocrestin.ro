@@ -58,16 +58,23 @@ class OnboardingTests(PortalTestCase):
         self.account.refresh_from_db()
         self.assertIsNotNone(self.account.onboarded_at)
 
-    def test_a_company_names_its_representative(self):
+    def test_the_owner_is_an_organization_or_an_individual(self):
         self.accept_terms()
-        response = self.identify(owner_type='company', tax_id='', representative_name='', representative_role='')
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertEqual(page.count('name="owner_type"'), 2)
+        self.assertIn('A company, an association, a church or another legal entity', page)
+        self.assertContains(self.identify(owner_type='company'), 'Choose one of the options.', status_code=422)
+
+    def test_an_organization_names_its_representative(self):
+        self.accept_terms()
+        response = self.identify(owner_type='organization', tax_id='', representative_name='', representative_role='')
         self.assertContains(response, 'Fill in this field.', status_code=422)
         with patch(EMAILS):
-            self.identify(owner_type='company')
+            self.identify(owner_type='organization')
         owner = self.agreement.owner
         owner.refresh_from_db()
         self.assertEqual((owner.owner_type, owner.legal_name, owner.representative_name, owner.representative_role),
-                         ('company', 'Asociația Exemplu', 'Ana Exemplu', 'Președinte'))
+                         ('organization', 'Asociația Exemplu', 'Ana Exemplu', 'Președinte'))
         self.agreement.refresh_from_db()
         answer = self.agreement.latest_answer
         self.assertEqual((answer.decision, answer.legal_name, answer.terms_version),

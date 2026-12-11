@@ -11,7 +11,10 @@ answers this release, deprecated.
   - `name`: what we call it (the main station's name at first); `email`: where we write to it (the update emails).
   - Its legal details: `owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
     `rights_info`, and its representative (`representative_name`, `_role`, `_email`, `_phone`). Private: never
-    sent back by any API.
+    sent back by any API. `owner_type` is `organization` (a company, an association, a church: any legal entity,
+    which names a representative) or `individual` (its own representative). Until 2026-12-11 it could also be
+    `company`: owners were moved to `organization` (migration 0092); answers keep `company` as signed, shown as
+    "Organization (company)", and an answer that still says it makes an organization.
   - Its **public contacts**, for the listeners of every one of its stations: `public_email`, `phone`, `whatsapp`.
 - **`Stations.owner`**: each station has at most one owner. A station's own `email`, `phone` and `whatsapp`, when
   set, override the owner's: `/api/v1/stations` and GraphQL send the station's own value, else its owner's (same

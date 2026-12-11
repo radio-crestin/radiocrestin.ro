@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 
-from ..models import LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, StationOwner, Stations
+from ..models import LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, StationOwner, Stations, owner_type_of
 from . import station_platforms, web_deploy
 
 # The owner's public contacts and the station's own field for each.
@@ -140,7 +140,9 @@ def shown_contact(station: Stations, field: str) -> str:
 # After an answer ---------------------------------------------------------------------------------------------
 
 def apply_legal_details(owner: StationOwner, answer):
-    """The owner's legal details and representative, from its accepted answer (private, so not reviewed)."""
+    """The owner's legal details and representative, from its accepted answer (private, so not reviewed). An answer
+    that says "company" (signed before 2026-12-11) makes an organization."""
     for field in LEGAL_FIELDS:
         setattr(owner, field, getattr(answer, field))
+    owner.owner_type = owner_type_of(owner.owner_type)
     owner.save(update_fields=[*LEGAL_FIELDS, 'updated_at'])
