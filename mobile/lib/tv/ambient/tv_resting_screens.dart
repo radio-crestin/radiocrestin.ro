@@ -279,10 +279,22 @@ class _TvNowPlayingFlashState extends State<TvNowPlayingFlash>
 
 /// The verse of the day over a picture, after a while with nothing played
 /// and nothing pressed (Apple TV's `DailyVerseView`).
+///
+/// In the lower left corner, the station heard last, in focus: OK plays it
+/// and the verse gives way to its playing screen ([TvPlayLastStation]).
 class TvVerseScreen extends StatelessWidget {
-  const TvVerseScreen({super.key, required this.appear});
+  const TvVerseScreen({
+    super.key,
+    required this.appear,
+    this.lastStation,
+    this.onPlayLast,
+  });
 
   final Animation<double> appear;
+
+  /// The station heard last; none before the first one plays.
+  final Station? lastStation;
+  final VoidCallback? onPlayLast;
 
   @override
   Widget build(BuildContext context) {
@@ -351,10 +363,95 @@ class TvVerseScreen extends StatelessWidget {
             ),
           ),
         ),
+        if (lastStation case final station?)
+          Positioned(
+            left: TvRestingLayout.sideInset,
+            bottom: TvRestingLayout.bottomInset,
+            child: FadeTransition(
+              opacity: appear,
+              child: TvPlayLastStation(station: station, onPlay: onPlayLast),
+            ),
+          ),
         // Dimmed all over already: no shade of its own.
         TvBrandInCorner(opacity: appear),
         TvNightDim(appear: appear),
       ],
+    );
+  }
+}
+
+/// The station heard last, on the verse of the day: its logo, its name and
+/// a play symbol, black on a white capsule, as a control in focus. It is
+/// the screen's only control: the resting screen takes OK for it
+/// (`TvIdleLayer`), any other press wakes the screen (the user: "on the
+/// Bible verse, display in the bottom left corner a way to open the last
+/// played station and that to be focused, on tap it will start it's
+/// playback"). Apple TV's verse has the same.
+class TvPlayLastStation extends StatelessWidget {
+  const TvPlayLastStation({super.key, required this.station, this.onPlay});
+
+  final Station station;
+  final VoidCallback? onPlay;
+
+  static const _logoSide = 34.0;
+  static const _height = _logoSide + 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final String name = station.title;
+    final logo = TvArtwork.logo(station);
+    return Semantics(
+      button: true,
+      focused: true,
+      label: 'Ascultă $name',
+      onTap: onPlay,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onPlay,
+        child: Container(
+          height: _height,
+          padding: const EdgeInsets.fromLTRB(7, 7, 16, 7),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(_height / 2),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x66000000), blurRadius: 20, offset: Offset(0, 8)),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(_logoSide / 2),
+                child: SizedBox.square(
+                  dimension: _logoSide,
+                  child: logo == null
+                      ? const ColoredBox(color: TvColors.surfaceVariant)
+                      : Image(image: logo, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.play_arrow_rounded,
+                  color: Colors.black, size: 24),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

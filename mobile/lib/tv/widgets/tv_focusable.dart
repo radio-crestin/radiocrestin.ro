@@ -54,7 +54,8 @@ class TvFocusable extends StatefulWidget {
   /// How long the centre button is held before it counts as held.
   static const longPressDelay = Duration(milliseconds: 450);
 
-  static final _selectKeys = {
+  /// The remote's OK and the keys that count as it.
+  static final selectKeys = {
     LogicalKeyboardKey.select,
     LogicalKeyboardKey.enter,
     LogicalKeyboardKey.numpadEnter,
@@ -120,7 +121,7 @@ class _TvFocusableState extends State<TvFocusable> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
-    if (TvFocusable._selectKeys.contains(key)) return _onSelectKey(event);
+    if (TvFocusable.selectKeys.contains(key)) return _onSelectKey(event);
     if (key == LogicalKeyboardKey.contextMenu &&
         widget.onLongPress != null) {
       if (event is KeyDownEvent) widget.onLongPress!();

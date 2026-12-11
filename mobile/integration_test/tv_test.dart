@@ -1908,6 +1908,55 @@ void main() {
       final after = Stations.bySlug(app.audio.currentStation.value!.slug);
       await expectPlays(app, after, since: channelAt);
     });
+
+    test(
+        'on the verse of the day the station heard last stands in focus in '
+        'the lower left corner: OK plays it, and its playing screen takes '
+        'the verse\'s place; any other press only wakes the screen',
+        (app) async {
+      TvAmbientSettings.instance.setVerseDelay(3);
+      addTearDown(() => TvAmbientSettings.instance.setVerseDelay(60));
+      bool onVerse() => find.byType(TvVerseScreen).evaluate().isNotEmpty;
+      final button = find.byType(TvPlayLastStation);
+
+      final pressedAt = await app.pressCard(Stations.alpha);
+      await expectPlays(app, Stations.alpha, since: pressedAt);
+      await app.pressRemote(LogicalKeyboardKey.mediaPlayPause);
+      await app.waitFor(() => !app.audio.playbackState.value.playing,
+          reason: 'Play/Pause to pause');
+      await app.waitFor(onVerse,
+          reason: 'the verse 3 s after the last press, nothing playing',
+          timeout: const Duration(seconds: 15));
+      expect(app.tester.widget<TvPlayLastStation>(button).station.slug,
+          Stations.alpha.slug,
+          reason: 'the station heard last on the verse');
+      final screen = app.tester.getSize(find.byType(TvVerseScreen));
+      final at = app.tester.getRect(button);
+      expect(at.left, moreOrLessEquals(TvRestingLayout.sideInset));
+      expect(at.bottom,
+          moreOrLessEquals(screen.height - TvRestingLayout.bottomInset),
+          reason: 'in the lower left corner');
+
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.waitFor(() => !onVerse() && focusedButton(app) == 'Redă',
+          reason: 'Down to wake the screen on the station page');
+      expect(app.audio.playbackState.value.playing, isFalse,
+          reason: 'Down played nothing');
+
+      await app.waitFor(onVerse,
+          reason: 'the verse again 3 s later',
+          timeout: const Duration(seconds: 15));
+      final playAt = DateTime.now();
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await expectPlays(app, Stations.alpha, since: playAt);
+      await app.waitFor(() => !onVerse() && rests(),
+          reason: 'its playing screen in the verse\'s place');
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'idle-wake',
+          reason: 'the screen rests on: the next press only wakes it');
+      await app.pressRemote(LogicalKeyboardKey.arrowDown);
+      await app.waitFor(() => !rests() && focusedButton(app) == 'Pauză',
+          reason: 'a press to wake the screen on the page, play in focus');
+    });
   });
 
   group('Background pictures', () {
