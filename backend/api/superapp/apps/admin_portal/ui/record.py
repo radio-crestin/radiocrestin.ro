@@ -361,10 +361,15 @@ def field_value(model_admin: Any, request: HttpRequest, obj: Any, admin_field: A
     if (shaped := _shaped(obj, found, raw)) is not None:
         return shaped
     value = admin_field.contents() if admin_field.is_readonly else ui_value(admin_field.field)
-    return EMPTY if value is None or strip_tags(str(value)).strip() in ("", "-") else value
+    return EMPTY if value is None or _blank(value) else value
 
 
 EMPTY = "—"
+
+
+def _blank(value: Any) -> bool:
+    """Nothing to show: no text, and no picture (a preview is an <img> alone: not blank)."""
+    return strip_tags(str(value)).strip() in ("", "-") and "<img" not in str(value)
 HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
@@ -704,7 +709,7 @@ def _cell(related_admin: Any, name: Any, row: Any) -> tuple[Any, bool]:
 
 def _or_empty(shown: Any) -> Any:
     """"—" for a cell with nothing in it (Django's "-" and "" alike)."""
-    return EMPTY if strip_tags(str(shown)).strip() in ("", "-") else shown
+    return EMPTY if _blank(shown) else shown
 
 
 def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[TableModule]:

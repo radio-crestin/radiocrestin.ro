@@ -29,6 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import decimal
 import re
+from html import unescape
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -294,7 +295,8 @@ def _cell_html(cl: ChangeList, result: Any, name: Any, kind: str) -> tuple[SafeS
 def _clipped(html: Any) -> tuple[SafeString, str]:
     """Long text stopped at Stripe's width with "…" (an email at 250 px, other text at 300), and all of it for the
     cell's title."""
-    text = (strip_tags(html) if isinstance(html, SafeString) else str(html)).strip()
+    # unescape: the title is escaped again when drawn ("Rivers &amp; Robots" would show its entity).
+    text = (unescape(strip_tags(html)) if isinstance(html, SafeString) else str(html)).strip()
     email = "@" in text and " " not in text
     return format_html('<span class="el-dt-clip{}">{}</span>', " is-email" if email else "", html), text
 
