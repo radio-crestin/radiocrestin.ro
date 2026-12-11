@@ -1,228 +1,308 @@
-"""The numbers of the portal's "Statistici" (a station owner's own stations only): listeners now, per day and per hour
-of the day, and the songs played with their reviews. Aggregates only: nothing about one listener (no device, IP,
-email or browser) is read or shown.
+"""A station owner's numbers in the admin: its home dashboard (partners/dashboard_widgets.py) and "Songs"
+(admin/partner_songs.py), for its own stations only. Aggregates only: nothing about one listener (device, IP, email,
+browser) is read or shown.
 
 Where they come from:
-- Now: the station's own count (its latest report, if from the last hour) plus the listeners of Radio Creștin's
+- Now: each station's own count (its latest report, if from the last hour) plus the listeners of Radio Creștin's
   stream (sessions active in the last minute), as the apps add them (radio_crestin/services/overview.py).
-- Days, hours and songs: the listening days (radio_crestin/services/listening_days.py), filled from the
-  now-playing history once a day is over: periods end yesterday. A count stands until the station's next report,
-  at most 30 minutes. The average is the time-weighted count while the station reported one; several stations
-  together add their averages (their listeners at the same moment); listening hours add listeners × time.
-- Reviews: the verified reviews (as the apps show them) the song got on the owner's stations, all of them.
+- Days, hours and songs: the listening days (radio_crestin/services/listening_days.py), filled from the now-playing
+  history once a day is over, so today has no numbers until tomorrow. A count stands until the station's next
+  report, at most 30 minutes. A station's average is its time-weighted count while it reported one; several
+  stations together add their averages (their listeners at the same moment); listening hours add listeners × time;
+  the peak is the most listeners one station had at once.
+- Reviews: the verified reviews (those the apps show) a song got on the owner's stations.
 
-Each result is cached per owner a few minutes (overview_cache.kept), and left behind when new days are filled or a
-review changes.
+The station shown: all of the owner's, or the one chosen on the home page (kept in the session). Days are cached per
+set of stations and range a few minutes (overview_cache.kept), left behind as soon as new days are filled.
 """
-import math
-from dataclasses import dataclass
-from datetime import date, timedelta
+from __future__ import annotations
 
-from django.db.models import Avg, Count, F, IntegerField, OuterRef, Q, Subquery, Sum, Value, Window
-from django.db.models.functions import Coalesce, RowNumber
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+
+from django.db.models import Avg, Count, FloatField, IntegerField, OuterRef, Q, Subquery, Sum, Value, Window
+from django.db.models.functions import Cast, Coalesce, NullIf
+from django.http import Http404
 from django.utils import timezone
 
+from superapp.apps.admin_portal.ui.dashboard import Rows
+from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, bucket_start, local_midnight
 from superapp.apps.radio_crestin.models import (
     ListeningSessions, Reviews, StationListeningDay, Stations, StationSongDay,
 )
-from superapp.apps.radio_crestin.services import listening_days, overview, overview_cache
+from superapp.apps.radio_crestin.services import listening_days, overview, overview_cache, station_owners
+from superapp.apps.radio_crestin.services.overview import Metric
 
-PERIODS = (7, 30)
-DEFAULT_DAYS = 7
+from ..access import owner_for
+
 NOW_SECONDS = 60
-PERIOD_SECONDS = 300
-SONGS_PER_PAGE = 25
-LATEST_REVIEWS = 3
-SORTS = {
-    'plays': ('-plays', F('stars').desc(nulls_last=True), 'name'),
-    'rating': (F('stars').desc(nulls_last=True), '-reviews', '-plays', 'name'),
-    'reviews': ('-reviews', F('stars').desc(nulls_last=True), '-plays', 'name'),
-}
-DEFAULT_SORT = 'plays'
+DAYS_SECONDS = 300
+CHOSEN_STATION = 'partners_station'  # the session's key: the station the home page shows (none: all)
+ALL = 'all'
+AVERAGE, HOURS, PEAK, PLAYS = 'average', 'hours', 'peak', 'plays'
+LISTED = 5
 
 
-@dataclass(frozen=True)
-class Period:
-    days: int
-    first: date
-    last: date
-
-    @property
-    def dates(self) -> list[date]:
-        return [self.first + timedelta(days=offset) for offset in range(self.days)]
+# ---------------------------------------------------------------------------------------------------------------------
+# Whose stations
 
 
-def period(days: int, today: date | None = None) -> Period:
-    """The `days` days that ended yesterday (today is filled after midnight)."""
-    last = (today or listening_days.local_day(timezone.now())) - timedelta(days=1)
-    return Period(days, last - timedelta(days=days - 1), last)
+def owned_stations(request) -> list[Stations]:
+    """The signed-in station owner's enabled stations (none for anyone else)."""
+    owner = owner_for(request)
+    return station_owners.stations_of(owner) if owner is not None else []
 
 
-def days_from(value) -> int:
-    try:
-        days = int(value)
-    except (TypeError, ValueError):
-        return DEFAULT_DAYS
-    return days if days in PERIODS else DEFAULT_DAYS
+def choose_station(request, value: str | None) -> None:
+    """Keeps the home page's choice: a station of the owner's (404 for any other), or all of them."""
+    if value is None:
+        return
+    if value in ('', ALL):
+        request.session.pop(CHOSEN_STATION, None)
+        return
+    if not any(str(station.pk) == value for station in owned_stations(request)):
+        raise Http404
+    request.session[CHOSEN_STATION] = int(value)
 
 
-def _key(name: str, owner_id: int, stations: list[Stations], *parts) -> str:
-    ids = ','.join(str(station.pk) for station in stations)
-    return ':'.join(['partners:stats', name, str(owner_id), ids, *map(str, parts)])
+def chosen_station(request, owned: list[Stations] | None = None) -> Stations | None:
+    """The station chosen (one of the owner's still), or the only one."""
+    owned = owned_stations(request) if owned is None else owned
+    if len(owned) == 1:
+        return owned[0]
+    chosen = request.session.get(CHOSEN_STATION)
+    return next((station for station in owned if station.pk == chosen), None)
+
+
+def shown_stations(request) -> list[Stations]:
+    owned = owned_stations(request)
+    chosen = chosen_station(request, owned)
+    return [chosen] if chosen else owned
+
+
+def _ids(stations) -> tuple[int, ...]:
+    return tuple(sorted(station.pk for station in stations))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Listeners now
 
 
-def listening_now(owner_id: int, stations: list[Stations]) -> dict[int, int | None]:
-    """Each station's listeners now (None: no count from the last hour and nobody on our stream), kept a minute."""
-    return overview_cache.kept(_key('now', owner_id, stations), NOW_SECONDS, lambda: _listening_now(stations))
+@dataclass(frozen=True)
+class Now:
+    reported: int | None  # the station's own count, reported in the last hour
+    ours: int  # listening through Radio Creștin's stream
+
+    @property
+    def total(self) -> int | None:
+        return None if self.reported is None and not self.ours else (self.reported or 0) + self.ours
 
 
-def _listening_now(stations: list[Stations]) -> dict[int, int | None]:
+def listening_now(stations) -> dict[int, Now]:
+    """Each station's listeners now (one query), kept a minute."""
+    ids = _ids(stations)
+    return overview_cache.kept(f'partners:now:{ids}', NOW_SECONDS, lambda: _listening_now(ids))
+
+
+def _listening_now(ids) -> dict[int, Now]:
     now = timezone.now()
     ours = (
         ListeningSessions.objects.filter(station_id=OuterRef('pk'), is_active=True,
                                          last_activity__gte=now - overview.LIVE_SESSION)
         .order_by().values('station_id').annotate(n=Count('pk')).values('n')
     )
-    fresh = now - overview.FRESH_REPORT
-    rows = Stations.objects.filter(pk__in=[station.pk for station in stations]).values(
+    rows = Stations.objects.filter(pk__in=ids).values(
         'pk', 'latest_station_now_playing__listeners', 'latest_station_now_playing__updated_at',
     ).annotate(ours=Coalesce(Subquery(ours, output_field=IntegerField()), Value(0)))
+    fresh = now - overview.FRESH_REPORT
     found = {}
     for row in rows:
-        reported = row['latest_station_now_playing__listeners']
-        updated = row['latest_station_now_playing__updated_at']
-        if reported is None or updated is None or updated < fresh:
-            found[row['pk']] = row['ours'] or None
-        else:
-            found[row['pk']] = reported + row['ours']
+        reported, updated = row['latest_station_now_playing__listeners'], row['latest_station_now_playing__updated_at']
+        found[row['pk']] = Now(reported if updated is not None and updated >= fresh else None, row['ours'])
     return found
 
 
-def total(values) -> int | None:
-    known = [value for value in values if value is not None]
-    return sum(known) if known else None
+def total_now(now: dict[int, Now]) -> Now:
+    reported = [value.reported for value in now.values() if value.reported is not None]
+    return Now(sum(reported) if reported else None, sum(value.ours for value in now.values()))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# A period's audience
+# Days
 
 
 @dataclass(frozen=True)
 class Day:
+    """One station's listening day (StationListeningDay), as the numbers below read it."""
+
+    station_id: int
     day: date
-    average: int | None  # listeners on average that day (None: no count)
+    listener_seconds: int
+    reported_seconds: int
     peak: int | None
-    hours: float  # listening hours
-
-
-@dataclass(frozen=True)
-class StationAudience:
-    pk: int
-    average: int | None
-    peak: int | None
-    peak_day: date | None
-    hours: float
     plays: int
+    listener_seconds_by_hour: tuple[int, ...]
+    reported_seconds_by_hour: tuple[int, ...]
 
 
-@dataclass(frozen=True)
-class Audience:
-    period: Period
-    average: int | None
-    hours: float
-    plays: int
-    days: list[Day]
-    by_hour: list[int | None]  # listeners on average at each hour of the day (Bucharest), 0-23
-    stations: dict[int, StationAudience]
-    first_day: date | None  # the first day with numbers in the period
-
-    @property
-    def has_days(self) -> bool:
-        return self.first_day is not None
-
-    @property
-    def has_counts(self) -> bool:
-        return self.average is not None
-
-    @property
-    def busiest_hours(self) -> list[int]:
-        """The three hours of the day with the most listeners, the busiest first."""
-        ranked = sorted((value, hour) for hour, value in enumerate(self.by_hour) if value)
-        return [hour for _value, hour in reversed(ranked[-3:])]
+def days_of(stations, first: date, last: date) -> list[Day]:
+    """The stations' days from `first` to `last` (one query), kept a few minutes."""
+    ids = _ids(stations)
+    if not ids or first > last:
+        return []
+    return overview_cache.kept(f'partners:days:{ids}:{first}:{last}', DAYS_SECONDS,
+                               lambda: _days(ids, first, last), overview_cache.LISTENING)
 
 
-def audience(owner_id: int, stations: list[Stations], days: int) -> Audience:
-    window = period(days)
-    return overview_cache.kept(_key('audience', owner_id, stations, days, window.last), PERIOD_SECONDS,
-                               lambda: _audience(stations, window), overview_cache.LISTENING)
+def _days(ids, first, last) -> list[Day]:
+    rows = StationListeningDay.objects.filter(station_id__in=ids, day__gte=first, day__lte=last).order_by('day')
+    return [
+        Day(row.station_id, row.day, row.listener_seconds, row.reported_seconds, row.peak_listeners, row.plays,
+            tuple(row.listener_seconds_by_hour or ()), tuple(row.reported_seconds_by_hour or ()))
+        for row in rows
+    ]
+
+
+def day_range(start: datetime, end: datetime) -> tuple[date, date]:
+    """The calendar days of [start, end), in the current time zone (the dashboard's dates)."""
+    return timezone.localtime(start).date(), timezone.localtime(end - timedelta(microseconds=1)).date()
+
+
+def listening_hours(listener_seconds: float) -> float:
+    """Listener-seconds as hours: whole from 10, one decimal under."""
+    hours = listener_seconds / 3600
+    return round(hours) if hours >= 10 else round(hours, 1)
 
 
 def _ratio(listener_seconds: float, reported_seconds: float) -> float | None:
     return listener_seconds / reported_seconds if reported_seconds else None
 
 
-def _audience(stations: list[Stations], window: Period) -> Audience:
-    """One query: the stations' days in the period."""
-    rows = list(StationListeningDay.objects.filter(
-        station_id__in=[station.pk for station in stations], day__gte=window.first, day__lte=window.last,
-    ).order_by('day', 'station_id'))
-    by_day: dict[date, list[StationListeningDay]] = {}
-    by_station: dict[int, list[StationListeningDay]] = {}
-    for row in rows:
-        by_day.setdefault(row.day, []).append(row)
-        by_station.setdefault(row.station_id, []).append(row)
-
-    days = []
-    for day in window.dates:
-        found = by_day.get(day, [])
-        averages = [_ratio(row.listener_seconds, row.reported_seconds) for row in found]
-        days.append(Day(
-            day, _rounded(total(averages)), max((row.peak_listeners for row in found if row.peak_listeners is not None),
-                                                default=None),
-            sum(row.listener_seconds for row in found) / 3600,
-        ))
-
-    station_audiences = {pk: _station_audience(pk, found) for pk, found in by_station.items()}
-    hourly = [total(_station_hour(found, hour) for found in by_station.values()) for hour in range(listening_days.HOURS)]
-    return Audience(
-        period=window,
-        average=_rounded(total(_ratio(sum(r.listener_seconds for r in found), sum(r.reported_seconds for r in found))
-                               for found in by_station.values())),
-        hours=sum(row.listener_seconds for row in rows) / 3600,
-        plays=sum(row.plays for row in rows),
-        days=days,
-        by_hour=[_rounded(value) for value in hourly],
-        stations=station_audiences,
-        first_day=rows[0].day if rows else None,
-    )
-
-
-def _station_audience(pk: int, found: list[StationListeningDay]) -> StationAudience:
-    peaked = max((row for row in found if row.peak_listeners is not None), key=lambda row: row.peak_listeners,
-                 default=None)
-    return StationAudience(
-        pk=pk,
-        average=_rounded(_ratio(sum(row.listener_seconds for row in found), sum(row.reported_seconds for row in found))),
-        peak=peaked.peak_listeners if peaked else None,
-        peak_day=peaked.day if peaked else None,
-        hours=sum(row.listener_seconds for row in found) / 3600,
-        plays=sum(row.plays for row in found),
-    )
-
-
-def _station_hour(found: list[StationListeningDay], hour: int) -> float | None:
-    """One station's average at `hour` of the day over its days."""
-    listener_seconds = sum(row.listener_seconds_by_hour[hour] for row in found if row.listener_seconds_by_hour)
-    reported_seconds = sum(row.reported_seconds_by_hour[hour] for row in found if row.reported_seconds_by_hour)
-    return _ratio(listener_seconds, reported_seconds)
-
-
 def _rounded(value: float | None) -> int | None:
     return round(value) if value is not None else None
+
+
+def _added(values) -> float | None:
+    known = [value for value in values if value is not None]
+    return sum(known) if known else None
+
+
+def measure(days: list[Day], kind: str) -> float | int | None:
+    """One number of a set of days (None when there is none): the average (each station's time-weighted, added),
+    listening hours, the peak (one station's), or the songs played."""
+    if not days:
+        return None
+    if kind == HOURS:
+        return listening_hours(sum(day.listener_seconds for day in days))
+    if kind == PLAYS:
+        return sum(day.plays for day in days)
+    if kind == PEAK:
+        return max((day.peak for day in days if day.peak is not None), default=None)
+    by_station: dict[int, list[Day]] = {}
+    for day in days:
+        by_station.setdefault(day.station_id, []).append(day)
+    return _rounded(_added(
+        _ratio(sum(day.listener_seconds for day in found), sum(day.reported_seconds for day in found))
+        for found in by_station.values()
+    ))
+
+
+def _hour_measure(hours: list[tuple[int, int, int]], kind: str) -> float | int | None:
+    """`measure` of (station, listener seconds, reported seconds) of one hour: only the average and the hours."""
+    if not hours or kind not in (AVERAGE, HOURS):
+        return None
+    if kind == HOURS:
+        return listening_hours(sum(seconds for _station, seconds, _reported in hours))
+    by_station: dict[int, list[int]] = {}
+    for station, seconds, reported in hours:
+        totals = by_station.setdefault(station, [0, 0])
+        totals[0] += seconds
+        totals[1] += reported
+    return _rounded(_added(_ratio(seconds, reported) for seconds, reported in by_station.values()))
+
+
+def _bucketed(days: list[Day], interval: str, kind: str) -> dict[datetime, float | int | None]:
+    """`measure` per bucket of the dashboard's interval; an hour's from the days' hours of the day (Bucharest)."""
+    if interval != HOUR:
+        groups: dict[datetime, list[Day]] = {}
+        for day in days:
+            groups.setdefault(bucket_start(local_midnight(day.day), interval), []).append(day)
+        return {bucket: measure(found, kind) for bucket, found in groups.items()}
+    hours: dict[datetime, list[tuple[int, int, int]]] = {}
+    for day in days:
+        for hour, (seconds, reported) in enumerate(zip(day.listener_seconds_by_hour, day.reported_seconds_by_hour,
+                                                       strict=False)):
+            moment = datetime.combine(day.day, time(hour), listening_days.DAY_TIME_ZONE)
+            hours.setdefault(bucket_start(moment, HOUR), []).append((day.station_id, seconds, reported))
+    return {bucket: _hour_measure(found, kind) for bucket, found in hours.items()}
+
+
+def metric(stations, window, kind: str) -> Metric:
+    """One number over the dashboard's window, per bucket, and the same for the period it is compared with. A bucket
+    without days (today, before the numbers were kept) is a gap; the compared period counts only the buckets whose
+    counterpart has numbers, so a week with today in it compares with the same six days before."""
+    first, last = day_range(window.start, window.end)
+    current = days_of(stations, first, last)
+    per_bucket = _bucketed(current, window.interval, kind)
+    points = [(bucket, per_bucket.get(bucket)) for bucket in window.buckets()]
+    value = measure(current, kind)
+    if not window.compared:
+        return Metric(value, None, points)
+    compare_first, compare_last = day_range(window.compare_start, window.compare_end)
+    earlier = days_of(stations, compare_first, compare_last)
+    earlier_per_bucket = _bucketed(earlier, window.interval, kind)
+    pairs = list(zip(window.buckets(), window.compare_buckets(), strict=False))
+    counted = {then for bucket, then in pairs if per_bucket.get(bucket) is not None}
+    kept = [day for day in earlier if _bucket_of(day, window.interval) in counted] if window.interval != HOUR else earlier
+    compare_points = [(bucket, earlier_per_bucket.get(then)) for bucket, then in pairs]
+    if not any(y is not None for _x, y in compare_points):
+        return Metric(value, None, points)
+    return Metric(value, measure(kept, kind), points, compare_points)
+
+
+def _bucket_of(day: Day, interval: str) -> datetime:
+    return bucket_start(local_midnight(day.day), interval)
+
+
+def by_hour(stations, window) -> list[int | None]:
+    """Listeners on average at each hour of the day (0-23, Bucharest) over the window's days."""
+    days = days_of(stations, *day_range(window.start, window.end))
+    hours = []
+    for hour in range(listening_days.HOURS):
+        found = [(day.station_id, day.listener_seconds_by_hour[hour], day.reported_seconds_by_hour[hour])
+                 for day in days if len(day.reported_seconds_by_hour) > hour]
+        hours.append(_hour_measure(found, AVERAGE))
+    return hours
+
+
+def busiest(hours: list[int | None], shown: int = 3) -> list[int]:
+    """The hours of the day with the most listeners, the busiest first."""
+    ranked = sorted(((value, hour) for hour, value in enumerate(hours) if value), reverse=True)
+    return [hour for _value, hour in ranked[:shown]]
+
+
+@dataclass(frozen=True)
+class StationNumbers:
+    pk: int
+    title: str
+    thumbnail_url: str
+    now: int | None
+    average: int | None
+    peak: int | None
+    hours: float | None
+
+
+def per_station(stations, window) -> list[StationNumbers]:
+    """Each station's numbers over the window, the most listened first."""
+    days = days_of(stations, *day_range(window.start, window.end))
+    now = listening_now(stations)
+    rows = []
+    for station in stations:
+        found = [day for day in days if day.station_id == station.pk]
+        rows.append(StationNumbers(station.pk, station.title, station.thumbnail_url or '', now[station.pk].total
+                                   if station.pk in now else None, measure(found, AVERAGE), measure(found, PEAK),
+                                   measure(found, HOURS)))
+    return sorted(rows, key=lambda row: (-(row.average or 0), row.title))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -230,118 +310,107 @@ def _rounded(value: float | None) -> int | None:
 
 
 @dataclass(frozen=True)
-class Review:
-    stars: int
-    message: str
-    created_at: object
-    station: str
-
-
-@dataclass(frozen=True)
-class SongRow:
+class Played:
     pk: int
     name: str
     artist: str
     thumbnail_url: str
     plays: int
-    average: int | None  # listeners on average while it played
-    reviews: int
-    stars: float | None
-    latest: tuple[Review, ...] = ()
+
+
+def top_songs(stations, window, shown: int = LISTED) -> Rows:
+    """The songs most played on the stations in the window's days (one query). Only songs with an artist, as the
+    staff Overview's: station names, jingles and shows come without one."""
+    first, last = day_range(window.start, window.end)
+    rows = list(
+        StationSongDay.objects.filter(station_id__in=_ids(stations), day__gte=first, day__lte=last,
+                                      song__artist__isnull=False)
+        .values('song_id', 'song__name', 'song__artist__name', 'song__thumbnail_url')
+        .annotate(plays=Sum('plays'), in_all=Window(Count('song_id')))
+        .filter(plays__gt=0).order_by('-plays', 'song__name')[:shown]
+    )
+    return Rows([Played(row['song_id'], row['song__name'], row['song__artist__name'] or '',
+                        row['song__thumbnail_url'] or '', row['plays']) for row in rows],
+                rows[0]['in_all'] if rows else 0)
+
+
+def song_period(days: int, today: date | None = None) -> tuple[date, date]:
+    """The `days` days that ended yesterday (the songs' days are filled once a day is over)."""
+    last = (today or listening_days.local_day(timezone.now())) - timedelta(days=1)
+    return last - timedelta(days=days - 1), last
+
+
+def songs_played(queryset, station_ids, first: date, last: date):
+    """Songs (`queryset`) played on the stations from `first` to `last`, each with its plays, its listeners while it
+    played (listener and reported seconds), and its verified reviews on the stations: how many, their average stars."""
+    played = Q(station_days__station_id__in=station_ids, station_days__day__gte=first, station_days__day__lte=last)
+    reviews = Reviews.objects.filter(station_id__in=station_ids, song_id=OuterRef('pk'), verified=True).order_by()
+    return (
+        queryset.annotate(
+            plays=Sum('station_days__plays', filter=played),
+            listener_seconds=Sum('station_days__listener_seconds', filter=played),
+            reported_seconds=Sum('station_days__reported_seconds', filter=played),
+            reviews_count=Coalesce(Subquery(reviews.values('song_id').annotate(n=Count('pk')).values('n')), Value(0)),
+            stars=Subquery(reviews.values('song_id').annotate(average=Avg('stars')).values('average')),
+        )
+        .filter(plays__gt=0)
+        .annotate(
+            # For sorting: the listeners while it played, and the stars with "no review" below every rating.
+            average=Cast('listener_seconds', FloatField()) / NullIf('reported_seconds', 0),
+            stars_rank=Coalesce('stars', Value(-1.0), output_field=FloatField()),
+        )
+    )
+
+
+def average_listeners(song) -> int | None:
+    """A row of `songs_played`: its listeners on average while it played."""
+    return _rounded(getattr(song, 'average', None))
 
 
 @dataclass(frozen=True)
-class SongsPage:
-    period: Period
-    rows: list[SongRow]
-    count: int  # songs in all
-    number: int
-    pages: int
-
-    @property
-    def has_previous(self) -> bool:
-        return self.number > 1
-
-    @property
-    def has_next(self) -> bool:
-        return self.number < self.pages
-
-    @property
-    def first_index(self) -> int:
-        return (self.number - 1) * SONGS_PER_PAGE + 1 if self.rows else 0
-
-    @property
-    def last_index(self) -> int:
-        return self.first_index + len(self.rows) - 1 if self.rows else 0
+class SongOnStation:
+    station_id: int
+    title: str
+    plays: int
+    average: int | None
 
 
-def sort_from(value) -> str:
-    return value if value in SORTS else DEFAULT_SORT
-
-
-def songs(owner_id: int, stations: list[Stations], days: int, search: str = '', sort: str = DEFAULT_SORT,
-          page: int = 1) -> SongsPage:
-    window = period(days)
-    key = _key('songs', owner_id, stations, days, window.last, sort, page, search.casefold())
-    return overview_cache.kept(key, PERIOD_SECONDS, lambda: _songs(stations, window, search, sort, page),
-                               overview_cache.LISTENING, overview_cache.REVIEWS)
-
-
-def _songs(stations: list[Stations], window: Period, search: str, sort: str, page: int) -> SongsPage:
-    """Three queries: how many songs, the page's songs (with their reviews' count and average) and their latest
-    reviews."""
-    ids = [station.pk for station in stations]
-    played = StationSongDay.objects.filter(station_id__in=ids, day__gte=window.first, day__lte=window.last)
-    if search:
-        played = played.filter(Q(song__name__icontains=search) | Q(song__artist__name__icontains=search))
-    reviews = Reviews.objects.filter(station_id__in=ids, song_id=OuterRef('song_id'), verified=True).order_by()
-    songs_played = played.values('song_id').annotate(plays=Sum('plays')).filter(plays__gt=0)
-    count = songs_played.count()  # without the reviews' subqueries
-    pages = max(math.ceil(count / SONGS_PER_PAGE), 1)
-    number = min(page, pages)
+def song_on_stations(song_id: int, stations, first: date, last: date) -> list[SongOnStation]:
+    """A song's plays and listeners on each of the stations (one query), the most played first."""
     rows = (
-        songs_played
-        .annotate(
-            name=F('song__name'), artist=F('song__artist__name'), thumbnail_url=F('song__thumbnail_url'),
-            listener_seconds=Sum('listener_seconds'), reported_seconds=Sum('reported_seconds'),
-            reviews=Coalesce(Subquery(reviews.values('song_id').annotate(n=Count('pk')).values('n')), Value(0)),
-            stars=Subquery(reviews.values('song_id').annotate(average=Avg('stars')).values('average')),
-        )
-        .order_by(*SORTS[sort])
+        StationSongDay.objects.filter(song_id=song_id, station_id__in=_ids(stations), day__gte=first, day__lte=last)
+        .values('station_id', 'station__title')
+        .annotate(plays=Sum('plays'), listener_seconds=Sum('listener_seconds'), reported_seconds=Sum('reported_seconds'))
+        .order_by('-plays', 'station__title')
     )
-    page_rows = list(rows[(number - 1) * SONGS_PER_PAGE:number * SONGS_PER_PAGE])
-    latest = _latest_reviews(ids, [row['song_id'] for row in page_rows if row['reviews']], several=len(ids) > 1)
-    return SongsPage(
-        period=window,
-        rows=[
-            SongRow(
-                pk=row['song_id'], name=row['name'], artist=row['artist'] or '', thumbnail_url=row['thumbnail_url'] or '',
-                plays=row['plays'], average=_rounded(_ratio(row['listener_seconds'], row['reported_seconds'])),
-                reviews=row['reviews'], stars=round(row['stars'], 1) if row['stars'] is not None else None,
-                latest=tuple(latest.get(row['song_id'], ())),
-            )
-            for row in page_rows
-        ],
-        count=count, number=number, pages=pages,
-    )
+    return [SongOnStation(row['station_id'], row['station__title'], row['plays'],
+                          _rounded(_ratio(row['listener_seconds'], row['reported_seconds']))) for row in rows]
 
 
-def _latest_reviews(station_ids: list[int], song_ids: list[int], several: bool) -> dict[int, list[Review]]:
-    """The latest LATEST_REVIEWS verified reviews of each song on the stations (one query): stars, words, date and,
-    for an owner of several stations, the station; nothing about the listener."""
-    if not song_ids:
-        return {}
-    rows = (
-        Reviews.objects.filter(station_id__in=station_ids, song_id__in=song_ids, verified=True)
-        .annotate(rank=Window(RowNumber(), partition_by=[F('song_id')], order_by=F('created_at').desc()))
-        .filter(rank__lte=LATEST_REVIEWS)
-        .order_by('song_id', 'rank')
-        .values('song_id', 'stars', 'message', 'created_at', 'station__title')
+@dataclass(frozen=True)
+class Review:
+    pk: int
+    stars: int
+    message: str
+    station: str
+    created_at: datetime
+
+
+def latest_reviews(song_id: int, stations, shown: int = LISTED) -> Rows:
+    """A song's latest verified reviews on the stations, and how many there are (one query): stars, words, station,
+    date; never who wrote it."""
+    rows = list(
+        Reviews.objects.filter(song_id=song_id, station_id__in=_ids(stations), verified=True)
+        .annotate(in_all=Window(Count('pk')))
+        .order_by('-created_at').values('pk', 'stars', 'message', 'station__title', 'created_at', 'in_all')[:shown]
     )
-    found: dict[int, list[Review]] = {}
-    for row in rows:
-        found.setdefault(row['song_id'], []).append(Review(
-            row['stars'], (row['message'] or '').strip(), row['created_at'], row['station__title'] if several else '',
-        ))
-    return found
+    return Rows([Review(row['pk'], row['stars'], (row['message'] or '').strip(), row['station__title'],
+                        row['created_at']) for row in rows], rows[0]['in_all'] if rows else 0)
+
+
+__all__ = [
+    'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'by_hour', 'choose_station', 'chosen_station', 'days_of',
+    'latest_reviews', 'listening_now', 'metric', 'owned_stations', 'per_station', 'shown_stations', 'song_on_stations',
+    'song_period', 'songs_played', 'top_songs', 'total_now',
+]
 

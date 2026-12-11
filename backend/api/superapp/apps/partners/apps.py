@@ -10,7 +10,10 @@ class PartnersConfig(AppConfig):
     verbose_name = _("Partners")
 
     def ready(self):
+        from . import dashboard_widgets
         from .access import sync_after_migrate
+
+        dashboard_widgets.register()  # a station owner's home in the admin (views/home.py)
 
         # After every migrate: the "Parteneri" group as the partner admins declare it (access.py).
         post_migrate.connect(sync_after_migrate, dispatch_uid='superapp_partners_sync_group')
