@@ -17,15 +17,25 @@ the project catalogue `api/locale/ro/LC_MESSAGES/django.po` holds the Romanian. 
 
 After code adds or changes texts: `make messages`, translate the entries it prints in `django.po` (an editor or by
 hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
-`make compilemessages` and look at the pages. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a
-plural, dates and the API's language; it compiles the `.mo` when it is older than the `.po`) and
-`tests/test_romanian_catalogue.py` (CI: no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla).
+`make compilemessages` and look at the pages. A local server shows English for a text until its `.mo` is compiled
+again. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a missing page, a plural, dates, permission
+names and the API's language; it compiles the `.mo` when it is older than the `.po`) and
+`tests/test_romanian_catalogue.py`, in CI, in a second, without a database:
+
+- every text a gettext call or a template tag in `superapp/` shows is in the catalogue, translated, not fuzzy (read
+  as `make messages` reads it); none is formatted before gettext sees it (`_(f"…")`, `_("…" % x)`);
+- in our apps (radio_crestin, partners, radio_crestin_scraping) every model field has a `_()` label, and no label,
+  help text, description or admin message is plain text;
+- no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla.
 
 What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,
 Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of their own), and of allauth (its own
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
 dates); only the texts it leaves in English are added here. A text of ours that Django also has ("Save", "Cancel")
-is translated here, by the glossary: the project catalogue wins.
+is translated here, by the glossary: the project catalogue wins. What other apps never pass through gettext (allauth's
+and Celery beat's field names, Django's permission names, stored in English) gets its words from
+`radio_crestin/foreign_labels.py`, at startup, without a migration. Error pages (400-500 and a refused form) are the
+admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 
 ## Where Romanian applies
 

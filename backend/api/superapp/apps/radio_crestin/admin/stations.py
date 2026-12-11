@@ -28,6 +28,7 @@ from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from import_export import resources
 from unfold.widgets import UnfoldAdminTextInputWidget
 
@@ -588,9 +589,14 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         skipped = queryset.count() - regenerated
 
         if regenerated:
-            messages.success(request, f"Regenerated playlist API key for {regenerated} station(s). Old keys stopped working immediately.")
+            messages.success(request, ngettext(
+                "New playlist API key for %(count)d station: its old key stopped working at once.",
+                "New playlist API keys for %(count)d stations: their old keys stopped working at once.",
+                regenerated) % {'count': regenerated})
         if skipped:
-            messages.warning(request, f"Skipped {skipped} non-playlist station(s).")
+            messages.warning(request, ngettext(
+                "Skipped %(count)d station that isn't a playlist.", "Skipped %(count)d stations that aren't playlists.",
+                skipped) % {'count': skipped})
     regenerate_playlist_api_key.short_description = _("Regenerate playlist API key")
 
     # Asks to confirm on GET (utils/post_actions.py), acts on the POST.
@@ -661,43 +667,49 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             try:
                 station = Stations.objects.get(id=station_id)
                 if station.disabled:
-                    successes.append(f"Station '{station.title}' is disabled - marked as successful")
+                    successes.append(_("%(station)s is disabled: nothing to collect.") % {'station': station.title})
                     return successes, errors
             except Stations.DoesNotExist:
-                errors.append(f"Station {station_id} not found")
+                errors.append(_("Station %(id)s not found.") % {'id': station_id})
                 return successes, errors
 
             task_results = self._execute_station_tasks(station_id, sync=True)
 
             uptime_data = task_results.get('uptime', {})
             if uptime_data.get('success'):
-                status = "UP" if uptime_data.get('is_up') else "DOWN"
-                latency = uptime_data.get('latency_ms', 0)
-                successes.append(f"Uptime check for '{station.title}': {status} ({latency}ms)")
+                status = _("up") if uptime_data.get('is_up') else _("down")
+                successes.append(_("Uptime: %(status)s (%(latency)s ms)") % {
+                    'status': status, 'latency': uptime_data.get('latency_ms', 0)})
             else:
-                errors.append(f"Uptime check failed for '{station.title}': {uptime_data.get('error', 'Unknown error')}")
+                errors.append(_("The uptime check failed: %(error)s") % {
+                    'error': uptime_data.get('error') or _("unknown error")})
 
             if station.rss_feed:
                 rss_data = task_results.get('rss', {})
                 if rss_data.get('success'):
-                    successes.append(f"RSS feed scraped for '{station.title}': {rss_data.get('posts_count', 0)} posts")
+                    count = rss_data.get('posts_count', 0)
+                    successes.append(ngettext("RSS feed: %(count)d post", "RSS feed: %(count)d posts", count) % {
+                        'count': count})
                 else:
-                    errors.append(f"RSS scraping failed for '{station.title}': {rss_data.get('error', 'Unknown error')}")
+                    errors.append(_("The RSS feed failed: %(error)s") % {
+                        'error': rss_data.get('error') or _("unknown error")})
 
             metadata_data = task_results.get('metadata', {})
             if metadata_data.get('success'):
-                successes.append(f"Metadata scraped for '{station.title}': {metadata_data.get('scraped_count', 0)} sources")
+                count = metadata_data.get('scraped_count', 0)
+                successes.append(ngettext("Metadata: %(count)d source", "Metadata: %(count)d sources", count) % {
+                    'count': count})
 
             if metadata_data.get('errors'):
                 for error in metadata_data['errors']:
-                    errors.append(f"Metadata error for '{station.title}': {error}")
+                    errors.append(_("Metadata: %(error)s") % {'error': error})
 
         except ImportError:
-            errors.append("Scraping tasks are not available. Make sure radio_crestin_scraping app is installed.")
+            errors.append(str(_("Scraping tasks are not available. Make sure radio_crestin_scraping app is installed.")))
             if settings.DEBUG:
                 raise
         except Exception as e:
-            errors.append(f"Unexpected error for station {station_id}: {str(e)}")
+            errors.append(_("Unexpected error for station %(id)s: %(error)s") % {'id': station_id, 'error': e})
             if settings.DEBUG:
                 raise
 
@@ -716,9 +728,13 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             all_errors.extend(station_errors)
 
         if all_successes:
-            messages.success(request, f"Processed {processed_stations}/{total_stations} stations successfully. Completed tasks: {len(all_successes)}")
+            messages.success(request, ngettext(
+                "Collected %(count)d station: %(tasks)d tasks done.", "Collected %(count)d stations: %(tasks)d tasks done.",
+                processed_stations) % {'count': processed_stations, 'tasks': len(all_successes)})
         if all_errors:
-            messages.error(request, f"Errors occurred during processing: {len(all_errors)} errors across {processed_stations} stations")
+            messages.error(request, ngettext(
+                "%(count)d error, across %(stations)d stations.", "%(count)d errors, across %(stations)d stations.",
+                len(all_errors)) % {'count': len(all_errors), 'stations': processed_stations})
 
         return HttpResponseRedirect(request.get_full_path())
     scrape_metadata_rss_sync.short_description = _("Scrape metadata, RSS feeds & check uptime (sync)")
@@ -734,18 +750,16 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
                 all_tasks.extend(station_tasks.values())
 
             total_tasks = len(all_tasks)
-            messages.success(
-                request,
-                f"Successfully queued {total_tasks} tasks for {total_stations} stations: "
-                f"{total_stations} uptime checks, {total_stations} metadata tasks, "
-                f"and {total_stations} RSS tasks. All tasks are running in the background."
-            )
+            messages.success(request, ngettext(
+                "Started collecting %(count)d station in the background: its uptime, metadata and RSS feed (%(tasks)d tasks).",
+                "Started collecting %(count)d stations in the background: their uptime, metadata and RSS feed (%(tasks)d tasks).",
+                total_stations) % {'count': total_stations, 'tasks': total_tasks})
         except ImportError:
             messages.error(request, _("Scraping tasks are not available. Make sure radio_crestin_scraping app is installed."))
         except Exception as e:
             if settings.DEBUG:
                 raise
-            messages.error(request, f"Error queuing async tasks: {str(e)}")
+            messages.error(request, _("The background tasks didn't start: %(error)s") % {'error': e})
 
         return HttpResponseRedirect(request.get_full_path())
     scrape_metadata_rss_async.short_description = _("Scrape metadata, RSS feeds & check uptime (async)")
@@ -755,28 +769,23 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         try:
             station = Stations.objects.get(pk=object_id)
             if station.disabled:
-                messages.success(request, _(f"Station '{station.title}' is disabled - marked as successful"))
+                messages.success(request, _("%(station)s is disabled: nothing to collect.") % {'station': station.title})
                 return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
         except Stations.DoesNotExist:
             messages.error(request, _("Station not found."))
             return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
         except Exception as e:
-            messages.error(request, f"Error retrieving station: {str(e)}")
+            messages.error(request, _("The station didn't load: %(error)s") % {'error': e})
             return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
 
         station_successes, station_errors = self._execute_sync_station_tasks_return_results(request, station.id)
 
         if station_successes:
-            messages.success(
-                request,
-                f"Successfully completed {len(station_successes)} tasks for '{station.title}': " +
-                "; ".join(station_successes)
-            )
+            messages.success(request, _("Collected %(station)s: %(results)s.") % {
+                'station': station.title, 'results': "; ".join(map(str, station_successes))})
         if station_errors:
-            messages.error(
-                request,
-                f"Errors occurred for '{station.title}': " + "; ".join(station_errors)
-            )
+            messages.error(request, _("Errors for %(station)s: %(errors)s") % {
+                'station': station.title, 'errors': "; ".join(map(str, station_errors))})
 
         return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
 
@@ -785,30 +794,28 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         try:
             station = Stations.objects.get(pk=object_id)
             if station.disabled:
-                messages.success(request, _(f"Station '{station.title}' is disabled - marked as successful"))
+                messages.success(request, _("%(station)s is disabled: nothing to collect.") % {'station': station.title})
                 return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
         except Stations.DoesNotExist:
             messages.error(request, _("Station not found."))
             return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
         except Exception as e:
-            messages.error(request, f"Error retrieving station: {str(e)}")
+            messages.error(request, _("The station didn't load: %(error)s") % {'error': e})
             return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))
 
         try:
             station_tasks = self._execute_station_tasks(station.id, sync=False)
             total_tasks = len(station_tasks)
 
-            messages.success(
-                request,
-                f"Successfully queued {total_tasks} background tasks for '{station.title}': "
-                f"uptime check, metadata scraping, and RSS scraping. "
-                f"Tasks are running in the background."
-            )
+            messages.success(request, _(
+                "Started collecting %(station)s in the background: its uptime, metadata and RSS feed (%(tasks)d tasks)."
+            ) % {'station': station.title, 'tasks': total_tasks})
         except ImportError:
             messages.error(request, _("Scraping tasks are not available. Make sure radio_crestin_scraping app is installed."))
         except Exception as e:
             if settings.DEBUG:
                 raise
-            messages.error(request, f"Error queuing async tasks for '{station.title}': {str(e)}")
+            messages.error(request, _("The background tasks for %(station)s didn't start: %(error)s") % {
+                'station': station.title, 'error': e})
 
         return redirect(reverse_lazy("admin:radio_crestin_stations_change", args=(object_id,)))

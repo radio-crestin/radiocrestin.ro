@@ -86,6 +86,25 @@ class AdminPagesInRomanianTests(TestCase):
 
         self.assertIn('Stații', titles)
 
+    def test_a_missing_page_is_the_admins_page_in_romanian(self):
+        response = self.client.get('/portal/nu-exista/', **ENGLISH_BROWSER)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, 'Pagina nu a fost găsită', status_code=404)
+        self.assertNotContains(response, 'Not Found', status_code=404)
+
+    def test_permissions_and_other_apps_labels_read_in_romanian(self):
+        from django.contrib.auth.models import Permission
+
+        from superapp.apps.authentication.models import User
+
+        permission = Permission.objects.get(codename='add_stations')
+
+        with translation.override('ro'):
+            self.assertEqual(str(permission).rsplit(' | ', 1)[1], 'Poate adăuga stație')
+            self.assertEqual(str(User._meta.get_field('photo_url').verbose_name), 'URL-ul fotografiei')
+        self.assertEqual(permission.name, 'Can add station')  # the database keeps Django's name
+
     def test_the_sign_in_page_is_romanian(self):
         self.client.logout()
 

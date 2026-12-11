@@ -41,6 +41,8 @@ CSRF_TRUSTED_ORIGINS = environ.get(
     "CSRF_TRUSTED_ORIGINS", ""
 ).split(",") + ['http://localhost:8080', 'http://localhost:3000']
 CSRF_TRUSTED_ORIGINS = [host for host in CSRF_TRUSTED_ORIGINS if host.strip()]
+# A refused form gets the admin's page, in its language (handlers 400-500: superapp/urls.py).
+CSRF_FAILURE_VIEW = "superapp.apps.admin_portal.errors.csrf_failure"
 
 ######################################################################
 # Apps

@@ -178,14 +178,14 @@ class StationForm(RulesForm):
     facebook = text('Facebook', kind='url', placeholder='facebook.com/radio-exemplu')
     public_email = text(_("Station's public email address"), kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
-    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
+    whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
 
 class ContactsForm(RulesForm):
     specs = rc.OWNER_CONTACT_FIELDS
     public_email = text(_('Public email address'), kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
-    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
+    whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
 
 class ProducerForm(RulesForm):
