@@ -359,6 +359,7 @@ SOCIALACCOUNT_PROVIDERS = {}
 SUPERAPP_SECOND_FACTOR_REQUIRED = False
 # The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails.
 ACCOUNT_ADAPTER = "superapp.apps.partners.adapters.PartnerAccountAdapter"
+ACCOUNT_USER_DISPLAY = "superapp.apps.partners.adapters.user_display"
 
 # Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
 SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]
