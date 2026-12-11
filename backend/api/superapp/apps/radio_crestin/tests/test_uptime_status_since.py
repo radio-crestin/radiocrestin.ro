@@ -1,10 +1,13 @@
 """Since when a station is up or down (StationsUptime.status_since): the uptime service keeps it while the state stays
-and moves it when the state flips, in the one UPDATE it already made; the admin shows it on the stations list's Down
-badge, the station's Uptime card and the uptime list (its "Since" column, its Down tab longest down first)."""
+(an ordinary report: one UPDATE) and moves it when the state flips (a second UPDATE, and the outage: test_uptime.py);
+the admin shows it on the stations list's Down badge, the station's Uptime card and the uptime list (its "Since"
+column, its Down tab longest down first)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -62,7 +65,15 @@ class StatusSinceTests(TestCase):
     def test_a_report_is_still_one_query(self):
         report(self.station, True, self.at(0))
         with self.assertNumQueries(1):
+            report(self.station, True, self.at(1))
+
+    def test_a_flip_is_two_updates_and_the_outage(self):
+        report(self.station, True, self.at(0))
+        with CaptureQueriesContext(connection) as queries:
             report(self.station, False, self.at(1))
+        statements = [query['sql'].split()[0] for query in queries.captured_queries
+                      if 'SAVEPOINT' not in query['sql']]  # the test's own transaction
+        self.assertEqual(statements, ['UPDATE', 'UPDATE', 'INSERT'])
 
 
 class LastedTests(TestCase):

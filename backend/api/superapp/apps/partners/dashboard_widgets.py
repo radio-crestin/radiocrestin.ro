@@ -1,7 +1,8 @@
 """A station owner's home in the admin (/portal/ for partners, views/home.py): admin_portal dashboard widgets, as the
 staff Overview's (radio_crestin/overview_widgets.py), on the page PAGE: listeners now, the average, listening
 hours, the peak and the songs played over the toolbar's dates (each against the period before), the busiest hours of
-the day, the most played songs and, for an owner of several, each station. Their numbers: services/stats.py.
+the day, the most played songs, the stream's uptime and its latest outages and, for an owner of several, each
+station. Their numbers: services/stats.py and radio_crestin services/uptime.py.
 
 Only station owners see them (403 for anyone else, staff included). The numbers follow the station chosen on the
 home page (kept in the session, which the fragment's cache key doesn't know): the fragments keep nothing themselves
@@ -13,15 +14,19 @@ from superapp.apps.admin_portal.components.charts import BarChart, Format, LineC
 from superapp.apps.admin_portal.ui.dashboard import register_widget
 from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
+from superapp.apps.radio_crestin import uptime_card
+from superapp.apps.radio_crestin.services import uptime
+
 from . import access
 from .services import stats
 
 PAGE = 'partner'
-LISTENERS, MUSIC = _('Listeners'), _('Music')
+LISTENERS, MUSIC, STREAM = _('Listeners'), _('Music'), _('Stream')
 DEFAULTS = (
     'listening_now', 'average_listeners', 'listening_hours',
     'busiest_hours', 'top_songs',
-    'peak_listeners', 'songs_played', 'stations',
+    'peak_listeners', 'songs_played', 'uptime',
+    'stations', 'outages',
 )
 NUMBER = Format.number()
 COMPARE = 'chart-compare'
@@ -40,6 +45,8 @@ EMPTY_TEXTS = {
     'busiest_hours': _('No listener counts on these days yet'),
     'top_songs': _('No songs counted on these days yet'),
     'stations': _('No enabled stations'),
+    'uptime': uptime_card.EMPTY_TEXT,
+    'outages': _('Your stations were not down on these dates'),
 }
 _specs: dict[str, tuple] = {}
 
@@ -65,6 +72,10 @@ def several_stations(request):
 
 def _stations(query):
     return stats.shown_stations(query.request)
+
+
+def _station_ids(query):
+    return [station.pk for station in _stations(query)]
 
 
 def _x_format(interval):
@@ -169,10 +180,33 @@ def _register_lists():
                'artist, are left out. ') + DAYS_NOTE,
     )
     _add(
-        'stations', _('Your stations'), group=LISTENERS, kind='list', span=2,
+        'stations', _('Your stations'), group=LISTENERS, kind='list', span=3,
         compute=lambda q: stats.per_station(stats.owned_stations(q.request), q.window),
         template='partners/widgets/stations.html', permission=several_stations,
-        info=_('Each station: its listeners on average and at the peak over the chosen dates, and now.'),
+        info=_('Each station: its listeners on average and at the peak over the chosen dates, now, and its uptime.'),
+    )
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The stream
+
+
+UPTIME_INFO = _("The share of time your stations' streams were up, from our stream checks; the bars are the minutes "
+                "down in each interval. Outages are recorded from the day this card was added.")
+
+
+def _register_stream():
+    _add(
+        'uptime', _('Uptime'), group=STREAM, kind='metric', span=2,
+        compute=lambda q: uptime.uptime(_station_ids(q), q.window, q.now),
+        render=lambda data, q: uptime_card.uptime_card(data, q, title=_('Uptime'), info=UPTIME_INFO),
+        empty=lambda data: data.empty, info=UPTIME_INFO,
+    )
+    _add(
+        'outages', _('Latest outages'), group=STREAM, kind='list', span=3,
+        compute=lambda q: uptime.latest_outages(_station_ids(q), q.window, q.now),
+        template='partners/widgets/outages.html',
+        info=_('When your stations were down over the chosen dates, the latest first, and for how long.'),
     )
 
 
@@ -182,6 +216,7 @@ def register():
     _register_period()
     _register_hours()
     _register_lists()
+    _register_stream()
     for slug in sorted(_specs, key=lambda slug: DEFAULTS.index(slug) if slug in DEFAULTS else len(DEFAULTS)):
         title, options = _specs[slug]
         register_widget(slug, title, **options)

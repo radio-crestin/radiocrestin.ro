@@ -64,6 +64,11 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.update_listening_days.update_listening_days',
                 'schedule': crontab(minute=40),  # Hourly: a day is filled once it is over (after 00:30 in Bucharest)
             },
+            # The outage log keeps a year (services/uptime.py).
+            'forget-old-outages': {
+                'task': 'superapp.apps.radio_crestin.tasks.forget_old_outages.forget_old_outages',
+                'schedule': crontab(minute=50, hour=3),
+            },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute

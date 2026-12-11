@@ -105,8 +105,8 @@ A station owner's numbers, aggregates only (never a device, IP, browser or email
 the admin (`/portal/`: `radio_crestin/views/overview.py` hands a partner to partners `views/home.py`; staff keep the
 Overview) is a dashboard of admin_portal widgets on page `partner` (partners `dashboard_widgets.py`; numbers:
 `services/stats.py`): listening now, average listeners, listening hours, peak listeners and songs played over the
-toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; each station,
-for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
+toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; the uptime of
+its streams and their latest outages; each station, for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
 owner's station is a 404). Widgets answer only station owners (403 for staff and producers); a producer's home has no
 numbers.
 
@@ -118,6 +118,12 @@ numbers.
   A count stands until the station's next report, 30 minutes at most. A station's average is its time-weighted count
   while it reported one; stations together add their averages; hours add listeners × time; the peak is one station's.
   Song days are kept 35 days, listening days for good.
+- Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
+  checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
+  year). A station counts from when the log began (its migration; no history before it) or when it was made, until
+  now; an outage still open runs until now; the bars are the minutes down per interval. Disabled stations and
+  stations without a stream check don't count. The staff Overview has the same card for every station, and
+  "Stations down the longest".
 - A day without numbers (today, or before the station reported) is a gap, not a zero, and the period before counts
   only the days whose counterpart has numbers. Days are cached 5 minutes per set of stations and dates, and dropped
   as soon as new days are filled (`overview_cache.LISTENING`).
