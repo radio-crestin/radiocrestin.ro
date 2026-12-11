@@ -61,8 +61,8 @@ class Widget:
     """One widget of one dashboard. ``compute(query)`` returns its data (cached: plain values, dataclasses, model
     instances); ``render(data, query)`` turns it into what the card shows (a chart object) and ``template`` draws the
     body from ``data`` / ``chart`` instead (a list's rows; its context: fragments.py ``WidgetFragment.context``). A
-    "metric" widget's ``render`` returns a MetricCard: the whole card. ``empty(data)`` says when to show the dashed
-    "No data" box instead."""
+    "metric" widget's ``render`` returns a MetricCard: the whole card. ``empty(data)`` says when to show its
+    ``empty_text`` over a shaded chart of its kind (``placeholder``) instead."""
 
     slug: str
     title: str | Promise
@@ -79,14 +79,20 @@ class Widget:
     href: str | Callable[[WidgetQuery], str] = ""  # a URL name or path ("View more"), or a callable
     link_label: str | Promise = ""  # default: "View more" (a list of Rows: "3 of 12 results")
     empty: Callable[[Any], bool] | None = None
-    # The dashed box's words when there is nothing to show ("No new messages"); default "No data". Added by
+    # The words when there is nothing to show ("No new messages"); default "No data". Added by
     # radio-crestin (its Overview says what is missing): a candidate for upstream.
     empty_text: str | Promise = ""
+    # The shaded chart under empty_text (components/charts/placeholder.py: line, area, bar, meter, donut, metric,
+    # list); default the kind's: a metric's number and line, a chart's line, a list's rows. Added by radio-crestin.
+    placeholder: str = ""
     default: bool = False  # on the dashboard of somebody who never changed it
     filtered: bool = True  # follows the toolbar's window (else one cache entry for every window)
     per_user: bool = False  # its numbers differ per person (else per set of permissions)
     timeout: int = 60  # seconds its numbers are kept
     version: Callable[[], Any] | None = None  # changes when the data does: kept numbers are left behind at once
+
+    def placeholder_kind(self) -> str:
+        return self.placeholder or {"metric": "metric", "chart": "line", "list": "list"}[self.kind]
 
     def skeleton_template(self) -> str:
         return self.skeleton or SKELETONS[self.kind]
