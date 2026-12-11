@@ -143,6 +143,7 @@ class ListTests(UnopenedTestCase):
             self.client.get(changelist(view='all'))
         for _ in range(8):
             self.written(self.kids)
+        self.client.get(changelist(view='all'))  # the sidebar's counts, kept a while, count the new rows once
         with CaptureQueriesContext(connection) as many:
             self.client.get(changelist(view='all'))
         self.assertEqual(len(many), len(few))

@@ -13,7 +13,7 @@ from django.utils.formats import date_format
 from django.template.defaultfilters import linebreaksbr
 from django.utils.html import format_html
 from django.utils.timezone import localtime
-from django.utils.translation import gettext_lazy as _, pgettext_lazy
+from django.utils.translation import gettext_lazy as _
 from import_export.resources import ModelResource
 from unfold.contrib.filters.admin import AutocompleteSelectFilter
 from unfold.decorators import display
@@ -81,7 +81,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     actions = ['verify_reviews', 'unverify_reviews']
     actions_detail = ['hide_station_reply', 'show_station_reply']
     fieldsets = (
-        (pgettext_lazy('a listener review', 'Review'), {'fields': ('station', 'song', 'stars', 'message')}),
+        (_('Review'), {'fields': ('station', 'song', 'stars', 'message')}),
         (REPLY_SECTION, {'fields': ('reply_text', 'reply_written', 'reply_visibility', 'reply_emailed')}),
         (REVIEWER_SECTION, {'fields': ('ip_address', 'user_identifier', 'user')}),
         (_('Status'), {'fields': ('verified',)}),

@@ -19,7 +19,7 @@ from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.text import format_lazy
 from django.utils.timezone import localtime
-from django.utils.translation import gettext_lazy as _, pgettext_lazy
+from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
 from unfold.widgets import UnfoldAdminTextareaWidget
 
@@ -40,7 +40,6 @@ from ..models import PartnerReview
 from ..partner_admin import PartnerModelAdmin
 from ..services import reviews
 
-LISTENER_REVIEW = pgettext_lazy('a listener review', 'Review')  # not "Review" as in checking changes
 REPLY_STATES = {'waiting': 'warning', 'replied': 'success', 'hidden': 'danger', 'rating': ''}
 REFUSALS = {
     'empty': _('Write the reply.'),
@@ -156,7 +155,7 @@ class PartnerReviewAdmin(PartnerModelAdmin):
 
     # ------------------------------------------------------------ columns and rows
 
-    @display(description=LISTENER_REVIEW, ordering='created_at')
+    @display(description=_('Review'), ordering='created_at')
     def review_cell(self, obj):
         text = obj.message or _('Stars only, no message')
         short = text[:90] + '…' if len(text) > 90 else text
@@ -217,7 +216,7 @@ class PartnerReviewAdmin(PartnerModelAdmin):
         review = ('station_name', 'song_name', 'rating', 'message_text') if obj and obj.song_id else \
             ('station_name', 'rating', 'message_text')
         reply = ('reply_text', 'reply_written', 'reply_visibility') if obj and obj.station_reply else ('reply_text',)
-        return ((LISTENER_REVIEW, {'fields': review}), (_('Your reply'), {'fields': reply}))
+        return ((_('Review'), {'fields': review}), (_('Your reply'), {'fields': reply}))
 
     def get_ui_detail_title(self, request, obj):
         return _('%(stars)s-star review of %(station)s') % {'stars': obj.stars, 'station': obj.station.title}
