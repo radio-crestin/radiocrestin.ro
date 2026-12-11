@@ -9,9 +9,9 @@ interface Props {
   imageUrl: string;
   fullURL: string;
   noindex?: boolean;
-  // Off on pages whose URL is a secret (the agreement pages, /actualizare-radio/<slug>/<code>/ and /actualizare-producator/…): no analytics see it.
+  // Off on a page whose URL is a secret: no analytics see it.
   analytics?: boolean;
-  // Off on pages rendered on demand (the agreement pages): they show no announcements, and the list is fetched at build.
+  // Off on a page rendered on demand (on the Worker): it shows no announcements, as the list is fetched at build.
   announcements?: boolean;
   // "summary" fits the square logos used by most pages; pages with a wide
   // share image (screenshots) pass "summary_large_image".

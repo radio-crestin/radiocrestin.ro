@@ -1,0 +1,7 @@
+{% extends "partners/base.html" %}
+{% block title %}Titularul{% endblock %}
+{% block content %}
+    {% include "partners/includes/steps.html" %}
+    {% include "partners/includes/page_title.html" with title="Cine deține drepturile" text="Spuneți-ne cine este titularul și cine îl reprezintă. Ultimul pas." %}
+    {% include "partners/includes/ownership_form.html" with submit="Salvați și continuați" %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "partners/base.html" %}
+{% block title %}Adăugați o stație{% endblock %}
+{% block content %}
+    <a class="el-link" href="{% url 'partners:home' %}">← Stațiile mele</a>
+    {% include "partners/includes/page_title.html" with title="Adăugați o stație" text="O stație a dumneavoastră care nu este încă în Radio Creștin. O verificăm și vă scriem." %}
+    {% if can_add %}
+    <form method="post" enctype="multipart/form-data" class="flex flex-col gap-6" novalidate>
+        {% csrf_token %}
+        {% include "partners/includes/form_errors.html" %}
+        <section class="el-card">
+            <div class="el-card-body flex flex-col gap-4">
+                {% include "partners/includes/field.html" with field=form.station_name %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% include "partners/includes/field.html" with field=form.website %}
+                    {% include "partners/includes/field.html" with field=form.listen_url %}
+                </div>
+                {% include "partners/includes/field.html" with field=form.denomination %}
+                {% include "partners/includes/field.html" with field=form.denomination_other %}
+                {% include "partners/includes/field.html" with field=form.description %}
+                {% include "partners/includes/field.html" with field=form.mission %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% include "partners/includes/field.html" with field=form.station_email %}
+                    {% include "partners/includes/field.html" with field=form.facebook_url %}
+                </div>
+                {% include "partners/includes/field.html" with field=form.note %}
+                {% include "partners/includes/field.html" with field=form.logo %}
+            </div>
+        </section>
+        <div class="flex flex-wrap gap-3">
+            <button type="submit" class="el-btn el-btn-primary el-btn-lg">Trimiteți stația</button>
+            <a class="el-btn el-btn-lg" href="{% url 'partners:home' %}">Renunțați</a>
+        </div>
+    </form>
+    {% else %}
+    <div class="el-note el-warn"><div class="el-note-text"><span>Aveți deja {{ max_new }} cereri în verificare. Pentru mai multe, scrieți-ne la contact@radiocrestin.ro.</span></div></div>
+    {% endif %}
+{% endblock %}

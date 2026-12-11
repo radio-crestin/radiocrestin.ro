@@ -1,20 +1,9 @@
 ---
-// A station's secret page, /actualizare-radio/<slug>/<code>/: the owner updates its details and its stations'
-// and confirms its rights. Rendered on the Worker for every visit, with the page's data in the HTML; the code
-// opens it, the slug only reads well. /actualizare-radio/?cod=<code> works too (handy with `astro dev`).
-import { env } from "cloudflare:workers";
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import AgreementForm from "@/components/Agreement/AgreementForm";
-import { loadServerPage, PAGE_HEADERS } from "@/components/Agreement/serverPage";
-import { SEO_STATION_UPDATE } from "@/utils/seo";
+// A station owner's old update link, /actualizare-radio/<slug>/<code>/ (or ?cod=<code>): the update page moved to
+// the partner portal, so the Worker redirects to its access page for the code (utils/partnerPortal.ts).
+import { portalRedirect } from "@/utils/partnerPortal";
 
 export const prerender = false;
 
-const page = await loadServerPage(Astro.url, Astro.request, env.AGREEMENT_PROXY_KEY);
-Astro.response.status = page.status;
-for (const [name, value] of Object.entries(PAGE_HEADERS)) Astro.response.headers.set(name, value);
+return portalRedirect(Astro.url);
 ---
-
-<BaseLayout {...SEO_STATION_UPDATE} title={page.title ?? SEO_STATION_UPDATE.title} analytics={false} announcements={false}>
-  <AgreementForm client:load code={page.code} initial={page.initial} />
-</BaseLayout>

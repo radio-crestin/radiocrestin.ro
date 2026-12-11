@@ -46,8 +46,8 @@
 /.well-known/apple-app-site-association
   Content-Type: application/json
 
-# The secret agreement pages (/actualizare-radio/<slug>/<code>/, /actualizare-producator/…): kept out of
-# search engines, and their address (the code) is never sent to other sites as a referrer.
+# The old secret update links (/actualizare-radio/<slug>/<code>/, /actualizare-producator/…), which the Worker
+# redirects to the partner portal: kept out of search engines, the code never sent on as a referrer.
 /actualizare-radio/*
   X-Robots-Tag: noindex, nofollow
   ! Referrer-Policy

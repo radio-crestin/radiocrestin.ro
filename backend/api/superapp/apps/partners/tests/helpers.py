@@ -1,0 +1,70 @@
+"""Builders for the portal's tests: synthetic owners, stations, agreements and accounts (never real people)."""
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Stations
+from superapp.apps.radio_crestin.services import agreements
+
+from ..models import TermsVersion
+from ..services import accounts
+
+LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+PASSWORD = 'Ceva-lung-si-greu-42'  # a test value only  gitleaks:allow
+ORGANIZATION = {
+    'owner_type': 'organization', 'legal_name': 'Asociația Exemplu', 'tax_id': 'RO123456',
+    'registration_number': '', 'address': 'Str. Exemplu 1, Cluj-Napoca', 'country': 'România', 'rights_info': '',
+    'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte',
+    'representative_email': 'ana@exemplu.test', 'representative_phone': '0712 345 678',
+}
+
+
+def make_station(slug: str, title: str = '', **extra) -> Stations:
+    extra.setdefault('station_order', 0.0)
+    return Stations.objects.create(slug=slug, title=title or slug, order=0, website='https://exemplu.test',
+                                   stream_url=f'https://stream.exemplu.test/{slug}', **extra)
+
+
+def station_agreement(*slugs: str, email: str = 'radio@exemplu.test') -> Agreement:
+    stations = [make_station(slug, slug.replace('-', ' ').title(), email=email) for slug in slugs]
+    return agreements.for_station(stations[0])
+
+
+def producer_agreement(email: str = 'producator@exemplu.test') -> Agreement:
+    return Agreement.objects.create(kind=AgreementKind.PRODUCER, title='Grupul Exemplu', send_to=email)
+
+
+def first_version(kind: str = AgreementKind.STATION) -> TermsVersion:
+    return TermsVersion.objects.get(kind=kind, version='2026-12-09')
+
+
+@override_settings(CACHES=LOCMEM, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+                   PARTNER_PORTAL_URL='https://admin.exemplu.test')
+class PortalTestCase(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def account(self, agreement: Agreement):
+        return accounts.create(agreement, PASSWORD)
+
+    def sign_in(self, agreement: Agreement):
+        account = self.account(agreement)
+        self.client.force_login(account.user)
+        return account
+
+    def accept_terms(self):
+        version = first_version(self.agreement.kind)
+        form = {f'consent_{item["key"]}': 'on' for item in version.consents}
+        return self.client.post(reverse('partners:onboarding_terms'), form)
+
+    def identify(self, **overrides):
+        return self.client.post(reverse('partners:onboarding_ownership'), {**ORGANIZATION, **overrides})
+
+    def onboard(self, agreement: Agreement):
+        """A signed-in partner past the first steps."""
+        self.agreement = agreement
+        account = self.sign_in(agreement)
+        self.accept_terms()
+        self.identify()
+        agreement.refresh_from_db()
+        return account

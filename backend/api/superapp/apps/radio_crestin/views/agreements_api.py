@@ -1,6 +1,10 @@
 """An agreement's page (www.radiocrestin.ro/actualizare-radio/<slug>/<code>/, /actualizare-producator/…):
 GET what it shows, POST its answer.
 
+DEPRECATED: partners now update their details in the partner portal (superapp/apps/partners, /parteneri/ on the
+admin's address), and the website's pages redirect there. These endpoints stay for one release: the backend deploys
+after the website, and a page opened before may still post. Remove them in the next release.
+
 The code is the only credential. Unknown codes answer 404 and count toward a per-IP limit, so codes
 can't be guessed; a client over it gets 429 even for a real code. The website renders the page on a Cloudflare
 Worker: its requests name the visitor's IP, which counts when they carry the shared AGREEMENT_PROXY_KEY.

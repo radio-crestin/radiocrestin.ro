@@ -1,9 +1,9 @@
 ---
-// The Producer Terms: what a music producer agrees to on its /actualizare-producator/<slug>/<code>/ page, so
+// The Producer Terms: what a music producer accepts in the partner portal (admin.radiocrestin.ro/parteneri/), so
 // that Radio Creștin may play its songs in the music on demand. Radio stations have their own (/termeni-statii/).
-// TERMS_VERSION (not shown; stored with each answer) must match the backend's services/agreement_terms.py.
-// When the terms change: copy this page to termeni-producatori/<old version>/ (producers accepted that text),
-// then edit this one and bump the version here and in the backend together.
+// TERMS_VERSION (not shown) is the version of the terms in the admin ("Terms": its confirmations, what changed).
+// When the terms change: copy this page to termeni-producatori/<old version>/ (producers accepted that text), edit
+// this one with the new version, then add the version in the admin and publish it there (it emails the producers).
 import LegalPage from "../../layouts/LegalPage.astro";
 import { SEO_PRODUCER_TERMS } from "@/utils/seo";
 

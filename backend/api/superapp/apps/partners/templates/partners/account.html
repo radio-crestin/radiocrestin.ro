@@ -1,0 +1,43 @@
+{% extends "partners/base.html" %}{% load partners %}
+{% block title %}Contul meu{% endblock %}
+{% block content %}
+    {% include "partners/includes/page_title.html" with title="Contul meu" %}
+    <section class="el-card">
+        <div class="el-card-head">
+            <h2>Autentificare</h2>
+            <a class="el-btn" href="{% url 'partners:password_change' %}">Schimbați parola</a>
+        </div>
+        <div class="el-card-body">
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="text-[12px] leading-4 text-text-3">Adresa de e-mail</dt><dd class="m-0 text-text">{{ request.user.email }}</dd></div>
+                <div><dt class="text-[12px] leading-4 text-text-3">Cont făcut pe</dt><dd class="m-0 text-text">{{ account.created_at|ro_day }}</dd></div>
+            </dl>
+        </div>
+    </section>
+    <section class="el-card">
+        <div class="el-card-head">
+            <h2>Titularul</h2>
+            <a class="el-btn" href="{% url 'partners:ownership' %}">Modificați</a>
+        </div>
+        <div class="el-card-body">
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="text-[12px] leading-4 text-text-3">Nume</dt><dd class="m-0 text-text">{{ legal.legal_name|default:"—" }}</dd></div>
+                <div><dt class="text-[12px] leading-4 text-text-3">Reprezentant</dt><dd class="m-0 text-text">{{ legal.representative_name|default:"—" }}{% if legal.representative_role %}, {{ legal.representative_role }}{% endif %}</dd></div>
+            </dl>
+        </div>
+    </section>
+    <section class="el-card">
+        <div class="el-card-head">
+            <h2>Termenii</h2>
+            <a class="el-btn" href="{% url 'partners:terms' %}">Vedeți termenii</a>
+        </div>
+        <div class="el-card-body">{% include "partners/includes/decisions.html" %}</div>
+    </section>
+    <section class="el-card">
+        <div class="el-card-head"><h2>Retragerea din Radio Creștin</h2></div>
+        <div class="el-card-body flex flex-wrap items-center justify-between gap-3">
+            <p class="m-0 text-text-2">Respingeți termenii dacă nu mai doriți ca {% if is_station %}stațiile dumneavoastră{% else %}melodiile dumneavoastră{% endif %} să apară în Radio Creștin.</p>
+            <a class="el-btn el-btn-danger" href="{% url 'partners:reject' %}">Respingeți termenii</a>
+        </div>
+    </section>
+{% endblock %}

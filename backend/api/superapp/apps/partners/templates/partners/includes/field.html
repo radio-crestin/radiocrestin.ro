@@ -1,0 +1,7 @@
+{% load ui_forms %}{% comment %}One field: its label above, the hint, the input (described by both, invalid with an error), its errors under it.{% endcomment %}
+<div class="el-field{% if field.errors %} el-field-bad{% endif %}">
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% if field.help_text %}<span class="el-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
+    {{ field|ui_widget }}
+    {% if field.errors %}<span class="el-err" id="{{ field.auto_id }}_error" role="alert">{{ field.errors|join:" " }}</span>{% endif %}
+</div>
