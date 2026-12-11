@@ -1,9 +1,11 @@
 """input_relay: on a reconnect, the new connection's burst of audio the
 stream already had is dropped, so ffmpeg reads one continuous stream; when
-nothing repeats (a network stall) everything is forwarded. Unit tests of
-ReplayTrimmer, then the real script against a local server that bursts on
-connect like Icecast."""
+nothing repeats (a network stall) everything is forwarded. ICY metadata is
+taken out of the audio and its titles published as they are read. Unit tests
+of ReplayTrimmer and IcyDemuxer, then the real script against a local server
+that bursts on connect like Icecast."""
 
+import json
 import os
 import socket
 import subprocess
@@ -19,6 +21,7 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "live_streaming" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import input_relay as ir  # noqa: E402
+import song_titles as st  # noqa: E402
 
 # Non-repeating bytes: a big-endian 32-bit counter, so every window of a
 # few bytes occurs once.
@@ -176,15 +179,74 @@ class ReplayTrimmerTests(unittest.TestCase):
         self.assertEqual(out, span(200_000, 100))
 
 
+def icy_block(title):
+    """A metadata block as servers send it: a length byte (16-byte units)
+    and the text padded with NULs."""
+    meta = f"StreamTitle='{title}';StreamUrl='';".encode()
+    meta += b"\0" * (-len(meta) % 16)
+    return bytes([len(meta) // 16]) + meta
+
+
+class IcyWriter:
+    """One listener's ICY body: after every `metaint` audio bytes, the
+    title when it changed (the first block always has it), else an empty
+    block."""
+
+    def __init__(self, metaint, title_of):
+        self.metaint, self.title_of = metaint, title_of
+        self.left = metaint
+        self.sent = None
+
+    def wrap(self, audio):
+        out = bytearray()
+        while audio:
+            chunk = audio[:self.left]
+            out += chunk
+            audio = audio[len(chunk):]
+            self.left -= len(chunk)
+            if not self.left:
+                title = self.title_of()
+                out += b"\0" if title == self.sent else icy_block(title)
+                self.sent = title
+                self.left = self.metaint
+        return bytes(out)
+
+
+class IcyDemuxerTests(unittest.TestCase):
+    def test_splits_audio_and_titles_whatever_the_reads(self):
+        titles = iter(["A - One"] * 3 + ["B - Two"] * 3)
+        body = IcyWriter(1000, lambda: next(titles)).wrap(span(0, 6000))
+        for size in (1, 7, 999, 1000, 1001, 1017, len(body)):
+            demuxer = ir.IcyDemuxer(1000)
+            audio, blocks = bytearray(), []
+            for i in range(0, len(body), size):
+                chunk_audio, chunk_blocks = demuxer.feed(body[i:i + size])
+                audio += chunk_audio
+                blocks += chunk_blocks
+            self.assertEqual(bytes(audio), span(0, 6000), size)
+            self.assertEqual(
+                [st.title_from_icy_block(b) for b in blocks],
+                ["A - One", "B - Two"], size)
+
+    def test_a_block_ending_a_read_is_returned_with_it(self):
+        demuxer = ir.IcyDemuxer(4)
+        audio, blocks = demuxer.feed(b"abcd" + icy_block("A - One"))
+        self.assertEqual((audio, len(blocks)), (b"abcd", 1))
+        self.assertEqual(demuxer.feed(b"efgh\0ij"), (b"efghij", []))
+
+
 class Source:
     """A station's source and its server: audio produced at a steady rate,
-    each new listener first gets a burst of the newest queued bytes."""
+    each new listener first gets a burst of the newest queued bytes. With
+    `icy_metaint`, a listener that asks for ICY metadata gets `title`
+    interleaved."""
 
     def __init__(self, rate=64_000, burst=16_000, ctype="audio/mpeg",
                  chunked=False, body_limit=None, status_line=None,
-                 status_lines=None):
+                 status_lines=None, icy_metaint=0, title=""):
         self.rate, self.burst, self.ctype = rate, burst, ctype
         self.chunked = chunked
+        self.icy_metaint, self.title = icy_metaint, title
         self.body_limit = body_limit
         # Sent instead of a response, to the first `status_lines`
         # connections (all when None).
@@ -232,6 +294,10 @@ class Source:
         handler.send_header("Content-Type", self.ctype)
         if self.chunked:
             handler.send_header("Transfer-Encoding", "chunked")
+        icy = None
+        if self.icy_metaint and handler.headers.get("Icy-MetaData") == "1":
+            handler.send_header("icy-metaint", str(self.icy_metaint))
+            icy = IcyWriter(self.icy_metaint, lambda: self.title)
         handler.end_headers()
         if self.ctype.startswith("application/"):
             return
@@ -250,6 +316,8 @@ class Source:
                 data = span(pos, end - pos)
                 if self.body_limit is not None:
                     data = data[:self.body_limit - sent]
+                if icy:
+                    data = icy.wrap(data)
                 if self.chunked:
                     handler.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
                 else:
@@ -276,9 +344,11 @@ class RelayProcessTests(unittest.TestCase):
         self.env = {
             k: v for k, v in os.environ.items()
             if k.lower() not in ("http_proxy", "https_proxy", "no_proxy")}
+        self.titles = os.path.join(self.tmp.name, "audio_title.json")
         self.env.update(RELAY_READ_TIMEOUT="1", RELAY_RETRY_DELAYS="0.2,0.4",
                         RELAY_STABLE_SECONDS="1.5",
-                        RELAY_UNSUPPORTED_FLAG=self.flag)
+                        RELAY_UNSUPPORTED_FLAG=self.flag,
+                        AUDIO_TITLE_FILE=self.titles)
 
     def start(self, url, stdout=None):
         if stdout is None:
@@ -299,6 +369,13 @@ class RelayProcessTests(unittest.TestCase):
         self.assertGreaterEqual(start, 0)
         self.assertEqual(data, span(start, len(data)),
                          "the relay's output repeats or skips bytes")
+
+    def title(self):
+        try:
+            with open(self.titles) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
 
     def wait_for(self, predicate, timeout=10):
         deadline = time.monotonic() + timeout
@@ -333,6 +410,25 @@ class RelayProcessTests(unittest.TestCase):
 
     def test_chunked_upstream(self):
         self.run_source_stall(chunked=True)
+
+    def test_icy_upstream_reconnects_without_a_repeat(self):
+        # The metadata blocks fall elsewhere in the new connection: the
+        # burst is still found in the history, which holds only audio.
+        self.run_source_stall(icy_metaint=1000, title="A - One")
+
+    def test_titles_are_published_as_they_are_read(self):
+        src = Source(icy_metaint=4000, title="A - One")
+        self.addCleanup(src.close)
+        proc = self.start(src.url)
+        self.wait_for(lambda: self.title().get("raw") == "A - One")
+        self.assertEqual(self.title()["source"], "relay")
+        src.title = "B - Two"
+        changed_at = time.time()
+        self.wait_for(lambda: self.title().get("raw") == "B - Two")
+        # The next block, 4000 bytes (62 ms) of audio later.
+        self.assertLess(self.title()["read_at"] - changed_at, 0.5)
+        self.assertIn("titles every 4000 bytes", self.stop(proc))
+        self.assert_contiguous(self.output())
 
     def test_a_long_freeze_keeps_the_relay(self):
         # The mount stays up: every reconnect gets the same burst, then

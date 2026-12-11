@@ -33,6 +33,24 @@ class TestTitleFromFfmpegLine:
         assert st.title_from_ffmpeg_line("Metadata update for StreamTitle: ") is None
 
 
+class TestTitleFromIcyBlock:
+    def test_title_of_a_padded_block(self):
+        block = b"StreamTitle='Artist - Song';StreamUrl='';\0\0\0\0\0\0"
+        assert st.title_from_icy_block(block) == "Artist - Song"
+
+    def test_value_ends_at_the_first_quote_semicolon(self):
+        # As ffmpeg reads it: an apostrophe alone stays in the title.
+        block = b"StreamTitle='Don't Stop - Isus';StreamUrl='x';"
+        assert st.title_from_icy_block(block) == "Don't Stop - Isus"
+
+    def test_cp1250_and_empty_titles(self):
+        raw = "Corul - Cântări şi închinare"
+        block = b"StreamTitle='" + raw.encode("cp1250") + b"';"
+        assert st.title_from_icy_block(block) == raw
+        assert st.title_from_icy_block(b"StreamTitle='';") is None
+        assert st.title_from_icy_block(b"StreamUrl='x';") is None
+
+
 class TestCleanTitle:
     def test_placeholders(self):
         for raw in ("", "  ", "-", "N/A", "null", None):
