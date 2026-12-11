@@ -126,7 +126,9 @@ PARTNER_PAGES = (
 # What waits on a partner page, by its link: the import path of a callable(request) -> int, kept cached by the app
 # that owns it (every admin page the partner opens draws the sidebar). Its number shows as the entry's badge.
 PARTNER_COUNTS = {
-    "partners.partnerreview": "superapp.apps.partners.badges.unopened_reviews",  # reviews it hasn't opened yet
+    # Its stations still waiting for its review (the stations guide's), and the reviews it hasn't opened yet.
+    "partners.partnerstation": "superapp.apps.partners.badges.stations_to_review",
+    "partners.partnerreview": "superapp.apps.partners.badges.unopened_reviews",
 }
 
 
