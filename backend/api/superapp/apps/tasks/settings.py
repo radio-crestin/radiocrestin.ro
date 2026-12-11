@@ -58,24 +58,25 @@ def extend_superapp_settings(main_settings):
     main_settings.setdefault("UNFOLD", {}).setdefault("SIDEBAR", {}).setdefault("navigation", []).extend(
         [
             {
-                "title": _("Celery Management"),
+                # Sentence case, as every other title of the admin.
+                "title": _("Celery management"),
                 "icon": "add_task",
                 "separator": True,
                 "items": [
                     {
-                        "title": _("Tasks Results"),
+                        "title": _("Task results"),
                         "icon": "add_task",
                         "link": reverse_lazy("admin:django_celery_results_taskresult_changelist"),
                         "permission": lambda request: request.user.has_perm("django_celery_results.view_taskresult"),
                     },
                     {
-                        "title": _("Group Results"),
+                        "title": _("Group results"),
                         "icon": "atr",
                         "link": reverse_lazy("admin:django_celery_results_groupresult_changelist"),
                         "permission": lambda request: request.user.has_perm("django_celery_results.view_groupresult"),
                     },
                     {
-                        "title": _("Scheduled Tasks"),
+                        "title": _("Scheduled tasks"),
                         "icon": "task_alt",
                         "link": reverse_lazy("admin:django_celery_beat_periodictask_changelist"),
                         "permission": lambda request: request.user.has_perm("django_celery_beat.view_periodictask"),

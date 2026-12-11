@@ -2,12 +2,13 @@
 The list's pagination (themes/dashboard/DESIGN_SYSTEM.md §10), Stripe's: under the table on the left, "‹ ›" (ghost 28 px
 buttons, disabled where there is no previous or next page), then "1 – 20 of 844 results" in --text-2; no page
 numbers. Django's paginator, the admin's list_per_page (rows per page: Table settings). Context: cl.
-{% endcomment %}{% with pager=cl.ui_pager %}{% if pager.total %}
+An uncounted list (Unfold's InfinitePaginator, a full page) shows "1 – 20" without a total.
+{% endcomment %}{% with pager=cl.ui_pager %}{% if pager.start %}
 <nav class="el-dt-pager" aria-label="{% trans 'Pages' %}">
     <div class="el-dt-pages">
         {% if pager.previous %}<a class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" href="{{ pager.previous }}" hx-get="{{ pager.previous }}" rel="prev" aria-label="{% trans 'Previous page' %}" data-tip="{% trans 'Previous' %}">{% icon "chevleft" size=16 %}</a>{% else %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" disabled aria-label="{% trans 'Previous page' %}">{% icon "chevleft" size=16 %}</button>{% endif %}
         {% if pager.next %}<a class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" href="{{ pager.next }}" hx-get="{{ pager.next }}" rel="next" aria-label="{% trans 'Next page' %}" data-tip="{% trans 'Next' %}">{% icon "chevron" size=16 %}</a>{% else %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" disabled aria-label="{% trans 'Next page' %}">{% icon "chevron" size=16 %}</button>{% endif %}
     </div>
-    <p class="el-dt-viewing el-num">{% with start=pager.start|floatformat:"g" end=pager.end|floatformat:"g" total=pager.total|floatformat:"g" %}{% blocktrans count counter=pager.total %}{{ start }} – {{ end }} of {{ total }} result{% plural %}{{ start }} – {{ end }} of {{ total }} results{% endblocktrans %}{% endwith %}</p>
+    <p class="el-dt-viewing el-num">{% with start=pager.start|floatformat:"g" end=pager.end|floatformat:"g" %}{% if pager.total is None %}{{ start }} – {{ end }}{% else %}{% with total=pager.total|floatformat:"g" %}{% blocktrans count counter=pager.total %}{{ start }} – {{ end }} of {{ total }} result{% plural %}{{ start }} – {{ end }} of {{ total }} results{% endblocktrans %}{% endwith %}{% endif %}{% endwith %}</p>
 </nav>
 {% endif %}{% endwith %}

@@ -35,6 +35,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from unfold.admin import checkbox as _unfold_checkbox
 from unfold.decorators import display
+from unfold.paginator import InfinitePaginator
 
 from superapp.apps.admin_portal.ui import list_views, policy
 from superapp.apps.admin_portal.ui.containers import ContainerChangeListMixin
@@ -330,18 +331,34 @@ class UIChangeList(ContainerChangeListMixin, ChangeList):
             return []
         return list(self.paginator.get_elided_page_range(self.page_num, on_each_side=2, on_ends=1))
 
+    # Unfold's InfinitePaginator counts nothing (its count is a sentinel): set by get_results while a full page leaves
+    # the total unknown.
+    ui_uncounted = False
+
+    def get_results(self, request: HttpRequest) -> None:
+        super().get_results(request)
+        if isinstance(self.paginator, InfinitePaginator):
+            # A page that isn't full tells the true total (0 for an empty list: its empty state); a full one doesn't.
+            self.ui_uncounted = len(self.result_list) >= self.list_per_page
+            if not self.ui_uncounted:
+                self.result_count = (self.page_num - 1) * self.list_per_page + len(self.result_list)
+
     def ui_range(self) -> tuple[int, int]:
         start = (self.page_num - 1) * self.list_per_page + 1 if self.result_count else 0
         return start, min(self.result_count, self.page_num * self.list_per_page)
 
     def ui_pager(self) -> dict[str, Any]:
-        """"Viewing 1–20 of 844 results" and the Previous / Next links ("" at the ends)."""
+        """"Viewing 1–20 of 844 results" (just "1–20" when the total isn't counted) and the Previous / Next links
+        ("" at the ends)."""
         start, end = self.ui_range()
-        last = self.paginator.num_pages
+        if isinstance(self.paginator, InfinitePaginator):
+            last = self.page_num + 1 if self.ui_uncounted else self.page_num
+        else:
+            last = self.paginator.num_pages
         return {
             "start": start,
             "end": end,
-            "total": self.result_count,
+            "total": None if self.ui_uncounted else self.result_count,
             "previous": self.get_query_string({PAGE_VAR: self.page_num - 1}, remove=[LOOK_VAR]) if self.page_num > 1 else "",
             "next": self.get_query_string({PAGE_VAR: self.page_num + 1}, remove=[LOOK_VAR]) if self.page_num < last else "",
         }
