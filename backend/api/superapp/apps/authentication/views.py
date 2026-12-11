@@ -1,3 +1,4 @@
+from allauth.account.views import PasswordChangeView
 from allauth.mfa.adapter import get_adapter as get_mfa_adapter
 from allauth.mfa.webauthn.views import RemoveWebAuthnView
 from django.conf import settings
@@ -109,3 +110,42 @@ def sessions_not_tracked(request):
     idle, absolute = sessions.idle_seconds(), sessions.absolute_seconds()
     context = {"idle": _duration(idle) if idle else "", "absolute": _duration(absolute) if absolute else ""}
     return render(request, "usersessions/superapp_sessions_not_tracked.html", context)
+
+
+class PasswordChangeInDialog(PasswordChangeView):
+    """allauth's password change, also inside admin_portal's dialog.
+
+    Why: changing the password opens in a modal over the page, for partners and staff alike (the user, 2026-12-11:
+    "changing the password should be also in a modal"); a link with data-ui-dialog opens it (a partner's My account).
+    Inside the dialog (an X-UI-Container request) the form is its body (account/password_change_dialog.html) and
+    its problems stay in it (422); saved, the dialog closes and allauth's "Password successfully changed." is the
+    toast, unless the settings sign the person out on a password change: then the browser goes where allauth sends
+    it. Everything else is allauth's (its form and validators, the rate limit, the security email, the signal);
+    opened directly, it is allauth's page."""
+
+    def in_dialog(self) -> bool:
+        from superapp.apps.admin_portal.ui import containers
+
+        return bool(containers.container_of(self.request))
+
+    def get_template_names(self):
+        return ["account/password_change_dialog.html"] if self.in_dialog() else super().get_template_names()
+
+    def form_invalid(self, form):
+        response = super().form_invalid(form)
+        if self.in_dialog():
+            response.status_code = 422  # containers.invalid: the dialog swaps its problems in
+        return response
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if not self.in_dialog():
+            return response
+        from superapp.apps.admin_portal.ui import containers
+
+        if not self.request.user.is_authenticated:  # ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE
+            return containers.go(response.url)
+        return containers.saved()
+
+
+password_change = PasswordChangeInDialog.as_view()

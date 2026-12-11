@@ -30,7 +30,7 @@ from django.db.models import (
     Avg, Case, Count, DateTimeField, DurationField, Exists, ExpressionWrapper, F, FloatField, IntegerField, Max,
     OuterRef, Q, Subquery, Sum, Value, When,
 )
-from django.db.models.functions import Coalesce, Extract, Greatest, JSONArray, Least, NullIf
+from django.db.models.functions import Coalesce, Extract, Greatest, Least, NullIf
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import number_format
@@ -45,8 +45,8 @@ from superapp.apps.radio_crestin.models import (
 )
 from superapp.apps.radio_crestin.services import listening_days, overview, uptime
 
-from ..models import PartnerAccount
 from ..services import reviews as owner_reviews
+from ..services import station_reviews
 
 PERIOD_DAYS = 7
 
@@ -115,13 +115,13 @@ def _reviews():
 
 
 def _guided():
-    """Whether the owner's stations guide went through the station (it is in its account's guided_stations)."""
-    return Exists(PartnerAccount.objects.filter(agreement__owner_id=OuterRef('owner_id'),
-                                                guided_stations__contains=JSONArray(OuterRef('pk'))))
+    """Whether the owner reviewed the station: saved its details or confirmed them (services/station_reviews.py;
+    the stations guide is gone)."""
+    return station_reviews.reviewed()
 
 
 def needs_check_q():
-    return ~Q(_guided())
+    return station_reviews.needs_review_q()
 
 
 def with_numbers(queryset, now=None):

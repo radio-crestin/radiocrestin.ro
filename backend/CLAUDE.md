@@ -191,7 +191,7 @@ def extend_superapp_settings(main_settings):
   `partner_view`), the guard (`PartnerGuardMiddleware`) answers 403 to the rest, and the sidebar switches by role
   (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/portal/acces/<code>/` makes the
   login; then, in the sign-in card, the partner names the owner and its representative, accepts the terms, and a
-  station owner goes through its stations. How it works:
+  station owner reviews each of its stations in My stations. How it works:
   [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
   an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept
   unchanged as evidence (IP, browser, browser session, the confirmations' exact text, each station's details);

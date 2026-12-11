@@ -61,6 +61,15 @@ class SuperAppAdminSite(UnfoldAdminSite):
         value = resolved[key]
         return self._get_value(value, *args) if value else None
 
+    def _get_account_links(self, request: HttpRequest) -> list[dict[str, Any]]:
+        # Added by radio-crestin: unfold keeps only an account link's title and link; the theme's account menu also
+        # reads "icon" and "dialog" (opens the page in the theme's dialog, e.g. the password change). Upstream candidate.
+        navigation = self._get_value(get_config(self.settings_name)["ACCOUNT"].get("navigation"), request) or []
+        links = super()._get_account_links(request)
+        for link, item in zip(links, navigation):
+            link.update({key: item[key] for key in ("icon", "dialog") if key in item})
+        return links
+
     def each_context(self, request: HttpRequest) -> dict[str, Any]:
         context = super().each_context(request)
         if not context.get("site_favicons"):  # the project named none: the site's mark (ui/favicon.py)

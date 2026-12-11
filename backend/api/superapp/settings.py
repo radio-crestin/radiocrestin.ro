@@ -17,6 +17,8 @@ from pathlib import Path
 import dj_database_url
 from django.core.management.utils import get_random_secret_key
 from django.templatetags.static import static
+from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -358,6 +360,11 @@ UNFOLD = {
     "SITE_SYMBOL": "wave",  # only where an image can't go (the theme's fallbacks)
     # ⌘K: stations, groups, owners, songs, artists and app users first, then admin_portal's pages and actions.
     "COMMAND": {"search_callback": "superapp.apps.radio_crestin.search.search_callback"},
+    # The account menu: the password change opens in the theme's dialog, for staff and partners (the user: "changing
+    # the password should be also in a modal"; the authentication app's PasswordChangeInDialog answers it).
+    "ACCOUNT": {"navigation": [
+        {"title": _("Change password"), "icon": "key", "link": reverse_lazy("account_change_password"), "dialog": True},
+    ]},
 }
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
