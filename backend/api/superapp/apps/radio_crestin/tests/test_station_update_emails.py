@@ -250,3 +250,16 @@ class OwnerPrivacyTests(TestCase):
         self.client.post(url, {'name': 'Radio Elim', 'email': 'evil@example.com', 'admin_notes': ''})
         self.owner.refresh_from_db()
         self.assertEqual(self.owner.email, 'contact@radioelim.ro')
+
+
+class StationZeroTests(StationUpdateEmailsTestCase):
+    """Aripi Spre Cer's id is 0 in production: its page shows its update link like any station's."""
+
+    def test_a_station_with_id_0_shows_its_update_page(self):
+        zero = titled_station('aripi-zero', 'Aripi Zero', id=0, email='zero@example.com')
+        page = reverse('admin:radio_crestin_stations_change', args=(0,))
+        self.assertContains(self.client.get(page), 'No owner yet')
+        self.update_email(zero)  # makes its owner and agreement
+        zero.refresh_from_db()
+        self.assertContains(self.client.get(page), terms.page_url(zero.owner.agreement))
+

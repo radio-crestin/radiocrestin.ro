@@ -87,7 +87,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
     actions_list = ['create_missing']
     actions_detail = ['update_email']
     ui_related = (
-        ('stations', {'columns': ('title', 'status_indicator', 'station_type'), 'title': _('Stations'), 'add': False}),
+        ('stations', {'columns': ('title', 'status_badge', 'type_cell'), 'title': _('Stations'), 'add': False}),
         ('contact_messages', {'columns': ('subject', 'status_badge', 'created_at'), 'title': _('Stations it asked to add'),
                               'add': False}),
     )
@@ -167,7 +167,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     @admin.display(description=_('Stations'), ordering='station_count')
     def stations_display(self, obj):
-        stations = station_owners.stations_of(obj) if obj and obj.pk else []
+        stations = station_owners.stations_of(obj) if obj is not None and obj.pk is not None else []
         return format_html_join(', ', '<a class="el-link" href="{}">{}</a>', (
             (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title)
             for station in stations
@@ -187,7 +187,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     @admin.display(description=_('Update page'))
     def update_page_display(self, obj):
-        if not obj or not obj.pk:
+        if obj is None or obj.pk is None:
             return '-'
         return update_emails.update_page(obj, reverse('admin:radio_crestin_stationowner_change', args=(obj.pk,)))
 

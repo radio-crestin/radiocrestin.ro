@@ -6,10 +6,10 @@ from django.urls import reverse
 from superapp.apps.radio_crestin.models import (
     AgreementAnswer, AgreementAnswerStation, AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType,
 )
-from superapp.apps.radio_crestin.services import agreement_changes
+from superapp.apps.radio_crestin.services import agreement_changes, agreements as rc
 
 from ..models import TermsDecision, TermsDecisionMethod
-from .helpers import ORGANIZATION, PortalTestCase, first_version, producer_agreement, station_agreement
+from .helpers import ORGANIZATION, PortalTestCase, first_version, make_station, producer_agreement, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 
@@ -96,6 +96,28 @@ class OnboardingTests(PortalTestCase):
         with patch(EMAILS):
             self.identify()
         self.assertEqual(self.client.get(reverse('partners:home')).status_code, 200)
+
+
+class StationZeroTests(PortalTestCase):
+    """A station whose id is 0 (Aripi Spre Cer has it in production) is a station like any other."""
+
+    def test_its_owner_updates_it_and_the_team_reviews_it(self):
+        zero = make_station('aripi-zero', 'Aripi Zero', id=0, email='zero@exemplu.test')
+        with patch(EMAILS):
+            self.onboard(rc.for_station(zero))
+        form = {'name': 'Aripi Zero FM', 'stream_url': zero.stream_url, 'website': 'exemplu.test', 'facebook': '',
+                'public_email': '', 'phone': '', 'whatsapp': ''}
+        self.assertContains(self.client.get(reverse('partners:home')), reverse('partners:station', args=(0,)))
+        with patch(EMAILS):
+            response = self.client.post(reverse('partners:station', args=(0,)), form)
+        self.assertRedirects(response, reverse('partners:home'), fetch_redirect_response=False)
+        self.agreement.refresh_from_db()
+        answer = self.agreement.latest_answer
+        self.assertEqual(answer.stations.get(station_id=0).name, 'Aripi Zero FM')
+        self.assertIn('0:name', {change.key for change in agreement_changes.changes(answer)})
+        agreement_changes.apply(answer, {'0:name'}, None)
+        zero.refresh_from_db()
+        self.assertEqual(zero.title, 'Aripi Zero FM')
 
 
 class StationOwnerPortalTests(PortalTestCase):

@@ -82,7 +82,7 @@ class StationUpdateEmailsMixin:
     @admin.display(description=_('Update page'))
     def update_page_display(self, obj):
         """The owner's secret update link (one for all its stations), to copy, and its state."""
-        if not obj or not obj.pk:
+        if obj is None or obj.pk is None:
             return '-'
         station_page = reverse('admin:radio_crestin_stations_change', args=(obj.pk,))
         if obj.owner_id is None:

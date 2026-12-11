@@ -93,7 +93,7 @@ class AccessView(View):
         account = PartnerAccount.objects.filter(agreement=self.agreement).first()
         return render(request, 'partners/link.html', {
             'problem': 'staff', 'agreement': self.agreement, 'account': account,
-            'rejected': terms.has_rejected(self.agreement),
+            'rejected': terms.rejected_since_invited(self.agreement),
         })
 
     def new_user(self):
@@ -102,7 +102,7 @@ class AccessView(View):
     def answer(self, request, form):
         """The password form, or why there is none: the login exists (sign in), the terms were rejected, no
         address, or the address belongs to another account."""
-        if terms.has_rejected(self.agreement):
+        if terms.rejected_since_invited(self.agreement):
             return render(request, 'partners/link.html', {'problem': 'rejected', 'agreement': self.agreement})
         account = PartnerAccount.objects.select_related('user').filter(agreement=self.agreement).first()
         if account is not None:
