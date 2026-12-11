@@ -4,7 +4,6 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.urls import reverse
-from django.utils import timezone
 
 from superapp.apps.admin_portal.notifications.models import Notification
 from superapp.apps.radio_crestin.models import AgreementAnswer, AgreementStatus, Decision, StationOwner

@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from ..models import Agreement, StationOwner
 from ..services import agreement_emails, agreement_terms as terms, agreements
 from ..tasks.agreement_emails import send_agreement_request
-from .agreements import _utc, badge, page_header, status_badge
+from .agreements import _utc, page_header, status_badge
 
 VIEW_AGREEMENTS = 'radio_crestin.view_agreement'
 CHANGE_AGREEMENTS = 'radio_crestin.change_agreement'
