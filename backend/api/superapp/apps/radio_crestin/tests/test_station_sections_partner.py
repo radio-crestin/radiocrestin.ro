@@ -59,6 +59,13 @@ class PartnerStationPageTests(PortalTestCase):
         self.assertIn(f'href="{reverse("admin:partners_partnerstation_details", args=(self.station.pk,))}" '
                       'data-ui-drawer', html)
 
+    def test_the_header_shows_its_logo_and_the_tab_names_the_list(self):
+        type(self.station).objects.filter(pk=self.station.pk).update(thumbnail_url='https://cdn.exemplu.test/unu.png')
+        html = self.html()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-public"')]
+        self.assertIn('src="https://cdn.exemplu.test/unu.png"', head)
+        self.assertRegex(html, r'<title>\s*Radio Unu \| My stations \| ')
+
     def test_another_partners_station_and_staff_get_nothing(self):
         self.assertEqual(self.client.get(page(self.other)).status_code, 404)
         staff = get_user_model().objects.create_superuser(email='echipa@exemplu.test', password='x')

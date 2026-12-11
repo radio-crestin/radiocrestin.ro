@@ -29,7 +29,7 @@ from django.db.models import Avg, Count
 from django.urls import NoReverseMatch, reverse
 from django.utils.formats import number_format
 from django.utils.html import format_html, format_html_join
-from django.utils.text import Truncator
+from django.utils.text import Truncator, capfirst
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from superapp.apps.admin_portal.templatetags.ui import icon, pill, when
@@ -156,6 +156,16 @@ def status_badge(station):
     if lasted:
         words = _("%(status)s for %(lasted)s") % {'status': words, 'lasted': lasted}
     return show.STATION_STATUS_LABELS[key], words
+
+
+def title(station):
+    """The header's name, after the station's logo when it has one."""
+    return show.named(show.station_logo(station), station.title, size=32) if show.station_logo(station) else station.title
+
+
+def tab_title(model_admin):
+    """The browser tab: "<station> | Stations" (Django's "View station" / "Change station" says nothing more)."""
+    return capfirst(model_admin.model._meta.verbose_name_plural)
 
 
 def now_playing_of(station):
@@ -429,13 +439,16 @@ class PartnerStationPage:
     def partner_stats_url(self, request, obj):
         return ''
 
+    def get_ui_detail_title(self, request, obj):
+        return title(obj)
+
     def get_ui_key_facts(self, request, obj):
         return key_facts(self, request, obj)
 
     def ui_record_context(self, request, obj, context):
         found = super().ui_record_context(request, obj, context)
         edit = self.partner_edit_url(request, obj)
-        found.update(ui_station_sections=[
+        found.update(title=tab_title(self), ui_station_sections=[
             public_details(self, request, obj, edit=edit, partner=True),
             partner_listening(obj, self.player_base, edit=edit),
             partner_reviews(obj, self.partner_reviews_url(request, obj)),
