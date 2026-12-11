@@ -6,7 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.dashboard.registry import permitted
@@ -21,13 +21,15 @@ from .helpers import PortalTestCase, make_station, producer_agreement, station_a
 
 
 def sidebar_titles(user) -> set[str]:
+    """The sidebar's titles in English (a request of an earlier test may have left another language active)."""
     request = RequestFactory().get('/portal/')
     request.user = user
     titles = set()
-    for group in superapp_admin_site.get_sidebar_list(request):
-        for item in group['items']:
-            titles.add(str(item['title']))
-            titles.update(str(sub['title']) for sub in item.get('items') or ())
+    with translation.override('en'):
+        for group in superapp_admin_site.get_sidebar_list(request):
+            for item in group['items']:
+                titles.add(str(item['title']))
+                titles.update(str(sub['title']) for sub in item.get('items') or ())
     return titles
 
 
@@ -210,6 +212,7 @@ class SidebarTests(PartnerAdminTestCase):
     def test_a_station_owner_sees_only_its_pages(self):
         titles = sidebar_titles(self.partner)
         self.assertIn('My stations', titles)
+        self.assertIn('Songs', titles)
         self.assertIn('Home', titles)
         for staff_page in ('Overview', 'Stations', 'Station owners', 'Contact messages', 'Configuration', 'Users'):
             self.assertNotIn(staff_page, titles)
@@ -218,6 +221,7 @@ class SidebarTests(PartnerAdminTestCase):
         titles = sidebar_titles(self.ready_account(producer_agreement()).user)
         self.assertIn('Home', titles)
         self.assertNotIn('My stations', titles)
+        self.assertNotIn('Songs', titles)
 
     def test_staff_see_theirs_and_not_the_partners(self):
         titles = sidebar_titles(self.staff)
@@ -232,7 +236,8 @@ class SidebarTests(PartnerAdminTestCase):
         # The palette: the pages it finds, and the lists of unfold's own model search (the app list).
         links = [str(result.link) for result in search_callback(request, 'stat')]
         lists = [str(model['admin_url']) for app in superapp_admin_site.get_app_list(request) for model in app['models']]
-        self.assertEqual(lists, [reverse('admin:partners_partnerstation_changelist'),
-                                 reverse('admin:partners_partnerreview_changelist')])
+        self.assertEqual(sorted(lists), sorted([reverse('admin:partners_partnerstation_changelist'),
+                                                reverse('admin:partners_partnersong_changelist'),
+                                                reverse('admin:partners_partnerreview_changelist')]))
         self.assertFalse([link for link in links if '/radio_crestin/' in link], links)
         self.assertEqual(permitted(request, OVERVIEW), {})

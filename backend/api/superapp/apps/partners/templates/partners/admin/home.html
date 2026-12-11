@@ -1,0 +1,19 @@
+{% load i18n %}{% comment %}
+A partner's home in the admin (views/home.py): for a station owner, the station picker (an owner of several) over its
+dashboard of widgets (dashboard_widgets.py; ui/dashboard/overview.html: the dates, "+ Add", "Edit"), and when the
+days are counted; a music producer's says where its pages are. The page's h1 is for screen readers.
+{% endcomment %}<div class="el-page-body">
+    <h1 class="el-sr">{{ ui_page.title }}</h1>
+    {% if dashboard %}
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+            {% if station_chip %}{% include "ui/dashboard/filter_chip.html" with chip=station_chip %}{% endif %}
+            <p class="m-0 text-[13px] leading-5 text-text-3">{% trans "A day is counted once it is over: today's numbers show tomorrow. Only totals: nothing about any one listener." %}</p>
+        </div>
+        {% include "ui/dashboard/overview.html" %}
+    {% else %}
+        <div class="el-dash-empty">
+            <b>{% trans "Welcome" %}</b>
+            <span>{% trans "Your pages are in the menu on the left." %}</span>
+        </div>
+    {% endif %}
+</div>
