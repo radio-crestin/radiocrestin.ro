@@ -450,16 +450,28 @@ class TvMainScreenState extends State<TvMainScreen>
   void _pressNowPlaying() {
     final station = _player.station;
     if (station == null) return;
-    if (!_player.showsPause) {
-      // A paused playlist goes on with its item, where it stopped.
-      if (_player.isPlaylist && _audio.isPlaylistMode) {
-        _audio.play();
-      } else {
-        _tuneIn(station, _shelfOf(station));
-      }
-      _afterTuneIn = true;
-    }
+    _playNowPlaying(station);
     _openPage(station: station);
+  }
+
+  /// Plays [station], what shows, unless it plays already; also from the
+  /// verse's button, under the resting screen ([TvIdleLayer.onPlayLast]).
+  void _playNowPlaying(Station station) {
+    if (_player.showsPause) return;
+    // A paused playlist goes on with its item, where it stopped.
+    if (_player.isPlaylist && _audio.isPlaylistMode) {
+      _audio.play();
+    } else {
+      _tuneIn(station, _shelfOf(station));
+    }
+    _afterTuneIn = true;
+  }
+
+  /// OK on the verse's button: the station heard last plays, the screen
+  /// resting on, its playing screen in the verse's place.
+  void _playLast() {
+    final station = _player.station;
+    if (station != null) _playNowPlaying(station);
   }
 
   /// The row [station] plays in: the one it was picked in (its favorites,
@@ -1177,6 +1189,7 @@ class TvMainScreenState extends State<TvMainScreen>
           onRestChanged: (rest) => setState(() => _rest = rest),
           onFocusGone: _focusSomewhere,
           onWoke: _woke,
+          onPlayLast: _playLast,
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
             // away (a move, not a fade over the video). So does the

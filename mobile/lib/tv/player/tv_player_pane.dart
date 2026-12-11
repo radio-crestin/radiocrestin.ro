@@ -597,68 +597,95 @@ class _Info extends StatelessWidget {
     final model = pane.model;
     final item = model.isPlaylist ? model.playlistItem : null;
     final isRadio = !station.isTv && !station.isPlaylist;
-    // Apple TV's `HomeHeroText.title` and `subtitle`; a radio without a
-    // song names itself on the song's line ([TvHomeText.song]).
+    // As Apple TV's station page (`HomeHeroText`), for every station: its
+    // line, then a radio's artist or what a TV or a playlist is, then the
+    // song or the playlist's item, each line in its place whatever the
+    // station, kept empty without them ([TvHomeText.song]): a TV's name
+    // isn't said twice.
     final song = TvHomeText.song(station);
-    final title = item?.title ?? (isRadio ? song.title : station.title);
-    final subtitle = isRadio ? song.artist : TvHomeText.cardSubtitle(station);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _StationLine(model: model, station: station),
         const SizedBox(height: 4),
-        AnimatedSwitcher(
-          duration: TvLook.contentChange,
-          layoutBuilder: _topLeft,
-          child: TvMarqueeText(
-            title,
-            key: ValueKey(title),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              shadows: heroTextShadow,
-            ),
-          ),
-        ),
-        const SizedBox(height: 3),
         if (station.isPlaylist)
           _PlaylistLine(
-            text: subtitle,
+            text: TvHomeText.cardSubtitle(station),
             focusNode: pane.focus.playlistLine,
             onSelect: pane.actions.onList,
             onArrow: (to) => pane.actions.onArrow(TvSpot.playlistLine, 0, to),
           )
         else
-          SizedBox(
-            height: 20,
-            child: AnimatedSwitcher(
-              duration: TvLook.contentChange,
-              layoutBuilder: _topLeft,
-              child: Text(
-                subtitle,
-                key: ValueKey(subtitle),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: TvColors.textSecondary,
-                  fontSize: 15.5,
-                  shadows: heroTextShadow,
-                ),
-              ),
-            ),
-          ),
+          _SecondLine(
+              text: isRadio ? song.artist : TvHomeText.cardSubtitle(station)),
+        const SizedBox(height: 3),
+        _TitleLine(text: isRadio ? song.title : item?.title ?? ''),
       ],
     );
   }
-
-  static Widget _topLeft(Widget? current, List<Widget> previous) => Stack(
-        alignment: Alignment.topLeft,
-        children: [...previous, if (current != null) current],
-      );
 }
 
-/// A playlist's line under the title, "Listă de redare · 3 piese ›", which
+Widget _topLeft(Widget? current, List<Widget> previous) => Stack(
+      alignment: Alignment.topLeft,
+      children: [...previous, if (current != null) current],
+    );
+
+/// The page's large line: the song or a playlist's item; one line's
+/// height also when empty.
+class _TitleLine extends StatelessWidget {
+  const _TitleLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: TvLook.contentChange,
+      layoutBuilder: _topLeft,
+      child: TvMarqueeText(
+        TvHomeText.keepsLine(text),
+        key: ValueKey(text),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          shadows: heroTextShadow,
+        ),
+      ),
+    );
+  }
+}
+
+/// The page's small line: a radio's artist, or what a TV is.
+class _SecondLine extends StatelessWidget {
+  const _SecondLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 20,
+      child: AnimatedSwitcher(
+        duration: TvLook.contentChange,
+        layoutBuilder: _topLeft,
+        child: Text(
+          text,
+          key: ValueKey(text),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: TvColors.textSecondary,
+            fontSize: 15.5,
+            shadows: heroTextShadow,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A playlist's line over its item, "Listă de redare · 3 piese ›", which
 /// opens its items to play another one, as Apple TV's `HeroLineButton`:
 /// at rest the line itself; in focus black on a white capsule, a little
 /// larger from its leading edge. The text keeps its place, in line with
