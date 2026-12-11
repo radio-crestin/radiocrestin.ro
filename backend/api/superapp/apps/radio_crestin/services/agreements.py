@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from ..models import (
     Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, ContactKind, ContactMessage,
-    Decision, OwnerType, StationOwner, Stations,
+    LEGACY_COMPANY, Decision, OwnerType, StationOwner, Stations,
 )
 from . import (
     agreement_artwork, agreement_changes, agreement_terms as terms, contact_form, station_owners, station_platforms,
@@ -455,7 +455,7 @@ def _check(kind: str, value: str):
         return 'invalid_phone'
     if kind == 'facebook' and not _is_facebook_page(value):
         return 'invalid_facebook'
-    if kind == 'owner_type' and value not in OwnerType.values:
+    if kind == 'owner_type' and value not in (*OwnerType.values, LEGACY_COMPANY):  # a page opened before 2026-12-11
         return 'invalid_choice'
     return None
 

@@ -11542,7 +11542,7 @@ msgstr "Adresa de la care se ascultă stația. Dacă o schimbați, o verificăm 
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Station's public email address"
-msgstr "Adresa de e-mail publică a stației"
+msgstr "E-mail public"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Public email address"
@@ -18329,3 +18329,117 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
+
+msgid "Producer"
+msgstr "Producător"
+
+msgid "The address we sent the link to. For another, write to us at contact@radiocrestin.ro."
+msgstr "Adresa la care v-am trimis linkul. Pentru alta, scrieți-ne la contact@radiocrestin.ro."
+
+msgid "The organization's name, or the person's full name, as in the documents."
+msgstr "Numele organizației sau numele și prenumele persoanei, ca în acte."
+
+msgid "Organization"
+msgstr "Organizație"
+
+msgid "A company, an association, a church or another legal entity"
+msgstr "Firmă, asociație, biserică sau altă persoană juridică"
+
+msgid "The partner's link"
+msgstr "Linkul partenerului"
+
+msgid "The link doesn't work"
+msgstr "Linkul nu funcționează"
+
+msgid "The link of %(name)s"
+msgstr "Linkul lui %(name)s"
+
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul a respins termenii; contul lui a fost șters."
+
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The login exists: the link opens the sign-in page."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul există: linkul deschide pagina de intrare."
+
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. There is no login yet: the link asks the partner to choose its password."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul nu există încă: linkul îi cere partenerului să-și aleagă parola."
+
+msgid "The link isn't valid"
+msgstr "Linkul nu este valid"
+
+msgid "Check that you copied the whole link from the email. If it still doesn't work, write to us at contact@radiocrestin.ro and we send you a new link."
+msgstr "Verificați dacă ați copiat tot linkul din e-mail. Dacă problema continuă, scrieți-ne la contact@radiocrestin.ro și vă trimitem un link nou."
+
+msgid "Too many tries"
+msgstr "Prea multe încercări"
+
+msgid "You opened too many links in a short time. Try again in an hour."
+msgstr "Ați deschis prea multe linkuri într-un timp scurt. Încercați din nou peste o oră."
+
+msgid "You rejected the terms"
+msgstr "Ați respins termenii"
+
+msgid "The account was deleted when you rejected the terms. To come back to Radio Creștin, write to us at contact@radiocrestin.ro."
+msgstr "Contul a fost șters după ce ați respins termenii. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
+
+msgid "We don't have your email address"
+msgstr "Nu avem adresa dumneavoastră de e-mail"
+
+msgid "The account is made with the address we write to. Write to us at contact@radiocrestin.ro from the address you want and we send you a new link."
+msgstr "Contul se face cu adresa la care vă scriem. Scrieți-ne la contact@radiocrestin.ro de pe adresa pe care o doriți și vă trimitem un link nou."
+
+msgid "The address already has an account"
+msgstr "Adresa are deja un cont"
+
+msgid "There is already an account with the address we wrote to. Write to us at contact@radiocrestin.ro and we help you sign in."
+msgstr "Există deja un cont cu adresa la care v-am scris. Scrieți-ne la contact@radiocrestin.ro și vă ajutăm să intrați."
+
+msgid "Have an account? Sign in"
+msgstr "Aveți cont? Intrați în cont"
+
+msgid "Terms rejected"
+msgstr "Termeni respinși"
+
+msgid "We have your answer"
+msgstr "Am primit refuzul"
+
+msgid "We took off the Radio Creștin website and apps: %(titles)s."
+msgstr "Am scos din Radio Creștin, de pe site și din aplicații: %(titles)s."
+
+msgid "We no longer include your songs in Radio Creștin."
+msgstr "Nu mai includem melodiile dumneavoastră în Radio Creștin."
+
+msgid "The account was deleted. We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
+msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
+
+msgid "The account was deleted. We keep only the record of the agreement and of the decisions."
+msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor."
+
+msgid "If you change your mind, write to us at contact@radiocrestin.ro."
+msgstr "Dacă v-ați răzgândit, scrieți-ne la contact@radiocrestin.ro."
+
+msgid "Set your password"
+msgstr "Setați parola"
+
+msgid "For %(name)s. With this account you keep your stations' details current and see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address and password."
+msgstr "Pentru %(name)s. Cu acest cont actualizați datele stațiilor și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
+
+msgid "For %(name)s. With this account you keep your details current and see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address and password."
+msgstr "Pentru %(name)s. Cu acest cont actualizați datele dumneavoastră și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
+
+msgid "Set the password and continue"
+msgstr "Setați parola și continuați"
+
+msgid "The person who agrees on behalf of the organization. For an individual, the owner is also the representative."
+msgstr "Persoana care acceptă în numele organizației. Pentru o persoană fizică, titularul este și reprezentantul."
+
+msgid "An email for each new review with a message"
+msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj"
+
+msgid "At most 20 a day, to your sign-in address. You see every review under Reviews."
+msgstr "Cel mult 20 pe zi, la adresa de autentificare. Pe toate le vedeți la Recenzii."
+
+msgid "Partner"
+msgstr "Partener"
+
+msgid "Organization (company)"
+msgstr "Organizație (firmă)"

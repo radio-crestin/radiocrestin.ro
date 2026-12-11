@@ -12,7 +12,7 @@ from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from ..models import Agreement, AgreementAnswer, AgreementKind, Decision, OwnerType
+from ..models import LEGACY_COMPANY, Agreement, AgreementAnswer, AgreementKind, Decision, OwnerType
 from . import agreement_terms as terms, agreements, contact_notify
 
 logger = logging.getLogger(__name__)
@@ -73,8 +73,8 @@ NEW_STATION_LABELS = (
 )
 NEW_LOGO = 'trimisă; o verificăm înainte s-o afișăm în aplicații'
 OWNER_LABELS = {
-    OwnerType.COMPANY: 'Firmă',
-    OwnerType.ORGANIZATION: 'Asociație, fundație sau biserică',
+    OwnerType.ORGANIZATION: 'Organizație',
+    LEGACY_COMPANY: 'Organizație',  # an answer signed before owners were organizations or individuals
     OwnerType.INDIVIDUAL: 'Persoană fizică',
 }
 

@@ -105,6 +105,8 @@ dialog.rc-dialog::backdrop {
 /* The stream address ---------------------------------------------------------------------------------------------- */
 .rc-stream-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rc-stream-row > .el-input { flex: 1 1 auto; min-width: 0; }
+/* Beside a large input (a form whose fields are .el-input-lg) the play button is as tall, so the row lines up. */
+.rc-stream-row > .el-input-lg ~ .rc-play { width: 40px; height: 40px; }
 .rc-play .rc-play-start, .rc-play .rc-play-stop { display: inline-flex; }
 .rc-play .rc-play-stop, .rc-play .rc-play-wait { display: none; }
 .rc-play[data-state="playing"] .rc-play-start, .rc-play[data-state="loading"] .rc-play-start { display: none; }
@@ -112,8 +114,11 @@ dialog.rc-dialog::backdrop {
 .rc-play[data-state="loading"] .rc-play-wait { display: inline-block; }
 .rc-play[data-state="playing"] { background: var(--primary-soft); color: var(--primary-text); }
 .rc-play[data-state="playing"] svg { color: currentColor; }
-.rc-stream-status { margin: 6px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.rc-stream-status[data-status="idle"] { display: none; }
+/* The status line always keeps its room, so a check starting or ending moves nothing below it (no layout shift):
+   one line, two on a phone, where the longest message ("http://…") wraps. Idle it is there but invisible. */
+.rc-stream-status { margin: 6px 0 0; min-height: 16px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.rc-stream-status[data-status="idle"] { visibility: hidden; }
+@media (max-width: 519px) { .rc-stream-status { min-height: 32px; } }
 .rc-stream-status[data-status="ok"], .rc-stream-status[data-status="playing"] { color: var(--ok-fg); }
 .rc-stream-status[data-status="failed"] { color: var(--danger-text); }
 .rc-stream-status[data-status="insecure"] { color: var(--warn-fg); }

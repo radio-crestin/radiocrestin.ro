@@ -12,7 +12,7 @@ from .helpers import PASSWORD, PortalTestCase, producer_agreement, station_agree
 
 
 def access(code: str) -> str:
-    return reverse('partners:access', args=(code,))
+    return reverse('admin:partners_access', args=(code,))
 
 
 class AccessLinkTests(PortalTestCase):
@@ -24,14 +24,29 @@ class AccessLinkTests(PortalTestCase):
         return self.client.post(access(code or self.agreement.code),
                                 {'new_password1': password, 'new_password2': again or password})
 
-    def test_the_mailed_link_is_the_portal_access_page(self):
+    def test_the_mailed_link_is_the_admins_access_page(self):
         with self.settings(PARTNER_PORTAL_URL='https://admin.exemplu.test'):
             self.assertEqual(agreement_terms.page_url(self.agreement),
-                             f'https://admin.exemplu.test/parteneri/acces/{self.agreement.code}/')
+                             f'https://admin.exemplu.test/portal/acces/{self.agreement.code}/')
+        self.assertEqual(access(self.agreement.code), f'/portal/acces/{self.agreement.code}/')
+
+    def test_the_old_link_opens_the_same_page_in_the_admin(self):
+        response = self.client.get(f'/parteneri/acces/{self.agreement.code}/')
+        self.assertRedirects(response, access(self.agreement.code), fetch_redirect_response=False)
+        self.assertEqual(response['Referrer-Policy'], 'same-origin')
+        self.assertIn('no-store', response['Cache-Control'])
+
+    def test_the_page_is_an_account_page_with_the_sites_logo(self):
+        page = self.client.get(access(self.agreement.code)).content.decode()
+        self.assertIn('class="el-auth-card"', page)
+        self.assertIn('el-auth-logo', page)  # radiocrestin.ro's mark, as on the admin's sign-in
+        self.assertIn('class="el-auth-form"', page)
+        self.assertIn('name="email"', page)
+        self.assertIn('disabled', page[page.index('name="email"') - 200:page.index('name="email"') + 200])
 
     def test_a_new_partner_sets_a_password_and_is_signed_in(self):
         page = self.client.get(access(self.agreement.code))
-        self.assertContains(page, 'Setați parola')
+        self.assertContains(page, 'Set your password')
         self.assertContains(page, 'radio@exemplu.test')
         self.assertEqual(page['Referrer-Policy'], 'same-origin')
         self.assertIn('no-store', page['Cache-Control'])
@@ -52,11 +67,11 @@ class AccessLinkTests(PortalTestCase):
         # The first step after the password is the terms.
         self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))
 
-    def test_weak_or_different_passwords_are_refused_in_romanian(self):
+    def test_weak_or_different_passwords_are_refused(self):
         response = self.set_password(password='parola')
         self.assertEqual(response.status_code, 200)
         self.assertFalse(PartnerAccount.objects.exists())
-        self.assertContains(response, 'parol')  # Django's validators, in Romanian
+        self.assertContains(response, 'el-err')  # Django's validators, under the field
         response = self.set_password(again='Altceva-lung-99')
         self.assertFalse(PartnerAccount.objects.exists())
 
@@ -90,7 +105,7 @@ class AccessLinkTests(PortalTestCase):
     def test_an_address_of_another_account_makes_no_account(self):
         get_user_model().objects.create_user('radio@exemplu.test', 'Ceva-staff-55')
         response = self.client.get(access(self.agreement.code))
-        self.assertContains(response, 'Adresa are deja un cont')
+        self.assertContains(response, 'The address already has an account')
         self.set_password()
         self.assertFalse(PartnerAccount.objects.exists())
 
@@ -104,7 +119,7 @@ class AccessLinkTests(PortalTestCase):
 
         agreement_emails.send_request(self.agreement)
         body = mail.outbox[0].body
-        self.assertIn(f'/parteneri/acces/{self.agreement.code}/', body)
+        self.assertIn(f'/portal/acces/{self.agreement.code}/', body)
         self.assertIn('parol', body)
 
 
@@ -137,7 +152,7 @@ class SignInTests(PortalTestCase):
         self.assertEqual(self.client.get(reverse('admin:radio_crestin_stations_changelist')).status_code, 403)
 
     def test_the_old_portal_addresses_go_to_the_admin(self):
-        for path in ('/parteneri/', '/parteneri/statii/3/', '/parteneri/autentificare/'):
+        for path in ('/parteneri/', '/parteneri/statii/3/', '/parteneri/autentificare/', '/parteneri/acces/'):
             self.assertRedirects(self.client.get(path), reverse('admin:index'), fetch_redirect_response=False)
 
     def test_signing_out(self):

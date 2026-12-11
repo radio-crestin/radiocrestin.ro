@@ -9,11 +9,14 @@ representative shows and is ignored for a person, and the radio itself shows the
         <div class="el-card-body el-stack">
             <fieldset class="el-field el-stack-sm m-0 p-0 border-0{% if form.owner_type.errors %} el-field-bad{% endif %}">
                 <legend class="el-label">{{ form.owner_type.label }}</legend>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    {% for choice in form.owner_type %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {% for choice, hint in form.owner_type_cards %}
                         <label class="el-radio-card" for="{{ choice.id_for_label }}" x-bind:class="cardClass('{{ choice.data.value }}')">
                             {{ choice.tag }}
-                            <span class="font-medium text-text">{{ choice.choice_label }}</span>
+                            <span class="el-stack-sm">
+                                <span class="font-medium text-text">{{ choice.choice_label }}</span>
+                                {% if hint %}<span class="el-hint">{{ hint }}</span>{% endif %}
+                            </span>
                         </label>
                     {% endfor %}
                 </div>
@@ -34,7 +37,7 @@ representative shows and is ignored for a person, and the radio itself shows the
     <section class="el-card" x-show="isEntity">
         <div class="el-card-head"><h2>{% translate "Representative" %}</h2></div>
         <div class="el-card-body el-stack">
-            <p class="m-0 text-text-2">{% translate "The person who agrees on behalf of the company or the organization. For an individual, the owner is also the representative." %}</p>
+            <p class="m-0 text-text-2">{% translate "The person who agrees on behalf of the organization. For an individual, the owner is also the representative." %}</p>
             {% include "partners/admin/field.html" with field=form.representative_name %}
             {% include "partners/admin/field.html" with field=form.representative_role %}
             {% include "partners/admin/field.html" with field=form.representative_email %}

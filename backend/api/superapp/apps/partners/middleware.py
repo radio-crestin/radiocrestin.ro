@@ -1,8 +1,4 @@
-"""The partners' middleware.
-
-- PortalLanguageMiddleware: the mailed link's page (/parteneri/acces/…) speaks Romanian, whatever the browser asks.
-- PartnerGuardMiddleware: a partner reaches only its own part of the admin (/portal/), and the first steps first.
-"""
+"""PartnerGuardMiddleware: a partner reaches only its own part of the admin (/portal/), and the first steps first."""
 from __future__ import annotations
 
 from functools import cache
@@ -10,19 +6,15 @@ from functools import cache
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils import translation
 
 from . import access
 from .partner_admin import PartnerModelAdmin, is_partner_safe
 
-PORTAL_LANGUAGE = 'ro'
-PORTAL_PREFIX = '/parteneri/'
-
 # The admin's own pages a partner may open: its account, the shell (search, shortcuts, notifications, appearance)
 # and the dashboard's widgets (each checks its own permission). Each is the signed-in person's own or shows only
-# what the person may see.
+# what the person may see. And the mailed link's page (signed in as its partner: to the admin).
 PARTNER_ADMIN_URLS = frozenset({
-    'index', 'login', 'logout', 'jsi18n', 'password_change', 'password_change_done',
+    'index', 'login', 'logout', 'partners_access', 'jsi18n', 'password_change', 'password_change_done',
     'ui_favicon', 'ui_shortcuts', 'ui_preferences', 'search',
     'notifications', 'notifications_panel', 'notifications_poll', 'notifications_read_all', 'notifications_read',
     'notifications_dismiss',
@@ -41,22 +33,6 @@ STAFF_ONLY_SUFFIXES = (
     'delete', 'history', 'field', 'metadata', 'note_add', 'note_pin', 'note_delete',
     'import', 'process_import', 'import_template', 'export',
 )
-
-
-class PortalLanguageMiddleware:
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        if not request.path_info.startswith(PORTAL_PREFIX):
-            return self.get_response(request)
-        with translation.override(PORTAL_LANGUAGE):
-            request.LANGUAGE_CODE = PORTAL_LANGUAGE
-            response = self.get_response(request)
-            if hasattr(response, 'render') and callable(response.render) and not response.is_rendered:
-                response.render()  # a TemplateResponse renders after the middleware: in Romanian still
-        response.headers.setdefault('Content-Language', PORTAL_LANGUAGE)
-        return response
 
 
 @cache
