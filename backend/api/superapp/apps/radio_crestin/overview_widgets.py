@@ -23,7 +23,7 @@ STATIONS_GROUP, LISTENERS, MUSIC, INBOX_GROUP, CONTENT, APPS = (
 # A new person's overview, in this order: thirds, halves, thirds, halves.
 DEFAULTS = (
     'stations_live', 'listening_now', 'new_messages',
-    'stations_attention', 'agreements',
+    'stations_attention', 'uptime', 'most_downtime', 'agreements',
     'reported_listeners', 'songs_played', 'top_songs',
     'announcements', 'latest_reviews',
 )

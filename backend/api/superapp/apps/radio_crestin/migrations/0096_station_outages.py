@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('radio_crestin', '0094_owner_organization_or_individual'),
+        ('radio_crestin', '0095_review_owner_opened_at'),
     ]
 
     operations = [
