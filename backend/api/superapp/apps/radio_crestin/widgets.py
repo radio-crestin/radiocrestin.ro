@@ -82,7 +82,7 @@ def _stations_live_card(counts, query):
         (_('Not reporting'), counts.not_reporting, 'chart-3'),
     ], label=_('Enabled stations by state'))
     return MetricCard(_('Stations live'), counts.live, NUMBER, chart=meter, info=STATIONS_LIVE_INFO,
-                      href=_url('stations_changelist', 'view=attention'), updated=query.updated)
+                      href=_url('stations_changelist'), updated=query.updated)
 
 
 STATIONS_LIVE_INFO = _('Enabled stations whose stream is up and reported in the last 10 minutes.')
@@ -93,7 +93,7 @@ def _register_stations():
         'stations_live', _('Stations live'), group=STATIONS_GROUP, kind='metric', span=2, filtered=False,
         timeout=NOW, version=versioned(STATIONS), compute=lambda q: overview.station_counts(q.now),
         render=_stations_live_card, empty=lambda data: data.empty, info=STATIONS_LIVE_INFO,
-        permission='radio_crestin.view_stations', href=lambda q: _url('stations_changelist', 'view=attention'),
+        permission='radio_crestin.view_stations', href='admin:radio_crestin_stations_changelist',
     )
     _add(
         'stations_attention', _('Stations needing attention'), group=STATIONS_GROUP, kind='list', span=3,

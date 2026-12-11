@@ -296,7 +296,7 @@ class OverviewPageTests(TestCase):
                 self.assertContains(response, str(widget.title))
         self.assertContains(self.fragment('new_messages'), 'Radio Nou')
         self.assertContains(self.fragment('latest_reviews'), 'Frumos')
-        self.assertContains(self.fragment('stations_live'), '?view=attention')
+        self.assertContains(self.fragment('stations_attention'), '/portal/radio_crestin/stations/?view=attention')
 
     def test_every_widget_says_no_data_when_empty(self):
         for model in (ContactMessage, Agreement, Reviews, Announcement, StationsNowPlaying, Stations):
