@@ -19415,3 +19415,7 @@ msgstr[2] "%(count)d de ascultători acum"
 #: superapp/apps/partners/admin/partner_station_list.py
 msgid "To check"
 msgstr "De revizuit"
+
+#: superapp/apps/admin_portal/ui/containers.py
+msgid "Changes saved"
+msgstr "Modificări salvate"

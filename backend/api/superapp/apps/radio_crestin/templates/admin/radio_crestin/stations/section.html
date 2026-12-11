@@ -14,7 +14,7 @@ disclosure, closed. Context: section.
             <h2 id="ui-{{ section.key }}-title">{{ section.title }}</h2>
             <span class="inline-flex items-center gap-2 ml-auto">
                 {% for link in section.links %}<a class="el-btn el-btn-sm" href="{{ link.href }}"{% if link.drawer %} data-ui-drawer data-no-prefetch{% endif %}>{{ link.label }}</a>{% endfor %}
-                {% if section.edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ section.edit }}" data-ui-drawer data-no-prefetch aria-label="{{ section.edit_label|capfirst }}" data-tip="{{ section.edit_label|capfirst }}">{% icon "edit" size=14 %}</a>{% endif %}
+                {% if section.edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ section.edit }}" {% if section.edit_container == "drawer" %}data-ui-drawer{% else %}data-ui-dialog data-ui-size="md"{% endif %} data-no-prefetch aria-label="{{ section.edit_label|capfirst }}" data-tip="{{ section.edit_label|capfirst }}">{% icon "edit" size=14 %}</a>{% endif %}
             </span>
         </div>
     {% endif %}
@@ -60,5 +60,5 @@ disclosure, closed. Context: section.
             {% endif %}
         </div>
     {% endfor %}
-    {% if section.folded %}{% if section.edit %}<div class="el-card-body pt-0"><a class="el-btn el-btn-sm" href="{{ section.edit }}" data-ui-drawer data-no-prefetch>{% icon "edit" size=14 %}{{ section.edit_label|capfirst }}</a></div>{% endif %}</details>{% endif %}
+    {% if section.folded %}{% if section.edit %}<div class="el-card-body pt-0"><a class="el-btn el-btn-sm" href="{{ section.edit }}" {% if section.edit_container == "drawer" %}data-ui-drawer{% else %}data-ui-dialog data-ui-size="md"{% endif %} data-no-prefetch>{% icon "edit" size=14 %}{{ section.edit_label|capfirst }}</a></div>{% endif %}</details>{% endif %}
 </section>

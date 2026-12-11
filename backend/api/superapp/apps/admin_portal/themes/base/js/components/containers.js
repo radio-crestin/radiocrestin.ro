@@ -359,20 +359,43 @@ class Container {
 }
 
 /* What a saved change shows on: the regions named, else the page's [data-ui-refresh] ones, loaded again from the
- * page's own address (each region is a partial of the page: HX-Target picks it, ui/htmx.py); regions that listen
- * for ui:saved themselves need nothing; a page with neither loads again. */
+ * page's own address (each region is a partial of the page: HX-Target picks it, ui/htmx.py; a region without one
+ * picks itself out of the whole page: a record page's section after its dialog saved); regions that listen for
+ * ui:saved themselves need nothing; a page with neither loads again. */
 function refreshPage(ids) {
   const outside = (node) => node && !node.closest("[data-ui-host]");
   let regions = (ids || []).map((id) => document.getElementById(id)).filter(outside);
   if (!regions.length && !(ids || []).length) regions = [...document.querySelectorAll("[data-ui-refresh]")].filter(outside);
   if (!regions.length) {
-    if (!document.querySelector('[hx-trigger*="ui:saved"]')) window.location.reload();
+    if (!document.querySelector('[hx-trigger*="ui:saved"]')) reloadPage();
     return;
   }
   const base = baseUrl();
   for (const region of regions) {
-    window.htmx.ajax("GET", base.pathname + base.search, { source: region, target: region, swap: "outerHTML" });
+    const select = region.id ? `#${CSS.escape(region.id)}` : undefined;
+    window.htmx.ajax("GET", base.pathname + base.search, { source: region, target: region, swap: "outerHTML", select });
   }
+}
+
+/* The page loaded again, without the drawer. radiocrestin.ro, for upstream: a drawer that saved left its address
+ * entry with history.back(), which lands later (asynchronously); reloading at once loaded the address that still had
+ * ?drawer=, and the drawer opened again over the saved page. So: once that Back has landed (or at most RELOAD_WAIT_MS
+ * later), the address without the drawer. */
+const RELOAD_WAIT_MS = 400;
+function reloadPage() {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    const base = baseUrl();
+    if (base.href === window.location.href) window.location.reload();
+    else window.location.replace(base);
+  };
+  const drawer = containers.drawer;
+  if (drawer?.expectPop) {
+    drawer.afterPop = go;
+    setTimeout(go, RELOAD_WAIT_MS);
+  } else go();
 }
 
 function containerOf(node) {
@@ -451,6 +474,9 @@ function onPopState(event) {
   if (drawer.expectPop) {
     drawer.expectPop = false;
     event.stopImmediatePropagation(); // our own Back over the drawer's entry: nothing for htmx to restore
+    const after = drawer.afterPop;
+    drawer.afterPop = null;
+    after?.(); // a reload that waited for it (reloadPage)
     return;
   }
   const wanted = sameSitePath(new URL(window.location.href).searchParams.get(PARAM));

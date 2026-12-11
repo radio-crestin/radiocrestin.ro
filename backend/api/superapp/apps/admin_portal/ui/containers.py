@@ -551,6 +551,15 @@ class UIContainersMixin:
     admin_site: Any
 
     # ------------------------------------------------------------------ what the request asks for
+    def ui_saved_regions(self, request: HttpRequest, obj: Any, section: str) -> list[str]:
+        """The ids a section's save refreshes: its module on the record page (ui/record.py fieldset_modules:
+        `ui-fieldset-<n>`, the fieldset's place) and the header; none found on the page: it loads again."""
+        # All of them (this mixin's get_fieldsets keeps only the section's), as the record page numbers them.
+        for index, (name, _options) in enumerate(super().get_fieldsets(request, obj), start=1):  # type: ignore[misc]
+            if name and section_slug(name) == section:
+                return [f"ui-fieldset-{index}", "ui-detail-head"]
+        return []
+
     @staticmethod
     def _ui_section(request: HttpRequest) -> str:
         return str(request.GET.get(FIELDSET_VAR, "") or "")
@@ -774,7 +783,7 @@ class UIContainersMixin:
             submit = title
         elif section:
             title = capfirst(_("Edit %(section)s") % {"section": lower_first(sections[0].name if sections else name)})
-            submit = _("Update")
+            submit = _("Save")  # radiocrestin.ro, for upstream: a section's dialog saves ("Save" / "Cancel"), as asked
             sections = [Section(None, s.description, s.lines) for s in sections]  # the title says it
         else:
             title = capfirst(_("Edit %(name)s") % {"name": name})
@@ -903,7 +912,13 @@ class UIContainersMixin:
 
     def response_change(self, request: HttpRequest, obj: Any) -> HttpResponse:
         if container_of(request):
-            return saved()
+            # radiocrestin.ro, for upstream: a section's dialog that saved refreshes only that section (and the
+            # header) in place, with a toast, rather than the whole page loading again.
+            from django.contrib import messages  # noqa: PLC0415
+
+            self.message_user(request, _("Changes saved"), messages.SUCCESS)  # type: ignore[attr-defined]
+            section = self._ui_section(request)
+            return saved(*self.ui_saved_regions(request, obj, section)) if section else saved()
         if EDIT_VAR in request.GET or FIELDSET_VAR in request.GET:
             return HttpResponseRedirect(_admin_url(self, "change", quote(obj.pk)))
         return super().response_change(request, obj)  # type: ignore[misc, no-any-return]
