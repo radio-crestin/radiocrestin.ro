@@ -14,6 +14,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from django.template.loader import render_to_string
 
@@ -242,7 +243,7 @@ class AgreementAdmin(SuperAppModelAdmin):
             (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title) for station in stations
         )) or '-'
 
-    @unfold.decorators.display(description=_('Review'), ordering='to_review', label=REVIEW_LABELS)
+    @unfold.decorators.display(description=pgettext_lazy('changes to check', 'Review'), ordering='to_review', label=REVIEW_LABELS)
     def review_display(self, obj):
         return ('review', _('Changes to review')) if obj.to_review else None
 
