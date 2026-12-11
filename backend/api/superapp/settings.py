@@ -317,9 +317,14 @@ SUPERAPP_SITE_NAME = "Radio Creștin"
 # The admin theme's accent: radiocrestin.ro's red highlight (its favourite heart, #CF1919); the theme keeps its
 # contrast in light and dark.
 SUPERAPP_THEME_ACCENT = "#CF1919"
-# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model.
+# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model. The home
+# page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py, widgets.py).
 # The site's mark (and the favicon drawn from it): audio lines, in the accent.
-UNFOLD = {"SIDEBAR": {"show_all_applications": False}, "SITE_SYMBOL": "wave"}
+UNFOLD = {
+    "SIDEBAR": {"show_all_applications": False},
+    "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
+    "SITE_SYMBOL": "wave",
+}
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
 ACCOUNT_LOGIN_BY_CODE_ENABLED = False

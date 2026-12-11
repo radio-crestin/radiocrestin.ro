@@ -1,0 +1,10 @@
+{% load i18n ui %}{% comment %}
+"Stations needing attention" (widgets.py): each station's logo and name (a link to it), what is wrong and since when,
+and its issue as a badge. Context: data (services/overview.py Rows of StationIssue).
+{% endcomment %}<ul class="el-wlist">{% for station in data %}<li>
+    <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/widgets/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
+        <a href="{% url 'admin:radio_crestin_stations_change' station.pk %}">{{ station.title }}</a>
+        <span class="el-wlist-sub">{% if station.issue == 1 %}{% if station.reason %}{{ station.reason }} · {% endif %}{% blocktrans with when=station.since|ui_short_date %}Checked {{ when }}{% endblocktrans %}{% elif station.issue == 2 %}{% if station.since %}{% blocktrans with when=station.since|ui_short_date %}No report since {{ when }}{% endblocktrans %}{% else %}{% trans "Never reported" %}{% endif %}{% elif station.since %}{% blocktrans with when=station.since|ui_short_date %}No new song since {{ when }}{% endblocktrans %}{% else %}{% trans "No song info yet" %}{% endif %}</span>
+    </span></span>
+    <span class="el-wlist-end">{% pill station.tone station.label %}</span>
+</li>{% endfor %}</ul>

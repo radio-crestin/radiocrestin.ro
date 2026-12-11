@@ -152,6 +152,14 @@ class MyModelAdmin(SuperAppModelAdmin):
 - A second factor (passkey or authenticator app) is optional for staff (`SUPERAPP_SECOND_FACTOR_REQUIRED = False`
   in `superapp/settings.py`); tests sign in with `force_login`.
 
+### The admin's Overview (/portal/)
+- The home page is a dashboard of widgets (admin_portal's `ui/dashboard/`), shown through Unfold's
+  `DASHBOARD_CALLBACK` (`views/overview.py`). Widgets: `radio_crestin/widgets.py` (registered in `apps.py`); their
+  numbers, one aggregate query each and what each means: `services/overview.py`; which stations need attention:
+  `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
+- The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`) and uptime keeps only each station's
+  latest report: widgets on them show older buckets as gaps, and "down since" is not known.
+
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
 ```python
