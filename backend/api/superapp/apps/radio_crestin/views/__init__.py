@@ -25,3 +25,4 @@ from .lyrics_worker_api import (
     LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerRecordedView, LyricsWorkerResultView,
     LyricsWorkerUploadView,
 )
+from .lyrics_report_api import LyricsReportView

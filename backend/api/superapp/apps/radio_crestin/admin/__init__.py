@@ -23,6 +23,7 @@ from .song_terms import SongTermAdmin
 from .song_variants import SongVariantAdmin
 from .youtube_channels import YoutubeChannelAdmin
 from .song_without_lyrics import SongsWithoutLyricsAdmin
+from .lyrics_reports import LyricsReportAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
 from .station_metadata_fetch_categories import StationMetadataFetchCategoriesAdmin
@@ -62,6 +63,7 @@ __all__ = [
     'SongVariantAdmin',
     'YoutubeChannelAdmin',
     'SongsWithoutLyricsAdmin',
+    'LyricsReportAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',
     'StationMetadataFetchCategoriesAdmin',

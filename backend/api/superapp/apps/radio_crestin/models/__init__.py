@@ -9,6 +9,7 @@ from .song_variants import SongVariant, SongVariantSource
 from .song_fingerprint_bucket import SongFingerprintBucket
 from .song_lyrics_versions import SongLyricsVersion
 from .song_without_lyrics import SongWithoutLyrics
+from .lyrics_reports import LyricsReport, LyricsReportReason
 from .song_thumbnail_checks import SongThumbnailChecks
 from .station_groups import StationGroups
 from .station_metadata_fetch_categories import StationMetadataFetchCategories
@@ -61,6 +62,8 @@ __all__ = [
     'YoutubeKind',
     'SongLyricsVersion',
     'SongWithoutLyrics',
+    'LyricsReport',
+    'LyricsReportReason',
     'SongThumbnailChecks',
     'StationGroups',
     'StationMetadataFetchCategories',

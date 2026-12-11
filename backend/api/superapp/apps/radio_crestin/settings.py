@@ -185,6 +185,14 @@ def _sidebar_groups():
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
                 },
                 {
+                    "title": lambda request: _("Lyrics Reports"),
+                    "icon": "report",
+                    "link": reverse_lazy("admin:radio_crestin_lyricsreport_changelist"),
+                    "badge": "superapp.apps.radio_crestin.admin.lyrics_reports.open_reports_badge",
+                    "badge_variant": "danger",
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_lyricsreport"),
+                },
+                {
                     "title": lambda request: _("Song variants"),
                     "icon": "difference",
                     "link": reverse_lazy("admin:radio_crestin_songvariant_changelist"),
