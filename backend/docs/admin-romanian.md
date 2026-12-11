@@ -51,7 +51,11 @@ is translated here, by the glossary: the project catalogue wins.
 - **The person is addressed formally** ("dumneavoastră"): "Nu aveți acces la această pagină.", "Alegeți un fișier
   mai mic.", "Ștergeți 3 stații?". Never "tu".
 - **Buttons and menu items**: short, verb + noun, the verb in the short imperative: "Adaugă stație", "Salvează",
-  "Șterge", "Exportă melodiile", "Trimite e-mailul". No full stop.
+  "Șterge", "Exportă melodiile", "Trimite e-mailul". No full stop. Everything else that asks the person to do
+  something (sentences, help texts, a field's placeholder) uses the formal imperative: "Căutați după nume sau
+  slug", "Alegeți…", "Adăugați o notă…".
+- **One English word, two meanings**: give the code a context (`pgettext_lazy("changes to check", "Review")`), so
+  each gets its own translation: "Review" alone is a listener's review ("Recenzie"), with that context "Verificare".
 - **Sentence case**, as the English: only the first word and proper names start with a capital. A lowercase English
   text (a model's name, a word that goes inside a sentence) stays lowercase: "station" → "stație", "now playing" →
   "în difuzare acum". The theme capitalises titles itself.
