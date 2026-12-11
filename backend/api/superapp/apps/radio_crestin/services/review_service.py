@@ -129,7 +129,6 @@ class ReviewService:
                 'song_id': review.song_id,
                 'stars': review.stars,
                 'message': review.message,
-                'user_identifier': review.user_identifier,
                 'created_at': review.created_at.isoformat(),
                 'updated_at': review.updated_at.isoformat(),
                 'verified': review.verified,
@@ -169,8 +168,9 @@ class ReviewService:
 
 
 def may_set_email(existing: Optional[Reviews], user_identifier: Optional[str]) -> bool:
-    """A review takes an address when it has none, or when the update comes from the device that wrote it (the same
-    `user_identifier`): anyone behind the same IP can't replace the reviewer's address with theirs."""
+    """A review takes an address when it has none, or when the update comes from the device that wrote it: the same
+    IP (the upsert's key) and the same `user_identifier`, which the API never serves. Anyone else behind that IP
+    can't replace the reviewer's address with theirs."""
     if existing is None or not existing.email:
         return True
     return bool(user_identifier) and user_identifier == existing.user_identifier

@@ -99,6 +99,30 @@ class ReviewerEmailTests(ReviewApiTestCase):
         self.post_review(message='Frumos', email='nou@exemplu.test', user_identifier='device-a')
         self.assertEqual(Reviews.objects.get().email, 'nou@exemplu.test')
 
+    def test_the_device_id_is_never_served(self):
+        response = self.post_review(message='Frumos', email=EMAIL, user_identifier='device-secret')
+        self.assertNotIn('device-secret', response.content.decode())
+        self.assertIsNone(response.json()['data']['submit_review']['review']['user_identifier'])
+        self.assertEqual(Reviews.objects.get().user_identifier, 'device-secret')
+        # Someone else behind the same IP gets no echo of the stored id either.
+        other = self.post_review(message='Frumos', user_identifier='device-b')
+        self.assertNotIn('device-secret', other.content.decode())
+        self.assertNotIn('device-secret', self.list_reviews().content.decode())
+        listed = self.graphql('''query { reviews(station_slug: "reviewed") { id user_identifier } }''')
+        self.assertEqual(listed['reviews'][0]['user_identifier'], None)
+        stations = self.client.get('/api/v1/stations', {'timestamp': now_timestamp(), 'include_reviews': 'true'})
+        self.assertNotIn('device-secret', stations.content.decode())
+
+    def test_reviews_with_an_email_are_limited_per_ip(self):
+        answers = [self.post_review(message=f'Mesaj {index}', email=EMAIL, ip='198.51.100.50')
+                   for index in range(11)]
+        results = [answer.json()['data']['submit_review'] for answer in answers]
+        self.assertEqual([result['success'] for result in results], [True] * 10 + [False])
+        self.assertEqual(results[-1]['message'], 'Too many requests; try again later.')
+        # Without an email the same IP still reviews.
+        self.assertTrue(self.post_review(message='Fără adresă', ip='198.51.100.50').json()['data']['submit_review'][
+            'success'])
+
     def test_a_review_without_an_address_takes_one(self):
         self.post_review(message='Frumos', user_identifier='device-a')
         self.post_review(message='Frumos', email=EMAIL)
