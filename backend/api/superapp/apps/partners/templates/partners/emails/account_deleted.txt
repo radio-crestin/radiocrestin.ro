@@ -1,0 +1,16 @@
+{% autoescape off %}Bună ziua,
+
+Am șters contul dumneavoastră din Radio Creștin, așa cum ați cerut.
+
+{% if stations %}Am scos din Radio Creștin (de pe site și din aplicații) {% if stations|length == 1 %}stația {{ stations.0 }}{% else %}stațiile:
+{% for title in stations %}- {{ title }}
+{% endfor %}{% endif %}{% elif is_station %}Nu mai aveți stații active în Radio Creștin.{% else %}Nu mai includem melodiile {{ name }} în Radio Creștin.{% endif %}
+
+Păstrăm doar evidența acordului și a deciziilor, așa cum cer regulile magazinelor de aplicații.
+
+Dacă v-ați răzgândit sau ați șters contul din greșeală, scrieți-ne la {{ contact_email }}.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

@@ -14,10 +14,8 @@
                 {% csrf_token %}
                 {% include "partners/admin/errors.html" %}
                 {% include "partners/admin/terms_checks.html" %}
-                <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="el-btn el-btn-primary">{% translate "I accept the new terms" %}</button>
-                    <a class="el-btn" href="{% url 'admin:partners_terms_reject' %}">{% translate "I reject them" %}</a>
-                </div>
+                <div><button type="submit" class="el-btn el-btn-primary">{% translate "I accept the new terms" %}</button></div>
+                {% include "partners/admin/how_to_leave.html" with day=pending.effective_at %}
             </form>
         </div>
     </section>

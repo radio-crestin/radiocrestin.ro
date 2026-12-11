@@ -82,12 +82,18 @@ class TermsVersion(models.Model):
 
 class TermsDecisionKind(models.TextChoices):
     ACCEPT = 'accept', _('Accepted')
+    # Partners leave by deleting their account (My account, services/leaving.py). Until 2026-12-11 they left by
+    # rejecting the terms: those decisions stay as they were, readable.
     REJECT = 'reject', _('Rejected')
+    ACCOUNT_DELETED = 'account_deleted', _('Account deleted')
+
+
+LEAVING = (TermsDecisionKind.REJECT, TermsDecisionKind.ACCOUNT_DELETED)
 
 
 class TermsDecisionMethod(models.TextChoices):
     EXPLICIT = 'explicit', _('Explicitly')
-    TACIT = 'tacit', _('Tacitly (30 days, no rejection)')
+    TACIT = 'tacit', _('Tacitly (30 days, account kept)')
 
 
 class TermsDecision(models.Model):

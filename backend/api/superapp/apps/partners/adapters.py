@@ -28,6 +28,16 @@ def is_partner(user) -> bool:
 
 
 class PartnerAccountAdapter(SuperAppAccountAdapter):
+    def post_login(self, request, user, *, redirect_url=None, **kwargs):
+        """A partner lands on Home after signing in (middleware.landing), whatever page sent it to the sign-in."""
+        if is_partner(user):
+            from allauth.account.utils import get_next_redirect_url
+
+            from .middleware import landing
+
+            redirect_url = landing(redirect_url or get_next_redirect_url(request))
+        return super().post_login(request, user, redirect_url=redirect_url, **kwargs)
+
     def render_mail(self, template_prefix, email, context, headers=None):
         if template_prefix in PARTNER_EMAILS and is_partner(context.get('user')):
             template_prefix = PARTNER_EMAILS[template_prefix]

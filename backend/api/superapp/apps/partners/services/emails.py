@@ -1,6 +1,6 @@
 """The portal's emails to partners, in Romanian plain text (like radio_crestin's agreement emails): a new version
-of the terms, its reminder, its tacit acceptance, and the confirmation of a rejection; and the team's notice of a
-rejection. The reviews' emails: a new written review to its station's owner, the station's reply to the reviewer
+of the terms, its reminder, its tacit acceptance, and the confirmation that its account was deleted; and the team's
+notice of it. The reviews' emails: a new written review to its station's owner, the station's reply to the reviewer
 (who never sees the owner's address, nor the owner theirs). Replies go to CONTACT_EMAIL."""
 import logging
 from zoneinfo import ZoneInfo
@@ -76,22 +76,21 @@ def terms_tacit(decision: TermsDecision) -> EmailMessage:
                     f'Termenii noi se aplică de azi pentru {_name(agreement)}', decision.email or terms.address_of(agreement))
 
 
-def rejection_confirmed(agreement: Agreement, version: TermsVersion, email: str, station_titles: list[str]):
+def account_deleted(agreement: Agreement, version: TermsVersion, email: str, station_titles: list[str]):
     context = {**_version_context(version, agreement), 'stations': station_titles}
-    return _message('rejection_confirmed', context, f'Am primit refuzul termenilor pentru {_name(agreement)}', email)
+    return _message('account_deleted', context, f'Contul pentru {_name(agreement)} a fost șters', email)
 
 
-def team_rejection(agreement: Agreement, version: TermsVersion, email: str, station_titles: list[str]):
+def team_account_deleted(agreement: Agreement, version: TermsVersion, email: str, station_titles: list[str]):
     lines = [
-        f'{agreement.get_kind_display()} {_name(agreement)}: a RESPINS termenii {version.version} din portal '
-        f'(cont {email}).',
+        f'{agreement.get_kind_display()} {_name(agreement)}: și-a ȘTERS contul din portal (cont {email}).',
         '',
     ]
     if station_titles:
         lines += ['Stații dezactivate și scoase din aplicații:'] + [f'- {title}' for title in station_titles] + ['']
     lines += ['Contul de autentificare a fost șters; acordul, răspunsurile și deciziile rămân ca dovadă.', '',
               f'Deschide în admin: {agreement_emails.admin_url(agreement)}']
-    return EmailMessage(subject=_one_line(f'[Radio Crestin] {_name(agreement)} a respins termenii'),
+    return EmailMessage(subject=_one_line(f'[Radio Crestin] {_name(agreement)} și-a șters contul'),
                         body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[email] if email else None)
 
 

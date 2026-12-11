@@ -1,7 +1,11 @@
-"""A partner rejects the terms: in one transaction, the decision; a declining answer (the agreement declined, its
-stations shown nowhere); every station of the owner disabled; the login deleted. The owner, the agreement, its
-answers and its decisions stay, as evidence for the App Store and for disputes. Then the partner's confirmation,
-the team's email and the staff's notification."""
+"""A partner deletes its account ("Delete account" in My account, views/account.py): in one transaction, the decision
+("Account deleted"); a declining answer (the agreement declined: a station owner's stations shown nowhere, a
+producer's songs no longer in the catalogue); every station of the owner disabled; the login deleted; a new code, so
+every link mailed so far stops working. The owner, the agreement, its answers and its decisions stay, as evidence for
+the App Store and for disputes. Then the partner's confirmation, the team's email and the staff's notification.
+
+Until 2026-12-11 partners left by rejecting the terms, with the same effects: those decisions ("Rejected") stay as
+they were."""
 import logging
 from dataclasses import dataclass
 
@@ -25,25 +29,25 @@ REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_
 
 
 @dataclass(frozen=True)
-class Rejected:
+class Left:
     decision: TermsDecision
     email: str
     station_titles: list[str]
 
 
-def reject(account: PartnerAccount, evidence: Evidence) -> Rejected:
+def delete_account(account: PartnerAccount, evidence: Evidence) -> Left:
     agreement = account.agreement
     version = terms.pending(agreement) or terms.current(agreement.kind)
     email = account.user.email or ''
     with transaction.atomic():
-        decision = terms.record_rejection(agreement, version, evidence)
+        decision = terms.record_account_deletion(agreement, version, evidence)
         legal = answers.legal_values(agreement)
         answer = Answer(decision=Decision.DECLINE, session_id=evidence.session_id)
         answer.values = {
             **{name: '' for name in rc.OWNER_FIELDS},
             **{name: legal.get(name, '') for name in REPRESENTATIVE},
             'name': agreement.owner.name if agreement.owner_id else agreement.title,
-            'decline_reason': f'A respins termenii {version.version} în portalul partenerilor.',
+            'decline_reason': 'Și-a șters contul în portalul partenerilor.',
         }
         rc.record(agreement, answer, ip=evidence.ip, country_code=evidence.country_code,
                   user_agent=evidence.user_agent)
@@ -55,8 +59,8 @@ def reject(account: PartnerAccount, evidence: Evidence) -> Rejected:
         account.user.delete()  # the PartnerAccount goes with it; the decision keeps the address
         # Every link mailed so far stops working: only a new request email (staff) carries the new one.
         rc.regenerate_code(agreement)
-    logger.info('Agreement %s rejected the terms %s; %d stations disabled', agreement.pk, version.pk, len(stations))
-    return Rejected(decision, email, [station.title for station in stations])
+    logger.info('Agreement %s deleted its account; %d stations disabled', agreement.pk, len(stations))
+    return Left(decision, email, [station.title for station in stations])
 
 
 def staff_to_tell():
@@ -69,18 +73,18 @@ def staff_to_tell():
     return staff.filter(found).distinct()
 
 
-def tell_staff(rejected: Rejected):
+def tell_staff(left: Left):
     from django.utils.translation import gettext as _
 
     from superapp.apps.admin_portal.notifications import Kind, Level, notify
 
-    agreement = rejected.decision.agreement
-    count = len(rejected.station_titles)
+    agreement = left.decision.agreement
+    count = len(left.station_titles)
     body = (_('Its %(count)d stations were disabled and its login deleted.') % {'count': count} if count
             else _('Its login was deleted.'))
     try:
-        notify(staff_to_tell(), (_('%(name)s rejected the terms') % {'name': str(agreement)})[:140], body=body,
+        notify(staff_to_tell(), (_('%(name)s deleted its account') % {'name': str(agreement)})[:140], body=body,
                kind=Kind.ACTION_REQUIRED, level=Level.WARNING,
                link=reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)))
-    except Exception as error:  # the rejection stands; the bell is a convenience
-        logger.error('Could not notify staff of the rejection by agreement %s: %s', agreement.pk, error)
+    except Exception as error:  # the deletion stands; the bell is a convenience
+        logger.error('Could not notify staff that agreement %s deleted its account: %s', agreement.pk, error)
