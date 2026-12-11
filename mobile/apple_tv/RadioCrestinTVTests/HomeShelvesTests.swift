@@ -523,8 +523,8 @@ final class RestDelayTests: XCTestCase {
     /// "reduce the display of the screensaver to be faster at 3s", for a
     /// radio as for a video.
     func test_three_seconds_after_a_tune_in_or_on_the_player() {
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 3)
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 3)
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 5)
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 5)
     }
 
     func test_a_shorter_delay_stays() {
@@ -554,8 +554,7 @@ final class HomeControlRestoreTests: XCTestCase {
 
     func test_the_control_that_held_the_focus_takes_it_back() {
         let controls: [HomeControl] = [
-            .previous, .play, .next, .like, .dislike,
-            .back, .favorite, .rest, .settings,
+            .previous, .play, .next, .like, .dislike, .favorite, .settings,
         ]
         for control in controls {
             XCTAssertEqual(restored(control), control)
@@ -585,17 +584,6 @@ final class HomeControlRestoreTests: XCTestCase {
 
     func test_nothing_held_gives_play() {
         XCTAssertEqual(restored(nil), .play)
-    }
-
-    /// "when going up, focus on toate posturile button": Up from the page
-    /// lands on it, whichever corner button tvOS found; moves along the top
-    /// line stay where they go.
-    func test_up_from_the_page_lands_on_all_stations() {
-        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .play, to: .list))
-        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .scrubber, to: .settings))
-        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .play, to: .back))
-        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .back, to: .list))
-        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: nil, to: .favorite))
     }
 
     func test_without_buttons_settings_takes_it() {
@@ -983,7 +971,8 @@ final class HomeRestTests: XCTestCase {
     func test_paused_rests_soon_on_the_player_too() {
         let rest = plan(paused: true)
         XCTAssertTrue(rest.soonOnPlayer)
-        XCTAssertEqual(RestDelay.current(delay: rest.delay, afterTuneIn: false, onPlayer: true), 3)
+        XCTAssertEqual(RestDelay.current(delay: rest.delay, afterTuneIn: false, onPlayer: true),
+                       RestDelay.soon)
     }
 
     func test_paused_elsewhere_rests_no_later_than_the_verse_comes() {

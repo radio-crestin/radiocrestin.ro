@@ -106,7 +106,7 @@ final class FireplaceSettingsTests: XCTestCase {
         XCTAssertEqual(HomeControl.restored(.fireplace, hasButtons: true, hasScrubber: false),
                        .settings)
         XCTAssertTrue(HomeControl.fireplace.isInMenu)
-        XCTAssertTrue(HomeControl.fireplace.isInCorner)
+        XCTAssertTrue(HomeControl.fireplace.isInMenu)
     }
 }
 

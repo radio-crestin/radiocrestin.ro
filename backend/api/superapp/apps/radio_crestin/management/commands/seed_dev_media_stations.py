@@ -34,9 +34,11 @@ BIG_BUCK_BUNNY_MP4 = 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/B
 SINTEL_TRAILER_MP4 = 'https://media.w3.org/2010/05/sintel/trailer.mp4'
 SOUNDHELIX_MP3 = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
 MUX_HLS_VOD = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
-# Always-on public LIVE HLS (Red Bull TV) with plain TS segments, H.264+AAC
-# — decodes fast in libmpv, unlike fMP4/SCTE-35 demo streams.
-RED_BULL_TV_LIVE_HLS = 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8'
+# Always-on public LIVE HLS with plain TS segments, H.264+AAC (720p) —
+# decodes fast in libmpv, unlike fMP4/SCTE-35 demo streams: Unified
+# Streaming's live demo. Red Bull TV's (rbmn-live.akamaized.net BoRB-AT)
+# answered its master but 404 on every variant from 2026-12-11.
+LIVE_TV_HLS = 'https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8'
 
 
 def unsplash(photo_id):
@@ -236,12 +238,12 @@ SEED_STATIONS = [
         'title': 'Test: TV HLS (Dev)',
         'station_type': StationKind.TV,
         'station_order': 9003,
-        'stream_url': RED_BULL_TV_LIVE_HLS,
+        'stream_url': LIVE_TV_HLS,
         'playlist_items': [],
         'streams': [
             {
                 'type': 'HLS',
-                'stream_url': RED_BULL_TV_LIVE_HLS,
+                'stream_url': LIVE_TV_HLS,
                 'station_stream_order': 1,
             },
         ],

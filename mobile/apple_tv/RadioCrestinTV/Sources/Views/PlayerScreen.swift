@@ -193,6 +193,7 @@ struct PlayerScreen: View {
         ZStack {
             PlayerBackdrop(state: state, station: station, player: player,
                            gallery: gallery, versePicture: versePicture)
+            credit(state)
             if state == .videoAlone {
                 NowPlayingFlash(station: appState.currentStation, player: player)
             } else {
@@ -206,6 +207,12 @@ struct PlayerScreen: View {
             VerseTimer(player: player, delay: ambient.verseDelay, isResting: model.isResting)
         }
         .onChange(of: state, initial: true) { _, state in model.showing(state) }
+        // Another station while the remote rests brings the Banner, its
+        // buttons with it (the user: "when switching the stations, display
+        // that control"): the iPhone's remote, a Top Shelf link.
+        .onChange(of: appState.currentStation?.id) { old, new in
+            if model.isResting, old != nil, new != old { ActivityMonitor.shared.wakeAtOnce() }
+        }
         .onChange(of: player.isPlaying, initial: true) {
             if player.isPlaying, player.isVideoContent { playedVideo = currentVideo }
         }
@@ -278,9 +285,7 @@ struct PlayerScreen: View {
                     VerseStation(station: station, playback: verseStationPlayback, glass: glass)
                         .layoutPriority(1)
                 }
-                Spacer(minLength: Theme.Spacing.xxl)
-                PictureCredit(picture: versePicture.credited)
-                    .fixedSize()
+                Spacer(minLength: 0)
             }
             .transition(.opacity)
         } else if state.showsBand, let station {
@@ -292,9 +297,9 @@ struct PlayerScreen: View {
                                   isStationPage: state == .banner,
                                   glass: glass)
                     .layoutPriority(1)
+                // The credit's room, past the band's glass: the credit
+                // itself lies under it (`credit`).
                 Spacer(minLength: Theme.Spacing.xxl)
-                BackdropCredit(picture: gallery.current)
-                    .fixedSize()
             }
             .background {
                 // Under the song and the page's buttons while they show,
@@ -307,6 +312,25 @@ struct PlayerScreen: View {
             }
             .transition(.opacity)
         }
+    }
+
+    /// The picture's photographer in the lower right corner, under the
+    /// band's glass (the user: "the unsplash credit should be behind the
+    /// displayed info"): legible while the screen rests, blurred under the
+    /// Banner's glass.
+    @ViewBuilder
+    private func credit(_ state: PlayerScreenState) -> some View {
+        Group {
+            switch state {
+            case .verse: PictureCredit(picture: versePicture.credited)
+            case .banner, .rest: BackdropCredit(picture: gallery.current)
+            case .videoAlone: EmptyView()
+            }
+        }
+        .fixedSize()
+        .padding(.trailing, AmbientLayout.sideInset)
+        .padding(.bottom, AmbientLayout.bottomInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
 
     private func lyrics(of station: Station?) -> BandLyrics {

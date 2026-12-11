@@ -346,7 +346,7 @@ final class StationReviewsTests: XCTestCase {
 
     func test_recenzii_is_a_row_of_the_menu_under_settings() {
         XCTAssertTrue(HomeControl.reviews.isInMenu)
-        XCTAssertTrue(HomeControl.reviews.isInCorner)
+        XCTAssertTrue(HomeControl.reviews.isInMenu)
         // Back from the screensaver over it: Settings, the menu opens again.
         XCTAssertEqual(
             HomeControl.restored(.reviews, hasButtons: true, hasScrubber: false),

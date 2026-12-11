@@ -181,14 +181,19 @@ struct SkeletonLine<Line: View>: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            if isBlank {
+            // While it loads, the bar alone: the line comes once the
+            // station plays (the user: "don't display them until it's
+            // played"), fading in.
+            if isBlank || isLoading {
                 RoundedRectangle(cornerRadius: bar.height / 2, style: .continuous)
                     .fill(.white.opacity(0.16))
                     .frame(width: bar.width, height: bar.height)
                     .loadingSkeleton(isLoading, appears: true)
                     .accessibilityHidden(true)
             }
-            line().loadingSkeleton(isLoading)
+            line()
+                .opacity(isLoading ? 0 : 1)
+                .animation(.easeOut(duration: 0.3), value: isLoading)
         }
     }
 }

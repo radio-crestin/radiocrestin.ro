@@ -163,9 +163,6 @@ enum HomeCommand {
     case skip(from: Station, by: Int)
     /// Opens the full-screen player: a video or TV station.
     case openPlayer(Station)
-    /// The resting screen at once: the corner's screensaver button, or
-    /// Back while a station plays (see `HomeBack`).
-    case restNow
 }
 
 /// The home screen: the list of all the stations, in rows that scroll
@@ -332,7 +329,6 @@ struct HomeView: View {
                 ambient: ambient,
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
-                onBack: closeStationPage,
                 refocus: showsStationPage ? refocus : nil,
                 playFocus: chromePlayFocus,
                 onTookFocus: { pageHoldsFocus = true },

@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// The station page's controls: the buttons of the station it shows (the
-/// station before it, play or pause, the station after it, the song's
-/// like and dislike, its lyrics), a playlist's line and its item's
-/// scrubber, and the corner's buttons on the brand's line ("Toate
-/// posturile", the favorite, the playing screen, Settings), the songs or
-/// the playlist, sharing, the fireplace and the sleep timer in the menu
-/// that opens under Settings.
-///
-/// The corner is reached by Up from the topmost control, or Right past
-/// the last button. Down from it comes back to play.
+/// The station page's controls, all on the band's line (the user: "move
+/// the favorite to the bottom, remove the all stations and the x button,
+/// move settings also in the bottom section"): the station before it, play
+/// or pause, the station after it; the song's like and dislike; the
+/// station's favorite and Settings, whose menu opens above it (the songs or
+/// the playlist, sharing, reviews, lyrics, the fireplace, the sleep timer,
+/// all the settings). A playlist's line and its item's scrubber stand over
+/// them. Back goes to the list.
 ///
 /// It takes focus only while the station page shows (`isActive`); under
 /// it the list keeps its own (see `HomeView`).
@@ -40,8 +38,6 @@ struct HomeChrome: View {
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
-    /// "Toate posturile": back to the list, as the remote's Back.
-    let onBack: () -> Void
     /// Changed when the screensaver ends: the control here that held the
     /// focus before takes it back (see `HomeView.refocus`).
     var refocus: UUID? = nil
@@ -69,6 +65,8 @@ struct HomeChrome: View {
     /// user: "the quick settings menu should be opened on click not on
     /// hover"). It closes as the focus leaves Settings and the menu.
     @State private var isMenuOpen = false
+    /// Where Settings stands: its menu opens above it.
+    @State private var settingsFrame: CGRect = .zero
     @ObservedObject private var screen = PlayerScreenModel.shared
 
     var body: some View {
@@ -109,8 +107,12 @@ struct HomeChrome: View {
                     .focusSection()
                     .padding(.top, HomeLayout.heroControlsTop)
             }
-            corner(hero: hero?.station)
+            if let station = hero?.station, showsMenu, takesFocus {
+                settingsMenu(station: station)
+            }
         }
+        .coordinateSpace(.named(Self.space))
+        .animation(.cornerMenu, value: showsMenu)
         // The Banner's: they go as the screen rests, and come back at a
         // press, as `PlayerScreenMotion` moves the screen.
         .opacity(screen.isResting ? 0 : 1)
@@ -131,6 +133,16 @@ struct HomeChrome: View {
                LyricsToggle.shows(for: station) {
                 reportedSong = LyricsReportSong(station: station)
             }
+        }
+        .task(id: isActive && !screen.isResting) {
+            guard DebugLaunch.opensSettingsMenu, isActive, !screen.isResting,
+                  let station = hero?.station else { return }
+            // Past the wake's own focus on play (`settling`).
+            try? await Task.sleep(for: .seconds(2))
+            // As a press does: Settings in focus first, its menu then.
+            focused = .settings
+            try? await Task.sleep(for: .milliseconds(300))
+            openMenu(on: menuRows(for: station).first)
         }
         #endif
 
@@ -200,61 +212,22 @@ struct HomeChrome: View {
 
     private var takesFocus: Bool { isActive && !isLocked }
 
-    // MARK: - The top right corner
+    // MARK: - Settings' menu
 
-    /// "Toate posturile", the station's favorite, the screensaver now, then
-    /// Settings, on the brand's line; the rest opens under Settings
-    /// (`settings(firstRow:isFocusable:)`, `menu(rows:station:)`).
-    private func corner(hero station: Station?) -> some View {
-        // Up from the topmost control reaches the top line, on "Toate
-        // posturile" (`focusMoved`).
-        let reachable = takesFocus
+    private static let space = "chrome"
+
+    /// Above Settings, its first row nearest to it, as it grows out of it.
+    /// In the layout, not drawn over the page from Settings: the focus
+    /// engine goes by the rows' laid-out places.
+    private func settingsMenu(station: Station) -> some View {
         let rows = menuRows(for: station)
-        return VStack(alignment: .trailing, spacing: CornerMenuLayout.gap) {
-            HStack(alignment: .top, spacing: CircleControl.gap) {
-                // Favorite, then "Toate posturile" right of it (the user:
-                // "the all stations should be moved to the right of
-                // favorite icon"), Settings, and last "Ascunde butoanele"
-                // ("to the right of settings with a different icon, like an
-                // x or hide"), drawn as just an x (the user: "the hide
-                // buttons should be just an x").
-                if let station {
-                    let isFavorite = appState.isFavorite(station)
-                    cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
-                                 isFavorite ? "Favorit" : "Adaugă la favorite",
-                                 tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                                 isFocusable: reachable) {
-                        appState.toggleFavorite(station)
-                    }
-                }
-                allStations(isFocusable: reachable)
-                settings(firstRow: rows.first, isFocusable: reachable)
-                if station != nil {
-                    cornerButton(.rest, "xmark", "Ascunde butoanele",
-                                 isFocusable: reachable) { onCommand(.restNow) }
-                }
-            }
-            // In the layout under Settings, not drawn over the page from
-            // it: the focus engine went by its rows' laid-out places, and
-            // Down from one went to the page's buttons.
-            if showsMenu, reachable {
-                CornerMenuPanel { menu(rows: rows, station: station) }
-                    .focusSection()
-                    // Under Settings, right-aligned to it, past the button
-                    // after it.
-                    .padding(.trailing, station == nil
-                             ? 0 : HomeLayout.cornerButtonSide + CircleControl.gap)
-                    .transition(.cornerMenu)
-            }
-        }
-        .animation(.cornerMenu, value: showsMenu)
-        .padding(.trailing, HomeLayout.margin)
-        .padding(.top, HomeLayout.topBarTop)
-        .frame(maxWidth: .infinity, alignment: .topTrailing)
-        // Across the screen: Up from anywhere under it lands here.
-        .focusSection()
-        // Over the page: the menu hangs over the station's lines.
-        .zIndex(1)
+        return CornerMenuPanel { menu(rows: rows, station: station) }
+            .focusSection()
+            .transition(.menuAbove)
+            .padding(.leading, settingsFrame.minX)
+            .padding(.bottom, AmbientLayout.screenHeight - settingsFrame.minY + CornerMenuLayout.gap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .zIndex(1)
     }
 
     // MARK: - Settings and its menu
@@ -265,26 +238,40 @@ struct HomeChrome: View {
         isMenuOpen && (focused == .settings || (focused?.isInMenu ?? false))
     }
 
-    /// Settings: a press opens its menu under it, on its first row (the
+    /// Settings: a press opens its menu above it, on its first row (the
     /// user: "melodii recente, distribuie, semineu, somn should be moved in
     /// a menu"; "opened on click not on hover"); "Toate setările" there
-    /// opens all of them. Its name hides while the menu hangs under it.
-    private func settings(firstRow: Control?, isFocusable: Bool) -> some View {
-        CornerSlot(name: "Setări", isFocused: focused == .settings && !showsMenu) {
-            CircleControl(
-                icon: "gearshape",
-                label: "Setări",
-                isFocusable: isFocusable,
-                size: HomeLayout.cornerButtonSide
-            ) {
-                openMenu(on: firstRow)
-            }
-            .focused($focused, equals: .settings)
-            .onMoveCommand { direction in
-                // Down: into the open menu, on its first row; else play.
-                guard direction == .down else { return }
-                if showsMenu, let firstRow { focused = firstRow } else { downToPlay(.down) }
-            }
+    /// opens all of them. Its name hides while the menu shows.
+    private func settings(for station: Station) -> some View {
+        let firstRow = menuRows(for: station).first
+        return CircleControl(
+            icon: "gearshape",
+            label: "Setări",
+            isFocusable: takesFocus,
+            size: HomeLayout.heroSmallSide
+        ) {
+            openMenu(on: firstRow)
+        }
+        .focused($focused, equals: .settings)
+        .focusedName("Setări", isFocused: focused == .settings && !showsMenu,
+                     side: HomeLayout.heroSmallSide)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Self.space)) }) {
+            settingsFrame = $0
+        }
+        .onMoveCommand { direction in
+            // Up: into the open menu, on its first row.
+            if direction == .up, showsMenu, let firstRow { focused = firstRow }
+        }
+    }
+
+    /// The station's favorite.
+    private func favorite(_ station: Station) -> some View {
+        let isFavorite = appState.isFavorite(station)
+        return control(.favorite, isFavorite ? "heart.fill" : "heart",
+                       isFavorite ? "Favorit" : "Adaugă la favorite",
+                       side: HomeLayout.heroSmallSide,
+                       tint: isFavorite ? Theme.primary : Theme.textPrimary) {
+            appState.toggleFavorite(station)
         }
     }
 
@@ -324,14 +311,13 @@ struct HomeChrome: View {
         return rows
     }
 
+    /// Bottom to top from Settings: the first row stands nearest to it.
     @ViewBuilder
     private func menu(rows: [Control], station: Station?) -> some View {
-        ForEach(rows, id: \.self) { row in
+        ForEach(rows.reversed(), id: \.self) { row in
             menuRow(row, station: station)
                 .focused($focused, equals: row)
                 .onMoveCommand { menuMoved($0, from: row, rows: rows) }
-                // Back: the menu closes, the focus on the corner's button
-                // before Settings.
                 // Back: the menu closes, the focus on Settings.
                 .onExitCommand {
                     isMenuOpen = false
@@ -376,68 +362,21 @@ struct HomeChrome: View {
         }
     }
 
-    /// Inside the menu, the remote moves along its rows, one at a time
-    /// (left to the focus engine, Down from a row hanging over the page
-    /// went to the page's buttons under it): Up from the first row goes
-    /// back to Settings, the menu still open, Down from the last goes to
-    /// the station's buttons, Left leaves it for the corner's button
-    /// before Settings and Right for "Ascunde butoanele" after it.
+    /// Inside the menu, the remote moves along its rows, one at a time (left
+    /// to the focus engine, a row over the page's lines went to them): Down
+    /// from the first row goes back to Settings, the menu still open, Up
+    /// goes on to the next row, Left leaves it for the favorite.
     private func menuMoved(_ direction: MoveCommandDirection, from row: Control, rows: [Control]) {
         guard let index = rows.firstIndex(of: row) else { return }
         switch direction {
-        case .up:
-            focused = index > 0 ? rows[index - 1] : .settings
-        case .down where index < rows.count - 1:
-            focused = rows[index + 1]
         case .down:
-            downToPlay(.down)
+            focused = index > 0 ? rows[index - 1] : .settings
+        case .up where index < rows.count - 1:
+            focused = rows[index + 1]
         case .left:
-            focused = beforeSettings
-        case .right:
-            focused = appState.homeHero(in: shelves) != nil ? .rest : row
-        @unknown default:
-            break
-        }
-    }
-
-    /// "Toate posturile", between favorite and Settings, a round icon as
-    /// the others, its name under it only while in focus (the user: "remove
-    /// toate posturile label, make it just an icon there"): back to the
-    /// list, as the remote's Back. Up from the page's topmost control lands
-    /// on it (`focusMoved`).
-    private func allStations(isFocusable: Bool) -> some View {
-        cornerButton(.back, "square.grid.2x2", "Toate posturile",
-                     isFocusable: isFocusable, action: onBack)
-    }
-
-    /// Down from the menu's last row: play.
-    private func downToPlay(_ direction: MoveCommandDirection) {
-        if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
-    }
-
-    private func cornerButton(
-        _ control: Control,
-        _ symbol: String,
-        _ name: String,
-        tint: Color = Theme.textPrimary,
-        isFocusable: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        CornerSlot(name: name, isFocused: focused == control) {
-            CircleControl(
-                icon: symbol,
-                tint: tint,
-                isSelected: tint == Theme.primary,
-                label: name,
-                isFocusable: isFocusable,
-                size: HomeLayout.cornerButtonSide,
-                action: action
-            )
-            .focused($focused, equals: control)
-            .onMoveCommand { direction in
-                // Down: back to playback.
-                if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
-            }
+            focused = .favorite
+        default:
+            focused = row
         }
     }
 
@@ -496,6 +435,10 @@ struct HomeChrome: View {
                     tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
                 songRatings.press(.disliked, for: station)
             }
+            // The station's, set apart from the song's.
+            favorite(station)
+                .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
+            settings(for: station)
         }
         .sheet(isPresented: $showsList) { listSheet(for: station) }
         // The history of the station shown at launch, not tuned in yet:
@@ -591,30 +534,19 @@ struct HomeChrome: View {
     private func focusMoved(to control: Control?) {
         // Out of Settings and its menu, the menu closes.
         if control != .settings, !(control?.isInMenu ?? false) { isMenuOpen = false }
-        switch control {
-        case let control? where HomeControl.upLandsOnAllStations(from: lastControl, to: control):
-            // Up from the page: "Toate posturile" first, whichever corner
-            // button tvOS found above (the user: "when going up, focus on
-            // toate posturile button").
-            focused = .back
-        case .some(let control):
-            onTookFocus()
-            lastControl = control
-            PlayerFocus.shared.set(!control.isInCorner)
-            focus.controlsTookFocus()
-        case nil:
-            break
-        }
+        guard let control else { return }
+        onTookFocus()
+        lastControl = control
+        // In Settings' menu the listener reads: the screen rests after
+        // their own delay there.
+        PlayerFocus.shared.set(!control.isInMenu)
+        focus.controlsTookFocus()
     }
-
-    /// The corner's button before Settings, where the focus goes leaving
-    /// the menu sideways or with Back: "Toate posturile".
-    private var beforeSettings: Control { .back }
 }
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
-    case back, favorite, rest, settings
+    case favorite, settings
     /// The rows of the menu under Settings (`isInMenu`).
     case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, fireplaceSound, sleep, allSettings
     case previous, play, next, like, dislike
@@ -622,22 +554,11 @@ enum HomeControl: Hashable {
     case scrubber
     /// A playlist's line over the title: its items.
     case playlist
-    var isInCorner: Bool {
-        [.back, .favorite, .settings, .rest].contains(self) || isInMenu
-    }
-
-    /// A row of the menu that opens under Settings.
+    /// A row of the menu that opens above Settings.
     var isInMenu: Bool {
         [.list, .share, .reviews, .subtitles, .lyrics, .reportLyrics, .fireplace, .fireplaceSound,
          .sleep, .allSettings]
             .contains(self)
-    }
-
-    /// Whether a move from `last` to `next` came up from the page to the
-    /// top line, which lands on "Toate posturile".
-    static func upLandsOnAllStations(from last: HomeControl?, to next: HomeControl) -> Bool {
-        guard let last, !last.isInCorner else { return false }
-        return next.isInCorner && next != .back
     }
 
     /// The control that takes the focus back once the screensaver ends:

@@ -262,8 +262,6 @@ struct RootView: View {
         case let .openPlayer(station):
             tuneIn(station)
             present(from: nil, station)
-        case .restNow:
-            restNow += 1
         }
     }
 

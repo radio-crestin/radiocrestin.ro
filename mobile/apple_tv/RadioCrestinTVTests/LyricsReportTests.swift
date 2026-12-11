@@ -182,7 +182,7 @@ final class LyricsReportTests: XCTestCase {
 
     func test_the_row_is_in_the_settings_menu_and_gives_the_focus_back_to_settings() {
         XCTAssertTrue(HomeControl.reportLyrics.isInMenu)
-        XCTAssertTrue(HomeControl.reportLyrics.isInCorner)
+        XCTAssertTrue(HomeControl.reportLyrics.isInMenu)
         XCTAssertEqual(
             HomeControl.restored(.reportLyrics, hasButtons: true, hasScrubber: false),
             .settings

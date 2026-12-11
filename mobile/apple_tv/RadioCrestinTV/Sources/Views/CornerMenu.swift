@@ -28,6 +28,15 @@ enum CornerMenuLayout {
 }
 
 extension AnyTransition {
+    /// Out of the button under it: grows from its bottom left corner and
+    /// fades in; shrinks back into it.
+    static var menuAbove: AnyTransition {
+        .asymmetric(
+            insertion: .scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity),
+            removal: .scale(scale: 0.85, anchor: .bottomLeading).combined(with: .opacity)
+        )
+    }
+
     /// Out of the button above it: grows from its top right corner and
     /// fades in; shrinks back into it.
     static var cornerMenu: AnyTransition {

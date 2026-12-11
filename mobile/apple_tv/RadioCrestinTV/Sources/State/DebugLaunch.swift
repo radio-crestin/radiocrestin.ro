@@ -12,7 +12,8 @@ import Foundation
 /// versurile" over the station's song, and `-reportLyrics <reason>` (e.g.
 /// `typos`) picks that reason too, as a press would: a simulator without
 /// the Simulator app takes no remote presses; `-openReviews 1` opens
-/// that station's reviews over its page, `-reviewStars <0-5>` and
+/// that station's reviews over its page, `-openSettingsMenu 1` the page's
+/// Settings menu, `-reviewStars <0-5>` and
 /// `-reviewMessage <text>` the form over them, filled in (never sent);
 /// `-clickAfter <seconds>` clicks once then (see `clickAfter`), and
 /// `-pauseAfter <seconds>` presses Play/Pause (see `pauseAfter`),
@@ -67,6 +68,10 @@ enum DebugLaunch {
     static var reportLyrics: String? { value(of: "-reportLyrics") }
 
     static var opensReviews: Bool { value(of: "-openReviews") != nil }
+
+    /// `-openSettingsMenu 1`: the station page opens with Settings' menu
+    /// open above it, its first row in focus.
+    static var opensSettingsMenu: Bool { value(of: "-openSettingsMenu") != nil }
 
     static var reviewStars: Int? {
         value(of: "-reviewStars").flatMap(Int.init).map { min(max($0, 0), 5) }

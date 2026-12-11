@@ -39,6 +39,9 @@ enum AmbientLayout {
 
     /// The picture: as tall as the lines and the buttons' room.
     static let artworkSide = textHeight + controlsRoom(hasScrubber: false)
+    /// Under the lines without the buttons: they stand in the middle of
+    /// the picture's height.
+    static let centringRoom = ((artworkSide - textHeight) / 2).rounded()
     static let artworkGap: CGFloat = Theme.Spacing.xl
     /// From the screen's left edge to the lines and the buttons.
     static let textLeading = sideInset + artworkSide + artworkGap
@@ -242,8 +245,7 @@ struct AmbientNowPlaying: View {
                     .frame(height: AmbientLayout.labelHeight, alignment: .leading)
                 song
                 Color.clear
-                    .frame(height: AmbientLayout.controlsRoom(hasScrubber: station.kind == .playlist)
-                           - AmbientLayout.lineGap)
+                    .frame(height: roomUnder - AmbientLayout.lineGap)
             }
             .shadow(color: .black.opacity(0.45), radius: 10)
         }
@@ -270,7 +272,10 @@ struct AmbientNowPlaying: View {
     /// so the two don't move together.
     private func songLines(title: String, artist: String) -> some View {
         VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
-            SkeletonLine(isBlank: title.isEmpty, isLoading: isLoading,
+            // Without a song the line is the station's name: it never
+            // loads (the user: "i don't want you to flicker the station
+            // name, only the metadata").
+            SkeletonLine(isBlank: title.isEmpty, isLoading: isLoading && hasSong,
                          bar: CGSize(width: 380, height: 34)) {
                 MarqueeText(text: title.isEmpty ? " " : title,
                             font: .system(size: AmbientLayout.titleSize, weight: .heavy),
@@ -315,6 +320,16 @@ struct AmbientNowPlaying: View {
                 PlaybackSign(shown: .of(station, player: player), size: 18)
             }
         }
+    }
+
+    /// Under the lines: the page's buttons' room on the station page;
+    /// elsewhere as much as puts the lines in the middle of the picture's
+    /// height (the user: "when the controls are hidden, move the displayed
+    /// metadata … aligned with the station thumbnail, like in the middle").
+    private var roomUnder: CGFloat {
+        isStationPage
+            ? AmbientLayout.controlsRoom(hasScrubber: station.kind == .playlist)
+            : AmbientLayout.centringRoom
     }
 
     private var songTitle: String { NowPlayingLines.song(station, player: player) }
@@ -592,7 +607,7 @@ enum RestDelay {
     /// "reduce the display of the screensaver to be faster at 3s"; 5 s for
     /// a radio before); the listener's own delay when shorter. The corner,
     /// its menu and the rows keep the listener's delay.
-    static let soon: TimeInterval = 3
+    static let soon: TimeInterval = 5
 
     /// The listener's delay, shorter after a tune-in or on the player.
     /// None when the listener turned the screensaver off.
