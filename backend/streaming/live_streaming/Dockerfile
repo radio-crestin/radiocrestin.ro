@@ -29,7 +29,7 @@ RUN wget -qO /tmp/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERS
     mkdir /tmp/ffmpeg && tar xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1
 
 # Every decoder, demuxer, parser, protocol and filter (whatever a station sends,
-# HLS input included); only the encoders and muxers the pods use (s16le: raw PCM
+# HLS input included); only the encoders and muxers the pods use (pcm_s16le, listed as s16le: raw PCM
 # for scripts/audio_signature.py); lavfi as an
 # input for ffmpeg/check.sh. TLS from Alpine's OpenSSL, linked dynamically so
 # its fixes arrive with the base image; libfdk_aac linked in.
@@ -41,7 +41,7 @@ RUN cd /tmp/ffmpeg && \
         --disable-autodetect --enable-zlib --enable-openssl \
         --enable-nonfree --enable-libfdk-aac \
         --disable-encoders --enable-encoder=libfdk_aac,pcm_s16le,wrapped_avframe \
-        --disable-muxers --enable-muxer=hls,mpegts,null,s16le \
+        --disable-muxers --enable-muxer=hls,mpegts,null,pcm_s16le \
         --disable-devices --enable-indev=lavfi && \
     make -j"$(nproc)" && make install
 
