@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 import os
+import sys
 from os import environ
 from pathlib import Path
 
@@ -156,6 +157,13 @@ CACHES = {
         'TIMEOUT': 3600,
     }
 }
+
+# `manage.py test`, its parallel processes included: each process its own in-memory cache. A test's counters
+# (sign-in limits), cached counts and cache.clear() (a flush of the whole Redis database) then never reach another
+# process's, nor a dev server's sharing the Redis.
+if sys.argv[1:2] == ['test']:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'tests',
+                          'TIMEOUT': 3600}}
 
 # Always log to console
 LOGGING = {
