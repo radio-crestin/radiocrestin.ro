@@ -1,0 +1,108 @@
+{% extends "partners/base.html" %}
+{% load ui partners %}
+{% comment %}
+Statistici, Ascultători (views/stats.py StatsView): the numbers in a strip (now, on average, listening hours, songs
+played), the average per day (with the day's peak for one station), the busiest hours of the day, each station's
+numbers when several are shown together, and how each number is counted. Aggregates only.
+{% endcomment %}
+{% block title %}Statistici{% endblock %}
+{% block content %}
+    {% include "partners/includes/page_title.html" with title="Statistici" kicker=chosen.title text="Câți ascultători aveți și ce melodii ați difuzat. Perioadele se încheie ieri: ziua de azi apare după miezul nopții." %}
+    {% include "partners/includes/stats_controls.html" %}
+
+    {% if not stations %}
+        <div class="el-card el-card-body text-text-2">Nu aveți stații active în Radio Creștin, așa că nu avem ce număra.</div>
+    {% elif not audience.has_days %}
+        <section class="el-card el-card-body flex flex-col gap-2" aria-label="Fără date">
+            <h2 class="m-0 text-[16px] leading-6 font-semibold text-text">Încă nu avem date pentru această perioadă</h2>
+            <p class="m-0 text-text-2">Numărăm fiecare zi după ce s-a încheiat, din ce ne trimite stația: melodia și numărul de ascultători. Reveniți mâine.</p>
+            {% if now is not None %}<p class="m-0 text-text-2">Acum vă ascultă <strong class="text-text">{{ now|ro_count:"persoană|persoane" }}</strong>.</p>{% endif %}
+        </section>
+    {% else %}
+        <section class="el-card el-metrics" aria-label="Pe scurt, în ultimele {{ period_name }}">
+            <div class="el-metric">
+                <span class="el-metric-label">{% icon "wave" size=14 %}Ascultători acum</span>
+                <span class="el-metric-value el-num">{{ now|ro_number }}</span>
+                <span class="el-metric-foot">{% if now is None %}Nicio raportare în ultima oră{% else %}ca în aplicații{% endif %}</span>
+            </div>
+            <div class="el-metric">
+                <span class="el-metric-label">{% icon "users" size=14 %}Ascultători în medie</span>
+                <span class="el-metric-value el-num">{{ audience.average|ro_number }}</span>
+                <span class="el-metric-foot">{% if peak and peak.peak is not None %}vârf de {{ peak.peak|ro_number }} pe {{ peak.peak_day|ro_short_day }}{% else %}în ultimele {{ period_name }}{% endif %}</span>
+            </div>
+            <div class="el-metric">
+                <span class="el-metric-label">{% icon "clock" size=14 %}Ore de ascultare</span>
+                <span class="el-metric-value el-num">{{ audience.hours|ro_hours }}</span>
+                <span class="el-metric-foot">în ultimele {{ period_name }}</span>
+            </div>
+            <a class="el-metric" href="{{ songs_url }}">
+                <span class="el-metric-label">{% icon "disc" size=14 %}Melodii difuzate</span>
+                <span class="el-metric-value el-num">{{ audience.plays|ro_number }}</span>
+                <span class="el-metric-foot el-link">Vedeți melodiile</span>
+            </a>
+        </section>
+
+        {% if audience.first_day > audience.period.first %}
+            <div class="el-note el-info">{% icon "info" size=16 %}<div class="el-note-text"><span>Avem numere începând cu {{ audience.first_day|ro_day }}. Zilele dinainte nu le mai avem.</span></div></div>
+        {% endif %}
+
+        {% if not audience.has_counts %}
+            <div class="el-note el-warn">{% icon "alert" size=16 %}<div class="el-note-text"><span>{% if several and not chosen %}Stațiile nu ne trimit{% else %}Stația nu ne trimite{% endif %} numărul de ascultători, așa că nu îi putem număra. Dacă serverul de streaming (Icecast, Shoutcast) îl arată, scrieți-ne la <a class="el-link" href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a> și îl preluăm.</span></div></div>
+        {% else %}
+            <section class="el-card">
+                <div class="el-card-head"><h2>Ascultători în medie, pe zile</h2></div>
+                <div class="el-card-body flex flex-col gap-3">
+                    <p class="m-0 text-[13px] leading-5 text-text-2">Media fiecărei zile, cât {% if several and not chosen %}stațiile au raportat ascultători; mediile stațiilor se adună{% else %}stația a raportat ascultători; linia punctată arată vârful zilei{% endif %}.</p>
+                    {{ day_chart }}
+                </div>
+            </section>
+
+            <section class="el-card">
+                <div class="el-card-head"><h2>Orele cele mai ascultate</h2></div>
+                <div class="el-card-body flex flex-col gap-3">
+                    <p class="m-0 text-[13px] leading-5 text-text-2">Media fiecărei ore a zilei în ultimele {{ period_name }}, ora României.{% if audience.busiest_hours %} Cei mai mulți ascultători: {% for hour in audience.busiest_hours %}{% if not forloop.first %}{% if forloop.last %} și {% else %}, {% endif %}{% endif %}<strong class="text-text">{{ hour|stringformat:"02d" }}:00</strong>{% endfor %}.{% endif %}</p>
+                    {{ hour_chart }}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if rows %}
+            <section class="el-card">
+                <div class="el-card-head"><h2>Pe stații</h2></div>
+                <div class="el-table-wrap">
+                    <table class="el-table">
+                        <thead><tr><th scope="col">Stația</th><th scope="col" class="el-right">Acum</th><th scope="col" class="el-right">În medie</th><th scope="col" class="el-right">Vârf</th><th scope="col" class="el-right">Ore de ascultare</th><th scope="col" class="el-right">Melodii</th></tr></thead>
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    <th scope="row" class="text-left font-normal"><a class="flex items-center gap-2 min-w-0 el-link" href="{{ row.url }}">{% if row.station.thumbnail_url %}<img class="w-6 h-6 rounded-control object-cover shrink-0" src="{{ row.station.thumbnail_url }}" alt="" width="24" height="24" loading="lazy">{% endif %}<span class="truncate">{{ row.station.title }}</span></a></th>
+                                    <td class="el-right el-nowrap el-num">{{ row.now|ro_number }}</td>
+                                    <td class="el-right el-nowrap el-num">{{ row.audience.average|ro_number }}</td>
+                                    <td class="el-right el-nowrap el-num">{{ row.audience.peak|ro_number }}</td>
+                                    <td class="el-right el-nowrap el-num">{{ row.audience.hours|ro_hours }}</td>
+                                    <td class="el-right el-nowrap el-num">{{ row.audience.plays|ro_number }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {% endif %}
+    {% endif %}
+
+    {% if stations %}
+        <section class="el-card">
+            <div class="el-card-head"><h2>Cum numărăm</h2></div>
+            <div class="el-card-body">
+                <dl class="m-0 flex flex-col gap-3">
+                    <div><dt class="font-semibold text-text">Ascultători acum</dt><dd class="m-0 text-text-2">Numărul raportat de serverul stației în ultima oră, plus cei care ascultă prin Radio Creștin: același număr pe care îl arată aplicațiile.</dd></div>
+                    <div><dt class="font-semibold text-text">Ascultători în medie și vârf</dt><dd class="m-0 text-text-2">Estimat din numărul de ascultători pe care serverul stației îl raportează la fiecare schimbare (de melodie sau de număr). Un număr contează până la următorul, cel mult 30 de minute: o pauză mai lungă nu se numără. Pentru mai multe stații, mediile se adună.</dd></div>
+                    <div><dt class="font-semibold text-text">Ore de ascultare</dt><dd class="m-0 text-text-2">Ascultătorii înmulțiți cu timpul cât au ascultat, adunați: 10 ascultători timp de o oră fac 10 ore.</dd></div>
+                    <div><dt class="font-semibold text-text">Melodii difuzate</dt><dd class="m-0 text-text-2">De câte ori a început o melodie pe care o recunoaștem.</dd></div>
+                    <div><dt class="font-semibold text-text">Perioada</dt><dd class="m-0 text-text-2">Zilele încheiate, până ieri inclusiv, după ora României.</dd></div>
+                </dl>
+                <p class="m-0 mt-3 text-[13px] leading-5 text-text-3">Vedem doar totaluri: nimic despre un ascultător anume.</p>
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

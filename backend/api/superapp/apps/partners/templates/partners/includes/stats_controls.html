@@ -1,0 +1,29 @@
+{% load ui %}{% comment %}
+Statistici's two pages as tabs (Ascultători, Melodii), the station (an owner of several: all of them, or one) and the
+period (7 or 30 days that ended yesterday). Every link keeps the others' choice. `fields`: the page's other hidden
+fields for the station form (the songs' search and order).
+{% endcomment %}
+<nav class="el-tabs" aria-label="Statistici">
+    {% for name, url, current in tabs %}<a href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+<div class="flex flex-wrap items-center gap-3">
+    {% if several %}
+    <form method="get" action="{{ form_url }}" class="flex items-center gap-2 min-w-0 flex-[1_1_220px]" x-data="autoSubmit">
+        <label class="el-sr" for="stats-station">Stația</label>
+        <span class="el-select-wrap max-w-[320px]">
+            <select class="el-native-select" id="stats-station" name="station" x-on:change="submit">
+                <option value="">Toate stațiile</option>
+                {% for station in owned %}<option value="{{ station.pk }}"{% if chosen.pk == station.pk %} selected{% endif %}>{{ station.title }}</option>{% endfor %}
+            </select>
+            {% icon "chevdown" size=16 css="el-select-chev" %}
+        </span>
+        <input type="hidden" name="days" value="{{ days }}">
+        {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+        {% if sort and sort != "plays" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        <button type="submit" class="el-btn" x-show="manual">Afișați</button>
+    </form>
+    {% endif %}
+    <nav class="el-seg ml-auto" aria-label="Perioada">
+        {% for name, url, current in period_links %}<a class="el-seg-opt" href="{{ url }}"{% if current %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+    </nav>
+</div>

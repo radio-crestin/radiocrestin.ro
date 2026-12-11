@@ -12,7 +12,7 @@ from superapp.apps.radio_crestin.services import agreement_artwork, agreements a
 from superapp.apps.radio_crestin.widgets import StreamCheckPolicyMixin
 
 from ..forms import ContactsForm, NewStationForm, ProducerForm, StationForm, TermsForm, show_logo
-from ..services import answers, evidence, rejection, terms
+from ..services import answers, evidence, rejection, stats, terms
 from ..tasks.terms import send_rejection_emails
 from .base import PartnerView
 
@@ -43,12 +43,21 @@ class HomeView(PartnerView):
         stations = rc.stations_of(self.agreement)
         return self.render('partners/home.html', {
             'stations': [self.card(station) for station in stations],
+            'listening': self.listening(stations),
             'contacts': answers.owner_contacts(self.agreement),
             'new_stations': list(answers.open_new_stations(self.agreement)),
             'can_add': answers.can_ask_to_add(self.agreement),
             'max_new': answers.MAX_OPEN_NEW_STATIONS,
             'in_review': self.agreement.to_review,
         })
+
+    def listening(self, stations: list[Stations]) -> dict | None:
+        """Statistici's summary: listeners now, and on average and listening hours over the last 7 days."""
+        if not stations:
+            return None
+        now = stats.listening_now(self.agreement.owner_id, stations)
+        return {'now': stats.total(now.values()),
+                'audience': stats.audience(self.agreement.owner_id, stations, stats.DEFAULT_DAYS)}
 
     def card(self, station: Stations) -> dict:
         return {

@@ -1,8 +1,9 @@
 {% extends "partners/layout.html" %}
 {% load ui %}
 {% comment %}
-The signed-in portal: a top bar (Radio Creștin, the partner's name, its pages, "Ieșiți"), the new terms' banner while a
-version waits for the partner's decision, the page's messages, then the page. Works from 360 px wide.
+The signed-in portal: a top bar (Radio Creștin, the partner's name, its pages, "Ieșiți"; only their icons under 480
+px), the new terms' banner while a version waits for the partner's decision, the page's messages, then the page.
+Works from 360 px wide.
 {% endcomment %}
 {% block bodyclass %} bg-bg{% endblock %}
 {% block body %}
@@ -17,12 +18,13 @@ version waits for the partner's decision, the page's messages, then the page. Wo
         </a>
         <nav class="flex items-center gap-1 ml-auto" aria-label="Portal">
             {% if not onboarding %}
-            <a class="el-btn el-btn-ghost" href="{% url 'partners:home' %}">{% icon "home" size=16 %}<span>Acasă</span></a>
-            <a class="el-btn el-btn-ghost" href="{% url 'partners:account' %}">{% icon "user" size=16 %}<span>Contul meu</span></a>
+            <a class="el-btn el-btn-ghost" href="{% url 'partners:home' %}" title="Acasă">{% icon "home" size=16 %}<span class="max-[479px]:sr-only">Acasă</span></a>
+            {% if is_station %}<a class="el-btn el-btn-ghost" href="{% url 'partners:stats' %}" title="Statistici">{% icon "chart" size=16 %}<span class="max-[479px]:sr-only">Statistici</span></a>{% endif %}
+            <a class="el-btn el-btn-ghost" href="{% url 'partners:account' %}" title="Contul meu">{% icon "user" size=16 %}<span class="max-[479px]:sr-only">Contul meu</span></a>
             {% endif %}
             <form method="post" action="{% url 'partners:logout' %}">
                 {% csrf_token %}
-                <button type="submit" class="el-btn">{% icon "logout" size=16 %}<span>Ieșiți</span></button>
+                <button type="submit" class="el-btn" title="Ieșiți">{% icon "logout" size=16 %}<span class="max-[479px]:sr-only">Ieșiți</span></button>
             </form>
         </nav>
     </div>

@@ -1,5 +1,5 @@
 {% extends "partners/base.html" %}
-{% load ui %}
+{% load ui partners %}
 {% block title %}Stațiile mele{% endblock %}
 {% block content %}
     {% if stations|length == 1 %}{% include "partners/includes/page_title.html" with title="Stația mea" text="Datele pe care ascultătorii le văd pe site și în aplicații. Le verificăm înainte să apară." %}{% else %}{% include "partners/includes/page_title.html" with title="Stațiile mele" text="Datele pe care ascultătorii le văd pe site și în aplicații. Le verificăm înainte să apară." %}{% endif %}
@@ -25,6 +25,26 @@
             <div class="el-card el-card-body text-text-2">Nu aveți stații active în Radio Creștin. Adăugați una mai jos.</div>
         {% endfor %}
     </section>
+
+    {% if listening %}
+    <section class="el-card" aria-labelledby="home-listening">
+        <div class="el-card-head">
+            <h2 id="home-listening">Ascultători</h2>
+            <a class="el-btn" href="{% url 'partners:stats' %}">{% icon "chart" size=16 %}<span>Vedeți statisticile</span></a>
+        </div>
+        <div class="el-card-body flex flex-col gap-2">
+            {% if listening.audience.has_days %}
+                <dl class="grid grid-cols-1 md:grid-cols-3 gap-4 m-0">
+                    <div><dt class="text-[12px] leading-4 text-text-3">Acum</dt><dd class="m-0 text-[20px] leading-7 font-semibold text-text el-num">{{ listening.now|ro_number }}</dd></div>
+                    <div><dt class="text-[12px] leading-4 text-text-3">În medie, în ultimele 7 zile</dt><dd class="m-0 text-[20px] leading-7 font-semibold text-text el-num">{{ listening.audience.average|ro_number }}</dd></div>
+                    <div><dt class="text-[12px] leading-4 text-text-3">Ore de ascultare, în ultimele 7 zile</dt><dd class="m-0 text-[20px] leading-7 font-semibold text-text el-num">{{ listening.audience.hours|ro_hours }}</dd></div>
+                </dl>
+            {% else %}
+                <p class="m-0 text-text-2">Încă nu avem date pentru ultimele 7 zile. Numărăm fiecare zi după ce s-a încheiat{% if listening.now is not None %}; acum vă ascultă {{ listening.now|ro_count:"persoană|persoane" }}{% endif %}.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
 
     <section class="el-card">
         <div class="el-card-head">

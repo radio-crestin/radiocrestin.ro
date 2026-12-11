@@ -14,4 +14,13 @@ document.addEventListener("alpine:init", () => {
       return this.ownerType === value ? "on" : "";
     },
   }));
+
+  // A filter form (Statistici's station, the songs' order): choosing sends it; its button is only for pages without
+  // scripts.
+  window.Alpine.data("autoSubmit", () => ({
+    manual: false,
+    submit(event) {
+      event.target.form.requestSubmit();
+    },
+  }));
 });
