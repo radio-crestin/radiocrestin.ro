@@ -1,0 +1,20 @@
+{% extends "partners/base.html" %}
+{% load ui %}
+{% comment %}"Ștergeți răspunsul": what happens, then the POST (with CSRF) that takes the reply away.{% endcomment %}
+{% block title %}Ștergeți răspunsul{% endblock %}
+{% block content %}
+    <a class="el-link" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">← Răspunsul</a>
+    {% include "partners/includes/page_title.html" with title="Ștergeți răspunsul?" text="Răspunsul nu mai apare sub recenzie, pe site și în aplicații. Un e-mail trimis deja ascultătorului nu se mai poate retrage." %}
+    <section class="el-card" aria-label="Recenzia">
+        <div class="el-card-body flex flex-col gap-4">
+            {% include "partners/includes/review.html" %}
+            {% include "partners/includes/review_reply.html" %}
+        </div>
+    </section>
+    <form method="post" class="flex flex-wrap gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ back }}">
+        <button type="submit" class="el-btn el-btn-danger el-btn-lg">{% icon "trash" size=16 %}<span>Ștergeți răspunsul</span></button>
+        <a class="el-btn el-btn-lg" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">Renunțați</a>
+    </form>
+{% endblock %}

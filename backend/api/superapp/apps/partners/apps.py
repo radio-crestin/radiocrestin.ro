@@ -7,3 +7,6 @@ class PartnersConfig(AppConfig):
     name = 'superapp.apps.partners'
     label = 'partners'
     verbose_name = _("Partners")
+
+    def ready(self):
+        from .signals import reviews  # noqa: F401  (connects the owner's email about a new review)

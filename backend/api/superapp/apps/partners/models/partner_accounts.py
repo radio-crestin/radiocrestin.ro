@@ -19,6 +19,11 @@ class PartnerAccount(models.Model):
         _("Onboarding finished"), null=True, blank=True,
         help_text=_("When the partner finished the first steps: password, terms, who owns it."),
     )
+    review_emails = models.BooleanField(
+        _("Emails about new reviews"), default=True,
+        help_text=_("An email for each new review with a message on its stations (at most 20 a day). The partner "
+                    "turns it off in the portal's \"Contul meu\"."),
+    )
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
 
     class Meta:

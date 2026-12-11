@@ -24,3 +24,10 @@ def ro_time(moment) -> str:
         return ''
     local = moment.astimezone(ROMANIA)
     return f'{ro_day(local)}, ora {local:%H:%M}'
+
+
+@register.filter
+def stars(count) -> str:
+    """★★★★☆ for 4 of 5 (the label for screen readers is the template's)."""
+    count = max(0, min(5, int(count or 0)))
+    return '★' * count + '☆' * (5 - count)

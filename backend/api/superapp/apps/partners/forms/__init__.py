@@ -5,6 +5,7 @@ from django import forms
 from django.contrib.auth.forms import SetPasswordForm
 
 from superapp.apps.radio_crestin.models import OwnerType
+from superapp.apps.radio_crestin.models.reviews import MAX_STATION_REPLY_LENGTH
 from superapp.apps.radio_crestin.services import agreements as rc, contact_form
 from superapp.apps.radio_crestin.widgets import LogoField, LogoInput, StreamUrlField, StreamUrlInput, WhatsAppField
 
@@ -225,3 +226,24 @@ class NewStationForm(forms.Form):
             field = name if name in self.fields else ('logo' if name in ('logo', 'images') else None)
             self.add_error(field, copy.error(code))
         return cleaned
+
+
+# Reviews ----------------------------------------------------------------------------------------------------
+
+class ReplyForm(forms.Form):
+    """The station's public reply to a review (radio_crestin services/review_replies.py keeps it)."""
+
+    reply = forms.CharField(
+        label='Răspunsul stației', strip=True, max_length=MAX_STATION_REPLY_LENGTH,
+        help_text='Apare public sub recenzie, pe site și în aplicații. Dacă ascultătorul ne-a lăsat adresa de '
+                  'e-mail, îi trimitem și lui răspunsul; adresa lui nu o vedeți.',
+        widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 6, 'maxlength': MAX_STATION_REPLY_LENGTH}),
+        error_messages={'required': 'Scrieți răspunsul.',
+                        'max_length': f'Răspunsul poate avea cel mult {MAX_STATION_REPLY_LENGTH} de caractere.'},
+    )
+
+
+class ReviewEmailsForm(forms.Form):
+    """"Contul meu": an email for each new review with a message, or none."""
+
+    review_emails = forms.BooleanField(required=False)

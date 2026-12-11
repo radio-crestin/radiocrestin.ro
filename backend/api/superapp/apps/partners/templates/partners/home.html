@@ -28,6 +28,18 @@
 
     <section class="el-card">
         <div class="el-card-head">
+            <h2>Recenzii</h2>
+            <a class="el-btn{% if unanswered_reviews %} el-btn-primary{% endif %}" href="{% url 'partners:reviews' %}{% if unanswered_reviews %}?unanswered=1{% endif %}">{% if unanswered_reviews %}Răspundeți{% else %}Vedeți recenziile{% endif %}</a>
+        </div>
+        <div class="el-card-body">
+            {% if unanswered_reviews == 1 %}<p class="m-0 text-text"><span class="el-num font-semibold">1</span> recenzie cu mesaj așteaptă răspunsul dumneavoastră.</p>
+            {% elif unanswered_reviews > 1 %}<p class="m-0 text-text"><span class="el-num font-semibold">{{ unanswered_reviews }}</span> {% if unanswered_reviews >= 20 %}de {% endif %}recenzii cu mesaj așteaptă răspunsul dumneavoastră.</p>
+            {% else %}<p class="m-0 text-text-2">Nicio recenzie cu mesaj nu așteaptă răspuns. Răspunsurile apar public sub recenzii, pe site și în aplicații.</p>{% endif %}
+        </div>
+    </section>
+
+    <section class="el-card">
+        <div class="el-card-head">
             <h2>Date de contact publice</h2>
             <a class="el-btn" href="{% url 'partners:contacts' %}">Modificați</a>
         </div>

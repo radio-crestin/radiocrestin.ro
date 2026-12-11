@@ -1,17 +1,19 @@
 """The portal's emails to partners, in Romanian plain text (like radio_crestin's agreement emails): a new version
 of the terms, its reminder, its tacit acceptance, and the confirmation of a rejection; and the team's notice of a
-rejection. Replies go to CONTACT_EMAIL."""
+rejection. The reviews' emails: a new written review to its station's owner, the station's reply to the reviewer
+(who never sees the owner's address, nor the owner theirs). Replies go to CONTACT_EMAIL."""
 import logging
 from zoneinfo import ZoneInfo
 
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 
-from superapp.apps.radio_crestin.models import Agreement, AgreementKind
+from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Reviews
 from superapp.apps.radio_crestin.services import agreement_emails, agreement_terms, contact_notify
 
 from ..models import PartnerAccount, TermsDecision, TermsVersion
 from . import accounts, terms
+from .reviews import MAX_REVIEW_EMAILS_PER_DAY
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +91,37 @@ def team_rejection(agreement: Agreement, version: TermsVersion, email: str, stat
               f'Deschide în admin: {agreement_emails.admin_url(agreement)}']
     return EmailMessage(subject=_one_line(f'[Radio Crestin] {_name(agreement)} a respins termenii'),
                         body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[email] if email else None)
+
+
+def stars(count: int) -> str:
+    return '★' * count + '☆' * (5 - count)
+
+
+def _review_context(review: Reviews) -> dict:
+    song = review.song
+    return {
+        'review': review,
+        'station': review.station.title,
+        'stars': stars(review.stars),
+        'song': f'{song.name} – {song.artist.name}' if song and song.artist_id else (song.name if song else ''),
+        'written_on': day(review.created_at),
+    }
+
+
+def review_reply(review: Reviews) -> EmailMessage:
+    """To the reviewer: the station's reply to their review, with its public page."""
+    context = {**_review_context(review), 'reply': review.public_reply,
+               'station_url': f'{agreement_terms.site_url()}/{review.station.slug}'}
+    return _message('review_reply', context, f'{review.station.title} v-a răspuns la recenzie', review.email)
+
+
+def new_review(review: Reviews, account: PartnerAccount) -> EmailMessage:
+    """To the station owner's login: a new review with a message, and the link to answer it."""
+    context = {**_review_context(review), 'reply_url': accounts.absolute('review', review.pk),
+               'account_url': accounts.absolute('account'),
+               'max_per_day': MAX_REVIEW_EMAILS_PER_DAY}
+    return _message('review_new', context,
+                    f'Recenzie nouă pentru {review.station.title}: {review.stars} din 5', account.user.email)
 
 
 def send(message: EmailMessage) -> bool:

@@ -1,0 +1,68 @@
+{% extends "partners/base.html" %}
+{% load ui %}
+{% comment %}
+The owner's reviews: tabs (all, "Fără răspuns": written ones still waiting), a station picker for an owner of several,
+the song the stats page chose, then the reviews, newest first, 20 a page, each with its reply or "Răspundeți".
+{% endcomment %}
+{% block title %}Recenzii{% endblock %}
+{% block content %}
+    {% include "partners/includes/page_title.html" with title="Recenzii" text="Ce spun ascultătorii despre stațiile dumneavoastră pe site și în aplicații. Răspunsul dumneavoastră apare public sub recenzie, iar ascultătorul care ne-a lăsat adresa de e-mail îl primește și pe e-mail." %}
+    <div class="flex flex-col gap-3">
+        <nav class="el-tabs" aria-label="Recenzii">
+            {% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="el-num">{{ tab.count }}</span></a>{% endfor %}
+        </nav>
+        {% if stations|length > 1 %}
+            <form method="get" action="{% url 'partners:reviews' %}" class="flex flex-wrap items-center gap-2">
+                {% if filters.unanswered %}<input type="hidden" name="unanswered" value="1">{% endif %}
+                {% if filters.song %}<input type="hidden" name="song" value="{{ filters.song.pk }}">{% endif %}
+                <label class="el-sr" for="reviews-station">Stația</label>
+                <span class="el-select-wrap max-w-sm">
+                    <select class="el-native-select" id="reviews-station" name="station" data-no-combo>
+                        <option value="">Toate stațiile</option>
+                        {% for station in stations %}<option value="{{ station.pk }}"{% if station.pk == filters.station.pk %} selected{% endif %}>{{ station.title }}</option>{% endfor %}
+                    </select>{% icon "chevdown" size=16 css="el-select-chev" %}
+                </span>
+                <button type="submit" class="el-btn">Arătați</button>
+            </form>
+        {% endif %}
+        {% if filters.song %}
+            <div class="el-note el-info">{% icon "disc" size=16 %}<div class="el-note-text"><span>Recenziile despre melodia „{{ filters.song.name }}”{% if filters.song.artist_id %} – {{ filters.song.artist.name }}{% endif %}.</span></div><a class="el-link el-note-action" href="{{ without_song_url }}">Toate recenziile</a></div>
+        {% endif %}
+    </div>
+
+    <section class="flex flex-col gap-3" aria-label="Lista recenziilor">
+        {% for review in page %}
+            <article class="el-card" id="recenzie-{{ review.pk }}">
+                <div class="el-card-body flex flex-col gap-4">
+                    {% include "partners/includes/review.html" %}
+                    {% if review.station_reply %}
+                        {% include "partners/includes/review_reply.html" %}
+                        {% if not review.station_reply_hidden_at %}<div class="flex flex-wrap gap-2"><a class="el-btn" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">{% icon "edit" size=16 %}<span>Modificați răspunsul</span></a></div>{% endif %}
+                    {% else %}
+                        <div class="flex flex-wrap gap-2"><a class="el-btn{% if review.message %} el-btn-primary{% endif %}" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">{% icon "message" size=16 %}<span>Răspundeți</span></a></div>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <div class="el-card">
+                {% if filters.unanswered %}
+                    {% include "ui/components/empty_state.html" with icon="check" title="Nicio recenzie fără răspuns." text="Ați răspuns la toate recenziile cu mesaj. Pe cele noi le găsiți aici." %}
+                {% elif filters.station or filters.song %}
+                    {% include "ui/components/empty_state.html" with icon="star" title="Nicio recenzie aici încă." text="Nu sunt recenzii pentru ce ați ales. Vedeți toate recenziile stațiilor dumneavoastră." %}
+                {% else %}
+                    {% include "ui/components/empty_state.html" with icon="star" title="Nicio recenzie încă." text="Recenziile apar aici când ascultătorii vă evaluează stațiile pe site sau în aplicații." %}
+                {% endif %}
+            </div>
+        {% endfor %}
+    </section>
+
+    {% if page.paginator.num_pages > 1 %}
+        <nav class="el-dt-pager" aria-label="Pagini">
+            <div class="el-dt-pages">
+                {% if previous_url %}<a class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" href="{{ previous_url }}" rel="prev" aria-label="Pagina anterioară">{% icon "chevleft" size=16 %}</a>{% else %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" disabled aria-label="Pagina anterioară">{% icon "chevleft" size=16 %}</button>{% endif %}
+                {% if next_url %}<a class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" href="{{ next_url }}" rel="next" aria-label="Pagina următoare">{% icon "chevron" size=16 %}</a>{% else %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon el-dt-pg" disabled aria-label="Pagina următoare">{% icon "chevron" size=16 %}</button>{% endif %}
+            </div>
+            <p class="el-dt-viewing el-num m-0">{{ page.start_index }} – {{ page.end_index }} din {{ page.paginator.count }}</p>
+        </nav>
+    {% endif %}
+{% endblock %}

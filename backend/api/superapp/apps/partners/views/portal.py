@@ -12,7 +12,7 @@ from superapp.apps.radio_crestin.services import agreement_artwork, agreements a
 from superapp.apps.radio_crestin.widgets import StreamCheckPolicyMixin
 
 from ..forms import ContactsForm, NewStationForm, ProducerForm, StationForm, TermsForm, show_logo
-from ..services import answers, evidence, rejection, terms
+from ..services import answers, evidence, rejection, reviews, terms
 from ..tasks.terms import send_rejection_emails
 from .base import PartnerView
 
@@ -22,9 +22,12 @@ SAVED = 'Am primit modificările. Le verificăm înainte să apară pe site și 
 class StationOwnerView(PartnerView):
     """A page only a station owner has."""
 
-    def station(self, pk) -> Stations:
+    def require_owner(self):
         if self.agreement.kind != AgreementKind.STATION or not self.agreement.owner_id:
             raise Http404
+
+    def station(self, pk) -> Stations:
+        self.require_owner()
         station = next((station for station in rc.stations_of(self.agreement) if station.pk == pk), None)
         if station is None:
             raise Http404
@@ -48,6 +51,7 @@ class HomeView(PartnerView):
             'can_add': answers.can_ask_to_add(self.agreement),
             'max_new': answers.MAX_OPEN_NEW_STATIONS,
             'in_review': self.agreement.to_review,
+            'unanswered_reviews': reviews.unanswered_count(self.agreement),
         })
 
     def card(self, station: Stations) -> dict:
@@ -142,10 +146,6 @@ class ContactsView(StationOwnerView):
         messages.success(request, SAVED)
         return redirect('partners:home')
 
-    def require_owner(self):
-        if self.agreement.kind != AgreementKind.STATION or not self.agreement.owner_id:
-            raise Http404
-
     def page(self, form, status=200):
         return self.render('partners/contacts.html', {'form': form}, status=status)
 
@@ -208,6 +208,9 @@ class AccountView(PartnerView):
             'decisions': list(terms.decisions(self.agreement)[:10]),
             'accepted': terms.accepted_decision(self.agreement),
             'legal': answers.legal_values(self.agreement),
+            'has_reviews': self.agreement.kind == AgreementKind.STATION and bool(self.agreement.owner_id),
+            'review_emails_hint': f'Cel mult {reviews.MAX_REVIEW_EMAILS_PER_DAY} pe zi, la adresa de autentificare. '
+                                  'Pe toate le vedeți în pagina Recenzii.',
         })
 
 
