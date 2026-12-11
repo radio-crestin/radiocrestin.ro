@@ -14,11 +14,10 @@ from django.utils import translation
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.partners.tests.helpers import PortalTestCase, producer_agreement, station_agreement
 from superapp.apps.radio_crestin import sidebar as sidebar_module
-from superapp.test_runner import site_language
+from superapp.test_runner import romanian_catalogue, site_language
 
 from ..models import ContactMessage
 from ..models.contact_messages import ContactStatus
-from .test_admin_romanian import setUpModule as compile_the_catalogue
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
@@ -144,7 +143,7 @@ class StaffSidebarTests(TestCase):
 class RomanianSidebarTests(TestCase):
     @classmethod
     def setUpClass(cls):
-        compile_the_catalogue()  # the .mo is git-ignored: built when missing or older than the .po
+        romanian_catalogue()  # built by the test runner before the workers start
         super().setUpClass()
 
     def test_the_sidebar_s_own_words_in_romanian(self):
