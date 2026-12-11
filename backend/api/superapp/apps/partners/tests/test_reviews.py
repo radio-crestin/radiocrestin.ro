@@ -263,6 +263,21 @@ class ThreadTests(ReviewsTestCase):
         self.assertNotContains(self.client.get(change(review)), 'data-partner-reply')
         self.assertContains(self.client.get(reply_url(review), **HTMX), 'data-partner-reply')
 
+    def test_the_tab_names_the_review_and_the_list(self):
+        import re
+
+        review = self.review(message='Frumos', ip='198.51.100.77')
+
+        def tab(response):
+            return re.search(r'<title>\s*(.*?)\s*</title>', response.content.decode(), re.S).group(1)
+
+        self.assertTrue(tab(self.client.get(change(review))).startswith('Review of Radio Exemplu | Reviews | '))
+        staff = get_user_model().objects.create_superuser(email='echipa@exemplu.test', password='x')
+        self.client.force_login(staff)
+        staff_tab = tab(self.client.get(reverse('admin:radio_crestin_reviews_change', args=(review.pk,))))
+        self.assertTrue(staff_tab.startswith('Review of Radio Exemplu | Reviews | '), staff_tab)
+        self.assertNotIn('198.51.100.77', staff_tab)
+
     def test_another_owner_s_review_is_a_404_for_the_box_too(self):
         theirs = self.review(self.other, message='Al altcuiva')
         self.assertEqual(self.client.get(reply_url(theirs), **HTMX).status_code, 404)
