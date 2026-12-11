@@ -1,0 +1,228 @@
+"""The partner widgets (radio_crestin/widgets/): what their fields clean to, and the HTML their script reads."""
+import re
+from io import BytesIO
+
+from django import forms
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import QueryDict
+from django.test import SimpleTestCase
+from django.utils.datastructures import MultiValueDict
+from PIL import Image
+
+from ..services import agreement_artwork, agreements
+from ..widgets import LogoField, StreamUrlField, WhatsAppField
+
+
+def picture(size=(1600, 900), fmt='PNG', mode='RGBA'):
+    image = Image.new(mode, size, (200, 40, 40, 255) if mode == 'RGBA' else (200, 40, 40))
+    out = BytesIO()
+    image.save(out, format=fmt)
+    content_type = 'image/png' if fmt == 'PNG' else 'image/jpeg'
+    return SimpleUploadedFile(f'logo.{fmt.lower()}', out.getvalue(), content_type=content_type)
+
+
+class PartnerForm(forms.Form):
+    logo = LogoField(required=False)
+    stream_url = StreamUrlField(required=False)
+    phone = forms.CharField(required=False)
+    whatsapp = WhatsAppField(phone_field='phone')
+
+    def __init__(self, *args, current_url='', pending_url='', **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['logo'].widget.show(subject='Radio Test', current_url=current_url, pending_url=pending_url)
+
+
+def posted(files=None, **data):
+    """The form bound to a POST: `logo__discard` posts `logo-discard`."""
+    query = QueryDict(mutable=True)
+    for key, value in data.items():
+        query[key.replace('__', '-')] = value
+    return PartnerForm(data=query, files=MultiValueDict(files or {}))
+
+
+class LogoFieldTests(SimpleTestCase):
+    def test_a_big_picture_comes_out_a_square_png_of_1024(self):
+        form = posted({'logo': [picture((2000, 1200))]})
+        self.assertTrue(form.is_valid(), form.errors)
+        with Image.open(form.cleaned_data['logo']) as saved:
+            self.assertEqual((saved.format, saved.size), ('PNG', (1024, 1024)))
+
+    def test_the_editors_png_and_a_jpeg_are_taken(self):
+        for upload in (picture((1024, 1024)), picture((800, 600), fmt='JPEG', mode='RGB')):
+            form = posted({'logo': [upload]})
+            self.assertTrue(form.is_valid(), form.errors)
+            self.assertTrue(form.cleaned_data['logo'].name.endswith('.png'))
+
+    def test_too_small(self):
+        form = posted({'logo': [picture((150, 400))]})
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors.as_data()['logo'][0].code, 'too_small')
+        self.assertIn('200 × 200', form.errors['logo'][0])
+
+    def test_not_an_image(self):
+        upload = SimpleUploadedFile('logo.png', b'<svg xmlns="http://www.w3.org/2000/svg"/>', content_type='image/png')
+        form = posted({'logo': [upload]})
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors.as_data()['logo'][0].code, 'invalid_image')
+        self.assertIn('PNG, JPG sau WebP', form.errors['logo'][0])
+
+    def test_too_big(self):
+        upload = SimpleUploadedFile('logo.png', b'\0' * (agreement_artwork.MAX_UPLOAD_BYTES + 1),
+                                    content_type='image/png')
+        form = posted({'logo': [upload]})
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors.as_data()['logo'][0].code, 'too_large')
+        self.assertIn('10 MB', form.errors['logo'][0])
+
+    def test_nothing_sent_is_none_and_dropping_the_pending_logo_is_false(self):
+        form = posted(stream_url='')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.cleaned_data['logo'])
+        form = posted(logo__discard='1')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIs(form.cleaned_data['logo'], False)
+        self.assertIn('logo', form.changed_data)
+
+    def test_a_form_back_with_errors_keeps_the_pending_logo_dropped(self):
+        query = QueryDict('logo-discard=1&whatsapp=abc')
+        form = PartnerForm(data=query, files=MultiValueDict(), current_url='https://cdn.example.test/logo.png',
+                           pending_url='/pending.png')
+        self.assertFalse(form.is_valid())
+        html = str(form['logo'])
+        self.assertRegex(html, r'name="logo-discard"[^>]*checked')
+        self.assertIn('src="https://cdn.example.test/logo.png"', html)  # the current one shows again
+        self.assertIn('Pătrată, de cel puțin 512 pixeli.', html)
+
+    def test_a_new_picture_wins_over_dropping(self):
+        form = posted({'logo': [picture()]}, logo__discard='1')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertTrue(form.cleaned_data['logo'])
+
+
+class StreamUrlFieldTests(SimpleTestCase):
+    def clean(self, value):
+        return StreamUrlField().clean(value)
+
+    def test_the_scheme_is_added_and_spaces_go(self):
+        self.assertEqual(self.clean('  stream.radio.ro/live '), 'https://stream.radio.ro/live')
+        self.assertEqual(self.clean('http://radio.ro:8000/stream.mp3'), 'http://radio.ro:8000/stream.mp3')
+        self.assertEqual(self.clean('https://hls.radiocrestin.ro/hls/x/index.m3u8'),
+                         'https://hls.radiocrestin.ro/hls/x/index.m3u8')
+
+    def test_only_http_and_https_addresses(self):
+        for value in ('ftp://radio.ro/live', 'javascript:alert(1)', 'https://radio .ro/live', 'not an address',
+                      'rtmp://radio.ro/live'):
+            with self.subTest(value=value), self.assertRaises(forms.ValidationError) as caught:
+                self.clean(value)
+            self.assertEqual(caught.exception.error_list[0].code, 'invalid')
+
+    def test_at_most_500_characters(self):
+        with self.assertRaises(forms.ValidationError) as caught:
+            self.clean('https://radio.ro/' + 'a' * 490)
+        self.assertEqual(caught.exception.error_list[0].code, 'max_length')
+        self.assertIn('500', caught.exception.messages[0])
+
+    def test_required_and_optional(self):
+        with self.assertRaises(forms.ValidationError):
+            self.clean('')
+        self.assertEqual(StreamUrlField(required=False).clean('  '), '')
+
+    def test_the_same_rules_as_the_update_pages_api(self):
+        for value in ('radio.ro/live', 'https://radio.ro/live;', 'ftp://x.ro', 'https://', 'radio'):
+            answer = agreements.Answer()
+            api = agreements._read({'stream_url': value}, {'stream_url': (500, 'url')}, '', answer)
+            try:
+                ours, error = self.clean(value), None
+            except forms.ValidationError:
+                ours, error = None, 'invalid_url'
+            with self.subTest(value=value):
+                self.assertEqual(error, answer.errors.get('stream_url'))
+                if not error:
+                    self.assertEqual(ours, api['stream_url'])
+
+
+class WhatsAppFieldTests(SimpleTestCase):
+    def test_ticked_it_is_the_phones_number(self):
+        form = posted(phone='0712 345 678', whatsapp='', whatsapp__same='1')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['whatsapp'], '0712 345 678')
+        self.assertIs(type(form.cleaned_data['whatsapp']), str)
+
+    def test_ticked_the_phones_errors_stay_the_phones(self):
+        form = posted(phone='abc', whatsapp='0712 345 678', whatsapp__same='1')
+        self.assertNotIn('whatsapp', form.errors)
+
+    def test_its_own_number_has_the_phone_rules(self):
+        form = posted(phone='', whatsapp='0712 345 678')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['whatsapp'], '0712 345 678')
+        for value in ('abc', '123', '+40 7' + '1' * 20):
+            with self.subTest(value=value):
+                self.assertIn('whatsapp', posted(whatsapp=value).errors)
+
+    def test_the_box_starts_ticked_when_whatsapp_is_the_phone(self):
+        html = str(PartnerForm(initial={'phone': '0712345678', 'whatsapp': '0712345678'})['whatsapp'])
+        self.assertRegex(html, r'name="whatsapp-same"[^>]*checked')
+        html = str(PartnerForm(initial={'phone': '0712345678', 'whatsapp': '0799999999'})['whatsapp'])
+        self.assertNotRegex(html, r'name="whatsapp-same"[^>]*checked')
+
+    def test_a_form_back_with_errors_keeps_the_box(self):
+        form = posted(phone='0712 345 678', whatsapp__same='1', stream_url='ftp://x')
+        self.assertFalse(form.is_valid())
+        self.assertRegex(str(form['whatsapp']), r'name="whatsapp-same"[^>]*checked')
+        form = posted(phone='0712 345 678', whatsapp='0712 345 678', stream_url='ftp://x')
+        self.assertNotRegex(str(form['whatsapp']), r'name="whatsapp-same"[^>]*checked')
+
+
+INLINE_HANDLER = re.compile(r'\son[a-z]+\s*=', re.I)
+
+
+class WidgetHtmlTests(SimpleTestCase):
+    def render(self, **kwargs):
+        form = PartnerForm(initial={'stream_url': 'https://radio.ro/live', 'phone': '0712345678'}, **kwargs)
+        return form, {name: str(form[name]) for name in ('logo', 'stream_url', 'whatsapp')}
+
+    def test_no_inline_script_handler_or_style(self):
+        form, html = self.render(current_url='https://cdn.example.test/logo.png', pending_url='/pending.png')
+        for name, markup in html.items():
+            with self.subTest(name=name):
+                self.assertNotIn('<script', markup)
+                self.assertIsNone(INLINE_HANDLER.search(markup))
+                self.assertNotIn('style=', markup)
+                self.assertNotRegex(markup, r'#[0-9a-fA-F]{3,6}\b')
+        self.assertIn('radio_crestin/widgets/widgets.js', str(form.media))
+        self.assertNotIn('defer', str(form.media))  # it must register before Alpine starts
+
+    def test_logo_carries_what_its_script_reads(self):
+        _, html = self.render(current_url='https://cdn.example.test/logo.png', pending_url='/pending.png')
+        logo = html['logo']
+        for attribute in ('x-data="rcLogoField"', 'data-current="https://cdn.example.test/logo.png"',
+                          'data-pending="/pending.png"', 'data-side="1024"', 'data-min-side="200"',
+                          'data-text-too-small=', 'data-text-not-image=', 'x-ref="file"', 'x-ref="dialog"',
+                          'x-ref="canvas"', 'name="logo-discard"', 'accept="image/png,image/jpeg,image/webp"'):
+            self.assertIn(attribute, logo)
+        self.assertIn('src="/pending.png"', logo)  # the logo waiting for review shows
+        self.assertIn('Sigla stației Radio Test', logo)
+        self.assertNotIn(' required', logo)
+
+    def test_logo_without_pictures(self):
+        _, html = self.render()
+        self.assertNotIn('name="logo-discard"', html['logo'])
+        self.assertIn('Alegeți sigla', html['logo'])
+
+    def test_stream_url_carries_what_its_script_reads(self):
+        _, html = self.render()
+        stream = html['stream_url']
+        for attribute in ('x-data="rcStreamField"', 'data-delay="3000"', 'data-timeout="10000"',
+                          'data-hls="/static/radio_crestin/vendor/hls/hls.min.js"', 'x-ref="input"',
+                          'x-ref="play"', 'x-ref="status"', 'id="id_stream_url_status"',
+                          'aria-describedby="id_stream_url_status"', 'inputmode="url"', 'type="text"',
+                          'value="https://radio.ro/live"', 'maxlength="500"'):
+            self.assertIn(attribute, stream)
+
+    def test_whatsapp_names_its_phone_field(self):
+        form = PartnerForm(prefix='owner')
+        html = str(form['whatsapp'])
+        self.assertIn('data-phone="owner-phone"', html)
+        self.assertIn('name="owner-whatsapp-same"', html)
+        self.assertIn('x-data="rcWhatsAppField"', html)

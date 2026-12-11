@@ -399,3 +399,8 @@ if STATIC_URL.startswith(("https://", "http://")):
     for _directive in ("script-src", "style-src", "font-src"):
         SECURE_CSP[_directive] = [*SECURE_CSP[_directive], STATIC_URL]
 SECURE_CSP["media-src"] = ["'self'", "https:"]
+# A station's stream address in the partner widgets (radio_crestin/widgets/stream.py) is played in the page to check
+# it: an HLS one through hls.js, which fetches the playlist and its segments from the station's host (connect-src) and
+# plays them from a MediaSource, a blob: URL (media-src). Images and media already come from any https host.
+SECURE_CSP["connect-src"] = [*SECURE_CSP["connect-src"], "https:"]
+SECURE_CSP["media-src"] = [*SECURE_CSP["media-src"], "blob:"]
