@@ -13,20 +13,34 @@ the project catalogue `api/locale/ro/LC_MESSAGES/django.po` holds the Romanian. 
 | Command | What it does |
 |---|---|
 | `make messages` | Extracts every text the admin can show into the `.po`, keeps the translations made, and prints what is left: the untranslated and the fuzzy entries (`scripts/messages.sh`; needs GNU gettext). |
-| `make compilemessages` | Builds `django.mo` (git-ignored) from the `.po` with `msgfmt --check`, through Docker where gettext is missing; `make start-docker` runs it. The image builds and checks its own (Dockerfile, `messages` stage). |
+| `make compilemessages` | Builds `django.mo` and `djangojs.mo` (git-ignored) from the `.po` files: with `msgfmt --check` where GNU gettext is installed, else in plain Python (`python -m superapp.catalogues`); `make start-docker` runs it. `manage.py runserver` and the test runner build a missing or older `.mo` themselves, and runserver restarts when a `.po` changes. The image builds and checks its own (Dockerfile, `messages` stage). |
 
 After code adds or changes texts: `make messages`, translate the entries it prints in `django.po` (an editor or by
-hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
-`make compilemessages` and look at the pages. Tests: `radio_crestin/tests/test_admin_romanian.py` (the pages, a
-plural, dates and the API's language; the test runner, `superapp/test_runner.py`, compiles the `.mo` once
-before the tests start when it is older than the `.po`) and
-`tests/test_romanian_catalogue.py` (CI: no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla).
+hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), and look at the
+pages: `manage.py runserver` builds the `.mo` again by itself; the Docker stack (`make start-docker`, which mounts
+`api/` over the image's files) shows English for a new text until `make compilemessages` and a restart. Tests:
+`radio_crestin/tests/test_admin_romanian.py` (the pages, a missing page, a plural, dates, permission names, the
+admin's JavaScript and the API's language; the test runner, `superapp/test_runner.py`, builds the `.mo` files once
+before the tests start when they are older than the `.po`) and `tests/test_romanian_catalogue.py`, in CI,
+in a second, without a database:
+
+- every text a gettext call or a template tag in `superapp/` shows is in the catalogue, translated, not fuzzy (read
+  as `make messages` reads it); none is formatted before gettext sees it (`_(f"…")`, `_("…" % x)`); none is
+  written in Romanian in the code (the msgid is English; only names and quoted page titles may have diacritics);
+- in our apps (radio_crestin, partners, radio_crestin_scraping) every model field has a `_()` label, and no label,
+  help text, description or admin message is plain text;
+- no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla.
 
 What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,
 Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of their own), and of allauth (its own
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
-dates); only the texts it leaves in English are added here. A text of ours that Django also has ("Save", "Cancel")
-is translated here, by the glossary: the project catalogue wins.
+dates); only the texts it leaves in English are added here, also those newer than its Romanian (read from its English
+catalogue). `djangojs.po` does the same for the admin's JavaScript that Django ships (the permission picker, the
+calendar); our JavaScript takes its words from the page. A text of ours that Django also has ("Save", "Cancel")
+is translated here, by the glossary: the project catalogue wins. What other apps never pass through gettext (allauth's
+and Celery beat's field names, Django's permission names, stored in English) gets its words from
+`radio_crestin/foreign_labels.py`, at startup, without a migration. Error pages (400-500 and a refused form) are the
+admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 
 ## Where Romanian applies
 
@@ -99,7 +113,8 @@ is translated here, by the glossary: the project catalogue wins.
 | listening hours | ore de ascultare |
 | peak (listeners) | vârf |
 | uptime | disponibilitate |
-| up / down (a station, a stream) | funcționează / nu funcționează |
+| up / down (a station, a stream) | funcționează / nu funcționează; short, in a list or a badge: oprită (a station: "Încă oprită", "Oprită la 14:05"), oprit (time: "Timp oprit", "Minute oprit") |
+| outage | întrerupere |
 | metadata | metadate |
 | metadata scraper, scraper | colector de metadate, colector |
 | metadata category, scraper category | categorie de metadate |

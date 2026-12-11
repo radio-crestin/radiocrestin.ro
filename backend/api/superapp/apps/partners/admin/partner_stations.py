@@ -23,6 +23,7 @@ from superapp.apps.admin_portal.ui.containers import DRAWER_VAR, EDIT_VAR
 from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.admin import station_display as show
+from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
 from superapp.apps.radio_crestin.widgets import allow_stream_checks
 from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
@@ -40,7 +41,7 @@ SHOWN_WORDS = {SHOWN: _('In the apps'), HIDDEN: _('Not shown yet'), LEAVING: _('
 
 
 @admin.register(PartnerStation, site=superapp_admin_site)
-class PartnerStationAdmin(PartnerModelAdmin):
+class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
     partner_kind = 'station'
     list_display = ('station_cell', 'shown_badge', 'website')
     list_display_links = None  # the station's own link opens the drawer (station_cell)
@@ -56,7 +57,8 @@ class PartnerStationAdmin(PartnerModelAdmin):
         if owner is None:
             return queryset.none()
         return queryset.filter(owner=owner, disabled=False).select_related(
-            'owner__agreement__latest_answer').prefetch_related('owner__agreement__latest_answer__stations')
+            'owner__agreement__latest_answer', 'latest_station_uptime', 'latest_station_now_playing__song__artist',
+        ).prefetch_related('owner__agreement__latest_answer__stations')
 
     def get_urls(self):
         def page(view, route, name):
@@ -142,6 +144,15 @@ class PartnerStationAdmin(PartnerModelAdmin):
         return SHOWN if obj.platforms else HIDDEN
 
     # The record page --------------------------------------------------------------------------------------------
+
+    def partner_edit_url(self, request, obj):
+        return reverse('admin:partners_partnerstation_details', args=(obj.pk,))
+
+    def partner_reviews_url(self, request, obj):
+        return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
+
+    def partner_stats_url(self, request, obj):
+        return f"{reverse('admin:index')}?station={obj.pk}"
 
     def get_ui_detail_badges(self, request, obj):
         state = self._state(obj)

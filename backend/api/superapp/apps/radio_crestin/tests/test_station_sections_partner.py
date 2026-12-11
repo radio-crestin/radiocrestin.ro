@@ -1,0 +1,74 @@
+"""A partner's station page (station_sections.PartnerStationPage on partners' "My stations"): the header strip, then
+Public details, Listening, Reviews and Statistics, their own only; nothing of staff's (owner, agreement, metadata,
+platforms, technical details, the uptime check's page). Synthetic partners only (partners' test helpers)."""
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.utils import timezone
+
+from superapp.apps.partners.tests.helpers import PortalTestCase, station_agreement
+
+from ..models import Reviews, StationsNowPlaying, StationsUptime
+
+
+def page(station):
+    return reverse('admin:partners_partnerstation_change', args=(station.pk,))
+
+
+class PartnerStationPageTests(PortalTestCase):
+    def setUp(self):
+        super().setUp()
+        self.agreement = station_agreement('radio-unu')
+        self.partner = self.ready_account(self.agreement).user
+        self.station = self.agreement.owner.stations.get()
+        self.other = station_agreement('radio-doi', email='doi@exemplu.test').owner.stations.get()
+        self.station.latest_station_uptime = StationsUptime.objects.create(
+            station=self.station, timestamp=timezone.now(), is_up=True, status_since=timezone.now(),
+            raw_data={'source': 'ffmpeg_pod'})
+        self.station.latest_station_now_playing = StationsNowPlaying.objects.create(
+            station=self.station, timestamp=timezone.now(), listeners=17, raw_data={})
+        self.station.save(update_fields=['latest_station_uptime', 'latest_station_now_playing'])
+        Reviews.objects.create(station=self.station, stars=5, message='Ne place mult', verified=True,
+                               ip_address='192.0.2.1')
+        self.client.force_login(self.partner)
+
+    def html(self):
+        response = self.client.get(page(self.station))
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_its_sections_in_order(self):
+        html = self.html()
+        places = [html.index(f'>{title}</h2>') for title in ('Public details', 'Listening', 'Reviews', 'Statistics')]
+        self.assertEqual(places, sorted(places))
+        self.assertIn('Listeners now', html)
+        self.assertIn('Works', html)  # its stream check
+        self.assertIn('Ne place mult', html)
+
+    def test_only_its_own_fields(self):
+        html = self.html()
+        for staff_only in ('>Owner</h2>', '>Metadata</h2>', '>Platforms</h2>', '>Technical</h2>', 'Update link',
+                           'View the uptime check', 'HLS playlists', 'Config version', 'Its streaming pod',
+                           '/portal/radio_crestin/'):
+            with self.subTest(staff_only=staff_only):
+                self.assertNotIn(staff_only, html)
+
+    def test_its_links_go_to_its_reviews_its_numbers_and_its_drawer(self):
+        html = self.html()
+        self.assertIn(f"{reverse('admin:partners_partnerreview_changelist')}?station={self.station.pk}", html)
+        self.assertIn(f"{reverse('admin:index')}?station={self.station.pk}", html)
+        self.assertIn(f'href="{reverse("admin:partners_partnerstation_details", args=(self.station.pk,))}" '
+                      'data-ui-drawer', html)
+
+    def test_the_header_shows_its_logo_and_the_tab_names_the_list(self):
+        type(self.station).objects.filter(pk=self.station.pk).update(thumbnail_url='https://cdn.exemplu.test/unu.png')
+        html = self.html()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-public"')]
+        self.assertIn('src="https://cdn.exemplu.test/unu.png"', head)
+        self.assertRegex(html, r'<title>\s*Radio Unu \| My stations \| ')
+
+    def test_another_partners_station_and_staff_get_nothing(self):
+        self.assertEqual(self.client.get(page(self.other)).status_code, 404)
+        staff = get_user_model().objects.create_superuser(email='echipa@exemplu.test', password='x')
+        get_user_model().objects.filter(pk=staff.pk).update(email_verified=timezone.now())
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(page(self.station)).status_code, 403)

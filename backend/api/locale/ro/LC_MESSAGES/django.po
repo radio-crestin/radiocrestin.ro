@@ -253,7 +253,7 @@ msgstr "Conturi"
 #: superapp/apps/partners/admin/terms.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/update_emails.py
 #: superapp/apps/radio_crestin/models/contact_messages.py
 #: superapp/apps/radio_crestin/models/station_owners.py
@@ -263,6 +263,7 @@ msgid "Email"
 msgstr "E-mail"
 
 #: site-packages/allauth/account/fields.py
+#: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/partners/templates/partners/admin/account.html
 msgid "Email address"
 msgstr "Adresă de e-mail"
@@ -279,7 +280,9 @@ msgstr "Introduceți numărul de telefon cu prefixul țării (de ex. +40 pentru 
 #: site-packages/allauth/account/fields.py
 #: site-packages/allauth/account/forms.py
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/partners/templates/partners/admin/account.html
 #: superapp/apps/radio_crestin/models/contact_messages.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Phone"
 msgstr "Telefon"
 
@@ -290,7 +293,6 @@ msgstr "Introduceți aceeași parolă de ambele ori."
 #: site-packages/allauth/account/forms.py
 #: superapp/apps/admin_portal/settings_groups/models/mail_settings.py
 #: superapp/apps/partners/forms/__init__.py
-#: superapp/apps/partners/views/steps.py
 #: superapp/apps/radio_crestin/models/users.py
 msgid "Password"
 msgstr "Parolă"
@@ -671,6 +673,7 @@ msgstr "Cere un cod nou"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/contactmessage/create_draft_confirmation.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/same_owner.html
 #: superapp/apps/radio_crestin/templates/radio_crestin/partner_widgets_demo.html
+#: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Cancel"
 msgstr "Renunță"
 
@@ -1378,7 +1381,10 @@ msgstr "Introduceți codul afișat pe dispozitiv."
 #: superapp/apps/authentication/templates/mfa/recovery_codes/index.html
 #: superapp/apps/authentication/templates/socialaccount/login.html
 #: superapp/apps/authentication/templates/socialaccount/signup.html
-#: superapp/apps/partners/views/steps.py
+#: superapp/apps/partners/templates/partners/admin/stations_guide.html
+#: superapp/apps/partners/templates/partners/onboarding/owner.html
+#: superapp/apps/partners/templates/partners/onboarding/step.html
+#: superapp/apps/partners/views/onboarding.py
 msgid "Continue"
 msgstr "Continuă"
 
@@ -1417,9 +1423,9 @@ msgstr "Autorizarea dispozitivului %(client_name)s a fost refuzată."
 #: superapp/apps/backups/admin/restore.py
 #: superapp/apps/backups/models/restore.py
 #: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing.py
 #: superapp/apps/radio_crestin/models/stations_now_playing.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
 msgid "Error"
 msgstr "Eroare"
 
@@ -2452,6 +2458,7 @@ msgstr "Data și ora ultimei modificări a acestei sarcini periodice"
 #: superapp/apps/radio_crestin/models/background_images.py
 #: superapp/apps/radio_crestin/models/posts.py
 #: superapp/apps/radio_crestin/models/stations.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 msgid "Description"
 msgstr "Descriere"
 
@@ -2731,6 +2738,7 @@ msgstr "Permisiuni pentru utilizatori"
 #: superapp/apps/partners/models/partner_accounts.py
 #: superapp/apps/radio_crestin/admin/app_users.py
 #: superapp/apps/radio_crestin/admin/share_links.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 #: superapp/apps/radio_crestin/models/share_links.py
 msgid "User"
 msgstr "Utilizator"
@@ -3155,6 +3163,7 @@ msgstr " După %(filter_title)s "
 #: superapp/apps/radio_crestin/admin/app_users.py
 #: superapp/apps/radio_crestin/admin/daily_verses.py
 #: superapp/apps/radio_crestin/admin/forms.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Yes"
 msgstr "Da"
 
@@ -3168,6 +3177,7 @@ msgstr "Da"
 #: superapp/apps/admin_portal/ui/seen.py
 #: superapp/apps/radio_crestin/admin/daily_verses.py
 #: superapp/apps/radio_crestin/admin/forms.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "No"
 msgstr "Nu"
 
@@ -3531,6 +3541,7 @@ msgstr "Modifică istoricul"
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/editor.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/buttons.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/shortcuts.html
+#: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Close"
 msgstr "Închide"
 
@@ -4024,14 +4035,14 @@ msgstr "General"
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/account.html
 #: superapp/apps/admin_portal/ui/models.py
 msgid "Light"
-msgstr "Luminoasă"
+msgstr "Clară"
 
 #: site-packages/unfold/templates/unfold/helpers/theme_switch.html
 #: site-packages/unfold/templates/unfold/helpers/theme_switch_dropdown.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/account.html
 #: superapp/apps/admin_portal/ui/models.py
 msgid "Dark"
-msgstr "Întunecată"
+msgstr "Închisă"
 
 #: site-packages/unfold/templates/unfold/helpers/theme_switch.html
 #: site-packages/unfold/templates/unfold/helpers/theme_switch_dropdown.html
@@ -4039,7 +4050,7 @@ msgstr "Întunecată"
 #: superapp/apps/admin_portal/ui/models.py
 #: superapp/apps/admin_portal/ui/timeline.py
 msgid "System"
-msgstr "Ca sistemul"
+msgstr "Sistem"
 
 #: site-packages/unfold/templates/unfold/helpers/unauthenticated_header.html
 #: superapp/apps/authentication/templates/admin/login.html
@@ -4279,6 +4290,7 @@ msgid "audit events"
 msgstr "evenimente de audit"
 
 #: superapp/apps/admin_portal/audit/models.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 msgid "Can export the audit trail"
 msgstr "Poate exporta jurnalul de audit"
 
@@ -4397,7 +4409,7 @@ msgstr "Ultimele 7 zile"
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 #: superapp/apps/admin_portal/ui/list_export.py
 msgid "Last 4 weeks"
-msgstr "Ultimele 4 săptămâni"
+msgstr "Ultimele 4 săpt."
 
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
@@ -4407,12 +4419,12 @@ msgstr "Ultimele 3 luni"
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 msgid "Month to date"
-msgstr "Luna curentă până azi"
+msgstr "Luna aceasta"
 
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 msgid "Year to date"
-msgstr "Anul curent până azi"
+msgstr "Anul acesta"
 
 #: superapp/apps/admin_portal/components/inputs/date_range.py
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
@@ -4457,7 +4469,7 @@ msgstr "Ultimele 12 luni"
 
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 msgid "Quarter to date"
-msgstr "Trimestrul curent până azi"
+msgstr "Acest trimestru"
 
 #: superapp/apps/admin_portal/components/inputs/date_range_picker.py
 #: superapp/apps/admin_portal/ui/list_export.py
@@ -4729,6 +4741,7 @@ msgstr "SuperApp"
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/admin_portal/ui/search.py
 #: superapp/apps/authentication/directory/diagnose.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 msgid "Settings"
 msgstr "Setări"
 
@@ -4882,7 +4895,7 @@ msgstr "setări de e-mail"
 #: superapp/apps/admin_portal/settings_groups/models/mail_settings.py
 #: superapp/apps/admin_portal/ui/models.py
 #: superapp/apps/radio_crestin/admin/session_recording.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "On"
 msgstr "Activat"
 
@@ -4890,7 +4903,7 @@ msgstr "Activat"
 #: superapp/apps/admin_portal/ui/models.py
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/session_recording.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Off"
 msgstr "Dezactivat"
 
@@ -5264,7 +5277,6 @@ msgstr "Sumă"
 #: superapp/apps/radio_crestin/models/announcements.py
 #: superapp/apps/radio_crestin/models/contact_messages.py
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/reorder.html
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
 msgid "Status"
 msgstr "Stare"
 
@@ -5279,7 +5291,7 @@ msgstr "Client"
 #: superapp/apps/partners/services/staff.py
 #: superapp/apps/radio_crestin/admin/share_links.py
 #: superapp/apps/radio_crestin/admin/station_groups.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Created"
 msgstr "Creat"
 
@@ -5308,7 +5320,7 @@ msgstr "Adaugă plată"
 #: superapp/apps/admin_portal/ui/admin.py
 #: superapp/apps/admin_portal/ui/record.py
 #: superapp/apps/radio_crestin/admin/station_groups.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "ID"
 msgstr "ID"
 
@@ -5380,6 +5392,7 @@ msgstr "Aplică filtrele"
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/phone_bar.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/table_module.html
 #: superapp/apps/admin_portal/ui/record_actions.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 msgid "Actions"
 msgstr "Acțiuni"
 
@@ -5457,8 +5470,7 @@ msgstr "Copiază ca CSV"
 #: superapp/apps/admin_portal/ui/record_actions.py
 #: superapp/apps/admin_portal/ui/table.py
 #: superapp/apps/radio_crestin/admin/update_emails.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 msgid "Copied"
 msgstr "Copiat"
 
@@ -5763,6 +5775,7 @@ msgstr "Vezi tot"
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/details_list.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/property_list.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/key_facts.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 #, python-format
 msgid "Copy %(label)s"
 msgstr "Copiază %(label)s"
@@ -5871,7 +5884,6 @@ msgstr "Statistici"
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/cards.html
 #: superapp/apps/admin_portal/ui/list_export.py
 #: superapp/apps/admin_portal/ui/record.py
-#: superapp/apps/radio_crestin/admin/stations.py
 msgid "Details"
 msgstr "Detalii"
 
@@ -5883,6 +5895,7 @@ msgstr "Detalii"
 #: superapp/apps/admin_portal/ui/editor.py
 #: superapp/apps/admin_portal/ui/record.py
 #: superapp/apps/admin_portal/ui/record_actions.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #, python-format
 msgid "Edit %(name)s"
 msgstr "Modifică %(name)s"
@@ -6199,8 +6212,7 @@ msgstr "Vizualizări salvate"
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/buttons.html
 #: superapp/apps/admin_portal/ui/record.py
 #: superapp/apps/radio_crestin/admin/update_emails.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 msgid "Copy"
 msgstr "Copiază"
 
@@ -6323,10 +6335,12 @@ msgid "Edit %(label)s"
 msgstr "Modifică %(label)s"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/property_list.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 msgid "Show more"
 msgstr "Afișează mai mult"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/property_list.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/section.html
 msgid "Show less"
 msgstr "Afișează mai puțin"
 
@@ -6883,6 +6897,7 @@ msgstr "Se verifică"
 #: superapp/apps/radio_crestin/admin/daily_verses.py
 #: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/station_playlist_items.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/models/stations.py
@@ -7039,6 +7054,7 @@ msgstr "Un clic oriunde pe un rând deschide înregistrarea lui."
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/radio_crestin/admin/station_groups.py
 #: superapp/apps/radio_crestin/admin/station_playlist_items.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/admin/station_to_station_group.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -7258,6 +7274,7 @@ msgstr "Culoare"
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/foundations.html
 #: superapp/apps/radio_crestin/admin/app_users.py
 #: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 #: superapp/apps/radio_crestin/models/announcement_events.py
 #: superapp/apps/radio_crestin/models/forms.py
 #: superapp/apps/radio_crestin/models/station_playlist_items.py
@@ -7611,7 +7628,7 @@ msgid "Pinned"
 msgstr "Fixată"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/activity.html
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "View details"
 msgstr "Vezi detalii"
 
@@ -7628,7 +7645,7 @@ msgid "No events"
 msgstr "Niciun eveniment"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/metadata.html
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Metadata"
 msgstr "Metadate"
 
@@ -7753,7 +7770,7 @@ msgstr "Echipă"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/account.html
 #: superapp/apps/partners/models/terms.py
-#: superapp/apps/radio_crestin/sidebar.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 msgid "Account"
 msgstr "Cont"
 
@@ -7962,6 +7979,7 @@ msgstr "Lunar"
 #: superapp/apps/admin_portal/ui/gallery_charts.py
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/overview_widgets.py
+#: superapp/apps/radio_crestin/uptime_card.py
 msgid "Previous period"
 msgstr "Perioada anterioară"
 
@@ -8775,7 +8793,7 @@ msgstr "Notificare push"
 #: superapp/apps/radio_crestin/admin/announcement_settings.py
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/stations.py
 #: superapp/apps/radio_crestin/overview_widgets.py
@@ -9258,6 +9276,7 @@ msgid "API documentation"
 msgstr "Documentația API"
 
 #: superapp/apps/api_docs/models.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 msgid "Can view the API documentation"
 msgstr "Poate vedea documentația API"
 
@@ -9428,6 +9447,11 @@ msgstr "coduri de recuperare"
 #: superapp/apps/authentication/admin.py
 msgid "no second factor"
 msgstr "fără al doilea factor"
+
+#: superapp/apps/authentication/admin.py superapp/apps/authentication/models.py
+#: superapp/apps/radio_crestin/models/users.py
+msgid "Phone number"
+msgstr "Număr de telefon"
 
 #: superapp/apps/authentication/admin.py
 msgid "Not provided"
@@ -9755,6 +9779,15 @@ msgstr[0] "Prea multe autentificări eșuate: contul este blocat încă %(minute
 msgstr[1] "Prea multe autentificări eșuate: contul este blocat încă %(minutes)d minute. Încercați din nou mai târziu sau cereți unui administrator să îl deblocheze."
 msgstr[2] "Prea multe autentificări eșuate: contul este blocat încă %(minutes)d de minute. Încercați din nou mai târziu sau cereți unui administrator să îl deblocheze."
 
+#: superapp/apps/authentication/lockout.py
+msgid "Repeated sign-in locks"
+msgstr "Blocări repetate ale autentificării"
+
+#: superapp/apps/authentication/lockout.py
+#, python-format
+msgid "Sign-in for %(who)s was locked %(locks)d times in a row; the current lock lasts %(minutes)d minutes."
+msgstr "Autentificarea pentru %(who)s a fost blocată de %(locks)d ori la rând; blocarea actuală durează %(minutes)d minute."
+
 #: superapp/apps/authentication/middleware.py
 msgid "Your account needs a second factor: set up an authenticator app or a passkey to continue."
 msgstr "Contul dumneavoastră are nevoie de un al doilea factor: configurați o aplicație de autentificare sau o cheie de acces pentru a continua."
@@ -9791,11 +9824,6 @@ msgstr "ID anonim verificat"
 #: superapp/apps/authentication/models.py
 msgid "Email verified"
 msgstr "E-mail verificat"
-
-#: superapp/apps/authentication/models.py
-#: superapp/apps/radio_crestin/models/users.py
-msgid "Phone number"
-msgstr "Număr de telefon"
 
 #: superapp/apps/authentication/models.py
 msgid "Phone number verified"
@@ -10402,6 +10430,16 @@ msgid "Retry Backup"
 msgstr "Reia copia de rezervă"
 
 #: superapp/apps/backups/admin/backup.py
+#, python-format
+msgid "Backup '%(name)s' was successfully processed."
+msgstr "Copia de rezervă „%(name)s” a fost procesată."
+
+#: superapp/apps/backups/admin/backup.py
+#, python-format
+msgid "Error processing backup: %(error)s"
+msgstr "Eroare la procesarea copiei de rezervă: %(error)s"
+
+#: superapp/apps/backups/admin/backup.py
 msgid "Sync Backups from S3"
 msgstr "Sincronizează copiile de rezervă din S3"
 
@@ -10432,6 +10470,16 @@ msgstr "Reia restaurarea"
 #, python-format
 msgid "Restore '%(name)s' failed: %(error)s"
 msgstr "Restaurarea „%(name)s” nu a reușit: %(error)s"
+
+#: superapp/apps/backups/admin/restore.py
+#, python-format
+msgid "Restore '%(name)s' was successfully processed."
+msgstr "Restaurarea „%(name)s” a fost procesată."
+
+#: superapp/apps/backups/admin/restore.py
+#, python-format
+msgid "Error processing restore: %(error)s"
+msgstr "Eroare la restaurare: %(error)s"
 
 #: superapp/apps/backups/apps.py
 msgid "Backups and restores"
@@ -10647,7 +10695,7 @@ msgstr "Verificați limita de memorie a cache-ului și setările de eliminare a 
 msgid "The cache answers (%(backend)s)."
 msgstr "Memoria cache răspunde (%(backend)s)."
 
-#: superapp/apps/health/models.py
+#: superapp/apps/health/models.py superapp/apps/radio_crestin/foreign_labels.py
 msgid "Can view the platform health"
 msgstr "Poate vedea starea platformei"
 
@@ -10734,6 +10782,14 @@ msgstr "Serviciul nu este pregătit"
 msgid "Fix the failed essential checks first."
 msgstr "Remediați mai întâi verificările esențiale care au eșuat."
 
+#: superapp/apps/partners/access.py
+msgid "Partner"
+msgstr "Partener"
+
+#: superapp/apps/partners/access.py
+msgid "Producer"
+msgstr "Producător"
+
 #: superapp/apps/partners/admin/partner_reviews.py
 msgid "Write the reply."
 msgstr "Scrieți răspunsul."
@@ -10764,6 +10820,7 @@ msgstr "Public: apare sub recenzie pe site și în aplicații, cu numele stație
 #: superapp/apps/radio_crestin/admin/posts.py
 #: superapp/apps/radio_crestin/admin/songs.py
 #: superapp/apps/radio_crestin/admin/station_playlist_items.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/admin/station_to_station_group.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -10778,6 +10835,7 @@ msgstr "Public: apare sub recenzie pe site și în aplicații, cu numele stație
 #: superapp/apps/radio_crestin/models/posts.py
 #: superapp/apps/radio_crestin/models/reviews.py
 #: superapp/apps/radio_crestin/models/station_listening_days.py
+#: superapp/apps/radio_crestin/models/station_outages.py
 #: superapp/apps/radio_crestin/models/station_playlist_items.py
 #: superapp/apps/radio_crestin/models/station_song_days.py
 #: superapp/apps/radio_crestin/models/station_streams.py
@@ -10803,6 +10861,10 @@ msgstr "Stație"
 #: superapp/apps/radio_crestin/search.py
 msgid "Song"
 msgstr "Melodie"
+
+#: superapp/apps/partners/admin/partner_reviews.py
+msgid "Unopened"
+msgstr "Nedeschise"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/radio_crestin/admin/reviews.py
@@ -10854,6 +10916,7 @@ msgstr "Fără mesaj"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/radio_crestin/admin/reviews.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Rating"
 msgstr "Notă"
 
@@ -10878,7 +10941,7 @@ msgstr "Scrisă"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/radio_crestin/admin/reviews.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Visibility"
 msgstr "Vizibilitate"
 
@@ -11009,6 +11072,7 @@ msgstr "Ascultători în medie"
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/admin/app_users.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Reviews"
 msgstr "Recenzii"
@@ -11081,9 +11145,9 @@ msgid "Add a station"
 msgstr "Adaugă stație"
 
 #: superapp/apps/partners/admin/partner_stations.py
+#: superapp/apps/partners/templates/partners/admin/account.html
 #: superapp/apps/partners/views/details.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
-#: superapp/apps/radio_crestin/sidebar.py
 msgid "Public contacts"
 msgstr "Date de contact publice"
 
@@ -11140,7 +11204,7 @@ msgstr "Eliminare"
 #: superapp/apps/partners/admin/terms.py
 #: superapp/apps/partners/services/staff.py
 #: superapp/apps/partners/templates/partners/admin/account.html
-#: superapp/apps/partners/views/steps.py superapp/apps/partners/views/terms.py
+#: superapp/apps/partners/views/terms.py
 #: superapp/apps/radio_crestin/admin/agreements.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
 #: superapp/apps/radio_crestin/sidebar.py
@@ -11342,10 +11406,17 @@ msgid "Listeners"
 msgstr "Ascultători"
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/radio_crestin/admin/songs.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Music"
 msgstr "Muzică"
+
+#: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/radio_crestin/admin/station_streams.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Stream"
+msgstr "Flux"
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/overview_widgets.py
@@ -11364,6 +11435,10 @@ msgstr "Încă nu avem melodii numărate în aceste zile"
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No enabled stations"
 msgstr "Nicio stație activată"
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "Your stations were not down on these dates"
+msgstr "Stațiile dumneavoastră nu au fost oprite în aceste date"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Your stations' own servers' listener count from the last hour, plus those listening through Radio Creștin's stream: the number the apps show."
@@ -11447,8 +11522,30 @@ msgid "Your stations"
 msgstr "Stațiile dumneavoastră"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "Each station: its listeners on average and at the peak over the chosen dates, and now."
-msgstr "Fiecare stație: ascultătorii ei în medie și la vârf în datele alese, și acum."
+msgid "Each station: its listeners on average and at the peak over the chosen dates, now, and its uptime."
+msgstr "Fiecare stație: ascultătorii în medie și la vârf în datele alese, acum, și disponibilitatea."
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "The share of time your stations' streams were up, from our stream checks; the bars are the minutes down in each interval. Outages are recorded from the day this card was added."
+msgstr "Cât la sută din timp au funcționat fluxurile stațiilor dumneavoastră, după verificările noastre; barele arată minutele în care au fost oprite, în fiecare interval. Întreruperile se înregistrează din ziua în care a apărut acest card."
+
+#: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/overview_widgets.py
+msgid "Uptime"
+msgstr "Disponibilitate"
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "Latest outages"
+msgstr "Ultimele întreruperi"
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "When your stations were down over the chosen dates, the latest first, and for how long."
+msgstr "Când au fost oprite stațiile dumneavoastră în datele alese, cele mai recente primele, și cât timp."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "The address we sent the link to. For another, write to us at contact@radiocrestin.ro."
+msgstr "Adresa la care v-am trimis linkul. Pentru alta, scrieți-ne la contact@radiocrestin.ro."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Password again"
@@ -11467,8 +11564,8 @@ msgid "Owner's name"
 msgstr "Numele titularului"
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "The organization's or the company's name, or the person's full name, as in the documents."
-msgstr "Numele organizației, al firmei sau numele și prenumele persoanei, ca în acte."
+msgid "The organization's name, or the person's full name, as in the documents."
+msgstr "Numele organizației sau numele și prenumele persoanei, ca în acte."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Tax identification code (CUI/CIF)"
@@ -11483,6 +11580,7 @@ msgid "From the Trade Register or the register of associations."
 msgstr "Din Registrul Comerțului sau din registrul asociațiilor."
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/station_owners.py
 #: superapp/apps/radio_crestin/models/users.py
@@ -11492,6 +11590,14 @@ msgstr "Adresă"
 #: superapp/apps/partners/forms/__init__.py
 msgid "The registered office, or a person's home."
 msgstr "Sediul, sau domiciliul unei persoane."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Contact phone"
+msgstr "Telefon de contact"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "For us only: not published."
+msgstr "Doar pentru noi: nu se publică."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Rights and licences (optional)"
@@ -11516,26 +11622,16 @@ msgid "Director, president or administrator"
 msgstr "Director, președinte sau administrator"
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "Representative's email"
-msgstr "E-mailul reprezentantului"
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "Contact phone"
-msgstr "Telefon de contact"
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "The representative's, or the owner's for an individual. Not published."
-msgstr "Al reprezentantului, sau al titularului dacă este o persoană fizică. Nu se publică."
-
-#: superapp/apps/partners/forms/__init__.py
 msgid "Station's name"
 msgstr "Numele stației"
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Station's logo"
 msgstr "Sigla stației"
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Live stream address"
 msgstr "Adresa fluxului live"
 
@@ -11548,6 +11644,17 @@ msgid "Station's public email address"
 msgstr "E-mail public"
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/models/agreements.py
+#: superapp/apps/radio_crestin/models/station_owners.py
+#: superapp/apps/radio_crestin/models/stations.py
+#: superapp/apps/radio_crestin/services/agreement_changes.py
+#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/partners/templates/partners/admin/account.html
 msgid "Public email address"
 msgstr "Adresa de e-mail publică"
 
@@ -11608,6 +11715,8 @@ msgid "Logo (optional)"
 msgstr "Sigla (opțional)"
 
 #: superapp/apps/partners/forms/copy.py
+#: superapp/apps/radio_crestin/widgets/stream.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
 msgid "Fill in this field."
 msgstr "Completați acest câmp."
 
@@ -11628,6 +11737,7 @@ msgid "Check the address. Example: example.ro"
 msgstr "Verificați adresa. Exemplu: exemplu.ro"
 
 #: superapp/apps/partners/forms/copy.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
 msgid "Check the phone number. Example: 0712 345 678"
 msgstr "Verificați numărul de telefon. Exemplu: 0712 345 678"
 
@@ -11640,6 +11750,7 @@ msgid "Choose one of the options."
 msgstr "Alegeți una dintre variante."
 
 #: superapp/apps/partners/forms/copy.py
+#: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Choose a PNG, JPG or WebP image."
 msgstr "Alegeți o imagine în format PNG, JPG sau WebP."
 
@@ -11672,21 +11783,13 @@ msgid "Check this field."
 msgstr "Verificați acest câmp."
 
 #: superapp/apps/partners/forms/copy.py
-msgid "Association or church"
-msgstr "Asociație sau biserică"
-
-#: superapp/apps/partners/forms/copy.py
-msgid "NGO, denomination or parish"
-msgstr "ONG, cult sau parohie"
-
-#: superapp/apps/partners/forms/copy.py
 #: superapp/apps/radio_crestin/models/station_owners.py
-msgid "Company"
-msgstr "Firmă"
+msgid "Organization"
+msgstr "Organizație"
 
 #: superapp/apps/partners/forms/copy.py
-msgid "SRL, SA, PFA or II"
-msgstr "SRL, SA, PFA sau II"
+msgid "A company, an association, a church or another legal entity"
+msgstr "Firmă, asociație, biserică sau altă persoană juridică"
 
 #: superapp/apps/partners/forms/copy.py
 #: superapp/apps/radio_crestin/models/station_owners.py
@@ -11765,19 +11868,28 @@ msgid "Onboarding finished"
 msgstr "Primii pași încheiați"
 
 #: superapp/apps/partners/models/partner_accounts.py
-msgid "When the partner finished the first steps: password, terms, who owns it."
-msgstr "Când partenerul a încheiat primii pași: parola, termenii, titularul."
+msgid "When the partner finished the first steps: password, owner, representative, terms."
+msgstr "Când partenerul a terminat primii pași: parola, titularul, reprezentantul, termenii."
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "First steps in progress"
+msgstr "Primii pași în lucru"
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "Stations guide"
+msgstr "Ghidul stațiilor"
 
 #: superapp/apps/partners/models/partner_accounts.py
 msgid "Emails about new reviews"
 msgstr "E-mailuri despre recenziile noi"
 
 #: superapp/apps/partners/models/partner_accounts.py
-msgid "An email for each new review with a message on its stations (at most 20 a day). The partner turns it off in the portal's \"Contul meu\"."
-msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj la stațiile sale (cel mult 20 pe zi). Partenerul îl oprește din „Contul meu” în portal."
+msgid "An email for each new review with a message on its stations (at most 20 a day). The partner turns it off in \"My account\"."
+msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj la stațiile sale (cel mult 20 pe zi). Partenerul îl oprește din „Contul meu”."
 
 #: superapp/apps/partners/models/partner_accounts.py
 #: superapp/apps/partners/models/terms.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/announcement_categories.py
 #: superapp/apps/radio_crestin/models/announcement_settings.py
@@ -12080,6 +12192,109 @@ msgstr "În așteptare"
 msgid "%(version)s, applies %(day)s"
 msgstr "%(version)s, se aplică din %(day)s"
 
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The partner's link"
+msgstr "Linkul partenerului"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link doesn't work"
+msgstr "Linkul nu funcționează"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+#, python-format
+msgid "The link of %(name)s"
+msgstr "Linkul lui %(name)s"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul a respins termenii; contul lui a fost șters."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The login exists: the link opens the sign-in page."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul există: linkul deschide pagina de intrare."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. There is no login yet: the link asks the partner to choose its password."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul nu există încă: linkul îi cere partenerului să-și aleagă parola."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link isn't valid"
+msgstr "Linkul nu este valid"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "Check that you copied the whole link from the email. If it still doesn't work, write to us at contact@radiocrestin.ro and we send you a new link."
+msgstr "Verificați dacă ați copiat tot linkul din e-mail. Dacă problema continuă, scrieți-ne la contact@radiocrestin.ro și vă trimitem un link nou."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "Too many tries"
+msgstr "Prea multe încercări"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "You opened too many links in a short time. Try again in an hour."
+msgstr "Ați deschis prea multe linkuri într-un timp scurt. Încercați din nou peste o oră."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "You rejected the terms"
+msgstr "Ați respins termenii"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The account was deleted when you rejected the terms. To come back to Radio Creștin, write to us at contact@radiocrestin.ro."
+msgstr "Contul a fost șters după ce ați respins termenii. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "We don't have your email address"
+msgstr "Nu avem adresa dumneavoastră de e-mail"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The account is made with the address we write to. Write to us at contact@radiocrestin.ro from the address you want and we send you a new link."
+msgstr "Contul se face cu adresa la care vă scriem. Scrieți-ne la contact@radiocrestin.ro de pe adresa pe care o doriți și vă trimitem un link nou."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The address already has an account"
+msgstr "Adresa are deja un cont"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "There is already an account with the address we wrote to. Write to us at contact@radiocrestin.ro and we help you sign in."
+msgstr "Există deja un cont cu adresa la care v-am scris. Scrieți-ne la contact@radiocrestin.ro și vă ajutăm să intrați."
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "Have an account? Sign in"
+msgstr "Aveți cont? Intrați în cont"
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+msgid "Terms rejected"
+msgstr "Termeni respinși"
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+msgid "We have your answer"
+msgstr "Am primit refuzul"
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+#, python-format
+msgid "We took off the Radio Creștin website and apps: %(titles)s."
+msgstr "Am scos din Radio Creștin, de pe site și din aplicații: %(titles)s."
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+msgid "We no longer include your songs in Radio Creștin."
+msgstr "Nu mai includem melodiile dumneavoastră în Radio Creștin."
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+#, python-format
+msgid "The account was deleted. We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
+msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+msgid "The account was deleted. We keep only the record of the agreement and of the decisions."
+msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor."
+
+#: superapp/apps/partners/templates/partners/access/rejected.html
+msgid "If you change your mind, write to us at contact@radiocrestin.ro."
+msgstr "Dacă v-ați răzgândit, scrieți-ne la contact@radiocrestin.ro."
+
+#: superapp/apps/partners/templates/partners/access/set_password.html
+msgid "Set the password and continue"
+msgstr "Setați parola și continuați"
+
 #: superapp/apps/partners/templates/partners/admin/account.html
 msgid "Account made on"
 msgstr "Cont făcut pe"
@@ -12087,9 +12302,8 @@ msgstr "Cont făcut pe"
 #: superapp/apps/partners/templates/partners/admin/account.html
 #: superapp/apps/partners/templates/partners/admin/owner_fields.html
 #: superapp/apps/partners/views/account.py
-#: superapp/apps/partners/views/steps.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/models/stations.py
 msgid "Owner"
 msgstr "Proprietar"
@@ -12101,6 +12315,11 @@ msgstr "Proprietar"
 #: superapp/apps/radio_crestin/models/station_owners.py
 msgid "Representative"
 msgstr "Reprezentant"
+
+#: superapp/apps/partners/templates/partners/admin/account.html
+#: superapp/apps/partners/views/details.py
+msgid "Shown for your stations that have no contact details of their own."
+msgstr "Le afișăm pentru stațiile fără date de contact proprii."
 
 #: superapp/apps/partners/templates/partners/admin/account.html
 msgid "See the terms"
@@ -12165,8 +12384,8 @@ msgid "These details are not published. We use them only for the broadcasting ag
 msgstr "Aceste date nu se publică. Le folosim doar pentru acordul de difuzare."
 
 #: superapp/apps/partners/templates/partners/admin/owner_fields.html
-msgid "The person who agrees on behalf of the company or the organization. For an individual, the owner is also the representative."
-msgstr "Persoana care acceptă în numele firmei sau al organizației. Pentru o persoană fizică, titularul este și reprezentantul."
+msgid "The person who agrees on behalf of the organization. For an individual, the owner is also the representative."
+msgstr "Persoana care acceptă în numele organizației. Pentru o persoană fizică, titularul este și reprezentantul."
 
 #: superapp/apps/partners/templates/partners/admin/reject.html
 #, python-format
@@ -12210,22 +12429,6 @@ msgstr "Pentru a reveni, va trebui să ne scrieți la contact@radiocrestin.ro."
 msgid "I reject the terms"
 msgstr "Resping termenii"
 
-#: superapp/apps/partners/templates/partners/admin/start_terms.html
-msgid "Read the full text:"
-msgstr "Citiți textul complet:"
-
-#: superapp/apps/partners/templates/partners/admin/start_terms.html
-msgid "We keep the confirmation with its date and time, as evidence of the agreement."
-msgstr "Păstrăm confirmarea împreună cu data și ora, ca dovadă a acordului."
-
-#: superapp/apps/partners/templates/partners/admin/start_terms.html
-msgid "I accept the terms"
-msgstr "Accept termenii"
-
-#: superapp/apps/partners/templates/partners/admin/start_terms.html
-msgid "The terms aren't published yet. Come back later or write to us at contact@radiocrestin.ro."
-msgstr "Termenii nu sunt încă publicați. Reveniți mai târziu sau scrieți-ne la contact@radiocrestin.ro."
-
 #: superapp/apps/partners/templates/partners/admin/station.html
 msgid "You asked to remove this station. We check it within 7 days. Saving the details below cancels the request."
 msgstr "Ați cerut eliminarea stației. O verificăm în cel mult 7 zile. Dacă salvați datele de mai jos, cererea de eliminare se anulează."
@@ -12235,17 +12438,26 @@ msgid "The station"
 msgstr "Stația"
 
 #: superapp/apps/partners/templates/partners/admin/station.html
+#: superapp/apps/partners/templates/partners/onboarding/station.html
 msgid "The station's contacts"
 msgstr "Date de contact ale stației"
 
 #: superapp/apps/partners/templates/partners/admin/station.html
 #, python-format
-msgid "Leave a field empty and we show the owner's public contacts (<a class=\"el-link\" href=\"%(contacts_url)s\">see them here</a>)."
-msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului (<a class=\"el-link\" href=\"%(contacts_url)s\">le vedeți aici</a>)."
+msgid "Leave a field empty and we show the owner's public contacts (<a class=\"el-link\" href=\"%(contacts_url)s\">in My account</a>)."
+msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului (<a class=\"el-link\" href=\"%(contacts_url)s\">în Contul meu</a>)."
 
-#: superapp/apps/partners/templates/partners/admin/steps.html
-msgid "Steps"
-msgstr "Pași"
+#: superapp/apps/partners/templates/partners/admin/stations_guide.html
+msgid "Complete your stations' details"
+msgstr "Completați datele stațiilor"
+
+#: superapp/apps/partners/templates/partners/admin/stations_guide.html
+#, python-format
+msgid "%(left)s of your %(total)s stations is waiting: check what listeners see of it."
+msgid_plural "%(left)s of your %(total)s stations are waiting: check what listeners see of each."
+msgstr[0] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii."
+msgstr[1] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
+msgstr[2] "%(left)s din cele %(total)s de stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
 
 #: superapp/apps/partners/templates/partners/admin/terms.html
 #, python-format
@@ -12285,6 +12497,66 @@ msgstr "Dacă nu răspundeți până atunci, îi considerăm acceptați."
 msgid "Confirm:"
 msgstr "Confirmați:"
 
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+#, python-format
+msgid "Station %(position)s of %(total)s"
+msgstr "Stația %(position)s din %(total)s"
+
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+msgid "Check what listeners see of this station and change what needs changing. We check changes before they show on the website and in the apps."
+msgstr "Verificați ce văd ascultătorii despre această stație și schimbați ce trebuie. Verificăm modificările înainte să apară pe site și în aplicații."
+
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+msgid "Leave a field empty and we show the owner's public contacts."
+msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului."
+
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+msgid "Save and continue"
+msgstr "Salvează și continuă"
+
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+msgid "Later"
+msgstr "Mai târziu"
+
+#: superapp/apps/partners/templates/partners/onboarding/steps.html
+msgid "Steps"
+msgstr "Pași"
+
+#: superapp/apps/partners/templates/partners/onboarding/terms.html
+msgid "Read the full text:"
+msgstr "Citiți textul complet:"
+
+#: superapp/apps/partners/templates/partners/onboarding/terms.html
+#, python-format
+msgid "You accept as %(name)s, %(role)s, on behalf of %(owner)s."
+msgstr "Acceptați ca %(name)s, %(role)s, în numele %(owner)s."
+
+#: superapp/apps/partners/templates/partners/onboarding/terms.html
+#, python-format
+msgid "You accept as %(name)s, the owner."
+msgstr "Acceptați ca %(name)s, titularul."
+
+#: superapp/apps/partners/templates/partners/onboarding/terms.html
+msgid "We keep the confirmation with its date and time, as evidence of the agreement."
+msgstr "Păstrăm confirmarea împreună cu data și ora, ca dovadă a acordului."
+
+#: superapp/apps/partners/templates/partners/onboarding/terms.html
+msgid "I accept the terms"
+msgstr "Accept termenii"
+
+#: superapp/apps/partners/templates/partners/onboarding/terms.html
+msgid "The terms aren't published yet. Come back later or write to us at contact@radiocrestin.ro."
+msgstr "Termenii nu sunt încă publicați. Reveniți mai târziu sau scrieți-ne la contact@radiocrestin.ro."
+
+#: superapp/apps/partners/templates/partners/widgets/outages.html
+#, python-format
+msgid "Down at %(when)s"
+msgstr "Oprită la %(when)s"
+
+#: superapp/apps/partners/templates/partners/widgets/outages.html
+msgid "Still down"
+msgstr "Încă oprită"
+
 #: superapp/apps/partners/templates/partners/widgets/stations.html
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_stations.html
 #, python-format
@@ -12300,6 +12572,12 @@ msgstr "%(now)s ascultă acum"
 msgid "No count in the last hour"
 msgstr "Niciun număr în ultima oră"
 
+#: superapp/apps/partners/templates/partners/widgets/stations.html
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
+#, python-format
+msgid "%(percent)s%% up"
+msgstr "%(percent)s%% disponibilitate"
+
 #: superapp/apps/partners/templates/partners/widgets/top_songs.html
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_songs.html
 #, python-format
@@ -12309,31 +12587,41 @@ msgstr[0] "%(plays)s difuzare"
 msgstr[1] "%(plays)s difuzări"
 msgstr[2] "%(plays)s de difuzări"
 
-#: superapp/apps/partners/views/account.py
-msgid "Email me about each new review with a message"
-msgstr "Trimiteți-mi un e-mail pentru fiecare recenzie nouă cu mesaj"
+#: superapp/apps/partners/views/access.py
+#, python-format
+msgid "For %(name)s. With this account you keep your stations' details current and see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address and password."
+msgstr "Pentru %(name)s. Cu acest cont actualizați datele stațiilor și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
+
+#: superapp/apps/partners/views/access.py
+#, python-format
+msgid "For %(name)s. With this account you keep your details current and see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address and password."
+msgstr "Pentru %(name)s. Cu acest cont actualizați datele dumneavoastră și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
+
+#: superapp/apps/partners/views/access.py
+msgid "Set your password"
+msgstr "Setați parola"
 
 #: superapp/apps/partners/views/account.py
-msgid "At most 20 a day. \"Reviews\" always shows them all."
-msgstr "Cel mult 20 pe zi. La „Recenzii” le vedeți mereu pe toate."
+msgid "An email for each new review with a message"
+msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj"
 
 #: superapp/apps/partners/views/account.py
+msgid "At most 20 a day, to your sign-in address. You see every review under Reviews."
+msgstr "Cel mult 20 pe zi, la adresa de autentificare. Pe toate le vedeți la Recenzii."
+
+#: superapp/apps/partners/views/account.py
+#: superapp/apps/partners/views/details.py
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "My account"
 msgstr "Contul meu"
 
 #: superapp/apps/partners/views/account.py
-#: superapp/apps/partners/views/steps.py
 msgid "The owner who agrees, and who represents it. These details are not published."
 msgstr "Titularul care își dă acordul și cine îl reprezintă. Aceste date nu se publică."
 
 #: superapp/apps/partners/views/account.py
 msgid "The owner's details are saved."
 msgstr "Am salvat datele titularului."
-
-#: superapp/apps/partners/views/details.py
-msgid "Shown for your stations that have no contact details of their own."
-msgstr "Le afișăm pentru stațiile fără date de contact proprii."
 
 #: superapp/apps/partners/views/details.py
 msgid "Save contacts"
@@ -12388,6 +12676,67 @@ msgstr "Toate stațiile dumneavoastră"
 msgid "All stations"
 msgstr "Toate stațiile"
 
+#: superapp/apps/partners/views/onboarding.py
+msgctxt "partner first steps"
+msgid "Password"
+msgstr "Parola"
+
+#: superapp/apps/partners/views/onboarding.py
+msgctxt "partner first steps"
+msgid "Owner"
+msgstr "Titular"
+
+#: superapp/apps/partners/views/onboarding.py
+msgctxt "partner first steps"
+msgid "Representative"
+msgstr "Reprezentant"
+
+#: superapp/apps/partners/views/onboarding.py
+msgctxt "partner first steps"
+msgid "Terms"
+msgstr "Termeni"
+
+#: superapp/apps/partners/views/onboarding.py
+msgctxt "partner first steps"
+msgid "Stations"
+msgstr "Stații"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Who owns it"
+msgstr "Titularul"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "The owner who agrees with Radio Creștin. These details are not published."
+msgstr "Titularul care își dă acordul pentru Radio Creștin. Aceste date nu se publică."
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Who represents it"
+msgstr "Cine îl reprezintă"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "The person who agrees with the terms on behalf of the organization."
+msgstr "Persoana care acceptă termenii în numele organizației."
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Accept the terms"
+msgstr "Acceptați termenii"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "So that Radio Creștin keeps playing your content on the website and in the apps, we need the owner's agreement."
+msgstr "Pentru ca Radio Creștin să redea în continuare conținutul dumneavoastră pe site și în aplicații, avem nevoie de acordul titularului."
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Thank you! Your account is ready."
+msgstr "Vă mulțumim! Contul este gata."
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Check your stations"
+msgstr "Verificați stațiile"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Thank you! We check the changes you sent before they show. You can change your stations any time under My stations."
+msgstr "Vă mulțumim! Verificăm modificările trimise înainte să apară. Puteți schimba oricând datele la „Stațiile mele”."
+
 #: superapp/apps/partners/views/pages.py
 msgid "We have your changes. We check them before they show on the website and in the apps."
 msgstr "Am primit modificările. Le verificăm înainte să apară pe site și în aplicații."
@@ -12420,18 +12769,6 @@ msgstr "O scoatem de pe site și din aplicațiile Radio Creștin după ce verifi
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/agreement/latest_answer.html
 msgid "New logo"
 msgstr "Siglă nouă"
-
-#: superapp/apps/partners/views/steps.py
-msgid "Accept the terms"
-msgstr "Acceptați termenii"
-
-#: superapp/apps/partners/views/steps.py
-msgid "So that Radio Creștin keeps playing your content on the website and in the apps, we need the owner's agreement."
-msgstr "Pentru ca Radio Creștin să redea în continuare conținutul dumneavoastră pe site și în aplicații, avem nevoie de acordul titularului."
-
-#: superapp/apps/partners/views/steps.py
-msgid "Who owns it"
-msgstr "Titularul"
 
 #: superapp/apps/partners/views/terms.py
 msgid "The terms you agreed to, and new versions waiting for your decision."
@@ -12551,6 +12888,7 @@ msgstr "Ce a răspuns"
 
 #: superapp/apps/radio_crestin/admin/agreements.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/models/agreements.py
 msgid "Answered"
 msgstr "Răspuns primit"
@@ -12784,6 +13122,7 @@ msgstr "Linkuri de previzualizare"
 
 #: superapp/apps/radio_crestin/admin/announcement_settings.py
 #: superapp/apps/radio_crestin/admin/announcements.py
+#: superapp/apps/radio_crestin/foreign_labels.py
 msgid "App"
 msgstr "Aplicație"
 
@@ -12956,7 +13295,7 @@ msgstr "Rata de clic"
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/forms.py
 #: superapp/apps/radio_crestin/admin/station_groups.py
-#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/models/announcement_categories.py
 #: superapp/apps/radio_crestin/models/announcements.py
 #: superapp/apps/radio_crestin/models/forms.py
@@ -13361,8 +13700,8 @@ msgid "Ends on"
 msgstr "Se termină pe"
 
 #: superapp/apps/radio_crestin/admin/contact_messages.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
 msgid "Problem"
 msgstr "Problemă"
 
@@ -13500,6 +13839,7 @@ msgid "Search by reference or text"
 msgstr "Căutați după referință sau text"
 
 #: superapp/apps/radio_crestin/admin/daily_verses.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/models/stations.py
 msgid "Shows on"
@@ -13659,6 +13999,7 @@ msgstr "Durată"
 
 #: superapp/apps/radio_crestin/admin/listening_sessions.py
 #: superapp/apps/radio_crestin/admin/songs.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing_history.py
 #: superapp/apps/tasks/admin.py
@@ -13805,7 +14146,6 @@ msgid "%(count)s reviews unverified."
 msgstr "Recenzii marcate ca neverificate: %(count)s."
 
 #: superapp/apps/radio_crestin/admin/session_recording.py
-#: superapp/apps/radio_crestin/sidebar.py
 msgid "Session recording"
 msgstr "Înregistrarea sesiunilor"
 
@@ -13982,7 +14322,7 @@ msgid "Playing now on"
 msgstr "În difuzare acum pe"
 
 #: superapp/apps/radio_crestin/admin/songs.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Not checked yet"
 msgstr "Nicio verificare încă"
 
@@ -14019,6 +14359,7 @@ msgid "Private"
 msgstr "Privată"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
 msgid "Not checked"
 msgstr "Fără verificare"
@@ -14044,6 +14385,7 @@ msgid "No song"
 msgstr "Fără melodie"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Station disabled"
 msgstr "Stație dezactivată"
 
@@ -14070,16 +14412,11 @@ msgid "Station setup"
 msgstr "Configurarea stațiilor"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
 msgid "Now playing"
 msgstr "În difuzare acum"
-
-#: superapp/apps/radio_crestin/admin/station_display.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
-msgid "Uptime"
-msgstr "Disponibilitate"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -14127,8 +14464,8 @@ msgstr[2] "%(count)s de stații"
 #: superapp/apps/radio_crestin/admin/station_groups.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
 #: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_update_emails.py
-#: superapp/apps/radio_crestin/admin/stations.py
 msgid "Updated"
 msgstr "Actualizat"
 
@@ -14243,6 +14580,7 @@ msgid "The platforms that show a station only once its owner allowed them in its
 msgstr "Platformele pe care o stație apare doar după ce proprietarul ei le-a permis în acord."
 
 #: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/forms/announcement_admin.py
 #: superapp/apps/radio_crestin/forms/platform_choices.py
 #: superapp/apps/radio_crestin/models/announcements.py
@@ -14288,6 +14626,305 @@ msgstr "titlu, URL sau stație"
 msgid "Media URL"
 msgstr "URL-ul media"
 
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listening"
+msgstr "Ascultare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Public details"
+msgstr "Date publice"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Technical"
+msgstr "Tehnic"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Statistics"
+msgstr "Statistici"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(seconds)s s"
+msgstr "%(seconds)s s"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "out of 5"
+msgstr "din 5"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(count)d review"
+msgid_plural "%(count)d reviews"
+msgstr[0] "%(count)d recenzie"
+msgstr[1] "%(count)d recenzii"
+msgstr[2] "%(count)d de recenzii"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Newest"
+msgstr "Cea mai nouă"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(status)s for %(lasted)s"
+msgstr "%(status)s de %(lasted)s"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "No song information"
+msgstr "Nicio informație despre melodie"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listeners now"
+msgstr "Ascultători acum"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/station_streams.py
+#: superapp/apps/radio_crestin/models/agreements.py
+#: superapp/apps/radio_crestin/models/station_streams.py
+#: superapp/apps/radio_crestin/models/stations.py
+#: superapp/apps/radio_crestin/services/agreement_changes.py
+msgid "Stream URL"
+msgstr "Adresa fluxului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "AAC+"
+msgstr "AAC+"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Master"
+msgstr "Master"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Compatible"
+msgstr "Compatibil"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Live transcoding"
+msgstr "Transcodare live"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "HLS playlists"
+msgstr "Playlisturi HLS"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Player"
+msgstr "Player"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "No HLS playlists and no player."
+msgstr "Fără playlisturi HLS și fără player."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Audio gain"
+msgstr "Ajustarea volumului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Uptime checks"
+msgstr "Verificări de disponibilitate"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Off: nothing checks the stream"
+msgstr "Oprite: nimic nu verifică fluxul"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations_uptime.py
+#: superapp/apps/radio_crestin/models/stations_uptime.py
+msgid "Since"
+msgstr "De la"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations_uptime.py
+msgid "Latency"
+msgstr "Latență"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations_uptime.py
+msgid "Checked"
+msgstr "Verificat"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View the uptime check"
+msgstr "Vezi verificarea disponibilității"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "API key"
+msgstr "Cheie API"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "The key is made when the station is saved."
+msgstr "Cheia se creează când salvați stația."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Endpoint"
+msgstr "Endpoint"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Authorizes playlist updates for this station only."
+msgstr "Permite actualizarea playlistului doar pentru această stație."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Example request"
+msgstr "Exemplu de cerere"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/models/agreements.py
+#: superapp/apps/radio_crestin/models/station_owners.py
+#: superapp/apps/radio_crestin/models/stations.py
+#: superapp/apps/radio_crestin/services/agreement_changes.py
+msgid "Public phone"
+msgstr "Telefon public"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "From your public contacts: the station has none of its own"
+msgstr "Din datele dumneavoastră de contact publice: stația nu are unele proprii"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "The owner's: the station has none of its own"
+msgstr "Al proprietarului: stația nu are unul propriu"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/models/agreements.py
+#: superapp/apps/radio_crestin/services/agreement_changes.py
+msgid "Facebook page"
+msgstr "Pagina de Facebook"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Description button"
+msgstr "Butonul din descriere"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "RSS feed"
+msgstr "Feed RSS"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its latest post is featured."
+msgstr "Ultimul articol este evidențiat."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/services/agreement_changes.py
+msgid "Logo"
+msgstr "Siglă"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View the logo"
+msgstr "Vezi sigla"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Uploaded"
+msgstr "Încărcată ca fișier"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Update link"
+msgstr "Link de actualizare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Song changes detected by"
+msgstr "Melodiile noi sunt detectate prin"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Scraped every"
+msgstr "Colectare la fiecare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Title offset"
+msgstr "Decalajul titlului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Positive: titles arrive late; negative: early."
+msgstr "Pozitiv: titlurile sosesc cu întârziere; negativ: mai devreme."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations_now_playing.py
+msgid "Last report"
+msgstr "Ultimul raport"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its scraper or stream sends what plays."
+msgstr "Colectorul sau fluxul stației trimite ce se difuzează."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Title received"
+msgstr "Titlul primit"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "Public"
+msgstr "Publică"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "Private: %(count)d device sees it"
+msgid_plural "Private: %(count)d devices see it"
+msgstr[0] "Privată: o vede %(count)d dispozitiv"
+msgstr[1] "Privată: o văd %(count)d dispozitive"
+msgstr[2] "Privată: o văd %(count)d de dispozitive"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "The apps and the website leave it out."
+msgstr "Aplicațiile și site-ul nu o afișează."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed)."
+msgstr "Nicăieri: API-ul nu o include (e ascunsă peste tot sau stația a cerut să fie scoasă)."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "Hidden on"
+msgstr "Ascunsă pe"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Lower comes first in the apps."
+msgstr "Valorile mai mici apar primele în aplicații."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "No reviews yet."
+msgstr "Încă nu există recenzii."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View reviews"
+msgstr "Vezi recenziile"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Config version"
+msgstr "Versiunea configurației"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Goes up with each change of its stream or metadata settings: its streaming pod reloads them."
+msgstr "Crește la fiecare modificare a setărilor de flux sau de metadate: pod-ul de streaming al stației le reîncarcă."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Works"
+msgstr "Funcționează"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Doesn't work"
+msgstr "Nu funcționează"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Not checked lately"
+msgstr "Neverificat recent"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Stream check"
+msgstr "Verificarea fluxului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Reviews appear here when listeners rate the station."
+msgstr "Recenziile apar aici când ascultătorii evaluează stația."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View statistics"
+msgstr "Vezi statisticile"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listeners, listening hours and the songs played, by day."
+msgstr "Ascultători, ore de ascultare și melodiile difuzate, pe zile."
+
 #: superapp/apps/radio_crestin/admin/station_streams.py
 msgid "An address the apps play a station from: HLS, proxied or direct"
 msgstr "O adresă de la care aplicațiile redau o stație: HLS, prin proxy sau directă"
@@ -14316,22 +14953,8 @@ msgid "Direct"
 msgstr "Direct"
 
 #: superapp/apps/radio_crestin/admin/station_streams.py
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Stream"
-msgstr "Flux"
-
-#: superapp/apps/radio_crestin/admin/station_streams.py
 msgid "URL or station"
 msgstr "URL sau stație"
-
-#: superapp/apps/radio_crestin/admin/station_streams.py
-#: superapp/apps/radio_crestin/models/agreements.py
-#: superapp/apps/radio_crestin/models/station_streams.py
-#: superapp/apps/radio_crestin/models/stations.py
-#: superapp/apps/radio_crestin/services/agreement_changes.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Stream URL"
-msgstr "Adresa fluxului"
 
 #: superapp/apps/radio_crestin/admin/station_to_station_group.py
 msgid "Add station to group"
@@ -14384,10 +15007,6 @@ msgid "One owner for %(count)d stations"
 msgstr "Un singur proprietar pentru stațiile selectate (%(count)d)"
 
 #: superapp/apps/radio_crestin/admin/stations.py
-msgid "Advanced"
-msgstr "Avansat"
-
-#: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/admin/stations_metadata_fetch.py
 msgid "Add metadata scraper"
 msgstr "Adaugă colector de metadate"
@@ -14405,18 +15024,8 @@ msgid "Metadata scraper"
 msgstr "Colector de metadate"
 
 #: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/models/stations.py
-msgid "Public"
-msgstr "Publică"
-
-#: superapp/apps/radio_crestin/admin/stations.py
 msgid "Visible to devices"
 msgstr "Vizibilă pentru dispozitive"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Live transcoding"
-msgstr "Transcodare live"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Audio gain (dB)"
@@ -14439,21 +15048,8 @@ msgid "Logo URL"
 msgstr "URL-ul siglei"
 
 #: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/services/agreement_changes.py
-msgid "Logo"
-msgstr "Siglă"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Description button"
-msgstr "Butonul din descriere"
-
-#: superapp/apps/radio_crestin/admin/stations.py
 msgid "Description link"
 msgstr "Linkul din descriere"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "RSS feed"
-msgstr "Feed RSS"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Feature the latest post"
@@ -14504,17 +15100,8 @@ msgid "Playlists"
 msgstr "Playlisturi"
 
 #: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Streaming"
-msgstr "Flux"
-
-#: superapp/apps/radio_crestin/admin/stations.py
 msgid "When a new song is detected and how its time is corrected."
 msgstr "Când se detectează o melodie nouă și cum i se corectează ora."
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Description and posts"
-msgstr "Descriere și articole"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "The scrapers keep the latest uptime check and now playing up to date."
@@ -14527,43 +15114,6 @@ msgstr "nume, slug, site sau e-mail"
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Rebuild website now"
 msgstr "Reconstruiește site-ul acum"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/models/agreements.py
-#: superapp/apps/radio_crestin/models/station_owners.py
-#: superapp/apps/radio_crestin/models/stations.py
-#: superapp/apps/radio_crestin/services/agreement_changes.py
-msgid "Public phone"
-msgstr "Telefon public"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/models/agreements.py
-#: superapp/apps/radio_crestin/models/station_owners.py
-#: superapp/apps/radio_crestin/models/stations.py
-#: superapp/apps/radio_crestin/services/agreement_changes.py
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "WhatsApp"
-msgstr "WhatsApp"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Config version"
-msgstr "Versiunea configurației"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Goes up with each change of its stream or metadata settings: its streaming pod reloads them."
-msgstr "Crește la fiecare modificare a setărilor de flux sau de metadate: pod-ul de streaming al stației le reîncarcă."
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "AAC+"
-msgstr "AAC+"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Master"
-msgstr "Master"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Compatible"
-msgstr "Compatibil"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "The station is disabled."
@@ -14594,7 +15144,6 @@ msgid "New playlist API key"
 msgstr "Cheie nouă pentru API-ul de playlist"
 
 #: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
 msgid "Playlist API"
 msgstr "API-ul de playlist"
 
@@ -14603,8 +15152,20 @@ msgid "The current key stops working at once."
 msgstr "Cheia actuală încetează imediat să funcționeze."
 
 #: superapp/apps/radio_crestin/admin/stations.py
-msgid "Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed)."
-msgstr "Nicăieri: API-ul nu o include (e ascunsă peste tot sau stația a cerut să fie scoasă)."
+#, python-format
+msgid "New playlist API key for %(count)d station: its old key stopped working at once."
+msgid_plural "New playlist API keys for %(count)d stations: their old keys stopped working at once."
+msgstr[0] "Cheie API nouă de playlist pentru %(count)d stație: cheia veche nu mai funcționează."
+msgstr[1] "Chei API noi de playlist pentru %(count)d stații: cheile vechi nu mai funcționează."
+msgstr[2] "Chei API noi de playlist pentru %(count)d de stații: cheile vechi nu mai funcționează."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Skipped %(count)d station that isn't a playlist."
+msgid_plural "Skipped %(count)d stations that aren't playlists."
+msgstr[0] "Am sărit peste %(count)d stație care nu este playlist."
+msgstr[1] "Am sărit peste %(count)d stații care nu sunt playlisturi."
+msgstr[2] "Am sărit peste %(count)d de stații care nu sunt playlisturi."
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Regenerate playlist API key"
@@ -14635,12 +15196,106 @@ msgid "The website rebuild has started; it is live in a few minutes."
 msgstr "Reconstruirea site-ului a început; modificările apar în câteva minute."
 
 #: superapp/apps/radio_crestin/admin/stations.py
-msgid "Scrape metadata, RSS feeds & check uptime (sync)"
-msgstr "Colectează metadatele și feedurile RSS, verifică disponibilitatea (sincron)"
+#, python-format
+msgid "%(station)s is disabled: nothing to collect."
+msgstr "%(station)s este dezactivată: nu este nimic de colectat."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Station %(id)s not found."
+msgstr "Stația %(id)s nu a fost găsită."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/models/stations_uptime.py
+msgid "up"
+msgstr "funcționează"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/models/stations_uptime.py
+msgid "down"
+msgstr "nu funcționează"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Uptime: %(status)s (%(latency)s ms)"
+msgstr "Disponibilitate: %(status)s (%(latency)s ms)"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "The uptime check failed: %(error)s"
+msgstr "Verificarea disponibilității a eșuat: %(error)s"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "unknown error"
+msgstr "eroare necunoscută"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "RSS feed: %(count)d post"
+msgid_plural "RSS feed: %(count)d posts"
+msgstr[0] "Feed RSS: %(count)d articol"
+msgstr[1] "Feed RSS: %(count)d articole"
+msgstr[2] "Feed RSS: %(count)d de articole"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "The RSS feed failed: %(error)s"
+msgstr "Feedul RSS a eșuat: %(error)s"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Metadata: %(count)d source"
+msgid_plural "Metadata: %(count)d sources"
+msgstr[0] "Metadate: %(count)d sursă"
+msgstr[1] "Metadate: %(count)d surse"
+msgstr[2] "Metadate: %(count)d de surse"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Metadata: %(error)s"
+msgstr "Metadate: %(error)s"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Scraping tasks are not available. Make sure radio_crestin_scraping app is installed."
 msgstr "Sarcinile de colectare nu sunt disponibile. Verificați dacă aplicația radio_crestin_scraping este instalată."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Unexpected error for station %(id)s: %(error)s"
+msgstr "Eroare neașteptată la stația %(id)s: %(error)s"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Collected %(count)d station: %(tasks)d tasks done."
+msgid_plural "Collected %(count)d stations: %(tasks)d tasks done."
+msgstr[0] "Am colectat %(count)d stație (sarcini încheiate: %(tasks)d)."
+msgstr[1] "Am colectat %(count)d stații (sarcini încheiate: %(tasks)d)."
+msgstr[2] "Am colectat %(count)d de stații (sarcini încheiate: %(tasks)d)."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "%(count)d error, across %(stations)d stations."
+msgid_plural "%(count)d errors, across %(stations)d stations."
+msgstr[0] "%(count)d eroare (stații procesate: %(stations)d)."
+msgstr[1] "%(count)d erori (stații procesate: %(stations)d)."
+msgstr[2] "%(count)d de erori (stații procesate: %(stations)d)."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Scrape metadata, RSS feeds & check uptime (sync)"
+msgstr "Colectează metadatele și feedurile RSS, verifică disponibilitatea (sincron)"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Started collecting %(count)d station in the background: its uptime, metadata and RSS feed (%(tasks)d tasks)."
+msgid_plural "Started collecting %(count)d stations in the background: their uptime, metadata and RSS feed (%(tasks)d tasks)."
+msgstr[0] "A pornit în fundal colectarea pentru %(count)d stație: disponibilitatea, metadatele și feedul RSS (sarcini: %(tasks)d)."
+msgstr[1] "A pornit în fundal colectarea pentru %(count)d stații: disponibilitatea, metadatele și feedul RSS (sarcini: %(tasks)d)."
+msgstr[2] "A pornit în fundal colectarea pentru %(count)d de stații: disponibilitatea, metadatele și feedul RSS (sarcini: %(tasks)d)."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "The background tasks didn't start: %(error)s"
+msgstr "Sarcinile în fundal nu au pornit: %(error)s"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Scrape metadata, RSS feeds & check uptime (async)"
@@ -14655,8 +15310,33 @@ msgid "Station not found."
 msgstr "Stația nu a fost găsită."
 
 #: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "The station didn't load: %(error)s"
+msgstr "Stația nu s-a încărcat: %(error)s"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Collected %(station)s: %(results)s."
+msgstr "Am colectat %(station)s: %(results)s."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Errors for %(station)s: %(errors)s"
+msgstr "Erori pentru %(station)s: %(errors)s"
+
+#: superapp/apps/radio_crestin/admin/stations.py
 msgid "Scrape metadata, RSS & check uptime (async)"
 msgstr "Colectează metadatele și RSS, verifică disponibilitatea (asincron)"
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "Started collecting %(station)s in the background: its uptime, metadata and RSS feed (%(tasks)d tasks)."
+msgstr "A pornit în fundal colectarea pentru %(station)s: disponibilitatea, metadatele și feedul RSS (sarcini: %(tasks)d)."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+#, python-format
+msgid "The background tasks for %(station)s didn't start: %(error)s"
+msgstr "Sarcinile în fundal pentru %(station)s nu au pornit: %(error)s"
 
 #: superapp/apps/radio_crestin/admin/stations_metadata_fetch.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing_history.py
@@ -14698,11 +15378,6 @@ msgstr "Cum se împarte titlul citit de colector în artist și melodie."
 #: superapp/apps/radio_crestin/admin/stations_metadata_fetch.py
 msgid "station, URL or scraper"
 msgstr "stație, URL sau colector"
-
-#: superapp/apps/radio_crestin/admin/stations_now_playing.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-msgid "Last report"
-msgstr "Ultimul raport"
 
 #: superapp/apps/radio_crestin/admin/stations_now_playing.py
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
@@ -14747,27 +15422,10 @@ msgid "Last segment (epoch)"
 msgstr "Ultimul segment (epoch)"
 
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
-msgid "Checked"
-msgstr "Verificat"
-
-#: superapp/apps/radio_crestin/admin/stations_uptime.py
 msgid "Check"
 msgstr "Verificare"
 
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
-#: superapp/apps/radio_crestin/models/stations_uptime.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
-msgid "Since"
-msgstr "De la"
-
-#: superapp/apps/radio_crestin/admin/stations_uptime.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
-msgid "Latency"
-msgstr "Latență"
-
-#: superapp/apps/radio_crestin/admin/stations_uptime.py
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
 msgid "Checked by"
 msgstr "Verificat de"
 
@@ -14844,6 +15502,67 @@ msgstr "Netrimise, fără adresă de e-mail: %(names)s"
 #: superapp/apps/radio_crestin/apps.py
 msgid "Radio Crestin"
 msgstr "Radio Creștin"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+#: superapp/apps/radio_crestin/models/users.py
+msgid "Photo URL"
+msgstr "URL-ul fotografiei"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Token hash"
+msgstr "Hash-ul tokenului"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Task name"
+msgstr "Numele sarcinii"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Data"
+msgstr "Date"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Last used at"
+msgstr "Ultima folosire"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "second factor"
+msgstr "al doilea factor"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "second factors"
+msgstr "al doilea factor"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+#, python-format
+msgid "Can add %(model)s"
+msgstr "Poate adăuga %(model)s"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+#, python-format
+msgid "Can change %(model)s"
+msgstr "Poate modifica %(model)s"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+#, python-format
+msgid "Can delete %(model)s"
+msgstr "Poate șterge %(model)s"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+#, python-format
+msgid "Can view %(model)s"
+msgstr "Poate vedea %(model)s"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Can view custom page"
+msgstr "Poate vedea pagina personalizată"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Can view dashboard"
+msgstr "Poate vedea panoul"
+
+#: superapp/apps/radio_crestin/foreign_labels.py
+msgid "Is a normal user?"
+msgstr "Este utilizator obișnuit?"
 
 #: superapp/apps/radio_crestin/forms/agreement.py
 msgid "Pick the station owner."
@@ -15084,11 +15803,6 @@ msgid "Public email"
 msgstr "E-mail public"
 
 #: superapp/apps/radio_crestin/models/agreements.py
-#: superapp/apps/radio_crestin/services/agreement_changes.py
-msgid "Facebook page"
-msgstr "Pagina de Facebook"
-
-#: superapp/apps/radio_crestin/models/agreements.py
 msgid "Radio stations: the live stream."
 msgstr "Pentru stații radio: fluxul live."
 
@@ -15131,7 +15845,6 @@ msgid "Representative role"
 msgstr "Funcția reprezentantului"
 
 #: superapp/apps/radio_crestin/models/agreements.py
-#: superapp/apps/radio_crestin/models/station_owners.py
 msgid "Representative email"
 msgstr "E-mailul reprezentantului"
 
@@ -16275,8 +16988,16 @@ msgid "Reply emailed at"
 msgstr "Răspuns trimis pe e-mail la"
 
 #: superapp/apps/radio_crestin/models/reviews.py
-msgid "When the reviewer was last emailed the reply (at most once every 10 minutes)."
-msgstr "Când a primit autorul recenziei ultima dată răspunsul pe e-mail (cel mult o dată la 10 minute)."
+msgid "When the reviewer was last emailed the reply (10 minutes after it was written; one reply email a day per address)."
+msgstr "Când i-am trimis ultima dată autorului răspunsul pe e-mail (la 10 minute după ce a fost scris; cel mult un e-mail pe zi la aceeași adresă)."
+
+#: superapp/apps/radio_crestin/models/reviews.py
+msgid "Opened by the station's owner at"
+msgstr "Deschisă de proprietarul stației la"
+
+#: superapp/apps/radio_crestin/models/reviews.py
+msgid "When the station's owner first opened the review in the admin; empty: not yet (it counts in their Reviews badge)."
+msgstr "Când proprietarul stației a deschis prima dată recenzia în admin; gol: încă nu (apare în numărul de la „Recenzii”)."
 
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "review"
@@ -16473,9 +17194,29 @@ msgstr "categorie de metadate"
 msgid "scraper categories"
 msgstr "categorii de metadate"
 
+#: superapp/apps/radio_crestin/models/station_outages.py
+msgid "Down since"
+msgstr "Oprită de la"
+
+#: superapp/apps/radio_crestin/models/station_outages.py
+msgid "Up again at"
+msgstr "Pornită din nou la"
+
+#: superapp/apps/radio_crestin/models/station_outages.py
+msgid "Reason"
+msgstr "Motiv"
+
+#: superapp/apps/radio_crestin/models/station_outages.py
+msgid "outage"
+msgstr "întrerupere"
+
+#: superapp/apps/radio_crestin/models/station_outages.py
+msgid "outages"
+msgstr "întreruperi"
+
 #: superapp/apps/radio_crestin/models/station_owners.py
-msgid "Non-profit or church"
-msgstr "Asociație sau biserică"
+msgid "Organization (company)"
+msgstr "Organizație (firmă)"
 
 #: superapp/apps/radio_crestin/models/station_owners.py
 msgid "What we call it: its main station's name, or its legal name."
@@ -16656,10 +17397,6 @@ msgstr "Cheia pentru API-ul de playlist"
 #: superapp/apps/radio_crestin/models/stations.py
 msgid "Authorizes external playlist updates for this station only (X-Api-Key header on POST /api/v1/station-playlist/update). Auto-generated for playlist stations."
 msgstr "Permite actualizări externe ale playlistului doar pentru această stație (antetul X-Api-Key la POST /api/v1/station-playlist/update). Se generează automat pentru stațiile de tip playlist."
-
-#: superapp/apps/radio_crestin/models/stations.py
-msgid "Hidden on"
-msgstr "Ascunsă pe"
 
 #: superapp/apps/radio_crestin/models/stations.py
 msgid "Platforms where the station never shows, whatever its agreement says."
@@ -16896,14 +17633,6 @@ msgstr "Latență (ms)"
 msgid "uptime"
 msgstr "disponibilitate"
 
-#: superapp/apps/radio_crestin/models/stations_uptime.py
-msgid "up"
-msgstr "funcționează"
-
-#: superapp/apps/radio_crestin/models/stations_uptime.py
-msgid "down"
-msgstr "nu funcționează"
-
 #: superapp/apps/radio_crestin/models/users.py
 msgid "Last login"
 msgstr "Ultima autentificare"
@@ -16931,10 +17660,6 @@ msgstr "E-mail verificat la"
 #: superapp/apps/radio_crestin/models/users.py
 msgid "Phone number verified at"
 msgstr "Număr de telefon verificat la"
-
-#: superapp/apps/radio_crestin/models/users.py
-msgid "Photo URL"
-msgstr "URL-ul fotografiei"
 
 #: superapp/apps/radio_crestin/models/users.py
 msgid "Device model"
@@ -17041,6 +17766,10 @@ msgid "No app opened in this period"
 msgstr "Nicio deschidere a aplicației în această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
+msgid "No station was down in this period"
+msgstr "Nicio stație nu a fost oprită în această perioadă"
+
+#: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Enabled stations by state"
 msgstr "Stațiile activate, după stare"
 
@@ -17053,12 +17782,24 @@ msgid "Enabled stations whose stream is up and reported in the last 10 minutes."
 msgstr "Stațiile activate al căror flux funcționează și a raportat în ultimele 10 minute."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
+msgid "The share of time the enabled stations' streams were up, all together, from their stream checks; the bars are the minutes down in each interval. Outages are recorded from the day this card was added."
+msgstr "Cât la sută din timp au funcționat fluxurile stațiilor active, toate la un loc, după verificările lor; barele arată minutele în care au fost oprite, în fiecare interval. Întreruperile se înregistrează din ziua în care a apărut acest card."
+
+#: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Stations needing attention"
 msgstr "Stații care necesită atenție"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Enabled stations that are down, sent no report for 10 minutes, or kept one song for 2 hours."
 msgstr "Stațiile activate care nu funcționează, nu au trimis niciun raport de 10 minute sau au rămas la aceeași melodie 2 ore."
+
+#: superapp/apps/radio_crestin/overview_widgets.py
+msgid "Stations down the longest"
+msgstr "Stațiile oprite cel mai mult"
+
+#: superapp/apps/radio_crestin/overview_widgets.py
+msgid "The enabled stations whose stream was down longest in the period, and their uptime."
+msgstr "Stațiile active al căror flux a fost oprit cel mai mult în perioadă, și disponibilitatea lor."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Stations with song info"
@@ -17173,6 +17914,31 @@ msgstr "Scoasă (stația se dezactivează)"
 msgid "The owner's: %(value)s"
 msgstr "De la proprietar: %(value)s"
 
+#: superapp/apps/radio_crestin/services/contact_notify.py
+#, python-format
+msgid "%(kind)s from %(name)s <%(email)s>"
+msgstr "%(kind)s de la %(name)s <%(email)s>"
+
+#: superapp/apps/radio_crestin/services/contact_notify.py
+#, python-format
+msgid "Phone: %(phone)s"
+msgstr "Telefon: %(phone)s"
+
+#: superapp/apps/radio_crestin/services/contact_notify.py
+#, python-format
+msgid "Source: %(source)s"
+msgstr "Sursă: %(source)s"
+
+#: superapp/apps/radio_crestin/services/contact_notify.py
+#, python-format
+msgid "Images: %(count)d"
+msgstr "Imagini: %(count)d"
+
+#: superapp/apps/radio_crestin/services/contact_notify.py
+#, python-format
+msgid "Open in the admin: %(url)s"
+msgstr "Deschideți în admin: %(url)s"
+
 #: superapp/apps/radio_crestin/services/station_health.py
 msgid "No new song"
 msgstr "Nicio melodie nouă"
@@ -17230,9 +17996,36 @@ msgid "Messages"
 msgstr "Mesaje"
 
 #: superapp/apps/radio_crestin/sidebar.py
-msgctxt "sidebar"
-msgid "System"
-msgstr "Sistem"
+msgid "Station groups"
+msgstr "Grupuri de stații"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Daily verses"
+msgstr "Versetul zilei"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Posts"
+msgstr "Articole"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Background images"
+msgstr "Imagini de fundal"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "App users"
+msgstr "Utilizatori ai aplicației"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Configuration"
+msgstr "Configurare"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Station platforms"
+msgstr "Platformele stațiilor"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Metadata categories"
+msgstr "Categorii de metadate"
 
 #: superapp/apps/radio_crestin/sidebar.py
 msgctxt "sidebar"
@@ -17250,56 +18043,9 @@ msgid "Social tokens"
 msgstr "Tokenuri externe"
 
 #: superapp/apps/radio_crestin/sidebar.py
-msgid "Station groups"
-msgstr "Grupuri de stații"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Artists"
-msgstr "Artiști"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Thumbnail checks"
-msgstr "Verificări de miniaturi"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "App users"
-msgstr "Utilizatori ai aplicației"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Posts"
-msgstr "Articole"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Daily verses"
-msgstr "Versetul zilei"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Background images"
-msgstr "Imagini de fundal"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Contact messages"
-msgstr "Mesaje de contact"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Station owners"
-msgstr "Proprietari de stații"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Station platforms"
-msgstr "Platformele stațiilor"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Metadata categories"
-msgstr "Categorii de metadate"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Configuration"
-msgstr "Configurare"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Background tasks"
-msgstr "Sarcini în fundal"
+msgctxt "sidebar"
+msgid "System"
+msgstr "Sistem"
 
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/agreement/review_changes.html
 msgid "Now"
@@ -17543,81 +18289,6 @@ msgstr "Marchează ca trimis"
 msgid "\\"
 msgstr "\\"
 
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/logo_rows.html
-#, python-format
-msgid "%(name)s's logo"
-msgstr "Sigla stației %(name)s"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/logo_rows.html
-msgid "Open the logo"
-msgstr "Deschide sigla"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/logo_rows.html
-msgid "No logo yet"
-msgstr "Încă nu există o siglă"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-msgid "No song information"
-msgstr "Nicio informație despre melodie"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-#, python-format
-msgid "Started %(started)s"
-msgstr "A început %(started)s"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-#, python-format
-msgid "Last report %(reported)s"
-msgstr "Ultimul raport %(reported)s"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-#, python-format
-msgid "%(listeners)s listener"
-msgid_plural "%(listeners)s listeners"
-msgstr[0] "%(listeners)s ascultător"
-msgstr[1] "%(listeners)s ascultători"
-msgstr[2] "%(listeners)s de ascultători"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-msgid "Title received"
-msgstr "Titlul primit"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/now_playing_card.html
-msgid "Nothing reported yet. Its scraper or stream sends what plays."
-msgstr "Încă nu s-a raportat nimic. Colectorul sau fluxul stației trimite ce se difuzează."
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "New key"
-msgstr "Cheie nouă"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "Authorizes playlist updates for this station only. A request replaces all its items, oldest first: the apps play the last one first, within about 10 seconds."
-msgstr "Permite actualizarea playlistului doar pentru această stație. O cerere înlocuiește toate elementele, de la cel mai vechi: aplicațiile îl redau întâi pe ultimul, în circa 10 secunde."
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "API key"
-msgstr "Cheie API"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "Copy the API key"
-msgstr "Copiază cheia API"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "Example request"
-msgstr "Exemplu de cerere"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "Copy the example request"
-msgstr "Copiază exemplul de cerere"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "Endpoint"
-msgstr "Endpoint"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/playlist_api_card.html
-msgid "The key is made when the station is saved."
-msgstr "Cheia se creează când salvați stația."
-
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/same_owner.html
 msgid "They then get one update email and one page, with all of them. Their own email, phone and WhatsApp stay theirs."
 msgstr "Apoi stațiile primesc împreună un singur e-mail de actualizare și o singură pagină. E-mailul, telefonul și WhatsApp-ul fiecărei stații rămân neschimbate."
@@ -17641,44 +18312,6 @@ msgstr "Numele proprietarului nou"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/same_owner.html
 msgid "Put them under this owner"
 msgstr "Mută-le la acest proprietar"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Edit streaming"
-msgstr "Modifică fluxul"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Copy the stream URL"
-msgstr "Copiază adresa fluxului"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Audio gain"
-msgstr "Ajustarea volumului"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "HLS playlists"
-msgstr "Playlisturi HLS"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-#, python-format
-msgid "Copy the %(label)s playlist"
-msgstr "Copiază playlistul %(label)s"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "None: live transcoding is off."
-msgstr "Niciunul: transcodarea live este oprită."
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/streaming_card.html
-msgid "Player"
-msgstr "Player"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
-msgid "View the uptime check"
-msgstr "Vezi verificarea disponibilității"
-
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/uptime_card.html
-#, python-format
-msgid "for %(lasted)s"
-msgstr "de %(lasted)s"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/agreements.html
 msgid "Answers that change a station's or owner's details"
@@ -17705,6 +18338,22 @@ msgstr[2] "Notificare trimisă pe %(when)s către %(reached)s de telefoane"
 #, python-format
 msgid "%(opened)s opened"
 msgstr "Deschideri: %(opened)s"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
+#, python-format
+msgid "Down once"
+msgid_plural "Down %(outages)s times"
+msgstr[0] "Oprită o dată"
+msgstr[1] "Oprită de %(outages)s ori"
+msgstr[2] "Oprită de %(outages)s de ori"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
+msgid "down now"
+msgstr "oprită acum"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
+msgid "Time down in the period"
+msgstr "Timp oprit în perioadă"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/reviews.html
 #, python-format
@@ -17782,17 +18431,17 @@ msgstr "Verifică formularul"
 msgid "Stream addresses to try"
 msgstr "Adrese de flux de încercat"
 
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "Sigla stației"
-msgstr "Sigla stației"
+#: superapp/apps/radio_crestin/uptime_card.py
+msgid "Uptime is recorded from the day this card was added: nothing for these dates"
+msgstr "Disponibilitatea se înregistrează din ziua în care a apărut acest card: nimic pentru aceste date"
 
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "Adresa fluxului live"
-msgstr "Adresa fluxului live"
+#: superapp/apps/radio_crestin/uptime_card.py
+msgid "Minutes down"
+msgstr "Minute oprit"
 
-#: superapp/apps/radio_crestin/views/partner_widgets_demo.py
-msgid "Telefon"
-msgstr "Telefon"
+#: superapp/apps/radio_crestin/uptime_card.py
+msgid "Minutes down in each interval"
+msgstr "Minute oprit în fiecare interval"
 
 #: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Direct (MP3)"
@@ -17811,105 +18460,106 @@ msgid "The logo editor, the stream address check and WhatsApp, as the partner po
 msgstr "Editorul de sigle, verificarea adresei fluxului și WhatsApp, așa cum le va folosi portalul partenerilor."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Pătrată, de cel puțin 512 pixeli."
+msgid "Square, at least 512 pixels."
 msgstr "Pătrată, de cel puțin 512 pixeli."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Am primit sigla nouă. O verificăm înainte să o afișăm."
+msgid "We have the new logo. We check it before it shows."
 msgstr "Am primit sigla nouă. O verificăm înainte să o afișăm."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Sigla nouă se trimite odată cu formularul."
+msgid "The new logo is sent with the form."
 msgstr "Sigla nouă se trimite odată cu formularul."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Schimbați sigla"
-msgstr "Schimbați sigla"
+msgid "Change the logo"
+msgstr "Schimbă sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alegeți sigla"
-msgstr "Alegeți sigla"
+msgid "Choose the logo"
+msgstr "Alege sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Renunțați la sigla nouă"
-msgstr "Renunțați la sigla nouă"
+msgid "Discard the new logo"
+msgstr "Renunță la sigla nouă"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Vedeți sau încadrați sigla"
-msgstr "Vedeți sau încadrați sigla"
+msgid "View or frame the logo"
+msgstr "Vezi sau încadrează sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Încadrați sigla"
-msgstr "Încadrați sigla"
+msgid "Frame the logo"
+msgstr "Încadrează sigla"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Sigla stației {name}"
+msgid "Logo of {name}"
 msgstr "Sigla stației {name}"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Am primit imaginea nouă. O verificăm înainte să o afișăm."
+msgid "We have the new picture. We check it before it shows."
 msgstr "Am primit imaginea nouă. O verificăm înainte să o afișăm."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Imaginea nouă se trimite odată cu formularul."
+msgid "The new picture is sent with the form."
 msgstr "Imaginea nouă se trimite odată cu formularul."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Schimbați imaginea"
-msgstr "Schimbați imaginea"
+msgid "Change the picture"
+msgstr "Schimbă imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alegeți imaginea"
-msgstr "Alegeți imaginea"
+msgid "Choose the picture"
+msgstr "Alege imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Renunțați la imaginea nouă"
-msgstr "Renunțați la imaginea nouă"
+msgid "Discard the new picture"
+msgstr "Renunță la imaginea nouă"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Vedeți sau încadrați imaginea"
-msgstr "Vedeți sau încadrați imaginea"
+msgid "View or frame the picture"
+msgstr "Vezi sau încadrează imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Încadrați imaginea"
-msgstr "Încadrați imaginea"
+msgid "Frame the picture"
+msgstr "Încadrează imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Imaginea pentru {name}"
+msgid "Picture for {name}"
 msgstr "Imaginea pentru {name}"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Renunțați"
-msgstr "Renunțați"
+msgid "Discard"
+msgstr "Renunță"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Mutați imaginea în pătrat pentru a o încadra. În aplicații, colțurile siglei sunt rotunjite."
+msgid "Move the picture in the square to frame it. In the apps, the logo's corners are rounded."
 msgstr "Mutați imaginea în pătrat pentru a o încadra. În aplicații, colțurile siglei sunt rotunjite."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Se pregătește imaginea…"
+msgid "Preparing the picture…"
 msgstr "Se pregătește imaginea…"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Nu am putut deschide imaginea. Încercați alt fișier."
+msgid "We couldn't open the picture. Try another file."
 msgstr "Nu am putut deschide imaginea. Încercați alt fișier."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Previzualizare. Mutați imaginea cu mouse-ul sau cu săgețile; măriți cu + și −."
+msgid "Preview. Move the picture with the mouse or the arrow keys; zoom with + and −."
 msgstr "Previzualizare. Mutați imaginea cu mouse-ul sau cu săgețile; măriți cu + și −."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Mărire"
+msgid "Zoom"
 msgstr "Mărire"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Rotire"
+msgctxt "picture"
+msgid "Rotate"
 msgstr "Rotire"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Fundal"
+msgid "Background"
 msgstr "Fundal"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
@@ -17917,92 +18567,71 @@ msgid "Transparent"
 msgstr "Transparent"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alb"
+msgid "White"
 msgstr "Alb"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Negru"
+msgid "Black"
 msgstr "Negru"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Închideți"
-msgstr "Închideți"
-
-#: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Anulați"
-msgstr "Anulați"
-
-#: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Folosiți imaginea"
-msgstr "Folosiți imaginea"
-
-#: superapp/apps/radio_crestin/widgets/logo.py
-msgid "Alegeți o imagine în format PNG, JPG sau WebP."
-msgstr "Alegeți o imagine în format PNG, JPG sau WebP."
+msgid "Use the picture"
+msgstr "Folosește imaginea"
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Imaginea depășește {mb} MB. Alegeți un fișier mai mic."
+msgid "The image is over {mb} MB. Choose a smaller file."
 msgstr "Imaginea depășește {mb} MB. Alegeți un fișier mai mic."
 
 #: superapp/apps/radio_crestin/widgets/logo.py
 #, python-brace-format
-msgid "Alegeți o imagine de cel puțin {side} × {side} pixeli."
+msgid "Choose an image of at least {side} × {side} pixels."
 msgstr "Alegeți o imagine de cel puțin {side} × {side} pixeli."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Ascultați fluxul live"
-msgstr "Ascultați fluxul live"
+msgid "Listen to the live stream"
+msgstr "Ascultă fluxul live"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Opriți"
-msgstr "Opriți"
+msgid "Stop"
+msgstr "Oprește"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Verificăm adresa…"
+msgid "Checking the address…"
 msgstr "Verificăm adresa…"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Fluxul live funcționează."
+msgid "The live stream works."
 msgstr "Fluxul live funcționează."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Nu am putut reda fluxul live. Verificați adresa."
+msgid "We couldn't play the live stream. Check the address."
 msgstr "Nu am putut reda fluxul live. Verificați adresa."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Adresa începe cu http:// și nu poate fi redată în această pagină. O vom verifica după ce salvați datele."
+msgid "The address starts with http:// and can't play in this page. We check it after you save the details."
 msgstr "Adresa începe cu http:// și nu poate fi redată în această pagină. O vom verifica după ce salvați datele."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Se încarcă fluxul live…"
+msgid "Loading the live stream…"
 msgstr "Se încarcă fluxul live…"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Fluxul live se redă."
+msgid "The live stream is playing."
 msgstr "Fluxul live se redă."
 
 #: superapp/apps/radio_crestin/widgets/stream.py
-msgid "Verificați adresa fluxului live. Exemplu: https://stream.radio-exemplu.ro/live"
+msgid "Check the live stream address. Example: https://stream.radio-exemplu.ro/live"
 msgstr "Verificați adresa fluxului live. Exemplu: https://stream.radio-exemplu.ro/live"
 
 #: superapp/apps/radio_crestin/widgets/stream.py
 #: superapp/apps/radio_crestin/widgets/whatsapp.py
 #, python-format
-msgid "Scrieți cel mult %(limit_value)d de caractere."
+msgid "Write at most %(limit_value)d characters."
 msgstr "Scrieți cel mult %(limit_value)d de caractere."
 
-#: superapp/apps/radio_crestin/widgets/stream.py
 #: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "Completați acest câmp."
-msgstr "Completați acest câmp."
-
-#: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "Verificați numărul de telefon. Exemplu: 0712 345 678"
-msgstr "Verificați numărul de telefon. Exemplu: 0712 345 678"
-
-#: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "Același număr ca la telefon"
+msgid "Same number as the phone"
 msgstr "Același număr ca la telefon"
 
 #: superapp/apps/radio_crestin_scraping/apps.py
@@ -18150,122 +18779,195 @@ msgstr "Înapoi la autentificare"
 msgid "Need help?"
 msgstr "Aveți nevoie de ajutor?"
 
+#: conf/global_settings.py:56
 msgid "Algerian Arabic"
 msgstr "Arabă algeriană"
 
+#: conf/global_settings.py:65
 msgid "Central Kurdish (Sorani)"
 msgstr "Kurdă centrală (sorani)"
 
+#: conf/global_settings.py:95
+msgid "Haitian Creole"
+msgstr "Creolă haitiană"
+
+#: conf/global_settings.py:99
 msgid "Igbo"
 msgstr "Igbo"
 
+#: conf/global_settings.py:110
 msgid "Kyrgyz"
 msgstr "Kârgâză"
 
+#: conf/global_settings.py:118
 msgid "Malay"
 msgstr "Malaeză"
 
+#: conf/global_settings.py:140
 msgid "Tajik"
 msgstr "Tadjică"
 
+#: conf/global_settings.py:142
 msgid "Turkmen"
 msgstr "Turkmenă"
 
+#: conf/global_settings.py:146
+msgid "Uyghur"
+msgstr "Uigură"
+
 #. Translators: String used to replace omitted page numbers in elided page
 #. range generated by paginators, e.g. [1, 2, '…', 5, 6, 7, '…', 9, 10].
+#: core/paginator.py:33
 msgid "…"
 msgstr "…"
 
+#: core/validators.py:70
+msgid "Enter a valid domain name."
+msgstr "Introduceți un nume de domeniu valid."
+
+#: core/validators.py:297
 msgid "Enter a valid “slug” consisting of Unicode letters, numbers, underscores, or hyphens."
 msgstr "Introduceți un „slug” valid, format din litere Unicode, cifre, caractere de subliniere sau cratime."
 
+#: core/validators.py:309 core/validators.py:318 core/validators.py:332
+#: db/models/fields/__init__.py:2220
+#, python-format
+msgid "Enter a valid %(protocol)s address."
+msgstr "Introduceți o adresă %(protocol)s validă."
+
+#: core/validators.py:311
+msgid "IPv4"
+msgstr "IPv4"
+
+#: core/validators.py:320 utils/ipv6.py:43
+msgid "IPv6"
+msgstr "IPv6"
+
+#: core/validators.py:334
+msgid "IPv4 or IPv6"
+msgstr "IPv4 sau IPv6"
+
+#: core/validators.py:434
 #, python-format
 msgid "Ensure this value is a multiple of step size %(limit_value)s."
 msgstr "Asigurați-vă că valoarea este un multiplu al pasului %(limit_value)s."
 
+#: core/validators.py:441
+#, python-format
+msgid "Ensure this value is a multiple of step size %(limit_value)s, starting from %(offset)s, e.g. %(offset)s, %(valid_value1)s, %(valid_value2)s, and so on."
+msgstr "Valoarea trebuie să fie un multiplu al pasului %(limit_value)s, pornind de la %(offset)s, de exemplu %(offset)s, %(valid_value1)s, %(valid_value2)s și așa mai departe."
+
+#: core/validators.py:597
 #, python-format
 msgid "File extension “%(extension)s” is not allowed. Allowed extensions are: %(allowed_extensions)s."
 msgstr "Extensia de fișier „%(extension)s” nu este permisă. Extensiile permise sunt: %(allowed_extensions)s."
 
+#: db/models/constraints.py:20
 #, python-format
 msgid "Constraint “%(name)s” is violated."
 msgstr "Constrângerea „%(name)s” nu este respectată."
 
+#: db/models/fields/__init__.py:1161
 #, python-format
 msgid "“%(value)s” value must be either True or False."
 msgstr "Valoarea „%(value)s” trebuie să fie True sau False."
 
+#: db/models/fields/__init__.py:1162
 #, python-format
 msgid "“%(value)s” value must be either True, False, or None."
 msgstr "Valoarea „%(value)s” trebuie să fie True, False sau None."
 
+#: db/models/fields/__init__.py:1216
 msgid "String (unlimited)"
 msgstr "Șir de caractere (nelimitat)"
 
+#: db/models/fields/__init__.py:1426
 #, python-format
 msgid "“%(value)s” value has an invalid date format. It must be in YYYY-MM-DD format."
 msgstr "Valoarea „%(value)s” are un format de dată nevalid. Formatul trebuie să fie YYYY-MM-DD."
 
+#: db/models/fields/__init__.py:1430 db/models/fields/__init__.py:1565
 #, python-format
 msgid "“%(value)s” value has the correct format (YYYY-MM-DD) but it is an invalid date."
 msgstr "Valoarea „%(value)s” are formatul corect (YYYY-MM-DD), dar nu este o dată validă."
 
+#: db/models/fields/__init__.py:1561
 #, python-format
 msgid "“%(value)s” value has an invalid format. It must be in YYYY-MM-DD HH:MM[:ss[.uuuuuu]][TZ] format."
 msgstr "Valoarea „%(value)s” are un format nevalid. Formatul trebuie să fie YYYY-MM-DD HH:MM[:ss[.uuuuuu]][TZ]."
 
+#: db/models/fields/__init__.py:1569
 #, python-format
 msgid "“%(value)s” value has the correct format (YYYY-MM-DD HH:MM[:ss[.uuuuuu]][TZ]) but it is an invalid date/time."
 msgstr "Valoarea „%(value)s” are formatul corect (YYYY-MM-DD HH:MM[:ss[.uuuuuu]][TZ]), dar nu este o dată și oră validă."
 
+#: db/models/fields/__init__.py:1701
 #, python-format
 msgid "“%(value)s” value must be a decimal number."
 msgstr "Valoarea „%(value)s” trebuie să fie un număr zecimal."
 
+#: db/models/fields/__init__.py:1864
 #, python-format
 msgid "“%(value)s” value has an invalid format. It must be in [DD] [[HH:]MM:]ss[.uuuuuu] format."
 msgstr "Valoarea „%(value)s” are un format nevalid. Formatul trebuie să fie [DD] [[HH:]MM:]ss[.uuuuuu]."
 
+#: db/models/fields/__init__.py:2023
 #, python-format
 msgid "“%(value)s” value must be a float."
 msgstr "Valoarea „%(value)s” trebuie să fie un număr cu virgulă mobilă."
 
+#: db/models/fields/__init__.py:2065
 #, python-format
 msgid "“%(value)s” value must be an integer."
 msgstr "Valoarea „%(value)s” trebuie să fie un număr întreg."
 
+#: db/models/fields/__init__.py:2310 db/models/fields/__init__.py:2311
 #, python-format
 msgid "“%(value)s” value must be either None, True or False."
 msgstr "Valoarea „%(value)s” trebuie să fie None, True sau False."
 
+#: db/models/fields/__init__.py:2364
 msgid "Positive big integer"
 msgstr "Întreg mare pozitiv"
 
+#: db/models/fields/__init__.py:2526
 #, python-format
 msgid "“%(value)s” value has an invalid format. It must be in HH:MM[:ss[.uuuuuu]] format."
 msgstr "Valoarea „%(value)s” are un format nevalid. Formatul trebuie să fie HH:MM[:ss[.uuuuuu]]."
 
+#: db/models/fields/__init__.py:2530
 #, python-format
 msgid "“%(value)s” value has the correct format (HH:MM[:ss[.uuuuuu]]) but it is an invalid time."
 msgstr "Valoarea „%(value)s” are formatul corect (HH:MM[:ss[.uuuuuu]]), dar nu este o oră validă."
 
+#: db/models/fields/__init__.py:2731
 #, python-format
 msgid "“%(value)s” is not a valid UUID."
 msgstr "„%(value)s” nu este un UUID valid."
 
+#: db/models/fields/json.py:24
 msgid "A JSON object"
 msgstr "Un obiect JSON"
 
+#: db/models/fields/json.py:26
 msgid "Value must be valid JSON."
 msgstr "Valoarea trebuie să fie JSON valid."
 
+#: db/models/fields/related.py:978
+#, python-format
+msgid "%(model)s instance with %(field)s %(value)r is not a valid choice."
+msgstr "Înregistrarea %(model)s cu %(field)s %(value)r nu este o variantă validă."
+
+#: forms/fields.py:1353
 msgid "Enter a valid JSON."
 msgstr "Introduceți un JSON valid."
 
+#: forms/formsets.py:61
 #, python-format
 msgid "ManagementForm data is missing or has been tampered with. Missing fields: %(field_names)s. You may need to file a bug report if the issue persists."
 msgstr "Datele ManagementForm lipsesc sau au fost modificate. Câmpuri lipsă: %(field_names)s. Dacă problema persistă, poate fi nevoie să raportați o eroare."
 
+#: forms/formsets.py:65
 #, python-format
 msgid "Please submit at most %(num)d form."
 msgid_plural "Please submit at most %(num)d forms."
@@ -18273,6 +18975,7 @@ msgstr[0] "Trimiteți cel mult %(num)d formular."
 msgstr[1] "Trimiteți cel mult %(num)d formulare."
 msgstr[2] "Trimiteți cel mult %(num)d de formulare."
 
+#: forms/formsets.py:70
 #, python-format
 msgid "Please submit at least %(num)d form."
 msgid_plural "Please submit at least %(num)d forms."
@@ -18280,81 +18983,358 @@ msgstr[0] "Trimiteți cel puțin %(num)d formular."
 msgstr[1] "Trimiteți cel puțin %(num)d formulare."
 msgstr[2] "Trimiteți cel puțin %(num)d de formulare."
 
+#: forms/models.py:1623
 #, python-format
 msgid "“%(pk)s” is not a valid value."
 msgstr "„%(pk)s” nu este o valoare validă."
 
+#: forms/utils.py:229
 #, python-format
 msgid "%(datetime)s couldn’t be interpreted in time zone %(current_timezone)s; it may be ambiguous or it may not exist."
 msgstr "Data și ora %(datetime)s nu au putut fi interpretate în fusul orar %(current_timezone)s; pot fi ambigue sau pot să nu existe."
 
+#: tasks/base.py:34
+msgctxt "Task"
+msgid "Ready"
+msgstr "Pregătită"
+
+#: tasks/base.py:36
+msgctxt "Task"
+msgid "Running"
+msgstr "În desfășurare"
+
+#: tasks/base.py:38
+msgctxt "Task"
+msgid "Failed"
+msgstr "Eșuată"
+
+#: tasks/base.py:40
+msgctxt "Task"
+msgid "Successful"
+msgstr "Reușită"
+
+#: views/csrf.py:34
 msgid "You are seeing this message because this HTTPS site requires a “Referer header” to be sent by your web browser, but none was sent. This header is required for security reasons, to ensure that your browser is not being hijacked by third parties."
 msgstr "Vedeți acest mesaj deoarece acest site HTTPS cere ca browserul dumneavoastră să trimită un „antet Referer”, dar nu a fost trimis niciunul. Antetul este necesar din motive de securitate, pentru a verifica dacă browserul dumneavoastră nu este deturnat de terți."
 
+#: views/csrf.py:40
 msgid "If you have configured your browser to disable “Referer” headers, please re-enable them, at least for this site, or for HTTPS connections, or for “same-origin” requests."
 msgstr "Dacă ați configurat browserul să dezactiveze antetele „Referer”, reactivați-le, cel puțin pentru acest site, pentru conexiunile HTTPS sau pentru cererile „same-origin”."
 
+#: views/csrf.py:45
 msgid "If you are using the <meta name=\"referrer\" content=\"no-referrer\"> tag or including the “Referrer-Policy: no-referrer” header, please remove them. The CSRF protection requires the “Referer” header to do strict referer checking. If you’re concerned about privacy, use alternatives like <a rel=\"noreferrer\" …> for links to third-party sites."
 msgstr "Dacă folosiți eticheta <meta name=\"referrer\" content=\"no-referrer\"> sau trimiteți antetul „Referrer-Policy: no-referrer”, eliminați-le. Protecția CSRF are nevoie de antetul „Referer” pentru o verificare strictă a sursei. Dacă vă îngrijorează confidențialitatea, folosiți alternative precum <a rel=\"noreferrer\" …> pentru linkurile către site-uri terțe."
 
+#: views/csrf.py:60
 msgid "If you have configured your browser to disable cookies, please re-enable them, at least for this site, or for “same-origin” requests."
 msgstr "Dacă ați configurat browserul să dezactiveze cookie-urile, reactivați-le, cel puțin pentru acest site sau pentru cererile „same-origin”."
 
+#: views/generic/dates.py:720
 #, python-format
 msgid "Invalid date string “%(datestr)s” given format “%(format)s”"
 msgstr "Șirul de dată „%(datestr)s” nu este valid pentru formatul „%(format)s”"
 
+#: views/generic/list.py:70
 msgid "Page is not “last”, nor can it be converted to an int."
 msgstr "Pagina nu este „last” și nici nu poate fi convertită într-un număr întreg."
 
+#: views/generic/list.py:173
 #, python-format
 msgid "Empty list and “%(class_name)s.allow_empty” is False."
 msgstr "Lista este goală și „%(class_name)s.allow_empty” este False."
 
+#: views/static.py:51
 #, python-format
 msgid "“%(path)s” does not exist"
 msgstr "„%(path)s” nu există"
 
+#: views/templates/default_urlconf.html:218
 msgid "Topics, references, &amp; how-to’s"
 msgstr "Subiecte, referințe &amp; ghiduri practice"
 
+#: contrib/admin/options.py:342
 msgid "Hold down “Control”, or “Command” on a Mac, to select more than one."
 msgstr "Țineți apăsat „Control” sau „Command” pe Mac pentru a selecta mai multe."
 
+#: contrib/admin/options.py:989
+msgid "Select this object for an action - {}"
+msgstr "Selectează această înregistrare pentru o acțiune - {}"
+
+#: contrib/admin/options.py:1685
 #, python-format
 msgid "The %(name)s “%(obj)s” was deleted successfully."
 msgstr "Înregistrare ștearsă: %(name)s „%(obj)s”."
 
+#: contrib/admin/options.py:1787
 #, python-format
 msgid "%(name)s with ID “%(key)s” doesn’t exist. Perhaps it was deleted?"
 msgstr "Nu există %(name)s cu ID-ul „%(key)s”. Poate că înregistrarea a fost ștearsă?"
 
+#: contrib/admin/templates/admin/500.html:15
 msgid "There’s been an error. It’s been reported to the site administrators via email and should be fixed shortly. Thanks for your patience."
 msgstr "A apărut o eroare. A fost raportată administratorilor site-ului prin e-mail și ar trebui remediată în curând. Vă mulțumim pentru răbdare."
 
-msgid "First, enter a username and password. Then, you’ll be able to edit more user options."
-msgstr "Mai întâi introduceți un nume de utilizator și o parolă. Apoi veți putea modifica mai multe opțiuni ale utilizatorului."
+#: contrib/admin/templates/admin/app_list.html:12
+msgid "Model name"
+msgstr "Numele modelului"
 
+#: contrib/admin/templates/admin/app_list.html:13
+msgid "Add link"
+msgstr "Link de adăugare"
+
+#: contrib/admin/templates/admin/app_list.html:14
+msgid "Change or view list link"
+msgstr "Link spre listă"
+
+#: contrib/admin/templates/admin/auth/user/change_password.html:5
+#: contrib/admin/templates/admin/change_form.html:4
+#: contrib/admin/templates/admin/change_list.html:4
+#: contrib/admin/templates/admin/login.html:4
+#: contrib/admin/templates/registration/password_change_form.html:4
+#: contrib/admin/templates/registration/password_reset_confirm.html:4
+#: contrib/admin/templates/registration/password_reset_form.html:4
+msgid "Error:"
+msgstr "Eroare:"
+
+#: contrib/admin/templates/admin/auth/user/change_password.html:36
+msgid "This action will <strong>enable</strong> password-based authentication for this user."
+msgstr "Această acțiune va <strong>activa</strong> autentificarea cu parolă pentru acest utilizator."
+
+#: contrib/admin/templates/admin/auth/user/change_password.html:72
+msgid "Disable password-based authentication"
+msgstr "Dezactivează autentificarea cu parolă"
+
+#: contrib/admin/templates/admin/auth/user/change_password.html:74
+msgid "Enable password-based authentication"
+msgstr "Activează autentificarea cu parolă"
+
+#: contrib/admin/templates/admin/base.html:28
 msgid "Skip to main content"
 msgstr "Salt la conținutul principal"
 
+#: contrib/admin/templates/admin/color_theme_toggle.html:3
 msgid "Toggle theme (current theme: auto)"
 msgstr "Schimbă tema (tema actuală: ca sistemul)"
 
+#: contrib/admin/templates/admin/color_theme_toggle.html:4
 msgid "Toggle theme (current theme: light)"
 msgstr "Schimbă tema (tema actuală: luminoasă)"
 
+#: contrib/admin/templates/admin/color_theme_toggle.html:5
 msgid "Toggle theme (current theme: dark)"
 msgstr "Schimbă tema (tema actuală: întunecată)"
 
+#: contrib/admin/templates/admin/index.html:33
+msgid "Added:"
+msgstr "Adăugate:"
+
+#: contrib/admin/templates/admin/index.html:33
+msgid "Changed:"
+msgstr "Modificate:"
+
+#: contrib/admin/templates/admin/index.html:33
+msgid "Deleted:"
+msgstr "Șterse:"
+
+#: contrib/admin/templates/admin/invalid_setup.html:12
 msgid "Something’s wrong with your database installation. Make sure the appropriate database tables have been created, and make sure the database is readable by the appropriate user."
 msgstr "Ceva nu este în regulă cu instalarea bazei de date. Verificați dacă tabelele necesare au fost create și dacă baza de date poate fi citită de utilizatorul potrivit."
 
+#: contrib/admin/templates/admin/nav_sidebar.html:3
 msgid "Sidebar"
 msgstr "Bară laterală"
 
+#: contrib/admin/templates/admin/nav_sidebar.html:6
 msgid "Filter navigation items"
 msgstr "Filtrează elementele de navigare"
+
+#: contrib/admin/templates/admin/object_history.html:38
+#, python-format
+msgid "Pagination %(name)s entries"
+msgstr "Paginarea înregistrărilor %(name)s"
+
+#: contrib/admin/templates/admin/pagination.html:4
+#, python-format
+msgid "Pagination %(name)s"
+msgstr "Paginare %(name)s"
+
+#: contrib/admin/templates/admin/search_form.html:4
+#, python-format
+msgid "Search %(name)s"
+msgstr "Căutați %(name)s"
+
+#: contrib/admin/templates/registration/password_reset_email.html:8
+msgid "In case you’ve forgotten, you are:"
+msgstr "Dacă ați uitat, sunteți:"
+
+#: contrib/auth/admin.py:180
+msgid "Conflicting form data submitted. Please try again."
+msgstr "Datele trimise sunt în conflict. Încercați din nou."
+
+#: contrib/auth/admin.py:190
+msgid "Password-based authentication was disabled."
+msgstr "Autentificarea cu parolă a fost dezactivată."
+
+#: contrib/auth/admin.py:213
+#, python-format
+msgid "Set password: %s"
+msgstr "Setează parola: %s"
+
+#: contrib/auth/forms.py:62
+msgid "Reset password"
+msgstr "Resetează parola"
+
+#: contrib/auth/forms.py:166
+msgid "Whether the user will be able to authenticate using a password or not. If disabled, they may still be able to authenticate using other backends, such as Single Sign-On or LDAP."
+msgstr "Dacă utilizatorul se poate autentifica cu o parolă. Dezactivată, se poate autentifica în continuare prin alte metode, de exemplu Single Sign-On sau LDAP."
+
+#: contrib/auth/forms.py:174
+msgid "Password-based authentication"
+msgstr "Autentificare cu parolă"
+
+#: contrib/auth/forms.py:296
+msgid "Raw passwords are not stored, so there is no way to see the user’s password."
+msgstr "Parolele nu sunt păstrate în clar, așa că parola utilizatorului nu poate fi văzută."
+
+#: contrib/auth/forms.py:312
+msgid "Enable password-based authentication for this user by setting a password."
+msgstr "Activați autentificarea cu parolă pentru acest utilizator setându-i o parolă."
+
+#: contrib/auth/hashers.py:629
+msgid "block size"
+msgstr "dimensiunea blocului"
+
+#: contrib/auth/password_validation.py:113
+#, python-format
+msgid "This password is too short. It must contain at least %d character."
+msgid_plural "This password is too short. It must contain at least %d characters."
+msgstr[0] "Parola este prea scurtă. Trebuie să aibă cel puțin %d caracter."
+msgstr[1] "Parola este prea scurtă. Trebuie să aibă cel puțin %d caractere."
+msgstr[2] "Parola este prea scurtă. Trebuie să aibă cel puțin %d de caractere."
+
+#: contrib/auth/validators.py:12
+msgid "Enter a valid username. This value may contain only unaccented lowercase a-z and uppercase A-Z letters, numbers, and @/./+/-/_ characters."
+msgstr "Introduceți un nume de utilizator valid. Poate conține doar litere fără diacritice (a-z, A-Z), cifre și caracterele @/./+/-/_."
+
+#: contrib/contenttypes/views.py:24
+#, python-format
+msgid "Content type %(ct_id)s object %(obj_id)s doesn’t exist"
+msgstr "Înregistrarea %(obj_id)s de tipul %(ct_id)s nu există"
+
+#: contrib/contenttypes/views.py:32
+#, python-format
+msgid "%(ct_name)s objects don’t have a get_absolute_url() method"
+msgstr "Înregistrările %(ct_name)s nu au metoda get_absolute_url()"
+
+#. Translators: 'naturaltime-past' strings will be included in '%(delta)s ago'
+#: contrib/humanize/templatetags/humanize.py:242
+#, python-format
+msgctxt "naturaltime-past"
+msgid "%(num)d year"
+msgid_plural "%(num)d years"
+msgstr[0] "%(num)d an"
+msgstr[1] "%(num)d ani"
+msgstr[2] "%(num)d de ani"
+
+#: contrib/humanize/templatetags/humanize.py:245
+#, python-format
+msgctxt "naturaltime-past"
+msgid "%(num)d month"
+msgid_plural "%(num)d months"
+msgstr[0] "%(num)d lună"
+msgstr[1] "%(num)d luni"
+msgstr[2] "%(num)d de luni"
+
+#: contrib/humanize/templatetags/humanize.py:248
+#, python-format
+msgctxt "naturaltime-past"
+msgid "%(num)d week"
+msgid_plural "%(num)d weeks"
+msgstr[0] "%(num)d săptămână"
+msgstr[1] "%(num)d săptămâni"
+msgstr[2] "%(num)d de săptămâni"
+
+#: contrib/humanize/templatetags/humanize.py:250
+#, python-format
+msgctxt "naturaltime-past"
+msgid "%(num)d day"
+msgid_plural "%(num)d days"
+msgstr[0] "%(num)d zi"
+msgstr[1] "%(num)d zile"
+msgstr[2] "%(num)d de zile"
+
+#: contrib/humanize/templatetags/humanize.py:252
+#, python-format
+msgctxt "naturaltime-past"
+msgid "%(num)d hour"
+msgid_plural "%(num)d hours"
+msgstr[0] "%(num)d oră"
+msgstr[1] "%(num)d ore"
+msgstr[2] "%(num)d de ore"
+
+#: contrib/humanize/templatetags/humanize.py:255
+#, python-format
+msgctxt "naturaltime-past"
+msgid "%(num)d minute"
+msgid_plural "%(num)d minutes"
+msgstr[0] "%(num)d minut"
+msgstr[1] "%(num)d minute"
+msgstr[2] "%(num)d de minute"
+
+#. Translators: 'naturaltime-future' strings will be included in '%(delta)s from now'
+#: contrib/humanize/templatetags/humanize.py:262
+#, python-format
+msgctxt "naturaltime-future"
+msgid "%(num)d year"
+msgid_plural "%(num)d years"
+msgstr[0] "%(num)d an"
+msgstr[1] "%(num)d ani"
+msgstr[2] "%(num)d de ani"
+
+#: contrib/humanize/templatetags/humanize.py:265
+#, python-format
+msgctxt "naturaltime-future"
+msgid "%(num)d month"
+msgid_plural "%(num)d months"
+msgstr[0] "%(num)d lună"
+msgstr[1] "%(num)d luni"
+msgstr[2] "%(num)d de luni"
+
+#: contrib/humanize/templatetags/humanize.py:268
+#, python-format
+msgctxt "naturaltime-future"
+msgid "%(num)d week"
+msgid_plural "%(num)d weeks"
+msgstr[0] "%(num)d săptămână"
+msgstr[1] "%(num)d săptămâni"
+msgstr[2] "%(num)d de săptămâni"
+
+#: contrib/humanize/templatetags/humanize.py:271
+#, python-format
+msgctxt "naturaltime-future"
+msgid "%(num)d day"
+msgid_plural "%(num)d days"
+msgstr[0] "%(num)d zi"
+msgstr[1] "%(num)d zile"
+msgstr[2] "%(num)d de zile"
+
+#: contrib/humanize/templatetags/humanize.py:274
+#, python-format
+msgctxt "naturaltime-future"
+msgid "%(num)d hour"
+msgid_plural "%(num)d hours"
+msgstr[0] "%(num)d oră"
+msgstr[1] "%(num)d ore"
+msgstr[2] "%(num)d de ore"
+
+#: contrib/humanize/templatetags/humanize.py:277
+#, python-format
+msgctxt "naturaltime-future"
+msgid "%(num)d minute"
+msgid_plural "%(num)d minutes"
+msgstr[0] "%(num)d minut"
+msgstr[1] "%(num)d minute"
+msgstr[2] "%(num)d de minute"
 
 #: formfields.py
 #, python-brace-format
@@ -18374,202 +19354,3 @@ msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 
-msgid "Producer"
-msgstr "Producător"
-
-msgid "The address we sent the link to. For another, write to us at contact@radiocrestin.ro."
-msgstr "Adresa la care v-am trimis linkul. Pentru alta, scrieți-ne la contact@radiocrestin.ro."
-
-msgid "The organization's name, or the person's full name, as in the documents."
-msgstr "Numele organizației sau numele și prenumele persoanei, ca în acte."
-
-msgid "Organization"
-msgstr "Organizație"
-
-msgid "A company, an association, a church or another legal entity"
-msgstr "Firmă, asociație, biserică sau altă persoană juridică"
-
-msgid "The partner's link"
-msgstr "Linkul partenerului"
-
-msgid "The link doesn't work"
-msgstr "Linkul nu funcționează"
-
-msgid "The link of %(name)s"
-msgstr "Linkul lui %(name)s"
-
-msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted."
-msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul a respins termenii; contul lui a fost șters."
-
-msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The login exists: the link opens the sign-in page."
-msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul există: linkul deschide pagina de intrare."
-
-msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. There is no login yet: the link asks the partner to choose its password."
-msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul nu există încă: linkul îi cere partenerului să-și aleagă parola."
-
-msgid "The link isn't valid"
-msgstr "Linkul nu este valid"
-
-msgid "Check that you copied the whole link from the email. If it still doesn't work, write to us at contact@radiocrestin.ro and we send you a new link."
-msgstr "Verificați dacă ați copiat tot linkul din e-mail. Dacă problema continuă, scrieți-ne la contact@radiocrestin.ro și vă trimitem un link nou."
-
-msgid "Too many tries"
-msgstr "Prea multe încercări"
-
-msgid "You opened too many links in a short time. Try again in an hour."
-msgstr "Ați deschis prea multe linkuri într-un timp scurt. Încercați din nou peste o oră."
-
-msgid "You rejected the terms"
-msgstr "Ați respins termenii"
-
-msgid "The account was deleted when you rejected the terms. To come back to Radio Creștin, write to us at contact@radiocrestin.ro."
-msgstr "Contul a fost șters după ce ați respins termenii. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
-
-msgid "We don't have your email address"
-msgstr "Nu avem adresa dumneavoastră de e-mail"
-
-msgid "The account is made with the address we write to. Write to us at contact@radiocrestin.ro from the address you want and we send you a new link."
-msgstr "Contul se face cu adresa la care vă scriem. Scrieți-ne la contact@radiocrestin.ro de pe adresa pe care o doriți și vă trimitem un link nou."
-
-msgid "The address already has an account"
-msgstr "Adresa are deja un cont"
-
-msgid "There is already an account with the address we wrote to. Write to us at contact@radiocrestin.ro and we help you sign in."
-msgstr "Există deja un cont cu adresa la care v-am scris. Scrieți-ne la contact@radiocrestin.ro și vă ajutăm să intrați."
-
-msgid "Have an account? Sign in"
-msgstr "Aveți cont? Intrați în cont"
-
-msgid "Terms rejected"
-msgstr "Termeni respinși"
-
-msgid "We have your answer"
-msgstr "Am primit refuzul"
-
-msgid "We took off the Radio Creștin website and apps: %(titles)s."
-msgstr "Am scos din Radio Creștin, de pe site și din aplicații: %(titles)s."
-
-msgid "We no longer include your songs in Radio Creștin."
-msgstr "Nu mai includem melodiile dumneavoastră în Radio Creștin."
-
-msgid "The account was deleted. We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
-msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
-
-msgid "The account was deleted. We keep only the record of the agreement and of the decisions."
-msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor."
-
-msgid "If you change your mind, write to us at contact@radiocrestin.ro."
-msgstr "Dacă v-ați răzgândit, scrieți-ne la contact@radiocrestin.ro."
-
-msgid "Set your password"
-msgstr "Setați parola"
-
-msgid "For %(name)s. With this account you keep your stations' details current and see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address and password."
-msgstr "Pentru %(name)s. Cu acest cont actualizați datele stațiilor și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
-
-msgid "For %(name)s. With this account you keep your details current and see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with your email address and password."
-msgstr "Pentru %(name)s. Cu acest cont actualizați datele dumneavoastră și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
-
-msgid "Set the password and continue"
-msgstr "Setați parola și continuați"
-
-msgid "The person who agrees on behalf of the organization. For an individual, the owner is also the representative."
-msgstr "Persoana care acceptă în numele organizației. Pentru o persoană fizică, titularul este și reprezentantul."
-
-msgid "An email for each new review with a message"
-msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj"
-
-msgid "At most 20 a day, to your sign-in address. You see every review under Reviews."
-msgstr "Cel mult 20 pe zi, la adresa de autentificare. Pe toate le vedeți la Recenzii."
-
-msgid "Partner"
-msgstr "Partener"
-
-msgid "Organization (company)"
-msgstr "Organizație (firmă)"
-
-msgid "For us only: not published."
-msgstr "Doar pentru noi: nu se publică."
-
-msgid "When the partner finished the first steps: password, owner, representative, terms."
-msgstr "Când partenerul a terminat primii pași: parola, titularul, reprezentantul, termenii."
-
-msgid "First steps in progress"
-msgstr "Primii pași în lucru"
-
-msgid "Stations guide"
-msgstr "Ghidul stațiilor"
-
-msgid "An email for each new review with a message on its stations (at most 20 a day). The partner turns it off in \"My account\"."
-msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj la stațiile sale (cel mult 20 pe zi). Partenerul îl oprește din „Contul meu”."
-
-msgid "Leave a field empty and we show the owner's public contacts (<a class=\"el-link\" href=\"%(contacts_url)s\">in My account</a>)."
-msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului (<a class=\"el-link\" href=\"%(contacts_url)s\">în Contul meu</a>)."
-
-msgid "Complete your stations' details"
-msgstr "Completați datele stațiilor"
-
-msgid "Station %(position)s of %(total)s"
-msgstr "Stația %(position)s din %(total)s"
-
-msgid "Check what listeners see of this station and change what needs changing. We check changes before they show on the website and in the apps."
-msgstr "Verificați ce văd ascultătorii despre această stație și schimbați ce trebuie. Verificăm modificările înainte să apară pe site și în aplicații."
-
-msgid "Leave a field empty and we show the owner's public contacts."
-msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului."
-
-msgid "Save and continue"
-msgstr "Salvați și continuați"
-
-msgid "Later"
-msgstr "Mai târziu"
-
-msgid "You accept as %(name)s, %(role)s, on behalf of %(owner)s."
-msgstr "Acceptați ca %(name)s, %(role)s, în numele %(owner)s."
-
-msgid "You accept as %(name)s, the owner."
-msgstr "Acceptați ca %(name)s, titularul."
-
-msgctxt "partner first steps"
-msgid "Password"
-msgstr "Parola"
-
-msgctxt "partner first steps"
-msgid "Owner"
-msgstr "Titular"
-
-msgctxt "partner first steps"
-msgid "Representative"
-msgstr "Reprezentant"
-
-msgctxt "partner first steps"
-msgid "Terms"
-msgstr "Termeni"
-
-msgctxt "partner first steps"
-msgid "Stations"
-msgstr "Stații"
-
-msgid "The owner who agrees with Radio Creștin. These details are not published."
-msgstr "Titularul care își dă acordul pentru Radio Creștin. Aceste date nu se publică."
-
-msgid "Who represents it"
-msgstr "Cine îl reprezintă"
-
-msgid "The person who agrees with the terms on behalf of the organization."
-msgstr "Persoana care acceptă termenii în numele organizației."
-
-msgid "Thank you! Your account is ready."
-msgstr "Vă mulțumim! Contul este gata."
-
-msgid "Check your stations"
-msgstr "Verificați stațiile"
-
-msgid "Thank you! We check the changes you sent before they show. You can change your stations any time under My stations."
-msgstr "Vă mulțumim! Verificăm modificările trimise înainte să apară. Puteți schimba oricând datele la „Stațiile mele”."
-
-msgid "%(left)s of your %(total)s stations is waiting: check what listeners see of it."
-msgid_plural "%(left)s of your %(total)s stations are waiting: check what listeners see of each."
-msgstr[0] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii."
-msgstr[1] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
-msgstr[2] "%(left)s din cele %(total)s de stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
