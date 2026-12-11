@@ -162,29 +162,30 @@ def extend_superapp_settings(main_settings):
 
 ## Agreements, station owners and platforms
 - Permission for what the apps carry (App Store guideline 5.2.3), from radio stations and from music producers
-  (their songs, for the music on demand). Stations have **owners** (`StationOwner`, admin "Station Owners"): one
-  owner, one agreement, one secret page for all its stations, www.radiocrestin.ro/actualizare-radio/<slug>/<code>/
-  (a producer's: /actualizare-producator/<slug>/<code>/; the code opens it, the slug only reads well). The model,
-  the page's API (its new format and the old one it still accepts) and what an answer does:
-  [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept unchanged as evidence
-  (IP, browser, browser session, the confirmations' exact text, each station's details); "Evidence for the App
-  Store" prints them in English. Models `models/station_owners.py`, `models/agreements.py`, API
-  `views/agreements_api.py`, each kind's confirmations, page and terms `services/agreement_terms.py`.
+  (their songs, for the music on demand). Stations have **owners** (`StationOwner`, admin "Partners"): one
+  owner, one agreement, one login for all its stations in the **partner portal**,
+  https://admin.radiocrestin.ro/parteneri/ (app `partners`, Romanian, not the staff admin): the mailed link
+  `/parteneri/acces/<code>/` makes the login, then the owner accepts the terms, names the titular and updates its
+  stations there. How it works: [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
+  an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept
+  unchanged as evidence (IP, browser, browser session, the confirmations' exact text, each station's details);
+  "Evidence for the App Store" prints them in English. Terms have versions (admin "Terms"): publishing one emails
+  the partners, and it counts as accepted 30 days later unless they reject it; every decision is kept. Models
+  `models/station_owners.py`, `models/agreements.py`, `partners/models/`; each kind's first confirmations
+  `services/agreement_terms.py`.
 - Update emails go to owners (`admin/update_emails.py`): a station's "Update email" action (its owner's, listing
   all the owner's stations; a station without an owner gets one, with the stations that share its email), the
   stations list's "Update email" filter, "Send the update email to their owners" and "Same owner" (put the
   selected stations under one owner), and the owner's own page. Sending counts for the owner, so for every one of
   its stations.
-- The page's API is public to whoever holds the link: it sends back only public details (stations', the owner's
-  public contacts), never the owner's legal details or the representative's; those start empty every time.
+- The agreements' API (`views/agreements_api.py`, the website's old page) still answers this release, deprecated:
+  it sends back only public details, never the owner's legal details or the representative's.
 - An answer never changes a station by itself. Changes to a station's name, site, contacts, Facebook page or logo,
   or to the owner's public contacts, flag the agreement "Changes to review"; "Review changes" applies the ticked
   ones (`services/agreement_changes.py`; a station's stream address, required, is only shown: changed by hand). The
   owner's legal details and representative go into the owner at once. A station to add becomes a "New station"
-  contact message linked to the owner. A new logo comes from the page's editor as a square PNG, is decoded and
-  saved again by Pillow (`services/agreement_artwork.py`), and is kept in private storage with the answer;
-  `/api/v1/agreements/<code>/artwork/?v=current|pending&station=<id>` serves a station's current or pending logo
-  to the editor (with CORS, for its canvas).
+  contact message linked to the owner. A new logo is decoded and saved again by Pillow
+  (`services/agreement_artwork.py`), and is kept in private storage with the answer.
 - A station's public email, phone and WhatsApp (`Stations.email`, `phone`, `whatsapp`) are its own; empty, the
   owner's (`StationOwner.public_email`, `phone`, `whatsapp`) show instead, in /api/v1/stations and GraphQL (same
   fields) and on its website page; changing either rebuilds the website. Who owns a station is never in the API.
@@ -192,8 +193,8 @@ def extend_superapp_settings(main_settings):
   key. We choose it per station (the station's admin, "Platforms"); `services/station_platforms.py` also leaves
   out a station whose owner asked to be removed, and, until its owner accepts, the platforms in "Station
   Platforms" settings. A station that shows nowhere is left out of the public lists.
-- The website renders the update page on a Cloudflare Worker; with `AGREEMENT_PROXY_KEY` (set in the Worker and in
-  the backend's env) the API counts its rate limits per visitor, not per Worker.
+- The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
+  portal's access page (`web/src/common/utils/partnerPortal.ts`).
 
 ## Environment Configuration
 

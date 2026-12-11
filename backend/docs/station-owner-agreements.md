@@ -1,7 +1,9 @@
-# Station owners and their update page
+# Station owners, agreements and their answers
 
-Who owns which stations, and the one page where an owner updates its details and every station's. Open it
-before changing the owners (backend), the agreements' API, or the update page on the website (`web/`).
+Who owns which stations, the agreement with each owner or producer, and what an answer does. Open it before
+changing the owners, the agreements' API, or what an answer writes. Owners and producers answer in the partner
+portal now ([partner-portal.md](partner-portal.md)); the API below, which the website's old update page used, still
+answers this release, deprecated.
 
 ## The model
 
@@ -97,10 +99,7 @@ the primary station's (the old page).
 
 ## Server-side rendering
 
-The website renders the update page on a Cloudflare Worker, which asks the API for the page's data. All its
-requests come from Cloudflare's addresses, so it says whose request it is: `X-Agreement-Proxy-Key` (the shared
-secret `AGREEMENT_PROXY_KEY`, set in the Worker and in the backend) and `X-Agreement-Client-IP` (the visitor's
-IP). With the right key, the API counts its rate limits against that IP; without it, the headers are ignored.
+Retired with the website's update page: [retired-website-update-page.md](retired-website-update-page.md).
 
 ## What an answer does
 
