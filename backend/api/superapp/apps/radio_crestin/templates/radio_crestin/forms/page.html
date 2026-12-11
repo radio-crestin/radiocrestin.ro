@@ -2,7 +2,8 @@
 {% comment %}
   A form opened by the apps (WebView) and the website (iframe). The body is the same for
   every device (cacheable); the device context comes in the URL fragment. No external
-  requests: inline CSS and JS only, system fonts. Messages to the host: {type: "rc-form", ...}.
+  requests: inline CSS and JS only (the script with the response's CSP nonce), system fonts. Messages to the host:
+  {type: "rc-form", ...}.
 {% endcomment %}
 <html lang="ro" data-t="{{ theme }}" style="--acc:{{ accent }};--acc-fg:{{ accent_text }}">
 <head>
@@ -53,7 +54,7 @@ a{color:var(--ink)}
 <body>
 <main id="f" class="fm" aria-live="polite"></main>
 {{ config|json_script:"cfg" }}
-<script>
+<script nonce="{{ csp_nonce }}">
 (function(){'use strict';
 var C=JSON.parse(document.getElementById('cfg').textContent),T=C.t,Q=C.questions,root=document.getElementById('f');
 var ctx={};new URLSearchParams(location.hash.slice(1)).forEach(function(v,k){ctx[k]=v});

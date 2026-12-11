@@ -51,7 +51,7 @@ from django.contrib.admin.options import TO_FIELD_VAR
 from django.contrib.admin.utils import NestedObjects, quote, unquote
 from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import FieldDoesNotExist, PermissionDenied
-from django.db import router, transaction
+from django.db import models, router, transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, path, reverse
@@ -399,45 +399,82 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
 
 def delete_blocked(model_admin: Any, request: HttpRequest, obj: Any) -> str:
     """Why the record can't be deleted now ("" when it can): other records protect it, or, for an archivable admin
-    (`ui_archive_field`), other records use it: then it can only be archived."""
-    if not getattr(model_admin, "ui_archive_field", None) and not _may_be_protected(obj._meta.concrete_model):
-        return ""  # nothing can keep it: skip walking all its related rows (thousands, on a record page view)
+    (`ui_archive_field`), other records use it: then it can only be archived.
+
+    One EXISTS per relation that could say so (`_keeping_paths`, `_in_use`), never the related rows themselves:
+    Django's collector read them all, a station's whole history on each record page view. Django's delete view still
+    collects everything when someone deletes."""
     using = router.db_for_write(obj._meta.model)
-    collector = NestedObjects(using=using, origin=obj)
-    collector.collect([obj])
-    if getattr(model_admin, "ui_archive_field", None):
-        others = sum(len(objs) for model, objs in collector.model_objs.items() if model is not obj._meta.model)
-        if collector.protected or others:
-            plural = capfirst(str(obj._meta.verbose_name_plural))
-            return _("%(names)s that are in use can only be archived.") % {"names": plural}
-    if collector.protected:
+    kept = _kept(obj, using)
+    if getattr(model_admin, "ui_archive_field", None) and (kept or _in_use(obj, using)):
+        plural = capfirst(str(obj._meta.verbose_name_plural))
+        return _("%(names)s that are in use can only be archived.") % {"names": plural}
+    if kept:
         return _("Other records still use this %(name)s, so it can't be deleted.") % {"name": obj._meta.verbose_name}
     return ""
 
 
-@functools.cache
-def _may_be_protected(model: Any) -> bool:
-    """Whether deleting a record of `model` can meet a PROTECT or RESTRICT relation (or an on_delete of a project's
-    own), itself or through what it cascades to."""
-    from django.db import models  # noqa: PLC0415
-
-    harmless = (models.SET_NULL, models.SET_DEFAULT, models.DO_NOTHING, None)
-    seen: set[Any] = set()
-
-    def walk(current: Any) -> bool:
-        if current in seen:
-            return False
-        seen.add(current)
-        for relation in current._meta.related_objects:
-            on_delete = getattr(relation, "on_delete", None)
-            if on_delete is models.CASCADE:
-                if walk(relation.related_model._meta.concrete_model):
-                    return True
-            elif on_delete not in harmless and getattr(on_delete, "__name__", "") != "set_on_delete":
+def _kept(obj: Any, using: str) -> bool:
+    """Whether a related record stops deleting `obj`. A RESTRICT one doesn't when deleting `obj` deletes it too, by
+    another path: only then are the rows collected, as Django does."""
+    restricted = False
+    for related, lookup, restrict in _keeping_paths(obj._meta.concrete_model):
+        if related._base_manager.using(using).filter(**{lookup: obj}).exists():
+            if not restrict:
                 return True
+            restricted = True
+    if not restricted:
         return False
+    collector = NestedObjects(using=using, origin=obj)
+    collector.collect([obj])
+    return bool(collector.protected)
 
-    return walk(model)
+
+def _in_use(obj: Any, using: str) -> bool:
+    """Whether deleting `obj` would delete other records with it (its many-to-many links included)."""
+    from django.db.models.deletion import get_candidate_relations_to_delete  # noqa: PLC0415
+
+    model = obj._meta.concrete_model
+    for relation in get_candidate_relations_to_delete(model._meta):
+        related = relation.related_model._meta.concrete_model
+        if related is model or relation.on_delete is not models.CASCADE:
+            continue
+        if related._base_manager.using(using).filter(**{relation.field.name: obj}).exists():
+            return True
+    return False
+
+
+@functools.cache
+def _keeping_paths(model: Any) -> tuple[tuple[Any, str, bool], ...]:
+    """The relations that can stop deleting a record of `model`, its own or those of what it cascades to: (the
+    related model, the lookup from it back to the record, whether it is RESTRICT). PROTECT, RESTRICT, DO_NOTHING with
+    a database constraint (the database refuses) and any on_delete of a project's own; never CASCADE, SET_NULL,
+    SET_DEFAULT or SET(...). Cached: the schema doesn't change while the process runs."""
+    from django.db.models.deletion import get_candidate_relations_to_delete  # noqa: PLC0415
+
+    found: list[tuple[Any, str, bool]] = []
+
+    def walk(current: Any, suffix: str, seen: frozenset[Any]) -> None:
+        for relation in get_candidate_relations_to_delete(current._meta):
+            related = relation.related_model._meta.concrete_model
+            lookup = relation.field.name + suffix
+            if relation.on_delete is models.CASCADE:
+                if related not in seen:
+                    walk(related, f"__{lookup}", seen | {related})
+            elif _keeps(relation):
+                found.append((related, lookup, relation.on_delete is models.RESTRICT))
+
+    walk(model, "", frozenset({model}))
+    return tuple(found)
+
+
+def _keeps(relation: Any) -> bool:
+    on_delete = relation.on_delete
+    if on_delete in (models.SET_NULL, models.SET_DEFAULT) or getattr(on_delete, "__name__", "") == "set_on_delete":
+        return False
+    if on_delete is models.DO_NOTHING:
+        return bool(getattr(relation.field, "db_constraint", True))
+    return True  # PROTECT, RESTRICT, or a project's own
 
 
 def archive_field(model_admin: Any) -> str:
