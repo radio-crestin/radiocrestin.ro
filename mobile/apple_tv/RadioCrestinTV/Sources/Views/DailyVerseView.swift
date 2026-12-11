@@ -7,6 +7,9 @@ struct DailyVerseView: View {
     let verse: DailyVerse
     @ObservedObject var gallery: BackgroundGallery
     let background: VerseBackground
+    /// The station played last, in the lower left corner: a click plays it
+    /// (`VerseStationButton`).
+    var station: Station? = nil
 
     /// The picture shown for `.anyPicture`, changed as the gallery turns.
     @State private var anyPicture: BackgroundGallery.Picture?
@@ -32,7 +35,10 @@ struct DailyVerseView: View {
                 }
                 verseBlock
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                HStack {
+                HStack(alignment: .bottom) {
+                    if let station {
+                        VerseStationButton(station: station)
+                    }
                     Spacer()
                     PictureCredit(picture: credited)
                 }
@@ -48,7 +54,13 @@ struct DailyVerseView: View {
             anyPicture = gallery.anyPicture(other: anyPicture)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Versetul zilei: \(verse.text), \(verse.reference)")
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let verse = "Versetul zilei: \(verse.text), \(verse.reference)"
+        guard let station else { return verse }
+        return "\(verse). Apasă pentru a asculta \(station.title)"
     }
 
     private var verseBlock: some View {
@@ -102,5 +114,48 @@ struct DailyVerseView: View {
     private var credited: BackgroundGallery.Picture? {
         if background == .versePicture, verse.imageURL != nil { return nil }
         return shownPicture
+    }
+}
+
+/// The station played last, in the verse's lower left corner (the user:
+/// "on the Bible verse, display in the bottom left corner a way to open
+/// the last played station and that to be focused, on tap it will start
+/// its playback"). Drawn as tvOS draws the button in focus, white and
+/// lifted: the resting screen's focus stays on its catcher, which only a
+/// click on the verse turns into this station starting, its page shown
+/// (`RootView.wakeFromScreensaver`); any other press or swipe only wakes
+/// the screen, as before.
+struct VerseStationButton: View {
+    let station: Station
+
+    private static let side: CGFloat = 88
+
+    var body: some View {
+        HStack(spacing: 20) {
+            StationArtwork(
+                station: station,
+                cornerRadius: 12,
+                targetSize: CGSize(width: Self.side, height: Self.side)
+            )
+            .frame(width: Self.side, height: Self.side)
+            VStack(alignment: .leading, spacing: 4) {
+                Label(HomeHeroText.playButton(kind: station.kind, playback: .notCurrent),
+                      systemImage: "play.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.black.opacity(0.6))
+                Text(station.title)
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.black)
+                    .lineLimit(1)
+            }
+        }
+        .padding(14)
+        .padding(.trailing, 14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // Lifted, as a focused button.
+        .scaleEffect(1.05, anchor: .bottomLeading)
+        .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
+        .frame(maxWidth: 760, alignment: .leading)
+        .accessibilityHidden(true)
     }
 }

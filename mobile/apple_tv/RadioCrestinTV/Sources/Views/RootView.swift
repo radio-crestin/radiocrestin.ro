@@ -41,6 +41,9 @@ struct RootView: View {
     /// Counts the tune-ins from a card: the resting screen comes soon after
     /// (`IdleOverlay.soonDelay`).
     @State private var restSoon = 0
+    /// The home screensaver shows the verse of the day: a click on it
+    /// plays the station in its corner (`playFromVerse`).
+    @State private var verseIsShown = false
     /// Changed when a card tunes a station in: the player takes the focus.
     @State private var playFocus: UUID?
 
@@ -88,6 +91,7 @@ struct RootView: View {
                 isEnabled: !isNowPlayingPresented && !isSettingsPresented,
                 showRequest: restNow,
                 restSoonRequest: restSoon,
+                verseIsShown: $verseIsShown,
                 onWake: wakeFromScreensaver
             )
             NightCurtain(
@@ -151,6 +155,12 @@ struct RootView: View {
             verses.keepCurrent()
             #if DEBUG
             if let link = DebugLaunch.stationLink { open(link) }
+            if let delay = DebugLaunch.clickAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    await DebugLaunch.click()
+                }
+            }
             #endif
             async let pictures: Void = gallery.refresh()
             async let videos: Void = fireplace.refresh()
@@ -364,7 +374,13 @@ struct RootView: View {
     /// what plays goes on; over a paused station a click plays it again
     /// (`AudioPlayer.restWoken`).
     private func wakeFromScreensaver() {
-        playback.player.restWoken(byClick: ActivityMonitor.shared.wokeByClick)
+        let byClick = ActivityMonitor.shared.wokeByClick
+        if byClick, verseIsShown,
+           let station = appState.homeHero(in: appState.homeShelves)?.station {
+            playFromVerse(station)
+        } else {
+            playback.player.restWoken(byClick: byClick)
+        }
         // On the station page, play in focus, whatever woke it (the user:
         // "when coming back from the screen saver or from the video, focus
         // on the play button all the time"); the list with nothing to show.
@@ -372,6 +388,18 @@ struct RootView: View {
             playFocus = UUID()
         } else {
             homeRefocus = UUID()
+        }
+    }
+
+    /// A click on the verse of the day: the station in its corner, the one
+    /// the station page shows, starts, as its play button starts it; paused,
+    /// it plays on. A playlist of YouTube clips opens its own page.
+    private func playFromVerse(_ station: Station) {
+        let wasCurrent = tuneIn(station)
+        if station.showsFullScreen {
+            present(from: nil, station)
+        } else if wasCurrent, !playback.wantsToPlay {
+            playback.resume()
         }
     }
 
@@ -573,6 +601,7 @@ private struct HomeScreensaver: View {
     let isEnabled: Bool
     let showRequest: Int
     let restSoonRequest: Int
+    @Binding var verseIsShown: Bool
     let onWake: () -> Void
 
     var body: some View {
@@ -589,7 +618,8 @@ private struct HomeScreensaver: View {
             onWake: onWake
         ) {
             HomeAmbient(appState: appState, player: playback.player,
-                        gallery: gallery, ambient: ambient, verses: verses)
+                        gallery: gallery, ambient: ambient, verses: verses,
+                        verseIsShown: $verseIsShown)
                 .nightDimmed(by: nightModes)
         }
         // Its focus catcher holds the focus, out of the home screen's
@@ -612,6 +642,8 @@ private struct HomeAmbient: View {
     let gallery: BackgroundGallery
     @ObservedObject var ambient: AmbientSettings
     @ObservedObject var verses: DailyVerseStore
+    /// Whether the verse shows, told to the screen under it.
+    @Binding var verseIsShown: Bool
 
     @ObservedObject private var activity = ActivityMonitor.shared
     @State private var showsVerse = false
@@ -627,8 +659,11 @@ private struct HomeAmbient: View {
             } else if showsVerse || appState.currentStation == nil,
                       let verse = verses.verse {
                 DailyVerseView(verse: verse, gallery: gallery,
-                               background: ambient.verseBackground)
+                               background: ambient.verseBackground,
+                               station: appState.homeHero(in: appState.homeShelves)?.station)
                     .transition(.opacity)
+                    .onAppear { verseIsShown = true }
+                    .onDisappear { verseIsShown = false }
             } else {
                 AmbientView(
                     // The station tuned in, also paused or one that can't
@@ -658,7 +693,9 @@ private struct HomeAmbient: View {
             // through the playing screen (the user: "from Bible verse, don't
             // go through screen saver … go directly to station page"). Only
             // a station that starts playing takes the verse's place.
-            if player.wantsToPlay { showsVerse = false }
+            // Not while the screen wakes: a click on the verse starts its
+            // station as the screen goes (`playFromVerse`), from the verse.
+            if player.wantsToPlay, activity.swallowsNextInput { showsVerse = false }
             guard ambient.verseDelay > 0, !player.wantsToPlay, !showsVerse else { return }
             let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
             let left = restingSince

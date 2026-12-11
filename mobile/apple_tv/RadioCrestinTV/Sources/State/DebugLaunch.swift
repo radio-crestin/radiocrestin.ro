@@ -16,6 +16,25 @@ enum DebugLaunch {
 
     static var songArtist: String? { value(of: "-songArtist") }
 
+    /// `-clickAfter <seconds>`: a click that long after launch, reported as
+    /// the window's recognizer reports one (`RemoteActivityRecognizer`), to
+    /// try a click on a resting screen: `simctl` can't press the remote.
+    static var clickAfter: Double? { value(of: "-clickAfter").flatMap(Double.init) }
+
+    /// The click of `clickAfter`: it wakes a resting screen, as a click
+    /// does, or is only a use of the remote.
+    @MainActor
+    static func click() async {
+        let monitor = ActivityMonitor.shared
+        guard monitor.swallowsNextInput else {
+            monitor.noteActivity()
+            return
+        }
+        monitor.wakingInputBegan(byClick: true)
+        try? await Task.sleep(for: .milliseconds(120))
+        monitor.wakingInputEnded()
+    }
+
     private static func value(of name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: name),
