@@ -634,7 +634,8 @@ private struct HomeScreensaver: View {
             restSoonRequest: restSoonRequest,
             restsSoonOnPlayer: rest.soonOnPlayer,
             condition: { player.wantsToPlay || player.isPaused || verses.verse != nil },
-            onWake: onWake
+            onWake: onWake,
+            onRest: { StationPageRest.shared.resting($0) }
         ) {
             HomeAmbient(appState: appState, player: playback.player,
                         gallery: gallery, ambient: ambient, verses: verses,
@@ -662,6 +663,7 @@ private struct HomeAmbient: View {
     @Binding var verseIsShown: Bool
 
     @ObservedObject private var activity = ActivityMonitor.shared
+    @ObservedObject private var pageRest = StationPageRest.shared
     @State private var showsVerse = false
     /// The video that has played since the screen rested, so a stall in it
     /// keeps its frame rather than bringing the station's lines back.
@@ -684,6 +686,10 @@ private struct HomeAmbient: View {
                     .transition(.opacity)
                     .onAppear { verseIsShown = true }
                     .onDisappear { verseIsShown = false }
+            } else if pageRest.isPageShown {
+                // The page under it is the playing screen: it rests itself
+                // (`StationPageRest`). Clear, the night still dims it.
+                Color.clear
             } else {
                 AmbientView(
                     // The station tuned in, also paused or one that can't

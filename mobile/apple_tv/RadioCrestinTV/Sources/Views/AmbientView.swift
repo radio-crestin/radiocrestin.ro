@@ -75,6 +75,8 @@ struct AmbientView: View {
     /// takes the buttons away (the user: "remove the radio page view and
     /// integrate in this section to the bottom.. like it's on a normal tv").
     var isStationPage = false
+    /// The page rests (`StationPageRest`): the clock shows, and "În pauză".
+    var isResting = false
     /// A video plays behind it: no picture of its own.
     var showsPicture = true
 
@@ -101,7 +103,7 @@ struct AmbientView: View {
                     Spacer()
                     // Its room kept: the lines under it stay in place.
                     AmbientClock()
-                        .opacity(isStationPage ? 0 : 1)
+                        .opacity(isStationPage && !isResting ? 0 : 1)
                 }
                 // The lyrics over the room above the band, out of the
                 // layout: however tall, they never push the band (a
@@ -116,7 +118,7 @@ struct AmbientView: View {
                         // keeps its whole width.
                         AmbientNowPlaying(station: station, player: player,
                                           showsLyricsNotice: showsLyricsNotice,
-                                          isStationPage: isStationPage)
+                                          isStationPage: isStationPage && !isResting)
                             .layoutPriority(1)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
@@ -267,13 +269,10 @@ struct AmbientNowPlaying: View {
         .cutsOnStationChange(station.id)
     }
 
-    /// The song's lines in their room. Another song fades in over the last
-    /// in place.
+    /// The song's lines, each in its room. Another song fades in over the
+    /// last in place.
     private var song: some View {
         ZStack(alignment: .bottomLeading) {
-            songLines(title: " ", artist: " ")
-                .hidden()
-                .accessibilityHidden(true)
             songLines(title: title, artist: artist)
                 .id(title + artist)
                 .transition(.opacity)
@@ -309,10 +308,24 @@ struct AmbientNowPlaying: View {
 
     /// The station's name in small capitals, who listens, and whether it
     /// is paused; without a song, the name stands on the song's line.
+    ///
+    /// One line, laid out once: `StationInfoLine` chooses among three
+    /// (`ViewThatFits`), for rows narrower than the band, and choosing took
+    /// 16 of a station change's 43 ms on the simulator.
     private var stationLine: some View {
         HStack(spacing: Theme.Spacing.md) {
-            StationInfoLine(station: station, size: AmbientLayout.labelSize,
-                            showsRating: false, showsName: hasSong)
+            if hasSong {
+                Text(station.title.uppercased())
+                    .font(.system(size: AmbientLayout.labelSize - 1, weight: .bold))
+                    .tracking(2)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+            if let listeners = station.totalListeners, listeners > 0 {
+                ListenerCount(count: listeners, size: AmbientLayout.labelSize)
+                    .animation(.easeInOut(duration: 0.25), value: listeners)
+            }
             if !isStationPage {
                 PlaybackSign(shown: .of(station, player: player), size: 18)
             }
@@ -374,6 +387,9 @@ struct IdleOverlay<Content: View>: View {
     /// Shows after `RestDelay.soon` while the main screen's focus is on
     /// the player (`PlayerFocus`).
     var restsSoonOnPlayer = false
+    /// Told when it starts to rest, and when it wakes or goes: in the same
+    /// update, so the screen under it changes in the same frame.
+    var onRest: ((Bool) -> Void)?
     @ViewBuilder let content: () -> Content
 
     @ObservedObject private var activity = ActivityMonitor.shared
@@ -403,8 +419,10 @@ struct IdleOverlay<Content: View>: View {
         restsSoonOnPlayer: Bool = false,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
+        onRest: ((Bool) -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
+        self.onRest = onRest
         self.delay = delay
         self.isEnabled = isEnabled
         self.condition = condition
@@ -509,11 +527,13 @@ struct IdleOverlay<Content: View>: View {
         if backLeaves { activity.backLeavesRest = true }
         isWaking = false
         isShowing = true
+        onRest?(true)
     }
 
     /// A press or swipe: without `onWake` it goes at once; with it, once
     /// the press is up (`finishWaking`).
     private func wake() {
+        onRest?(false)
         if activity.wakesAtOnce { cutContent() }
         guard onWake != nil else {
             hide()
@@ -575,6 +595,7 @@ struct IdleOverlay<Content: View>: View {
         pendingWake = nil
         isShowing = false
         contentIsCut = false
+        onRest?(false)
     }
 }
 
@@ -596,6 +617,34 @@ enum RestDelay {
     ) -> TimeInterval {
         guard delay > 0 else { return delay }
         return afterTuneIn || onPlayer ? min(delay, soon) : delay
+    }
+}
+
+/// The station page is its own resting screen: the playing screen with the
+/// page's buttons in its band (the user: "like it's on a normal tv"). When
+/// the home screen rests over it, the resting screen draws nothing of its
+/// own: the page's buttons go and its clock comes (`HomeChrome`,
+/// `AmbientView`), and nothing is built or taken down. A press back on the
+/// page, previous / next too, then shows in the next frame, with no second
+/// playing screen to update and remove.
+@MainActor
+final class StationPageRest: ObservableObject {
+    static let shared = StationPageRest()
+
+    /// The station page shows, over the list.
+    @Published private(set) var isPageShown = false
+    /// The home screen rests, not waking.
+    @Published private(set) var isResting = false
+
+    /// The page rests: its buttons are gone, its clock shows.
+    var restsOnPage: Bool { isPageShown && isResting }
+
+    func pageShown(_ shown: Bool) {
+        if isPageShown != shown { isPageShown = shown }
+    }
+
+    func resting(_ resting: Bool) {
+        if isResting != resting { isResting = resting }
     }
 }
 

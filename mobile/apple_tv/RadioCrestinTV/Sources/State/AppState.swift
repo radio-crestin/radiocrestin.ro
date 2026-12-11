@@ -1483,18 +1483,22 @@ final class AppState: ObservableObject {
             shownStations.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        // The fallback keeps to the stations the home screen's categories
-        // show (`homeDisplay`).
-        let onHome = Set(homeShelves.flatMap { $0.stations.map(\.id) })
         guard let id = StationOrder.neighbor(
             of: station.id,
             step: step,
             in: browsingOrder.filter { byId[$0] != nil || $0 == station.id },
-            orElseIn: displayedStations(in: .all).map(\.id).filter {
-                onHome.contains($0) || $0 == station.id
-            }
+            orElseIn: stationsOnHome(keeping: station)
         ) else { return nil }
         return byId[id]
+    }
+
+    /// Every station in its order, kept to those the home screen's
+    /// categories show (`homeDisplay`), and `station`.
+    private func stationsOnHome(keeping station: Station) -> [Int] {
+        let onHome = Set(homeShelves.flatMap { $0.stations.map(\.id) })
+        return displayedStations(in: .all).map(\.id).filter {
+            onHome.contains($0) || $0 == station.id
+        }
     }
 
     // MARK: - On-screen order

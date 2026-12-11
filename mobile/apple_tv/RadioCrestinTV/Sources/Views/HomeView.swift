@@ -289,6 +289,9 @@ struct HomeView: View {
             toTop: { backToTop(first) }
         ))
         .onChange(of: playFocus) { _, _ in openStationPage() }
+        .onChange(of: showsStationPage, initial: true) { _, shown in
+            StationPageRest.shared.pageShown(shown)
+        }
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
         }
@@ -788,6 +791,7 @@ private struct PlayingStationPage: View {
     let gallery: BackgroundGallery
     @ObservedObject var ambient: AmbientSettings
     let shelves: [StationShelf]
+    @ObservedObject private var rest = StationPageRest.shared
 
     @Environment(\.displayScale) private var displayScale
 
@@ -803,6 +807,7 @@ private struct PlayingStationPage: View {
                     lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
                                                 showsWords: ambient.showsRestingLyrics),
                     isStationPage: true,
+                    isResting: rest.restsOnPage,
                     // A video plays behind the page (`VideoBackdrop`).
                     showsPicture: !(isCurrent && player.isVideoContent)
                 )

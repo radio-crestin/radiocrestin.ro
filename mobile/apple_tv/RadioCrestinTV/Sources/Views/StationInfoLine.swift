@@ -11,9 +11,6 @@ struct StationInfoLine: View {
     /// (the user: "i want the station name bigger, easier to see"); without
     /// it, in small grey capitals.
     var nameSize: CGFloat? = nil
-    /// Off where the name stands elsewhere: the band's song line, without
-    /// a song (`AmbientNowPlaying`).
-    var showsName = true
 
     var body: some View {
         // A long name, large, keeps its words: the stars give way first,
@@ -31,23 +28,9 @@ struct StationInfoLine: View {
 
     private func items(showsListeners: Bool, showsRating: Bool) -> some View {
         HStack(spacing: Theme.Spacing.md) {
-            if showsName { name }
+            name
             if showsListeners, let listeners = station.totalListeners, listeners > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "headphones")
-                    // A new count rolls in place. With proportional digits
-                    // 74 to 73 was narrower, and the stars after it moved.
-                    Text("\(listeners)")
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(listeners)))
-                }
-                .font(.system(size: size))
-                .foregroundStyle(Theme.textSecondary)
-                // One element: the icon alone read as "Audiobook".
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    RomanianCount.phrase(listeners, one: "ascultător", many: "ascultători")
-                )
+                ListenerCount(count: listeners, size: size)
             }
             if showsRating, station.averageRating > 0 {
                 RatingStars(rating: station.averageRating, count: station.reviewCount, size: size)
@@ -69,5 +52,27 @@ struct StationInfoLine: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
         }
+    }
+}
+
+/// How many listen now: "🎧 26".
+struct ListenerCount: View {
+    let count: Int
+    let size: CGFloat
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "headphones")
+            // A new count rolls in place. With proportional digits 74 to 73
+            // was narrower, and what follows it moved.
+            Text("\(count)")
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(count)))
+        }
+        .font(.system(size: size))
+        .foregroundStyle(Theme.textSecondary)
+        // One element: the icon alone read as "Audiobook".
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(RomanianCount.phrase(count, one: "ascultător", many: "ascultători"))
     }
 }
