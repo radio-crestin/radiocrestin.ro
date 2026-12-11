@@ -1,0 +1,27 @@
+{% load i18n allauth_ui ui %}
+{% comment %}
+The account pages (sign in, password reset, second factor, invitations: the authentication app's allauth pages) in
+the admin theme's sign-in card, as admin_portal/layouts/auth.html draws it: the site's mark and name above one card on
+the soft page. Overrides the authentication app's component of the same name (project templates come first).
+{% endcomment %}
+<div class="el-auth-wrap bg-bg-sub" id="page">
+    <main class="el-auth-col">
+        {% project_name as project_fallback %}
+        <a class="el-auth-brand" href="{% url 'admin:index' %}">
+            <span class="el-auth-mark" aria-hidden="true">{% icon "wave" size=16 %}</span>
+            <span class="el-auth-name">{{ project_fallback }}</span>
+        </a>
+        <div class="el-auth-card">
+            <div>
+                <h1 class="el-auth-title">{{ heading }}</h1>
+                {% if subheading %}<p class="el-auth-text mt-1">{{ subheading }}</p>{% endif %}
+            </div>
+            {# Why a page was opened (second-factor setup, an expired session, a sign-in lock). #}
+            {% page_messages as page_messages_list %}
+            {% for message in page_messages_list %}
+                <p class="{% if message.level_tag == 'error' %}el-auth-err{% else %}el-auth-note{% endif %}" role="status">{{ message }}</p>
+            {% endfor %}
+            {{ children }}
+        </div>
+    </main>
+</div>
