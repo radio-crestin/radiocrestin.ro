@@ -205,6 +205,7 @@ class SidebarTests(PartnerAdminTestCase):
         # The palette: the pages it finds, and the lists of unfold's own model search (the app list).
         links = [str(result.link) for result in search_callback(request, 'stat')]
         lists = [str(model['admin_url']) for app in superapp_admin_site.get_app_list(request) for model in app['models']]
-        self.assertEqual(lists, [reverse('admin:partners_partnerstation_changelist')])
+        self.assertEqual(lists, [reverse('admin:partners_partnerstation_changelist'),
+                                 reverse('admin:partners_partnerreview_changelist')])
         self.assertFalse([link for link in links if '/radio_crestin/' in link], links)
         self.assertEqual(permitted(request, OVERVIEW), {})

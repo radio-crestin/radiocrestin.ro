@@ -11,6 +11,7 @@ class PartnersConfig(AppConfig):
 
     def ready(self):
         from .access import sync_after_migrate
+        from .signals import reviews  # noqa: F401  (connects the owner's email about a new review)
 
         # After every migrate: the "Parteneri" group as the partner admins declare it (access.py).
         post_migrate.connect(sync_after_migrate, dispatch_uid='superapp_partners_sync_group')

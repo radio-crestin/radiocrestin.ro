@@ -398,6 +398,11 @@ from superapp.apps.radio_crestin.sidebar import fold_shared_groups
 
 fold_shared_groups(globals())
 
+# Every email goes through the daily limit (EMAIL_DAILY_LIMIT, 200): radio_crestin/mail/capped_backend.py.
+from superapp.apps.radio_crestin.mail import cap_daily_mail
+
+cap_daily_mail(globals())
+
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
     "superapp.apps.radio_crestin.middleware.SignedInTimeZoneMiddleware"
