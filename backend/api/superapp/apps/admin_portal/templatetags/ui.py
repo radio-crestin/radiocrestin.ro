@@ -271,6 +271,14 @@ def ui_held(context: Any) -> bool:
     return shell.held(context.get("request"))
 
 
+@register.simple_tag(takes_context=True)
+def ui_role_label(context: Any) -> str:
+    """The account's role in the project's words (shell.role_label: SUPERAPP_ROLE_LABEL), or "" for the theme's."""
+    from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
+
+    return shell.role_label(context.get("request"))
+
+
 @register.filter
 def ui_not_while_held(item: Mapping[str, Any]) -> bool:
     """A sidebar item a held account is not offered: every other link sends

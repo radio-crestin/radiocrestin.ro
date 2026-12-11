@@ -30,8 +30,8 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
 - What `is_staff` still means for a partner: the admin lets it in; search, shortcuts, the bell and the settings
   page show it only what its permissions and sidebar allow; Platform health and the API docs need permissions it
   doesn't hold; the Users admin counts it as privileged (only a superuser changes its password, email or second
-  factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too; it gets
-  the admin's Server-Timing header. Error reports tag it `is_partner`.
+  factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too. The
+  Server-Timing header goes to superusers only. Error reports tag it `is_partner`.
 
 ## The link: `/parteneri/acces/<code>/`
 
