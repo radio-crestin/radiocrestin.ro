@@ -69,7 +69,7 @@ struct HomeChrome: View {
     /// user: "the quick settings menu should be opened on click not on
     /// hover"). It closes as the focus leaves Settings and the menu.
     @State private var isMenuOpen = false
-    @ObservedObject private var rest = StationPageRest.shared
+    @ObservedObject private var screen = PlayerScreenModel.shared
 
     var body: some View {
         let hero = appState.homeHero(in: shelves)
@@ -111,11 +111,9 @@ struct HomeChrome: View {
             }
             corner(hero: hero?.station)
         }
-        // Resting, the page is the playing screen: its buttons go at once
-        // and come back softly at a press (the user: "like it's on a normal
-        // tv"). The brand, drawn after, stays.
-        .opacity(rest.restsOnPage ? 0 : 1)
-        .animation(rest.restsOnPage ? nil : .easeOut(duration: 0.25), value: rest.restsOnPage)
+        // The Banner's: they go as the screen rests, and come back at a
+        // press, as `PlayerScreenMotion` moves the screen.
+        .opacity(screen.isResting ? 0 : 1)
         .fullScreenCover(isPresented: $isSharing) {
             if let station = hero?.station {
                 StationShareSheet(station: station, onDismiss: { isSharing = false })
@@ -139,9 +137,7 @@ struct HomeChrome: View {
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
-        // The brand in its place, as on the list.
-        .brandInCorner()
-        .accessibilityHidden(!isActive || rest.restsOnPage)
+        .accessibilityHidden(!isActive || screen.isResting)
         .onChange(of: focused) { _, control in
             focusMoved(to: control)
         }

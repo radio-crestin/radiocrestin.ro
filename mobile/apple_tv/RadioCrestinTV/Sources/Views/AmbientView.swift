@@ -69,41 +69,27 @@ struct AmbientView: View {
     /// The song's lyrics above it, or a notice that it has some
     /// (`AmbientLyrics`); none where the screen shows no lyrics.
     var lyrics: AmbientLyricsSource? = nil
-    /// Under the station page's controls (`HomeChrome`), which bring the
-    /// brand, the corner's buttons and the play button: no clock, brand or
-    /// "În pauză" of its own. Otherwise the same screen, so resting only
-    /// takes the buttons away (the user: "remove the radio page view and
-    /// integrate in this section to the bottom.. like it's on a normal tv").
-    var isStationPage = false
-    /// The page rests (`StationPageRest`): the clock shows, and "În pauză".
-    var isResting = false
-    /// A video plays behind it: no picture of its own.
-    var showsPicture = true
 
     @ObservedObject private var fire = Fireplace.shared
 
     var body: some View {
         ZStack {
-            if showsPicture {
-                Theme.background
-                // While the fireplace burns, the fire alone: no picture
-                // under it to show through as the screen fades in (the
-                // user: "the animation is not going through the unsplash
-                // image but use directly the fireplace").
-                if !fire.isShowing {
-                    BackgroundPicture(gallery: gallery, fallback: station)
-                }
-                // Part of this screen as it fades in, not faded in on its
-                // own over it.
-                FireplaceBackdrop(fadesIn: false)
+            Theme.background
+            // While the fireplace burns, the fire alone: no picture under it
+            // to show through as the screen fades in (the user: "the
+            // animation is not going through the unsplash image but use
+            // directly the fireplace").
+            if !fire.isShowing {
+                BackgroundPicture(gallery: gallery, fallback: station)
             }
-            legibilityShade
+            // Part of this screen as it fades in, not faded in on its own
+            // over it.
+            FireplaceBackdrop(fadesIn: false)
+            AmbientShade()
             VStack(alignment: .leading) {
                 HStack(alignment: .top) {
                     Spacer()
-                    // Its room kept: the lines under it stay in place.
                     AmbientClock()
-                        .opacity(isStationPage && !isResting ? 0 : 1)
                 }
                 // The lyrics over the room above the band, out of the
                 // layout: however tall, they never push the band (a
@@ -111,14 +97,13 @@ struct AmbientView: View {
                 // screen 54 pt past its edge, and the page's buttons off
                 // their row).
                 Spacer(minLength: 0)
-                    .overlay(alignment: .bottomLeading) { lyricsBlock }
+                    .overlay(alignment: .bottomLeading) { bandLyrics.block }
                 HStack(alignment: .bottom) {
                     if let station {
                         // The song takes the row up to the credit, which
                         // keeps its whole width.
                         AmbientNowPlaying(station: station, player: player,
-                                          showsLyricsNotice: showsLyricsNotice,
-                                          isStationPage: isStationPage && !isResting)
+                                          showsLyricsNotice: bandLyrics.showsNotice)
                             .layoutPriority(1)
                     }
                     Spacer(minLength: Theme.Spacing.xxl)
@@ -130,13 +115,19 @@ struct AmbientView: View {
             .padding(.top, 60)
             .padding(.bottom, AmbientLayout.bottomInset)
         }
-        .modifier(BrandUnlessPage(isStationPage: isStationPage))
+        .brandInCorner()
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
     }
 
-    /// Darkens only the corners that carry text, so the picture shows.
-    private var legibilityShade: some View {
+    private var bandLyrics: BandLyrics {
+        BandLyrics(station: station, player: player, source: lyrics)
+    }
+}
+
+/// Darkens only the corners that carry text, so the picture shows.
+struct AmbientShade: View {
+    var body: some View {
         ZStack {
             LinearGradient(
                 colors: [.clear, .clear, .black.opacity(0.75)],
@@ -215,16 +206,6 @@ struct AmbientClock: View {
     }
 }
 
-/// The brand in the top left corner, except under the station page's
-/// controls, which draw it in the same place.
-private struct BrandUnlessPage: ViewModifier {
-    let isStationPage: Bool
-
-    func body(content: Content) -> some View {
-        if isStationPage { content } else { content.brandInCorner() }
-    }
-}
-
 /// What plays, as a TV's band at the bottom (the user: "integrate in this
 /// section to the bottom.. like it's on a normal tv"): its picture, then the
 /// station's line in small capitals with who listens, the song, largest, its
@@ -242,11 +223,15 @@ struct AmbientNowPlaying: View {
     /// says it), and a playlist's line is the page's button, which opens
     /// its items.
     var isStationPage = false
+    /// The playing screen's: the picture turns into the verse pane's logo
+    /// (`PlayerScreen`).
+    var glass: Namespace.ID? = nil
 
     var body: some View {
         HStack(alignment: .bottom, spacing: AmbientLayout.artworkGap) {
             NowPlayingArtwork(station: station, player: player,
                               side: AmbientLayout.artworkSide, cornerRadius: 20)
+                .matchedGlass(.artwork, in: glass)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
             VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
                 if showsLyricsNotice {
@@ -387,9 +372,10 @@ struct IdleOverlay<Content: View>: View {
     /// Shows after `RestDelay.soon` while the main screen's focus is on
     /// the player (`PlayerFocus`).
     var restsSoonOnPlayer = false
-    /// Told when it starts to rest, and when it wakes or goes: in the same
-    /// update, so the screen under it changes in the same frame.
-    var onRest: ((Bool) -> Void)?
+    /// Told when it starts to rest, when a press wakes it and when it has
+    /// gone: in the same update, so the screen under it changes in the same
+    /// frame.
+    var onRest: ((RestPhase) -> Void)?
     @ViewBuilder let content: () -> Content
 
     @ObservedObject private var activity = ActivityMonitor.shared
@@ -419,7 +405,7 @@ struct IdleOverlay<Content: View>: View {
         restsSoonOnPlayer: Bool = false,
         condition: @escaping () -> Bool = { true },
         onWake: (() -> Void)? = nil,
-        onRest: ((Bool) -> Void)? = nil,
+        onRest: ((RestPhase) -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.onRest = onRest
@@ -527,13 +513,13 @@ struct IdleOverlay<Content: View>: View {
         if backLeaves { activity.backLeavesRest = true }
         isWaking = false
         isShowing = true
-        onRest?(true)
+        onRest?(.resting)
     }
 
     /// A press or swipe: without `onWake` it goes at once; with it, once
     /// the press is up (`finishWaking`).
     private func wake() {
-        onRest?(false)
+        onRest?(.waking)
         if activity.wakesAtOnce { cutContent() }
         guard onWake != nil else {
             hide()
@@ -595,7 +581,7 @@ struct IdleOverlay<Content: View>: View {
         pendingWake = nil
         isShowing = false
         contentIsCut = false
-        onRest?(false)
+        onRest?(.gone)
     }
 }
 
@@ -617,34 +603,6 @@ enum RestDelay {
     ) -> TimeInterval {
         guard delay > 0 else { return delay }
         return afterTuneIn || onPlayer ? min(delay, soon) : delay
-    }
-}
-
-/// The station page is its own resting screen: the playing screen with the
-/// page's buttons in its band (the user: "like it's on a normal tv"). When
-/// the home screen rests over it, the resting screen draws nothing of its
-/// own: the page's buttons go and its clock comes (`HomeChrome`,
-/// `AmbientView`), and nothing is built or taken down. A press back on the
-/// page, previous / next too, then shows in the next frame, with no second
-/// playing screen to update and remove.
-@MainActor
-final class StationPageRest: ObservableObject {
-    static let shared = StationPageRest()
-
-    /// The station page shows, over the list.
-    @Published private(set) var isPageShown = false
-    /// The home screen rests, not waking.
-    @Published private(set) var isResting = false
-
-    /// The page rests: its buttons are gone, its clock shows.
-    var restsOnPage: Bool { isPageShown && isResting }
-
-    func pageShown(_ shown: Bool) {
-        if isPageShown != shown { isPageShown = shown }
-    }
-
-    func resting(_ resting: Bool) {
-        if isResting != resting { isResting = resting }
     }
 }
 

@@ -209,6 +209,8 @@ struct HomeView: View {
     let ambient: AmbientSettings
     /// The landscape pictures behind the screen.
     let gallery: BackgroundGallery
+    /// The verse of the day, for the playing screen's Verse.
+    let verses: DailyVerseStore
 
     /// A card was pressed, or one of the station page's buttons.
     let onCommand: (HomeCommand) -> Void
@@ -263,9 +265,11 @@ struct HomeView: View {
             // Out of the focus's reach under the page; it keeps its
             // scroll and its cards' focus memory.
             .disabled(showsStationPage && pageHoldsFocus)
-            stationPage(shelves)
-                .opacity(showsStationPage ? 1 : 0)
-                .allowsHitTesting(showsStationPage)
+            // Also while the screen rests over the List: it rests into the
+            // playing screen.
+            PlayerScreenLayer(isPageShown: showsStationPage) {
+                stationPage(shelves)
+            }
         }
         .animation(.easeInOut(duration: Self.pageFade), value: showsStationPage)
         .background {
@@ -275,8 +279,6 @@ struct HomeView: View {
                 // As dark as the picture's dim (0.62) leaves a bright
                 // landscape: the fire itself is dark.
                 FireplaceBackdrop(dim: 0.45)
-                VideoBackdrop(player: player)
-                    .opacity(showsStationPage ? 1 : 0)
                 PlayerShade()
             }
         }
@@ -290,7 +292,7 @@ struct HomeView: View {
         ))
         .onChange(of: playFocus) { _, _ in openStationPage() }
         .onChange(of: showsStationPage, initial: true) { _, shown in
-            StationPageRest.shared.pageShown(shown)
+            PlayerScreenModel.shared.pageShown(shown)
         }
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
@@ -315,8 +317,9 @@ struct HomeView: View {
 
     private func stationPage(_ shelves: [StationShelf]) -> some View {
         ZStack(alignment: .top) {
-            PlayingStationPage(appState: appState, player: player, gallery: gallery,
-                               ambient: ambient, shelves: shelves)
+            PlayerScreen(appState: appState, player: player, gallery: gallery,
+                         ambient: ambient, verses: verses, nightModes: nightModes,
+                         shelves: shelves)
             HomeChrome(
                 appState: appState,
                 focus: focus,
@@ -779,72 +782,6 @@ final class HomeTop: ObservableObject {
     }
 }
 
-/// The station page: the playing screen itself, under the page's controls
-/// (`HomeChrome`), its picture and the band at the bottom with the station
-/// and its song, as on a TV (the user: "remove the radio page view and
-/// integrate in this section to the bottom"). Resting takes the buttons
-/// away and nothing else moves. A view of its own, so that a new song or
-/// listener count redraws the page and not the rows.
-private struct PlayingStationPage: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var player: AudioPlayer
-    let gallery: BackgroundGallery
-    @ObservedObject var ambient: AmbientSettings
-    let shelves: [StationShelf]
-    @ObservedObject private var rest = StationPageRest.shared
-
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        let hero = appState.homeHero(in: shelves)
-        Group {
-            if let station = hero?.station {
-                let isCurrent = appState.currentStation?.id == station.id
-                AmbientView(
-                    station: station,
-                    player: player,
-                    gallery: gallery,
-                    lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
-                                                showsWords: ambient.showsRestingLyrics),
-                    isStationPage: true,
-                    isResting: rest.restsOnPage,
-                    // A video plays behind the page (`VideoBackdrop`).
-                    showsPicture: !(isCurrent && player.isVideoContent)
-                )
-            } else {
-                Color.clear
-            }
-        }
-        // Another station's band replaces the last one's as a cut, its
-        // logo from memory (`StationLogos`), and for the two stations each
-        // way, its song's picture too (`prefetchNeighbours`).
-        .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
-    }
-
-    /// The pictures of the two stations before and after, as the band asks
-    /// for them: previous / next shows the new station's on the first
-    /// frame, also at the second press of a quick run (the user: "optimize
-    /// to have low latency, make sure that you display it very fast"; "the
-    /// station thumbnail, very low latency").
-    private func prefetchNeighbours(of station: Station?) async {
-        guard let station else { return }
-        let next = appState.nextStation(after: station)
-        let previous = appState.previousStation(before: station)
-        let neighbours = [
-            next, previous,
-            next.flatMap { appState.nextStation(after: $0) },
-            previous.flatMap { appState.previousStation(before: $0) },
-        ].compactMap { $0 }.filter { $0.id != station.id }
-        let requests = neighbours.map {
-            StationArtwork.urls(for: $0, width: HomeLayout.tilePictureWidth, scale: displayScale)
-        }
-        await withTaskGroup(of: Void.self) { group in
-            for urls in requests {
-                group.addTask { @MainActor in _ = await ArtworkLoader.shared.image(for: urls) }
-            }
-        }
-    }
-}
 
 /// Content that SwiftUI leaves as it is while it does not show: the list
 /// under the station page. It is drawn again, with what changed meanwhile,
@@ -867,26 +804,6 @@ private struct UpdatedWhileShown<Content: View>: View, Equatable {
     }
 }
 
-/// The video of the station that plays, a TV or a playlist's video, behind
-/// the whole screen, darkened under the player's lines and the rows.
-private struct VideoBackdrop: View {
-    @ObservedObject var player: AudioPlayer
-
-    var body: some View {
-        ZStack {
-            if player.isVideoContent {
-                VideoSurfaceView(player: player.avPlayer)
-                LinearGradient(
-                    colors: [.black.opacity(0.8), .black.opacity(0.35), .black.opacity(0.9)],
-                    startPoint: .top, endPoint: .bottom
-                )
-            }
-        }
-        .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: player.isVideoContent)
-        .accessibilityHidden(true)
-    }
-}
 
 /// The landscape picture of the hour behind the whole screen, darkened so
 /// the grey captions keep their contrast, as behind the player before.
@@ -941,5 +858,21 @@ private struct NoFavoritesNote: View {
         .padding(.horizontal, HomeLayout.margin)
         .padding(.top, Theme.Spacing.lg)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The station page's layer: shown with the page, and while the screen
+/// rests over the List, from the rest until it has gone (`PlayerScreenModel`).
+/// A view of its own, so that resting and waking redraw it, not the rows.
+private struct PlayerScreenLayer<Content: View>: View {
+    let isPageShown: Bool
+    @ViewBuilder let content: () -> Content
+
+    @ObservedObject private var model = PlayerScreenModel.shared
+
+    var body: some View {
+        content()
+            .opacity(isPageShown || model.isUp ? 1 : 0)
+            .allowsHitTesting(isPageShown)
     }
 }

@@ -9,27 +9,34 @@ struct AmbientLyricsSource: Equatable {
     let showsWords: Bool
 }
 
-extension AmbientView {
+/// The heard song's lyrics over the band, or the notice that it has some.
+struct BandLyrics {
+    let station: Station?
+    let player: AudioPlayer
+    let source: AmbientLyricsSource?
+
     /// The heard song's lyrics above what plays, when it has some and the
     /// words show; nothing otherwise.
-    @ViewBuilder
-    var lyricsBlock: some View {
-        if let station, let lyrics {
+    @MainActor @ViewBuilder
+    var block: some View {
+        if let station, let source {
             AmbientLyrics(
                 station: station,
-                heardClock: lyrics.heardClock,
-                isShown: lyrics.showsWords && songHasLyrics
+                heardClock: source.heardClock,
+                isShown: source.showsWords && songHasLyrics
             )
         }
     }
 
     /// "Melodia are versuri" beside the song, when it has lyrics and the
     /// words don't show: the lyrics button on the station's page shows them.
-    var showsLyricsNotice: Bool {
-        lyrics?.showsWords == false && songHasLyrics
+    @MainActor
+    var showsNotice: Bool {
+        source?.showsWords == false && songHasLyrics
     }
 
     /// A radio's song with lyrics; a video rests alone.
+    @MainActor
     private var songHasLyrics: Bool {
         guard let station, station.kind == .radio, !player.isVideoContent else { return false }
         return LyricsToggle.shows(for: station)
