@@ -41,6 +41,9 @@ from ..utils.client_request import client_ip
 # Public writes, per client IP. Generous: many phones share one carrier
 # (CGNAT) address, and a person leaves a few reviews at most.
 REVIEW_RATE_PER_IP = '30/h'
+# Reviews that leave an email, per IP: each may bring a reply email, and every email counts against the day's
+# notification budget (radio_crestin/mail/capped_backend.py).
+REVIEW_EMAIL_RATE_PER_IP = '10/h'
 SHARE_LINK_RATE_PER_IP = '120/h'
 RATE_LIMITED_MESSAGE = "Too many requests; try again later."
 MAX_REVIEW_MESSAGE_LENGTH = 2000
@@ -222,6 +225,8 @@ class Mutation:
                 email = clean_email(input.email)
             except InvalidReviewEmail as error:
                 return SubmitReviewResponse(success=False, message=str(error), created=False)
+            if email and over_limit(request, 'review-email-ip', ip_address, REVIEW_EMAIL_RATE_PER_IP):
+                return SubmitReviewResponse(success=False, message=RATE_LIMITED_MESSAGE, created=False)
 
             # Resolve station_id from station_slug if needed
             station_id = input.station_id
@@ -260,7 +265,7 @@ class Mutation:
                 song_id=review_data['song_id'],
                 stars=review_data['stars'],
                 message=review_data['message'],
-                user_identifier=review_data['user_identifier'],
+                user_identifier=None,  # never served: it guards the reviewer's email (review_service.may_set_email)
                 created_at=review_data['created_at'],
                 updated_at=review_data['updated_at'],
                 verified=review_data['verified'],

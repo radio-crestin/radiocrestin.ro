@@ -410,6 +410,8 @@ class ReviewType:
     song_id: Optional[int]
     stars: int
     message: Optional[str]
+    # Always null: kept for older clients' queries. The device id a review was written with is private: an update
+    # from it may change the review's email.
     user_identifier: Optional[str]
     created_at: str
     updated_at: str
