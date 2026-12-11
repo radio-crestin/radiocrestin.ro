@@ -23,7 +23,8 @@ GROUPS = (
 )
 ADMINISTRATION = "administration"
 
-# (group, title, icon, the lists it opens (the first is its link), g-key shortcut or "", count callable path or "")
+# (group, title, icon, the lists it opens (the first is its link), g-key shortcut or "", count callable path or "").
+# A list is a radio_crestin model name, or "<app label>.<model name>" for another app's.
 PAGES = (
     ("stations", _("Stations"), "wave", ("stations",), "s", ""),
     ("stations", _("Live"), "activity", ("stationsnowplaying", "stationsuptime", "stationsnowplayinghistory"), "l", ""),
@@ -56,13 +57,20 @@ CONFIGURATION = (
 )
 
 
+def app_and_model(name: str) -> tuple[str, str]:
+    """("radio_crestin", "stations") for "stations", ("partners", "termsversion") for "partners.termsversion"."""
+    app, _dot, model = name.rpartition(".")
+    return app or "radio_crestin", model
+
+
 def _changelist(model_name: str) -> Any:
-    return reverse_lazy(f"admin:radio_crestin_{model_name}_changelist")
+    app, model = app_and_model(model_name)
+    return reverse_lazy(f"admin:{app}_{model}_changelist")
 
 
 def _on_any(model_names: tuple[str, ...]):
     """The sidebar's ``active``: current on every page of these lists (their records too)."""
-    prefixes = tuple(f"/radio_crestin/{name}/" for name in model_names)
+    prefixes = tuple("/{}/{}/".format(*app_and_model(name)) for name in model_names)
 
     def active(request) -> bool:
         return any(prefix in request.path for prefix in prefixes)
@@ -75,7 +83,7 @@ def _item(title: Any, icon: str, model_names: tuple[str, ...], shortcut: str = "
         "title": title,
         "icon": icon,
         "link": _changelist(model_names[0]),
-        "permission": f"radio_crestin.view_{model_names[0]}",
+        "permission": "{}.view_{}".format(*app_and_model(model_names[0])),
     }
     if len(model_names) > 1:
         item["active"] = _on_any(model_names)

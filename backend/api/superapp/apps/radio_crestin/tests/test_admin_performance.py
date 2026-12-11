@@ -302,8 +302,11 @@ class SidebarLinkTests(TestCase):
         linked_elsewhere = {'radio_crestin_sharelinkvisit', 'radio_crestin_agreementanswer'}
         # Lists of a section (radio_crestin/sidebar.py): the sidebar opens its first, the section's tabs the rest.
         from superapp.apps.radio_crestin import sidebar as radio_sidebar
-        linked_elsewhere |= {f'radio_crestin_{name}' for *_, names, _key, _count in radio_sidebar.PAGES for name in names}
-        linked_elsewhere |= {f'radio_crestin_{name}' for _title, names in radio_sidebar.CONFIGURATION for name in names}
+        def label(name):
+            return '{}_{}'.format(*radio_sidebar.app_and_model(name))
+
+        linked_elsewhere |= {label(name) for *_, names, _key, _count in radio_sidebar.PAGES for name in names}
+        linked_elsewhere |= {label(name) for _title, names in radio_sidebar.CONFIGURATION for name in names}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry
