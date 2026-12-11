@@ -22,8 +22,10 @@ from superapp.apps.radio_crestin.models import (
     StationKind,
     StationPlaylistItems,
     Stations,
+    StationsMetadataFetch,
     StationStreams,
 )
+from superapp.apps.radio_crestin.signals.auto_create_id3_fetcher import STREAM_ID3_SLUG
 
 # Stable public media used by the test stations.
 YOUTUBE_VIDEO_URL = 'https://www.youtube.com/watch?v=M7lc1UVf-VE'  # YouTube IFrame API demo video
@@ -34,11 +36,11 @@ BIG_BUCK_BUNNY_MP4 = 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/B
 SINTEL_TRAILER_MP4 = 'https://media.w3.org/2010/05/sintel/trailer.mp4'
 SOUNDHELIX_MP3 = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
 MUX_HLS_VOD = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
-# Always-on public LIVE HLS with plain TS segments, H.264+AAC (720p) —
-# decodes fast in libmpv, unlike fMP4/SCTE-35 demo streams: Unified
-# Streaming's live demo. Red Bull TV's (rbmn-live.akamaized.net BoRB-AT)
-# answered its master but 404 on every variant from 2026-12-11.
-LIVE_TV_HLS = 'https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8'
+# The TV channel's stand-in: the fireplace's embers on our own CDN, which
+# loop. No outside host: the user did not want Unified Streaming's live demo
+# fetched (it replaced Red Bull TV's, which 404 on every variant from
+# 2026-12-11). A live channel from elsewhere only with the user's yes.
+TV_TEST_HLS = 'https://cdn.radiocrestin.ro/background-videos/fireplace-embers/37941143ed/master.m3u8'
 
 
 def unsplash(photo_id):
@@ -238,12 +240,12 @@ SEED_STATIONS = [
         'title': 'Test: TV HLS (Dev)',
         'station_type': StationKind.TV,
         'station_order': 9003,
-        'stream_url': LIVE_TV_HLS,
+        'stream_url': TV_TEST_HLS,
         'playlist_items': [],
         'streams': [
             {
                 'type': 'HLS',
-                'stream_url': LIVE_TV_HLS,
+                'stream_url': TV_TEST_HLS,
                 'station_stream_order': 1,
             },
         ],
@@ -301,6 +303,7 @@ class Command(BaseCommand):
         for spec in SEED_STATIONS:
             station, created = self._upsert_station(spec)
             station.visible_to_devices.set(users)
+            self._drop_stream_id3_fetcher(station)
             items = self._replace_playlist_items(station, spec['playlist_items'])
             streams = self._replace_streams(station, spec['streams'])
             self.stdout.write(
@@ -358,6 +361,15 @@ class Command(BaseCommand):
             station.save()
         self.pictures.attach(station, spec['thumbnail_url'])
         return station, created
+
+    def _drop_stream_id3_fetcher(self, station):
+        """No test station carries song titles in its stream: without this,
+        the fetcher every new station gets (`auto_create_stream_id3_fetcher`)
+        had prod's workers probe its URL every ~90 s."""
+        StationsMetadataFetch.objects.filter(
+            station=station,
+            station_metadata_fetch_category__slug=STREAM_ID3_SLUG,
+        ).delete()
 
     def _replace_playlist_items(self, station, item_specs):
         """Delete and recreate the station's playlist items in order."""
