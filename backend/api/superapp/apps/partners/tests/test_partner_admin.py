@@ -144,6 +144,15 @@ class ScopingTests(PartnerAdminTestCase):
         own = self.station('radio-unu')
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_change', args=(own.pk,)), self.staff), 403)
 
+    def test_every_partner_admin_refuses_staff_its_list_and_add_pages(self):
+        partner_admins = [admin for admin in superapp_admin_site._registry.values() if is_partner_safe(admin)]
+        self.assertGreaterEqual(len(partner_admins), 2)
+        for admin in partner_admins:
+            for page in ('changelist', 'add'):
+                url = reverse(f'admin:{admin.opts.app_label}_{admin.opts.model_name}_{page}')
+                with self.subTest(url):
+                    self.assertEqual(self.status(url, self.staff), 403)
+
 
 class GuardTests(PartnerAdminTestCase):
     def test_a_partner_opens_its_pages_and_the_admins_own_shell(self):

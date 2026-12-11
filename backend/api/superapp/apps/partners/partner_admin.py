@@ -81,21 +81,12 @@ class PartnerModelAdmin(SuperAppModelAdmin):
         return list(self.fields or ())
 
     def get_readonly_fields(self, request, obj=None):
-        """Every field is read-only unless the admin lets partners change this model."""
+        """The admin's read-only fields, and every named field too unless the admin lets partners change this
+        model."""
+        readonly = tuple(super().get_readonly_fields(request, obj))
         if 'change' in self.partner_permissions or 'add' in self.partner_permissions:
-            return super().get_readonly_fields(request, obj)
-        return tuple(self.get_fields(request, obj))
-
-    def get_fields(self, request, obj=None):
-        """Only the fields the admin names (`fields`): a model's other columns (keys, settings) are staff's. Fails
-        closed: none named, none shown."""
-        return list(self.fields or ())
-
-    def get_readonly_fields(self, request, obj=None):
-        """Every field is read-only unless the admin lets partners change this model."""
-        if 'change' in self.partner_permissions or 'add' in self.partner_permissions:
-            return super().get_readonly_fields(request, obj)
-        return tuple(self.get_fields(request, obj))
+            return readonly
+        return readonly + tuple(name for name in self.get_fields(request, obj) if name not in readonly)
 
     def partner_queryset(self, request, queryset):
         """The rows this partner may see. Fails closed: a partner admin that doesn't say shows nothing."""
