@@ -1,7 +1,7 @@
 """A station owner's unopened reviews: opening a review's page in the admin marks it (once; not staff, not the
 list, not the browser's prefetch), the count per owner behind the sidebar's "Reviews" badge (cached, counted again
 when a review arrives or is opened), the "Unopened" view first while there are any, the marked rows, and the
-migration that counts the older reviews as seen."""
+migration that counts every earlier review as seen (the count starts at zero)."""
 import importlib
 from datetime import timedelta
 
@@ -150,12 +150,13 @@ class ListTests(UnopenedTestCase):
 
 
 class MigrationTests(UnopenedTestCase):
-    def test_reviews_older_than_30_days_start_as_opened(self):
+    def test_every_review_written_before_the_deploy_starts_as_opened(self):
         old, recent = self.written(), self.written()
-        Reviews.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=31))
+        Reviews.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=400))
         migration = importlib.import_module('superapp.apps.radio_crestin.migrations.0095_review_owner_opened_at')
-        migration.mark_old_reviews_opened(apps, None)
-        old.refresh_from_db()
-        recent.refresh_from_db()
-        self.assertEqual(old.owner_opened_at, old.created_at)
-        self.assertIsNone(recent.owner_opened_at)
+        migration.mark_existing_reviews_opened(apps, None)
+        for review in (old, recent):
+            review.refresh_from_db()
+            self.assertEqual(review.owner_opened_at, review.created_at)
+        reviews.forget_unopened(self.agreement.owner_id)
+        self.assertEqual(self.badge(), 0)

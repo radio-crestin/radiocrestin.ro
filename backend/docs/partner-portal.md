@@ -143,8 +143,8 @@ and device never show (the proxy's name leaves the IP out).
   time the owner opens it; not by staff, the list or the browser's prefetch, which is refused while it is unopened).
   Their number is the badge on the owner's sidebar "Reviews" (`partners/badges.py`, cached per owner for 10 minutes
   and counted again when a review of its stations is saved or opened); the list opens on "Unopened" while there are
-  any and marks those rows (an accent dot, bold text). Star-only ratings (song likes too) are never unopened. At the
-  release, reviews older than 30 days counted as seen (migration 0095).
+  any and marks those rows (an accent dot, bold text). Star-only ratings (song likes too) are never unopened. The
+  count started at zero: the release marked every earlier review as opened (migration 0095; the user's choice).
 
 - The reply (`Reviews.station_reply`, `_at`, `_by`; radio_crestin `services/review_replies.py`) is public at once:
   /api/v1/reviews (pages: `limit`, `offset`), the stations' reviews and GraphQL serve `station_reply` and
