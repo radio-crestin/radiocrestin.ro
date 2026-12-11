@@ -33,15 +33,16 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
   factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too; it gets
   the admin's Server-Timing header. Error reports tag it `is_partner`.
 
-## The link: `/parteneri/acces/<code>/`
+## The link: `/portal/acces/<code>/`
 
-The request email (`radio_crestin/agreements/request_email_*.txt`) links here: a page of its own outside the admin,
-in Romanian (its visitor isn't signed in). `Agreement.code` is the secret.
-- No login yet: "Setați parola" (the email shown, read-only; the password twice, Django's validators). Saving
+The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`admin:partners_access`,
+`views/access.py`): an account page of the admin, in the sign-in card with the site's logo, as `/accounts/login/`
+(`templates/partners/access/`; its visitor isn't signed in). `Agreement.code` is the secret.
+- No login yet: "Set your password" (the email shown, disabled; the password twice, Django's validators). Saving
   makes the login, signs the partner in and opens the admin, at the first step.
 - A login exists: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
   link can't take the account over.
-- Terms rejected: "Ați respins termenii" (the login was deleted), and no new login, until the team invites it again:
+- Terms rejected: "You rejected the terms" (the login was deleted), and no new login, until the team invites it again:
   a request email sent (or counted as sent) after the rejection (`terms.rejected_since_invited`). Rejecting gave
   the agreement a new code, so only that email's link works.
 - Staff opening it ("Open its link" on the agreement) see where the login stands, never the form; it doesn't
@@ -51,8 +52,9 @@ in Romanian (its visitor isn't signed in). `Agreement.code` is the secret.
   `no-referrer`: the browser would post `Origin: null` and the CSRF check would refuse the form).
 - "New secret link" (admin) changes the code: the old link stops at once; the login stays.
 - The website's old links, `/actualizare-radio/<slug>/<code>/` and `/actualizare-producator/<slug>/<code>/`,
-  redirect here (`web/src/common/utils/partnerPortal.ts`). Every other `/parteneri/…` address (the old portal's
-  pages) goes to `/portal/`.
+  redirect here (`web/src/common/utils/partnerPortal.ts`). So does `/parteneri/acces/<code>/`, the address of emails
+  sent before the move (with the same private headers); every other `/parteneri/…` address (the old portal's pages)
+  goes to `/portal/`.
 
 Signing in, out and the forgotten password are the admin's (allauth: lockouts, rate limits, session limits).
 `partners/adapters.py` (`ACCOUNT_ADAPTER`) mails a partner the partners' Romanian password emails
@@ -157,7 +159,7 @@ On its own page, which names the consequences. In one transaction (`services/rej
 every station of the owner disabled and taken off every platform; a declining `AgreementAnswer`; the agreement
 declined; the login deleted and the session ended; a new code, so every link mailed so far stops working. Staff
 invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets
-a confirmation (a page outside the admin, and an email) and the team an email and an admin notification. The
+a confirmation (an account page in the sign-in card, and an email) and the team an email and an admin notification. The
 owner, the agreement, its answers and every decision stay, as evidence.
 
 ## Staff

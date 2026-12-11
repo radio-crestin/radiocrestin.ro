@@ -109,9 +109,9 @@ class PartnerOnStaffPagesTests(StaffTestCase):
 
     def test_staff_opening_the_link_see_a_notice_never_the_password_form(self):
         other = station_agreement('radio-nou', email='nou@exemplu.test')
-        url = reverse('partners:access', args=(other.code,))
+        url = reverse('admin:partners_access', args=(other.code,))
         page = self.client.get(url).content.decode()
-        self.assertIn('doar partenerul își alege parola', page)
+        self.assertIn('only the partner chooses its password', page)
         self.assertNotIn('new_password1', page)
         self.client.post(url, {'new_password1': PASSWORD, 'new_password2': PASSWORD})
         self.assertFalse(PartnerAccount.objects.filter(agreement=other).exists())

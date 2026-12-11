@@ -141,7 +141,7 @@ class DecidingTests(TermsTestCase):
         answers_before = AgreementAnswer.objects.filter(agreement=self.agreement).count()
         with patch(REJECTION_EMAILS) as emails:
             response = self.client.post(reverse('admin:partners_terms_reject'))
-        self.assertContains(response, 'Am primit refuzul')
+        self.assertContains(response, 'We have your answer')
         self.assertNotIn('_auth_user_id', self.client.session)
 
         self.agreement.refresh_from_db()
@@ -171,7 +171,7 @@ class DecidingTests(TermsTestCase):
             self.client.post(reverse('admin:partners_terms_reject'))
 
     def set_password(self, code):
-        return self.client.post(reverse('partners:access', args=(code,)),
+        return self.client.post(reverse('admin:partners_access', args=(code,)),
                                 {'new_password1': PASSWORD, 'new_password2': PASSWORD})
 
     def test_rejecting_kills_every_link_mailed_so_far(self):
@@ -179,7 +179,7 @@ class DecidingTests(TermsTestCase):
         self.reject()
         self.agreement.refresh_from_db()
         self.assertNotEqual(self.agreement.code, old_code)
-        self.assertEqual(self.client.get(reverse('partners:access', args=(old_code,))).status_code, 404)
+        self.assertEqual(self.client.get(reverse('admin:partners_access', args=(old_code,))).status_code, 404)
         self.set_password(old_code)
         self.assertFalse(PartnerAccount.objects.exists())
 
@@ -187,15 +187,15 @@ class DecidingTests(TermsTestCase):
         self.reject()
         self.agreement.refresh_from_db()
         code = self.agreement.code
-        self.assertContains(self.client.get(reverse('partners:access', args=(code,))), 'Ați respins termenii')
-        self.assertContains(self.set_password(code), 'Ați respins termenii')
+        self.assertContains(self.client.get(reverse('admin:partners_access', args=(code,))), 'You rejected the terms')
+        self.assertContains(self.set_password(code), 'You rejected the terms')
         self.assertFalse(PartnerAccount.objects.exists())
 
         # The team sends the request email again: its new link makes the login, then the terms come first.
         from superapp.apps.radio_crestin.services import agreement_emails
         with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(seconds=1)):
             self.assertTrue(agreement_emails.send_request(self.agreement))
-        self.assertIn(f'/parteneri/acces/{code}/', mail.outbox[-1].body)
+        self.assertIn(f'/portal/acces/{code}/', mail.outbox[-1].body)
         self.assertRedirects(self.set_password(code), reverse('admin:index'), fetch_redirect_response=False)
         self.assertTrue(PartnerAccount.objects.filter(agreement=self.agreement).exists())
         self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))

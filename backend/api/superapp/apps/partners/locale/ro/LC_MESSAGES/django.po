@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: radiocrestin partners\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 21:09+0100\n"
+"POT-Creation-Date: 2026-12-11 21:20+0100\n"
 "PO-Revision-Date: 2026-12-11 21:05+0100\n"
 "Last-Translator: Radio Creștin\n"
 "Language-Team: Romanian\n"
@@ -248,8 +248,8 @@ msgstr ""
 msgid "New logo in review"
 msgstr "Siglă nouă în verificare"
 
-#: admin/partner_stations.py:112 forms/__init__.py:163 forms/__init__.py:183
-#: forms/__init__.py:199
+#: admin/partner_stations.py:112 forms/__init__.py:172 forms/__init__.py:192
+#: forms/__init__.py:208
 msgid "Website"
 msgstr ""
 
@@ -484,182 +484,195 @@ msgstr ""
 msgid "Partners"
 msgstr ""
 
-#: forms/__init__.py:77 views/steps.py:13
+#: forms/__init__.py:75 templates/partners/admin/account.html:12
+msgid "Email address"
+msgstr ""
+
+#: forms/__init__.py:76
+#| msgid ""
+#| "The terms aren't published yet. Come back later or write to us at "
+#| "contact@radiocrestin.ro."
+msgid ""
+"The address we sent the link to. For another, write to us at "
+"contact@radiocrestin.ro."
+msgstr "Adresa la care v-am trimis linkul. Pentru alta, scrieți-ne la contact@radiocrestin.ro."
+
+#: forms/__init__.py:86 views/steps.py:13
 msgid "Password"
 msgstr ""
 
-#: forms/__init__.py:78
+#: forms/__init__.py:87
 msgid "Password again"
 msgstr "Parola din nou"
 
-#: forms/__init__.py:93
+#: forms/__init__.py:102
 msgid "Tick this box."
 msgstr "Bifați această căsuță."
 
-#: forms/__init__.py:111
+#: forms/__init__.py:120
 msgid "The owner is"
 msgstr "Titularul este"
 
-#: forms/__init__.py:114
+#: forms/__init__.py:123
 msgid "Owner's name"
 msgstr "Numele titularului"
 
-#: forms/__init__.py:114
+#: forms/__init__.py:123
 msgid ""
 "The organization's or the company's name, or the person's full name, as in "
 "the documents."
 msgstr "Numele organizației, al firmei sau numele și prenumele persoanei, ca în acte."
 
-#: forms/__init__.py:116
+#: forms/__init__.py:125
 msgid "Tax identification code (CUI/CIF)"
 msgstr "Codul de identificare fiscală (CUI/CIF)"
 
-#: forms/__init__.py:117
+#: forms/__init__.py:126
 msgid "Registration number (optional)"
 msgstr "Numărul de înregistrare (opțional)"
 
-#: forms/__init__.py:118
+#: forms/__init__.py:127
 msgid "From the Trade Register or the register of associations."
 msgstr "Din Registrul Comerțului sau din registrul asociațiilor."
 
-#: forms/__init__.py:119
+#: forms/__init__.py:128
 msgid "Address"
 msgstr ""
 
-#: forms/__init__.py:119
+#: forms/__init__.py:128
 msgid "The registered office, or a person's home."
 msgstr "Sediul, sau domiciliul unei persoane."
 
-#: forms/__init__.py:120
+#: forms/__init__.py:129
 msgid "Country"
 msgstr ""
 
-#: forms/__init__.py:121
+#: forms/__init__.py:130
 msgid "Rights and licences (optional)"
 msgstr "Drepturi și licențe (opțional)"
 
-#: forms/__init__.py:122
+#: forms/__init__.py:131
 msgid ""
 "For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or \"we broadcast "
 "only our own content\". It helps us show that the owner holds the rights "
 "needed."
 msgstr "De exemplu: UCMR-ADA nr. …, CREDIDAM nr. …, UPFR nr. … sau „difuzăm doar conținut propriu”. Ne ajută să dovedim că titularul are drepturile necesare."
 
-#: forms/__init__.py:124
+#: forms/__init__.py:133
 msgid "Representative's full name"
 msgstr "Numele și prenumele reprezentantului"
 
-#: forms/__init__.py:125
+#: forms/__init__.py:134
 msgid "Position"
 msgstr ""
 
-#: forms/__init__.py:125
+#: forms/__init__.py:134
 msgid "Director, president or administrator"
 msgstr "Director, președinte sau administrator"
 
-#: forms/__init__.py:126
+#: forms/__init__.py:135
 msgid "Representative's email"
 msgstr "E-mailul reprezentantului"
 
-#: forms/__init__.py:128
+#: forms/__init__.py:137
 msgid "Contact phone"
 msgstr "Telefon de contact"
 
-#: forms/__init__.py:129
+#: forms/__init__.py:138
 msgid "The representative's, or the owner's for an individual. Not published."
 msgstr "Al reprezentantului, sau al titularului dacă este o persoană fizică. Nu se publică."
 
-#: forms/__init__.py:156 forms/__init__.py:197
+#: forms/__init__.py:165 forms/__init__.py:206
 msgid "Station's name"
 msgstr "Numele stației"
 
-#: forms/__init__.py:158
+#: forms/__init__.py:167
 msgid "Station's logo"
 msgstr "Sigla stației"
 
-#: forms/__init__.py:160 forms/__init__.py:203
+#: forms/__init__.py:169 forms/__init__.py:212
 msgid "Live stream address"
 msgstr "Adresa fluxului live"
 
-#: forms/__init__.py:161
+#: forms/__init__.py:170
 msgid ""
 "The address the station is listened from. If you change it, we check it and "
 "change it ourselves."
 msgstr "Adresa de la care se ascultă stația. Dacă o schimbați, o verificăm și o schimbăm noi."
 
-#: forms/__init__.py:165
+#: forms/__init__.py:174
 msgid "Station's public email address"
 msgstr "Adresa de e-mail publică a stației"
 
-#: forms/__init__.py:166 forms/__init__.py:173
+#: forms/__init__.py:175 forms/__init__.py:182
 msgid "Phone"
 msgstr ""
 
-#: forms/__init__.py:172 forms/__init__.py:184
+#: forms/__init__.py:181 forms/__init__.py:193
 msgid "Public email address"
 msgstr "Adresa de e-mail publică"
 
-#: forms/__init__.py:181
+#: forms/__init__.py:190
 msgid "The artist's, the band's or the producer's name"
 msgstr "Numele artistului, al formației sau al producătorului"
 
-#: forms/__init__.py:182
+#: forms/__init__.py:191
 msgid "Artist's picture"
 msgstr "Imaginea artistului"
 
-#: forms/__init__.py:185
+#: forms/__init__.py:194
 msgid "Where we find the songs"
 msgstr "Unde găsim melodiile"
 
-#: forms/__init__.py:186
+#: forms/__init__.py:195
 msgid ""
 "The albums' addresses, a YouTube channel's or a folder of files'; or the "
 "list of the songs, one per line."
 msgstr "Adresele albumelor, ale unui canal YouTube sau ale unui dosar cu fișiere; ori lista melodiilor, câte una pe rând."
 
-#: forms/__init__.py:204
+#: forms/__init__.py:213
 msgid ""
 "Or the page it is listened on. Fill in at least the website or the live "
 "stream address."
 msgstr "Sau pagina de pe care se ascultă. Completați cel puțin site-ul web sau adresa fluxului live."
 
-#: forms/__init__.py:207
+#: forms/__init__.py:216
 msgid "Which church or denomination does the station belong to?"
 msgstr "Cărei biserici sau confesiuni aparține stația?"
 
-#: forms/__init__.py:208
+#: forms/__init__.py:217
 msgid "Choose…"
 msgstr "Alegeți…"
 
-#: forms/__init__.py:210
+#: forms/__init__.py:219
 msgid "Which church or denomination? (only for \"Another denomination\")"
 msgstr "Care biserică sau confesiune? (doar pentru „Altă confesiune”)"
 
-#: forms/__init__.py:212
+#: forms/__init__.py:221
 msgid "Short description (optional)"
 msgstr "Descriere scurtă (opțional)"
 
-#: forms/__init__.py:213
+#: forms/__init__.py:222
 msgid "What the station broadcasts (music, sermons, shows) and from where."
 msgstr "Ce difuzează stația (muzică, predici, emisiuni) și de unde."
 
-#: forms/__init__.py:215
+#: forms/__init__.py:224
 msgid "Station's mission (optional)"
 msgstr "Misiunea stației (opțional)"
 
-#: forms/__init__.py:217
+#: forms/__init__.py:226
 msgid "Station's email address (optional)"
 msgstr "Adresa de e-mail a stației (opțional)"
 
-#: forms/__init__.py:219
+#: forms/__init__.py:228
 msgid "Facebook (optional)"
 msgstr "Facebook (opțional)"
 
-#: forms/__init__.py:222
+#: forms/__init__.py:231
 msgid "Other useful information (optional)"
 msgstr "Alte informații utile (opțional)"
 
-#: forms/__init__.py:225
+#: forms/__init__.py:234
 msgid "Logo (optional)"
 msgstr "Sigla (opțional)"
 
@@ -1065,13 +1078,176 @@ msgstr ""
 msgid "%(version)s, applies %(day)s"
 msgstr ""
 
+#: templates/partners/access/link.html:7
+#| msgid "The owner is"
+msgid "The partner's link"
+msgstr "Linkul partenerului"
+
+#: templates/partners/access/link.html:7
+msgid "The link doesn't work"
+msgstr "Linkul nu funcționează"
+
+#: templates/partners/access/link.html:10
+#, python-format
+msgid "The link of %(name)s"
+msgstr "Linkul lui %(name)s"
+
+#: templates/partners/access/link.html:12
+msgid ""
+"The link works. You are signed in as the team, so you don't see the form: "
+"only the partner chooses its password. The partner rejected the terms; its "
+"login was deleted."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul a respins termenii; contul lui a fost șters."
+
+#: templates/partners/access/link.html:14
+msgid ""
+"The link works. You are signed in as the team, so you don't see the form: "
+"only the partner chooses its password. The login exists: the link opens the "
+"sign-in page."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul există: linkul deschide pagina de intrare."
+
+#: templates/partners/access/link.html:16
+msgid ""
+"The link works. You are signed in as the team, so you don't see the form: "
+"only the partner chooses its password. There is no login yet: the link asks "
+"the partner to choose its password."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul nu există încă: linkul îi cere partenerului să-și aleagă parola."
+
+#: templates/partners/access/link.html:19
+msgid "The link isn't valid"
+msgstr "Linkul nu este valid"
+
+#: templates/partners/access/link.html:20
+msgid ""
+"Check that you copied the whole link from the email. If it still doesn't "
+"work, write to us at contact@radiocrestin.ro and we send you a new link."
+msgstr "Verificați dacă ați copiat tot linkul din e-mail. Dacă problema continuă, scrieți-ne la contact@radiocrestin.ro și vă trimitem un link nou."
+
+#: templates/partners/access/link.html:22
+msgid "Too many tries"
+msgstr "Prea multe încercări"
+
+#: templates/partners/access/link.html:23
+msgid "You opened too many links in a short time. Try again in an hour."
+msgstr "Ați deschis prea multe linkuri într-un timp scurt. Încercați din nou peste o oră."
+
+#: templates/partners/access/link.html:25
+#| msgid "I reject the terms"
+msgid "You rejected the terms"
+msgstr "Ați respins termenii"
+
+#: templates/partners/access/link.html:26
+#| msgid ""
+#| "The terms aren't published yet. Come back later or write to us at "
+#| "contact@radiocrestin.ro."
+msgid ""
+"The account was deleted when you rejected the terms. To come back to Radio "
+"Creștin, write to us at contact@radiocrestin.ro."
+msgstr "Contul a fost șters după ce ați respins termenii. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
+
+#: templates/partners/access/link.html:28
+#| msgid "Check the email address."
+msgid "We don't have your email address"
+msgstr "Nu avem adresa dumneavoastră de e-mail"
+
+#: templates/partners/access/link.html:29
+msgid ""
+"The account is made with the address we write to. Write to us at "
+"contact@radiocrestin.ro from the address you want and we send you a new link."
+msgstr "Contul se face cu adresa la care vă scriem. Scrieți-ne la contact@radiocrestin.ro de pe adresa pe care o doriți și vă trimitem un link nou."
+
+#: templates/partners/access/link.html:31
+msgid "The address already has an account"
+msgstr "Adresa are deja un cont"
+
+#: templates/partners/access/link.html:32
+msgid ""
+"There is already an account with the address we wrote to. Write to us at "
+"contact@radiocrestin.ro and we help you sign in."
+msgstr "Există deja un cont cu adresa la care v-am scris. Scrieți-ne la contact@radiocrestin.ro și vă ajutăm să intrați."
+
+#: templates/partners/access/link.html:35
+msgid "Have an account? Sign in"
+msgstr "Aveți cont? Intrați în cont"
+
+#: templates/partners/access/rejected.html:7
+msgid "Terms rejected"
+msgstr "Termeni respinși"
+
+#: templates/partners/access/rejected.html:9
+msgid "We have your answer"
+msgstr "Am primit refuzul"
+
+#: templates/partners/access/rejected.html:12
+#, python-format
+#| msgid ""
+#| "we take your station off the Radio Creștin website and apps, at once: "
+#| "%(titles)s;"
+#| msgid_plural ""
+#| "we take all your %(count)s stations off the Radio Creștin website and "
+#| "apps, at once: %(titles)s;"
+msgid "We took off the Radio Creștin website and apps: %(titles)s."
+msgstr "Am scos din Radio Creștin, de pe site și din aplicații: %(titles)s."
+
+#: templates/partners/access/rejected.html:14
+#| msgid "we no longer include your songs in Radio Creștin;"
+msgid "We no longer include your songs in Radio Creștin."
+msgstr "Nu mai includem melodiile dumneavoastră în Radio Creștin."
+
+#: templates/partners/access/rejected.html:16
+#, python-format
+#| msgid ""
+#| "we keep only the record of the agreement and of the decisions, as the app "
+#| "stores require."
+msgid ""
+"The account was deleted. We keep only the record of the agreement and of the "
+"decisions. We sent the confirmation to %(email)s."
+msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
+
+#: templates/partners/access/rejected.html:16
+#| msgid ""
+#| "we keep only the record of the agreement and of the decisions, as the app "
+#| "stores require."
+msgid ""
+"The account was deleted. We keep only the record of the agreement and of the "
+"decisions."
+msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor."
+
+#: templates/partners/access/rejected.html:17
+#| msgid ""
+#| "To come back, you will have to write to us at contact@radiocrestin.ro."
+msgid "If you change your mind, write to us at contact@radiocrestin.ro."
+msgstr "Dacă v-ați răzgândit, scrieți-ne la contact@radiocrestin.ro."
+
+#: templates/partners/access/set_password.html:7
+#: templates/partners/access/set_password.html:9
+#| msgid "Change password"
+msgid "Set your password"
+msgstr "Setați parola"
+
+#: templates/partners/access/set_password.html:11
+#, python-format
+msgid ""
+"For %(name)s. With this account you keep your stations' details current and "
+"see the terms you accepted. Next time, sign in at admin.radiocrestin.ro with "
+"your email address and password."
+msgstr "Pentru %(name)s. Cu acest cont actualizați datele stațiilor și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
+
+#: templates/partners/access/set_password.html:13
+#, python-format
+msgid ""
+"For %(name)s. With this account you keep your details current and see the "
+"terms you accepted. Next time, sign in at admin.radiocrestin.ro with your "
+"email address and password."
+msgstr "Pentru %(name)s. Cu acest cont actualizați datele dumneavoastră și vedeți termenii acceptați. Data viitoare intrați la admin.radiocrestin.ro cu adresa de e-mail și parola."
+
+#: templates/partners/access/set_password.html:15
+msgid "Set the password and continue"
+msgstr "Setați parola și continuați"
+
 #: templates/partners/admin/account.html:9
 msgid "Sign-in"
 msgstr "Autentificare"
-
-#: templates/partners/admin/account.html:12
-msgid "Email address"
-msgstr ""
 
 #: templates/partners/admin/account.html:13
 msgid "Account made on"
@@ -1307,12 +1483,15 @@ msgid "Confirm:"
 msgstr "Confirmați:"
 
 #: views/account.py:25
-msgid "Email me about each new review with a message"
-msgstr "Trimiteți-mi un e-mail pentru fiecare recenzie nouă cu mesaj"
+#| msgid "Email me about each new review with a message"
+msgid "An email for each new review with a message"
+msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj"
 
 #: views/account.py:26
-msgid "At most 20 a day. \"Reviews\" always shows them all."
-msgstr "Cel mult 20 pe zi. La „Recenzii” le vedeți mereu pe toate."
+msgid ""
+"At most 20 a day, to your sign-in address. You see every review under "
+"Reviews."
+msgstr "Cel mult 20 pe zi, la adresa de autentificare. Pe toate le vedeți la Recenzii."
 
 #: views/account.py:44 views/account.py:81
 msgid "My account"

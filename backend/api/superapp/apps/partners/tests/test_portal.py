@@ -158,7 +158,7 @@ class StationOwnerPortalTests(PortalTestCase):
     def test_the_access_page_wears_the_projects_accent_as_the_admin_does(self):
         self.client.logout()
         newcomer = station_agreement('radio-nou', email='nou@exemplu.test')
-        self.assertContains(self.client.get(reverse('partners:access', args=(newcomer.code,))), '--primary:#CF1919')
+        self.assertContains(self.client.get(reverse('admin:partners_access', args=(newcomer.code,))), '--primary:#CF1919')
 
     def test_a_station_update_waits_for_review_as_an_answer(self):
         with patch(EMAILS) as emails, self.captureOnCommitCallbacks(execute=True):

@@ -68,12 +68,21 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
 class PartnerPasswordForm(SetPasswordForm):
-    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS)."""
+    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS), under
+    the address the account is made with (shown, never sent: the agreement decides it)."""
+
+    email = forms.EmailField(
+        label=_('Email address'), disabled=True, required=False,
+        help_text=_('The address we sent the link to. For another, write to us at contact@radiocrestin.ro.'),
+        widget=forms.EmailInput(attrs={'autocomplete': 'username'}))
+
+    field_order = ('email', 'new_password1', 'new_password2')
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
+        self.order_fields(self.field_order)
         for name in ('new_password1', 'new_password2'):
-            self.fields[name].widget.attrs.update({'class': INPUT, 'autocomplete': 'new-password'})
+            self.fields[name].widget.attrs.update({'autocomplete': 'new-password'})
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
 
