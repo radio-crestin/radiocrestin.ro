@@ -174,6 +174,33 @@ class StationOwnerPortalTests(PortalTestCase):
         logo = self.client.get(reverse('partners:station_logo', args=(self.station.pk,)))
         self.assertEqual((logo.status_code, logo['Content-Type']), (200, 'image/png'))
 
+    def test_the_station_page_has_the_logo_editor_the_stream_check_and_whatsapp_as_the_phone(self):
+        page = self.client.get(reverse('partners:station', args=(self.station.pk,)))
+        self.assertContains(page, 'radio_crestin/widgets/widgets.js')
+        self.assertContains(page, 'Schimbați sigla')
+        self.assertContains(page, 'Același număr ca la telefon')
+        policy = page['Content-Security-Policy']
+        self.assertIn('blob:', policy)  # hls.js plays the stream it checks through a MediaSource
+        self.assertNotIn('blob:', self.client.get(reverse('partners:contacts'))['Content-Security-Policy'])
+        with patch(EMAILS):
+            self.client.post(reverse('partners:station', args=(self.station.pk,)),
+                             {**self.station_form(phone='0712 345 678', stream_url='stream.exemplu.test/live'),
+                              'whatsapp-same': '1'})
+        self.agreement.refresh_from_db()
+        row = self.agreement.latest_answer.stations.get(station=self.station)
+        self.assertEqual((row.whatsapp, row.stream_url), ('0712 345 678', 'https://stream.exemplu.test/live'))
+
+    def test_a_new_logo_waiting_for_review_can_be_dropped(self):
+        with patch(EMAILS):
+            self.client.post(reverse('partners:station', args=(self.station.pk,)), self.station_form(logo=png()))
+        page = self.client.get(reverse('partners:station', args=(self.station.pk,)))
+        self.assertContains(page, reverse('partners:station_logo', args=(self.station.pk,)))
+        with patch(EMAILS):
+            self.client.post(reverse('partners:station', args=(self.station.pk,)),
+                             {**self.station_form(), 'logo-discard': '1'})
+        self.agreement.refresh_from_db()
+        self.assertFalse(self.agreement.latest_answer.stations.get(station=self.station).artwork)
+
     def test_the_page_rules_apply(self):
         response = self.client.post(reverse('partners:station', args=(self.station.pk,)),
                                     self.station_form(name='', phone='abc', facebook='exemplu.test/pagina'))

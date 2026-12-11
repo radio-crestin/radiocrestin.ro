@@ -1,5 +1,6 @@
 {% extends "partners/base.html" %}
 {% block title %}Date de contact publice{% endblock %}
+{% block extrahead %}{{ form.media }}{% endblock %}
 {% block content %}
     <a class="el-link" href="{% url 'partners:home' %}">← Stațiile mele</a>
     {% include "partners/includes/page_title.html" with title="Date de contact publice" text="Ascultătorii vă pot scrie sau suna la aceste date. Le afișăm pentru stațiile fără date de contact proprii." %}

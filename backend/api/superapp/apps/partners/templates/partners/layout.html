@@ -2,7 +2,8 @@
 {% comment %}
 The partner portal's page (Romanian, for non-staff accounts): the admin theme's stylesheet and scripts as the sign-in
 pages load them (the authentication app's allauth layout), without the admin's shell. The theme follows the system
-(boot.js before the first paint). No inline script or style: the Content Security Policy is the admin's.
+(boot.js before the first paint). No inline script; the only inline style is the theme's accent, as on admin pages
+(the Content Security Policy is the admin's). A page's form media go in {% block extrahead %}.
 {% endcomment %}
 <html lang="ro" data-theme="{{ ui_theme.tokens }}"{% if ui_accent_css %} data-accent{% endif %} x-data="theme" x-bind="themeBindings">
 <head>
@@ -12,10 +13,16 @@ pages load them (the authentication app's allauth layout), without the admin's s
     <meta name="htmx-config" content='{"historyCacheSize":0,"allowScriptTags":false,"allowEval":false,"selfRequestsOnly":true,"includeIndicatorStyles":false}'>
     <title>{% block title %}{% endblock %} · Radio Creștin</title>
     <script src="{% static 'admin_portal/theme/boot.js' %}"></script>
+    <link rel="icon" type="image/svg+xml" href="{% url 'admin:ui_favicon' %}">
     <link href="{% ui_static 'admin_portal/theme/ui.css' %}" rel="stylesheet">
+    {# The theme's own fonts and tokens, and the project's accent (SUPERAPP_THEME_ACCENT), as on admin pages. #}
+    {% for stylesheet in ui_theme.font_stylesheets %}<link href="{% static stylesheet %}" rel="stylesheet">{% endfor %}
     {% for stylesheet in ui_theme.stylesheets %}<link href="{% static stylesheet %}" rel="stylesheet">{% endfor %}
+    {% if ui_accent_css %}<style>{{ ui_accent_css }}</style>{% endif %}
+    {% block extrahead %}{% endblock %}
     <script src="{% static 'partners/portal.js' %}" defer></script>
     <script src="{% ui_static 'admin_portal/theme/ui.js' %}" defer></script>
+    {% for script in ui_theme.scripts %}<script src="{% static script %}" defer></script>{% endfor %}
     <script src="{% static 'admin_portal/theme/vendor/alpine.min.js' %}" defer></script>
     <script src="{% static 'unfold/js/app.js' %}"></script>
 </head>
