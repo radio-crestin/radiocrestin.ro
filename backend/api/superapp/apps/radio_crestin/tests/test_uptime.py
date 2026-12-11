@@ -95,7 +95,7 @@ class LogTests(TestCase):
     def test_the_log_begins_when_its_table_was_made(self):
         uptime.log_started.cache_clear()
         self.addCleanup(uptime.log_started.cache_clear)
-        applied = MigrationRecorder.Migration.objects.get(app='radio_crestin', name='0095_station_outages').applied
+        applied = MigrationRecorder.Migration.objects.get(app='radio_crestin', name='0096_station_outages').applied
         self.assertEqual(uptime.log_started(), applied)
 
 

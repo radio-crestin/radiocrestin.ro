@@ -32,7 +32,7 @@ from ..models import Stations, StationOutage
 from . import overview_cache, station_health
 
 LOG_KEPT = timedelta(days=365)
-LOG_MIGRATION = ('radio_crestin', '0095_station_outages')
+LOG_MIGRATION = ('radio_crestin', '0096_station_outages')
 KEPT_SECONDS = 60  # an open outage grows: the numbers are kept a minute
 REASON_LENGTH = 200
 LISTED = 5
