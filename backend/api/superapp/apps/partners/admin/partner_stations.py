@@ -1,6 +1,5 @@
 """A station owner's "My stations": its stations as listeners see them, each with its details, the way to change them
 (an answer staff review: views/stations.py) and to ask for its removal; "Add a station" asks us to add one."""
-import unfold.decorators
 from django.contrib import admin
 from django.urls import path, reverse
 from django.utils.formats import date_format
@@ -10,7 +9,6 @@ from django.utils.translation import gettext_lazy as _
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
-from superapp.apps.radio_crestin.admin import station_display as show
 from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
 
@@ -20,17 +18,15 @@ from ..partner_admin import PartnerModelAdmin
 from ..services import answers
 from ..views.pages import terms_banner
 from ..views.stations import StationEditPage, StationLogoPage, StationRemovePage, can_ask_to_remove
+from .partner_station_list import PartnerStationList
 
 SHOWN, HIDDEN, LEAVING = 'shown', 'hidden', 'leaving'
-SHOWN_LABELS = {SHOWN: 'success', HIDDEN: '', LEAVING: 'warning'}
 SHOWN_WORDS = {SHOWN: _('In the apps'), HIDDEN: _('Not shown yet'), LEAVING: _('Removal requested')}
 
 
 @admin.register(PartnerStation, site=superapp_admin_site)
-class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
+class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAdmin):
     partner_kind = 'station'
-    list_display = ('station_cell', 'shown_badge', 'website')
-    search_fields = ('title',)
     ui_empty_text = _("You have no active stations in Radio Creștin. Add one with \"Add a station\".")
     ui_row_menu = False
     fields = ('title', 'stream_url', 'website', 'facebook_page_id', 'email', 'phone', 'whatsapp', 'description')
@@ -81,14 +77,10 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
                               "the details below.")}
         return None
 
-    @unfold.decorators.display(description=_('Station'), ordering='title')
-    def station_cell(self, obj):
-        return show.station_named(obj)
-
-    @unfold.decorators.display(description=_('Status'), label=SHOWN_LABELS)
-    def shown_badge(self, obj):
+    def station_notes(self, obj):
         state = self._state(obj)
-        return state, SHOWN_WORDS[state]
+        shown = [] if state == SHOWN else [({HIDDEN: 'neutral', LEAVING: 'warn'}[state], SHOWN_WORDS[state])]
+        return shown + super().station_notes(obj)
 
     @staticmethod
     def _agreement(obj):
