@@ -317,9 +317,11 @@ SUPERAPP_SITE_NAME = "Radio Creștin"
 # The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model.
 UNFOLD = {"SIDEBAR": {"show_all_applications": False}}
 
-# Staff sign in with email and password (plus the second factor): no emailed sign-in codes, no Google sign-in.
+# Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
 ACCOUNT_LOGIN_BY_CODE_ENABLED = False
 SOCIALACCOUNT_PROVIDERS = {}
+# A second factor (passkey or authenticator app) is each account's choice (/accounts/2fa/), not required of staff.
+SUPERAPP_SECOND_FACTOR_REQUIRED = False
 
 # Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
 SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]

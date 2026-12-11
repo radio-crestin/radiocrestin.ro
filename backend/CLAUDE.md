@@ -149,7 +149,8 @@ class MyModelAdmin(SuperAppModelAdmin):
   `@shows_own_page` (`superapp.apps.admin_portal.post_actions`).
 - A request without a session may send 64 KB: a public API path that takes more goes in
   `SUPERAPP_BODY_LIMITS["api"]` (`superapp/settings.py`).
-- Staff sign in with a second factor; tests sign in with `force_login`.
+- A second factor (passkey or authenticator app) is optional for staff (`SUPERAPP_SECOND_FACTOR_REQUIRED = False`
+  in `superapp/settings.py`); tests sign in with `force_login`.
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
