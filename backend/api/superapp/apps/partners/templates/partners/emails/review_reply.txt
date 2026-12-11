@@ -1,16 +1,14 @@
 {% autoescape off %}Bună ziua,
 
-{{ station }} v-a răspuns la recenzia pe care ați lăsat-o pe Radio Creștin pe {{ written_on }}.
+{{ station }} a răspuns la o recenzie lăsată pe Radio Creștin pe {{ written_on }} ({{ stars }}, {{ review.stars }} din 5).
 
-Recenzia dumneavoastră{% if song %}, despre „{{ song }}”{% endif %}: {{ stars }} ({{ review.stars }} din 5)
-{% if review.message %}„{{ review.message }}”
-{% endif %}
 Răspunsul stației:
 „{{ reply }}”
 
-Răspunsul apare public sub recenzie, pe pagina stației: {{ station_url }}
+Recenziile stației, cu răspunsul: {{ reviews_url }}
 
-Vă scriem pentru că ne-ați lăsat adresa de e-mail când ați scris recenzia. Nu o publicăm, iar stația nu o vede. Dacă aveți întrebări, ne puteți răspunde direct la acest e-mail.
+Primiți acest e-mail pentru că adresa dumneavoastră a fost lăsată la această recenzie. Nu o publicăm, iar stația nu o vede. Dacă nu ați scris-o dumneavoastră sau nu mai doriți e-mailuri despre ea, ștergeți adresa de la recenzie aici:
+{{ stop_url }}
 
 Cu drag,
 Echipa Radio Creștin

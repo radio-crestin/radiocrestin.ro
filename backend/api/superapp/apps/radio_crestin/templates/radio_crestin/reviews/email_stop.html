@@ -1,0 +1,45 @@
+<!doctype html>
+{% comment %}
+The reply email's "not me / stop" link (views/review_email_stop.py): a page of its own, under /api/ (the public
+address routes only /api there), with its own small style and policy, in light or dark as the device is.
+States: confirm (the button), done, gone (an old or broken link).
+{% endcomment %}
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% if state == "done" %}Am șters adresa{% elif state == "gone" %}Linkul nu mai este valabil{% else %}Nu mai primiți e-mailuri despre această recenzie?{% endif %} · Radio Creștin</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#1a1d21;--muted:#5b616b;--accent:#d32f2f;--line:#e3e5e8}
+@media (prefers-color-scheme:dark){:root{--bg:#111113;--card:#1c1c1f;--text:#ededef;--muted:#a1a3a8;--line:#2c2c30}}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;box-sizing:border-box;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Roboto,sans-serif}
+main{max-width:420px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 24px}
+.brand{margin:0 0 16px;color:var(--muted);font-size:13px;font-weight:600}
+h1{margin:0 0 8px;font-size:20px;line-height:28px}
+p{margin:0 0 12px;color:var(--muted)}
+button{margin-top:8px;width:100%;min-height:44px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:600 15px/1 system-ui,-apple-system,Roboto,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+a{color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+<p class="brand">Radio Creștin</p>
+{% if state == "done" %}
+<h1>Am șters adresa</h1>
+<p>Nu vă mai scriem despre recenzia pentru {{ station }}. Recenzia rămâne pe site.</p>
+{% elif state == "gone" %}
+<h1>Linkul nu mai este valabil</h1>
+<p>Adresa a fost deja ștearsă de la această recenzie sau linkul nu este complet.</p>
+<p>Pentru întrebări: <a href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a>.</p>
+{% else %}
+<h1>Nu mai primiți e-mailuri despre această recenzie?</h1>
+<p>Adresa dumneavoastră de e-mail a fost lăsată la o recenzie pentru {{ station }}, ca să primească răspunsul stației. Dacă nu ați scris-o dumneavoastră sau nu mai doriți e-mailuri despre ea, o ștergem de la recenzie.</p>
+<form method="post">
+<button type="submit">Ștergeți adresa mea</button>
+</form>
+{% endif %}
+</main>
+</body>
+</html>

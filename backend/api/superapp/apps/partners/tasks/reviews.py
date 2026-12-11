@@ -11,14 +11,12 @@ logger = logging.getLogger(__name__)
 
 @shared_task(soft_time_limit=60, time_limit=60)
 def send_reply_email(review_id: int):
-    """The reply to the reviewer; sooner than 10 minutes after the last one, it waits for them."""
+    """The reply to the reviewer, queued 10 minutes after it was written or edited (services/reviews.py)."""
     try:
-        outcome, wait = reviews.email_reply(review_id)
+        outcome = reviews.email_reply(review_id)
     except Exception as error:
         logger.error('Reply email for review %s failed: %s', review_id, error)
         return {'success': False, 'message': str(error)}
-    if outcome == 'later':
-        send_reply_email.apply_async((review_id,), countdown=wait)
     return {'success': outcome == 'sent', 'message': outcome}
 
 

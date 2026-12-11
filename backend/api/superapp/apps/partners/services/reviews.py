@@ -1,15 +1,16 @@
-"""A station owner's reviews in the portal: the reviews of its stations that the public sees (verified), its public
-replies, and the emails they cause.
+"""A station owner's reviews: the reviews of its stations that the public sees (verified), its public replies, and
+the emails they cause.
 
-- The reviewer gets the reply by email when it is published or edited, only if they left an address, at most once
-  every 10 minutes: an edit sooner waits for the 10 minutes and goes out then, with the latest text.
+- The reviewer who left an address gets the reply by email 10 minutes after it is published or edited (so a quick
+  fix goes out in the same email), with the latest text, and at most one reply email a day per address: anyone can
+  type any address on a review, so the email never repeats the review's text and carries the "not me / stop" link
+  (radio_crestin services/reviewer_email.py).
 - The owner's login gets an email for each new review with a message on its stations (radio_crestin's
-  `review_written` signal), unless turned off in "Contul meu", and at most 20 a day: past that, the portal shows them.
+  `review_written` signal), unless turned off (`PartnerAccount.review_emails`), and at most 20 a day: past that,
+  "Recenzii" shows them.
 """
 import logging
-import math
-from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
@@ -17,34 +18,24 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Reviews, Songs, Stations
-from superapp.apps.radio_crestin.services import agreements as rc, review_replies
+from superapp.apps.radio_crestin.models import AgreementKind, Reviews, StationOwner, Stations
+from superapp.apps.radio_crestin.services import review_replies
 
 from ..models import PartnerAccount
 
 logger = logging.getLogger(__name__)
 
-PER_PAGE = 20
-REPLY_EMAIL_INTERVAL = timedelta(minutes=10)
+REPLY_EMAIL_DELAY = timedelta(minutes=10)
 MAX_REVIEW_EMAILS_PER_DAY = 20
 ROMANIA = ZoneInfo('Europe/Bucharest')
 WITH_MESSAGE = Q(message__isnull=False) & ~Q(message='')
 
 
-@dataclass(frozen=True)
-class Filters:
-    """What the reviews page shows: one station, one song, only the written ones still waiting for a reply."""
-
-    station: Stations | None = None
-    song: Songs | None = None
-    unanswered: bool = False
-
-
-def shown(agreement: Agreement) -> QuerySet:
-    """The reviews of the owner's stations that the public sees, newest first."""
-    station_ids = [station.pk for station in rc.stations_of(agreement)]
-    return (Reviews.objects.filter(station_id__in=station_ids, verified=True)
-            .select_related('station', 'song__artist').order_by('-created_at', '-pk'))
+def of_owner(reviews: QuerySet, owner: StationOwner | None) -> QuerySet:
+    """The reviews of the owner's stations that the public sees (none without an owner)."""
+    if owner is None:
+        return reviews.none()
+    return reviews.filter(station__owner=owner, station__disabled=False, verified=True)
 
 
 def unanswered(reviews: QuerySet) -> QuerySet:
@@ -52,35 +43,19 @@ def unanswered(reviews: QuerySet) -> QuerySet:
     return reviews.filter(WITH_MESSAGE, station_reply='')
 
 
-def unanswered_count(agreement: Agreement) -> int:
-    if agreement.kind != AgreementKind.STATION or not agreement.owner_id:
-        return 0
-    return unanswered(shown(agreement)).count()
-
-
-def listing(agreement: Agreement, filters: Filters) -> QuerySet:
-    reviews = shown(agreement)
-    if filters.station is not None:
-        reviews = reviews.filter(station=filters.station)
-    if filters.song is not None:
-        reviews = reviews.filter(song=filters.song)
-    return unanswered(reviews) if filters.unanswered else reviews
-
-
-def review_of(agreement: Agreement, pk: int) -> Reviews | None:
-    """One review the owner may answer (None: not one of its stations' public reviews)."""
-    return shown(agreement).filter(pk=pk).first()
+def unanswered_count(owner: StationOwner | None) -> int:
+    return unanswered(of_owner(Reviews.objects.all(), owner)).count()
 
 
 # Replies ---------------------------------------------------------------------------------------------------------
 
 def reply(review: Reviews, text: str, user) -> bool:
-    """Publish or edit the reply (review_replies.ReplyRefused when it can't); the reviewer's email goes out after
+    """Publish or edit the reply (review_replies.ReplyRefused when it can't); the reviewer's email is queued after
     the commit. False when nothing changed."""
     with transaction.atomic():
         changed = review_replies.upsert(review, text, user)
     if changed and review.email:
-        _after_commit(lambda: queue_reply_email(review.pk, review.station_reply_emailed_at))
+        _after_commit(lambda: queue_reply_email(review.pk))
     return changed
 
 
@@ -89,43 +64,45 @@ def delete_reply(review: Reviews) -> bool:
         return review_replies.delete(review)
 
 
-def reply_email_delay(last_emailed_at, now=None) -> int:
-    """Seconds until the reviewer may get the next email (0: now)."""
-    if last_emailed_at is None:
-        return 0
-    wait = (last_emailed_at + REPLY_EMAIL_INTERVAL - (now or timezone.now())).total_seconds()
-    return math.ceil(wait) if wait > 0 else 0
-
-
-def queue_reply_email(review_id: int, last_emailed_at):
+def queue_reply_email(review_id: int):
     from ..tasks.reviews import send_reply_email
 
-    send_reply_email.apply_async((review_id,), countdown=reply_email_delay(last_emailed_at))
+    send_reply_email.apply_async((review_id,), countdown=int(REPLY_EMAIL_DELAY.total_seconds()))
 
 
-def email_reply(review_id: int) -> tuple[str, int]:
-    """The reviewer's email with the reply, if it is still due: ('sent' | 'later' | 'nothing', seconds to wait).
-    Claimed with an update first, so two workers never send the same reply twice."""
+def start_of_day(moment) -> datetime:
+    """Midnight in Romania of the day `moment` falls on."""
+    local = moment.astimezone(ROMANIA)
+    return datetime.combine(local.date(), time.min, tzinfo=ROMANIA)
+
+
+def emailed_today(email: str, now) -> bool:
+    """Whether the address got a reply email today (Romania's day), for any review."""
+    return Reviews.objects.filter(email__iexact=email, station_reply_emailed_at__gte=start_of_day(now)).exists()
+
+
+def email_reply(review_id: int) -> str:
+    """The reviewer's email with the reply, if still due: 'sent', or why not. Claimed with an update first, so two
+    workers never send the same reply twice."""
     from . import emails
 
-    review = Reviews.objects.select_related('station', 'song__artist').filter(pk=review_id).first()
+    review = Reviews.objects.select_related('station').filter(pk=review_id).first()
     if review is None or not review.email or not review.public_reply or not review.verified:
-        return 'nothing', 0
+        return 'nothing'
     last = review.station_reply_emailed_at
     if last is not None and review.station_reply_at is not None and review.station_reply_at <= last:
-        return 'nothing', 0  # this text went out already
+        return 'sent already'  # this text went out
     now = timezone.now()
-    wait = reply_email_delay(last, now)
-    if wait:
-        return 'later', wait
+    if emailed_today(review.email, now):
+        return 'address emailed today'
     if not Reviews.objects.filter(pk=review.pk, station_reply_emailed_at=last).update(station_reply_emailed_at=now):
-        return 'nothing', 0  # another worker sent it
+        return 'sent already'  # another worker sent it
     try:
         emails.send(emails.review_reply(review))
     except Exception:
         Reviews.objects.filter(pk=review.pk, station_reply_emailed_at=now).update(station_reply_emailed_at=last)
         raise
-    return 'sent', 0
+    return 'sent'
 
 
 # The owner's email about a new review ------------------------------------------------------------------------------

@@ -7,9 +7,10 @@ from zoneinfo import ZoneInfo
 
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
+from django.urls import reverse
 
 from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Reviews
-from superapp.apps.radio_crestin.services import agreement_emails, agreement_terms, contact_notify
+from superapp.apps.radio_crestin.services import agreement_emails, agreement_terms, contact_notify, reviewer_email
 
 from ..models import PartnerAccount, TermsDecision, TermsVersion
 from . import accounts, terms
@@ -109,16 +110,25 @@ def _review_context(review: Reviews) -> dict:
 
 
 def review_reply(review: Reviews) -> EmailMessage:
-    """To the reviewer: the station's reply to their review, with its public page."""
-    context = {**_review_context(review), 'reply': review.public_reply,
-               'station_url': f'{agreement_terms.site_url()}/{review.station.slug}'}
-    return _message('review_reply', context, f'{review.station.title} v-a răspuns la recenzie', review.email)
+    """To whoever left an address on the review: the station's reply, the stars and the date, never the review's own
+    text (anyone can type anyone's address), the station's reviews on radiocrestin.ro and the "not me / stop" link."""
+    context = {
+        'station': review.station.title,
+        'stars': stars(review.stars),
+        'review': review,
+        'written_on': day(review.created_at),
+        'reply': review.public_reply,
+        'reviews_url': f'{agreement_terms.site_url()}/{review.station.slug}#reviews',
+        'stop_url': reviewer_email.stop_url(review),
+    }
+    return _message('review_reply', context, f'{review.station.title} a răspuns la o recenzie', review.email)
 
 
 def new_review(review: Reviews, account: PartnerAccount) -> EmailMessage:
-    """To the station owner's login: a new review with a message, and the link to answer it."""
-    context = {**_review_context(review), 'reply_url': accounts.absolute('review', review.pk),
-               'account_url': accounts.absolute('account'),
+    """To the station owner's login: a new review with a message, and the link to its page in the admin."""
+    context = {**_review_context(review),
+               'reply_url': accounts.portal_url(reverse('admin:partners_partnerreview_change', args=(review.pk,))),
+               'account_url': accounts.portal_url(reverse('admin:index')),
                'max_per_day': MAX_REVIEW_EMAILS_PER_DAY}
     return _message('review_new', context,
                     f'Recenzie nouă pentru {review.station.title}: {review.stars} din 5', account.user.email)

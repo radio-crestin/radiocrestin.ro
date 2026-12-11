@@ -1,236 +1,265 @@
-"""The portal's reviews: the owner sees its stations' public reviews (and only those), filters them, replies, edits and
-deletes the reply; the reviewer gets the reply by email at most every 10 minutes; the owner gets each new written
-review by email (switch in "Contul meu", 20 a day at most)."""
+"""A station owner's "Reviews" in the admin: its stations' public reviews only, the views and filters, the reply
+written, edited and deleted in dialogs (a hidden one only shows); the reviewer's reply email (10 minutes later, one a
+day per address, never the review's text, the stop link) and the owner's email per new written review."""
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import Artists, Reviews, Songs
-from superapp.apps.radio_crestin.services import review_replies
+from superapp.apps.radio_crestin.services import review_replies, reviewer_email
 from superapp.apps.radio_crestin.services.review_service import ReviewService
 
-from ..models import PartnerAccount
-from ..services import reviews
-from .helpers import PortalTestCase, producer_agreement, station_agreement
+from ..models import PartnerAccount, TermsVersion
+from ..services import accounts, answers, evidence, reviews, terms
+from .helpers import ORGANIZATION, PortalTestCase, producer_agreement, station_agreement
 
-EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 REPLY_EMAIL = 'superapp.apps.partners.tasks.reviews.send_reply_email.apply_async'
 OWNER_EMAIL = 'superapp.apps.partners.tasks.reviews.send_new_review_email.delay'
+ANSWER_EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 LISTENER = 'ascultator@exemplu.test'
+
+
+def changelist(**params):
+    from urllib.parse import urlencode
+
+    return reverse('admin:partners_partnerreview_changelist') + (f'?{urlencode(params)}' if params else '')
+
+
+def change(review):
+    return reverse('admin:partners_partnerreview_change', args=(review.pk,))
+
+
+def reply_url(review):
+    return reverse('admin:partners_partnerreview_reply', args=(review.pk,))
+
+
+def remove_url(review):
+    return reverse('admin:partners_partnerreview_remove_reply', args=(review.pk,))
 
 
 class ReviewsTestCase(PortalTestCase):
     def setUp(self):
         super().setUp()
-        with patch(EMAILS):
-            self.partner = self.onboard(station_agreement('radio-exemplu', 'radio-exemplu-kids'))
-        self.client.get(reverse('partners:home'))  # the first page after the steps marks them done
-        self.partner.refresh_from_db()
+        self.agreement = station_agreement('radio-exemplu', 'radio-exemplu-kids')
+        self.partner = self.ready_partner(self.agreement)
         self.station, self.kids = sorted(self.agreement.owner.stations.all(), key=lambda station: station.slug)
         self.other = station_agreement('alt-radio', email='alt@exemplu.test').owner.stations.get()
-        artist = Artists.objects.create(name='Grupul Exemplu')
-        self.song = Songs.objects.create(name='Cântarea nouă', artist=artist)
+        self.song = Songs.objects.create(name='Cântarea nouă', artist=Artists.objects.create(name='Grupul Exemplu'))
+        self.client.force_login(self.partner.user)
+
+    def ready_partner(self, agreement) -> PartnerAccount:
+        """A partner past its first steps (terms, owner), through the services, whatever page asks for them."""
+        account = self.account(agreement)
+        proof = evidence.Evidence(ip='127.0.0.1', session_id='test', email=account.user.email)
+        version = TermsVersion.objects.get(kind=agreement.kind, version='2026-12-09')
+        terms.accept(agreement, version, proof, terms.consents_for(agreement, version))
+        if agreement.owner_id:
+            with patch(ANSWER_EMAILS):
+                answers.save_ownership(agreement, ORGANIZATION, proof)
+        accounts.mark_onboarded(account)
+        account.refresh_from_db()
+        return account
 
     def review(self, station=None, ip='198.51.100.1', **fields) -> Reviews:
         fields.setdefault('stars', 5)
         return Reviews.objects.create(station=station or self.station, ip_address=ip, **fields)
 
 
-class ReviewsPageTests(ReviewsTestCase):
+class ReviewsListTests(ReviewsTestCase):
     def test_the_owner_sees_its_stations_public_reviews_only(self):
-        self.review(message='Mesaj de pe stația mea')
+        self.review(message='Mesaj de pe stația mea', email=LISTENER, user_identifier='device-secret')
         self.review(self.kids, message='Mesaj pentru copii', song=self.song)
         self.review(message='Neverificat', ip='198.51.100.2', verified=False)
         self.review(self.other, message='Al altcuiva')
-        page = self.client.get(reverse('partners:reviews'))
-        self.assertContains(page, 'Mesaj de pe stația mea')
-        self.assertContains(page, 'Mesaj pentru copii')
-        self.assertContains(page, 'Despre melodia „Cântarea nouă” – Grupul Exemplu')
-        self.assertNotContains(page, 'Neverificat')
-        self.assertNotContains(page, 'Al altcuiva')
-        self.assertContains(page, 'aria-label="5 din 5 stele"')
+        page = self.client.get(changelist())
+        self.assertEqual(page.status_code, 200)
+        text = page.content.decode()
+        for shown in ('Mesaj de pe stația mea', 'Mesaj pentru copii'):
+            self.assertIn(shown, text)
+        for hidden in ('Neverificat', 'Al altcuiva', LISTENER, '198.51.100.1', 'device-secret'):
+            self.assertNotIn(hidden, text)
 
-    def test_another_owner_s_review_or_station_is_a_404(self):
+    def test_another_owner_s_review_is_a_404_and_staff_get_403(self):
         foreign = self.review(self.other, message='Al altcuiva')
         unverified = self.review(message='Neverificat', ip='198.51.100.2', verified=False)
-        for pk in (foreign.pk, unverified.pk):
-            self.assertEqual(self.client.get(reverse('partners:review', args=(pk,))).status_code, 404)
-            self.assertEqual(self.client.post(reverse('partners:review', args=(pk,)), {'reply': 'Hei'}).status_code,
-                             404)
-            self.assertEqual(self.client.post(reverse('partners:review_reply_delete', args=(pk,))).status_code, 404)
-        self.assertEqual(self.client.get(reverse('partners:reviews'), {'station': self.other.pk}).status_code, 404)
-        self.assertEqual(self.client.get(reverse('partners:reviews'), {'song': 999999}).status_code, 404)
+        for review in (foreign, unverified):
+            for url in (change(review), reply_url(review), remove_url(review)):
+                self.assertEqual(self.client.get(url).status_code, 404, url)
+            self.assertEqual(self.client.post(reply_url(review), {'reply': 'Hei'}).status_code, 404)
         foreign.refresh_from_db()
         self.assertEqual(foreign.station_reply, '')
+        staff = get_user_model().objects.create_superuser(email='echipa@exemplu.test', password='x')
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(changelist()).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin:radio_crestin_reviews_changelist')).status_code, 200)
 
-    def test_filters_by_station_song_and_without_a_reply(self):
+    def test_the_staff_reviews_admin_is_refused_to_partners(self):
+        own = self.review(message='Frumos', email=LISTENER)
+        self.assertEqual(self.client.get(reverse('admin:radio_crestin_reviews_changelist')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin:radio_crestin_reviews_change', args=(own.pk,))).status_code,
+                         403)
+
+    def test_views_and_filters(self):
         self.review(message='Despre melodie', song=self.song)
         self.review(self.kids, message='Copiii')
         answered = self.review(message='Cu răspuns', ip='198.51.100.3')
         review_replies.upsert(answered, 'Mulțumim!', self.partner.user)
-        self.review(ip='198.51.100.4', stars=3)  # stars only: waits for nothing
+        self.review(ip='198.51.100.4', stars=2)  # stars only: waits for nothing
 
-        by_song = self.client.get(reverse('partners:reviews'), {'song': self.song.pk})
-        self.assertContains(by_song, 'Despre melodie')
-        self.assertNotContains(by_song, 'Copiii')
-        self.assertContains(by_song, 'Recenziile despre melodia „Cântarea nouă”')
+        waiting = self.client.get(changelist(view='unanswered')).content.decode()
+        self.assertIn('Despre melodie', waiting)
+        self.assertIn('Copiii', waiting)
+        self.assertNotIn('Cu răspuns', waiting)
+        self.assertNotIn('Stars only', waiting)
 
-        by_station = self.client.get(reverse('partners:reviews'), {'station': self.kids.pk})
-        self.assertContains(by_station, 'Copiii')
-        self.assertNotContains(by_station, 'Despre melodie')
+        by_song = self.client.get(changelist(song=self.song.pk, station=self.station.pk)).content.decode()
+        self.assertIn('Despre melodie', by_song)
+        self.assertNotIn('Copiii', by_song)
+        by_station = self.client.get(changelist(station=self.kids.pk)).content.decode()
+        self.assertIn('Copiii', by_station)
+        self.assertNotIn('Despre melodie', by_station)
+        # Another owner's station in the address shows nothing of theirs.
+        self.review(self.other, message='Al altcuiva', ip='198.51.100.9')
+        self.assertNotIn('Al altcuiva', self.client.get(changelist(station=self.other.pk)).content.decode())
 
-        waiting = self.client.get(reverse('partners:reviews'), {'unanswered': '1'})
-        self.assertContains(waiting, 'Despre melodie')
-        self.assertContains(waiting, 'Copiii')
-        self.assertNotContains(waiting, 'Cu răspuns')
-        self.assertNotContains(waiting, 'Doar stele')
-        self.assertEqual([tab['count'] for tab in waiting.context['tabs']], [4, 2])
+    def test_the_sidebar_offers_reviews_to_station_owners(self):
+        self.assertContains(self.client.get(reverse('admin:index')), changelist())
 
-    def test_twenty_a_page(self):
-        for index in range(23):
-            self.review(message=f'Recenzia {index}', ip=f'198.51.100.{index + 10}')
-        first = self.client.get(reverse('partners:reviews'))
-        self.assertEqual(len(first.context['page'].object_list), 20)
-        self.assertContains(first, '1 – 20 din 23')
-        second = self.client.get(first.context['next_url'])
-        self.assertContains(second, 'Recenzia 0')
-        self.assertContains(second, '21 – 23 din 23')
-
-    def test_home_counts_the_written_reviews_waiting(self):
-        self.assertContains(self.client.get(reverse('partners:home')), 'Nicio recenzie cu mesaj nu așteaptă')
-        self.review(message='Unu')
-        self.review(message='Doi', ip='198.51.100.2')
-        self.review(ip='198.51.100.3')
-        home = self.client.get(reverse('partners:home'))
-        self.assertContains(home, 'recenzii cu mesaj așteaptă răspunsul dumneavoastră')
-        self.assertContains(home, f'{reverse("partners:reviews")}?unanswered=1')
-        self.assertContains(home, reverse('partners:reviews'))
-
-    def test_a_producer_has_no_reviews(self):
-        self.client.logout()
-        with patch(EMAILS):
-            self.onboard(producer_agreement())
-        self.assertEqual(self.client.get(reverse('partners:reviews')).status_code, 404)
-        self.assertNotContains(self.client.get(reverse('partners:home')), reverse('partners:reviews'))
+    def test_a_producer_sees_no_reviews(self):
+        self.review(message='Frumos')
+        producer = self.ready_partner(producer_agreement())
+        self.client.force_login(producer.user)
+        page = self.client.get(changelist())
+        self.assertNotContains(page, 'Frumos', status_code=page.status_code)
 
 
 class ReplyTests(ReviewsTestCase):
     def test_reply_edit_and_delete(self):
         review = self.review(message='Frumos', email=LISTENER)
-        url = reverse('partners:review', args=(review.pk,))
-        back = f'{reverse("partners:reviews")}?unanswered=1'
-        page = self.client.get(url, {'next': back})
-        self.assertContains(page, 'Răspundeți la recenzie')
-        self.assertContains(page, 'adresa lui nu o vedeți')
+        page = self.client.get(change(review))
+        self.assertContains(page, 'Frumos')
+        self.assertContains(page, reply_url(review))
         self.assertNotContains(page, LISTENER)
+        self.assertContains(self.client.get(reply_url(review)), 'you never see their address')
 
         with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(url, {'reply': 'Mulțumim!\r\nVă așteptăm.', 'next': back})
-        self.assertRedirects(response, f'{back}#recenzie-{review.pk}', fetch_redirect_response=False)
-        queued.assert_called_once_with((review.pk,), countdown=0)
+            self.client.post(reply_url(review), {'reply': 'Mulțumim!\r\nVă așteptăm.'})
+        queued.assert_called_once_with((review.pk,), countdown=600)
         review.refresh_from_db()
         self.assertEqual((review.station_reply, review.station_reply_by), ('Mulțumim!\nVă așteptăm.',
                                                                             self.partner.user))
+        page = self.client.get(change(review))
+        self.assertContains(page, remove_url(review))
+        self.assertContains(page, 'Mulțumim!<br>Vă așteptăm.')
 
-        self.assertContains(self.client.get(url), 'Modificați răspunsul')
         with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
-            self.client.post(url, {'reply': 'Mulțumim mult!'})
+            self.client.post(reply_url(review), {'reply': 'Mulțumim mult!'})
         queued.assert_called_once()
 
-        delete = reverse('partners:review_reply_delete', args=(review.pk,))
-        self.assertContains(self.client.get(delete), 'Ștergeți răspunsul?')
-        response = self.client.post(delete, {'next': 'https://rau.exemplu.test/'})
-        self.assertRedirects(response, f'{reverse("partners:reviews")}#recenzie-{review.pk}',
-                             fetch_redirect_response=False)
+        self.assertContains(self.client.get(remove_url(review)), 'Delete reply?')
+        self.client.post(remove_url(review), {'confirm': 'yes'})
         review.refresh_from_db()
         self.assertEqual(review.station_reply, '')
 
     def test_no_email_without_the_reviewer_s_address(self):
         review = self.review(message='Frumos')
         with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reverse('partners:review', args=(review.pk,)), {'reply': 'Mulțumim!'})
+            self.client.post(reply_url(review), {'reply': 'Mulțumim!'})
         queued.assert_not_called()
         review.refresh_from_db()
         self.assertEqual(review.station_reply, 'Mulțumim!')
 
     def test_an_empty_or_long_reply_is_refused(self):
         review = self.review(message='Frumos')
-        url = reverse('partners:review', args=(review.pk,))
-        self.assertContains(self.client.post(url, {'reply': '   '}), 'Scrieți răspunsul.', status_code=422)
-        self.assertContains(self.client.post(url, {'reply': 'x' * 2001}), 'cel mult 2000', status_code=422)
+        self.assertContains(self.client.post(reply_url(review), {'reply': '   '}), 'Write the reply.',
+                            status_code=422)
+        self.assertContains(self.client.post(reply_url(review), {'reply': 'x' * 2001}), 'at most 2000',
+                            status_code=422)
         review.refresh_from_db()
         self.assertEqual(review.station_reply, '')
 
-    def test_a_reply_staff_hid_only_shows(self):
+    def test_a_reply_the_team_hid_only_shows(self):
         review = self.review(message='Frumos')
         review_replies.upsert(review, 'Ceva nepotrivit', self.partner.user)
         review_replies.hide(review)
-        url = reverse('partners:review', args=(review.pk,))
-        page = self.client.get(url)
-        self.assertContains(page, 'a ascuns acest răspuns')
-        self.assertNotContains(page, 'name="reply"')
-        self.assertEqual(self.client.post(url, {'reply': 'Altceva'}).status_code, 422)
-        self.client.post(reverse('partners:review_reply_delete', args=(review.pk,)))
+        page = self.client.get(change(review))
+        self.assertContains(page, 'The Radio Creștin team hid your reply')
+        self.assertNotContains(page, remove_url(review))
+        self.client.post(reply_url(review), {'reply': 'Altceva'})
+        self.client.post(remove_url(review), {'confirm': 'yes'})
         review.refresh_from_db()
         self.assertEqual(review.station_reply, 'Ceva nepotrivit')
-        self.assertContains(self.client.get(reverse('partners:reviews')), 'Ascuns de echipa Radio Creștin')
-
-    def test_the_review_emails_switch(self):
-        account = self.client.get(reverse('partners:account'))
-        self.assertContains(account, 'name="review_emails"')
-        self.client.post(reverse('partners:review_emails'), {})
-        self.assertFalse(PartnerAccount.objects.get(pk=self.partner.pk).review_emails)
-        self.client.post(reverse('partners:review_emails'), {'review_emails': 'on'})
-        self.assertTrue(PartnerAccount.objects.get(pk=self.partner.pk).review_emails)
 
 
 class ReplyEmailTests(ReviewsTestCase):
-    def test_the_reviewer_gets_the_reply_with_our_address_only(self):
-        review = self.review(message='Frumos', email=LISTENER, song=self.song)
+    def replied(self, **fields) -> Reviews:
+        review = self.review(**{'message': 'Textul meu personal', 'email': LISTENER, **fields})
         review_replies.upsert(review, 'Mulțumim!', self.partner.user)
-        self.assertEqual(reviews.email_reply(review.pk), ('sent', 0))
+        return review
+
+    def test_the_email_carries_the_reply_and_the_stop_link_never_the_review_s_text(self):
+        review = self.replied(song=self.song)
+        self.assertEqual(reviews.email_reply(review.pk), 'sent')
         message = mail.outbox[-1]
         self.assertEqual(message.to, [LISTENER])
         self.assertEqual(message.reply_to, ['contact@radiocrestin.ro'])
-        self.assertIn('Radio Exemplu v-a răspuns', message.subject)
-        for text in ('Frumos', 'Mulțumim!', 'Cântarea nouă', 'https://www.radiocrestin.ro/radio-exemplu'):
+        self.assertIn('Radio Exemplu a răspuns', message.subject)
+        for text in ('Mulțumim!', 'https://www.radiocrestin.ro/radio-exemplu#reviews', '5 din 5',
+                     '/api/v1/reviews/email/'):
             self.assertIn(text, message.body)
-        self.assertNotIn('radio@exemplu.test', message.body + ' '.join(message.to + message.reply_to))
-        # The same text never twice.
-        self.assertEqual(reviews.email_reply(review.pk), ('nothing', 0))
+        for secret in ('Textul meu personal', 'Cântarea nouă', 'radio@exemplu.test'):
+            self.assertNotIn(secret, message.body + message.subject)
+        self.assertEqual(reviews.email_reply(review.pk), 'sent already')
 
-    def test_an_edit_waits_for_the_ten_minutes(self):
-        review = self.review(message='Frumos', email=LISTENER)
-        review_replies.upsert(review, 'Mulțumim!', self.partner.user)
-        reviews.email_reply(review.pk)
-        review.refresh_from_db()
-        review_replies.upsert(review, 'Mulțumim mult!', self.partner.user)
-        outcome, wait = reviews.email_reply(review.pk)
-        self.assertEqual(outcome, 'later')
-        self.assertTrue(500 < wait <= 600)
-        with patch(REPLY_EMAIL) as queued:
-            reviews.queue_reply_email(review.pk, review.station_reply_emailed_at)
-        self.assertGreater(queued.call_args.kwargs['countdown'], 500)
-
-        Reviews.objects.filter(pk=review.pk).update(
-            station_reply_emailed_at=timezone.now() - timedelta(minutes=11),
-            station_reply_at=timezone.now() - timedelta(minutes=1))
-        self.assertEqual(reviews.email_reply(review.pk), ('sent', 0))
-        self.assertIn('Mulțumim mult!', mail.outbox[-1].body)
+    def test_one_reply_email_a_day_per_address(self):
+        first, second = self.replied(), self.replied(station=self.kids, ip='198.51.100.2')
+        self.assertEqual(reviews.email_reply(first.pk), 'sent')
+        self.assertEqual(reviews.email_reply(second.pk), 'address emailed today')
+        # An edit the same day isn't sent either.
+        first.refresh_from_db()
+        review_replies.upsert(first, 'Mulțumim mult!', self.partner.user)
+        self.assertEqual(reviews.email_reply(first.pk), 'address emailed today')
+        # The next day it goes.
+        Reviews.objects.filter(pk=first.pk).update(station_reply_emailed_at=timezone.now() - timedelta(days=2),
+                                                   station_reply_at=timezone.now() - timedelta(days=1))
+        self.assertEqual(reviews.email_reply(second.pk), 'sent')
         self.assertEqual(len(mail.outbox), 2)
 
     def test_nothing_for_a_hidden_or_deleted_reply(self):
-        review = self.review(message='Frumos', email=LISTENER)
-        review_replies.upsert(review, 'Mulțumim!', self.partner.user)
+        review = self.replied()
         review_replies.hide(review)
-        self.assertEqual(reviews.email_reply(review.pk), ('nothing', 0))
+        self.assertEqual(reviews.email_reply(review.pk), 'nothing')
         review_replies.show(review)
         review_replies.delete(review)
-        self.assertEqual(reviews.email_reply(review.pk), ('nothing', 0))
+        self.assertEqual(reviews.email_reply(review.pk), 'nothing')
         self.assertEqual(mail.outbox, [])
+
+    def test_the_stop_link_takes_the_address_off(self):
+        review = self.replied()
+        reviews.email_reply(review.pk)
+        link = reviewer_email.stop_url(review).split('radiocrestin.ro', 1)[1]
+        self.client.logout()
+        page = self.client.get(link)
+        self.assertContains(page, 'Ștergeți adresa mea')
+        self.assertNotContains(page, LISTENER)
+        self.assertEqual(page['Cache-Control'], 'private, no-store')
+        self.assertContains(self.client.post(link), 'Am șters adresa')
+        review.refresh_from_db()
+        self.assertEqual(review.email, '')
+        self.assertContains(self.client.get(link), 'Linkul nu mai este valabil', status_code=404)
+        self.assertContains(self.client.get(link[:-3] + 'abc/'), 'Linkul nu mai este valabil', status_code=404)
+
+    def test_a_new_address_makes_the_old_link_stop(self):
+        review = self.replied()
+        link = reviewer_email.stop_url(review).split('radiocrestin.ro', 1)[1]
+        Reviews.objects.filter(pk=review.pk).update(email='altcineva@exemplu.test')
+        self.client.post(link)
+        review.refresh_from_db()
+        self.assertEqual(review.email, 'altcineva@exemplu.test')
 
 
 class NewReviewEmailTests(ReviewsTestCase):
@@ -247,7 +276,8 @@ class NewReviewEmailTests(ReviewsTestCase):
         self.assertEqual(message.to, ['radio@exemplu.test'])
         self.assertIn('Recenzie nouă pentru Radio Exemplu: 4 din 5', message.subject)
         self.assertIn('Frumos!', message.body)
-        self.assertIn(f'https://admin.exemplu.test/parteneri/recenzii/{result["review"]["id"]}/', message.body)
+        self.assertIn(f'https://admin.exemplu.test/portal/partners/partnerreview/{result["review"]["id"]}/change/',
+                      message.body)
         self.assertEqual(message.reply_to, ['contact@radiocrestin.ro'])
 
     def test_stars_only_are_not_emailed(self):
@@ -270,4 +300,3 @@ class NewReviewEmailTests(ReviewsTestCase):
     def test_an_owner_without_a_finished_login_gets_nothing(self):
         PartnerAccount.objects.filter(pk=self.partner.pk).update(onboarded_at=None)
         self.assertEqual(reviews.notify_owner(self.write()['review']['id']), 'off')
-

@@ -5,10 +5,10 @@
 {{ stars }} ({{ review.stars }} din 5), {{ written_on }}
 „{{ review.message }}”
 
-Puteți răspunde aici; răspunsul apare public sub recenzie, pe site și în aplicații:
+Puteți răspunde din portalul partenerilor; răspunsul apare public sub recenzie, pe site și în aplicații:
 {{ reply_url }}
 
-Primiți câte un e-mail pentru fiecare recenzie nouă cu mesaj, cel mult {{ max_per_day }} pe zi; pe celelalte le vedeți în portal. Le puteți opri din „Contul meu”: {{ account_url }}
+Primiți câte un e-mail pentru fiecare recenzie nouă cu mesaj, cel mult {{ max_per_day }} pe zi; pe toate le vedeți la „Recenzii” în portal. Le puteți opri din „Contul meu”: {{ account_url }}
 
 Mulțumesc,
 {{ sender_name }}
