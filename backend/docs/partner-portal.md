@@ -51,8 +51,7 @@ stopped. Then the home page.
 
 ## The home page and the rest
 
-- A station owner: "Ascultători" (now, on average and listening hours over 7 days; "Statistici" below), a card per
-  station (logo, name, where it shows), each with its page (name, logo, website,
+- A station owner: a card per station (logo, name, where it shows), each with its page (name, logo, website,
   Facebook, stream address, its own email / phone / WhatsApp, "take it out of Radio Creștin"); the logo editor, the
   stream check and "the same number as the phone" are radio_crestin's form fields (`radio_crestin/widgets/`; the
   station's page answers with their wider policy, `StreamCheckPolicyMixin`); the owner's public
@@ -65,38 +64,6 @@ IP, browser, session and the confirmations of the partner's latest explicit acce
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. A partner sees
 and changes only its own agreement's owner and stations (404 otherwise); every change is a POST through a Django
 form with CSRF; logos are kept in private storage with the answer.
-
-## Statistici (station owners)
-
-`/parteneri/statistici/` (a nav item, and a summary on the home page) and `/parteneri/statistici/melodii/`: the
-owner's own stations only (`?station=<id>` narrows to one; another owner's station is a 404; a producer gets 404),
-over the 7 or 30 days that ended yesterday (`?days=7|30`). Views `views/stats.py`, numbers `services/stats.py`.
-Aggregates only: nothing about one listener (device, IP, email, browser) is read or shown.
-
-- **Ascultători**: listeners now (the station's count reported in the last hour plus Radio Creștin's stream
-  listeners, as the apps add them), on average, the peak (one station), listening hours (listeners × time), songs
-  played; the average per day (the day's peak as a dashed line for one station), the average per hour of the day
-  (Bucharest time) with the three busiest named, each station side by side, and "Cum numărăm" saying how each is
-  counted. Several stations together add their averages (listeners at the same moment).
-- **Melodii**: the songs played in the period (cover, title, artist), plays, listeners on average while each played,
-  its verified reviews on the owner's stations (all of them: count and average stars) and the latest three inline
-  (stars, words, date, the station for an owner of several); searchable by title or artist, sorted by plays,
-  rating or reviews, 25 a page. Each links to the reviews page, `partners:reviews`, once the portal has one.
-- Charts: the admin theme's bar chart (SVG drawn on the server, hover and arrow keys by the theme's script), its
-  screen-reader words in Romanian (`components/bar_chart.py`, `templates/partners/charts/`).
-- Where the numbers come from: the **listening days** (`radio_crestin/services/listening_days.py`), filled from the
-  now-playing history, which keeps only 7 days. A history row is written when a station's song or listener count
-  changes, so its count stands until the station's next row, at most 30 minutes (a longer silence is a gap, not an
-  audience). `station_listening_days` keeps per station and Bucharest day the listener-seconds, the seconds with a
-  count (their ratio is the time-weighted average), the peak, plays (song starts with a known song), different
-  songs, and both per hour of the day; kept for good (a row per station a day). `station_song_days` keeps per song,
-  station and day the plays and the audience while it played; kept 35 days. The hourly task
-  `update-listening-days` (behind `SETUP_SCHEDULED_TASKS`) fills each day once it is over and the history holds it
-  whole (from 00:30 the next day); its first run fills what the history still holds (the backfill).
-  `manage.py fill_listening_days` does the same, `--again` recomputes the days already filled.
-- Fast: a handful of queries per page whatever the stations, days, songs or reviews (tests assert it); each result is
-  cached per owner (`overview_cache.kept`: 5 minutes, a minute for "now"), and left behind when new days are filled
-  (`LISTENING`) or a review changes (`REVIEWS`).
 
 ## Terms and their versions
 

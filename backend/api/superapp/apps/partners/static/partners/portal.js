@@ -14,15 +14,6 @@ document.addEventListener("alpine:init", () => {
       return this.ownerType === value ? "on" : "";
     },
   }));
-
-  // A filter form (Statistici's station, the songs' order): choosing sends it; its button is only for pages without
-  // scripts.
-  window.Alpine.data("autoSubmit", () => ({
-    manual: false,
-    submit(event) {
-      event.target.form.requestSubmit();
-    },
-  }));
 });
 
 // Unfold's app.js (the theme component needs it) writes a chosen file's name into the first text field three levels

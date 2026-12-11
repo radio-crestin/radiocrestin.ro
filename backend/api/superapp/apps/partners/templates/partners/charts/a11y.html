@@ -1,3 +1,0 @@
-{% comment %}The theme's chart a11y part (components/charts/_a11y.html) in Romanian: how to read the chart by keyboard, the point the arrows reached (elChart writes it), and every number as a table.{% endcomment %}<p class="el-sr" id="{{ uid }}-keys">Folosiți săgețile pentru a citi fiecare valoare.</p>
-<p class="el-sr" aria-live="polite" x-ref="live"></p>
-<div class="el-sr"><table><caption>{% firstof title summary %}</caption><thead><tr>{% for head in table.head %}<th scope="col">{{ head }}</th>{% endfor %}</tr></thead><tbody>{% for row in table.rows %}<tr><th scope="row">{{ row.x }}</th>{% for value in row.values %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
