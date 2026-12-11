@@ -20,9 +20,9 @@ PORTAL_EMAILS = {
 
 
 def is_partner(user) -> bool:
-    from .models import PartnerAccount
+    from .access import is_partner as partner
 
-    return bool(getattr(user, 'pk', None)) and not user.is_staff and PartnerAccount.objects.filter(user=user).exists()
+    return partner(user)
 
 
 def on_portal(request) -> bool:

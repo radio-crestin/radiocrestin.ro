@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 
 from superapp.apps.radio_crestin.models import (
@@ -138,6 +139,12 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertContains(page, 'Radio Exemplu Kids')
         self.assertContains(page, reverse('partners:station', args=(self.kids.pk,)))
         self.assertContains(page, 'Date de contact publice')
+
+    @override_settings(SUPERAPP_THEME_ACCENT='#CF1919')
+    def test_the_portal_wears_the_projects_accent_as_the_admin_does(self):
+        self.assertContains(self.client.get(reverse('partners:home')), '--primary:#CF1919')
+        self.client.logout()
+        self.assertContains(self.client.get(reverse('partners:login')), '--primary:#CF1919')
 
     def test_a_station_update_waits_for_review_as_an_answer(self):
         with patch(EMAILS) as emails, self.captureOnCommitCallbacks(execute=True):

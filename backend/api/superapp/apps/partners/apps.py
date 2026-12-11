@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.db.models.signals import post_migrate
 from django.utils.translation import gettext_lazy as _
 
 
@@ -9,4 +10,8 @@ class PartnersConfig(AppConfig):
     verbose_name = _("Partners")
 
     def ready(self):
+        from .access import sync_after_migrate
         from .signals import reviews  # noqa: F401  (connects the owner's email about a new review)
+
+        # After every migrate: the "Parteneri" group as the partner admins declare it (access.py).
+        post_migrate.connect(sync_after_migrate, dispatch_uid='superapp_partners_sync_group')

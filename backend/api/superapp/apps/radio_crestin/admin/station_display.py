@@ -40,7 +40,14 @@ def station_status(station):
         key = UNCHECKED
     else:
         key = LIVE
+    if key == DOWN and uptime.status_since:
+        return key, down_for(uptime)
     return key, STATION_STATUS_WORDS[key]
+
+
+def down_for(uptime):
+    """"Down for 2 h", from when the station went down (the uptime row's status_since)."""
+    return _('Down for %(lasted)s') % {'lasted': station_health.lasted(uptime.status_since)}
 
 
 # The uptime task's report for a station whose checks are off: "up", 0 ms, never really checked.
@@ -135,6 +142,13 @@ def uptime_status(uptime):
     else:
         key = UP if uptime.is_up else DOWN
     return key, UPTIME_WORDS[key]
+
+
+def state_since(uptime):
+    """When the station's current state (up or down) began; None when not known or when nothing checks it."""
+    if uptime.status_since is None or uptime_skipped(uptime):
+        return None
+    return uptime.status_since
 
 
 def uptime_up_q():

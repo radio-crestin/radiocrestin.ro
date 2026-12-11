@@ -157,8 +157,9 @@ class MyModelAdmin(SuperAppModelAdmin):
   `DASHBOARD_CALLBACK` (`views/overview.py`). Widgets: `radio_crestin/overview_widgets.py` (registered in `apps.py`; `radio_crestin/widgets/` is the partner form fields); their
   numbers, one aggregate query each and what each means: `services/overview.py`; which stations need attention:
   `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
-- The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`) and uptime keeps only each station's
-  latest report: widgets on them show older buckets as gaps, and "down since" is not known.
+- The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`): widgets on it show older buckets as
+  gaps. Uptime keeps only each station's latest report, plus `status_since`, when its current state (up or down)
+  began: the uptime service moves it in the same UPDATE when `is_up` flips ("Down for 2 h · since 14:05").
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:

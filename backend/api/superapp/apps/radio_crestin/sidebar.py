@@ -1,8 +1,13 @@
-"""The admin's sidebar: Radio Creștin's pages grouped by what staff do, in admin_portal's sidebar builder.
+"""The admin's sidebar: Radio Creștin's pages grouped by what staff do, in admin_portal's sidebar builder, and the
+partners' own (station owners and music producers sign in to the same admin, partners/access.py).
 
 Lists shown as one section with tabs (an admin's ``ui_section``) get one sidebar entry that points at the section's
 first list and stays current on all of them. The shared apps' own groups (users, backups, Celery) are folded into
 Administration by ``fold_shared_groups``, which the project's settings call after every app has added its entries.
+
+The role switch: staff's pages (PAGES, CONFIGURATION, Overview) never show to a partner and the partners' pages
+(PARTNER_PAGES) only to partners, whatever their permissions; the shared apps' pages need permissions partners
+don't hold.
 """
 
 from __future__ import annotations
@@ -12,7 +17,7 @@ from typing import Any
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.sidebar import BUILDER_KEY, add_sidebar_item, register_sidebar_group
+from superapp.apps.admin_portal.sidebar import BUILDER_KEY, add_sidebar_item, allowed, register_sidebar_group
 
 GROUPS = (
     ("stations", _("Stations"), 10),
@@ -49,6 +54,16 @@ PAGES = (
     ("partners", _("Terms"), "policy", ("partners.termsversion", "partners.termsdecision"), "", ""),
 )
 
+# The partners' pages: (group, title, icon, link, who, g-key shortcut or ""). The link is a list ("partners.<model>"
+# of a PartnerModelAdmin, its view permission needed) or a page's URL name ("admin:..."); who: "all", "station"
+# (station owners) or "producer" (music producers).
+PARTNER_GROUPS = (
+    ("partner", "", 1),
+)
+PARTNER_PAGES = (
+    ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
+)
+
 # Configuration pages staff open rarely: under Administration › Configuration.
 CONFIGURATION = (
     (_("Station platforms"), ("stationplatformsettings",)),
@@ -79,12 +94,41 @@ def _on_any(model_names: tuple[str, ...]):
     return active
 
 
+def _is_partner(request) -> bool:
+    from superapp.apps.partners.access import is_partner_request  # noqa: PLC0415
+
+    return is_partner_request(request)
+
+
+def for_staff(*permissions: str):
+    """A sidebar ``permission``: staff holding these permissions, never a partner."""
+    holds = allowed(*permissions)
+
+    def check(request) -> bool:
+        return not _is_partner(request) and holds(request)
+
+    return check
+
+
+def for_partners(who: str = "all", *permissions: str):
+    """A sidebar ``permission``: a partner of this kind ("all", "station", "producer"), holding these permissions."""
+    holds = allowed(*permissions)
+
+    def check(request) -> bool:
+        from superapp.apps.partners import access  # noqa: PLC0415
+
+        kinds = {"all": access.is_partner_request, "station": access.is_station_owner, "producer": access.is_producer}
+        return kinds[who](request) and holds(request)
+
+    return check
+
+
 def _item(title: Any, icon: str, model_names: tuple[str, ...], shortcut: str = "", count: str = "") -> dict:
     item = {
         "title": title,
         "icon": icon,
         "link": _changelist(model_names[0]),
-        "permission": "{}.view_{}".format(*app_and_model(model_names[0])),
+        "permission": for_staff("{}.view_{}".format(*app_and_model(model_names[0]))),
     }
     if len(model_names) > 1:
         item["active"] = _on_any(model_names)
@@ -95,10 +139,37 @@ def _item(title: Any, icon: str, model_names: tuple[str, ...], shortcut: str = "
     return item
 
 
+def _partner_item(title: Any, icon: str, link: str, who: str, shortcut: str = "") -> dict:
+    if link.startswith("admin:"):
+        item = {"title": title, "icon": icon, "link": reverse_lazy(link), "permission": for_partners(who)}
+    else:
+        item = {
+            "title": title,
+            "icon": icon,
+            "link": _changelist(link),
+            "permission": for_partners(who, "{}.view_{}".format(*app_and_model(link))),
+        }
+    if shortcut:
+        item["shortcut"] = shortcut
+    return item
+
+
+def add_partner_pages(main_settings: dict) -> None:
+    add_sidebar_item(main_settings, "home", {
+        "title": _("Home"), "icon": "home", "link": reverse_lazy("admin:index"), "shortcut": "h",
+        "permission": for_partners(),
+    })
+    for key, title, order in PARTNER_GROUPS:
+        register_sidebar_group(main_settings, key, title, order=order)
+    for order, (group, title, icon, link, who, shortcut) in enumerate(PARTNER_PAGES):
+        add_sidebar_item(main_settings, group, _partner_item(title, icon, link, who, shortcut), order=order * 10)
+
+
 def add_pages(main_settings: dict) -> None:
     register_sidebar_group(main_settings, "home", "", order=0)  # no heading: the overview opens the sidebar
     add_sidebar_item(main_settings, "home", {
         "title": _("Overview"), "icon": "home", "link": reverse_lazy("admin:index"), "shortcut": "h",
+        "permission": for_staff(),
     })
     for key, title, order in GROUPS:
         register_sidebar_group(main_settings, key, title, order=order)
@@ -108,7 +179,9 @@ def add_pages(main_settings: dict) -> None:
         "title": _("Configuration"),
         "icon": "sliders",
         "items": [_item(title, "", model_names) for title, model_names in CONFIGURATION],
+        "permission": for_staff(),
     }, order=60)
+    add_partner_pages(main_settings)
 
 
 def _url_names(group: dict) -> set[str]:
