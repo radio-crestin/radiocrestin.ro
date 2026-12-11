@@ -12,12 +12,13 @@ from ..services import accounts
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 PASSWORD = 'Ceva-lung-si-greu-42'  # a test value only  gitleaks:allow
-ORGANIZATION = {
+OWNER = {
     'owner_type': 'organization', 'legal_name': 'Asociația Exemplu', 'tax_id': 'RO123456',
     'registration_number': '', 'address': 'Str. Exemplu 1, Cluj-Napoca', 'country': 'România', 'rights_info': '',
-    'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte',
-    'representative_email': 'ana@exemplu.test', 'representative_phone': '0712 345 678',
+    'representative_phone': '0712 345 678',
 }
+REPRESENTATIVE = {'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte'}
+ORGANIZATION = {**OWNER, **REPRESENTATIVE}  # "My account › Owner": both on one page
 
 
 def make_station(slug: str, title: str = '', **extra) -> Stations:
@@ -60,19 +61,24 @@ class PortalTestCase(TestCase):
         self.client.force_login(account.user)
         return account
 
+    def name_owner(self, **overrides):
+        return self.client.post(reverse('admin:partners_start_owner'), {**OWNER, **overrides})
+
+    def name_representative(self, **overrides):
+        return self.client.post(reverse('admin:partners_start_representative'), {**REPRESENTATIVE, **overrides})
+
     def accept_terms(self):
         version = first_version(self.agreement.kind)
         form = {f'consent_{item["key"]}': 'on' for item in version.consents}
         return self.client.post(reverse('admin:partners_start_terms'), form)
 
-    def identify(self, **overrides):
-        return self.client.post(reverse('admin:partners_start_owner'), {**ORGANIZATION, **overrides})
-
     def onboard(self, agreement: Agreement):
-        """A signed-in partner past the first steps."""
+        """A signed-in partner past the first steps: an organization, its representative, the terms."""
         self.agreement = agreement
         account = self.sign_in(agreement)
+        self.name_owner()
+        self.name_representative()
         self.accept_terms()
-        self.identify()
         agreement.refresh_from_db()
+        account.refresh_from_db()
         return account

@@ -63,17 +63,28 @@ Signing in, out and the forgotten password are the admin's (allauth: lockouts, r
 
 ## The first steps, in order, can't be skipped
 
-1. The password (the link above).
-2. The terms (`/portal/partener/incepe/termeni/`): the current version's confirmations, each ticked
-   (`TermsDecision`, explicit).
-3. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
-   entity, with its fiscal code and registration number) or an individual, with its legal details; an organization
-   names its legal representative (name, role, email, phone); an individual is its own (role "Titular", the login's
-   email). Saved into the owner (`apply_legal_details`) and recorded as an
-   `AgreementAnswer` (evidence), with the signer's copy of the email.
+Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views/onboarding.py`,
+`templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
-The guard sends the partner to the first step not done (`services/onboarding.py`, `views/pages.py`); they resume
-where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home page.
+1. The password (the link above; the address shown, disabled).
+2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
+   phone (not published) and its rights.
+3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
+   address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
+4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each
+   confirmation ticked (`TermsDecision`, explicit). Then the owner and the representative become an accepting
+   `AgreementAnswer` (evidence, with these confirmations; into the owner at once, `apply_legal_details`), and the
+   signer's copy goes to the account's address.
+
+Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can be opened again from the stepper. The
+guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
+done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
+
+Then a station owner goes through its stations, one at a time (`…/statii/<id>/`, "Station 1 of 3": "Change
+details"'s form, "Save and continue" records an answer for review, "Later" puts it off); after the last, Home.
+The guide isn't forced: leaving it, Home shows "Complete your stations' details" until each station was saved or
+put off (`PartnerAccount.guided_stations`). A producer goes to Home after the terms.
 
 ## The partner's pages
 

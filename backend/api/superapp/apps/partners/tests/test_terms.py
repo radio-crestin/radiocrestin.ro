@@ -199,4 +199,4 @@ class DecidingTests(TermsTestCase):
         self.assertIn(f'/portal/acces/{code}/', mail.outbox[-1].body)
         self.assertRedirects(self.set_password(code), reverse('admin:index'), fetch_redirect_response=False)
         self.assertTrue(PartnerAccount.objects.filter(agreement=self.agreement).exists())
-        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))
+        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_owner'))

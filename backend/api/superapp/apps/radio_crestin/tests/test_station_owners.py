@@ -106,7 +106,9 @@ class PageTests(OwnerTestCase):
         self.assertEqual(draft.owner, self.owner)  # its next update email lists it too
 
         self.owner.refresh_from_db()
-        self.assertEqual((self.owner.legal_name, self.owner.representative_email), ('Asociația Elim', 'ana@radioelim.ro'))
+        self.assertEqual((self.owner.legal_name, self.owner.representative_name), ('Asociația Elim', 'Ana Pop'))
+        # The old page's representative email stays in its answer (evidence); the owner keeps none.
+        self.assertEqual(AgreementAnswer.objects.latest('created_at').representative_email, 'ana@radioelim.ro')
         self.assertEqual(self.owner.phone, '')  # public contacts wait for the review
 
     def test_a_company_signed_on_an_old_page_stays_in_its_answer_and_makes_an_organization(self):

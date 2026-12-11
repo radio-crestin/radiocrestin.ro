@@ -21,7 +21,7 @@ from .evidence import Evidence
 
 logger = logging.getLogger(__name__)
 
-REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_email', 'representative_phone')
+REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_phone')
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,6 @@ def reject(account: PartnerAccount, evidence: Evidence) -> Rejected:
             'name': agreement.owner.name if agreement.owner_id else agreement.title,
             'decline_reason': f'A respins termenii {version.version} în portalul partenerilor.',
         }
-        answer.values['representative_email'] = answer.values['representative_email'] or email
         rc.record(agreement, answer, ip=evidence.ip, country_code=evidence.country_code,
                   user_agent=evidence.user_agent)
         stations = list(agreement.owner.stations.filter(disabled=False)) if agreement.owner_id else []
