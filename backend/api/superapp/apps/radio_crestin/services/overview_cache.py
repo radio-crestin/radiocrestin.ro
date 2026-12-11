@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.cache import caches
 
 STATIONS, INBOX, AGREEMENTS, ANNOUNCEMENTS, REVIEWS = 'stations', 'inbox', 'agreements', 'announcements', 'reviews'
+LISTENING = 'listening'  # the stations' listening days (services/listening_days.py), for the partner portal
 
 
 def _cache():
