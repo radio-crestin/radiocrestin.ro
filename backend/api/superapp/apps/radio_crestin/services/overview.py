@@ -1,0 +1,407 @@
+"""The numbers of the admin's Overview (/portal/, widgets.py): one aggregate query per widget, returned as plain data
+that widgets.py draws. What each number is made of:
+
+- Stations: enabled stations (`disabled=False`) and their issues (services/station_health.py), from each station's
+  latest uptime report and now-playing row.
+- Listening now: Radio Creștin's own listeners (HLS sessions active in the last minute, `ListeningSessions`, which
+  holds only live sessions) plus the listeners the stations' own stream servers report (`StationsNowPlaying.listeners`
+  of reports from the last hour). The apps' "listeners" add the same two.
+- Reported listeners, songs played, top songs: the now-playing history (`StationsNowPlayingHistory`), kept
+  NOW_PLAYING_HISTORY_RETENTION_DAYS (7 by default): a window or comparison reaching further back shows gaps, never
+  zeros. A play is one song start on one station (a song row and its listener-count rows share the start).
+- New songs: songs created in the period (scrapers and pods create a song the first time they hear it).
+"""
+
+import os
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+from django.db.models import Avg, Count, F, Max, Q, Subquery, Sum, Value
+from django.db.models import Window as Over
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce, Lower, Trunc
+from django.utils import timezone
+
+from superapp.apps.admin_portal.ui.dashboard import Rows
+from superapp.apps.admin_portal.ui.dashboard.periods import Window, next_bucket
+
+from ..models import (
+    Agreement, Announcement, AnnouncementStatus, AppUsers, ContactMessage, ListeningSessions, PushSchedule, Reviews,
+    Songs, Stations, StationsNowPlayingHistory,
+)
+from ..models.agreements import AgreementStatus
+from ..models.contact_messages import ContactStatus
+from . import station_health
+
+LISTED = 5  # rows a list widget shows
+LIVE_SESSION = timedelta(minutes=1)  # an HLS session counts as listening while active this recently (the apps' count)
+FRESH_REPORT = timedelta(hours=1)  # a station's listener count counts while reported this recently
+
+type Points = list[tuple[datetime, float | int | None]]
+
+
+def history_kept_since(now: datetime | None = None) -> datetime:
+    """The oldest moment the now-playing history still holds (tasks/delete_old_now_playing_history.py)."""
+    days = int(os.getenv('NOW_PLAYING_HISTORY_RETENTION_DAYS', '7'))
+    return (now or timezone.now()) - timedelta(days=days)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Metrics over the window
+
+
+@dataclass(frozen=True)
+class Metric:
+    """A metric card's numbers: the window's value and the compared period's (None when not compared or not kept),
+    and both per bucket."""
+
+    value: float | int | None
+    previous: float | int | None
+    points: Points
+    compare_points: Points = field(default_factory=list)
+
+    @property
+    def empty(self) -> bool:
+        return not any(y for _x, y in self.points) and not any(y for _x, y in self.compare_points)
+
+
+def _series(totals: dict[datetime, float], window: Window, kept_since: datetime | None) -> tuple[Points, Points]:
+    """The window's buckets and the compared period's at the same positions. A bucket that ended before `kept_since`
+    (the data is no longer kept) is a gap, not a zero; a comparison that starts before it is left out."""
+    def at(bucket: datetime) -> float | int | None:
+        if kept_since is not None and next_bucket(bucket, window.interval) <= kept_since:
+            return None
+        return totals.get(bucket, 0)
+
+    current = [(bucket, at(bucket)) for bucket in window.buckets()]
+    if not window.compared or (kept_since is not None and window.compare_start < kept_since):
+        return current, []
+    return current, [(bucket, at(then)) for bucket, then in zip(window.buckets(), window.compare_buckets(), strict=False)]
+
+
+def _summed(totals: dict[datetime, float], window: Window, kept_since: datetime | None = None) -> Metric:
+    current, compared = _series(totals, window, kept_since)
+    return Metric(
+        value=sum(y for _x, y in current if y is not None),
+        previous=sum(y for _x, y in compared if y is not None) if compared else None,
+        points=current,
+        compare_points=compared,
+    )
+
+
+def _averaged(totals: dict[datetime, float], window: Window, kept_since: datetime | None = None) -> Metric:
+    """The mean of the buckets that have data (a quiet bucket is not a zero audience)."""
+    current, compared = _series(totals, window, kept_since)
+
+    def mean(points: Points) -> float | None:
+        values = [y for _x, y in points if y]
+        return round(sum(values) / len(values)) if values else None
+
+    return Metric(mean(current), mean(compared) if compared else None, current, compared)
+
+
+def _bucketed(queryset, window: Window, moment: str, **aggregate) -> dict[datetime, float]:
+    """One query: the aggregate per bucket of the field `moment`, in the window and the period it is compared with."""
+    rows = (
+        queryset.filter(window.created_q(moment))
+        .annotate(bucket=Trunc(moment, window.interval))
+        .values('bucket').annotate(**aggregate).order_by('bucket')
+    )
+    (name,) = aggregate
+    return {row['bucket']: row[name] or 0 for row in rows}
+
+
+def _summed_per_station(queryset, window: Window, moment, aggregate) -> dict[datetime, float]:
+    """One query: `aggregate` per bucket and station, added up across stations per bucket."""
+    rows = (
+        queryset.filter(window.created_q('timestamp'))
+        .annotate(bucket=Trunc(moment, window.interval))
+        .values('bucket', 'station_id').annotate(value=aggregate).order_by()
+    )
+    totals: dict[datetime, float] = {}
+    for row in rows:
+        totals[row['bucket']] = totals.get(row['bucket'], 0) + (row['value'] or 0)
+    return totals
+
+
+def _song_start():
+    return Coalesce('song_started_at', 'timestamp')
+
+
+def reported_listeners(window: Window, now: datetime | None = None) -> Metric:
+    """The stations' own listener counts: each station's average in a bucket, added up across stations; the card's
+    value is the average bucket."""
+    history = StationsNowPlayingHistory.objects.filter(listeners__isnull=False)
+    totals = _summed_per_station(history, window, 'timestamp', Avg('listeners'))
+    return _averaged({bucket: round(total) for bucket, total in totals.items()}, window, history_kept_since(now))
+
+
+def songs_played(window: Window, now: datetime | None = None) -> Metric:
+    """Song starts with a known song, counted once per station and start, in the bucket the song started in."""
+    plays = StationsNowPlayingHistory.objects.filter(song__isnull=False)
+    totals = _summed_per_station(plays, window, _song_start(), Count(_song_start(), distinct=True))
+    return _summed(totals, window, history_kept_since(now))
+
+
+def new_songs(window: Window) -> Metric:
+    return _summed(_bucketed(Songs.objects.all(), window, 'created_at', count=Count('pk')), window)
+
+
+def stations_with_song_info(window: Window, now: datetime | None = None) -> Metric:
+    """How many stations reported a known song in each bucket (a drop is a scraper or pod outage); the card's value is
+    the average bucket."""
+    history = StationsNowPlayingHistory.objects.filter(song__isnull=False)
+    totals = _bucketed(history, window, 'timestamp', stations=Count('station_id', distinct=True))
+    return _averaged(totals, window, history_kept_since(now))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Now
+
+
+@dataclass(frozen=True)
+class StationCounts:
+    enabled: int
+    live: int
+    down: int
+    not_reporting: int
+
+    @property
+    def empty(self) -> bool:
+        return not self.enabled
+
+
+def station_counts(now: datetime | None = None) -> StationCounts:
+    """Enabled stations by uptime: live (up and reporting), down, not reporting (one query)."""
+    now = now or timezone.now()
+    counts = Stations.objects.filter(disabled=False).aggregate(
+        enabled=Count('pk'),
+        down=Count('pk', filter=station_health.down_q()),
+        not_reporting=Count('pk', filter=~station_health.down_q() & station_health.not_reporting_q(now)),
+    )
+    live = counts['enabled'] - counts['down'] - counts['not_reporting']
+    return StationCounts(counts['enabled'], live, counts['down'], counts['not_reporting'])
+
+
+@dataclass(frozen=True)
+class StationIssue:
+    pk: int
+    title: str
+    thumbnail_url: str
+    issue: int
+    since: datetime | None
+    reason: str
+
+    @property
+    def label(self) -> str:
+        return station_health.LABELS[self.issue]
+
+    @property
+    def tone(self) -> str:
+        return station_health.TONES[self.issue]
+
+
+def stations_needing_attention(now: datetime | None = None, shown: int = LISTED) -> Rows:
+    """Enabled stations with an issue, the most serious first, then the most recent: the first `shown` and how many
+    there are (one query)."""
+    now = now or timezone.now()
+    rows = (
+        Stations.objects.filter(station_health.needs_attention_q(now))
+        .annotate(
+            issue=station_health.issue(now), since=station_health.issue_since(now),
+            reason=KeyTextTransform('reason', 'latest_station_uptime__raw_data'), in_all=Over(Count('pk')),
+        )
+        .order_by('issue', F('since').desc(nulls_last=True), 'title')
+        .values('pk', 'title', 'thumbnail_url', 'issue', 'since', 'reason', 'in_all')[:shown]
+    )
+    issues = [
+        StationIssue(row['pk'], row['title'], row['thumbnail_url'] or '', row['issue'], row['since'], row['reason'] or '')
+        for row in rows
+    ]
+    return Rows(issues, rows[0]['in_all'] if issues else 0)
+
+
+@dataclass(frozen=True)
+class ListeningNow:
+    ours: int  # Radio Creștin's HLS listeners
+    reported: int  # the stations' own counts
+
+    @property
+    def total(self) -> int:
+        return self.ours + self.reported
+
+
+def listening_now(now: datetime | None = None) -> ListeningNow:
+    """Radio Creștin's live HLS listeners and the enabled stations' fresh listener counts (one query: the HLS count is
+    a subquery of the stations' sum)."""
+    now = now or timezone.now()
+    ours = (
+        ListeningSessions.objects.filter(is_active=True, last_activity__gte=now - LIVE_SESSION)
+        .order_by().values('is_active').annotate(n=Count('pk')).values('n')
+    )
+    fresh = Q(latest_station_now_playing__updated_at__gte=now - FRESH_REPORT)
+    counts = Stations.objects.filter(disabled=False).aggregate(
+        reported=Sum('latest_station_now_playing__listeners', filter=fresh), ours=Max(Subquery(ours)),
+    )
+    return ListeningNow(ours=counts['ours'] or 0, reported=counts['reported'] or 0)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Lists
+
+
+def _rows(queryset, shown: int = LISTED) -> Rows:
+    """The first `shown` rows and how many there are in all, in one query (a window count over the whole set)."""
+    rows = list(queryset.annotate(in_all=Over(Count('pk')))[:shown])
+    return Rows(rows, rows[0].in_all if rows else 0)
+
+
+def new_contact_messages(shown: int = LISTED) -> Rows:
+    return _rows(ContactMessage.objects.filter(status=ContactStatus.NEW).order_by('-created_at'), shown)
+
+
+def latest_reviews(shown: int = LISTED) -> Rows:
+    return _rows(Reviews.objects.select_related('station', 'song__artist').order_by('-created_at'), shown)
+
+
+@dataclass(frozen=True)
+class Played:
+    pk: int
+    name: str
+    artist: str
+    plays: int
+    stations: int
+
+
+def top_songs(window: Window, shown: int = LISTED) -> list[Played]:
+    """The songs most stations played in the window, then the most played (one query). Only songs with an artist:
+    station names, jingles and news come without one, and one station looping an album would fill the list."""
+    rows = (
+        StationsNowPlayingHistory.objects
+        .filter(timestamp__gte=window.start, timestamp__lt=window.end, song__artist__isnull=False)
+        .values('song_id', 'song__name', 'song__artist__name')
+        .annotate(stations=Count('station_id', distinct=True), plays=Count(_song_start(), distinct=True))
+        .order_by('-stations', '-plays', 'song__name')[:shown]
+    )
+    return [
+        Played(row['song_id'], row['song__name'], row['song__artist__name'], row['plays'], row['stations'])
+        for row in rows
+    ]
+
+
+@dataclass(frozen=True)
+class Audience:
+    pk: int
+    title: str
+    thumbnail_url: str
+    average: int
+    peak: int
+
+
+def top_stations(window: Window, shown: int = LISTED) -> list[Audience]:
+    """The stations whose own servers reported the most listeners in the window, on average (one query)."""
+    rows = (
+        StationsNowPlayingHistory.objects
+        .filter(timestamp__gte=window.start, timestamp__lt=window.end, listeners__isnull=False)
+        .values('station_id', 'station__title', 'station__thumbnail_url')
+        .annotate(average=Avg('listeners'), peak=Max('listeners'))
+        .filter(peak__gt=0)
+        .order_by('-average', 'station__title')[:shown]
+    )
+    return [
+        Audience(row['station_id'], row['station__title'], row['station__thumbnail_url'] or '',
+                 round(row['average']), row['peak'])
+        for row in rows
+    ]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Breakdowns
+
+
+AGREEMENT_ORDER = (
+    AgreementStatus.ACCEPTED, AgreementStatus.OPENED, AgreementStatus.SENT, AgreementStatus.NOT_SENT,
+    AgreementStatus.DECLINED,
+)
+
+
+@dataclass(frozen=True)
+class Agreements:
+    by_status: list[tuple[str, str, int]]  # (status, label, count) in AGREEMENT_ORDER
+    to_review: int
+
+    @property
+    def total(self) -> int:
+        return sum(count for _status, _label, count in self.by_status)
+
+
+def agreements() -> Agreements:
+    """Agreements by status, and how many have changes to review (one query)."""
+    counts = Agreement.objects.aggregate(
+        to_review=Count('pk', filter=Q(to_review=True)),
+        **{status.value: Count('pk', filter=Q(status=status)) for status in AGREEMENT_ORDER},
+    )
+    return Agreements([(s.value, s.label, counts[s.value]) for s in AGREEMENT_ORDER], counts['to_review'])
+
+
+@dataclass(frozen=True)
+class Platforms:
+    by_platform: list[tuple[str, int]]  # (platform as the apps send it, devices), the most first
+
+    @property
+    def total(self) -> int:
+        return sum(count for _platform, count in self.by_platform)
+
+
+def app_devices(window: Window, shown: int = 4) -> Platforms:
+    """Devices that opened an app since the window's start, by platform; the rest added up as "" (one query)."""
+    rows = (
+        AppUsers.objects.filter(device_last_seen_at__gte=window.start, device_last_seen_at__lt=window.end)
+        .values(platform=Coalesce(Lower('device_platform'), Value(''))).annotate(n=Count('pk')).order_by('-n', 'platform')
+    )
+    counts = [(row['platform'], row['n']) for row in rows]
+    rest = sum(n for _platform, n in counts[shown:])
+    return Platforms(counts[:shown] + ([('', rest)] if rest else []))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Announcements
+
+
+NEXT, LAST_SENT = 'next', 'last_sent'
+
+
+@dataclass(frozen=True)
+class AnnouncementsNow:
+    next: Announcement | None  # the next to start, or whose notification goes at its start
+    last_sent: Announcement | None  # the latest notification sent
+
+    @property
+    def empty(self) -> bool:
+        return self.next is None and self.last_sent is None
+
+    @property
+    def open_rate(self) -> float | None:
+        """The share of the phones the last notification reached that opened it, in percent."""
+        sent = self.last_sent
+        return sent.push_opens / sent.push_sent_count * 100 if sent and sent.push_sent_count else None
+
+
+def announcements_now(now: datetime | None = None) -> AnnouncementsNow:
+    """The next announcement to start (an active one starting later, or one whose notification is confirmed for its
+    start) and the latest notification sent, with its reach (one query: a union of the two)."""
+    now = now or timezone.now()
+    columns = ('pk', 'title', 'status', 'starts_at', 'push_schedule', 'push_confirmed_at', 'push_sent_at',
+               'push_sent_count', 'push_opens')
+    upcoming = (
+        Announcement.objects.filter(Q(status=AnnouncementStatus.ACTIVE) | Q(
+            push_schedule=PushSchedule.AT_START, push_confirmed_at__isnull=False, push_sent_at__isnull=True,
+        ), starts_at__gt=now)
+        .annotate(part=Value(NEXT)).order_by('starts_at').only(*columns)[:1]
+    )
+    sent = (
+        Announcement.objects.filter(push_sent_at__isnull=False)
+        .annotate(part=Value(LAST_SENT)).order_by('-push_sent_at').only(*columns)[:1]
+    )
+    found = {announcement.part: announcement for announcement in upcoming.union(sent, all=True)}
+    return AnnouncementsNow(found.get(NEXT), found.get(LAST_SENT))

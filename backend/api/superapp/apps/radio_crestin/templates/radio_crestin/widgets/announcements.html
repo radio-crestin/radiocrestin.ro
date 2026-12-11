@@ -1,0 +1,16 @@
+{% load i18n ui %}{% comment %}
+"Announcements" (widgets.py): the next one to start, then the last notification sent with how many opened it. Each a
+link to its announcement. Context: data (services/overview.py AnnouncementsNow).
+{% endcomment %}<ul class="el-wlist">{% with next=data.next sent=data.last_sent %}{% if next %}<li>
+    <span class="el-wlist-main">
+        <a href="{% url 'admin:radio_crestin_announcement_change' next.pk %}">{{ next.title }}</a>
+        <span class="el-wlist-sub">{% blocktrans with when=next.starts_at|ui_short_date %}Starts {{ when }}{% endblocktrans %}{% if next.push_schedule == "at_start" and next.push_confirmed_at %} · {% trans "with a notification" %}{% endif %}</span>
+    </span>
+    <span class="el-wlist-end">{% if next.status == "active" %}{% pill "info" _("Scheduled") %}{% else %}{% pill "neutral" next.get_status_display %}{% endif %}</span>
+</li>{% endif %}{% if sent %}<li>
+    <span class="el-wlist-main">
+        <a href="{% url 'admin:radio_crestin_announcement_change' sent.pk %}">{{ sent.title }}</a>
+        <span class="el-wlist-sub">{% blocktrans with when=sent.push_sent_at|ui_short_date reached=sent.push_sent_count|floatformat:"0g" count phones=sent.push_sent_count %}Notification sent {{ when }} to {{ reached }} phone{% plural %}Notification sent {{ when }} to {{ reached }} phones{% endblocktrans %}</span>
+    </span>
+    <span class="el-wlist-end">{% blocktrans with opened=sent.push_opens|floatformat:"0g" %}{{ opened }} opened{% endblocktrans %}{% if data.open_rate is not None %} · {{ data.open_rate|floatformat:1 }}%{% endif %}</span>
+</li>{% endif %}{% endwith %}</ul>

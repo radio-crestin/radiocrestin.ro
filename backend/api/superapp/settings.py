@@ -314,8 +314,12 @@ CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 # Shared apps (superapp-labs): this project's choices
 ######################################################################
 SUPERAPP_SITE_NAME = "Radio Creștin"
-# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model.
-UNFOLD = {"SIDEBAR": {"show_all_applications": False}}
+# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model. The home
+# page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py, widgets.py).
+UNFOLD = {
+    "SIDEBAR": {"show_all_applications": False},
+    "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
+}
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
 ACCOUNT_LOGIN_BY_CODE_ENABLED = False
