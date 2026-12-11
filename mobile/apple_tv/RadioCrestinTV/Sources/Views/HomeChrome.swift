@@ -106,7 +106,8 @@ struct HomeChrome: View {
                     // section is their line only: over the whole room above
                     // them it kept Up from reaching the scrubber.
                     .focusSection()
-                    .padding(.top, HomeLayout.heroControlsTop)
+                    .padding(.top, HomeLayout.heroControlsTop(
+                        scrubberRoom: hero.station.kind == .playlist))
             }
             corner(hero: hero?.station)
         }

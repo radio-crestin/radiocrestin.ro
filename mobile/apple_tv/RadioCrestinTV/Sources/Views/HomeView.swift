@@ -32,27 +32,33 @@ enum HomeLayout {
     /// The player's lines: a long title slides within them.
     static let heroLinesWidth: CGFloat = 820
     // The lines and the buttons, one group in the middle of the artwork's
-    // height, with the room of a playlist item's scrubber between them
-    // for every station: from one station to the next, nothing moves (the
-    // user: "when i press next, there is no layout shift keep the station
-    // name, listeners, song title and so on the same"). A radio leaves
-    // that room empty. The same golden spacing around each piece.
+    // height, the gap between them the golden part of the room above and
+    // under it (the user: "there is some space between metadata and the
+    // controls.. remove that space and align things properly"; every
+    // station kept a playlist item's scrubber room there, empty for a
+    // radio). The lines stand in the same place for every station (the
+    // user: "when i press next, there is no layout shift"); a playlist
+    // station's scrubber comes between them and its buttons.
     static let goldenRatio: CGFloat = 1.618
     /// The scrubber's height (`VodProgressBar`): its dot's box, then the
     /// times under it.
     static let scrubberHeight: CGFloat = 36 + 4 + 22
     private static var groupRoom: CGFloat {
-        heroArtworkSide - HomeHero.linesHeight - scrubberHeight - heroPlaySide
+        heroArtworkSide - HomeHero.linesHeight - heroPlaySide
     }
-    /// From the artwork's top to the station's line.
-    static let heroLinesInset: CGFloat =
-        (groupRoom / (2 + 2 / goldenRatio)).rounded()
-    private static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
+    /// From the artwork's top to the station's line, as from the buttons to
+    /// its lower edge.
+    static let heroLinesInset: CGFloat = (groupRoom / (2 + 1 / goldenRatio)).rounded()
+    /// Between the lines and the buttons, and around a scrubber.
+    static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
     /// From the top of the screen to a playlist item's scrubber.
     static let scrubberTop: CGFloat =
         heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
-    /// From the top of the screen to the hero's buttons.
-    static let heroControlsTop: CGFloat = scrubberTop + scrubberHeight + groupGap
+    /// From the top of the screen to the hero's buttons: a playlist
+    /// station's under its scrubber's room.
+    static func heroControlsTop(scrubberRoom: Bool) -> CGFloat {
+        scrubberRoom ? scrubberTop + scrubberHeight + groupGap : scrubberTop
+    }
     /// From the top of the screen to the line over the title: a
     /// playlist's, which opens its items (`HomeChrome`).
     static let heroSubtitleTop: CGFloat =
