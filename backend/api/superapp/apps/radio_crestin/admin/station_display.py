@@ -286,6 +286,22 @@ SECTION_TABS = {
 }
 
 
+def titled(model, field_path, title):
+    """A list_filter entry: the theme's filter for `field_path` (admin_portal.ui.filters) under `title`, the
+    column's name or a plain one, not the field's verbose name ("Timestamp", "Station Type")."""
+    from django.contrib.admin.utils import get_fields_from_path
+
+    from superapp.apps.admin_portal.ui.filters import filter_for
+
+    base = filter_for(get_fields_from_path(model, field_path)[-1])
+
+    def __init__(self, *args, **kwargs):
+        base.__init__(self, *args, **kwargs)
+        self.title = title
+
+    return field_path, type(f'Titled{base.__name__}', (base,), {'__init__': __init__})
+
+
 class SearchWords:
     """One phrase for what a list's search finds (`ui_search_words`, "title, URL or station"): the search box says
     "Search by ..." and "No results" says "Try searching by ...", not the columns' names ("media url")."""

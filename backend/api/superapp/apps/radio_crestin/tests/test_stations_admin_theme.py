@@ -399,6 +399,22 @@ class LiveListsTests(StationsThemeTestCase):
         self.assertEqual(len(counts), 1)  # the station's rows only: no count of the whole history
         self.assertIn('WHERE', counts[0])
 
+    def test_filters_are_named_as_the_columns(self):
+        titles = {
+            'stations': ['Update email', 'Disabled', 'Public', 'Type', 'Live transcoding', 'Check uptime',
+                         'Song changes come from', 'Feature the latest post', 'Groups', 'Created at'],
+            'stationsnowplaying': ['Station', 'Started', 'Last report'],
+            'stationsuptime': ['Up', 'Station', 'Checked'],
+            'stationsnowplayinghistory': ['Started', 'Station', 'Source'],
+            'stationsmetadatafetch': ['Scraper', 'Dirty metadata', 'Station', 'Created at'],
+        }
+        for model, expected in titles.items():
+            with self.subTest(model=model):
+                response = self.client.get(reverse(f'admin:radio_crestin_{model}_changelist'))
+                self.assertEqual([str(spec.title) for spec in response.context['cl'].filter_specs], expected)
+        started = reverse('admin:radio_crestin_stationsnowplaying_changelist') + '?timestamp__date__gte=2000-01-01'
+        self.assertEqual(self.client.get(started).status_code, 200)
+
     def test_the_section_tabs_are_named(self):
         response = self.client.get(reverse('admin:radio_crestin_stationsuptime_changelist'))
         section = response.context['ui_section']

@@ -22,7 +22,8 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
     ui_section = show.LIVE_SECTION
     list_display = ['song_cell', 'station_cell', 'started_cell', 'listeners', 'source_cell', 'timestamp']
     default_hidden_columns = ('timestamp',)
-    list_filter = ['timestamp', 'station', 'timestamp_source']
+    list_filter = [show.titled(StationsNowPlayingHistory, 'timestamp', _("Started")), 'station',
+                   show.titled(StationsNowPlayingHistory, 'timestamp_source', _("Source"))]
     search_fields = ['station__title', 'song__name', 'song__artist__name']
     readonly_fields = [
         'timestamp', 'song_started_at', 'station', 'song', 'listeners',

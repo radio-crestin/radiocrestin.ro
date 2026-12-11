@@ -22,7 +22,8 @@ class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperA
     ui_empty_text = _("A station's scrapers appear here once added from its page.")
     list_display = ['category_cell', 'station_cell', 'url_cell', 'priority', 'dirty_metadata', 'created_at']
     default_hidden_columns = ('created_at',)
-    list_filter = ['station_metadata_fetch_category', 'dirty_metadata', 'station', 'created_at']
+    list_filter = [show.titled(StationsMetadataFetch, 'station_metadata_fetch_category', _("Scraper")),
+                   show.titled(StationsMetadataFetch, 'dirty_metadata', _("Dirty metadata")), 'station', 'created_at']
     search_fields = ['station__title', 'url', 'station_metadata_fetch_category__slug']
     list_select_related = ['station', 'station_metadata_fetch_category']
     readonly_fields = ['created_at', 'updated_at']

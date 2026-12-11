@@ -24,7 +24,8 @@ class StationsNowPlayingAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppM
     ui_live = 30
     list_display = ['song_cell', 'station_cell', 'status_badge', 'started_cell', 'reported_cell', 'listeners']
     ui_status_column = 'status_badge'
-    list_filter = ['station', 'timestamp', 'updated_at']
+    list_filter = ['station', show.titled(StationsNowPlaying, 'timestamp', _("Started")),
+                   show.titled(StationsNowPlaying, 'updated_at', _("Last report"))]
     search_fields = ['station__title', 'song__name', 'song__artist__name']
     autocomplete_fields = ['song']
     readonly_fields = ['created_at', 'updated_at', 'raw_data', 'error_preview']

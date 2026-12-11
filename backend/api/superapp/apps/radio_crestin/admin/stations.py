@@ -174,8 +174,12 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
                     'order_cell', 'website', 'updated_at']
     default_hidden_columns = ('website', 'updated_at')
     ui_status_column = 'status_badge'
-    list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'check_uptime',
-                   'metadata_timestamp_source', 'feature_latest_post', 'groups', 'created_at']
+    list_filter = [
+        UpdateEmailFilter, 'disabled', 'is_public',
+        *(show.titled(Stations, name, FIELD_LABELS[name]) for name in (
+            'station_type', 'transcode_enabled', 'check_uptime', 'metadata_timestamp_source', 'feature_latest_post')),
+        'groups', 'created_at',
+    ]
     list_per_page = 100  # every station (~90) on one page
     search_fields = ['title', 'slug', 'website', 'email']
     ui_quick_filters = (

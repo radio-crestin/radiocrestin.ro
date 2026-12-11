@@ -20,7 +20,8 @@ class StationsUptimeAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModel
     ui_live = 30
     list_display = ['station_cell', 'status_badge', 'latency_cell', 'checked_cell', 'checked_by_cell', 'problem_cell']
     ui_status_column = 'status_badge'
-    list_filter = ['is_up', 'station', 'timestamp']
+    list_filter = [show.titled(StationsUptime, 'is_up', _("Up")), 'station',
+                   show.titled(StationsUptime, 'timestamp', _("Checked"))]
     search_fields = ['station__title']
     readonly_fields = ['created_at', 'updated_at', 'raw_data']
     list_select_related = ['station']
