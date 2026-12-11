@@ -4742,6 +4742,7 @@ msgstr "SuperApp"
 #: superapp/apps/admin_portal/ui/search.py
 #: superapp/apps/authentication/directory/diagnose.py
 #: superapp/apps/radio_crestin/foreign_labels.py
+#: superapp/apps/radio_crestin/sidebar.py
 msgid "Settings"
 msgstr "Setări"
 
@@ -12363,8 +12364,8 @@ msgid "We are still checking changes you sent. Until then, you see here the deta
 msgstr "Avem modificări de la dumneavoastră pe care încă le verificăm. Până atunci, aici vedeți datele trimise."
 
 #: superapp/apps/partners/templates/partners/admin/home.html
-msgid "A day is counted once it is over: today's numbers show tomorrow. Only totals: nothing about any one listener."
-msgstr "O zi se numără după ce s-a încheiat: cifrele de azi apar mâine. Doar totaluri: nimic despre vreun ascultător anume."
+msgid "A day's numbers appear the next day. We show only totals, never anything about one listener."
+msgstr "Cifrele unei zile apar a doua zi. Arătăm doar totaluri, niciodată date despre un ascultător anume."
 
 #: superapp/apps/partners/templates/partners/admin/home.html
 msgid "Your pages are in the menu on the left."
@@ -12668,13 +12669,23 @@ msgstr "Salvează datele"
 msgid "New picture"
 msgstr "Imagine nouă"
 
+#. Translators: on a phone the title has ~160 px beside "+ Add" and "Edit": a soft hyphen (U+00AD) in a long
+#. word says where it may break ("dumnea\u00advoastră").
 #: superapp/apps/partners/views/home.py
-msgid "All your stations"
-msgstr "Toate stațiile dumneavoastră"
+#, python-format
+msgid "All your stations (%(count)s)"
+msgstr "Toate stațiile dumnea­voastră (%(count)s)"
 
 #: superapp/apps/partners/views/home.py
-msgid "All stations"
-msgstr "Toate stațiile"
+#, python-format
+msgctxt "stations"
+msgid "All (%(count)s)"
+msgstr "Toate (%(count)s)"
+
+#: superapp/apps/partners/views/home.py
+msgctxt "stations"
+msgid "All"
+msgstr "Toate"
 
 #: superapp/apps/partners/views/onboarding.py
 msgctxt "partner first steps"
@@ -19353,4 +19364,3 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
-

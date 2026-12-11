@@ -14,9 +14,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from .registry import Rows, Widget, WidgetQuery, register_widget, unregister_widget
+from .registry import Rows, Widget, WidgetQuery, register_dashboard_params, register_widget, unregister_widget
 
-__all__ = ["DashboardFilters", "DashboardPage", "Rows", "Widget", "WidgetQuery", "register_widget", "unregister_widget"]
+__all__ = [
+    "DashboardFilters", "DashboardPage", "Rows", "Widget", "WidgetQuery", "register_dashboard_params", "register_widget",
+    "unregister_widget",
+]
 
 
 def __getattr__(name: str) -> Any:
