@@ -36,7 +36,8 @@ Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of t
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
 dates); only the texts it leaves in English are added here, also those newer than its Romanian (read from its English
 catalogue). `djangojs.po` does the same for the admin's JavaScript that Django ships (the permission picker, the
-calendar); our JavaScript takes its words from the page. A text of ours that Django also has ("Save", "Cancel")
+calendar), and keeps our overrides of Django's own wording there (an entry whose text Django still has, with a
+comment saying why: its "%s disponibil" for the plural lists); our JavaScript takes its words from the page. A text of ours that Django also has ("Save", "Cancel")
 is translated here, by the glossary: the project catalogue wins. What other apps never pass through gettext (allauth's
 and Celery beat's field names, Django's permission names, stored in English) gets its words from
 `radio_crestin/foreign_labels.py`, at startup, without a migration. Error pages (400-500 and a refused form) are the

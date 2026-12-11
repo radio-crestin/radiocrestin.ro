@@ -4742,6 +4742,7 @@ msgstr "SuperApp"
 #: superapp/apps/admin_portal/ui/search.py
 #: superapp/apps/authentication/directory/diagnose.py
 #: superapp/apps/radio_crestin/foreign_labels.py
+#: superapp/apps/radio_crestin/sidebar.py
 msgid "Settings"
 msgstr "Setări"
 
