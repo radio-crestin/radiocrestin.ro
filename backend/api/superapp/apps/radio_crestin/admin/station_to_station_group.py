@@ -12,7 +12,7 @@ from . import station_display as show
 
 
 @admin.register(StationToStationGroup, site=superapp_admin_site)
-class StationToStationGroupAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationToStationGroupAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add station to group")
@@ -37,8 +37,7 @@ class StationToStationGroupAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
             form.base_fields['station_to_station_group_order'].label = _("Order in the group")
         return form
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station or group")
+    ui_search_words = _("station or group")  # the search box and "No results"
 
     @display(description=_("Station"), ordering='station__title')
     def station_cell(self, obj):
