@@ -4029,14 +4029,14 @@ msgstr "General"
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/account.html
 #: superapp/apps/admin_portal/ui/models.py
 msgid "Light"
-msgstr "Luminoasă"
+msgstr "Clară"
 
 #: site-packages/unfold/templates/unfold/helpers/theme_switch.html
 #: site-packages/unfold/templates/unfold/helpers/theme_switch_dropdown.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/account.html
 #: superapp/apps/admin_portal/ui/models.py
 msgid "Dark"
-msgstr "Întunecată"
+msgstr "Închisă"
 
 #: site-packages/unfold/templates/unfold/helpers/theme_switch.html
 #: site-packages/unfold/templates/unfold/helpers/theme_switch_dropdown.html
@@ -4044,7 +4044,7 @@ msgstr "Întunecată"
 #: superapp/apps/admin_portal/ui/models.py
 #: superapp/apps/admin_portal/ui/timeline.py
 msgid "System"
-msgstr "Ca sistemul"
+msgstr "Sistem"
 
 #: site-packages/unfold/templates/unfold/helpers/unauthenticated_header.html
 #: superapp/apps/authentication/templates/admin/login.html
