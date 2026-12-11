@@ -13,7 +13,16 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from ..second_factor import NEXT_SESSION_KEY
-from .helpers import PASSWORD, add_passkey_row, add_totp, confirm_second_factor, make_user, save_session, totp_code
+from .helpers import (
+    PASSWORD,
+    add_passkey_row,
+    add_totp,
+    confirm_second_factor,
+    make_user,
+    save_session,
+    second_factor_required,
+    totp_code,
+)
 
 APP_TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 ALLAUTH_PASSKEY_TEMPLATES = Path(allauth.__file__).resolve().parent / "templates" / "mfa" / "webauthn"
@@ -90,6 +99,7 @@ class PasskeyPageTests(TestCase):
         self.assertEqual(_inline_scripts_without_nonce(body), [])
 
 
+@second_factor_required
 class ContinueTests(TestCase):
     def setUp(self):
         self.user = make_user()

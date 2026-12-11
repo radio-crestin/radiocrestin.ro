@@ -1,7 +1,8 @@
 """Second factor with allauth.mfa: who must have one, and holding a fresh sign-in until it is set up.
 
-Staff and superusers must have an authenticator app (TOTP) or a passkey. Recovery codes are a backup, never the
-only factor.
+Staff and superusers must have an authenticator app (TOTP) or a passkey, unless the project sets
+``SUPERAPP_SECOND_FACTOR_REQUIRED = False``: then the second factor is each account's choice. Recovery codes are a
+backup, never the only factor.
 
 Nobody is locked out by the requirement: a staff user without a second factor signs in as before, and the sign-in
 is then held on the setup page (``SecondFactorSetupMiddleware``) until one is added. Sessions that existed before
@@ -25,7 +26,11 @@ NEXT_SESSION_KEY = "superapp_second_factor_next"
 
 
 def second_factor_required(user) -> bool:
-    """Staff and superusers need a second factor."""
+    """Staff and superusers need a second factor, unless the project sets SUPERAPP_SECOND_FACTOR_REQUIRED = False."""
+    from django.conf import settings
+
+    if not getattr(settings, "SUPERAPP_SECOND_FACTOR_REQUIRED", True):
+        return False
     if user is None or not getattr(user, "is_authenticated", False):
         return False
     return bool(user.is_staff or user.is_superuser)

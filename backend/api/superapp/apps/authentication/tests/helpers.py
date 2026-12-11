@@ -6,10 +6,13 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal.auth import TOTP, format_hotp_value, generate_totp_secret, hotp_value
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 
 User = get_user_model()
 PASSWORD = "demo-password-for-tests"
+# For tests of the second factor required of staff: on by default, a project may turn it off.
+second_factor_required = override_settings(SUPERAPP_SECOND_FACTOR_REQUIRED=True)
 
 
 def make_user(email="staff@example.com", **extra):

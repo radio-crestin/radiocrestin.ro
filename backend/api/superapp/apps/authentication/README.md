@@ -130,6 +130,8 @@ it) becomes the console. Tests use Django's in-memory backend (`mail.outbox`) wh
   setup page until one is added (every other page redirects there; other methods get 403). The first factor can be
   added right after signing in without typing the password again. Sessions not made by allauth (existing ones,
   `force_login` in tests, a project's own `login()`) are not held. `SUPERAPP_MFA_SETUP_EXEMPT_PATHS` lists path prefixes that open while held.
+  `SUPERAPP_SECOND_FACTOR_REQUIRED = False` (default `True`) makes it optional for everyone: nobody is held, and
+  anyone may remove their last factor. An account that has one is still asked for it at every sign-in.
 - **Continue after the setup.** The recovery codes page (where allauth ends the first authenticator app or passkey)
   and the setup page, once a factor exists, offer **Continue** (`/accounts/2fa/continue/`): it goes to where the
   held sign-in was headed (the sign-in's `next`, else the first page the hold redirected) when that is a page of this
