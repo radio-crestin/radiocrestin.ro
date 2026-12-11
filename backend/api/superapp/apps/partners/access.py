@@ -56,11 +56,12 @@ def is_partner_request(request) -> bool:
 
 
 def role_label(request):
-    """The account's role under its name and the site's (SUPERAPP_ROLE_LABEL): "Station owner" or "Producer" for a
-    partner, where is_staff alone would say "Staff"; None for the team (the theme's own words)."""
+    """The account's role under its name and the site's (SUPERAPP_ROLE_LABEL): "Partner" for a station owner,
+    "Producer" for a music producer, where is_staff alone would say "Staff" and "Admin"; None for the team (the
+    theme's own words)."""
     if not is_partner_request(request):
         return None
-    return _('Station owner') if is_station_owner(request) else _('Producer')
+    return _('Partner') if is_station_owner(request) else _('Producer')
 
 
 def account_for(request):
