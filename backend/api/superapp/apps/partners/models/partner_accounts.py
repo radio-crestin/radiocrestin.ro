@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class PartnerAccount(models.Model):
-    """Links a non-staff User to the agreement it may see and change. Deleting the User (a rejection of the terms)
+    """Links a partner's User (access.py) to the agreement it may see and change. Deleting the User (a rejection of the terms)
     deletes this link only: the agreement, its answers and its terms decisions stay as evidence."""
 
     user = models.OneToOneField(
@@ -18,6 +18,11 @@ class PartnerAccount(models.Model):
     onboarded_at = models.DateTimeField(
         _("Onboarding finished"), null=True, blank=True,
         help_text=_("When the partner finished the first steps: password, terms, who owns it."),
+    )
+    review_emails = models.BooleanField(
+        _("Emails about new reviews"), default=True,
+        help_text=_("An email for each new review with a message on its stations (at most 20 a day). The partner "
+                    "turns it off in the portal's \"Contul meu\"."),
     )
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
 

@@ -23,7 +23,7 @@ from ..models import (
 from ..models.agreements import AgreementStatus
 from ..models.contact_messages import ContactStatus
 from ..services import overview, station_health
-from ..overview_widgets import DEFAULTS, PAGE
+from ..overview_widgets import DEFAULTS, EMPTY_TEXTS, PAGE
 from .helpers import make_station
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
@@ -73,6 +73,7 @@ class StationHealthTests(TestCase):
         with_now_playing(cls.live)
         cls.down = make_station('down')
         with_uptime(cls.down, is_up=False, at=NOW - timedelta(seconds=20), reason='ffmpeg exited')
+        StationsUptime.objects.filter(station=cls.down).update(status_since=NOW - timedelta(hours=2))
         cls.silent = make_station('silent')
         with_uptime(cls.silent, at=NOW - timedelta(minutes=30))
         with_now_playing(cls.silent)
@@ -99,6 +100,7 @@ class StationHealthTests(TestCase):
         )
         down, silent, never, stuck = rows
         self.assertEqual((down.reason, down.label, down.tone), ('ffmpeg exited', 'Down', 'bad'))
+        self.assertEqual(down.since, NOW - timedelta(hours=2))  # when it went down, not its last report
         self.assertEqual(silent.since, NOW - timedelta(minutes=30))
         self.assertIsNone(never.since)
         self.assertEqual(stuck.since, NOW - timedelta(hours=5))
@@ -298,13 +300,26 @@ class OverviewPageTests(TestCase):
         self.assertContains(self.fragment('latest_reviews'), 'Frumos')
         self.assertContains(self.fragment('stations_attention'), '/portal/radio_crestin/stations/?view=attention')
 
-    def test_every_widget_says_no_data_when_empty(self):
+    def test_every_widget_says_what_is_missing_when_empty(self):
         for model in (ContactMessage, Agreement, Reviews, Announcement, StationsNowPlaying, Stations):
             model.objects.all().delete()
         self.client.force_login(self.admin)
         for widget in registered(PAGE):
             with self.subTest(widget=widget.slug):
-                self.assertContains(self.fragment(widget.slug), 'No data')
+                response = self.fragment(widget.slug)
+                self.assertContains(response, f'<span class="el-wcard-pill">{EMPTY_TEXTS[widget.slug]}</span>',
+                                    html=True)
+                self.assertNotContains(response, 'No data')
+
+    def test_listening_now_counts_only_fresh_reports(self):
+        """A local copy of production's data says "No listeners reported" an hour after its last report: its
+        counts are no longer fresh (FRESH_REPORT), which is the number changing, not a cache race."""
+        station = Stations.objects.get(slug='page-station')
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.fragment('listening_now'), EMPTY_TEXTS['listening_now'])
+        StationsNowPlaying.objects.filter(station=station).update(updated_at=timezone.now() - timedelta(hours=2))
+        cache.clear()  # what the widget kept for its NOW seconds
+        self.assertContains(self.fragment('listening_now'), EMPTY_TEXTS['listening_now'])
 
     def test_a_widget_is_hidden_and_refused_without_its_permission(self):
         self.client.force_login(staff('inbox@example.com', 'view_contactmessage'))
@@ -325,6 +340,17 @@ class OverviewPageTests(TestCase):
                 with CaptureQueriesContext(connection) as kept:
                     self.fragment(widget.slug)
                 self.assertEqual(len(first) - len(kept), 1, [q['sql'] for q in first])
+
+    def test_the_attention_list_says_for_how_long_and_since_when(self):
+        station = make_station('gone-quiet')
+        went_down = timezone.now() - timedelta(hours=2, minutes=5)
+        with_uptime(station, is_up=False, at=timezone.now(), reason='ffmpeg exited')
+        StationsUptime.objects.filter(station=station).update(status_since=went_down)
+        self.client.force_login(self.admin)
+        response = self.fragment('stations_attention')
+        self.assertContains(response, 'Down for 2 h · since')
+        self.assertContains(response, f'datetime="{went_down.isoformat()}"')  # the date, with the full one on hover
+        self.assertContains(response, 'ffmpeg exited')
 
     def test_a_new_message_shows_at_once(self):
         self.client.force_login(self.admin)

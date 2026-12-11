@@ -74,6 +74,7 @@ class AnnouncementSettingsAdmin(SuperAppModelAdmin):
         settings = get_object_or_404(AnnouncementSettings, pk=object_id)
         if request.method == 'GET' or (request.method == 'POST' and request.POST.get('confirm') != 'yes'):
             return confirm.confirm(self, request, settings, title=_('Rotate preview token?'), submit=_('Rotate'),
+                                   cautious=True,
                                    lines=[_('The current preview links stop working right away; share the new ones after.')])
         if request.method != 'POST':
             return HttpResponseNotAllowed(['GET', 'POST'])

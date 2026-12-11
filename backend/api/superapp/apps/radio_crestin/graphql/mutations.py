@@ -31,7 +31,7 @@ from .types import (
 )
 from ..models import Stations, ListeningSessions, AppUsers
 from ..services.share_link_service import ShareLinkService
-from ..services.review_service import ReviewService
+from ..services.review_service import InvalidReviewEmail, ReviewService, clean_email
 from ..services.listening_events import record_listening_events
 from ..utils.streaming_pod_auth import is_streaming_pod
 from ..utils.rate_limits import over_limit
@@ -218,6 +218,10 @@ class Mutation:
                 )
             if input.user_identifier and len(input.user_identifier) > MAX_USER_IDENTIFIER_LENGTH:
                 return SubmitReviewResponse(success=False, message="Invalid user_identifier", created=False)
+            try:
+                email = clean_email(input.email)
+            except InvalidReviewEmail as error:
+                return SubmitReviewResponse(success=False, message=str(error), created=False)
 
             # Resolve station_id from station_slug if needed
             station_id = input.station_id
@@ -245,7 +249,8 @@ class Mutation:
                 stars=input.stars,
                 message=input.message,
                 user_identifier=input.user_identifier,
-                song_id=input.song_id
+                song_id=input.song_id,
+                email=email,
             )
 
             review_data = result['review']
@@ -258,7 +263,9 @@ class Mutation:
                 user_identifier=review_data['user_identifier'],
                 created_at=review_data['created_at'],
                 updated_at=review_data['updated_at'],
-                verified=review_data['verified']
+                verified=review_data['verified'],
+                station_reply=review_data['station_reply'],
+                station_reply_at=review_data['station_reply_at'],
             )
 
             action = "created" if result['created'] else "updated"

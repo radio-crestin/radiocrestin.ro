@@ -193,6 +193,41 @@ class WidgetHtmlTests(SimpleTestCase):
         self.assertIn('radio_crestin/widgets/widgets.js', str(form.media))
         self.assertNotIn('defer', str(form.media))  # it must register before Alpine starts
 
+    def test_unfold_file_name_helper_writes_into_the_logo_s_own_sink(self):
+        """Unfold's app.js sets the first input[type=text] three parents above a file input to the file's name."""
+        from html.parser import HTMLParser
+
+        html = LogoField().widget.render('artwork', None, attrs={'id': 'id_artwork'})
+
+        class Tree(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack, self.found = [], None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                node = {'tag': tag, 'attrs': attrs, 'texts': []}
+                for ancestor in self.stack:
+                    if tag == 'input' and attrs.get('type') == 'text':
+                        ancestor['texts'].append(attrs)
+                if tag == 'input' and attrs.get('type') == 'file':
+                    self.found = list(self.stack)
+                if tag not in ('input', 'img', 'br', 'meta', 'link'):
+                    self.stack.append(node)
+
+            def handle_endtag(self, tag):
+                if self.stack and self.stack[-1]['tag'] == tag:
+                    self.stack.pop()
+
+        tree = Tree()
+        tree.feed(html)
+        third_parent = tree.found[-3]
+        self.assertIn('rc-logo', third_parent['attrs'].get('class', ''))
+        first_text = third_parent['texts'][0]
+        self.assertIn('rc-logo-sink', first_text.get('class', ''))
+        self.assertIn('disabled', first_text)
+        self.assertNotIn('name', first_text)
+
     def test_logo_carries_what_its_script_reads(self):
         _, html = self.render(current_url='https://cdn.example.test/logo.png', pending_url='/pending.png')
         logo = html['logo']

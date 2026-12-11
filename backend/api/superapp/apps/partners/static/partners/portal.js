@@ -15,3 +15,10 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 });
+
+// Unfold's app.js (the theme component needs it) writes a chosen file's name into the first text field three levels
+// above any file input, a helper for its own file widget: here that is the station's name. Its marker tells it the
+// input is taken care of. Runs before DOMContentLoaded (a deferred script), when app.js looks for file inputs.
+for (const input of document.querySelectorAll("input[type=file]")) {
+  input.hasChangeListener = true;
+}

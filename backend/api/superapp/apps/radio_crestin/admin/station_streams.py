@@ -21,7 +21,9 @@ def enabled_words(enabled):
 
 
 @admin.register(StationStreams, site=superapp_admin_site)
-class StationStreamsAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+class StationStreamsAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
+    formfield_overrides = show.ONE_LINE_TEXT
+    ui_create_description = _("An address the apps play a station from: HLS, proxied or direct")
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add stream")
@@ -50,8 +52,7 @@ class StationStreamsAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
             form.base_fields['station_stream_order'].label = _("Order")
         return form
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by URL or station")
+    ui_search_words = _("URL or station")  # the search box and "No results"
 
     @display(description=_("Stream URL"), ordering='stream_url')
     def stream_cell(self, obj):

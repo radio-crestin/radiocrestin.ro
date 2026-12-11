@@ -27,7 +27,7 @@ class StationStreams(models.Model):
         ordering = ('station', 'station_stream_order',)
 
     def __str__(self):
-        return f"{self.station}->{self.stream_url}"
+        return f"{self.station} · {self.stream_url}"
 
     def save(self, *args, **kwargs):
         self.order = round(self.station_stream_order) if self.station_stream_order is not None else 0

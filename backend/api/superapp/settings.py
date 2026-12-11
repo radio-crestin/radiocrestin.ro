@@ -10,6 +10,8 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 import os
+
+from django.templatetags.static import static
 from os import environ
 from pathlib import Path
 
@@ -316,18 +318,31 @@ CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 # Shared apps (superapp-labs): this project's choices
 ######################################################################
 SUPERAPP_SITE_NAME = "Radio Creștin"
-# The admin theme's accent: radiocrestin.ro's red highlight (its favourite heart, #CF1919); the theme keeps its
-# contrast in light and dark.
-SUPERAPP_THEME_ACCENT = "#CF1919"
-# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model. The home
-# page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py, widgets.py).
-# The site's mark (and the favicon drawn from it): audio lines, in the accent.
+# The admin theme's accent: the red of radiocrestin.ro's logo (its favicon tile, #FF0057), as saturated as the logo;
+# the theme keeps white text readable on it (buttons #E80E50) in light and dark.
+SUPERAPP_THEME_ACCENT = "#FF0057"
+# The sidebar lists only the navigation the apps configure (radio_crestin/sidebar.py), not every model. The home
+# page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py).
+# The site's mark and favicons are radiocrestin.ro's own (web/public/favicon/, copied to radio_crestin/static/
+# radio_crestin/brand/): the white fish on its red tile, in the sidebar, on the sign-in card and in the browser tab.
+
+
+def _brand(name):
+    return lambda request: static(f"radio_crestin/brand/{name}")
+
+
 UNFOLD = {
     "SIDEBAR": {"show_all_applications": False},
     # Romanian only: no language switch in the account menu.
     "SHOW_LANGUAGES": False,
     "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
-    "SITE_SYMBOL": "wave",
+    "SITE_ICON": {"light": _brand("android-chrome-192x192.png"), "dark": _brand("android-chrome-192x192.png")},
+    "SITE_FAVICONS": [
+        {"rel": "icon", "type": "image/png", "sizes": "32x32", "href": _brand("favicon-32x32.png")},
+        {"rel": "icon", "type": "image/png", "sizes": "16x16", "href": _brand("favicon-16x16.png")},
+        {"rel": "apple-touch-icon", "sizes": "180x180", "href": _brand("apple-touch-icon.png")},
+    ],
+    "SITE_SYMBOL": "wave",  # only where an image can't go (the theme's fallbacks)
 }
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
@@ -392,6 +407,11 @@ MIDDLEWARE.insert(
     MIDDLEWARE.index("django.middleware.locale.LocaleMiddleware") + 1,
     "superapp.apps.radio_crestin.middleware.PublicApiLanguageMiddleware",
 )
+
+# Every email goes through the daily limit (EMAIL_DAILY_LIMIT, 200): radio_crestin/mail/capped_backend.py.
+from superapp.apps.radio_crestin.mail import cap_daily_mail
+
+cap_daily_mail(globals())
 
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [

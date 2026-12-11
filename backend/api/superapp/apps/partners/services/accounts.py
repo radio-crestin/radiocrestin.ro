@@ -1,4 +1,4 @@
-"""Partners' logins: made from the agreement's mailed link, one per agreement, never staff.
+"""Partners' logins: made from the agreement's mailed link, one per agreement, in the "Parteneri" group (access.py).
 
 The link (/parteneri/acces/<code>/) makes the account only while there is none: once it exists the code signs
 nobody in, so a forwarded email can't take the account over. The account's address is the agreement's (the
@@ -17,6 +17,7 @@ from django.utils import timezone
 from superapp.apps.radio_crestin.models import Agreement
 from superapp.apps.radio_crestin.services import agreements
 
+from .. import access
 from ..models import PartnerAccount
 
 logger = logging.getLogger(__name__)
@@ -78,11 +79,13 @@ def create(agreement: Agreement, password: str) -> PartnerAccount:
     User = get_user_model()
     try:
         with transaction.atomic():
-            user = User(email=email, is_staff=False, is_superuser=False, email_verified=timezone.now())
+            # Staff: partners sign in to the admin, where the guard keeps them on their pages (access.py).
+            user = User(email=email, is_staff=True, is_superuser=False, email_verified=timezone.now())
             user.set_password(password)
             user.save()
             EmailAddress.objects.create(user=user, email=email, primary=True, verified=True)
             account = PartnerAccount.objects.create(user=user, agreement=agreement)
+            access.enroll(user)
     except IntegrityError as error:  # made meanwhile (a second tab), or the address was taken meanwhile
         raise AccountRefused('exists' if PartnerAccount.objects.filter(agreement=agreement).exists()
                              else 'email_taken') from error

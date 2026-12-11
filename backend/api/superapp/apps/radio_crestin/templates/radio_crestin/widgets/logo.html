@@ -12,7 +12,10 @@ file input and the "discard" box are what work.
 <button type="button" class="el-btn el-btn-sm" x-ref="pick" x-on:click="pick()">{% if widget.shown_url %}{{ widget.copy.change }}{% else %}{{ widget.copy.choose }}{% endif %}</button>
 </div>
 </div>
-<input type="file" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %} x-ref="file" x-on:change="chosen($event)">
+{% comment %}Unfold's app.js writes a chosen file's name into the first text input three levels above a file input
+(for its own file widget). Wrapped twice, three levels up is this widget, whose first text input is the disabled sink
+below, never the form's next field (the station's name).{% endcomment %}<input type="text" class="rc-logo-sink" disabled hidden tabindex="-1" aria-hidden="true">
+<span class="rc-logo-file-box"><span><input type="file" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %} x-ref="file" x-on:change="chosen($event)"></span></span>
 {% if widget.pending_url %}<label class="el-check-row rc-logo-drop"><input type="checkbox" class="el-check" name="{{ widget.discard_name }}" value="1" x-ref="dropBox" x-on:change="sync()"{% if widget.discarded %} checked{% endif %}><span>{{ widget.copy.discard_label }}</span></label>{% endif %}
 <p class="el-err rc-logo-problem" x-ref="problem" role="alert" hidden>{% icon "error" size=14 %}<span x-ref="problemText"></span></p>
 <dialog class="rc-dialog rc-js" x-ref="dialog" aria-labelledby="{{ widget.attrs.id }}_editor" x-on:cancel="escape($event)" x-on:keydown="dialogKey($event)">

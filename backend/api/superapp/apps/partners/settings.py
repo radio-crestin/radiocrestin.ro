@@ -9,6 +9,10 @@ def extend_superapp_settings(main_settings):
     if portal_language not in middleware:
         locale = 'django.middleware.locale.LocaleMiddleware'
         middleware.insert(middleware.index(locale) + 1 if locale in middleware else len(middleware), portal_language)
+    # Last: a partner signed in to the admin reaches only its own pages (middleware.py).
+    guard = 'superapp.apps.partners.middleware.PartnerGuardMiddleware'
+    if guard not in middleware:
+        middleware.append(guard)
 
     # The portal's absolute links in emails: the admin's address, where /parteneri/ lives.
     main_settings.setdefault(

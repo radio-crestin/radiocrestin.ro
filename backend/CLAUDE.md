@@ -157,8 +157,9 @@ class MyModelAdmin(SuperAppModelAdmin):
   `DASHBOARD_CALLBACK` (`views/overview.py`). Widgets: `radio_crestin/overview_widgets.py` (registered in `apps.py`; `radio_crestin/widgets/` is the partner form fields); their
   numbers, one aggregate query each and what each means: `services/overview.py`; which stations need attention:
   `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
-- The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`) and uptime keeps only each station's
-  latest report: widgets on them show older buckets as gaps, and "down since" is not known.
+- The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`): widgets on it show older buckets as
+  gaps. Uptime keeps only each station's latest report, plus `status_since`, when its current state (up or down)
+  began: the uptime service moves it in the same UPDATE when `is_up` flips ("Down for 2 h · since 14:05").
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
@@ -203,6 +204,13 @@ def extend_superapp_settings(main_settings):
   Platforms" settings. A station that shows nowhere is left out of the public lists.
 - The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
   portal's access page (`web/src/common/utils/partnerPortal.ts`).
+- Reviews (`Reviews`, admin "Reviews"): a station's owner reads them and replies in its own "Reviews" in the admin
+  (partners `PartnerReview`); the reply is public (`station_reply`, `station_reply_at` in every review the API
+  serves, null once staff hide it), and the reviewer's optional `email` is private (never served or exported; only
+  to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
+  switch in "Contul meu"). How it works:
+  [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
+- At most 200 emails a day leave the backend, every email counted (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`).
 
 ## Environment Configuration
 

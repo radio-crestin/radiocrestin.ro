@@ -31,9 +31,11 @@ def change_url(model_admin, obj):
     return reverse(f'{model_admin.admin_site.name}:{opts.app_label}_{opts.model_name}_change', args=(obj.pk,))
 
 
-def confirm(model_admin, request, obj, *, title, submit, lines=(), items=(), template=BODY, size='sm', **context):
+def confirm(model_admin, request, obj, *, title, submit, lines=(), items=(), template=BODY, size='sm', cautious=False,
+            **context):
     """The question: `lines` (sentences) and `items` (a list) by default, or the admin's own `template` (which
-    writes the hidden confirm input itself); no `submit` leaves only Cancel."""
+    writes the hidden confirm input itself); no `submit` leaves only Cancel; `cautious` for what can't be undone
+    (Cancel has the focus, so Enter doesn't do it)."""
     return record_views.dialog_response(request, {
         **model_admin.admin_site.each_context(request),
         'opts': model_admin.model._meta,
@@ -45,6 +47,7 @@ def confirm(model_admin, request, obj, *, title, submit, lines=(), items=(), tem
         'items': items,
         'template': template,
         'size': size,
+        'cautious': cautious,
         'url': request.path,
         'cancel': change_url(model_admin, obj),
         **context,
