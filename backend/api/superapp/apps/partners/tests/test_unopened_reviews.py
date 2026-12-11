@@ -157,13 +157,13 @@ class ReviewColumnTests(UnopenedTestCase):
         page = self.client.get(changelist(view='all')).content.decode()
         self.assertNotIn('column-song_name', page)  # the song is in the review's cell
         self.assertIn('Cântarea nouă', page)
-        self.assertIn('partners/reviews_list.css', page)
+        self.assertIn('partners/reviews.css', page)
         self.assertIn('column-review_cell', page)
         self.assertIn('class="partner-review-text', page)
         self.assertIn(long.strip(), page)  # whole: the stylesheet stops it at 3 lines
         from django.contrib.staticfiles import finders
 
-        with open(finders.find('partners/reviews_list.css')) as stylesheet:
+        with open(finders.find('partners/reviews.css')) as stylesheet:
             css = stylesheet.read()
         for rule in ('.field-review_cell', 'min-width: 28rem', '-webkit-line-clamp: 3', 'white-space: normal',
                      '.field-station_name .el-dt-clip'):

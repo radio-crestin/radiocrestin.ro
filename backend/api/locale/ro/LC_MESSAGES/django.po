@@ -19354,3 +19354,33 @@ msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 
+
+#: superapp/apps/partners/admin/partner_reviews.py
+msgid "Anonymous listener"
+msgstr "Ascultător anonim"
+
+#: superapp/apps/partners/admin/partner_reviews.py
+#, python-format
+msgid "Review of %(station)s"
+msgstr "Recenzie pentru %(station)s"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "replied"
+msgstr "a răspuns"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Write your reply to the listener…"
+msgstr "Scrieți un răspuns pentru ascultător…"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "it no longer shows on the website or in the apps, and it can't be changed. Write to contact@radiocrestin.ro with any question."
+msgstr "nu mai apare pe site și în aplicații și nu mai poate fi modificat. Pentru orice întrebare, scrieți-ne la contact@radiocrestin.ro."
+
+#: superapp/apps/partners/templates/partners/admin/review_thread.html
+msgid "Review and reply"
+msgstr "Recenzia și răspunsul"
+
+#: superapp/apps/partners/templates/partners/admin/review_thread.html
+#, python-format
+msgid "about “%(song)s”"
+msgstr "despre „%(song)s”"
