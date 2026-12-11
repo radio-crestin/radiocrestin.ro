@@ -65,6 +65,29 @@ def partner_may_open(request, view_func) -> bool:
             or is_partner_safe(view_func))
 
 
+# Where a partner may be sent after signing in (landing): its own pages, but not its lists, Home or the account pages.
+NOT_A_LANDING = frozenset({'index', 'login', 'logout', 'partners_access', 'partners_account_deleted'})
+
+
+def landing(wanted: str | None) -> str:
+    """Where a partner goes after signing in (the user: "after login go to homepage"): Home, unless `wanted`
+    (?next=, a safe address) is one of its own pages that isn't a list, say a review from a link in an email."""
+    from urllib.parse import urlsplit
+
+    from django.urls import Resolver404, resolve
+
+    if wanted:
+        try:
+            match = resolve(urlsplit(wanted).path)
+        except Resolver404:
+            match = None
+        if (match is not None and match.namespace == 'admin' and match.url_name not in NOT_A_LANDING
+                and not (match.url_name or '').endswith('_changelist')
+                and (match.url_name in partner_admin_urls() or is_partner_safe(match.func))):
+            return wanted
+    return admin_root()
+
+
 class PartnerGuardMiddleware:
     """A partner signed in to the admin opens only its own pages (`partner_view`, the partner admins) and the
     admin's pages listed in PARTNER_ADMIN_URLS; anything else of the admin answers 403. Until its first steps are
