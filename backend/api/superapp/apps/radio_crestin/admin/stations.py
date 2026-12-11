@@ -83,6 +83,7 @@ class StationToStationGroupInline(SuperAppTabularInline):
 
 class StationStreamsInline(SuperAppTabularInline):
     model = StationStreams
+    formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     fields = ['stream_url', 'type', 'station_stream_order', 'enabled']
@@ -93,6 +94,7 @@ class StationStreamsInline(SuperAppTabularInline):
 
 class StationPlaylistItemsInline(SuperAppTabularInline):
     model = StationPlaylistItems
+    formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     fields = ['type', 'url', 'title', 'thumbnail', 'thumbnail_url', 'playlist_item_order', 'enabled']
@@ -103,6 +105,7 @@ class StationPlaylistItemsInline(SuperAppTabularInline):
 
 class StationsMetadataFetchInline(SuperAppStackedInline):
     model = StationsMetadataFetch
+    formfield_overrides = show.ONE_LINE_TEXT_INLINE
     fk_name = 'station'
     extra = 0
     ordering = ['-priority']

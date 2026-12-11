@@ -15,6 +15,7 @@ from . import station_display as show
 
 @admin.register(StationsMetadataFetch, site=superapp_admin_site)
 class StationsMetadataFetchAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+    formfield_overrides = show.ONE_LINE_TEXT
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add metadata scraper")

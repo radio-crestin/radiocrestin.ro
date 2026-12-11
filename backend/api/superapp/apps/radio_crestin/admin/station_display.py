@@ -2,12 +2,16 @@
 its cover, times as "5 min ago", and the two sections their lists form ("Live", "Station setup").
 
 Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
+from django.db import models
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+
+from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 from superapp.apps.admin_portal.templatetags.ui import when
 
@@ -20,6 +24,11 @@ from ..services.song_thumbnail import clean_song_thumbnail_url
 STALE_AFTER = station_health.NO_NEW_SONG_AFTER
 # Its pod and the uptime task report every minute: no report for this long, and nothing is watching it (the Overview's).
 NOT_REPORTING_AFTER = station_health.NOT_REPORTING_AFTER
+
+# The setup records' text columns (an address, a name, a slug) hold one line: a one-line input, not a three-row box.
+# An admin's formfield_overrides go over Unfold's; an inline's replace them, so it keeps Unfold's inline ones too.
+ONE_LINE_TEXT = {models.TextField: {'widget': UnfoldAdminTextInputWidget}}
+ONE_LINE_TEXT_INLINE = {**FORMFIELD_OVERRIDES_INLINE, **ONE_LINE_TEXT}
 
 LIVE, DOWN, NOT_REPORTING, PRIVATE, DISABLED, UNCHECKED = (
     'live', 'down', 'not_reporting', 'private', 'disabled', 'unchecked')

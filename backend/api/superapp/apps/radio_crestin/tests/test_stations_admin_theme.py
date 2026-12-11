@@ -416,6 +416,19 @@ class SetupListsTests(StationsThemeTestCase):
         response = self.client.get(reverse('admin:radio_crestin_stationgroups_changelist'))
         self.assertContains(response, '1 station<')  # a phone's card has no column titles
 
+    def test_addresses_and_names_are_one_line_inputs(self):
+        forms = [
+            (reverse('admin:radio_crestin_stationstreams_add') + '?station=0', 'stream_url'),
+            (change(StationsMetadataFetch, self.scraper.pk, '?_edit=1'), 'url'),
+            (change(StationPlaylistItems, self.item.pk, '?_edit=1'), 'url'),
+            (change(StationGroups, self.group.pk, '?_edit=1'), 'name'),
+            (change(Stations, 0, '?_edit=1'), 'station_streams-0-stream_url'),
+        ]
+        for url, name in forms:
+            with self.subTest(field=name):
+                html = self.client.get(url).content.decode()
+                self.assertRegex(html, rf'<input[^>]*name="{name}"')
+
     def test_setup_section(self):
         response = self.client.get(reverse('admin:radio_crestin_stationstreams_changelist'))
         self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],

@@ -16,6 +16,7 @@ from .station_streams import ENABLED_LABELS, enabled_words
 
 @admin.register(StationPlaylistItems, site=superapp_admin_site)
 class StationPlaylistItemsAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+    formfield_overrides = show.ONE_LINE_TEXT
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add playlist item")
