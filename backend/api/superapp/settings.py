@@ -348,6 +348,8 @@ UNFOLD = {
         {"rel": "apple-touch-icon", "sizes": "180x180", "href": _brand("apple-touch-icon.png")},
     ],
     "SITE_SYMBOL": "wave",  # only where an image can't go (the theme's fallbacks)
+    # ⌘K: stations, groups, owners, songs, artists and app users first, then admin_portal's pages and actions.
+    "COMMAND": {"search_callback": "superapp.apps.radio_crestin.search.search_callback"},
 }
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
