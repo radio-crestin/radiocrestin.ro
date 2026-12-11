@@ -13,36 +13,36 @@
     "preview": "astro preview --port 3005",
     "deploy": "npm run build && wrangler deploy",
     "start": "npx serve@latest dist/client",
-    "lint": "eslint .",
     "test": "vitest run",
     "inject-modulepreload": "node scripts/inject-modulepreload.cjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",
-    "@astrojs/react": "^6.0.1",
+    "@astrojs/react": "^7.1.9",
     "astro": "^7.4.14",
-    "hls.js": "^1.6.10",
-    "posthog-js": "^1.406.2",
+    "hls.js": "^1.7.5",
+    "posthog-js": "^1.458.3",
     "qrcode.react": "^4.2.0",
-    "react": "^19.2.4",
+    "react": "^19.3.1",
     "react-device-detect": "^2.2.3",
-    "react-dom": "^19.2.4",
-    "react-toastify": "^11.0.5",
-    "zustand": "^5.0.3"
+    "react-dom": "^19.3.1",
+    "react-toastify": "^11.2.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@posthog/cli": "^0.7.34",
-    "@types/node": "^24.3.0",
-    "@types/qrcode.react": "^1.0.5",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "esbuild": "0.28.1",
-    "eslint": "^9",
-    "prettier": "^3.6.2",
-    "sass": "^1.87.0",
-    "sharp": "^0.34.5",
-    "typescript": "^5",
-    "vitest": "^4.1.4",
-    "wrangler": "^4.159.0"
+    "@posthog/cli": "^0.20.2",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "0.28.2",
+    "prettier": "^3.10.2",
+    "sass": "^1.109.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   }
 }

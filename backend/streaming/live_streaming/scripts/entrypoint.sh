@@ -222,7 +222,7 @@ start_ffmpeg() {
         -map 0:a:0 "${AUDIO_GAIN_ARGS[@]}"
         -c:a libfdk_aac -profile:a aac_he -b:a 64k
         -flags +global_header -async 1 -ac 2 -ar 44100
-        -bufsize 30000000 -sc_threshold 0
+        -bufsize 30000000
         -abort_on empty_output_stream
         -f hls
             -hls_init_time "$SEGMENT_DURATION"

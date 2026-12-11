@@ -71,6 +71,10 @@ execFileSync(
     sha,
     "--skip-release-on-fail",
     "--delete-after",
+    // posthog-cli 0.18 made `event` the default; keep binding the release to
+    // the uploaded symbol sets, as every upload before it did.
+    "--release-mode",
+    "symbol-set",
   ],
   {
     stdio: "inherit",

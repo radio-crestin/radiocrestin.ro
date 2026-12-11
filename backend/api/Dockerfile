@@ -1,4 +1,9 @@
-FROM mirror.gcr.io/library/python:3.14 AS requirements
+# Every stage runs on Chainguard's Wolfi: glibc (so Python runs as fast as on Debian; musl on Alpine cost ~15%)
+# and few packages, kept free of known CVEs (Debian's base carried 47 HIGH with no fix). Every dependency installs
+# from a manylinux wheel; no compiler needed. wolfi-base as of 2026-12-11 (latest; multi-arch index digest):
+ARG WOLFI_BASE=cgr.dev/chainguard/wolfi-base@sha256:3a97cc2ccbb589a53d256882949da5ec51d043b5c832c8ceeea7e48c732a00ee
+
+FROM ${WOLFI_BASE} AS requirements
 WORKDIR /app
 # Copy everything but only to extract requirements — this stage is cheap
 COPY . /app
@@ -6,11 +11,10 @@ COPY . /app
 RUN cat requirements.txt > unified_requirements.txt && echo "" >> unified_requirements.txt && \
     find /app/superapp -name "requirements.txt" -exec sh -c 'cat "$1"; echo ""' _ {} \; >> unified_requirements.txt
 
-# Build stage: the full image has compilers, headers and git for any package
-# that builds from source. None of it ships: only the venv is copied out.
-FROM mirror.gcr.io/library/python:3.14 AS builder
+# Build stage: only the venv is copied out.
+FROM ${WOLFI_BASE} AS builder
 
-RUN python -m venv /opt/venv
+RUN apk add --no-cache python-3.14 && python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Install Python dependencies (cached unless requirements change)
@@ -23,12 +27,11 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     # The installers stay here: the app never runs them, and pip's vendored setuptools 70.3 is a scanner finding.
     pip uninstall --yes setuptools wheel pip
 
-# Static ffmpeg/ffprobe (the stream_id3 scraper runs ffprobe). Debian's
-# ffmpeg package drags in libxml2, openexr and others with unfixed critical CVEs.
+# Static ffmpeg/ffprobe (the stream_id3 scraper runs ffprobe): one static binary, so it needs no system libraries.
 FROM mirror.gcr.io/mwader/static-ffmpeg:8.1.2@sha256:33f770f812cbfc3de96c547157fc9faf8bd95a36481753439ffa761045167585 AS ffmpeg
 
-# Runtime stage: slim image with no compilers or -dev packages
-FROM mirror.gcr.io/library/python:3.14-slim
+# Runtime stage: no compilers or -dev packages
+FROM ${WOLFI_BASE}
 
 WORKDIR /app
 
@@ -38,19 +41,24 @@ ENV PYTHONUNBUFFERED=1
 ENV DOCKER_CONTAINER=1
 ENV PATH="/opt/venv/bin:$PATH"
 
-# The base image's own pip goes: nothing installs here. No curl either: scripts/healthcheck.py probes /health/.
-RUN python -m pip uninstall --yes pip && rm -rf /usr/local/lib/python3.14/ensurepip
+# Python, bash for the scripts/run-*.sh and the workers' liveness probes, and the time zones (zoneinfo). The
+# wheels bundle their own libraries beyond glibc. Python's bundled pip wheel and ensurepip go: nothing installs
+# here. No curl either: scripts/healthcheck.py probes /health/.
+RUN apk add --no-cache python-3.14 bash tzdata && \
+    rm -rf /usr/share/python-wheels /usr/lib/python3.14/ensurepip
 
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=builder /opt/venv /opt/venv
 
 # Create non-root user before copying source
-RUN useradd -m -u 1001 -s /bin/bash app
+RUN adduser -D -u 1001 -s /bin/bash app
 
 # Copy source code (this layer rebuilds on any code change, but is fast — just a file copy)
 COPY --chown=app:app . /app
 
-RUN python manage.py collectstatic --noinput
+# /app itself stays root's: the app user gets its own media folder (local file storage; production uses S3).
+RUN install -d -o app -g app /app/media && \
+    python manage.py collectstatic --noinput
 
 USER 1001
 
