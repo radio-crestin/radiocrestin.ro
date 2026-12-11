@@ -14,7 +14,8 @@ import Foundation
 /// the Simulator app takes no remote presses; `-openReviews 1` opens
 /// that station's reviews over its page, `-reviewStars <0-5>` and
 /// `-reviewMessage <text>` the form over them, filled in (never sent);
-/// `-clickAfter <seconds>` clicks once then (see `clickAfter`).
+/// `-clickAfter <seconds>` clicks once then (see `clickAfter`), and
+/// `-pauseAfter <seconds>` presses Play/Pause (see `pauseAfter`).
 enum DebugLaunch {
     static var stationLink: URL? {
         value(of: "-openStation").flatMap { URL(string: "radiocrestin://\($0)") }
@@ -28,6 +29,11 @@ enum DebugLaunch {
     /// the window's recognizer reports one (`RemoteActivityRecognizer`), to
     /// try a click on a resting screen: `simctl` can't press the remote.
     static var clickAfter: Double? { value(of: "-clickAfter").flatMap(Double.init) }
+
+    /// `-pauseAfter <seconds>`: Play/Pause that long after launch, as the
+    /// remote's button does on the resting screen (the station pauses, its
+    /// page comes back), to try what rests while paused.
+    static var pauseAfter: Double? { value(of: "-pauseAfter").flatMap(Double.init) }
 
     /// The click of `clickAfter`: it wakes a resting screen, as a click
     /// does, or is only a use of the remote.

@@ -936,9 +936,12 @@ final class VideoRestTests: XCTestCase {
         XCTAssertFalse(rests(.failed("Nu s-a putut conecta la post")))
     }
 
-    func test_a_playing_or_paused_video_rests_alone() {
+    func test_a_playing_video_rests_alone() {
         XCTAssertTrue(rests(.playing("TV")))
-        XCTAssertTrue(rests(.paused("TV")))
+    }
+
+    func test_a_paused_video_rests_as_its_paused_station() {
+        XCTAssertFalse(rests(.paused("TV"), hasPlayed: true))
     }
 
     func test_a_stall_after_it_played_keeps_the_video() {
@@ -947,5 +950,49 @@ final class VideoRestTests: XCTestCase {
 
     func test_a_radio_never_rests_as_a_video() {
         XCTAssertFalse(rests(.playing("Radio"), isVideo: false, hasPlayed: true))
+    }
+}
+
+/// When the home screen rests: soon after a pause on the player too.
+final class HomeRestTests: XCTestCase {
+
+    private func plan(playing: Bool = false, paused: Bool = false,
+                      screensaver: TimeInterval = 300, verse: TimeInterval = 60)
+        -> (delay: TimeInterval, soonOnPlayer: Bool) {
+        HomeRest.plan(isPlaying: playing, isPaused: paused,
+                      screensaverDelay: screensaver, verseDelay: verse)
+    }
+
+    func test_playing_rests_after_the_screensaver_delay_and_soon_on_the_player() {
+        let rest = plan(playing: true)
+        XCTAssertEqual(rest.delay, 300)
+        XCTAssertTrue(rest.soonOnPlayer)
+    }
+
+    func test_paused_rests_soon_on_the_player_too() {
+        let rest = plan(paused: true)
+        XCTAssertTrue(rest.soonOnPlayer)
+        XCTAssertEqual(RestDelay.current(delay: rest.delay, afterTuneIn: false, onPlayer: true), 3)
+    }
+
+    func test_paused_elsewhere_rests_no_later_than_the_verse_comes() {
+        XCTAssertEqual(plan(paused: true).delay, 60)
+        XCTAssertEqual(plan(paused: true, screensaver: 30).delay, 30)
+    }
+
+    func test_paused_with_the_verse_off_still_rests() {
+        XCTAssertEqual(plan(paused: true, verse: 0).delay, 300)
+    }
+
+    func test_paused_with_the_screensaver_off_waits_for_the_verse() {
+        let rest = plan(paused: true, screensaver: 0)
+        XCTAssertEqual(rest.delay, 60)
+        XCTAssertFalse(rest.soonOnPlayer)
+    }
+
+    func test_nothing_tuned_in_waits_for_the_verse() {
+        let rest = plan()
+        XCTAssertEqual(rest.delay, 60)
+        XCTAssertFalse(rest.soonOnPlayer)
     }
 }

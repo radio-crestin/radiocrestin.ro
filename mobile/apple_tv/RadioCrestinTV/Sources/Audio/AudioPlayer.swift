@@ -1763,6 +1763,10 @@ extension AudioPlayer {
         if case .connecting = state { return true }
         return false
     }
+    var isPaused: Bool {
+        if case .paused = state { return true }
+        return false
+    }
 
     /// The listener's intent: true while connecting (a pending retry
     /// included) or playing. Unlike `isPlaying`, it stays true while the

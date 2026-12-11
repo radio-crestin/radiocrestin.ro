@@ -161,6 +161,13 @@ struct RootView: View {
                     await DebugLaunch.click()
                 }
             }
+            if let delay = DebugLaunch.pauseAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    playback.togglePlayback()
+                    ActivityMonitor.shared.wake()
+                }
+            }
             #endif
             async let pictures: Void = gallery.refresh()
             async let videos: Void = fireplace.refresh()
@@ -605,16 +612,16 @@ private struct HomeScreensaver: View {
     let onWake: () -> Void
 
     var body: some View {
-        let isPlaying = player.wantsToPlay
+        let rest = HomeRest.plan(isPlaying: player.wantsToPlay, isPaused: player.isPaused,
+                                 screensaverDelay: ambient.screensaverDelay,
+                                 verseDelay: ambient.verseDelay)
         IdleOverlay(
-            // While nothing plays the app does not rest into the playing
-            // screen: the verse of the day comes, after its own delay.
-            delay: isPlaying ? ambient.screensaverDelay : ambient.verseDelay,
+            delay: rest.delay,
             isEnabled: isEnabled,
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
-            restsSoonOnPlayer: isPlaying,
-            condition: { player.wantsToPlay || verses.verse != nil },
+            restsSoonOnPlayer: rest.soonOnPlayer,
+            condition: { player.wantsToPlay || player.isPaused || verses.verse != nil },
             onWake: onWake
         ) {
             HomeAmbient(appState: appState, player: playback.player,
@@ -733,17 +740,37 @@ private struct HomeAmbient: View {
     }
 }
 
+/// When the home screen rests, by what plays.
+enum HomeRest {
+    /// Playing: the listener's screensaver delay, `RestDelay.soon` on the
+    /// player. Paused: the same, into the paused station's playing screen
+    /// (the user: "while being on pause, the screen saver is not
+    /// displayed.. it should be displayed after 3s"), or sooner when the
+    /// verse's delay is shorter; the verse takes its place after its own
+    /// delay. Nothing tuned in, or the screensaver off: the verse, after
+    /// its delay.
+    static func plan(isPlaying: Bool, isPaused: Bool, screensaverDelay: TimeInterval,
+                     verseDelay: TimeInterval) -> (delay: TimeInterval, soonOnPlayer: Bool) {
+        if isPlaying { return (screensaverDelay, true) }
+        guard isPaused, screensaverDelay > 0 else { return (verseDelay, false) }
+        let delay = verseDelay > 0 ? min(screensaverDelay, verseDelay) : screensaverDelay
+        return (delay, true)
+    }
+}
+
 /// What a screen resting over a video shows.
 enum VideoRest {
-    /// The video alone once it shows a picture: playing, paused on its
-    /// frame, or stalled after it played. While it loads, or when a channel
-    /// never starts (its stream gone: the test TV channel's answered 404),
-    /// it was a black screen: the station and its spinner rest instead.
+    /// The video alone once it shows a picture: playing, or stalled after
+    /// it played. While it loads, or when a channel never starts (its
+    /// stream gone: the test TV channel's answered 404), it was a black
+    /// screen: the station and its spinner rest instead. Paused, the
+    /// station rests marked paused, not a still frame that looks stuck.
     static func showsVideoAlone(isVideo: Bool, state: AudioPlayer.PlaybackState,
                                 hasPlayed: Bool) -> Bool {
         guard isVideo else { return false }
         switch state {
-        case .playing, .paused: return true
+        case .playing: return true
+        case .paused: return false
         case .connecting, .failed, .idle: return hasPlayed
         }
     }
