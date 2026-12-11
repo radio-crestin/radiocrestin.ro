@@ -108,7 +108,12 @@ PARTNER_GROUPS = (
 )
 PARTNER_PAGES = (
     ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
+    ("partner", _("Songs"), "disc", "partners.partnersong", "station", "m"),
     ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
+    ("partner", _("My details"), "user", "admin:partners_producer", "producer", "d"),
+    ("partner_account", _("Public contacts"), "contacts", "admin:partners_contacts", "station", ""),
+    ("partner_account", _("Terms"), "policy", "admin:partners_terms", "all", ""),
+    ("partner_account", _("My account"), "usercircle", "admin:partners_account", "all", ""),
 )
 # The count of what waits on a partner page (a function of this module), by its link.
 PARTNER_COUNTS = {

@@ -60,6 +60,7 @@ it is read.
 | `SUPERAPP_SITE_URL` | `""` | The public address used for absolute links, such as in emails. ([ui/links.py](ui/links.py)) |
 | `SUPERAPP_HELP_URL` | `""` | Where the top bar's help button goes. ([templatetags/ui_shell.py](templatetags/ui_shell.py)) |
 | `SUPERAPP_UI_CACHE` | `"default"` | The cache for sidebar counts, notifications and dashboard widgets. ([ui/shell.py](ui/shell.py)) |
+| `SUPERAPP_ROLE_LABEL` | none | A callable (or its dotted path), request → str or None: the account's role under its name and under the site's, e.g. "Partner" for outside users who are staff too. ([ui/shell.py](ui/shell.py)) |
 | `SUPERAPP_SIDEBAR_GROUPS` | `()` | The project's own sidebar groups and their order. ([sidebar.py](sidebar.py)) |
 | `SUPERAPP_MONEY_FORMAT` | `""` | The dotted path of a function that formats amounts on record pages. ([ui/record.py](ui/record.py)) |
 | `SUPERAPP_IMPORT_MAX_ROWS` | `5000` | The most rows an import file may have. ([ui/exchange_formats.py](ui/exchange_formats.py)) |
@@ -67,7 +68,7 @@ it is read.
 | `SUPERAPP_IMPORT_MAX_UNPACKED_BYTES` | 50 MB | The most an Excel import (a zip) may unpack to. |
 | `SUPERAPP_IMPORT_UPLOAD_LIFETIME` | `86400` | How long, in seconds, an import upload waits for its confirmation. ([ui/upload_store.py](ui/upload_store.py)) |
 | `SUPERAPP_BODY_LIMITS` | built in | Raises or lowers the request body limits. ([middleware/body_limit.py](middleware/body_limit.py)) |
-| `SUPERAPP_SERVER_TIMING_SLOW_MS` | `500` | The slow-request log threshold; `None` turns the log off. ([middleware/server_timing.py](middleware/server_timing.py)) |
+| `SUPERAPP_SERVER_TIMING_SLOW_MS` | `500` | The slow-request log threshold; `None` turns the log off. The Server-Timing header goes to superusers only. ([middleware/server_timing.py](middleware/server_timing.py)) |
 | `SUPERAPP_AUDIT_DETAILS_MAX_BYTES` | `8192` | Audit details larger than this are kept as a preview. ([audit/services.py](audit/services.py)) |
 | `SUPERAPP_AUDIT_TRUSTED_PROXIES` | none | Proxies whose forwarded client address the audit trail trusts. |
 | `SUPERAPP_AUDIT_FORWARDING` | `None` | Forwards audit events to syslog or a SIEM. ([audit/forwarding.py](audit/forwarding.py)) |

@@ -1,0 +1,76 @@
+"""What every partner page of the admin has (views/steps.py, terms.py, account.py, details.py): the partner's
+account and agreement, its onboarding step, and the terms banner while a new version waits for its decision.
+
+Each page is a theme page (UIPage, UIFormPage) marked with `partner_view` and added to the admin's URLs in urls.py.
+"""
+from django.http import Http404
+from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from superapp.apps.radio_crestin.models import AgreementKind
+
+from .. import access
+from ..services import onboarding, terms
+
+STEP_PAGES = {onboarding.TERMS: 'admin:partners_start_terms', onboarding.OWNERSHIP: 'admin:partners_start_owner'}
+SAVED = _('We have your changes. We check them before they show on the website and in the apps.')
+
+
+def current_step(account) -> str | None:
+    """The onboarding step to do now; None once done (kept done: `onboarded_at`)."""
+    if account is None or account.onboarded_at is not None:
+        return None
+    return onboarding.step(account)
+
+
+def step_url(account) -> str:
+    step = current_step(account)
+    return reverse(STEP_PAGES[step]) if step else reverse('admin:index')
+
+
+def terms_banner(request) -> dict | None:
+    """The new version waiting for the partner's decision, for a page's banner (partners/admin/terms_banner.html)."""
+    account = access.account_for(request)
+    if account is None or current_step(account) is not None:
+        return None
+    version = terms.pending(account.agreement)
+    return {'version': version} if version is not None else None
+
+
+class PartnerPageMixin:
+    """`account`, `agreement`, the kind (`is_station`), and the page's step (`step`: the onboarding step this page
+    is; None, a page for after the steps)."""
+
+    step: str | None = None
+    kind: str | None = None  # AgreementKind: only partners of this kind (else 404)
+    boost_safe = False  # forms whose scripts must run on load
+
+    def setup(self, request, *args, **kwargs):
+        super().setup(request, *args, **kwargs)
+        self.account = access.account_for(request)
+        self.agreement = self.account.agreement if self.account is not None else None
+
+    def dispatch(self, request, *args, **kwargs):
+        if self.account is not None:
+            if self.kind is not None and self.agreement.kind != self.kind:
+                raise Http404
+            if current_step(self.account) != self.step:
+                return redirect(step_url(self.account))
+        return super().dispatch(request, *args, **kwargs)
+
+    @property
+    def is_station(self) -> bool:
+        return self.agreement is not None and self.agreement.kind == AgreementKind.STATION
+
+    def form_invalid(self, form):
+        """The form again with its problems, as the admin's forms answer (422)."""
+        response = super().form_invalid(form)
+        response.status_code = 422
+        return response
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(agreement=self.agreement, account=self.account, is_station=self.is_station,
+                       terms_banner=None if self.step else terms_banner(self.request))
+        return context

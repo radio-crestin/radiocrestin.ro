@@ -1,35 +1,43 @@
-"""The portal's pages, /parteneri/ on the admin's address: its own URLs (not the admin's, which need staff)."""
-from django.urls import include, path, re_path
+"""The partners' URLs.
 
-from .views import access, auth, onboarding, portal
+- /parteneri/acces/<code>/ (outside the admin): the mailed link, where a partner sets its password; then the admin.
+- /parteneri/… : the old portal's addresses go to the admin (/portal/).
+- In the admin (extend_superapp_admin_urlpatterns): the partner pages (views/), under /portal/partener/. "My stations"
+  is a partner admin (admin/partner_stations.py) with its own pages.
+"""
+from django.urls import path, re_path
+from django.views.generic import RedirectView
+
+from .views import access
 
 app_name = 'partners'
 
 urlpatterns = [
-    path('', portal.HomeView.as_view(), name='home'),
     path('acces/<str:code>/', access.AccessView.as_view(), name='access'),
-    path('autentificare/', auth.PartnerLoginView.as_view(), name='login'),
-    path('iesire/', auth.PartnerLogoutView.as_view(), name='logout'),
-    path('parola-uitata/', auth.PartnerPasswordResetView.as_view(), name='password_reset'),
-    path('parola-uitata/trimis/', auth.PartnerPasswordResetDoneView.as_view(), name='password_reset_done'),
-    re_path(r'^parola-noua/(?P<uidb36>[0-9A-Za-z]+)-(?P<key>.+)/$', auth.PartnerPasswordResetFromKeyView.as_view(),
-            name='password_reset_key'),
-    path('incepe/termeni/', onboarding.TermsStepView.as_view(), name='onboarding_terms'),
-    path('incepe/titular/', onboarding.OwnershipStepView.as_view(), name='onboarding_ownership'),
-    path('statii/adauga/', portal.AddStationView.as_view(), name='add_station'),
-    path('statii/<int:pk>/', portal.StationView.as_view(), name='station'),
-    path('statii/<int:pk>/eliminare/', portal.StationRemoveView.as_view(), name='station_remove'),
-    path('statii/<int:pk>/sigla-noua/', portal.StationLogoView.as_view(), name='station_logo'),
-    path('contacte/', portal.ContactsView.as_view(), name='contacts'),
-    path('date/', portal.ProducerView.as_view(), name='producer'),
-    path('date/imagine-noua/', portal.ProducerPictureView.as_view(), name='producer_picture'),
-    path('cont/', portal.AccountView.as_view(), name='account'),
-    path('cont/parola/', auth.PasswordChangeView.as_view(), name='password_change'),
-    path('cont/titular/', onboarding.OwnershipView.as_view(), name='ownership'),
-    path('termeni/', portal.TermsView.as_view(), name='terms'),
-    path('termeni/respinge/', portal.RejectView.as_view(), name='reject'),
+    re_path(r'^.*$', RedirectView.as_view(pattern_name='admin:index', permanent=False), name='home'),
 ]
 
 
 def extend_superapp_urlpatterns(main_urlpatterns):
+    from django.urls import include
+
     main_urlpatterns.append(path('parteneri/', include('superapp.apps.partners.urls')))
+
+
+def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
+    from superapp.apps.admin_portal.ui.views import ui_page
+
+    from .views import account, details, steps, terms
+
+    main_admin_urlpatterns += [
+        ui_page(steps.TermsStepPage, 'partener/incepe/termeni/', 'partners_start_terms'),
+        ui_page(steps.OwnershipStepPage, 'partener/incepe/titular/', 'partners_start_owner'),
+        ui_page(terms.TermsPage, 'partener/termeni/', 'partners_terms'),
+        ui_page(terms.RejectPage, 'partener/termeni/respinge/', 'partners_terms_reject'),
+        ui_page(account.AccountPage, 'partener/cont/', 'partners_account'),
+        ui_page(account.OwnerPage, 'partener/cont/titular/', 'partners_account_owner'),
+        ui_page(details.ContactsPage, 'partener/contacte/', 'partners_contacts'),
+        ui_page(details.NewStationPage, 'partener/statie-noua/', 'partners_new_station'),
+        ui_page(details.ProducerPage, 'partener/date/', 'partners_producer'),
+        ui_page(details.ProducerPicturePage, 'partener/date/imagine-noua/', 'partners_producer_picture'),
+    ]

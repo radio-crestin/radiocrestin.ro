@@ -139,9 +139,10 @@ class PartnerSidebarTests(PortalTestCase):
     def test_a_station_owner_sees_its_day_and_its_reviews_waiting(self):
         agreement = station_agreement('radio-unu')
         partner = self.account(agreement).user
-        groups = dict(outline(partner))
-        self.assertEqual(groups[''], ['Home', 'Reviews', 'My stations'])
-        self.assertEqual(set(groups), {''})  # Account's pages come with the account branch
+        self.assertEqual(outline(partner), [
+            ('', ['Home', 'Reviews', 'Songs', 'My stations']),
+            ('Account', ['Public contacts', 'Terms', 'My account']),
+        ])
 
         station = agreement.owner.stations.get()
         Reviews.objects.create(station=station, stars=4, message='Frumos', ip_address='198.51.100.1')
@@ -152,4 +153,4 @@ class PartnerSidebarTests(PortalTestCase):
 
     def test_a_producer_has_no_stations_nor_reviews(self):
         producer = self.account(producer_agreement()).user
-        self.assertEqual(dict(outline(producer)), {'': ['Home']})
+        self.assertEqual(outline(producer), [('', ['Home', 'My details']), ('Account', ['Terms', 'My account'])])

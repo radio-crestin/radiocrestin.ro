@@ -558,7 +558,7 @@ class Query:
                 song_id=r.song_id,
                 stars=r.stars,
                 message=r.message,
-                user_identifier=r.user_identifier,
+                user_identifier=None,  # never served: it guards the reviewer's email (review_service.may_set_email)
                 created_at=r.created_at.isoformat(),
                 updated_at=r.updated_at.isoformat(),
                 verified=r.verified,

@@ -25,5 +25,5 @@
     {% endif %}
 {% endblock %}
 {% block after %}
-    {% if problem != "staff" %}<p class="el-auth-links"><a class="el-link" href="{% url 'partners:login' %}">Aveți cont? Intrați în cont</a></p>{% endif %}
+    {% if problem != "staff" %}<p class="el-auth-links"><a class="el-link" href="{% url 'account_login' %}">Aveți cont? Intrați în cont</a></p>{% endif %}
 {% endblock %}
