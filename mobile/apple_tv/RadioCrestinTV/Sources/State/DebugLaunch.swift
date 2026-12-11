@@ -11,7 +11,10 @@ import Foundation
 /// production has their endpoint; `-reportLyrics open` opens "Raportează
 /// versurile" over the station's song, and `-reportLyrics <reason>` (e.g.
 /// `typos`) picks that reason too, as a press would: a simulator without
-/// the Simulator app takes no remote presses.
+/// the Simulator app takes no remote presses; `-openReviews 1` opens
+/// that station's reviews over its page, `-reviewStars <0-5>` and
+/// `-reviewMessage <text>` the form over them, filled in (never sent);
+/// `-clickAfter <seconds>` clicks once then (see `clickAfter`).
 enum DebugLaunch {
     static var stationLink: URL? {
         value(of: "-openStation").flatMap { URL(string: "radiocrestin://\($0)") }
@@ -43,6 +46,14 @@ enum DebugLaunch {
     static var reportsAPI: String? { value(of: "-reportsAPI") }
 
     static var reportLyrics: String? { value(of: "-reportLyrics") }
+
+    static var opensReviews: Bool { value(of: "-openReviews") != nil }
+
+    static var reviewStars: Int? {
+        value(of: "-reviewStars").flatMap(Int.init).map { min(max($0, 0), 5) }
+    }
+
+    static var reviewMessage: String? { value(of: "-reviewMessage") }
 
     private static func value(of name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments

@@ -55,6 +55,7 @@ struct HomeChrome: View {
     private typealias Control = HomeControl
 
     @State private var isSharing = false
+    @State private var showsReviews = false
     @State private var showsList = false
     /// The song whose wrong lyrics the listener reports, from the menu.
     @State private var reportedSong: LyricsReportSong?
@@ -115,6 +116,7 @@ struct HomeChrome: View {
                     .presentationBackground(.clear)
             }
         }
+        .stationReviewsCover(isPresented: $showsReviews, station: hero?.station)
         .fullScreenCover(item: $reportedSong) { song in
             LyricsReportSheet(song: song, onDismiss: { reportedSong = nil })
                 .presentationBackground(.clear)
@@ -299,12 +301,12 @@ struct HomeChrome: View {
     }
 
     /// The menu's rows, top to bottom: the songs (or the playlist), sharing,
-    /// the words on the playing screen, the fireplace when it can show, the
+    /// the station's reviews, the words on the playing screen, the fireplace when it can show, the
     /// sleep timer, all the settings.
     private func menuRows(for station: Station?) -> [Control] {
         var rows: [Control] = []
         if let station {
-            rows += [.list, .share]
+            rows += [.list, .share, .reviews]
             // A video's subtitles, when it has some.
             if !player.subtitles.options.isEmpty { rows.append(.subtitles) }
             // The words on the playing screen; a video rests into itself.
@@ -348,6 +350,10 @@ struct HomeChrome: View {
         case .share:
             CornerMenuRow(icon: "square.and.arrow.up", title: "Distribuie") {
                 isSharing = true
+            }
+        case .reviews:
+            if let station {
+                StationReviewsMenuRow(station: station) { showsReviews = true }
             }
         case .subtitles:
             SubtitlesMenuRow(subtitles: player.subtitles)
@@ -608,7 +614,7 @@ struct HomeChrome: View {
 enum HomeControl: Hashable {
     case back, favorite, rest, settings
     /// The rows of the menu under Settings (`isInMenu`).
-    case list, share, subtitles, lyrics, reportLyrics, fireplace, fireplaceSound, sleep, allSettings
+    case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, fireplaceSound, sleep, allSettings
     case previous, play, next, like, dislike
     /// A playlist item's progress, over the buttons.
     case scrubber
@@ -620,7 +626,8 @@ enum HomeControl: Hashable {
 
     /// A row of the menu that opens under Settings.
     var isInMenu: Bool {
-        [.list, .share, .subtitles, .lyrics, .reportLyrics, .fireplace, .fireplaceSound, .sleep, .allSettings]
+        [.list, .share, .reviews, .subtitles, .lyrics, .reportLyrics, .fireplace, .fireplaceSound,
+         .sleep, .allSettings]
             .contains(self)
     }
 

@@ -106,6 +106,19 @@ enum Analytics {
         ])
     }
 
+    /// The listener's review of a station, sent from its reviews sheet:
+    /// the phone's `review_submitted`.
+    static func reviewSubmitted(
+        stationId: Int, stationName: String, stars: Int, hasMessage: Bool
+    ) {
+        capture("review_submitted", properties: [
+            "station_id": stationId,
+            "station_name": stationName,
+            "stars": stars,
+            "has_message": hasMessage,
+        ])
+    }
+
     static func favoriteToggled(stationSlug: String, willBeFavorite: Bool) {
         capture(willBeFavorite ? "favorite_added" : "favorite_removed",
                 properties: ["station_slug": stationSlug])
