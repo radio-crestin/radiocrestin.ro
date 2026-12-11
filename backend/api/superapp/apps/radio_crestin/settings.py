@@ -56,6 +56,14 @@ def extend_superapp_settings(main_settings):
                     "permission": lambda request: request.user.has_perm("radio_crestin.view_songs"),
                 },
                 {
+                    "title": lambda request: _("Lyrics Reports"),
+                    "icon": "report",
+                    "link": reverse_lazy("admin:radio_crestin_lyricsreport_changelist"),
+                    "badge": "superapp.apps.radio_crestin.admin.lyrics_reports.open_reports_badge",
+                    "badge_variant": "danger",
+                    "permission": lambda request: request.user.has_perm("radio_crestin.view_lyricsreport"),
+                },
+                {
                     "title": lambda request: _("Song and Picture Categories"),
                     "icon": "sell",
                     "link": reverse_lazy("admin:radio_crestin_contentcategory_changelist"),

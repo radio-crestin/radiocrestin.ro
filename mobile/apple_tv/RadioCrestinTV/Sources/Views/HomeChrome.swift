@@ -56,6 +56,8 @@ struct HomeChrome: View {
 
     @State private var isSharing = false
     @State private var showsList = false
+    /// The song whose wrong lyrics the listener reports, from the menu.
+    @State private var reportedSong: LyricsReportSong?
 
     @FocusState private var focused: Control?
     /// The last of the controls here to hold the focus.
@@ -113,6 +115,18 @@ struct HomeChrome: View {
                     .presentationBackground(.clear)
             }
         }
+        .fullScreenCover(item: $reportedSong) { song in
+            LyricsReportSheet(song: song, onDismiss: { reportedSong = nil })
+                .presentationBackground(.clear)
+        }
+        #if DEBUG
+        .task(id: hero?.station.songId) {
+            if DebugLaunch.reportLyrics != nil, let station = hero?.station,
+               LyricsToggle.shows(for: station) {
+                reportedSong = LyricsReportSong(station: station)
+            }
+        }
+        #endif
 
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
@@ -295,6 +309,8 @@ struct HomeChrome: View {
             if !player.subtitles.options.isEmpty { rows.append(.subtitles) }
             // The words on the playing screen; a video rests into itself.
             if station.kind != .tv { rows.append(.lyrics) }
+            // Its words are wrong: a report, when the song has some.
+            if station.kind != .tv, LyricsToggle.shows(for: station) { rows.append(.reportLyrics) }
         }
         if fire.showsButton { rows.append(.fireplace) }
         // Its sound, while it burns.
@@ -337,6 +353,10 @@ struct HomeChrome: View {
             SubtitlesMenuRow(subtitles: player.subtitles)
         case .lyrics:
             LyricsMenuRow(settings: ambient)
+        case .reportLyrics:
+            CornerMenuRow(icon: "exclamationmark.bubble", title: "Raportează versurile") {
+                reportedSong = station.map(LyricsReportSong.init(station:))
+            }
         case .fireplace:
             FireplaceMenuRow(settings: fireplace)
         case .fireplaceSound:
@@ -588,7 +608,7 @@ struct HomeChrome: View {
 enum HomeControl: Hashable {
     case back, favorite, rest, settings
     /// The rows of the menu under Settings (`isInMenu`).
-    case list, share, subtitles, lyrics, fireplace, fireplaceSound, sleep, allSettings
+    case list, share, subtitles, lyrics, reportLyrics, fireplace, fireplaceSound, sleep, allSettings
     case previous, play, next, like, dislike
     /// A playlist item's progress, over the buttons.
     case scrubber
@@ -600,7 +620,7 @@ enum HomeControl: Hashable {
 
     /// A row of the menu that opens under Settings.
     var isInMenu: Bool {
-        [.list, .share, .subtitles, .lyrics, .fireplace, .fireplaceSound, .sleep, .allSettings]
+        [.list, .share, .subtitles, .lyrics, .reportLyrics, .fireplace, .fireplaceSound, .sleep, .allSettings]
             .contains(self)
     }
 

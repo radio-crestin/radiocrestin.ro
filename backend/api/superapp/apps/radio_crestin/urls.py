@@ -5,7 +5,7 @@ from .views import (
     AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView,
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
     BackgroundVideoListView,
-    DailyVerseView, SongLyricsView,
+    DailyVerseView, SongLyricsView, LyricsReportView,
 )
 
 # App-specific URL patterns
@@ -50,6 +50,9 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/daily-verse/', DailyVerseView.as_view(), name='api_v1_daily_verse'),
         # A song's lyrics, plain and timed line by line, for the apps' lyrics screen
         path('api/v1/songs/<int:song_id>/lyrics/', SongLyricsView.as_view(), name='api_v1_song_lyrics'),
+        # A listener's report that a song's lyrics are wrong, from the apps
+        path('api/v1/songs/<int:song_id>/lyrics/report/', LyricsReportView.as_view(),
+             name='api_v1_song_lyrics_report'),
         # Contact forms on the website: general message, new station, announcement request
         path('api/v1/contact/', ContactMessageView.as_view(), name='api_v1_contact'),
     ])

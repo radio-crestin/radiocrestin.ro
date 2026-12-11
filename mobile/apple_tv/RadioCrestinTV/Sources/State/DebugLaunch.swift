@@ -6,7 +6,12 @@ import Foundation
 /// screen, as a Top Shelf link does (`simctl openurl` does the same, but
 /// tvOS asks first, "Open in …?", and only a remote answers);
 /// `-songTitle <text>` and `-songArtist <text>` name the song shown, to try
-/// a long one.
+/// a long one; `-reportsAPI <base>` sends the lyrics reports to another API
+/// (e.g. `http://127.0.0.1:8199/api/v1`, a local backend), before
+/// production has their endpoint; `-reportLyrics open` opens "Raportează
+/// versurile" over the station's song, and `-reportLyrics <reason>` (e.g.
+/// `typos`) picks that reason too, as a press would: a simulator without
+/// the Simulator app takes no remote presses.
 enum DebugLaunch {
     static var stationLink: URL? {
         value(of: "-openStation").flatMap { URL(string: "radiocrestin://\($0)") }
@@ -34,6 +39,10 @@ enum DebugLaunch {
         try? await Task.sleep(for: .milliseconds(120))
         monitor.wakingInputEnded()
     }
+
+    static var reportsAPI: String? { value(of: "-reportsAPI") }
+
+    static var reportLyrics: String? { value(of: "-reportLyrics") }
 
     private static func value(of name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments

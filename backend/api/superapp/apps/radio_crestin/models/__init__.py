@@ -2,6 +2,7 @@ from .artists import Artists
 from .content_categories import ContentCategory
 from .songs import Songs, LyricsSource
 from .song_without_lyrics import SongWithoutLyrics
+from .lyrics_reports import LyricsReport, LyricsReportReason
 from .song_thumbnail_checks import SongThumbnailChecks
 from .station_groups import StationGroups
 from .station_metadata_fetch_categories import StationMetadataFetchCategories
@@ -40,6 +41,8 @@ __all__ = [
     'Songs',
     'LyricsSource',
     'SongWithoutLyrics',
+    'LyricsReport',
+    'LyricsReportReason',
     'SongThumbnailChecks',
     'StationGroups',
     'StationMetadataFetchCategories',
