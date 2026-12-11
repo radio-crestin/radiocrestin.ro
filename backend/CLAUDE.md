@@ -210,7 +210,9 @@ def extend_superapp_settings(main_settings):
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
   switch in "Contul meu"). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
-- At most 200 emails a day leave the backend, every email counted (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`).
+- At most 200 emails a day leave the backend, every email counted; notifications stop at 150, the rest is kept for
+  sign-in and password emails (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`, `EMAIL_DAILY_NOTIFICATION_LIMIT`). Mark
+  a new kind of account email with `capped_backend.as_account`.
 
 ## Environment Configuration
 

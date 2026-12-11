@@ -100,7 +100,12 @@ and device never show (the proxy's name leaves the IP out).
     its first steps; off with the switch in "Contul meu" (`PartnerAccount.review_emails`, on by default); at most
     20 a day per owner (Romania's day; a counter in the cache), then nothing more that day: "Reviews" shows them.
 - Every email the backend sends counts toward 200 a day (radio_crestin `mail/capped_backend.py`,
-  `EMAIL_DAILY_LIMIT`); past it the rest of the day's are dropped and the team gets one alert.
+  `EMAIL_DAILY_LIMIT`), and notifications (these emails, terms, update emails) stop at 150
+  (`EMAIL_DAILY_NOTIFICATION_LIMIT`), so that what anyone can set off never uses up sign-in and password emails
+  (allauth's, marked by the account adapter). Past a limit the rest are dropped; the team gets one alert per limit.
+- Reviews with an email: 10 an hour per IP (`REVIEW_EMAIL_RATE_PER_IP`); password resets: 10 an hour per IP, 3 per
+  address (`ACCOUNT_RATE_LIMITS`). A review's `user_identifier` is never served (null in every answer): it is what
+  lets the reviewer's own device change the review's email.
 
 ## Terms and their versions
 
