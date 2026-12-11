@@ -443,6 +443,9 @@ class AppColors {
 
   // Common colors
   static const Color error = Color(0xffd32f2f);
+  // A form field's error in the dark theme: `error` keeps only 3.3:1 on the
+  // dark surface; this light red keeps the small text above 4.5:1.
+  static const Color errorOnDark = Color(0xffef9a9a);
   static const Color success = Colors.green;
   static const Color offline = Colors.red;
 }

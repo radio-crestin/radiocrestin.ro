@@ -23,6 +23,7 @@ import 'package:radio_crestin/widgets/announcement_card.dart';
 import 'package:radio_crestin/widgets/announcement_icons.dart';
 import 'package:radio_crestin/widgets/announcement_theme_colors.dart';
 import 'package:radio_crestin/widgets/inline_markdown.dart';
+import 'package:radio_crestin/widgets/review_email_field.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -2046,6 +2047,51 @@ void main() {
       } finally {
         UrlLauncherPlatform.instance = systemLauncher;
       }
+    });
+  });
+
+  group('Reviews', () {
+    test("a review can leave an email for the station's reply, checked "
+        'here and by the API', (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+      await app.tapSemanticsLabel('Îmi place');
+      await app.waitFor(() => app.showsText(ReviewEmailCopy.label),
+          reason: 'the review sheet to open with its email field');
+      expect(app.showsText(ReviewEmailCopy.hint), isTrue);
+      final email = find.byKey(const ValueKey('review-email'));
+
+      // Not an address: the sheet says so under the field, sends nothing.
+      await app.tester.enterText(email, 'ana@exemplu');
+      await app.tester.pump();
+      final sentBefore = app.server.reviews.length;
+      await app.tapText('Trimite mesajul');
+      expect(app.showsText(ReviewEmailCopy.invalid), isTrue);
+      expect(app.server.reviews.length, sentBefore);
+
+      // The API refuses it: its Romanian message under the field.
+      app.server.refusedReviewEmails.add('ana@respins.ro');
+      await app.tester.enterText(email, 'ana@respins.ro');
+      await app.tester.pump();
+      expect(app.showsText(ReviewEmailCopy.invalid), isFalse,
+          reason: 'typing clears the error');
+      await app.tapText('Trimite mesajul');
+      await app.waitFor(
+          () => app.showsText(FakeRadioServer.refusedEmailMessage),
+          reason: "the API's refusal under the email field");
+      expect(app.server.reviews.last['email'], 'ana@respins.ro');
+
+      // A good one goes with the review, trimmed, and the sheet closes.
+      await app.tester.enterText(email, ' ana@exemplu.ro ');
+      await app.tester.pump();
+      await app.tapText('Trimite mesajul');
+      await app.waitFor(() => !app.showsText(ReviewEmailCopy.label),
+          reason: 'the sheet to close once the review is sent');
+      final sent = app.server.reviews.last;
+      expect(sent['email'], 'ana@exemplu.ro');
+      expect(sent['station_id'], Stations.alpha.id);
+      expect(sent['stars'], 5);
     });
   });
 
