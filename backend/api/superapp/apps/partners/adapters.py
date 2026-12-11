@@ -2,7 +2,6 @@
 (closed sign-up, lockout, directory checks), plus the partner portal's choices.
 
 - After signing in, a partner goes to the portal (/parteneri/), staff to the admin as before.
-- Every email allauth sends (sign-in, password, confirmation, invitations) is account mail for the daily limit.
 - On the portal's pages, and for partners anywhere, the account emails (a new password, the password changed, no
   account with that address) are the portal's Romanian ones, and the new-password link opens the portal's page.
 """
@@ -10,7 +9,7 @@ from allauth.core import context as allauth_context
 from django.urls import reverse
 
 from superapp.apps.authentication.adapters import SuperAppAccountAdapter
-from superapp.apps.radio_crestin.mail.capped_backend import as_account
+from superapp.apps.radio_crestin.mail import capped_backend
 
 PORTAL_PREFIX = '/parteneri/'
 PORTAL_EMAILS = {
@@ -41,8 +40,10 @@ class PartnerAccountAdapter(SuperAppAccountAdapter):
         request = context.get('request') or allauth_context.request
         if template_prefix in PORTAL_EMAILS and (on_portal(request) or is_partner(context.get('user'))):
             template_prefix = PORTAL_EMAILS[template_prefix]
-        # Account mail may use the part of the day's emails kept for sign-in (radio_crestin/mail/capped_backend.py).
-        return as_account(super().render_mail(template_prefix, email, context, headers=headers))
+        # allauth's emails (sign-in, password reset, confirmation, security notices) are account mail: the daily
+        # email limit keeps room for them past the notifications' own (radio_crestin/mail/capped_backend.py).
+        headers = {**(headers or {}), capped_backend.ACCOUNT_HEADER: 'account'}
+        return super().render_mail(template_prefix, email, context, headers=headers)
 
     def get_reset_password_from_key_url(self, key):
         if on_portal(self.request):

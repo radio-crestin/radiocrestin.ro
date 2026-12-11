@@ -211,8 +211,8 @@ def extend_superapp_settings(main_settings):
   switch in "Contul meu"). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
 - At most 200 emails a day leave the backend, every email counted; notifications stop at 150, the rest is kept for
-  sign-in and password emails (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`, `EMAIL_DAILY_NOTIFICATION_LIMIT`). Mark
-  a new kind of account email with `capped_backend.as_account`.
+  sign-in and password emails (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`, `EMAIL_DAILY_NOTIFICATION_LIMIT`). An
+  account email sent outside allauth carries the `X-Radio-Crestin-Mail: account` header (`capped_backend.ACCOUNT_HEADER`).
 
 ## Environment Configuration
 

@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.db import connection
 from django.test import Client, TestCase, override_settings
@@ -352,6 +353,46 @@ class SharedPagesTests(TestCase):
         for name in ('listeningsessions', 'reviews', 'appusers'):
             self.assertEqual(self.client.get(admin_url(name, 'add')).status_code, 403)
         self.assertEqual(self.client.get(reverse('admin:django_celery_results_groupresult_add')).status_code, 403)
+
+    def _export_header(self, model, resource, fields):
+        """The CSV export's first line, every given field ticked (as a crafted POST would)."""
+        data = {'format': '0', 'resource': '0', **{f'{resource}_{name}': 'on' for name in fields}}
+        response = self.client.post(admin_url(model, 'export'), data)
+        self.assertEqual(response.status_code, 200)
+        return b''.join(response.streaming_content).decode().splitlines()[0].split(',')
+
+    def test_an_export_without_a_resource_has_only_shown_fields_and_no_secrets(self):
+        AppUsers.objects.create(email='device@example.invalid', password='pbkdf2_sha256$synthetic',
+                                device_fcm_token='synthetic-token', device_last_ip='192.0.2.1')
+        every = [field.name for field in AppUsers._meta.concrete_fields]
+        header = self._export_header('appusers', 'appusersresource', every)
+        self.assertIn('email', header)
+        self.assertIn('device_model', header)  # a list column
+        for secret in ('password', 'device_fcm_token', 'device_last_ip', 'device_app_version_code'):
+            self.assertNotIn(secret, header)  # a secret, or a field the page doesn't show
+        sessions = self._export_header('listeningsessions', 'listeningsessionsresource',
+                                       ['station', 'anonymous_session_id', 'ip_address'])
+        self.assertIn('station', sessions)
+        self.assertNotIn('anonymous_session_id', sessions)  # nor a session id
+
+    def test_the_stations_resource_exports_no_playlist_api_key(self):
+        make_station('export-test', playlist_api_key='synthetic-key')
+        header = self._export_header('stations', 'stationresource', ['id', 'slug', 'playlist_api_key'])
+        self.assertEqual(header[:2], ['id', 'slug'])
+        self.assertNotIn('playlist_api_key', header)
+
+    def test_an_import_without_a_resource_is_refused_and_recorded(self):
+        from superapp.apps.admin_portal.audit.models import AuditEvent, Result
+
+        page = self.client.get(admin_url('appusers'))
+        self.assertNotContains(page, admin_url('appusers', 'import'))
+        upload = SimpleUploadedFile('rows.csv', b'id,email,is_superuser\n,someone@example.invalid,1\n')
+        response = self.client.post(admin_url('appusers', 'import'), {'format': '0', 'import_file': upload})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AppUsers.objects.filter(email='someone@example.invalid').exists())
+        event = AuditEvent.objects.get(action='data.import')
+        self.assertEqual((event.result, event.details.get('refused')), (Result.DENIED, 'This list takes no import.'))
+        self.assertContains(self.client.get(admin_url('stations')), admin_url('stations', 'import'))  # it names one
 
     def test_groups_are_on_the_theme_list(self):
         from django.contrib.auth.models import Group

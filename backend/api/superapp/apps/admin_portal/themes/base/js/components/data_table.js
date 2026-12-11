@@ -2,14 +2,16 @@
  * - elDataList (the list page, $root): counts the ticked rows (the floating bulk bar shows while any is ticked;
  *   "Select all 844" ticks the other pages too: Django's select_across), the header box ticks the page, Esc or ✕
  *   unticks; while htmx fetches the results (a view, a filter, sorting, a page) the rows turn into skeleton bars
- *   after 150 ms (a search keeps the old rows, its icon turns into a spinner); a failed fetch shows the banner with
- *   "Try again".
+ *   after 150 ms (a search keeps the old rows, its icon turns into a spinner; a page turn shows them at the page's
+ *   top, as a page load would: motion.js); a failed fetch shows the banner with "Try again".
  * - elListSearch: the search field's ✕ (shown while it has text) clears it and searches again.
  * - The search's words are marked in the rows (<mark>, on text nodes only: no HTML is parsed).
  * - elNotice: a notice × hides; a cookie keeps it hidden on the next visits (the server leaves it out).
  * - Tables that scroll sideways ([data-dt-scroll]) show a soft shadow on the side that has more
  *   (--dt-more-start / --dt-more-end); a table that fits gets `is-fit` (no scroll box, so its header can stick
  *   under the top bar). */
+import { toTop, turnsPage } from "./motion.js";
+
 const ROW_BOX = "input.action-select";
 const SKELETON_AFTER_MS = 150;
 const RESULTS = "ui-results";
@@ -59,6 +61,7 @@ export function dataList() {
         timer = setTimeout(() => {
           target.classList.add("is-loading");
           target.setAttribute("aria-busy", "true");
+          if (turnsPage(event.detail)) toTop();
         }, SKELETON_AFTER_MS);
       });
       root.addEventListener("htmx:afterRequest", (event) => {

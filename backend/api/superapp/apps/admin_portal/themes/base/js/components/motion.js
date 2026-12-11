@@ -20,6 +20,11 @@
  *   another page replaced that content its events no longer reach the
  *   document; the newest answer then goes into the content shown now. Back
  *   and Forward drop a boosted answer still under way.
+ * - A pager's Previous and Next (inside data-ui-page-turn: a list's, the
+ *   notifications') fetch only the results, yet turn the page as a page load
+ *   does: the page is at the top before the new rows paint (or once a list's
+ *   skeleton rows show: data_table.js), it fades in as above, focus moves to
+ *   it, and Back returns to where the person was.
  * - A boosted request that fails (403, 404, 500) loads the page fully: our
  *   error pages are full pages with a way back.
  * - Back and Forward fetch only the page's content again (no history cache,
@@ -119,6 +124,38 @@ function skeletonSoon(detail) {
   xhr.addEventListener("loadend", () => window.clearTimeout(timer));
 }
 
+export function toTop() {
+  window.scrollTo(INSTANT);
+}
+
+export function turnsPage(detail) {
+  return Boolean(detail?.elt?.closest?.("[data-ui-page-turn]"));
+}
+
+function initPageTurns() {
+  const turns = new WeakSet(); // the requests a pager's link sent, until their answer is in
+  let turning = false;
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    if (!turnsPage(event.detail)) return;
+    if (!turning) leave(); // (a second click while one loads: the skeleton may have scrolled already)
+    turning = true;
+    turns.add(event.detail.xhr);
+  });
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (turns.has(event.detail.xhr) && event.detail.shouldSwap) toTop(); // while the old rows still lay out
+  });
+  // (Sent for every element swapped in, out-of-band ones too: the first one turns the page.)
+  document.addEventListener("htmx:afterSwap", (event) => {
+    if (!turns.delete(event.detail.xhr)) return;
+    turning = false;
+    arrive();
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  });
+  document.addEventListener("htmx:afterRequest", (event) => {
+    if (turns.delete(event.detail.xhr)) turning = false; // failed: nothing came in
+  });
+}
+
 // The new page is in: everything that goes with it happens before it paints.
 function shown() {
   latest = null;
@@ -143,6 +180,13 @@ export function initMotion() {
     window.history.scrollRestoration = "manual";
   });
   document.addEventListener("click", openOnClick);
+  // A part of the page that changed the address (a search, a filter, a page turn): Back and Forward keep its place.
+  const followAddress = () => {
+    shownPath = currentPath();
+  };
+  document.addEventListener("htmx:pushedIntoHistory", followAddress);
+  document.addEventListener("htmx:replacedInHistory", followAddress);
+  initPageTurns();
   document.addEventListener("htmx:beforeRequest", (event) => {
     if (!event.detail.boosted) return;
     const { xhr, target } = event.detail;

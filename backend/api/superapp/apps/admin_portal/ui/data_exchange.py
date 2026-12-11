@@ -1,8 +1,21 @@
-"""Import and export on every SuperAppModelAdmin.
+"""Import and export on every SuperAppModelAdmin: export what's shown, import if set up.
 
-SuperAppModelAdmin is django-import-export's `ImportExportModelAdmin`; an admin imports and exports once it names a
-resource (`resource_classes = [CustomerResource]`; the showcase's: example/superapp/apps/showcase/resources.py).
-`DataExchangeAdminMixin` makes it safe and plain-spoken on every admin, theme or not:
+SuperAppModelAdmin is django-import-export's `ImportExportModelAdmin`, whose default resource holds every model field
+and writes them around the admin's forms (read-only fields, per-record checks) and reads out what the pages keep back.
+So `DataExchangeAdminMixin` (default_export_fields, import_set_up) has:
+
+- **Export** on every list. An admin that names a resource (`resource_classes = [CustomerResource]`; the showcase's:
+  example/superapp/apps/showcase/resources.py) exports it as written. Without one, only what the admin shows: the
+  model fields among the list's columns (`get_list_display`) and the form's fieldsets (`get_fieldsets` without a
+  record), plus the primary key; never a secret: the admin's or the model's `secret_fields`, its `export_exclude`,
+  nor a field whose name matches `export_secret_pattern` (EXPORT_SECRET_PATTERN: password, token, secret, api_key,
+  key_hash, session_id, session_key, and an IP address: ip, ip_address, last_ip, visitor_ip; an admin may set its own
+  pattern, or None).
+- **Import** only where it is set up: the admin names a resource (its columns are the import's), or says
+  `ui_import = True` and gives its resource through `get_import_resource_classes`; `ui_import = False` keeps a
+  resource for export only. Otherwise no Import button, and the import URLs answer 403, recorded as denied.
+
+It also makes them safe and plain-spoken on every admin, theme or not:
 
 - **Formats** (exchange_formats.py): CSV, Excel (XLSX), JSON and YAML, bounded while they are read (rows, size, what
   an Excel file unpacks to, nesting, YAML aliases); a refused file says why. A project's own format settings win.
@@ -29,6 +42,7 @@ sheet describes the columns). The Export dialog's time zone, date range and colu
 
 from __future__ import annotations
 
+import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -65,6 +79,9 @@ TEMPLATE_TYPES: dict[str, str] = {
     "json": "application/json",
     "yaml": "application/yaml",
 }
+# Field names the default export never holds (case aside): credentials, and what identifies a visitor or a session
+# (an IP address: "ip", "ip_address", "last_ip", "visitor_ip", not "description").
+EXPORT_SECRET_PATTERN = r"password|token|secret|api_key|key_hash|session_id|session_key|(^|_)ip(_|$)"
 # The request of the import being read: django-import-export's read-error hook gets only the form.
 _REQUEST: ContextVar[HttpRequest | None] = ContextVar("admin_portal_import_request", default=None)
 
@@ -308,6 +325,11 @@ class DataExchangeAdminMixin:
     import_error_display = ("message",)
     # Rows with a problem are left out of the import and the others can be confirmed; False: all rows or none.
     import_partial: ClassVar[bool] = True
+    # None: import where the admin names a resource; True: it gives one (get_import_resource_classes); False: none.
+    ui_import: ClassVar[bool | None] = None
+    # Fields the default export leaves out, on top of secret_fields and export_secret_pattern.
+    export_exclude: ClassVar[tuple[str, ...]] = ()
+    export_secret_pattern: ClassVar[str | None] = EXPORT_SECRET_PATTERN
 
     model: Any
     opts: Any
@@ -348,12 +370,57 @@ class DataExchangeAdminMixin:
     # --- permissions ---------------------------------------------------------------------------------------------
 
     def has_import_permission(self, request: HttpRequest, *args: Any, **kwargs: Any) -> bool:
-        """django-import-export's rule and the admin's add and change permissions: an import adds and changes rows."""
+        """Set up for this admin (import_set_up), django-import-export's rule and the admin's add and change
+        permissions: an import adds and changes rows."""
         return bool(
-            super().has_import_permission(request)  # type: ignore[misc]
+            self.import_set_up()
+            and super().has_import_permission(request)  # type: ignore[misc]
             and self.has_add_permission(request)  # type: ignore[attr-defined]
             and self.has_change_permission(request)  # type: ignore[attr-defined]
         )
+
+    def names_resource(self) -> bool:
+        return bool(getattr(self, "resource_classes", None) or getattr(self, "resource_class", None))
+
+    def import_set_up(self) -> bool:
+        """Whether this admin takes imports at all: the default resource would write every model field."""
+        return self.names_resource() if self.ui_import is None else bool(self.ui_import)
+
+    def get_export_resource_classes(self, request: HttpRequest) -> Any:
+        """The admin's own resources, else one of the fields it shows (default_export_fields)."""
+        if self.names_resource():
+            return super().get_export_resource_classes(request)  # type: ignore[misc]
+        from import_export.resources import modelresource_factory  # noqa: PLC0415
+
+        fields = tuple(self.default_export_fields(request))
+        return [modelresource_factory(self.model, meta_options={"fields": fields})]
+
+    def default_export_fields(self, request: HttpRequest) -> list[str]:
+        """The primary key, then the model fields among the list's columns and the form's fieldsets, in that order;
+        never a secret (`secret_fields` of the admin or the model, `export_exclude`, `export_secret_pattern`)."""
+        from django.contrib.admin.utils import flatten_fieldsets  # noqa: PLC0415
+
+        opts = self.model._meta
+        shown = [
+            opts.pk.name,
+            *(str(name) for name in self.get_list_display(request)),  # type: ignore[attr-defined]
+            *flatten_fieldsets(self.get_fieldsets(request)),  # type: ignore[attr-defined]
+        ]
+        hidden = {*(getattr(self, "secret_fields", None) or ()), *(getattr(self.model, "secret_fields", None) or ()),
+                  *self.export_exclude}  # fmt: skip
+        secret = re.compile(self.export_secret_pattern, re.IGNORECASE) if self.export_secret_pattern else None
+        found: list[str] = []
+        for name in shown:
+            try:
+                field = opts.get_field(name)
+            except FieldDoesNotExist:
+                continue  # a method or a form-only field
+            if not (field.concrete or field.many_to_many) or field.name in found or field.name in hidden:
+                continue
+            if secret is not None and secret.search(field.name):
+                continue
+            found.append(field.name)
+        return found
 
     def has_export_permission(self, request: HttpRequest, *args: Any, **kwargs: Any) -> bool:
         """django-import-export's rule and the admin's view permission."""
@@ -370,7 +437,9 @@ class DataExchangeAdminMixin:
     def _allowed(self, request: HttpRequest, kind: str) -> None:
         allowed = self.has_import_permission(request) if kind == "import" else self.has_export_permission(request)
         if not allowed:
-            record_exchange(self, request, kind, result=Result.DENIED, refused=_("No permission."))
+            set_up = kind != "import" or self.import_set_up()
+            refused = _("No permission.") if set_up else _("This list takes no import.")
+            record_exchange(self, request, kind, result=Result.DENIED, refused=refused)
             raise PermissionDenied
 
     def _refused(self, request: HttpRequest) -> HttpResponse | None:

@@ -522,12 +522,27 @@ class GroupAdmin(NoImportExport, BaseGroupAdmin, SuperAppModelAdmin):  # the the
         return super().has_delete_permission(request, obj)
 
 
+class SuperusersChange:
+    """Email addresses and social sign-ins decide who gets into an account (a verified address resets its password, a
+    social account signs in as it): only superusers add or change them; other staff may still view them."""
+
+    def has_add_permission(self, request, *args, **kwargs):
+        return request.user.is_superuser and super().has_add_permission(request, *args, **kwargs)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_change_permission(request, obj)
+
+
 class WrittenAtSignIn:
     """Rows that sign-up and sign-in write (email addresses, social accounts and their tokens): staff don't add them,
     and an added one would put a way to sign in on someone else's account."""
 
     def has_add_permission(self, request):
         return False
+
+
+# What sign-up and sign-in write (email addresses, social accounts and tokens): added by nobody, changed by superusers.
+SIGN_IN_ROWS = (WrittenAtSignIn, SuperusersChange, NoImportExport)
 
 
 if apps.is_installed("allauth.account"):
@@ -537,9 +552,7 @@ if apps.is_installed("allauth.account"):
     if admin.site.is_registered(EmailAddress):
         superapp_admin_site.register(
             EmailAddress,
-            (lambda: type(
-                "EmailAddressAdmin", (WrittenAtSignIn, NoImportExport, EmailAddressAdmin, SuperAppModelAdmin), {}
-            ))(),
+            (lambda: type("EmailAddressAdmin", (*SIGN_IN_ROWS, EmailAddressAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(EmailConfirmation):
@@ -614,23 +627,22 @@ if apps.is_installed("allauth.socialaccount"):
     if admin.site.is_registered(SocialApp):
         superapp_admin_site.register(
             SocialApp,
-            (lambda: type("SocialAppAdmin", (NoImportExport, SocialAppAdmin, SuperAppModelAdmin), {}))(),
+            # The sign-in providers: set up by superusers (not written at sign-in).
+            (lambda: type(
+                "SocialAppAdmin", (SuperusersChange, NoImportExport, SocialAppAdmin, SuperAppModelAdmin), {}
+            ))(),
         )
 
     if admin.site.is_registered(SocialToken):
         superapp_admin_site.register(
             SocialToken,
-            (lambda: type(
-                "SocialTokenAdmin", (WrittenAtSignIn, NoImportExport, SocialTokenAdmin, SuperAppModelAdmin), {}
-            ))(),
+            (lambda: type("SocialTokenAdmin", (*SIGN_IN_ROWS, SocialTokenAdmin, SuperAppModelAdmin), {}))(),
         )
 
     if admin.site.is_registered(SocialAccount):
         superapp_admin_site.register(
             SocialAccount,
-            (lambda: type(
-                "SocialAccountAdmin", (WrittenAtSignIn, NoImportExport, SocialAccountAdmin, SuperAppModelAdmin), {}
-            ))(),
+            (lambda: type("SocialAccountAdmin", (*SIGN_IN_ROWS, SocialAccountAdmin, SuperAppModelAdmin), {}))(),
         )
 
 

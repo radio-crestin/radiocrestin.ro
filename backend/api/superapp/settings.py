@@ -316,9 +316,9 @@ CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 # Shared apps (superapp-labs): this project's choices
 ######################################################################
 SUPERAPP_SITE_NAME = "Radio Creștin"
-# The admin theme's accent: radiocrestin.ro's red highlight (its favourite heart, #CF1919); the theme keeps its
-# contrast in light and dark.
-SUPERAPP_THEME_ACCENT = "#CF1919"
+# The admin theme's accent: the red of radiocrestin.ro's logo (its favicon tile, #FF0057), as saturated as the logo;
+# the theme keeps white text readable on it (buttons #E80E50) in light and dark.
+SUPERAPP_THEME_ACCENT = "#FF0057"
 # The sidebar lists only the navigation the apps configure (radio_crestin/sidebar.py), not every model. The home
 # page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py).
 # The site's mark and favicons are radiocrestin.ro's own (web/public/favicon/, copied to radio_crestin/static/
