@@ -226,3 +226,21 @@ class WidgetHtmlTests(SimpleTestCase):
         self.assertIn('data-phone="owner-phone"', html)
         self.assertIn('name="owner-whatsapp-same"', html)
         self.assertIn('x-data="rcWhatsAppField"', html)
+
+
+class StreamCheckPolicyTests(SimpleTestCase):
+    """Only a page that checks a stream address in the browser may fetch from any https host and play blob: media."""
+
+    def test_the_site_wide_policy_stays_strict(self):
+        from django.conf import settings
+        self.assertNotIn('https:', settings.SECURE_CSP.get('connect-src', []))
+        self.assertNotIn('blob:', settings.SECURE_CSP.get('media-src', []))
+
+    def test_a_stream_check_page_adds_them_to_the_sites_policy(self):
+        from django.conf import settings
+        from django.http import HttpResponse
+        from superapp.apps.radio_crestin.widgets import allow_stream_checks
+        policy = allow_stream_checks(HttpResponse())._csp_config
+        self.assertIn('https:', policy['connect-src'])
+        self.assertIn('blob:', policy['media-src'])
+        self.assertEqual(policy['script-src'], list(settings.SECURE_CSP['script-src']))

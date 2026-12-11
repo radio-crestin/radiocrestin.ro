@@ -1,5 +1,5 @@
 {% load i18n ui %}{% comment %}
-"New contact messages" (widgets.py): the newest first, each its subject (a link to it), who sent it and when, and its
+"New contact messages" (overview_widgets.py): the newest first, each its subject (a link to it), who sent it and when, and its
 kind as a badge. Context: data (services/overview.py Rows of ContactMessage).
 {% endcomment %}<ul class="el-wlist">{% for message in data %}<li>
     <span class="el-wlist-main">

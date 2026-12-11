@@ -39,10 +39,11 @@ class StaticBucketPolicyTests(SimpleTestCase):
         self.assertNotIn('https:', result['csp']['script-src'])  # only the bucket's static folder
 
     def test_previews_play_from_https_hosts(self):
-        # blob: and connect-src https: for hls.js, the stream address's check (radio_crestin/widgets/stream.py).
+        # Site-wide: media from https hosts, fetches only from the site. A page that checks a stream address adds
+        # https fetches and blob: media for hls.js itself (radio_crestin/widgets/stream.py, stream_check_policy).
         csp = policy_with(PRODUCTION_STORAGE)['csp']
-        self.assertEqual(csp['media-src'], ["'self'", 'https:', 'blob:'])
-        self.assertEqual(csp['connect-src'], ["'self'", 'https:'])
+        self.assertEqual(csp['media-src'], ["'self'", 'https:'])
+        self.assertNotIn('https:', csp['connect-src'])
         self.assertEqual(csp['worker-src'], ["'self'"])  # hls.js runs without its blob: worker
 
     def test_static_files_from_the_site_add_no_source(self):

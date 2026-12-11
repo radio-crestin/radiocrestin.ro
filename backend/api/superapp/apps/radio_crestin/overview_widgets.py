@@ -1,6 +1,6 @@
 """The widgets of the admin's Overview (/portal/, views/overview.py): admin_portal dashboards (ui/dashboard/), each
 computed with one aggregate query (services/overview.py) and drawn with the theme's charts or a list template
-(templates/radio_crestin/widgets/). Registered from apps.py's ready(). A new person sees DEFAULTS, in that order:
+(templates/radio_crestin/overview/). Registered from apps.py's ready(). A new person sees DEFAULTS, in that order:
 the stations and the inbox first, then listeners and music, then content; the rest waits in "+ Add"."""
 
 from django.urls import reverse
@@ -99,7 +99,7 @@ def _register_stations():
         'stations_attention', _('Stations needing attention'), group=STATIONS_GROUP, kind='list', span=3,
         filtered=False, timeout=NOW, version=versioned(STATIONS),
         compute=lambda q: overview.stations_needing_attention(q.now),
-        template='radio_crestin/widgets/station_issues.html', permission='radio_crestin.view_stations',
+        template='radio_crestin/overview/station_issues.html', permission='radio_crestin.view_stations',
         info=_('Enabled stations that are down, sent no report for 10 minutes, or kept one song for 2 hours.'),
         href=lambda q: _url('stations_changelist', 'view=attention'),
     )
@@ -155,7 +155,7 @@ def _register_listeners():
     )
     _add(
         'top_stations', _('Top stations by listeners'), group=LISTENERS, kind='list', span=2, timeout=PERIOD,
-        compute=lambda q: overview.top_stations(q.window), template='radio_crestin/widgets/top_stations.html',
+        compute=lambda q: overview.top_stations(q.window), template='radio_crestin/overview/top_stations.html',
         permission=('radio_crestin.view_stationsnowplayinghistory', 'radio_crestin.view_stations'),
         info=_("Average listeners the stations' own stream servers reported in the period."),
         href='admin:radio_crestin_stationsnowplayinghistory_changelist',
@@ -179,7 +179,7 @@ def _register_music():
     )
     _add(
         'top_songs', _('Top songs'), group=MUSIC, kind='list', span=2, timeout=PERIOD,
-        compute=lambda q: overview.top_songs(q.window), template='radio_crestin/widgets/top_songs.html',
+        compute=lambda q: overview.top_songs(q.window), template='radio_crestin/overview/top_songs.html',
         permission=('radio_crestin.view_stationsnowplayinghistory', 'radio_crestin.view_songs'),
         info=_('The songs most stations played in the period, then the most played. Songs without an artist '
                '(jingles, news) are left out.'),
@@ -209,13 +209,13 @@ def _register_inbox():
     _add(
         'new_messages', _('New contact messages'), group=INBOX_GROUP, kind='list', span=2, filtered=False,
         timeout=NOW, version=versioned(INBOX), compute=lambda q: overview.new_contact_messages(),
-        template='radio_crestin/widgets/contact_messages.html', permission='radio_crestin.view_contactmessage',
+        template='radio_crestin/overview/contact_messages.html', permission='radio_crestin.view_contactmessage',
         href=lambda q: _url('contactmessage_changelist', f'status={ContactStatus.NEW}'),
     )
     _add(
         'agreements', _('Agreements'), group=INBOX_GROUP, kind='chart', span=3, filtered=False, timeout=PERIOD,
         version=versioned(AGREEMENTS), compute=lambda q: overview.agreements(), render=_agreements_chart,
-        template='radio_crestin/widgets/agreements.html', empty=lambda data: not data.total,
+        template='radio_crestin/overview/agreements.html', empty=lambda data: not data.total,
         permission='radio_crestin.view_agreement', info=_('Agreements with station owners and music producers.'),
         href='admin:radio_crestin_agreement_changelist',
     )
@@ -236,7 +236,7 @@ def _register_content():
     _add(
         'announcements', _('Announcements'), group=CONTENT, kind='list', span=3, filtered=False, timeout=NOW,
         version=versioned(ANNOUNCEMENTS), compute=lambda q: overview.announcements_now(q.now),
-        template='radio_crestin/widgets/announcements.html', empty=lambda data: data.empty,
+        template='radio_crestin/overview/announcements.html', empty=lambda data: data.empty,
         permission='radio_crestin.view_announcement',
         info=_('The next announcement to start and the last notification sent, with how many opened it.'),
         href='admin:radio_crestin_announcement_changelist',
@@ -244,7 +244,7 @@ def _register_content():
     _add(
         'latest_reviews', _('Latest reviews'), group=CONTENT, kind='list', span=3, filtered=False, timeout=NOW,
         version=versioned(REVIEWS), compute=lambda q: overview.latest_reviews(),
-        template='radio_crestin/widgets/reviews.html', permission='radio_crestin.view_reviews',
+        template='radio_crestin/overview/reviews.html', permission='radio_crestin.view_reviews',
         href='admin:radio_crestin_reviews_changelist',
     )
     _add(

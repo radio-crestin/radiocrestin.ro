@@ -12,7 +12,7 @@ from PIL import Image
 from superapp.apps.admin_portal.ui.views import UIFormPage
 
 from ..models import StationStreams, Stations
-from ..widgets import LogoField, StreamUrlField, WhatsAppField
+from ..widgets import LogoField, StreamCheckPolicyMixin, StreamUrlField, WhatsAppField
 
 
 class PartnerWidgetsForm(forms.Form):
@@ -50,7 +50,7 @@ def _logo_facts(content):
     return facts
 
 
-class PartnerWidgetsDemoPage(UIFormPage):
+class PartnerWidgetsDemoPage(StreamCheckPolicyMixin, UIFormPage):
     title = _('Partner widgets')
     summary = _('The logo editor, the stream address check and WhatsApp, as the partner portal will use them.')
     template_name = 'radio_crestin/partner_widgets_demo.html'

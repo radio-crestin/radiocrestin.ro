@@ -3,6 +3,7 @@
 `stream_url` (services/agreements.py): at most 500 characters, http or https, https:// added when it has no scheme.
 """
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.templatetags.static import static
 from django.utils.translation import gettext_lazy as _
@@ -82,3 +83,26 @@ class StreamUrlField(forms.CharField):
     def clean(self, value):
         value = super().clean(value)
         return value if not value or '://' in value else f'https://{value}'
+
+
+def stream_check_policy() -> dict:
+    """The site's Content Security Policy plus what the in-page check needs, for the pages that render a
+    StreamUrlField only: hls.js fetches an HLS playlist and its segments from the station's host (connect-src) and plays
+    them through a MediaSource (blob: media). Every other page keeps the strict site-wide policy."""
+    policy = {key: list(value) if isinstance(value, list | tuple) else value for key, value in settings.SECURE_CSP.items()}
+    policy['connect-src'] = [*policy.get('connect-src', ["'self'"]), 'https:']
+    policy['media-src'] = [*policy.get('media-src', ["'self'"]), 'https:', 'blob:']
+    return policy
+
+
+def allow_stream_checks(response):
+    """Gives one response stream_check_policy() (Django's CSP middleware reads `_csp_config`, as csp_override sets)."""
+    response._csp_config = stream_check_policy()
+    return response
+
+
+class StreamCheckPolicyMixin:
+    """For a class-based view whose page renders a StreamUrlField: its responses carry stream_check_policy()."""
+
+    def dispatch(self, request, *args, **kwargs):
+        return allow_stream_checks(super().dispatch(request, *args, **kwargs))

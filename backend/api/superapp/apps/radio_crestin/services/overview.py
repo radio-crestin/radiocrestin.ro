@@ -1,5 +1,5 @@
-"""The numbers of the admin's Overview (/portal/, widgets.py): one aggregate query per widget, returned as plain data
-that widgets.py draws. What each number is made of:
+"""The numbers of the admin's Overview (/portal/, overview_widgets.py): one aggregate query per widget, returned as plain data
+that overview_widgets.py draws. What each number is made of:
 
 - Stations: enabled stations (`disabled=False`) and their issues (services/station_health.py), from each station's
   latest uptime report and now-playing row.

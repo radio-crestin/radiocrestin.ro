@@ -1,8 +1,8 @@
 {% load i18n ui %}{% comment %}
-"Latest reviews" (widgets.py): the newest first, each the station's logo and name (a link to the review), what the
+"Latest reviews" (overview_widgets.py): the newest first, each the station's logo and name (a link to the review), what the
 listener wrote (else the song reviewed) and when, and the stars. Context: data (services/overview.py Rows of Reviews).
 {% endcomment %}<ul class="el-wlist">{% for review in data %}<li>
-    <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/widgets/_logo.html" with url=review.station.thumbnail_url name=review.station.title %}<span class="el-wlist-main">
+    <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=review.station.thumbnail_url name=review.station.title %}<span class="el-wlist-main">
         <a href="{% url 'admin:radio_crestin_reviews_change' review.pk %}">{{ review.station.title }}</a>
         <span class="el-wlist-sub">{% if review.message %}{{ review.message|truncatechars:90 }}{% elif review.song %}{{ review.song }}{% else %}{% trans "No message" %}{% endif %} · {{ review.created_at|ui_short_date }}</span>
     </span></span>

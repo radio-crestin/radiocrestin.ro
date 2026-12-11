@@ -36,13 +36,15 @@ Render a field with the theme's field template (label, "Optional", the error): `
 Scripts: `{{ form.media }}` (static/radio_crestin/widgets/widgets.js and .css) must be in the page's HTML before
 Alpine starts, e.g. in `{% block extrahead %}`, and the page loaded whole: a UIPage with `boost_safe = False`, since
 scripts in HTML that htmx swaps in never run. A form that only ever arrives in a drawer or dialog needs the script on
-every page instead (UNFOLD["SCRIPTS"]). The policy (SECURE_CSP in superapp/settings.py) lets hls.js fetch from https
-hosts and play blob: media; the editor needs nothing more (its previews are data: URLs).
+every page instead (UNFOLD["SCRIPTS"]). A page with a StreamUrlField answers with stream_check_policy()
+(StreamCheckPolicyMixin on its view, or allow_stream_checks(response)): the site's policy plus https fetches and blob:
+media for hls.js, on that page only. The editor needs nothing more (its previews are data: URLs).
 """
 from .logo import LogoField, LogoInput
-from .stream import StreamUrlField, StreamUrlInput
+from .stream import StreamCheckPolicyMixin, StreamUrlField, StreamUrlInput, allow_stream_checks, stream_check_policy
 from .whatsapp import SameAsPhone, WhatsAppField, WhatsAppInput
 
 __all__ = [
-    'LogoField', 'LogoInput', 'SameAsPhone', 'StreamUrlField', 'StreamUrlInput', 'WhatsAppField', 'WhatsAppInput',
+    'LogoField', 'LogoInput', 'SameAsPhone', 'StreamCheckPolicyMixin', 'StreamUrlField', 'StreamUrlInput', 'WhatsAppField',
+    'WhatsAppInput', 'allow_stream_checks', 'stream_check_policy',
 ]

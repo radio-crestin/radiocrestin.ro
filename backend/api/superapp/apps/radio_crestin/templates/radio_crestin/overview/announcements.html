@@ -1,5 +1,5 @@
 {% load i18n ui %}{% comment %}
-"Announcements" (widgets.py): the next one to start, then the last notification sent with how many opened it. Each a
+"Announcements" (overview_widgets.py): the next one to start, then the last notification sent with how many opened it. Each a
 link to its announcement. Context: data (services/overview.py AnnouncementsNow).
 {% endcomment %}<ul class="el-wlist">{% with next=data.next sent=data.last_sent %}{% if next %}<li>
     <span class="el-wlist-main">

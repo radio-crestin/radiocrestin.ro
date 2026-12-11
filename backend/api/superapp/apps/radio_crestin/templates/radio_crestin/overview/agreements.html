@@ -1,5 +1,5 @@
 {% load i18n %}{% comment %}
-"Agreements" (widgets.py): the breakdown by status (a MeterChart's rows), then the answers whose changes nobody
+"Agreements" (overview_widgets.py): the breakdown by status (a MeterChart's rows), then the answers whose changes nobody
 reviewed yet, a link to them. Context: chart, data (services/overview.py Agreements).
 {% endcomment %}{{ chart }}{% if data.to_review %}<ul class="el-wlist">
     <li><span class="el-wlist-main"><a href="{% url 'admin:radio_crestin_agreement_changelist' %}?to_review__exact=1">{% trans "Changes to review" %}</a><span class="el-wlist-sub">{% trans "Answers that change a station's or owner's details" %}</span></span>

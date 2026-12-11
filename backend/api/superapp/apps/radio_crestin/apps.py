@@ -14,6 +14,6 @@ class RadioCrestinConfig(AppConfig):
         import superapp.apps.radio_crestin.signals.website_rebuild  # noqa: F401
         import superapp.apps.radio_crestin.signals.station_platforms  # noqa: F401
         import superapp.apps.radio_crestin.signals.overview_cache  # noqa: F401
-        from superapp.apps.radio_crestin import widgets
+        from superapp.apps.radio_crestin import overview_widgets
 
-        widgets.register()  # the admin Overview's widgets (/portal/)
+        overview_widgets.register()  # the admin Overview's widgets (/portal/)

@@ -1,8 +1,8 @@
 {% load i18n ui %}{% comment %}
-"Top stations by listeners" (widgets.py): each station's logo and name (a link to it), its peak, and its average
+"Top stations by listeners" (overview_widgets.py): each station's logo and name (a link to it), its peak, and its average
 listeners in the period on the right. Context: data (services/overview.py list of Audience).
 {% endcomment %}<ul class="el-wlist">{% for station in data %}<li>
-    <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/widgets/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
+    <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
         <a href="{% url 'admin:radio_crestin_stations_change' station.pk %}">{{ station.title }}</a>
         <span class="el-wlist-sub">{% blocktrans with peak=station.peak|floatformat:"0g" %}Peak {{ peak }}{% endblocktrans %}</span>
     </span></span>

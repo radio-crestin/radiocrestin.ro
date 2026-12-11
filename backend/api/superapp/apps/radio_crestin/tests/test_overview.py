@@ -1,5 +1,5 @@
 """The admin's Overview (/portal/): each widget's numbers on a small fixture (services/overview.py), the page and its
-widgets for staff, a widget hidden without its permission, and one query per widget (widgets.py)."""
+widgets for staff, a widget hidden without its permission, and one query per widget (overview_widgets.py)."""
 
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -23,7 +23,7 @@ from ..models import (
 from ..models.agreements import AgreementStatus
 from ..models.contact_messages import ContactStatus
 from ..services import overview, station_health
-from ..widgets import DEFAULTS, PAGE
+from ..overview_widgets import DEFAULTS, PAGE
 from .helpers import make_station
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
