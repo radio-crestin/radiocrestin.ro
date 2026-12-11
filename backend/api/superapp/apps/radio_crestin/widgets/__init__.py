@@ -1,13 +1,14 @@
 """Form fields for what station owners and producers edit: the logo, the stream address and WhatsApp. They are the
 website's update form's rich inputs (web/src/common/components/Agreement/) as Django fields, for the partner portal
-and the staff admin. Their words are Romanian; each works without JavaScript as a plain input.
+and the staff admin. Their words are English in the code, Romanian in the admin (docs/admin-romanian.md); each
+works without JavaScript as a plain input.
 
     from superapp.apps.radio_crestin.widgets import LogoField, StreamUrlField, WhatsAppField
 
     class StationForm(forms.Form):
-        logo = LogoField(label=_('Sigla stației'), required=False)        # kind='producer': an artist's picture
-        stream_url = StreamUrlField(label=_('Adresa fluxului live'))
-        phone = forms.CharField(label=_('Telefon'), required=False)
+        logo = LogoField(label=_("Station's logo"), required=False)        # kind='producer': an artist's picture
+        stream_url = StreamUrlField(label=_('Live stream address'))
+        phone = forms.CharField(label=_('Phone'), required=False)
         whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
         def __init__(self, *args, station, pending_logo_url='', **kwargs):

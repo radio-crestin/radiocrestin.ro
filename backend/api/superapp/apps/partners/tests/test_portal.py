@@ -310,8 +310,8 @@ class StationOwnerPortalTests(PortalTestCase):
         page = self.client.get(reverse(DETAILS, args=(self.station.pk,)))
         self.assertContains(page, 'radio_crestin/widgets/widgets.js')
         self.assertContains(page, 'partners/admin.js')
-        self.assertContains(page, 'Schimbați sigla')
-        self.assertContains(page, 'Același număr ca la telefon')
+        self.assertContains(page, 'Change the logo')
+        self.assertContains(page, 'Same number as the phone')
         policy = page['Content-Security-Policy']
         self.assertIn('blob:', policy)  # hls.js plays the stream it checks through a MediaSource
         self.assertNotIn('blob:', self.client.get(reverse('admin:partners_contacts'))['Content-Security-Policy'])

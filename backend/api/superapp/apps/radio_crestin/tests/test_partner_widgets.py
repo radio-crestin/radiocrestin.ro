@@ -64,7 +64,7 @@ class LogoFieldTests(SimpleTestCase):
         form = posted({'logo': [upload]})
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors.as_data()['logo'][0].code, 'invalid_image')
-        self.assertIn('PNG, JPG sau WebP', form.errors['logo'][0])
+        self.assertIn('PNG, JPG or WebP', form.errors['logo'][0])
 
     def test_too_big(self):
         upload = SimpleUploadedFile('logo.png', b'\0' * (agreement_artwork.MAX_UPLOAD_BYTES + 1),
@@ -91,7 +91,7 @@ class LogoFieldTests(SimpleTestCase):
         html = str(form['logo'])
         self.assertRegex(html, r'name="logo-discard"[^>]*checked')
         self.assertIn('src="https://cdn.example.test/logo.png"', html)  # the current one shows again
-        self.assertIn('Pătrată, de cel puțin 512 pixeli.', html)
+        self.assertIn('Square, at least 512 pixels.', html)
 
     def test_a_new_picture_wins_over_dropping(self):
         form = posted({'logo': [picture()]}, logo__discard='1')
@@ -237,13 +237,13 @@ class WidgetHtmlTests(SimpleTestCase):
                           'x-ref="canvas"', 'name="logo-discard"', 'accept="image/png,image/jpeg,image/webp"'):
             self.assertIn(attribute, logo)
         self.assertIn('src="/pending.png"', logo)  # the logo waiting for review shows
-        self.assertIn('Sigla stației Radio Test', logo)
+        self.assertIn('Logo of Radio Test', logo)
         self.assertNotIn(' required', logo)
 
     def test_logo_without_pictures(self):
         _, html = self.render()
         self.assertNotIn('name="logo-discard"', html['logo'])
-        self.assertIn('Alegeți sigla', html['logo'])
+        self.assertIn('Choose the logo', html['logo'])
 
     def test_stream_url_carries_what_its_script_reads(self):
         _, html = self.render()

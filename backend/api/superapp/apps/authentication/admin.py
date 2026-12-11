@@ -405,6 +405,7 @@ class UserAdmin(NoImportExport, BaseUserAdmin, SuperAppModelAdmin):
                 parts.append(_("no second factor"))
         return ", ".join(str(part) for part in parts)
 
+    @display(description=_("Phone number"))
     def user_phone_number(self, instance: User):
         return instance.phone_number or instance.checkout_phone_number or _("Not provided")
 

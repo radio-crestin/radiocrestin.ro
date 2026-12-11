@@ -76,11 +76,13 @@ list_all_urls_patterns:
 messages:
 	./scripts/messages.sh
 
-# locale/ro/LC_MESSAGES/django.mo (git-ignored) from the .po, for local runs; the image builds its own (Dockerfile,
+# locale/ro/LC_MESSAGES/django.mo and djangojs.mo (git-ignored) from the .po files, for local runs; the image builds its own (Dockerfile,
 # messages stage). With GNU gettext here, else through Docker; start-docker runs it (the compose mount needs it).
 compilemessages:
 	@if command -v msgfmt >/dev/null; then \
-		msgfmt --check -o locale/ro/LC_MESSAGES/django.mo locale/ro/LC_MESSAGES/django.po; \
+		for domain in django djangojs; do \
+			msgfmt --check -o locale/ro/LC_MESSAGES/$$domain.mo locale/ro/LC_MESSAGES/$$domain.po || exit 1; \
+		done; \
 	else \
 		docker build --quiet --target messages-mo --output type=local,dest=locale . >/dev/null; \
 	fi

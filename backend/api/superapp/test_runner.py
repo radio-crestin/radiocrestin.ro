@@ -5,9 +5,9 @@ one place that pins the language; a test that checks the Romanian wraps itself i
     @site_language()                      # the site's own settings again: Romanian
     class StationsListInRomanianTests(TestCase): ...
 
-The Romanian catalogue's compiled file (locale/ro/LC_MESSAGES/django.mo, git-ignored) is built here once, before any
-test or --parallel worker reads it, when it is missing or older than the .po; a test that renders Romanian calls
-romanian_catalogue() first.
+The Romanian catalogues' compiled files (locale/ro/LC_MESSAGES/django.mo and djangojs.mo, git-ignored) are built here
+once, before any test or --parallel worker reads them, when missing or older than their .po; a test that renders
+Romanian calls romanian_catalogue() first.
 """
 
 import importlib
@@ -33,9 +33,10 @@ def site_language() -> override_settings:
     return override_settings(LANGUAGE_CODE=module.LANGUAGE_CODE, LANGUAGES=list(module.LANGUAGES))
 
 
-def _catalogue() -> tuple[Path, Path]:
-    po = Path(settings.BASE_DIR) / "locale" / "ro" / "LC_MESSAGES" / "django.po"
-    return po, po.with_suffix(".mo")
+def _catalogues() -> list[tuple[Path, Path]]:
+    """(.po, .mo) of the pages' texts (django) and of the admin's JavaScript (djangojs)."""
+    folder = Path(settings.BASE_DIR) / "locale" / "ro" / "LC_MESSAGES"
+    return [(folder / f"{domain}.po", folder / f"{domain}.mo") for domain in ("django", "djangojs")]
 
 
 def _fresh(po: Path, mo: Path) -> bool:
@@ -43,21 +44,21 @@ def _fresh(po: Path, mo: Path) -> bool:
 
 
 def compile_the_catalogue() -> None:
-    """Builds django.mo from the .po when it is missing or older, if GNU gettext is installed: into a file beside it,
+    """Builds each .mo from its .po when it is missing or older, if GNU gettext is installed: into a file beside it,
     then moved over it in one step, so no reader ever sees half a catalogue. Without msgfmt it leaves it as it is
     (romanian_catalogue() then says what to run)."""
-    po, mo = _catalogue()
     msgfmt = shutil.which("msgfmt")
-    if _fresh(po, mo) or msgfmt is None:
-        return
-    handle, partial = tempfile.mkstemp(dir=mo.parent, suffix=".mo.partial")
-    os.close(handle)
-    try:
-        subprocess.run([msgfmt, "--check", "-o", partial, str(po)], check=True)
-        os.replace(partial, mo)
-    finally:
-        if os.path.exists(partial):
-            os.remove(partial)
+    for po, mo in _catalogues():
+        if _fresh(po, mo) or msgfmt is None:
+            continue
+        handle, partial = tempfile.mkstemp(dir=mo.parent, suffix=".mo.partial")
+        os.close(handle)
+        try:
+            subprocess.run([msgfmt, "--check", "-o", partial, str(po)], check=True)
+            os.replace(partial, mo)
+        finally:
+            if os.path.exists(partial):
+                os.remove(partial)
 
 
 def romanian_catalogue() -> None:
@@ -65,9 +66,9 @@ def romanian_catalogue() -> None:
     process reads it again rather than translations it may have loaded before."""
     from django.utils.translation import trans_real
 
-    po, mo = _catalogue()
-    if not _fresh(po, mo):
-        raise RuntimeError(f"{mo} is missing or older than the .po: run make compilemessages (backend/api).")
+    for po, mo in _catalogues():
+        if not _fresh(po, mo):
+            raise RuntimeError(f"{mo} is missing or older than the .po: run make compilemessages (backend/api).")
     trans_real._translations = {}
     trans_real._default = None
 
