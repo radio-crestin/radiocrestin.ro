@@ -19,7 +19,8 @@ class AnnouncementStatBucket(models.Model):
 
     # No index of its own: the unique constraint below starts with it.
     announcement = models.ForeignKey(
-        Announcement, on_delete=models.CASCADE, related_name='stat_buckets', db_index=False)
+        Announcement, on_delete=models.CASCADE, related_name='stat_buckets', db_index=False,
+        verbose_name=_("Announcement"))
     granularity = models.CharField(_("Granularity"), max_length=8, choices=StatGranularity.choices)
     bucket_start = models.DateTimeField(_("Starts at"))
     impressions = models.PositiveIntegerField(_("Impressions"), default=0)

@@ -346,7 +346,8 @@ class Announcement(models.Model):
 class AnnouncementImage(models.Model):
     """An image uploaded for an announcement's page; paste its markdown into the page content."""
 
-    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name='images')
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.CASCADE, related_name='images', verbose_name=_("Announcement"))
     image = models.ImageField(_("Image"), storage=get_public_storage, upload_to='announcements/pages/')
     caption = models.CharField(_("Caption"), max_length=200, blank=True, default='')
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)

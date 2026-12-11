@@ -16,12 +16,3 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 });
-
-// Unfold's app.js writes a chosen file's name into the first text field three levels above any file input (a helper
-// for its own file widget): here that is the station's name. Its marker tells it the input is taken care of. This
-// listener comes before app.js's (that script loads after the head's), so it runs first.
-document.addEventListener("DOMContentLoaded", () => {
-  for (const input of document.querySelectorAll("input[type=file]")) {
-    input.hasChangeListener = true;
-  }
-});

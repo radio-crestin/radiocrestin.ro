@@ -1214,6 +1214,8 @@ class UIAddDialogMixin:
             and self.ui_add_form is None
             and is_htmx(request)
             and request.htmx.target == "modal-content"  # type: ignore[attr-defined]
+            # Permission first: someone who may not add gets Django's 403, not a form built to choose the dialog.
+            and self.has_add_permission(request)  # type: ignore[attr-defined]
             and self._ui_add_scripts(request)
         ):
             # Widgets with scripts of their own don't work in a swapped dialog: the add page opens as a page.

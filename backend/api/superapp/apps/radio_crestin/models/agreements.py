@@ -18,7 +18,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.storage.config import get_private_storage
 from .artists import Artists
-from .station_owners import OwnerType, StationOwner
+from .station_owners import SIGNED_OWNER_TYPES, StationOwner
 from .stations import Stations
 
 # Lowercase letters and digits that can't be mistaken for one another (no 0/o, 1/l/i).
@@ -121,7 +121,9 @@ class AgreementAnswer(models.Model):
         _("Songs"), blank=True, default='', help_text=_("Music producers: where we find the songs."),
     )
 
-    owner_type = models.CharField(_("Owner type"), max_length=16, choices=OwnerType.choices, blank=True, default='')
+    owner_type = models.CharField(
+        _("Owner type"), max_length=16, choices=SIGNED_OWNER_TYPES, blank=True, default='',
+    )
     legal_name = models.CharField(_("Legal name"), max_length=200, blank=True, default='')
     tax_id = models.CharField(_("Tax ID (CUI/CIF)"), max_length=40, blank=True, default='')
     registration_number = models.CharField(_("Registration number"), max_length=80, blank=True, default='')

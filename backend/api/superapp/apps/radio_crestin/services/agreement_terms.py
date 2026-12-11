@@ -4,7 +4,7 @@ TERMS are the first versions (2026-12-09): the website's old update pages and th
 partner portal (superapp/apps/partners) the versions are `partners.TermsVersion` rows, published from the admin;
 its data migration copied these. The full terms are the website's pages (/termeni-statii/, /termeni-producatori/):
 a new version gets its own page, and the old text stays published. The party's page is now the portal's access
-link (page_url): /parteneri/acces/<code>/ on the admin's address.
+link (page_url): /portal/acces/<code>/ on the admin's address.
 """
 import os
 from dataclasses import dataclass
@@ -20,8 +20,8 @@ SITE_URL_ENV = 'STATION_AGREEMENT_SITE_URL'
 DEFAULT_SITE_URL = 'https://www.radiocrestin.ro'
 PRIVACY_PATH = '/privacy-policy/'
 DEFAULT_PORTAL_URL = 'https://admin.radiocrestin.ro'
-# The partner portal's page that opens with the code (partners/urls.py, name "access").
-PORTAL_ACCESS_PATH = '/parteneri/acces/'
+# The admin's page that opens with the code (partners/urls.py, admin:partners_access).
+PORTAL_ACCESS_PATH = '/portal/acces/'
 
 
 @dataclass(frozen=True)

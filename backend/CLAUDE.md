@@ -109,7 +109,10 @@ api/superapp/apps/
 - Use `django-unfold` with `SuperAppModelAdmin` for admin
 - Register with `superapp_admin_site` from `superapp.apps.admin_portal.sites`
 - Prefer `autocomplete_fields` for ForeignKey/ManyToMany relationships
-- All user-facing strings must use Django i18n: `_('Text')`
+- All user-facing strings must use Django i18n: `_('Text')`, in English. The admin shows them in Romanian, for
+  everyone: after adding or changing texts, `make messages` (in `api/`) lists what to translate in
+  `api/locale/ro/LC_MESSAGES/django.po`; the rules and the glossary: [docs/admin-romanian.md](docs/admin-romanian.md).
+  Tests run in English; the public API keeps the client's language.
 
 ### Services Pattern
 - Keep services with just two operations: `upsert` and `delete`
@@ -177,7 +180,7 @@ def extend_superapp_settings(main_settings):
   owner, one agreement, one login for all its stations. **Partners work in the admin** (`/portal/`, app
   `partners`) with their own view: a partner sees only its pages (`PartnerModelAdmin` on proxy models,
   `partner_view`), the guard (`PartnerGuardMiddleware`) answers 403 to the rest, and the sidebar switches by role
-  (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/parteneri/acces/<code>/` makes the
+  (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/portal/acces/<code>/` makes the
   login; then the owner accepts the terms, names the titular and updates its stations. How it works:
   [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
   an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept

@@ -6,27 +6,27 @@ from ..utils.app_versions import version_code
 
 class AppUsers(models.Model):
     # This model matches the existing authentication_user table structure
-    password = models.CharField(max_length=128, blank=True, null=False, default="")
-    last_login = models.DateTimeField(blank=True, null=True)
-    is_superuser = models.BooleanField(default=False)
-    first_name = models.CharField(max_length=150, blank=True, null=True)
-    last_name = models.CharField(max_length=150, blank=True, null=True)
-    email = models.CharField(max_length=254, blank=True, null=True)
-    is_staff = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True)
-    date_joined = models.DateTimeField(auto_now_add=True)
+    password = models.CharField(_("Password"), max_length=128, blank=True, null=False, default="")
+    last_login = models.DateTimeField(_("Last login"), blank=True, null=True)
+    is_superuser = models.BooleanField(_("Superuser"), default=False)
+    first_name = models.CharField(_("First name"), max_length=150, blank=True, null=True)
+    last_name = models.CharField(_("Last name"), max_length=150, blank=True, null=True)
+    email = models.CharField(_("Email"), max_length=254, blank=True, null=True)
+    is_staff = models.BooleanField(_("Staff"), default=False)
+    is_active = models.BooleanField(_("Active"), default=True)
+    date_joined = models.DateTimeField(_("Joined"), auto_now_add=True)
 
     # Custom fields added to the existing table
-    anonymous_id = models.CharField(max_length=512, blank=True, null=True, unique=True)
-    anonymous_id_verified = models.DateTimeField(blank=True, null=True)
-    email_verified = models.DateTimeField(blank=True, null=True)
-    phone_number = models.CharField(max_length=255, blank=True, null=True)
-    phone_number_verified = models.DateTimeField(blank=True, null=True)
-    checkout_phone_number = models.CharField(max_length=255, blank=True, null=True)
-    photo_url = models.CharField(max_length=255, blank=True, null=True)
-    address = models.CharField(max_length=1024, blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)  # the admin list sorts by it
-    modified_at = models.DateTimeField(auto_now=True)
+    anonymous_id = models.CharField(_("Anonymous ID"), max_length=512, blank=True, null=True, unique=True)
+    anonymous_id_verified = models.DateTimeField(_("Anonymous ID verified at"), blank=True, null=True)
+    email_verified = models.DateTimeField(_("Email verified at"), blank=True, null=True)
+    phone_number = models.CharField(_("Phone number"), max_length=255, blank=True, null=True)
+    phone_number_verified = models.DateTimeField(_("Phone number verified at"), blank=True, null=True)
+    checkout_phone_number = models.CharField(_("Checkout phone number"), max_length=255, blank=True, null=True)
+    photo_url = models.CharField(_("Photo URL"), max_length=255, blank=True, null=True)
+    address = models.CharField(_("Address"), max_length=1024, blank=True, null=True)
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True, db_index=True)  # the admin list sorts by it
+    modified_at = models.DateTimeField(_("Modified at"), auto_now=True)
 
     # Device registration details — upserted by the mobile app on every launch
     # via POST /api/v1/devices/register/, keyed by anonymous_id. The columns

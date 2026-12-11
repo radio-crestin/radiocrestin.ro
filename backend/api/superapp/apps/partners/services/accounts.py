@@ -1,6 +1,6 @@
 """Partners' logins: made from the agreement's mailed link, one per agreement, in the "Parteneri" group (access.py).
 
-The link (/parteneri/acces/<code>/) makes the account only while there is none: once it exists the code signs
+The link (/portal/acces/<code>/) makes the account only while there is none: once it exists the code signs
 nobody in, so a forwarded email can't take the account over. The account's address is the agreement's (the
 owner's email, or the producer's `send_to`) and counts as verified: the link was mailed there.
 """

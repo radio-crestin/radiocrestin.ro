@@ -3,18 +3,16 @@ import os
 
 def extend_superapp_settings(main_settings):
     main_settings['INSTALLED_APPS'] += ['superapp.apps.partners']
-    # Right after Django's LocaleMiddleware: the portal's pages are in Romanian (middleware.py).
     middleware = main_settings['MIDDLEWARE']
-    portal_language = 'superapp.apps.partners.middleware.PortalLanguageMiddleware'
-    if portal_language not in middleware:
-        locale = 'django.middleware.locale.LocaleMiddleware'
-        middleware.insert(middleware.index(locale) + 1 if locale in middleware else len(middleware), portal_language)
     # Last: a partner signed in to the admin reaches only its own pages (middleware.py).
     guard = 'superapp.apps.partners.middleware.PartnerGuardMiddleware'
     if guard not in middleware:
         middleware.append(guard)
 
-    # The partners' absolute links in emails: the admin's address (/portal/, and /parteneri/acces/<code>/).
+    # A partner's role in the account menu and under the site's name: not "Staff" (access.role_label).
+    main_settings.setdefault('SUPERAPP_ROLE_LABEL', 'superapp.apps.partners.access.role_label')
+
+    # The partners' absolute links in emails: the admin's address (/portal/, and its /portal/acces/<code>/).
     main_settings.setdefault(
         'PARTNER_PORTAL_URL', os.environ.get('PARTNER_PORTAL_URL', 'https://admin.radiocrestin.ro').rstrip('/'))
 

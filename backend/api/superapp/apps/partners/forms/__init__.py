@@ -1,6 +1,6 @@
 """The partners' forms. Each field follows the rules of the website's update pages (radio_crestin
 services/agreements.py: lengths, emails, web addresses, phones, a Facebook page), so a value a partner saves is one
-the page would have saved; the errors are the page's sentences (forms/copy.py; Romanian in partners/locale)."""
+the page would have saved; the errors are the page's sentences (forms/copy.py; Romanian in the admin's catalogue)."""
 from django import forms
 from django.contrib.auth.forms import SetPasswordForm
 from django.utils.translation import gettext_lazy as _
@@ -68,12 +68,21 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
 class PartnerPasswordForm(SetPasswordForm):
-    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS)."""
+    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS), under
+    the address the account is made with (shown, never sent: the agreement decides it)."""
+
+    email = forms.EmailField(
+        label=_('Email address'), disabled=True, required=False,
+        help_text=_('The address we sent the link to. For another, write to us at contact@radiocrestin.ro.'),
+        widget=forms.EmailInput(attrs={'autocomplete': 'username'}))
+
+    field_order = ('email', 'new_password1', 'new_password2')
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
+        self.order_fields(self.field_order)
         for name in ('new_password1', 'new_password2'):
-            self.fields[name].widget.attrs.update({'class': INPUT, 'autocomplete': 'new-password'})
+            self.fields[name].widget.attrs.update({'autocomplete': 'new-password'})
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
 
@@ -103,16 +112,16 @@ REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_
 
 
 class OwnershipForm(RulesForm):
-    """Who owns it (a person, a company or an organization) and, for the last two, who represents it. A person is
-    its own representative: its name, the account's address and its phone."""
+    """Who owns it, an organization (a company, an association, a church) or a person, and who represents an
+    organization. A person is its own representative: its name, the account's address and its phone."""
 
     specs = OWNER_SPECS
     owner_type = forms.ChoiceField(
         label=_('The owner is'), choices=[(key, label) for key, label, _hint in copy.OWNER_TYPES],
         widget=forms.RadioSelect(attrs={'class': 'el-radio'}),
         error_messages={'required': copy.error('required'), 'invalid_choice': copy.error('invalid_choice')})
-    legal_name = text(_("Owner's name"), hint=_("The organization's or the company's name, or the person's full "
-                                                "name, as in the documents."))
+    legal_name = text(_("Owner's name"), hint=_("The organization's name, or the person's full name, as in the "
+                                                "documents."))
     tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder='RO12345678')
     registration_number = text(_('Registration number (optional)'),
                                hint=_('From the Trade Register or the register of associations.'))
@@ -131,6 +140,11 @@ class OwnershipForm(RulesForm):
     def __init__(self, *args, account_email: str = '', **kwargs):
         super().__init__(*args, **kwargs)
         self.account_email = account_email
+
+    def owner_type_cards(self):
+        """Each owner type's radio with its hint, for the cards (owner_fields.html)."""
+        hints = {value: hint for value, _label, hint in copy.OWNER_TYPES}
+        return [(choice, hints.get(choice.data['value'], '')) for choice in self['owner_type']]
 
     def required_names(self, values):
         if values.get('owner_type') == OwnerType.INDIVIDUAL:
