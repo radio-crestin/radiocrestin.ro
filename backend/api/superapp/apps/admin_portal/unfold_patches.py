@@ -21,7 +21,6 @@ def changeform_data(adminform) -> str:
         if form_field is None:  # a readonly field
             continue
         widget = form_field.widget
-        # Any MultiWidget, as Unfold's filter: the theme's native date and time fields are one too.
         if isinstance(widget, (UnfoldAdminSplitDateTimeWidget, UnfoldAdminMoneyWidget, MultiWidget)):
             for index in range(len(widget.widgets)):
                 fields[f'{name}{widget.widgets_names[index]}'] = None
