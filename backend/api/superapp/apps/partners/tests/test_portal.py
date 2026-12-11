@@ -427,11 +427,14 @@ class StationOwnerPortalTests(PortalTestCase):
                 self.assertIn('el-input', html)
                 self.assertNotIn('el-input-lg', html)
 
-    def test_a_station_opens_straight_in_its_edit_drawer(self):
-        # The user: "when the station is opened, go directly in edit mode; also make sure that the edit mode is the
-        # one from the right panel". The row's link is the edit form, into the drawer (a click anywhere in the row).
+    def test_a_station_opens_its_page_and_edits_in_the_drawer(self):
+        # The user: "you will open the station from …/partnerstation/<id>/change/": a row opens the station's page,
+        # whose "Change details" opens the edit form in the right drawer.
         page = self.client.get(reverse('admin:partners_partnerstation_changelist'))
-        self.assertContains(page, f'href="{edit(self.kids.pk)}" data-row-link data-ui-drawer')
+        self.assertContains(page, reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
+        self.assertNotContains(page, 'data-row-link data-ui-drawer')
+        record = self.client.get(reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
+        self.assertContains(record, f'href="{edit(self.kids.pk)}" data-ui-drawer'.replace('&', '&amp;'))
         # The widgets' script is on the list before Alpine starts (a full load, never a boosted swap), with the
         # stream check's policy.
         from django.urls import resolve

@@ -56,8 +56,8 @@ class PartnerStationPageTests(PortalTestCase):
         html = self.html()
         self.assertIn(f"{reverse('admin:partners_partnerreview_changelist')}?station={self.station.pk}", html)
         self.assertIn(f"{reverse('admin:index')}?station={self.station.pk}", html)
-        self.assertIn(f'href="{reverse("admin:partners_partnerstation_details", args=(self.station.pk,))}" '
-                      'data-ui-drawer', html)
+        edit = f'{reverse("admin:partners_partnerstation_change", args=(self.station.pk,))}?_edit=1'
+        self.assertIn(f'href="{edit}" data-ui-drawer', html)
 
     def test_the_header_shows_its_logo_and_the_tab_names_the_list(self):
         type(self.station).objects.filter(pk=self.station.pk).update(thumbnail_url='https://cdn.exemplu.test/unu.png')

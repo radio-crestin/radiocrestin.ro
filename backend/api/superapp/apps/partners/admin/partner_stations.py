@@ -1,13 +1,12 @@
 """A station owner's "My stations": its stations as listeners see them, each with its details, the way to change them
 (an answer staff review: views/stations.py) and to ask for its removal; "Add a station" asks us to add one.
 
-A station opens straight in its edit form, in the right drawer over the list (the user: "when the station is opened,
-go directly in edit mode; also make sure that the edit mode is the one from the right panel"): the row's link is
-`<change url>?_edit=1` with data-ui-drawer, as staff's "Edit"; saving closes it and the row shows the change. The
-record page's "Change details" opens the same drawer. The form's widgets (logo, stream check, WhatsApp) need their
-script on the page before Alpine starts and the stream check's wider policy, so the list and the record page carry
-both. The old `<id>/details/` address opens the list with the drawer open."""
-import unfold.decorators
+A row opens the station's page (the user: "you will open the station from …/partnerstation/<id>/change/ and in the
+table the station needs a review"); its columns, tabs and filters are PartnerStationList's. The page's "Change
+details" opens the edit form in the right drawer (`<change url>?_edit=1`, data-ui-drawer); saving closes it. The
+form's widgets (logo, stream check, WhatsApp) need their script on the page before Alpine starts and the stream
+check's wider policy, so the list and the record page carry both. The old `<id>/details/` address opens the list
+with the drawer open."""
 from django.contrib import admin
 from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect
@@ -22,7 +21,6 @@ from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.containers import DRAWER_VAR, EDIT_VAR
 from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
-from superapp.apps.radio_crestin.admin import station_display as show
 from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
 from superapp.apps.radio_crestin.widgets import allow_stream_checks
@@ -34,19 +32,16 @@ from ..partner_admin import PartnerModelAdmin
 from ..services import answers
 from ..views.pages import terms_banner
 from ..views.stations import StationEditPage, StationLogoPage, StationRemovePage, can_ask_to_remove
+from .partner_station_list import PartnerStationList
 
 SHOWN, HIDDEN, LEAVING = 'shown', 'hidden', 'leaving'
-SHOWN_LABELS = {SHOWN: 'success', HIDDEN: '', LEAVING: 'warning'}
 SHOWN_WORDS = {SHOWN: _('In the apps'), HIDDEN: _('Not shown yet'), LEAVING: _('Removal requested')}
 
 
 @admin.register(PartnerStation, site=superapp_admin_site)
-class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
+class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAdmin):
     partner_kind = 'station'
-    list_display = ('station_cell', 'shown_badge', 'website')
-    list_display_links = None  # the station's own link opens the drawer (station_cell)
     ui_boost = False  # the list loads fully: the drawer's widgets need their script in the page's head
-    search_fields = ('title',)
     ui_empty_text = _("You have no active stations in Radio Creștin. Add one with \"Add a station\".")
     ui_row_menu = False
     fields = ('title', 'stream_url', 'website', 'facebook_page_id', 'email', 'phone', 'whatsapp', 'description')
@@ -122,16 +117,10 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
                               "the details below.")}
         return None
 
-    @unfold.decorators.display(description=_('Station'), ordering='title')
-    def station_cell(self, obj):
-        # The row's link (data-row-link: a click anywhere in the row), into the drawer.
-        return format_html('<a class="el-dt-link" href="{}" data-row-link data-ui-drawer data-no-prefetch>{}</a>',
-                           edit_url(obj.pk), show.station_named(obj))
-
-    @unfold.decorators.display(description=_('Status'), label=SHOWN_LABELS)
-    def shown_badge(self, obj):
+    def station_notes(self, obj):
         state = self._state(obj)
-        return state, SHOWN_WORDS[state]
+        shown = [] if state == SHOWN else [({HIDDEN: 'neutral', LEAVING: 'warn'}[state], SHOWN_WORDS[state])]
+        return shown + super().station_notes(obj)
 
     @staticmethod
     def _agreement(obj):
@@ -146,7 +135,7 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
     # The record page --------------------------------------------------------------------------------------------
 
     def partner_edit_url(self, request, obj):
-        return reverse('admin:partners_partnerstation_details', args=(obj.pk,))
+        return edit_url(obj.pk)
 
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"

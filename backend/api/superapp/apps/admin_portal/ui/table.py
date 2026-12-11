@@ -247,15 +247,15 @@ def status_index(cl: ChangeList, kinds: list[str]) -> int | None:
     return None
 
 
-def _roles(kinds: list[str], status_at: int | None) -> list[str]:
-    """A phone card's parts: the key, the status, then two facts."""
+def _roles(kinds: list[str], status_at: int | None, shown_facts: int = PHONE_FACTS) -> list[str]:
+    """A phone card's parts: the key, the status, then two facts (the admin's `ui_card_facts`)."""
     roles, facts = [], 0
     for index, kind in enumerate(kinds):
         if kind == KEY:
             roles.append("key")
         elif index == status_at:
             roles.append("status")
-        elif kind in FACT_KINDS and facts < PHONE_FACTS:
+        elif kind in FACT_KINDS and facts < shown_facts:
             facts += 1
             roles.append("fact")
         else:
@@ -373,7 +373,8 @@ def build(cl: ChangeList) -> Table:
     """The table of a ChangeList page: its columns (kind, header, sorting) and its rows (cells, link, menu)."""
     links = _links(cl)
     kinds = _resolve_auto(cl, [column_kind(cl, n, is_link=link) for n, link in zip(cl.list_display, links, strict=True)])
-    roles = _roles(kinds, status_index(cl, kinds))
+    # radiocrestin.ro: an admin may show fewer facts on a phone card (`ui_card_facts`); for upstream.
+    roles = _roles(kinds, status_index(cl, kinds), getattr(cl.model_admin, "ui_card_facts", PHONE_FACTS))
     columns = _headers(cl, kinds, roles)
     request = getattr(cl, "request", None)
     forms_by_row = list(cl.formset.forms) if getattr(cl, "formset", None) else [None] * len(cl.result_list)
