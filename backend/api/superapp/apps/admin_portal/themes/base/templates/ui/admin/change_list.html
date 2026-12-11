@@ -9,7 +9,7 @@ the table (results.html) or an empty state, the pagination, the floating bar whi
 and a quick look. Search, views, filters, sorting and paging ask htmx for the ui-results partial only (the tabs, the
 Filter button and the pills come along out of band) and push the URL, which always carries the state; a slow answer
 shows skeleton rows after 150 ms (a search keeps the old rows), a failed one a banner with "Try again"
-(js/components/data_table.js).
+(js/components/data_table.js); a page turn looks like a page load: at the top, fading in (js/components/motion.js).
 {% endcomment %}
 {% block nav-global-side %}{% endblock %}
 {% block content %}
