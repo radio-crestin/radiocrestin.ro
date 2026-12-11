@@ -1,6 +1,6 @@
-"""No import or export on the accounts' admins (admin_exchange.py), and no more privilege through the theme's paths: a
-staff account that isn't a superuser makes nobody a superuser, gives no role above its own and changes no role's
-group, whether through an import, the one-field dialog or the form in the drawer."""
+"""No import or export on the accounts' admins (admin_exchange.py), no adding what sign-in writes, and no more
+privilege through the theme's paths: a staff account that isn't a superuser makes nobody a superuser, gives no role
+above its own and changes no role's group, whether through an import, the one-field dialog or the drawer's form."""
 
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -57,6 +57,14 @@ class NoImportExportTests(Signed):
         member.refresh_from_db()
         self.assertFalse(member.is_superuser or member.is_staff)
         self.assertFalse(group.permissions.exists())
+
+
+class WrittenAtSignInTests(Signed):
+    def test_staff_add_no_email_address_social_account_or_token(self):
+        self.login(make_user("root@example.com", is_superuser=True))
+        for name in ("account_emailaddress", "socialaccount_socialaccount", "socialaccount_socialtoken"):
+            with self.subTest(name):
+                self.assertEqual(self.client.get(reverse(f"admin:{name}_add")).status_code, 403)
 
 
 class ThemePathsTests(Signed):

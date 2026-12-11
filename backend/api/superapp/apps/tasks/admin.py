@@ -54,7 +54,9 @@ class BasePortalTaskResultAdmin(TaskResultAdmin, SuperAppModelAdmin):
 
 @admin.register(GroupResult, site=superapp_admin_site)
 class BasePortalResultAdmin(GroupResultAdmin, SuperAppModelAdmin):
-    pass
+    # Celery writes the results: adding one by hand makes no sense.
+    def has_add_permission(self, request):
+        return False
 
 
 # Celery Beat
