@@ -2,8 +2,6 @@
 its cover, times as "5 min ago", and the two sections their lists form ("Live", "Station setup").
 
 Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
-from datetime import timedelta
-
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -13,11 +11,12 @@ from django.utils.translation import gettext_lazy as _
 from superapp.apps.admin_portal.templatetags.ui import when
 
 from ..models import StationKind
+from ..services import station_health
 from ..services.song_thumbnail import clean_song_thumbnail_url
 
-# A radio whose now playing has no song, or no new report for this long, has stale metadata: its scraper or its
-# stream's titles stopped. Sermons run up to about an hour; songs a few minutes.
-STALE_AFTER = timedelta(hours=2)
+# A radio whose song started this long ago, or that has no song, has stale metadata: its scraper or its stream's
+# titles stopped (or repeat). The Overview's "no new song" (services/station_health.py), so both agree.
+STALE_AFTER = station_health.NO_NEW_SONG_AFTER
 
 LIVE, DOWN, PRIVATE, DISABLED, UNCHECKED = 'live', 'down', 'private', 'disabled', 'unchecked'
 # Unfold's label types (@display(label=...)), drawn as the theme's badges.
@@ -70,18 +69,16 @@ def down_q():
 
 
 def stale_metadata_q():
-    """Enabled radios whose now playing has no song or no report since STALE_AFTER (as `is_stale`)."""
-    since = timezone.now() - STALE_AFTER
-    return Q(disabled=False, station_type=StationKind.RADIO) & (
-        Q(latest_station_now_playing__isnull=True)
-        | Q(latest_station_now_playing__song__isnull=True)
-        | Q(latest_station_now_playing__updated_at__lt=since)
-    )
+    """Enabled radios with no new song for STALE_AFTER (the Overview's "no new song"), or none at all."""
+    no_song = Q(station_type=StationKind.RADIO, latest_station_now_playing__song__isnull=True)
+    return Q(disabled=False) & (station_health.no_new_song_q() | no_song)
 
 
 def is_stale(now_playing):
-    """A now playing without a song, or not reported since STALE_AFTER."""
-    return now_playing.song_id is None or now_playing.updated_at < timezone.now() - STALE_AFTER
+    """A radio's now playing without a song, or whose song started over STALE_AFTER ago."""
+    if now_playing.station.station_type != StationKind.RADIO:
+        return False
+    return now_playing.song_id is None or now_playing.timestamp < timezone.now() - STALE_AFTER
 
 
 # Now playing rows ---------------------------------------------------------------------------------------------------
@@ -109,10 +106,10 @@ def now_playing_status(now_playing):
 
 
 def now_playing_stale_q():
-    """Now playing rows of enabled radios with no song or no report since STALE_AFTER."""
+    """Now playing rows of enabled radios with no song, or whose song started over STALE_AFTER ago."""
     since = timezone.now() - STALE_AFTER
     return Q(station__disabled=False, station__station_type=StationKind.RADIO) & (
-        Q(song__isnull=True) | Q(updated_at__lt=since)
+        Q(song__isnull=True) | Q(timestamp__lt=since)
     )
 
 

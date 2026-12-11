@@ -1,6 +1,6 @@
 """What every station plays now (one row per station, kept by its scraper or its streaming pod): the "Live"
 section's first list. The song with its cover first, the station, when the song started and when the station last
-reported, its listeners and a badge: Playing, Stale (no report for STALE_AFTER), No song, Error, Station disabled.
+reported, its listeners and a badge: Playing, Stale (no new song for STALE_AFTER), No song, Error, Station disabled.
 The rows refresh themselves; "Stale" lists the enabled radios to look at."""
 import json
 

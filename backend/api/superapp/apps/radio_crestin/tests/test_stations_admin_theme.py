@@ -36,13 +36,13 @@ def with_uptime(station, is_up=True, raw_data=None, latency_ms=120):
     return station
 
 
-def with_song(station, name='Cântec nou', artist='Artist', reported=None):
+def with_song(station, name='Cântec nou', artist='Artist', started=None):
     song = Songs.objects.get_or_create(name=name, artist=Artists.objects.get_or_create(name=artist)[0],
                                        defaults={'thumbnail_url': 'https://example.com/cover.jpg'})[0] if name else None
     now_playing = StationsNowPlaying.objects.create(station=station, song=song, timestamp=timezone.now(),
                                                     listeners=12, raw_data={'raw_title': 'Artist - Cântec nou'})
-    if reported is not None:
-        StationsNowPlaying.objects.filter(pk=now_playing.pk).update(updated_at=reported)
+    if started is not None:
+        StationsNowPlaying.objects.filter(pk=now_playing.pk).update(timestamp=started)
     station.latest_station_now_playing = now_playing
     station.save(update_fields=['latest_station_now_playing'])
     return station
@@ -61,7 +61,7 @@ class StationsThemeTestCase(TestCase):
         cls.off = with_uptime(make_station('off-radio', disabled=True))
         cls.private = with_song(with_uptime(make_station('private-radio', is_public=False)))
         cls.unchecked = with_song(with_uptime(make_station('unchecked-radio', check_uptime=False), raw_data=SKIPPED))
-        cls.stale = with_song(with_uptime(make_station('stale-radio')), reported=timezone.now() - timedelta(hours=5))
+        cls.stale = with_song(with_uptime(make_station('stale-radio')), started=timezone.now() - timedelta(hours=5))
         cls.silent = with_song(with_uptime(make_station('silent-radio')), name='')
         cls.playlist = with_uptime(make_station('playlist-station', station_type=StationKind.PLAYLIST,
                                                 transcode_enabled=False))
@@ -98,6 +98,7 @@ class StationsListTests(StationsThemeTestCase):
     def test_the_tabs_ask_the_real_questions(self):
         expected = {
             'live': {0, self.stale.pk, self.silent.pk, self.playlist.pk},
+            'attention': {self.down.pk, self.stale.pk},  # the Overview's "View more"
             'down': {self.down.pk},
             'stale': {self.stale.pk, self.silent.pk},
             'disabled': {self.off.pk},

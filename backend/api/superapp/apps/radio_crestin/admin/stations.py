@@ -42,6 +42,7 @@ from ..forms.platform_choices import StationPlatformsForm, platforms_in_words
 from ..models import (
     StationKind, StationPlaylistItems, Stations, StationsMetadataFetch, StationStreams, StationToStationGroup,
 )
+from ..services import station_health
 from . import station_display as show
 from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
 
@@ -154,6 +155,7 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
     search_fields = ['title', 'slug', 'website', 'email']
     ui_quick_filters = (
         QuickFilter('live', _("Live"), q=show.live_q),
+        QuickFilter('attention', _("Needs attention"), q=station_health.needs_attention_q),  # the Overview's
         QuickFilter('down', _("Down"), q=show.down_q),
         QuickFilter('stale', _("Stale metadata"), q=show.stale_metadata_q),
         QuickFilter('disabled', _("Disabled"), q=Q(disabled=True)),
