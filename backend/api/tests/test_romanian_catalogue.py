@@ -12,8 +12,12 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
 API = Path(__file__).resolve().parents[1]
 CATALOGUE = API / "locale" / "ro" / "LC_MESSAGES" / "django.po"
+# The admin's JavaScript (Django's date shortcuts and permission picker): what Django's own Romanian leaves out.
+CATALOGUES = (CATALOGUE, CATALOGUE.with_name("djangojs.po"))
 ROMANIAN_PLURALS = "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));"
 PLACEHOLDER = re.compile(r"%\(\w+\)[sdif]|%[sdif]|\{\w*(?:![rsa])?(?::[^{}]*)?\}")
 
@@ -22,10 +26,10 @@ def _unquote(lines):
     return "".join(line[line.index('"') + 1:-1] for line in lines)
 
 
-def entries():
+def entries(catalogue=CATALOGUE):
     """(flags, msgid, msgid_plural or None, [msgstr…]) of every entry but the header."""
     found = []
-    for block in CATALOGUE.read_text(encoding="utf-8").strip().split("\n\n"):
+    for block in catalogue.read_text(encoding="utf-8").strip().split("\n\n"):
         lines = block.splitlines()
         flags = " ".join(line for line in lines if line.startswith("#,"))
         fields, current = {}, None
@@ -43,20 +47,26 @@ def entries():
     return found
 
 
-def test_the_header_says_romanian_with_three_plural_forms():
-    _flags, msgid, _plural, (header,) = entries()[0]
+def every_entry():
+    """(flags, msgid, msgid_plural or None, [msgstr…]) of both catalogues' entries, without their headers."""
+    return [entry for catalogue in CATALOGUES for entry in entries(catalogue)[1:]]
+
+
+@pytest.mark.parametrize("catalogue", CATALOGUES, ids=lambda path: path.name)
+def test_the_header_says_romanian_with_three_plural_forms(catalogue):
+    _flags, msgid, _plural, (header,) = entries(catalogue)[0]
     assert msgid == ""
     assert "Language: ro\\n" in header
     assert f"Plural-Forms: {ROMANIAN_PLURALS}\\n" in header
 
 
 def test_every_entry_is_translated_and_none_is_fuzzy():
-    problems = [msgid for flags, msgid, _plural, strs in entries()[1:] if "fuzzy" in flags or not all(strs)]
+    problems = [msgid for flags, msgid, _plural, strs in every_entry() if "fuzzy" in flags or not all(strs)]
     assert not problems, f"{len(problems)} untranslated or fuzzy (make messages lists them): {problems[:10]}"
 
 
 def test_plurals_have_three_forms():
-    problems = [msgid for _flags, msgid, plural, strs in entries()[1:] if plural is not None and len(strs) != 3]
+    problems = [msgid for _flags, msgid, plural, strs in every_entry() if plural is not None and len(strs) != 3]
     assert not problems, problems
 
 
@@ -65,7 +75,7 @@ def test_translations_keep_their_placeholders():
     form may leave out a named count ("o stație" for "%(count)s station"); a positional one (%d, {0}) must stay, or
     the formatting fails."""
     problems = []
-    for _flags, msgid, plural, strs in entries()[1:]:
+    for _flags, msgid, plural, strs in every_entry():
         for form, text in enumerate(strs):
             source = msgid if plural is None or form == 0 else plural
             wanted, got = set(PLACEHOLDER.findall(source)), set(PLACEHOLDER.findall(text))
@@ -79,7 +89,7 @@ def test_translations_keep_their_placeholders():
 
 
 def test_s_and_t_have_the_comma_below():
-    problems = [msgid for _flags, msgid, _plural, strs in entries()[1:] if re.search("[şţŞŢ]", "".join(strs))]
+    problems = [msgid for _flags, msgid, _plural, strs in every_entry() if re.search("[şţŞŢ]", "".join(strs))]
     assert not problems, problems
 
 

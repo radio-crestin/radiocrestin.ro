@@ -25,17 +25,18 @@ from ..graphql.rest_endpoints import rounded_timestamp
 from .helpers import make_station
 
 CATALOGUE = Path(settings.BASE_DIR) / 'locale' / 'ro' / 'LC_MESSAGES' / 'django.po'
-COMPILED = CATALOGUE.with_suffix('.mo')
 ENGLISH_BROWSER = {'HTTP_ACCEPT_LANGUAGE': 'en-US,en;q=0.9'}
 
 
 def setUpModule():
-    if COMPILED.exists() and COMPILED.stat().st_mtime >= CATALOGUE.stat().st_mtime:
-        return
-    msgfmt = shutil.which('msgfmt')
-    if msgfmt is None:
-        raise RuntimeError(f'{COMPILED} is missing or older than the .po: run make compilemessages (backend/api).')
-    subprocess.run([msgfmt, '--check', '-o', str(COMPILED), str(CATALOGUE)], check=True)
+    for catalogue in (CATALOGUE, CATALOGUE.with_name('djangojs.po')):
+        compiled = catalogue.with_suffix('.mo')
+        if compiled.exists() and compiled.stat().st_mtime >= catalogue.stat().st_mtime:
+            continue
+        msgfmt = shutil.which('msgfmt')
+        if msgfmt is None:
+            raise RuntimeError(f'{compiled} is missing or older than the .po: run make compilemessages (backend/api).')
+        subprocess.run([msgfmt, '--check', '-o', str(compiled), str(catalogue)], check=True)
 
 
 @site_language()
@@ -104,6 +105,12 @@ class AdminPagesInRomanianTests(TestCase):
             self.assertEqual(str(permission).rsplit(' | ', 1)[1], 'Poate adăuga stație')
             self.assertEqual(str(User._meta.get_field('photo_url').verbose_name), 'URL-ul fotografiei')
         self.assertEqual(permission.name, 'Can add station')  # the database keeps Django's name
+
+    def test_the_admins_javascript_is_romanian(self):
+        response = self.client.get(reverse('admin:jsi18n'), **ENGLISH_BROWSER)
+
+        self.assertContains(response, 'Alege toate (%s)')  # the permission picker
+        self.assertContains(response, 'ian.')  # the calendar's months
 
     def test_the_sign_in_page_is_romanian(self):
         self.client.logout()

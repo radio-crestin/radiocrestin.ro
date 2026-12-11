@@ -13,7 +13,7 @@ the project catalogue `api/locale/ro/LC_MESSAGES/django.po` holds the Romanian. 
 | Command | What it does |
 |---|---|
 | `make messages` | Extracts every text the admin can show into the `.po`, keeps the translations made, and prints what is left: the untranslated and the fuzzy entries (`scripts/messages.sh`; needs GNU gettext). |
-| `make compilemessages` | Builds `django.mo` (git-ignored) from the `.po` with `msgfmt --check`, through Docker where gettext is missing; `make start-docker` runs it. The image builds and checks its own (Dockerfile, `messages` stage). |
+| `make compilemessages` | Builds `django.mo` and `djangojs.mo` (git-ignored) from the `.po` files with `msgfmt --check`, through Docker where gettext is missing; `make start-docker` runs it. The image builds and checks its own (Dockerfile, `messages` stage). |
 
 After code adds or changes texts: `make messages`, translate the entries it prints in `django.po` (an editor or by
 hand), remove each `#, fuzzy` flag you checked (a fuzzy entry is the old text's translation, a guess), run
@@ -32,7 +32,9 @@ names and the API's language; it compiles the `.mo` when it is older than the `.
 What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,
 Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of their own), and of allauth (its own
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
-dates); only the texts it leaves in English are added here. A text of ours that Django also has ("Save", "Cancel")
+dates); only the texts it leaves in English are added here, also those newer than its Romanian (read from its English
+catalogue). `djangojs.po` does the same for the admin's JavaScript that Django ships (the permission picker, the
+calendar); our JavaScript takes its words from the page. A text of ours that Django also has ("Save", "Cancel")
 is translated here, by the glossary: the project catalogue wins. What other apps never pass through gettext (allauth's
 and Celery beat's field names, Django's permission names, stored in English) gets its words from
 `radio_crestin/foreign_labels.py`, at startup, without a migration. Error pages (400-500 and a refused form) are the
