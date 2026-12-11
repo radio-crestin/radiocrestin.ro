@@ -1,0 +1,3 @@
+{% comment %}
+A station's logo in a list widget's row, 32 px; its initials without one. Arguments: url, name.
+{% endcomment %}{% if url %}<img class="w-8 h-8 rounded-control object-cover flex-none" src="{{ url }}" alt="" width="32" height="32" loading="lazy" decoding="async">{% else %}{% include "ui/components/avatar.html" with name=name account=1 label="" %}{% endif %}

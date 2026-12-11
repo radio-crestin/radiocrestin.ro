@@ -287,13 +287,23 @@ class SidebarLinkTests(TestCase):
         request.user = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
         sidebar = superapp_admin_site._get_config('SIDEBAR', request)
         tabs = superapp_admin_site._get_config('TABS', request) or []
-        links = {str(item.get('link')) for group in [*(sidebar.get('navigation') or []), *tabs] for item in group.get('items', [])}
+        def walk(items):
+            for item in items:
+                yield item
+                yield from walk(item.get('items') or [])
+
+        links = {str(item.get('link')) for group in [*(sidebar.get('navigation') or []), *tabs]
+                 for item in walk(group.get('items', []))}
 
         self.assertFalse(sidebar.get('show_all_applications'))
         self.assertFalse([link for link in links if 'posthog' in link])
         links = {link.split('?')[0] for link in links}
         # From each share link's visit count, and from each station agreement's answers.
         linked_elsewhere = {'radio_crestin_sharelinkvisit', 'radio_crestin_agreementanswer'}
+        # Lists of a section (radio_crestin/sidebar.py): the sidebar opens its first, the section's tabs the rest.
+        from superapp.apps.radio_crestin import sidebar as radio_sidebar
+        linked_elsewhere |= {f'radio_crestin_{name}' for *_, names, _key, _count in radio_sidebar.PAGES for name in names}
+        linked_elsewhere |= {f'radio_crestin_{name}' for _title, names in radio_sidebar.CONFIGURATION for name in names}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry

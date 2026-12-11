@@ -1,0 +1,158 @@
+/* The partner widgets (radio_crestin/widgets/, templates/radio_crestin/widgets/, widgets.js): the logo's row and its
+ * editor, the stream address's play button and check, WhatsApp's box. Only the theme's tokens
+ * (admin_portal/themes/dashboard/tokens.css) and its el-* controls; the editor's dialog follows DESIGN_SYSTEM.md §9
+ * (a white header and footer with dividers, the body on --bg-inset, a bottom sheet on a phone).
+ * Not in a layer: Unfold styles every <dialog> with unlayered rules, and only an unlayered rule beats them. */
+
+/* Until its script starts (data-ready on the root), a widget is its plain inputs. */
+:is(.rc-logo, .rc-stream, .rc-whatsapp):not([data-ready]) .rc-js { display: none; }
+
+/* A square of light and dark checks: what shows through a transparent logo. */
+.rc-logo-thumb, .rc-stage, .rc-swatch[data-background="transparent"]::before {
+  background: repeating-conic-gradient(var(--border) 0% 25%, var(--raised) 0% 50%) 50% / 12px 12px;
+}
+
+/* The logo's row -------------------------------------------------------------------------------------------------- */
+.rc-logo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rc-logo[data-ready] .rc-logo-file, .rc-logo[data-ready] .rc-logo-drop { display: none; }
+.rc-logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.rc-logo-thumb {
+  position: relative; display: grid; flex: none; place-items: center; width: 56px; height: 56px; padding: 0;
+  border: 0; border-radius: 12px; overflow: hidden; color: var(--text-3); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: box-shadow var(--dur-2) var(--ease-ui);
+}
+.rc-logo-thumb:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--border-hover); }
+.rc-logo-thumb:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--primary), var(--focus); }
+.rc-logo-thumb:disabled { cursor: default; }
+.rc-logo-thumb:has(.rc-logo-none:not([hidden])) { background: var(--bg-sub); }
+.rc-logo-img { width: 100%; height: 100%; object-fit: cover; }
+.rc-logo-img[hidden], .rc-logo-none[hidden] { display: none; }
+.rc-logo-status { flex: 1 1 160px; min-width: 0; margin: 0; color: var(--text-2); font-size: 14px; line-height: 20px; }
+.rc-logo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.rc-logo-actions [hidden] { display: none; }
+.rc-logo-file { max-width: 100%; color: var(--text-2); font-size: 14px; }
+.rc-logo-problem[hidden] { display: none; }
+
+/* The editor ------------------------------------------------------------------------------------------------------ */
+dialog.rc-dialog {
+  position: fixed; inset: 0; width: min(448px, calc(100vw - 32px)); max-width: none;
+  max-height: calc(100dvh - 32px); height: fit-content; margin: auto; padding: 0; translate: none;
+  border: 0; border-radius: 12px; overflow: hidden;
+  background: var(--raised); color: var(--text-body); box-shadow: var(--modal);
+}
+dialog.rc-dialog[open] { display: flex; flex-direction: column; animation: rc-dialog-in 120ms var(--ease-out); }
+dialog.rc-dialog::backdrop {
+  background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none;
+  animation: rc-fade 120ms var(--ease-out);
+}
+@keyframes rc-dialog-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes rc-fade { from { opacity: 0; } to { opacity: 1; } }
+.rc-dialog-head {
+  display: flex; flex: none; align-items: center; gap: 12px; padding: 14px 14px 14px 20px;
+  border-bottom: 1px solid var(--divider);
+}
+.rc-dialog-title {
+  flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 16px; line-height: 24px; font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rc-dialog-body {
+  display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-height: 0; padding: 20px;
+  overflow-y: auto; overscroll-behavior: contain; background: var(--bg-inset);
+}
+.rc-dialog-hint { margin: 0; color: var(--text-2); font-size: 14px; line-height: 20px; }
+.rc-dialog-foot {
+  display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 20px;
+  border-top: 1px solid var(--divider); background: var(--raised);
+}
+
+/* The square: the apps round a logo's corners, so does the preview. */
+.rc-stage {
+  position: relative; display: grid; place-items: center; width: 100%; max-width: 320px; aspect-ratio: 1;
+  margin: 0 auto; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong);
+}
+.rc-stage-message { margin: 0; padding: 16px; color: var(--text-2); text-align: center; font-size: 14px; line-height: 20px; }
+.rc-stage-message[hidden], .rc-stage-canvas[hidden] { display: none; }
+.rc-stage-canvas {
+  display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none;
+}
+.rc-stage-canvas:active { cursor: grabbing; }
+.rc-stage:has(.rc-stage-canvas:focus-visible) { box-shadow: 0 0 0 1px var(--primary), var(--focus); }
+
+.rc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.rc-zoom { display: flex; flex: 1 1 200px; align-items: center; gap: 10px; color: var(--text-body); font-size: 14px; line-height: 20px; }
+.rc-zoom-range { flex: 1 1 auto; min-width: 0; accent-color: var(--primary); }
+
+.rc-backgrounds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rc-backgrounds-label { margin-right: 4px; color: var(--text-body); font-size: 14px; line-height: 20px; }
+.rc-swatch {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border: 0;
+  border-radius: 999px; background: var(--raised); color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+  box-shadow: var(--ring); transition: box-shadow var(--dur-2) var(--ease-ui), background-color var(--dur-2) var(--ease-ui);
+}
+.rc-swatch::before {
+  content: ""; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong);
+}
+.rc-swatch[data-background="transparent"]::before { background-size: 8px 8px; }
+.rc-swatch[data-background="white"]::before { background: white; } /* the logo's fill, not a theme colour */
+.rc-swatch[data-background="black"]::before { background: black; }
+.rc-swatch:hover:not(:disabled) { box-shadow: var(--ring-hover); }
+.rc-swatch[aria-pressed="true"] { background: var(--primary-soft); box-shadow: 0 0 0 2px var(--primary); }
+.rc-swatch:focus-visible { outline: none; box-shadow: var(--ring), var(--focus); }
+.rc-swatch[aria-pressed="true"]:focus-visible { box-shadow: 0 0 0 2px var(--primary), var(--focus); }
+.rc-swatch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* The stream address ---------------------------------------------------------------------------------------------- */
+.rc-stream-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rc-stream-row > .el-input { flex: 1 1 auto; min-width: 0; }
+.rc-play .rc-play-start, .rc-play .rc-play-stop { display: inline-flex; }
+.rc-play .rc-play-stop, .rc-play .rc-play-wait { display: none; }
+.rc-play[data-state="playing"] .rc-play-start, .rc-play[data-state="loading"] .rc-play-start { display: none; }
+.rc-play[data-state="playing"] .rc-play-stop { display: inline-flex; }
+.rc-play[data-state="loading"] .rc-play-wait { display: inline-block; }
+.rc-play[data-state="playing"] { background: var(--primary-soft); color: var(--primary-text); }
+.rc-play[data-state="playing"] svg { color: currentColor; }
+.rc-stream-status { margin: 6px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.rc-stream-status[data-status="idle"] { display: none; }
+.rc-stream-status[data-status="ok"], .rc-stream-status[data-status="playing"] { color: var(--ok-fg); }
+.rc-stream-status[data-status="failed"] { color: var(--danger-text); }
+.rc-stream-status[data-status="insecure"] { color: var(--warn-fg); }
+.rc-stream-status[data-status="checking"], .rc-stream-status[data-status="loading"] { animation: rc-pulse 1.2s ease-in-out infinite; }
+@keyframes rc-pulse { 50% { opacity: 0.55; } }
+
+/* WhatsApp -------------------------------------------------------------------------------------------------------- */
+.rc-whatsapp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rc-whatsapp-same[hidden] { display: none; }
+.rc-whatsapp-same { font-size: 14px; line-height: 20px; }
+
+/* Touch screens and phones: 44 px targets, 16 px text, the editor as a bottom sheet ------------------------------- */
+@media (pointer: coarse) {
+  .rc-logo-actions .el-btn, .rc-tools .el-btn, .rc-swatch, .rc-dialog-foot .el-btn { height: 44px; }
+  .rc-play { width: 44px; height: 44px; }
+  .rc-whatsapp-same, .rc-logo-drop { min-height: 44px; }
+}
+@media (max-width: 639.98px) {
+  .rc-logo-actions { flex: 1 1 100%; }
+  .rc-logo-actions .el-btn { flex: 1 1 0; height: 44px; font-size: 16px; }
+  .rc-play { width: 44px; height: 44px; }
+  .rc-stream-row > .el-input, .rc-whatsapp > .el-input { height: 44px; font-size: 16px; }
+  dialog.rc-dialog {
+    width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px)); margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+  dialog.rc-dialog[open] { animation-name: rc-sheet-up; }
+  .rc-dialog-body { padding: 16px; }
+  .rc-dialog-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .rc-dialog-foot .el-btn { flex: 1 1 0; height: 48px; font-size: 16px; }
+  .rc-dialog-foot .el-c-kbd { display: none; }
+  .rc-backgrounds-label { flex-basis: 100%; }
+  .rc-swatch { flex: 1 1 0; justify-content: center; height: 44px; padding: 0 8px; font-size: 16px; }
+  .rc-tools .el-btn { height: 44px; }
+}
+@keyframes rc-sheet-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (hover: none) { .rc-dialog-foot .el-c-kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.rc-dialog[open], dialog.rc-dialog::backdrop, .rc-stream-status { animation: none; }
+}
+html[data-motion="reduced"] :is(dialog.rc-dialog[open], .rc-stream-status),
+html[data-motion="reduced"] dialog.rc-dialog::backdrop { animation: none; }
