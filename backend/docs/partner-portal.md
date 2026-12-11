@@ -32,7 +32,7 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
   doesn't hold; the Users admin counts it as privileged (only a superuser changes its password, email or second
   factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too. The
   Server-Timing header goes to superusers only. Error reports tag it `is_partner`. The account menu and the site's
-  name call it "Station owner" or "Producer", not "Staff" (`SUPERAPP_ROLE_LABEL` → `access.role_label`).
+  name call it "Partner" (a station owner) or "Producer", not "Staff" or "Admin" (`SUPERAPP_ROLE_LABEL` → `access.role_label`).
 
 ## The link: `/portal/acces/<code>/`
 

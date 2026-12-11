@@ -95,10 +95,11 @@ class RoleTests(PartnerAdminTestCase):
             return role_label(request)
 
         producer = self.ready_account(producer_agreement()).user
-        self.assertEqual((label(self.partner), label(producer), label(self.staff)), ('Station owner', 'Producer', ''))
+        self.assertEqual((label(self.partner), label(producer), label(self.staff)), ('Partner', 'Producer', ''))
         self.client.force_login(self.partner)
         page = self.client.get(reverse('admin:partners_partnerstation_changelist')).content.decode()
-        self.assertIn('<span>Station owner</span>', page)
+        self.assertIn('<span>Partner</span>', page)
+        self.assertNotIn('Staff', page[page.index('el-switch'):])  # nor in the account menu
 
     def test_what_the_request_says_of_the_partner(self):
         request = RequestFactory().get('/portal/')
