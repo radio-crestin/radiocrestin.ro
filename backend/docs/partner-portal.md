@@ -43,9 +43,10 @@ The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`
   makes the login, signs the partner in and opens the admin, at the first step.
 - A login exists: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
   link can't take the account over.
-- Terms rejected: "You rejected the terms" (the login was deleted), and no new login, until the team invites it again:
-  a request email sent (or counted as sent) after the rejection (`terms.rejected_since_invited`). Rejecting gave
-  the agreement a new code, so only that email's link works.
+- The account deleted: "You deleted your account" (or, for a partner that rejected the terms before 2026-12-11, "You
+  rejected the terms"), and no new login, until the team invites it again: a request email sent (or counted as
+  sent) after it (`terms.left_since_invited`). Leaving gave the agreement a new code, so only that email's link
+  works.
 - Staff opening it ("Open its link" on the agreement) see where the login stands, never the form; it doesn't
   count as opened.
 - Rate limits per IP: 60 requests an hour, and the agreements' API's limit of 20 wrong codes an hour (shared, so
@@ -83,8 +84,10 @@ done. A partner whose agreement was already accepted with its owner (the website
 
 Then a station owner goes through its stations, one at a time (`…/statii/<id>/`, "Station 1 of 3": "Change
 details"'s form, "Save and continue" records an answer for review, "Later" puts it off); after the last, Home.
-The guide isn't forced: leaving it, Home shows "Complete your stations' details" until each station was saved or
-put off (`PartnerAccount.guided_stations`). A producer goes to Home after the terms.
+The guide isn't forced: leaving it, Home shows "Complete your stations' details" (and "My stations" its count) until
+each station was saved (in the guide or in My stations) or put off (`PartnerAccount.guided_stations`). A producer
+goes to Home after the terms. After signing in a partner always lands on Home, unless the link was to one of its own
+pages that isn't a list (`middleware.landing`, from the account adapter).
 
 ## The partner's pages
 
@@ -92,14 +95,21 @@ put off (`PartnerAccount.guided_stations`). A producer goes to Home after the te
   home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
-  not disabled, each with where it shows; the record page shows what listeners see, "Change details"
-  (`views/stations.py`: name, logo, website, Facebook, stream address, its own email / phone / WhatsApp; the logo
-  editor, the stream check and "the same number as the phone" are radio_crestin's form fields,
-  `radio_crestin/widgets/`, and the page answers with their wider policy, `StreamCheckPolicyMixin`) and "Ask to
-  remove" (a dialog; never the only station). "Add a station" (up to 5 open requests, each a "New station" contact
-  message linked to the owner) is a page of its own (`views/details.py`).
+  not disabled, each with where it shows. A station opens straight in its edit form, in the right drawer over the
+  list (`<change url>?_edit=1`, as staff's "Edit"; the user, 2026-12-11): name, logo, website, Facebook, stream
+  address, its own email / phone / WhatsApp (`views/stations.py`; the logo editor, the stream check and "the same
+  number as the phone" are radio_crestin's form fields, `radio_crestin/widgets/`). Their script is in the list's
+  and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
+  answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
+  with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
+  remove" (a dialog; never the only station); the old `<id>/details/` address opens the list with the drawer open.
+  The sidebar's count by "My stations" is the stations still waiting for the partner's review, as the guide and
+  Home's card count them (`badges.stations_to_review`: cached per owner, forgotten when one is reviewed or a station
+  changes). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
+  page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
-- **Terms**: what stands, a new version to accept, the decisions so far, "Reject the terms".
+- **Terms**: what stands, a new version to accept (who doesn't agree deletes its account before it applies), the
+  decisions so far.
 - **My account**: the sign-in (the password through the account pages), the owner and its representative
   ("Change"), a station owner's public contacts (for its stations without their own; "Change" opens their page,
   `/portal/partener/contacte/`, reached only from here), the terms, the emails it gets (`views/account.py`
@@ -213,19 +223,23 @@ the other technical fields (staff have them in their own Reviews admin). Another
   confirmations (`[{key, ro, ro_many, en, en_many}]`: the Romanian ticked, the English the App Store evidence
   prints). Written as a draft in the admin ("Terms"), then **published** ("Publish terms", a dialog naming who is
   emailed): `published_at` now, `effective_at` 30 days later. Published words never change.
-- **`TermsDecision`** (`partner_terms_decisions`): each partner's accept or reject of a version, explicit or
-  tacit, with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
+- **`TermsDecision`** (`partner_terms_decisions`): each partner's acceptance of a version, explicit or tacit, or its
+  account deleted ("Rejected", before 2026-12-11, for a partner that rejected the terms then), with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
   admin; never deleted with the login (`PROTECT`).
 - Publishing emails the partners whose latest decision accepts an earlier version (30 a minute), with a link to
   their Terms page; 7 days before `effective_at` they get a reminder; from `effective_at` the daily task
   (`partners-terms-daily`, 09:00, behind `SETUP_SCHEDULED_TASKS`) records a tacit acceptance for whoever didn't
-  decide, and tells them. Until they decide, their pages show a banner (what changed, the date, "Read and accept").
+  decide, and tells them. Until they decide, their pages show a banner (what changed, the date, "Read and accept",
+  and how to leave: "If you don't agree, delete your account before …").
 - The first versions (2026-12-09) came with migration `0002_first_terms`, with an explicit acceptance for every
   agreement whose latest answer accepted.
 
-## Rejecting the terms
+## Deleting the account
 
-On its own page, which names the consequences. In one transaction (`services/rejection.py`): the decision row;
+The way out, for a partner that doesn't agree any more or doesn't want to be in Radio Creștin (the user, 2026-12-11:
+no "Reject the terms" button anywhere). "Delete account" at the bottom of My account opens a dialog that names the
+consequences (each station by name; for a producer, its songs), with a box to tick. In one transaction
+(`services/leaving.py`): the decision row (`account_deleted`, its own kind; old `reject` rows stay as they were);
 every station of the owner disabled and taken off every platform; a declining `AgreementAnswer`; the agreement
 declined; the login deleted and the session ended; a new code, so every link mailed so far stops working. Staff
 invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets

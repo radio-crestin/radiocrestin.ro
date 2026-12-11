@@ -1,4 +1,7 @@
+from unittest.mock import patch
 from urllib.parse import urlsplit
+
+from allauth.account.models import EmailAddress
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -137,6 +140,44 @@ class SignInTests(PortalTestCase):
         response = self.sign_in()
         self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
         self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_owner'))
+
+    def test_after_signing_in_a_partner_lands_on_home_unless_sent_to_one_of_its_own_pages(self):
+        # The user: "after login go to homepage". A list, a staff page or nothing: Home.
+        self.onboard_account()
+        station = self.agreement.owner.stations.get()
+        home = reverse('admin:index')
+        for wanted in ('', reverse('admin:partners_partnerstation_changelist'),
+                       reverse('admin:radio_crestin_stations_changelist'), '/portal/nicaieri/', 'https://exemplu.test/'):
+            with self.subTest(wanted=wanted):
+                self.client.logout()
+                response = self.client.post(reverse('account_login') + (f'?next={wanted}' if wanted else ''),
+                                            {'login': 'radio@exemplu.test', 'password': PASSWORD})
+                self.assertRedirects(response, home, fetch_redirect_response=False)
+        # One of its own pages, say a link in an email: there.
+        for wanted in (reverse('admin:partners_partnerstation_change', args=(station.pk,)),
+                       reverse('admin:partners_account')):
+            with self.subTest(wanted=wanted):
+                self.client.logout()
+                response = self.client.post(reverse('account_login') + f'?next={wanted}',
+                                            {'login': 'radio@exemplu.test', 'password': PASSWORD})
+                self.assertRedirects(response, wanted, fetch_redirect_response=False)
+
+    def test_staff_still_go_where_next_says(self):
+        staff = get_user_model().objects.create_user('echipa@exemplu.test', PASSWORD)
+        staff.is_staff = staff.is_superuser = True
+        staff.save()
+        EmailAddress.objects.create(user=staff, email=staff.email, verified=True, primary=True)
+        wanted = reverse('admin:radio_crestin_stations_changelist')
+        response = self.client.post(reverse('account_login') + f'?next={wanted}',
+                                    {'login': 'echipa@exemplu.test', 'password': PASSWORD})
+        self.assertRedirects(response, wanted, fetch_redirect_response=False)
+
+    def onboard_account(self):
+        self.client.force_login(self.user)
+        with patch('superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'):
+            self.name_owner()
+            self.name_representative()
+            self.accept_terms()
 
     def test_a_wrong_password_is_refused_and_counts_toward_the_lockout(self):
         from superapp.apps.authentication.models import SignInLockout

@@ -1,18 +1,32 @@
 """A station owner's "My stations": its stations as listeners see them, each with its details, the way to change them
-(an answer staff review: views/stations.py) and to ask for its removal; "Add a station" asks us to add one."""
+(an answer staff review: views/stations.py) and to ask for its removal; "Add a station" asks us to add one.
+
+A station opens straight in its edit form, in the right drawer over the list (the user: "when the station is opened,
+go directly in edit mode; also make sure that the edit mode is the one from the right panel"): the row's link is
+`<change url>?_edit=1` with data-ui-drawer, as staff's "Edit"; saving closes it and the row shows the change. The
+record page's "Change details" opens the same drawer. The form's widgets (logo, stream check, WhatsApp) need their
+script on the page before Alpine starts and the stream check's wider policy, so the list and the record page carry
+both. The old `<id>/details/` address opens the list with the drawer open."""
 import unfold.decorators
 from django.contrib import admin
+from django.template.loader import render_to_string
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
+from django.utils.http import urlencode
 from django.utils.formats import date_format
+from django.utils.html import format_html
 from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui.containers import DRAWER_VAR, EDIT_VAR
 from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.admin import station_display as show
 from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
+from superapp.apps.radio_crestin.widgets import allow_stream_checks
+from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
 
 from ..access import account_for, owner_for
 from ..models import PartnerStation
@@ -30,6 +44,8 @@ SHOWN_WORDS = {SHOWN: _('In the apps'), HIDDEN: _('Not shown yet'), LEAVING: _('
 class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
     partner_kind = 'station'
     list_display = ('station_cell', 'shown_badge', 'website')
+    list_display_links = None  # the station's own link opens the drawer (station_cell)
+    ui_boost = False  # the list loads fully: the drawer's widgets need their script in the page's head
     search_fields = ('title',)
     ui_empty_text = _("You have no active stations in Radio Creștin. Add one with \"Add a station\".")
     ui_row_menu = False
@@ -50,10 +66,35 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
                         name=f'partners_partnerstation_{name}')
 
         return [
-            page(StationEditPage, '<path:object_id>/details/', 'details'),
+            path('<path:object_id>/details/', self.admin_site.admin_view(self.old_details_link),
+                 name='partners_partnerstation_details'),
             page(StationRemovePage, '<path:object_id>/remove/', 'remove'),
             page(StationLogoPage, '<path:object_id>/new-logo/', 'logo'),
         ] + super().get_urls()
+
+    @property
+    def media(self):
+        return super().media + WIDGET_MEDIA
+
+    def changelist_view(self, request, extra_context=None):
+        return allow_stream_checks(super().changelist_view(request, extra_context))
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        if EDIT_VAR in request.GET:
+            return self.edit_view(request, object_id)
+        return allow_stream_checks(super().change_view(request, object_id, form_url, extra_context))
+
+    def edit_view(self, request, object_id):
+        return allow_stream_checks(StationEditPage.as_view(model_admin=self)(request, object_id=object_id))
+
+    def old_details_link(self, request, object_id):
+        """Before 2026-12-11 the form was a page of its own: its address opens the list with the drawer open (a form
+        posted from that page still saves). Another partner's station is a 404, as everywhere."""
+        if request.method == 'POST':
+            return self.edit_view(request, object_id)
+        station = get_object_or_404(self.get_queryset(request), pk=object_id)
+        changelist = reverse('admin:partners_partnerstation_changelist')
+        return redirect(f'{changelist}?{urlencode({DRAWER_VAR: edit_url(station.pk)})}')
 
     # The list ---------------------------------------------------------------------------------------------------
 
@@ -63,16 +104,16 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
     def get_ui_actions(self, request):
         if account_for(request) is None:
             return []
-        return [Action(_('Add a station'), href=reverse('admin:partners_new_station'), icon='plus'),
-                Action(_('Public contacts'), href=reverse('admin:partners_contacts'), icon='contacts')]
+        return [Action(_('Add a station'), href=reverse('admin:partners_new_station'), icon='plus')]
 
     def get_ui_callout(self, request):
         banner = terms_banner(request)
         if banner is not None:
             version = banner['version']
             return {'tone': 'warn', 'icon': 'policy', 'heading': _('New terms: %(title)s') % {'title': version.title},
-                    'text': version.summary or _('They apply from %(day)s unless you reject them.') % {
+                    'text': format_html('{} {}', version.summary or _('They apply from %(day)s.') % {
                         'day': date_format(localtime(version.effective_at), 'DATE_FORMAT')},
+                        render_to_string('partners/admin/how_to_leave.html', {'day': version.effective_at})),
                     'action': Action(_('Read and accept'), href=reverse('admin:partners_terms'))}
         account = account_for(request)
         if account is not None and account.agreement.to_review:
@@ -83,7 +124,9 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
 
     @unfold.decorators.display(description=_('Station'), ordering='title')
     def station_cell(self, obj):
-        return show.station_named(obj)
+        # The row's link (data-row-link: a click anywhere in the row), into the drawer.
+        return format_html('<a class="el-dt-link" href="{}" data-row-link data-ui-drawer data-no-prefetch>{}</a>',
+                           edit_url(obj.pk), show.station_named(obj))
 
     @unfold.decorators.display(description=_('Status'), label=SHOWN_LABELS)
     def shown_badge(self, obj):
@@ -133,10 +176,14 @@ class PartnerStationAdmin(PartnerStationPage, PartnerModelAdmin):
         return None
 
     def get_object_actions(self, request, obj):
-        actions = [ObjectAction(_('Change details'), reverse('admin:partners_partnerstation_details',
-                                                             args=(obj.pk,)), kind='primary', icon='edit')]
+        actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer')]
         if can_ask_to_remove(self._agreement(obj), obj):
             actions.append(ObjectAction(_('Ask to remove'), reverse('admin:partners_partnerstation_remove',
                                                                     args=(obj.pk,)), kind='danger',
                                         container='dialog', size='sm', group=_('Removal')))
         return actions
+
+
+def edit_url(station_id) -> str:
+    """The station's edit form: in the drawer from a link with data-ui-drawer, a page without JavaScript."""
+    return f"{reverse('admin:partners_partnerstation_change', args=(station_id,))}?{EDIT_VAR}=1"

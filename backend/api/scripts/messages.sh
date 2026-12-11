@@ -11,8 +11,9 @@
 #      English) join them: their empty and fuzzy entries, and the texts of the package's English catalogue that the
 #      Romanian one doesn't have yet. Every other text of theirs keeps their translation.
 #   3. Merged into the .po: a changed text keeps its old translation, marked fuzzy for review; obsolete entries go.
-#      djangojs.po gets the same for the admin's JavaScript (the date shortcuts, the permission picker): only the
-#      gaps of Django's own (our JavaScript reads its words from the page).
+#      djangojs.po gets the same for the admin's JavaScript (the date shortcuts, the permission picker): the gaps of
+#      Django's own, and our overrides of its translations (an entry of ours whose text Django still has, such as its
+#      "%s disponibil" for "Available %s"); our JavaScript reads its words from the page.
 #   4. Prints the counts, then the untranslated and fuzzy entries: translate them, drop the fuzzy flags, then run
 #      make compilemessages and look at the pages.
 set -eu
@@ -76,7 +77,10 @@ update "$po" "$work/previous.po" "$work/all.pot"
 
 gaps djangojs "django/contrib/admin/locale"
 [ -f "$js" ] || sed -n '1,/^$/p' "$po" > "$js"  # a new catalogue starts with django.po's header
-update "$js" "$js" "$work/gaps-djangojs.po"
+msgcomm --more-than=1 --no-wrap --force-po "$js" "$site/django/contrib/admin/locale/en/LC_MESSAGES/djangojs.po" \
+    -o "$work/overrides-djangojs.po"
+msgcat --use-first --no-wrap --force-po "$work/gaps-djangojs.po" "$work/overrides-djangojs.po" -o "$work/all-djangojs.pot"
+update "$js" "$js" "$work/all-djangojs.pot"
 
 count() { msgattrib "$@" 2>/dev/null | grep -c '^msgid ' | awk '{print ($1 > 0 ? $1 - 1 : 0)}'; }
 for catalogue in "$po" "$js"; do
