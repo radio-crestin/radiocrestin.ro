@@ -37,8 +37,8 @@ class MarkdownPreviewWidget(UnfoldAdminTextareaWidget):
         textarea = super().render(name, value, attrs, renderer)
         return format_html(
             '<div class="announcement-md">{}<div class="announcement-md__preview" data-preview-for="{}" '
-            'aria-live="polite"></div></div>',
-            textarea, (attrs or {}).get('id', f'id_{name}'),
+            'data-empty="{}" aria-live="polite"></div></div>',
+            textarea, (attrs or {}).get('id', f'id_{name}'), _('Preview'),
         )
 
     class Media:

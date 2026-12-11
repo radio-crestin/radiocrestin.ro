@@ -96,7 +96,8 @@ class ContactImageRole(models.TextChoices):
 class ContactMessageImage(models.Model):
     """An image sent with a contact message, re-encoded on upload and kept in private storage."""
 
-    message = models.ForeignKey(ContactMessage, on_delete=models.CASCADE, related_name='images')
+    message = models.ForeignKey(
+        ContactMessage, on_delete=models.CASCADE, related_name='images', verbose_name=_("Message"))
     role = models.CharField(_("Role"), max_length=16, choices=ContactImageRole.choices, default=ContactImageRole.IMAGE)
     image = models.ImageField(_("Image"), storage=get_private_storage, upload_to=_image_path)
     width = models.PositiveIntegerField(_("Width"), default=0)

@@ -7,7 +7,7 @@ from .forms import Form
 class FormSubmission(models.Model):
     """One device's answers to a form: {question_id: value}."""
 
-    form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name='submissions')
+    form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name='submissions', verbose_name=_("Form"))
     device_id = models.CharField(_("Device ID"), max_length=512, blank=True, default='')
     platform = models.CharField(_("Platform"), max_length=32, blank=True, default='')
     app_version = models.CharField(_("App version"), max_length=64, blank=True, default='')

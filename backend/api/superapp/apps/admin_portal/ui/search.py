@@ -20,6 +20,7 @@ A ``search_callback`` the project sets before admin_portal's settings run wins (
 
 from __future__ import annotations
 
+import unicodedata
 from html import unescape
 from typing import Any
 
@@ -33,6 +34,12 @@ from unfold.dataclasses import SearchResult
 from ..utils.post_actions import runs_on_post
 
 LIMIT = 30
+
+
+def _fold(text: Any) -> str:
+    """Lowercase and without diacritics, so "statii" finds "Stații" (people often type Romanian or German without
+    them)."""
+    return "".join(c for c in unicodedata.normalize("NFKD", str(text).casefold()) if not unicodedata.combining(c))
 
 
 def _site() -> AdminSite:
@@ -67,7 +74,7 @@ def _pages(site: AdminSite, request: HttpRequest, term: str, skip: set[str]) -> 
             title = _text(item.get("title"))
             link = str(item.get("link_callback") or item.get("link") or "")
             children = item.get("items") if isinstance(item.get("items"), list) else []
-            if title and link and link != "#" and link not in skip and term in title.lower():
+            if title and link and link != "#" and link not in skip and term in _fold(title):
                 found.append(SearchResult(title=title, description=parent, link=link, icon=item.get("icon") or "link"))
             walk(children, title or parent)
 
@@ -121,7 +128,7 @@ def _models_and_actions(site: AdminSite, request: HttpRequest, term: str) -> lis
         if not model_admin.has_module_permission(request) or not model_admin.has_view_permission(request):
             continue
         name, plural = str(opts.verbose_name), str(opts.verbose_name_plural)
-        model_hit = term in name.lower() or term in plural.lower()
+        model_hit = term in _fold(name) or term in _fold(plural)
         try:
             changelist = _admin_url(site, opts, "changelist")
         except NoReverseMatch:
@@ -135,7 +142,7 @@ def _models_and_actions(site: AdminSite, request: HttpRequest, term: str) -> lis
         guarded = getattr(model_admin, "post_only_actions_enabled", lambda: False)()
         for action in get_actions(request):
             title = _text(action.description)
-            if not title or not (model_hit or term in title.lower()):
+            if not title or not (model_hit or term in _fold(title)):
                 continue
             link = changelist
             if guarded or not runs_on_post(action.method):
@@ -157,18 +164,19 @@ def _settings_pages(request: HttpRequest, term: str) -> list[SearchResult]:
     return [
         SearchResult(title=f"{settings} › {link.label}", description=_("Go to"), link=link.href, icon=link.icon)
         for link in settings_links(request.user)
-        if term in f"{settings.casefold()} {link.search}"
+        if term in _fold(f"{settings} {link.search}")
     ]
 
 
 def search_callback(request: HttpRequest, search_term: str) -> list[SearchResult]:
     """Pages, "New ..." and list actions matching ``search_term``, for what the user may open; at most ``LIMIT``."""
-    term = (search_term or "").strip().lower()
+    typed = (search_term or "").strip().lower()
+    term = _fold(typed)
     user = getattr(request, "user", None)
     if not term or user is None or not user.is_active or not user.is_staff:
         return []
     site = _site()
-    results = _pages(site, request, term, _models_unfold_lists(site, request, term))
+    results = _pages(site, request, term, _models_unfold_lists(site, request, typed))
     seen = {(result.title, result.link) for result in results}
     for result in _models_and_actions(site, request, term) + _settings_pages(request, term):
         if (result.title, result.link) not in seen:
