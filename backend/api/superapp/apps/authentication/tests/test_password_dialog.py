@@ -48,3 +48,8 @@ class PasswordChangeDialogTests(TestCase):
         self.assertContains(page, "<html")
         response = self.client.post(self.url, {"oldpassword": PASSWORD, "password1": NEW, "password2": NEW})
         self.assertEqual(response.status_code, 302)
+
+    def test_the_account_menu_opens_it_in_the_dialog(self):
+        # Staff reach it from the account menu (UNFOLD ACCOUNT navigation; the theme prints data-ui-dialog).
+        page = self.client.get(reverse("admin:index"))
+        self.assertContains(page, f'href="{self.url}" data-ui-dialog')

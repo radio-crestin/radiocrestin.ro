@@ -564,7 +564,9 @@ class StationOwnerPortalTests(PortalTestCase):
         for name in ('admin:partners_account_owner', 'admin:partners_contacts', 'admin:partners_account_emails',
                      'account_change_password', 'admin:partners_account_delete'):
             self.assertContains(page, f'href="{reverse(name)}"', msg_prefix=name)
-        self.assertEqual(page.content.decode().count('data-ui-dialog'), 5)
+        html = page.content.decode()
+        main = html[html.index('id="main-content"'):]  # the page's own sections (the account menu adds its own)
+        self.assertEqual(main.count('data-ui-dialog'), 5)
         # The forms' scripts are on the page: a dialog's never run.
         self.assertContains(page, 'partners/admin.js')
         self.assertContains(page, 'radio_crestin/widgets/widgets.js')

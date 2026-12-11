@@ -53,7 +53,7 @@ e.g. "Partner" for an outside user who is staff too), else "Administrator" or "S
                 <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ personal_url }}">{% icon "gear" size=15 css="el-opt-ic" %}<span class="el-opt-main">{% trans "Your settings" %}</span></a>
             {% endif %}
             {% for link in account_links %}
-                <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ link.link }}">{% icon "shield" size=15 css="el-opt-ic" %}<span class="el-opt-main">{{ link.title }}</span></a>
+                <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ link.link }}"{% if link.dialog %} data-ui-dialog{% endif %}>{% icon link.icon|default:"shield" size=15 css="el-opt-ic" %}<span class="el-opt-main">{{ link.title }}</span></a>
             {% endfor %}
             {% if held and own_sign_out %}
                 <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ own_sign_out }}">{% icon "out" size=15 css="el-opt-ic" %}<span class="el-opt-main">{% trans "Sign out" %}</span></a>
