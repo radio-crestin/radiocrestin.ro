@@ -66,7 +66,7 @@ class StationPlaylistItems(models.Model):
 
     def __str__(self):
         label = self.title or self.url
-        return f"{self.station} -> {label}"
+        return f"{self.station} · {label}"
 
     @property
     def resolved_thumbnail_url(self):

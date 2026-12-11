@@ -19,4 +19,4 @@ class StationsUptime(models.Model):
         ordering = ('-timestamp',)
 
     def __str__(self):
-        return f"{self.station} is {'up' if self.is_up else 'down'} - {self.latency_ms}ms  ({self.timestamp})"
+        return f"{self.station}: {_('up') if self.is_up else _('down')}"
