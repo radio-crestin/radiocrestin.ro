@@ -63,6 +63,7 @@ PARTNER_GROUPS = (
 )
 PARTNER_PAGES = (
     ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
+    ("partner", _("Songs"), "disc", "partners.partnersong", "station", ""),
     ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
     ("partner", _("Public contacts"), "contacts", "admin:partners_contacts", "station", ""),
     ("partner", _("My details"), "user", "admin:partners_producer", "producer", ""),

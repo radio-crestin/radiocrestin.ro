@@ -30,8 +30,8 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
 - What `is_staff` still means for a partner: the admin lets it in; search, shortcuts, the bell and the settings
   page show it only what its permissions and sidebar allow; Platform health and the API docs need permissions it
   doesn't hold; the Users admin counts it as privileged (only a superuser changes its password, email or second
-  factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too; it gets
-  the admin's Server-Timing header. Error reports tag it `is_partner`.
+  factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too. The
+  Server-Timing header goes to superusers only. Error reports tag it `is_partner`.
 
 ## The link: `/portal/acces/<code>/`
 
@@ -76,6 +76,8 @@ where they stopped. `PartnerAccount.onboarded_at` marks them done. Then the home
 
 ## The partner's pages
 
+- **Home** and **Songs** (station owners): below, "Numbers: the home page and "Songs" in the admin"; a producer's
+  home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
   not disabled, each with where it shows; the record page shows what listeners see, "Change details"
@@ -95,6 +97,36 @@ IP, browser, session and the confirmations of the partner's latest explicit acce
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
 in private storage with the answer. Pages are English in the code and Romanian in `partners/locale/ro/` (the old
 portal's words); emails are plain Romanian.
+
+## Numbers: the home page and "Songs" in the admin
+
+A station owner's numbers, aggregates only (never a device, IP, browser or email), for its own stations. Its home in
+the admin (`/portal/`: `radio_crestin/views/overview.py` hands a partner to partners `views/home.py`; staff keep the
+Overview) is a dashboard of admin_portal widgets on page `partner` (partners `dashboard_widgets.py`; numbers:
+`services/stats.py`): listening now, average listeners, listening hours, peak listeners and songs played over the
+toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; each station,
+for an owner of several. Its "Station" chip picks one station or all (`?station=<id>|all`, kept in the session; another
+owner's station is a 404). Widgets answer only station owners (403 for staff and producers); a producer's home has no
+numbers.
+
+- Now: each station's own count (reported in the last hour) plus those listening through our stream (sessions active
+  in the last minute), as the apps add them.
+- Days, hours and songs: the daily roll-ups `station_listening_days` and `station_song_days` (radio_crestin
+  `services/listening_days.py`, Celery `update_listening_days` at :40 every hour, `manage.py fill_listening_days` to
+  backfill), filled from the 7 days of now-playing history once a Romanian day is over, so today shows tomorrow.
+  A count stands until the station's next report, 30 minutes at most. A station's average is its time-weighted count
+  while it reported one; stations together add their averages; hours add listeners × time; the peak is one station's.
+  Song days are kept 35 days, listening days for good.
+- A day without numbers (today, or before the station reported) is a gap, not a zero, and the period before counts
+  only the days whose counterpart has numbers. Days are cached 5 minutes per set of stations and dates, and dropped
+  as soon as new days are filled (`overview_cache.LISTENING`).
+
+"Songs" (partners `admin/partner_songs.py`, a `PartnerModelAdmin` on the proxy `PartnerSong`, view only): the songs
+its stations played in the last 30 or 7 days (the tabs; days that are over), with plays, average listeners while it
+played, and its verified reviews on the owner's stations (how many, average stars); sortable by each, searchable by
+song or artist, filtered by station and "With reviews". A song's page: its plays and listeners per station, and its
+latest reviews, each leading to the review in "Reviews" (where the owner replies). Another owner's song is a 404,
+staff get 403.
 
 ## Reviews and the station's reply
 

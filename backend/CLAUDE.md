@@ -158,8 +158,10 @@ class MyModelAdmin(SuperAppModelAdmin):
   numbers, one aggregate query each and what each means: `services/overview.py`; which stations need attention:
   `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
 - The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`): widgets on it show older buckets as
-  gaps. Uptime keeps only each station's latest report, plus `status_since`, when its current state (up or down)
-  began: the uptime service moves it in the same UPDATE when `is_up` flips ("Down for 2 h · since 14:05").
+  gaps. Longer listener and song numbers come from the daily roll-ups `station_listening_days` and
+  `station_song_days` (`services/listening_days.py`). Uptime keeps only each station's latest report, plus
+  `status_since`, when its current state (up or down) began: the uptime service moves it in the same UPDATE when
+  `is_up` flips ("Down for 2 h · since 14:05").
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
@@ -212,6 +214,10 @@ def extend_superapp_settings(main_settings):
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
   switch in "My account"). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
+- A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
+  hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and
+  reviews (`admin/partner_songs.py`); aggregates only, from the daily roll-ups. How they count:
+  [docs/partner-portal.md#numbers-the-home-page-and-songs-in-the-admin](docs/partner-portal.md#numbers-the-home-page-and-songs-in-the-admin).
 - At most 200 emails a day leave the backend, every email counted; notifications stop at 150, the rest is kept for
   sign-in and password emails (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`, `EMAIL_DAILY_NOTIFICATION_LIMIT`). An
   account email sent outside allauth carries the `X-Radio-Crestin-Mail: account` header (`capped_backend.ACCOUNT_HEADER`).

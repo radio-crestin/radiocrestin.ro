@@ -26,6 +26,8 @@ from .announcements import (
 )
 from .announcement_events import AnnouncementEvent, AnnouncementEventTarget, AnnouncementEventType
 from .announcement_stat_buckets import AnnouncementStatBucket, StatGranularity
+from .station_listening_days import StationListeningDay
+from .station_song_days import StationSongDay
 from .forms import Form, FormKind, FormQuestion, QuestionType
 from .form_submissions import FormSubmission
 from .background_images import BackgroundImage, TimeOfDay
@@ -56,6 +58,8 @@ __all__ = [
     'StationsNowPlaying',
     'StationsNowPlayingHistory',
     'StationsUptime',
+    'StationListeningDay',
+    'StationSongDay',
     'ListeningSessions',
     'Reviews',
     'AppUsers',

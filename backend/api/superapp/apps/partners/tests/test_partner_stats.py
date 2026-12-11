@@ -1,0 +1,349 @@
+"""A station owner's numbers in the admin: the services (services/stats.py) over the dashboard's dates, its home
+(views/home.py, dashboard_widgets.py) and "Songs" (admin/partner_songs.py): its own stations only (another's is a
+404, staff get 403, a producer has none), verified reviews without anything about the reviewer, empty states, and
+queries that don't grow with days, stations, songs or reviews."""
+from datetime import datetime, time, timedelta
+from unittest.mock import patch
+
+from django.core.cache import cache
+from django.db import connection
+from django.http import Http404
+from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from superapp.apps.admin_portal.ui.dashboard.periods import DAY, HOUR, NO_COMPARISON, PREVIOUS_PERIOD, window_between
+from superapp.apps.radio_crestin.models import (
+    Artists, Reviews, Songs, StationListeningDay, Stations, StationsNowPlaying, StationSongDay,
+)
+from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
+from superapp.apps.radio_crestin.services import listening_days, overview_cache
+
+from ..dashboard_widgets import DEFAULTS, PAGE
+from ..services import stats
+from .helpers import producer_agreement, station_agreement
+from .test_partner_admin import PartnerAdminTestCase
+
+HOURS = listening_days.HOURS
+TODAY = timezone.localdate()
+NOW = timezone.now()
+
+
+def listening_day(station, day, *, average=10, reported_hours=24, peak=None, plays=100, hour=9):
+    """A filled day: `average` listeners for `reported_hours`, all counted at `hour` of the day."""
+    reported = reported_hours * 3600
+    by_hour = [0] * HOURS
+    by_hour[hour] = reported
+    return StationListeningDay.objects.create(
+        station=station, day=day, listener_seconds=average * reported, reported_seconds=reported,
+        peak_listeners=peak if peak is not None else (average * 2 if reported else None), plays=plays, songs=plays // 2,
+        listener_seconds_by_hour=[value * average for value in by_hour], reported_seconds_by_hour=by_hour,
+    )
+
+
+def played(station, name, *, day, plays=1, average=None, artist='Corul Exemplu'):
+    artist = Artists.objects.get_or_create(name=artist)[0] if artist else None
+    song = Songs.objects.filter(name=name, artist=artist).first() or Songs.objects.create(
+        name=name, artist=artist, thumbnail_url=f'https://exemplu.test/{len(name)}.jpg')
+    seconds = 600 * plays
+    StationSongDay.objects.create(
+        station=station, song=song, day=day, plays=plays,
+        listener_seconds=(average or 0) * seconds, reported_seconds=seconds if average is not None else 0)
+    return song
+
+
+def review(station, song, stars, message='', *, verified=True, ip='10.0.0.1'):
+    return Reviews.objects.create(station=station, song=song, stars=stars, message=message, verified=verified,
+                                  ip_address=ip, user_identifier=f'dispozitiv-{ip}')
+
+
+def week(compare=PREVIOUS_PERIOD, interval=DAY, last=TODAY):
+    return window_between(last - timedelta(days=6), last, interval, compare, now=NOW)
+
+
+class StatsTestCase(PartnerAdminTestCase):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.main, self.kids = self.station('radio-unu'), self.station('radio-unu-copii')
+        self.stranger = self.station('radio-doi')
+
+    def request(self, user=None, session=None):
+        request = RequestFactory().get('/portal/')
+        request.user = user or self.partner
+        request.session = session if session is not None else {}
+        return request
+
+
+class NumbersTests(StatsTestCase):
+    def test_a_week_against_the_one_before_today_a_gap(self):
+        for offset, (main, kids) in enumerate(((30, 5), (10, 5))):  # yesterday, the day before
+            listening_day(self.main, TODAY - timedelta(days=1 + offset), average=main, plays=200)
+            listening_day(self.kids, TODAY - timedelta(days=1 + offset), average=kids, reported_hours=12, plays=50)
+        listening_day(self.main, TODAY - timedelta(days=8), average=20, plays=300)  # the week before, the same weekday
+        listening_day(self.main, TODAY - timedelta(days=7), average=4, plays=10)  # the week before, today's weekday
+
+        average = stats.metric([self.main, self.kids], week(), stats.AVERAGE)
+        # Each station's time-weighted average, added: (30 + 10) / 2 for one, 5 for the other.
+        self.assertEqual(average.value, 25)
+        self.assertEqual([y for _x, y in average.points][-3:], [15, 35, None])  # today: a gap, not a zero
+        # The week before counts only the days whose counterpart has numbers: not today's weekday.
+        self.assertEqual(average.previous, 20)
+        hours = stats.metric([self.main, self.kids], week(), stats.HOURS)
+        self.assertEqual(hours.value, 30 * 24 + 10 * 24 + 2 * 5 * 12)
+        self.assertEqual(stats.metric([self.main, self.kids], week(), stats.PLAYS).value, 500)
+        self.assertEqual(stats.metric([self.main, self.kids], week(), stats.PEAK).value, 60)
+        self.assertIsNone(stats.metric([self.main], week(NO_COMPARISON), stats.AVERAGE).previous)
+
+    def test_nothing_yet_is_none_not_zero(self):
+        metric = stats.metric([self.main], week(), stats.AVERAGE)
+        self.assertEqual((metric.value, metric.previous, metric.compare_points), (None, None, []))
+        self.assertTrue(all(y is None for _x, y in metric.points))
+
+    def test_hours_of_the_day_and_hourly_buckets(self):
+        listening_day(self.main, TODAY - timedelta(days=1), average=30, hour=8)
+        listening_day(self.kids, TODAY - timedelta(days=1), average=5, hour=20)
+
+        hours = stats.by_hour([self.main, self.kids], week())
+        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, None))
+        self.assertEqual(stats.busiest(hours), [8, 20])
+        hourly = window_between(TODAY - timedelta(days=1), TODAY - timedelta(days=1), HOUR, NO_COMPARISON, now=NOW)
+        points = dict(stats.metric([self.main, self.kids], hourly, stats.AVERAGE).points)
+        eight = datetime.combine(TODAY - timedelta(days=1), time(8), listening_days.DAY_TIME_ZONE)
+        self.assertEqual(points[timezone.localtime(eight)], 30)
+
+    def test_listeners_now_add_the_stations_fresh_count_and_ours(self):
+        now_playing = StationsNowPlaying.objects.create(station=self.main, timestamp=timezone.now(), listeners=12,
+                                                        raw_data={})
+        Stations.objects.filter(pk=self.main.pk).update(latest_station_now_playing=now_playing)
+
+        found = stats.listening_now([self.main, self.kids])
+        self.assertEqual((found[self.main.pk].total, found[self.kids.pk].total), (12, None))
+        self.assertEqual(stats.total_now(found).total, 12)
+        StationsNowPlaying.objects.filter(pk=now_playing.pk).update(updated_at=timezone.now() - timedelta(hours=2))
+        self.assertIsNone(stats._listening_now((self.main.pk,))[self.main.pk].total)
+
+    def test_the_days_are_kept_until_new_ones_are_filled(self):
+        listening_day(self.main, TODAY - timedelta(days=1), average=10)
+        self.assertEqual(stats.metric([self.main], week(), stats.AVERAGE).value, 10)
+        StationListeningDay.objects.update(listener_seconds=20 * 24 * 3600)
+        self.assertEqual(stats.metric([self.main], week(), stats.AVERAGE).value, 10)
+        overview_cache.bump(overview_cache.LISTENING)
+        self.assertEqual(stats.metric([self.main], week(), stats.AVERAGE).value, 20)
+
+    def test_the_station_chosen_is_one_of_the_owners(self):
+        session = {}
+        request = self.request(session=session)
+        self.assertEqual(stats.shown_stations(request), [self.main, self.kids])
+        stats.choose_station(request, str(self.kids.pk))
+        self.assertEqual(stats.shown_stations(request), [self.kids])
+        with self.assertRaises(Http404):
+            stats.choose_station(request, str(self.stranger.pk))
+        stats.choose_station(request, stats.ALL)
+        self.assertEqual(stats.shown_stations(request), [self.main, self.kids])
+        self.assertEqual(stats.shown_stations(self.request(user=self.staff)), [])
+
+    def test_top_songs_leave_out_jingles(self):
+        played(self.main, 'Cântec', day=TODAY - timedelta(days=1), plays=3)
+        played(self.kids, 'Cântec', day=TODAY - timedelta(days=1), plays=2)
+        played(self.main, 'Radio Unu', day=TODAY - timedelta(days=1), plays=40, artist=None)
+        played(self.stranger, 'Străin', day=TODAY - timedelta(days=1), plays=99)
+
+        top = stats.top_songs([self.main, self.kids], week())
+        self.assertEqual([(song.name, song.plays) for song in top], [('Cântec', 5)])
+        self.assertEqual(top.total, 1)
+
+
+class HomeTests(StatsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.partner)
+
+    def home(self, user=None, **params):
+        if user is not None:  # a new sign-in starts a new session
+            self.client.force_login(user)
+        return self.client.get(reverse('admin:index'), params)
+
+    def widget(self, slug, user=None, **params):
+        if user is not None:
+            self.client.force_login(user)
+        return self.client.get(reverse('admin:ui_dashboard_widget', args=(PAGE, slug)), params, HTTP_HX_REQUEST='true')
+
+    def test_a_station_owner_gets_its_own_home(self):
+        page = self.home()
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['dashboard'].page, PAGE)
+        self.assertEqual([cell.widget.slug for cell in page.context['dashboard'].cells][:3],
+                         ['listening_now', 'average_listeners', 'listening_hours'])
+        self.assertContains(page, 'All stations')  # the picker of an owner of several
+        # An empty card says what is missing.
+        self.assertContains(self.widget('listening_now'), 'No listeners reported in the last hour')
+        self.assertContains(self.widget('average_listeners'), 'No listener counts on these days yet')
+        self.assertNotContains(page, reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live')))
+
+    def test_staff_keep_their_overview_and_never_open_a_partners_widget(self):
+        page = self.home(self.staff)
+        self.assertEqual(page.context['dashboard'].page, OVERVIEW)
+        self.assertEqual(self.widget('listening_now', self.staff).status_code, 403)
+        self.client.force_login(self.partner)
+        staff_widget = reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live'))
+        self.assertEqual(self.client.get(staff_widget, HTTP_HX_REQUEST='true').status_code, 403)
+
+    def test_add_and_edit_offer_a_partner_only_its_own_widgets(self):
+        catalogue = self.client.get(reverse('admin:ui_dashboard_catalogue', args=(PAGE,)))
+        offered = {item['widget'].slug for group in catalogue.context['groups'] for item in group['items']}
+        self.assertEqual(offered, set(DEFAULTS))
+        staff_catalogue = self.client.get(reverse('admin:ui_dashboard_catalogue', args=(OVERVIEW,)))
+        self.assertEqual(staff_catalogue.context['groups'], [])
+
+        layout = reverse('admin:ui_dashboard_layout', args=(PAGE,))
+        refused = self.client.post(layout, {'mode': 'arrange', 'widgets': ['listening_now', 'stations_live']})
+        self.assertEqual(refused.status_code, 400)  # a staff widget is no choice of a partner's
+        self.assertEqual(self.client.post(layout, {'mode': 'arrange', 'widgets': ['busiest_hours', 'listening_now']},
+                                          HTTP_HX_REQUEST='true').status_code, 204)
+        self.assertEqual([cell.widget.slug for cell in self.home().context['dashboard'].cells],
+                         ['busiest_hours', 'listening_now'])
+        self.assertEqual(self.client.post(reverse('admin:ui_dashboard_layout', args=(OVERVIEW,)),
+                                          {'mode': 'arrange', 'widgets': ['stations_live']}).status_code, 400)
+
+    def test_the_chosen_station_is_kept_and_another_owners_is_not_found(self):
+        listening_day(self.main, TODAY - timedelta(days=1), average=30)
+        listening_day(self.kids, TODAY - timedelta(days=1), average=5)
+        start, end = (TODAY - timedelta(days=6)).isoformat(), TODAY.isoformat()
+
+        self.assertEqual(self.widget('average_listeners', start=start, end=end).context['data'].value, 35)
+        self.assertContains(self.home(station=self.kids.pk), 'Radio Unu Copii')
+        self.assertEqual(self.widget('average_listeners', start=start, end=end).context['data'].value, 5)
+        self.assertEqual(self.home(station=self.stranger.pk).status_code, 404)
+        self.home(station=stats.ALL)
+        self.assertEqual(self.widget('average_listeners', start=start, end=end).context['data'].value, 35)
+
+    def test_every_widget_draws_and_the_queries_do_not_grow(self):
+        listening_day(self.main, TODAY - timedelta(days=1))
+        played(self.main, 'Cântec', day=TODAY - timedelta(days=1))
+        slugs = [cell.widget.slug for cell in self.home().context['dashboard'].cells]
+        self.assertIn('stations', slugs)
+        start = (TODAY - timedelta(days=6)).isoformat()
+        self.assertContains(self.widget('stations', start=start, end=TODAY.isoformat()), 'Peak 20')
+        few = {}
+        for slug in slugs:
+            cache.clear()
+            with CaptureQueriesContext(connection) as queries:
+                self.assertEqual(self.widget(slug).status_code, 200, slug)
+            few[slug] = len(queries)
+        for offset in range(2, 31):
+            listening_day(self.main, TODAY - timedelta(days=offset))
+            listening_day(self.kids, TODAY - timedelta(days=offset))
+            played(self.kids, f'Cântec {offset}', day=TODAY - timedelta(days=offset))
+        start = (TODAY - timedelta(days=29)).isoformat()
+        for slug in slugs:
+            cache.clear()
+            with CaptureQueriesContext(connection) as queries:
+                self.widget(slug, start=start, end=TODAY.isoformat())
+            self.assertLessEqual(len(queries), few[slug], slug)
+
+    def test_an_owner_of_one_station_has_no_picker_nor_stations_list(self):
+        single = station_agreement('radio-singur', email='singur@exemplu.test')
+        user = self.ready_account(single).user
+        page = self.home(user)
+        self.assertNotContains(page, 'All stations')
+        self.assertNotIn('stations', [cell.widget.slug for cell in page.context['dashboard'].cells])
+        self.assertEqual(self.widget('stations', user).status_code, 403)
+
+    def test_a_producer_has_no_numbers(self):
+        producer = self.ready_account(producer_agreement()).user
+        page = self.home(producer)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn('dashboard', page.context)
+        self.assertEqual(self.widget('listening_now', producer).status_code, 403)
+
+
+class SongsAdminTests(StatsTestCase):
+    def list(self, user=None, **params):
+        self.client.force_login(user or self.partner)
+        return self.client.get(reverse('admin:partners_partnersong_changelist'), params)
+
+    def rows(self, **params):
+        return {row.name: row for row in self.list(**params).context['cl'].result_list}
+
+    def setUp(self):
+        super().setUp()
+        self.yesterday = TODAY - timedelta(days=1)
+        self.today = patch.object(listening_days, 'local_day', return_value=TODAY)
+        self.today.start()
+        self.addCleanup(self.today.stop)
+
+    def test_the_owners_songs_with_plays_listeners_and_reviews(self):
+        loved = played(self.main, 'Cântec iubit', day=self.yesterday, plays=3, average=40)
+        StationSongDay.objects.create(station=self.kids, song=loved, day=self.yesterday, plays=1,
+                                      listener_seconds=20 * 600, reported_seconds=600)
+        quiet = played(self.main, 'Cântec liniștit', day=self.yesterday, plays=5)
+        played(self.stranger, 'Doar la alții', day=self.yesterday, plays=50)
+        review(self.main, loved, 5, 'Minunat!', ip='10.0.0.1')
+        review(self.kids, loved, 3, ip='10.0.0.2')
+        review(self.main, loved, 1, 'Ascuns', verified=False, ip='10.0.0.3')
+        review(self.stranger, loved, 1, 'Pe altă stație', ip='10.0.0.4')
+
+        rows = self.rows()
+        self.assertEqual(list(rows), ['Cântec liniștit', 'Cântec iubit'])  # the most played first
+        song = rows['Cântec iubit']
+        self.assertEqual((song.plays, song.reviews_count, song.stars), (4, 2, 4.0))
+        self.assertEqual(stats.average_listeners(song), 35)  # 3 plays at 40, 1 at 20, by time
+        self.assertIsNone(stats.average_listeners(rows['Cântec liniștit']))
+        self.assertEqual(list(self.rows(o='-5')), ['Cântec iubit', 'Cântec liniștit'])  # by stars
+        self.assertEqual(list(self.rows(reviewed='yes')), ['Cântec iubit'])
+        self.assertEqual(list(self.rows(q='liniș')), ['Cântec liniștit'])
+        self.assertEqual(list(self.rows(station=self.kids.pk)), ['Cântec iubit'])
+        self.assertEqual(self.rows(station=self.kids.pk)['Cântec iubit'].plays, 1)
+        self.assertEqual(self.rows(station=self.stranger.pk), {})
+
+        page = self.client.get(reverse('admin:partners_partnersong_change', args=(loved.pk,)))
+        self.assertContains(page, 'Minunat!')
+        self.assertContains(page, 'Plays by station')
+        # Its reviews lead to the partner's own Reviews (where it replies), as does the list's count.
+        reviews = f"{reverse('admin:partners_partnerreview_changelist')}?song={loved.pk}"
+        self.assertContains(page, reviews)
+        mine = Reviews.objects.get(message='Minunat!')
+        self.assertContains(page, reverse('admin:partners_partnerreview_change', args=(mine.pk,)))
+        self.assertContains(self.list(), reviews)
+        for hidden in ('Ascuns', 'Pe altă stație', '10.0.0.1', 'dispozitiv-'):
+            self.assertNotContains(page, hidden)
+        self.assertEqual(self.status(reverse('admin:partners_partnersong_change', args=(quiet.pk,))), 200)
+
+    def test_the_period_tabs(self):
+        played(self.main, 'Ieri', day=self.yesterday)
+        played(self.main, 'Acum trei săptămâni', day=self.yesterday - timedelta(days=20))
+        played(self.main, 'Acum două luni', day=self.yesterday - timedelta(days=60))
+        self.assertEqual(set(self.rows()), {'Ieri', 'Acum trei săptămâni'})
+        self.assertEqual(set(self.rows(period='7')), {'Ieri'})
+
+    def test_another_partners_song_is_not_found_and_staff_are_refused(self):
+        theirs = played(self.stranger, 'Doar la alții', day=self.yesterday)
+        mine = played(self.main, 'Al meu', day=self.yesterday)
+        self.assertEqual(self.status(reverse('admin:partners_partnersong_change', args=(theirs.pk,))), 404)
+        self.assertEqual(self.status(reverse('admin:partners_partnersong_change', args=(mine.pk,))), 200)
+        self.assertEqual(self.status(reverse('admin:partners_partnersong_changelist'), self.staff), 403)
+        self.assertEqual(self.status(reverse('admin:partners_partnersong_change', args=(mine.pk,)), self.staff), 403)
+        self.assertEqual(self.status(reverse('admin:radio_crestin_songs_changelist')), 403)
+        producer = self.ready_account(producer_agreement()).user
+        self.client.force_login(producer)
+        self.assertEqual(self.client.get(reverse('admin:partners_partnersong_changelist')).status_code, 403)
+
+    def test_nothing_played_yet_says_when_songs_appear(self):
+        self.assertContains(self.list(), 'Songs appear here the day after your stations play them')
+
+    def test_queries_do_not_grow_with_songs_or_reviews(self):
+        song = played(self.main, 'Primul', day=self.yesterday)
+        review(self.main, song, 5)
+        self.list()
+        with CaptureQueriesContext(connection) as few:
+            self.list()
+        for index in range(30):
+            song = played(self.main if index % 2 else self.kids, f'Cântec {index}', day=self.yesterday, average=index)
+            review(self.main, song, 4, 'Da', ip=f'10.0.2.{index}')
+            review(self.kids, song, 2, 'Nu', ip=f'10.0.3.{index}')
+        with CaptureQueriesContext(connection) as many:
+            page = self.list()
+        self.assertEqual(len(page.context['cl'].result_list), 25)
+        self.assertEqual(len(many), len(few))

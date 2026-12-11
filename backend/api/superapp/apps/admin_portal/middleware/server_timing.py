@@ -5,8 +5,9 @@ browser's network panel, and logs a warning on this module's logger
 (``superapp.apps.admin_portal.middleware.server_timing``) for every request slower than
 ``SUPERAPP_SERVER_TIMING_SLOW_MS`` (default 500 ms; ``None`` turns the log off) with its query count.
 
-The header goes only to staff users (and to everyone when ``DEBUG`` is on): other visitors learn
-nothing about the work behind a page. Override ``shows_timing`` in a subclass for other rules.
+The header goes only to superusers (and to everyone when ``DEBUG`` is on): other visitors, staff included (a
+project may make its partners staff), learn nothing about the work behind a page. Override ``shows_timing`` in a
+subclass for other rules.
 Queries are counted with Django's ``connection.execute_wrapper`` on every database connection, in
 the thread that handles the request.
 
@@ -55,7 +56,8 @@ class ServerTimingMiddleware:
         if settings.DEBUG:
             return True
         user = getattr(request, "user", None)
-        return bool(user is not None and user.is_authenticated and user.is_staff)
+        # Superusers, not every staff account: a project's outside users (partners, clients) may be staff too.
+        return bool(user is not None and user.is_authenticated and getattr(user, "is_superuser", False))
 
     def __call__(self, request: HttpRequest) -> HttpResponseBase:
         queries = QueryCounter()
