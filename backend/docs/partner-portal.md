@@ -57,13 +57,42 @@ stopped. Then the home page.
   station's page answers with their wider policy, `StreamCheckPolicyMixin`); the owner's public
   contacts; up to 5 open "add a station" requests (each a "New station" contact message linked to the owner).
 - A music producer: its details (name, logo, where its songs are, rights).
-- "Contul meu": the password, the owner's legal details, the terms accepted, and rejecting them.
+- "Contul meu": the password, the owner's legal details, the terms accepted, and rejecting them; a station owner's
+  switch for the email about each new review.
 
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. A partner sees
 and changes only its own agreement's owner and stations (404 otherwise); every change is a POST through a Django
 form with CSRF; logos are kept in private storage with the answer.
+
+## Reviews and the station's reply
+
+A station owner's "Recenzii" (`/parteneri/recenzii/`, `views/reviews.py`, `services/reviews.py`): the public
+(verified) reviews of its stations, newest first, 20 a page; tabs "Toate" and "Fără răspuns" (written reviews
+without a reply; star-only ratings need none, and the home page counts these), a station picker for an owner of
+several, and `?station=<id>`, `?song=<id>`, `?unanswered=1` (other pages link with them). Each review's page
+(`/parteneri/recenzii/<id>/`) writes or edits the reply, at most 2000 characters; "Ștergeți răspunsul" asks first.
+Another owner's review or station is a 404.
+
+- The reply (`Reviews.station_reply`, `_at`, `_by`; radio_crestin `services/review_replies.py`) is public at once:
+  /api/v1/reviews, the stations' reviews and GraphQL serve `station_reply` and `station_reply_at` (null when
+  hidden); the public GET answers per 10-second window, so it shows within seconds. Saving it leaves the review's
+  own `updated_at` alone.
+- Staff see it on the review's admin page (who wrote it, when, whether the reviewer was emailed) and can "Hide
+  reply" (`station_reply_hidden_at`: the API stops serving it; the owner sees it marked hidden and can no longer
+  change or delete it) or "Show reply" again (no email).
+- The reviewer's email (`Reviews.email`, optional when writing a review) is private: never served, never shown to
+  the owner, left out of exports, on the admin page only for people who may change reviews; kept only for the
+  reply email and deleted with the review.
+- Emails (Romanian, `services/emails.py`, through Celery after the commit, Reply-To contact@radiocrestin.ro):
+  - to the reviewer who left an address, when the reply is published or edited: their review, the reply, the
+    station's page on radiocrestin.ro; no owner address. At most one every 10 minutes (`station_reply_emailed_at`):
+    an edit sooner goes out when they are up, with the latest text; a deleted or hidden reply sends nothing.
+  - to the owner's login, for each new review with a message (radio_crestin's `review_written`: a new review with
+    one, or a star-only one that gets one), with the link to its reply page; only once the login finished its
+    first steps; off with the switch in "Contul meu" (`PartnerAccount.review_emails`, on by default); at most 20
+    a day per owner (Romania's day; a counter in the cache), then nothing more that day: the portal shows them.
 
 ## Terms and their versions
 

@@ -197,6 +197,7 @@ class ReviewAdminTests(ReviewApiTestCase):
     def test_the_record_page_shows_the_reply_who_wrote_it_and_the_email(self):
         page = self.client.get(self.url).content.decode()
         self.assertIn('Mulțumim pentru ascultare!', page)
+        self.assertNotIn('&lt;p&gt;', page)
         self.assertIn('proprietar@exemplu.test', page)
         self.assertIn(EMAIL, page)
         self.assertIn(reverse('admin:radio_crestin_reviews_hide_station_reply', args=(self.reviewed.pk,)), page)

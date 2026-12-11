@@ -4,10 +4,10 @@
 One review and the station's reply: the form to write or edit it (public at once; the reviewer is emailed if they left
 an address), "Ștergeți răspunsul" for one that exists. A reply staff hid only shows, with why.
 {% endcomment %}
-{% block title %}{% if review.station_reply %}Modificați răspunsul{% else %}Răspundeți la recenzie{% endif %}{% endblock %}
+{% block title %}{% if hidden %}Răspuns ascuns{% elif review.station_reply %}Modificați răspunsul{% else %}Răspundeți la recenzie{% endif %}{% endblock %}
 {% block content %}
     <a class="el-link" href="{{ back }}">← Recenzii</a>
-    {% if review.station_reply %}{% include "partners/includes/page_title.html" with title="Modificați răspunsul" text=review.station.title %}{% else %}{% include "partners/includes/page_title.html" with title="Răspundeți la recenzie" text=review.station.title %}{% endif %}
+    {% if hidden %}{% include "partners/includes/page_title.html" with title="Răspuns ascuns" text=review.station.title %}{% elif review.station_reply %}{% include "partners/includes/page_title.html" with title="Modificați răspunsul" text=review.station.title %}{% else %}{% include "partners/includes/page_title.html" with title="Răspundeți la recenzie" text=review.station.title %}{% endif %}
     <section class="el-card" aria-label="Recenzia">
         <div class="el-card-body">{% include "partners/includes/review.html" %}</div>
     </section>

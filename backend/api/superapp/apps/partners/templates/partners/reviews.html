@@ -12,17 +12,17 @@ the song the stats page chose, then the reviews, newest first, 20 a page, each w
             {% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="el-num">{{ tab.count }}</span></a>{% endfor %}
         </nav>
         {% if stations|length > 1 %}
-            <form method="get" action="{% url 'partners:reviews' %}" class="flex flex-wrap items-center gap-2">
+            <form method="get" action="{% url 'partners:reviews' %}" class="flex items-center gap-2">
                 {% if filters.unanswered %}<input type="hidden" name="unanswered" value="1">{% endif %}
                 {% if filters.song %}<input type="hidden" name="song" value="{{ filters.song.pk }}">{% endif %}
                 <label class="el-sr" for="reviews-station">Stația</label>
-                <span class="el-select-wrap max-w-sm">
+                <span class="el-select-wrap flex-1 min-w-0 max-w-sm">
                     <select class="el-native-select" id="reviews-station" name="station" data-no-combo>
                         <option value="">Toate stațiile</option>
                         {% for station in stations %}<option value="{{ station.pk }}"{% if station.pk == filters.station.pk %} selected{% endif %}>{{ station.title }}</option>{% endfor %}
                     </select>{% icon "chevdown" size=16 css="el-select-chev" %}
                 </span>
-                <button type="submit" class="el-btn">Arătați</button>
+                <button type="submit" class="el-btn shrink-0">Arătați</button>
             </form>
         {% endif %}
         {% if filters.song %}
@@ -39,7 +39,7 @@ the song the stats page chose, then the reviews, newest first, 20 a page, each w
                         {% include "partners/includes/review_reply.html" %}
                         {% if not review.station_reply_hidden_at %}<div class="flex flex-wrap gap-2"><a class="el-btn" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">{% icon "edit" size=16 %}<span>Modificați răspunsul</span></a></div>{% endif %}
                     {% else %}
-                        <div class="flex flex-wrap gap-2"><a class="el-btn{% if review.message %} el-btn-primary{% endif %}" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">{% icon "message" size=16 %}<span>Răspundeți</span></a></div>
+                        <div class="flex flex-wrap gap-2"><a class="el-btn" href="{% url 'partners:review' review.pk %}?next={{ back|urlencode }}">{% icon "message" size=16 %}<span>Răspundeți</span></a></div>
                     {% endif %}
                 </div>
             </article>

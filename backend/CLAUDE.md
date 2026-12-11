@@ -203,6 +203,11 @@ def extend_superapp_settings(main_settings):
   Platforms" settings. A station that shows nowhere is left out of the public lists.
 - The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
   portal's access page (`web/src/common/utils/partnerPortal.ts`).
+- Reviews (`Reviews`, admin "Reviews"): a station's owner reads them and replies in the portal ("Recenzii"); the
+  reply is public (`station_reply`, `station_reply_at` in every review the API serves, null once staff hide it), and
+  the reviewer's optional `email` is private (never served or exported; only to email them the reply). Owners get
+  an email per new written review (20 a day at most, a switch in "Contul meu"). How it works:
+  [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
 
 ## Environment Configuration
 

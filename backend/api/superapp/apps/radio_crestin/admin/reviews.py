@@ -10,7 +10,8 @@ from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.formats import date_format
-from django.utils.html import format_html, linebreaks
+from django.template.defaultfilters import linebreaksbr
+from django.utils.html import format_html
 from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 from import_export.resources import ModelResource
@@ -128,7 +129,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     def reply_state(self, obj):
         if not obj.station_reply:
             return format_html('<span class="text-text-3">{}</span>', '—')
-        return _('Hidden') if obj.station_reply_hidden_at else _('Replied')
+        return _('Reply hidden') if obj.station_reply_hidden_at else _('Replied')
 
     # ------------------------------------------------------------ the reply's rows (read-only: the owner writes it)
 
@@ -136,7 +137,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     def reply_text(self, obj):
         if not obj.station_reply:
             return format_html('<span class="text-text-3">{}</span>', _('No reply yet.'))
-        return linebreaks(obj.station_reply, autoescape=True)
+        return linebreaksbr(obj.station_reply, autoescape=True)
 
     @display(description=_('Written'))
     def reply_written(self, obj):
@@ -187,8 +188,10 @@ class ReviewsAdmin(SuperAppModelAdmin):
         if not obj.station_reply or not self.has_change_permission(request, obj):
             return rest
         if obj.station_reply_hidden_at:
-            return [ObjectAction(_('Show reply'), show, container='dialog', size='sm', icon='eye'), *rest]
-        return [ObjectAction(_('Hide reply'), hide, container='dialog', size='sm', icon='eyeoff'), *rest]
+            action = ObjectAction(_('Show reply'), show, container='dialog', size='sm', icon='eye')
+        else:
+            action = ObjectAction(_('Hide reply'), hide, container='dialog', size='sm', icon='eyeoff')
+        return [*rest[:1], action, *rest[1:]]  # after "Edit review": hiding is not the page's main action
 
     @shows_own_page
     @unfold.decorators.action(description=_('Hide reply'), permissions=['change'])
