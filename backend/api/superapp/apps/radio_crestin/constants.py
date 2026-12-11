@@ -82,6 +82,8 @@ STATION_FIELDS_BLOCK = '''    __typename
       message
       created_at
       updated_at
+      station_reply
+      station_reply_at
     }
     reviews_stats {
       __typename
@@ -158,6 +160,8 @@ query GetReviews($station_id: Int, $station_slug: String) @cache_control(max_age
     message
     created_at
     updated_at
+    station_reply
+    station_reply_at
   }
 }
 '''

@@ -15,6 +15,7 @@ from ..constants import (
     STATION_PLAYLIST_GRAPHQL_QUERY,
     PRIVATE_STATIONS_GRAPHQL_QUERY,
 )
+from ..services.review_service import InvalidReviewEmail, clean_email
 from .constants_metadata import STATIONS_METADATA_GRAPHQL_QUERY, STATIONS_METADATA_HISTORY_GRAPHQL_QUERY
 
 
@@ -290,10 +291,13 @@ class ReviewsApiEndpoint(RestApiEndpoint):
     REST API endpoint for submitting station reviews.
 
     POST /api/v1/reviews/
-    Body: { "station_id": int, "stars": int, "message": string?, "user_identifier": string? }
+    Body: { "station_id": int, "stars": int, "message": string?, "user_identifier": string?, "email": string? }
 
     Reviews are unique per IP address and station. If the same IP submits
     another review for the same station, the existing review is updated.
+    `email` is optional and private (only to email the reviewer the station's
+    reply); one that isn't an address is refused with 400
+    {"error": "<Romanian message>", "field": "email"} and nothing is saved.
     """
 
     path = "api/v1/reviews/"
@@ -321,6 +325,8 @@ class ReviewsApiEndpoint(RestApiEndpoint):
             created_at
             updated_at
             verified
+            station_reply
+            station_reply_at
           }
         }
         ... on OperationInfo {
@@ -335,6 +341,21 @@ class ReviewsApiEndpoint(RestApiEndpoint):
       }
     }
     """
+
+    @staticmethod
+    def pre_processor(request, **kwargs) -> Optional[Dict[str, Any]]:
+        """A reviewer's email that isn't an address: 400 naming the field, before anything runs."""
+        try:
+            body = json.loads(request.body.decode('utf-8'))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return None
+        if not isinstance(body, dict):
+            return None
+        try:
+            clean_email(body.get('email'))
+        except InvalidReviewEmail as error:
+            return {'error': str(error), 'status': 400, 'details': {'field': 'email'}}
+        return None
 
     @staticmethod
     def variable_extractor(request, **kwargs) -> Dict[str, Any]:
@@ -358,6 +379,8 @@ class ReviewsApiEndpoint(RestApiEndpoint):
             'message': body.get('message'),
             'user_identifier': body.get('user_identifier'),
         }
+        if body.get('email'):
+            input_vars['email'] = body.get('email')
         if body.get('station_id'):
             input_vars['station_id'] = body.get('station_id')
         if body.get('station_slug'):
