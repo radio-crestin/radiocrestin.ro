@@ -2963,6 +2963,7 @@ msgstr "Generale"
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/preview_frame.html
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/forms.py
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
 msgid "Preview"
 msgstr "Previzualizare"
 
@@ -7845,6 +7846,14 @@ msgstr "Duplică %(name)s"
 
 #: superapp/apps/admin_portal/ui/containers.py
 #, python-format
+msgid "%(count)s %(name)s"
+msgid_plural "%(count)s %(name)s"
+msgstr[0] "%(count)s %(name)s"
+msgstr[1] "%(count)s %(name)s"
+msgstr[2] "%(count)s de %(name)s"
+
+#: superapp/apps/admin_portal/ui/containers.py
+#, python-format
 msgid "This also deletes %(things)s."
 msgstr "Se șterg și: %(things)s."
 
@@ -10397,6 +10406,10 @@ msgstr "Reia restaurarea"
 #, python-format
 msgid "Restore '%(name)s' failed: %(error)s"
 msgstr "Restaurarea „%(name)s” nu a reușit: %(error)s"
+
+#: superapp/apps/backups/apps.py
+msgid "Backups and restores"
+msgstr "Copii de rezervă și restaurări"
 
 #: superapp/apps/backups/config/__init__.py superapp/apps/backups/settings.py
 msgid "All Models"
@@ -17042,6 +17055,10 @@ msgstr "Verificați numărul de telefon. Exemplu: 0712 345 678"
 msgid "Același număr ca la telefon"
 msgstr "Același număr ca la telefon"
 
+#: superapp/apps/radio_crestin_scraping/apps.py
+msgid "Metadata scraping"
+msgstr "Colectarea metadatelor"
+
 #: superapp/apps/storage/management/commands/configure_s3_cors.py
 msgid "Configure CORS settings for public and static file S3 buckets"
 msgstr "Configurează setările CORS pentru bucket-urile S3 publice și pentru cele cu fișiere statice"
@@ -17078,6 +17095,10 @@ msgstr "Șterge toate sarcinile"
 #, python-format
 msgid "Purged %(count)d pending message(s) and deleted the stored task results."
 msgstr "Mesaje în așteptare eliminate: %(count)d. Rezultatele salvate ale sarcinilor au fost șterse."
+
+#: superapp/apps/tasks/apps.py
+msgid "Tasks"
+msgstr "Sarcini"
 
 #: superapp/apps/tasks/health.py
 msgid "Tasks run right away in the web process (CELERY_TASK_ALWAYS_EAGER): no broker."

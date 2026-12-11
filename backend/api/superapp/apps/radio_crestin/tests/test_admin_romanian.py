@@ -74,6 +74,18 @@ class AdminPagesInRomanianTests(TestCase):
 
         self.assertContains(response, 'Adaugă stație')
 
+    def test_the_search_palette_finds_pages_typed_without_diacritics(self):
+        from django.test import RequestFactory
+
+        from superapp.apps.admin_portal.ui.search import search_callback
+
+        request = RequestFactory().get('/portal/')
+        request.user = self.admin
+        with translation.override('ro'):
+            titles = [result.title for result in search_callback(request, 'statii')]
+
+        self.assertIn('Stații', titles)
+
     def test_the_sign_in_page_is_romanian(self):
         self.client.logout()
 

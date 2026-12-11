@@ -58,6 +58,7 @@ from django.urls import NoReverseMatch, path, reverse
 from django.utils import timezone
 from django.utils.text import capfirst, slugify
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from superapp.apps.admin_portal.ui import policy
 
@@ -391,7 +392,8 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
         left = count - 1 if str(plural) == str(own) else count
         if left > 0:
             name = singular.get(str(plural), str(plural)) if left == 1 else str(plural)
-            parts.append(f"{left} {name}")
+            # Through ngettext: some languages join a count and a name by the count ("20 de stații" in Romanian).
+            parts.append(ngettext("%(count)s %(name)s", "%(count)s %(name)s", left) % {"count": left, "name": name})
     if not parts:
         return ""
     return _("This also deletes %(things)s.") % {"things": get_text_list(parts, _("and"))}
