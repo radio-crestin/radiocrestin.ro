@@ -447,6 +447,8 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'tone': show.UPTIME_LABELS[status[0]] if status else '',
             'latency': f'{uptime.latency_ms} ms' if uptime is not None and uptime.latency_ms > 0 else None,
             'checked': show.ago(uptime.timestamp) if uptime is not None else None,
+            'since': show.state_since(uptime) if uptime is not None else None,
+            'lasted': station_health.lasted(uptime.status_since) if uptime is not None else '',
             'checked_by': show.uptime_checked_by(uptime) if uptime is not None else '',
             'problem': show.uptime_problem(uptime) if uptime is not None else '',
             'url': record.related_link(self, request, uptime) if uptime is not None else '',

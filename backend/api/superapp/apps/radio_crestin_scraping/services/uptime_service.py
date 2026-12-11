@@ -1,6 +1,7 @@
 import logging
 from typing import Dict, Any
 from django.db import transaction
+from django.db.models import Case, DateTimeField, F, Value, When
 from django.conf import settings
 from django.utils import timezone
 
@@ -26,7 +27,8 @@ class UptimeService:
         to from the moment it is created. Streaming pods report when their
         stream changes and at least every 60 s (~3,500 reports an hour), so
         the common case is one UPDATE; the row is created, and linked, only
-        the first time.
+        the first time. `status_since` moves to this report's time when the
+        state flips (the UPDATE reads the row's old state) and stays otherwise.
         """
         fields = {
             'timestamp': data.timestamp,
@@ -36,9 +38,9 @@ class UptimeService:
         }
         try:
             updated = StationsUptime.objects.filter(station_id=station_id).update(
-                **fields, updated_at=timezone.now())
+                **fields, status_since=UptimeService._status_since(data), updated_at=timezone.now())
             if not updated:
-                UptimeService._create_station_uptime(station_id, fields)
+                UptimeService._create_station_uptime(station_id, fields, data.timestamp)
             logger.debug(f"{'Updated' if updated else 'Created'} uptime for station {station_id}")
             return True
 
@@ -49,7 +51,18 @@ class UptimeService:
             return False
 
     @staticmethod
+    def _status_since(data: StationUptimeData) -> Case:
+        """The row's status_since after this report: kept while the state stays, this report's time when it flips."""
+        return Case(
+            When(is_up=data.is_up, status_since__isnull=False, then=F('status_since')),
+            default=Value(data.timestamp),
+            output_field=DateTimeField(),
+        )
+
+    @staticmethod
     @transaction.atomic
-    def _create_station_uptime(station_id: int, fields: Dict[str, Any]) -> None:
-        uptime, _ = StationsUptime.objects.update_or_create(station_id=station_id, defaults=fields)
+    def _create_station_uptime(station_id: int, fields: Dict[str, Any], since) -> None:
+        # A report racing this one may have made the row: then only its fields change, never its status_since.
+        uptime, _ = StationsUptime.objects.update_or_create(
+            station_id=station_id, defaults=fields, create_defaults={**fields, 'status_since': since})
         Stations.objects.filter(id=station_id).update(latest_station_uptime=uptime)
