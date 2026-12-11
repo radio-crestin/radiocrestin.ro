@@ -15,7 +15,9 @@ import Foundation
 /// that station's reviews over its page, `-reviewStars <0-5>` and
 /// `-reviewMessage <text>` the form over them, filled in (never sent);
 /// `-clickAfter <seconds>` clicks once then (see `clickAfter`), and
-/// `-pauseAfter <seconds>` presses Play/Pause (see `pauseAfter`).
+/// `-pauseAfter <seconds>` presses Play/Pause (see `pauseAfter`),
+/// `-nextAfter <seconds>` channel-up (see `nextAfter`), and `-wakeAfter
+/// <seconds>` swipes (see `wakeAfter`).
 enum DebugLaunch {
     static var stationLink: URL? {
         value(of: "-openStation").flatMap { URL(string: "radiocrestin://\($0)") }
@@ -31,9 +33,20 @@ enum DebugLaunch {
     static var clickAfter: Double? { value(of: "-clickAfter").flatMap(Double.init) }
 
     /// `-pauseAfter <seconds>`: Play/Pause that long after launch, as the
-    /// remote's button does on the resting screen (the station pauses, its
-    /// page comes back), to try what rests while paused.
+    /// remote's button does on the resting screen (the station pauses, the
+    /// screen rests on), to try what rests while paused.
     static var pauseAfter: Double? { value(of: "-pauseAfter").flatMap(Double.init) }
+
+    /// `-nextAfter <seconds>[,<seconds>…]`: the remote's channel-up then
+    /// (the next station, its page shown), to watch a station change frame
+    /// by frame.
+    static var nextAfter: [Double] {
+        (value(of: "-nextAfter") ?? "").split(separator: ",").compactMap { Double($0) }
+    }
+
+    /// `-wakeAfter <seconds>`: a swipe on the resting screen then, which
+    /// only wakes it.
+    static var wakeAfter: Double? { value(of: "-wakeAfter").flatMap(Double.init) }
 
     /// The click of `clickAfter`: it wakes a resting screen, as a click
     /// does, or is only a use of the remote.

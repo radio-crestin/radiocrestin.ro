@@ -144,8 +144,8 @@ struct RootView: View {
             ActivityMonitor.shared.installOnAllWindows()
             ChannelButtonRecognizer.installOnAllWindows { step in
                 playback.step(by: step)
-                // The new station's page, not the resting screen.
-                ActivityMonitor.shared.wake()
+                // The new station's page, not the resting screen, at once.
+                ActivityMonitor.shared.wakeAtOnce()
             }
             playback.start(appState: appState, songRatings: songRatings)
             fireplace.follow(playback.player)
@@ -165,6 +165,18 @@ struct RootView: View {
                 Task {
                     try? await Task.sleep(for: .seconds(delay))
                     playback.togglePlayback()
+                }
+            }
+            for delay in DebugLaunch.nextAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    playback.step(by: 1)
+                    ActivityMonitor.shared.wakeAtOnce()
+                }
+            }
+            if let delay = DebugLaunch.wakeAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
                     ActivityMonitor.shared.wake()
                 }
             }
@@ -630,13 +642,10 @@ private struct HomeScreensaver: View {
                 .nightDimmed(by: nightModes)
         }
         // Its focus catcher holds the focus, out of the home screen's
-        // handler: Play/Pause plays or pauses, and the station's page
-        // comes back to show it (the user: "when pausing or resuming
-        // playback" display the radio page, not the screensaver).
-        .onPlayPauseCommand {
-            playback.togglePlayback()
-            ActivityMonitor.shared.wake()
-        }
+        // handler: Play/Pause plays or pauses and the screen rests on,
+        // marked paused (the user: "when pressing the play/pause button
+        // from screen saver don't go into the station page").
+        .onPlayPauseCommand { playback.togglePlayback() }
     }
 }
 

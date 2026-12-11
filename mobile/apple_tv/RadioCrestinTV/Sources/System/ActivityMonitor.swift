@@ -69,11 +69,25 @@ final class ActivityMonitor: ObservableObject {
     /// paused station it plays it again (`AudioPlayer.restWoken`).
     private(set) var wokeByClick = false
 
+    /// The next wake takes the resting screen away in one frame, without
+    /// its fade (`wakeAtOnce`).
+    private(set) var wakesAtOnce = false
+
     /// The remote was used to end the idle mode: published at once.
     func wake(at date: Date = Date()) {
         swallowsNextInput = false
         wokeByClick = false
+        wakesAtOnce = false
         lastActivity = date
+    }
+
+    /// A wake that shows the screen under the resting one in the next
+    /// frame: a channel change shows the new station's page at once (the
+    /// user: "changing the stations shouldn't have an animation but render
+    /// it directly and very fast").
+    func wakeAtOnce() {
+        wake()
+        wakesAtOnce = true
     }
 
     /// The waking press or swipe went down (`RemoteActivityRecognizer`).

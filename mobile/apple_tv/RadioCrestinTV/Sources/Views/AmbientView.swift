@@ -287,6 +287,9 @@ struct IdleOverlay<Content: View>: View {
     @State private var pendingWake: UUID?
     /// Shows sooner (`restSoonRequest`), until the next press.
     @State private var restsSoon = false
+    /// Woken at once (`ActivityMonitor.wakeAtOnce`): the content is gone,
+    /// its focus catcher stays until the focus is back.
+    @State private var contentIsCut = false
 
     /// - Parameter startsShowing: shown at once, then faded out: the
     ///   player opened from the screensaver goes on from the same picture
@@ -331,15 +334,15 @@ struct IdleOverlay<Content: View>: View {
     var body: some View {
         ZStack {
             if isShowing {
-                content().transition(.opacity)
+                if !contentIsCut {
+                    content().transition(.opacity)
+                }
                 WakeCatcher(backLeaves: backLeaves)
             }
         }
-        // Comes in slowly over the screen, goes softly on a press.
-        .animation(
-            isShowing ? .easeInOut(duration: 2.4) : .easeInOut(duration: 1.0),
-            value: isShowing
-        )
+        // Comes as a cut (the user: "the transition to screen saver should
+        // be a cut"; it faded in over 2.4 s), goes softly on a press.
+        .animation(isShowing ? nil : .easeInOut(duration: 1.0), value: isShowing)
         .task(id: Wait(since: activity.lastActivity, delay: currentDelay,
                        isEnabled: isEnabled, isInFront: scenePhase == .active)) {
             await waitThenShow()
@@ -412,6 +415,7 @@ struct IdleOverlay<Content: View>: View {
     /// A press or swipe: without `onWake` it goes at once; with it, once
     /// the press is up (`finishWaking`).
     private func wake() {
+        if activity.wakesAtOnce { cutContent() }
         guard onWake != nil else {
             hide()
             return
@@ -449,6 +453,12 @@ struct IdleOverlay<Content: View>: View {
     /// Long enough for a focus request to go down to its card.
     private static var refocusTime: Duration { .milliseconds(150) }
 
+    /// The content gone in the next frame, without its fade: the screen
+    /// under it shows at once.
+    private func cutContent() {
+        withTransaction(StationChange.transaction) { contentIsCut = true }
+    }
+
     /// Gone without its fade, while nobody looks.
     private func hideAtOnce() {
         var still = Transaction()
@@ -465,6 +475,7 @@ struct IdleOverlay<Content: View>: View {
         isWaking = false
         pendingWake = nil
         isShowing = false
+        contentIsCut = false
     }
 }
 
