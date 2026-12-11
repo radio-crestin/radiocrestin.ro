@@ -20,6 +20,7 @@ from .count_song_terms import count_song_terms
 from .dedupe_songs import dedupe_songs
 from .index_song_fingerprints import index_song_fingerprints
 from .agreement_emails import send_agreement_answer_emails, send_agreement_request
+from .restore_station_logos import restore_station_logos
 
 __all__ = [
     'delete_stale_listening_sessions',
@@ -42,4 +43,5 @@ __all__ = [
     'index_song_fingerprints',
     'send_agreement_request',
     'send_agreement_answer_emails',
+    'restore_station_logos',
 ]

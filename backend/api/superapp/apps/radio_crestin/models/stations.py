@@ -197,6 +197,13 @@ class Stations(models.Model):
         if self.station_type == StationKind.PLAYLIST and not self.playlist_api_key:
             self.playlist_api_key = secrets.token_urlsafe(32)
         super(Stations, self).save(*args, **kwargs)
-        if self.thumbnail:
+        if self._names_a_logo_not_shown():
             self.thumbnail_url = self.thumbnail.url
             super(Stations, self).save(update_fields=['thumbnail_url'])
+
+    def _names_a_logo_not_shown(self) -> bool:
+        """The logo is a file of our bucket that thumbnail_url doesn't name yet. A logo
+        missing from our bucket keeps the URL it has (services/station_logos.py)."""
+        from ..services.station_logos import logo_is_stored
+
+        return bool(self.thumbnail) and self.thumbnail_url != self.thumbnail.url and logo_is_stored(self)

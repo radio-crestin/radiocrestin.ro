@@ -10,13 +10,13 @@ bucket into ours. Safe to run again: it skips what is copied.
 """
 from concurrent.futures import ThreadPoolExecutor
 
-from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import connection
 
-from ...models import SongThumbnailChecks, Songs, StationPlaylistItems, Stations, StationsNowPlaying
+from ...models import SongThumbnailChecks, Songs, StationPlaylistItems, StationsNowPlaying
+from ...services.station_logos import restore_missing_logos
 from ...services.thumbnail_copies import DOWNLOADED, ITUNES_COVER_SIDE, is_remote
-from ...tasks.copy_thumbnail import _download, copy_thumbnail
+from ...tasks.copy_thumbnail import copy_thumbnail
 
 THUMBNAIL_HOLDERS = (Songs, StationsNowPlaying, StationPlaylistItems)
 CHUNK = 1000
@@ -82,21 +82,12 @@ class Command(BaseCommand):
                     self.stdout.write(f"  {count}/{len(urls)}")
 
     def _move_station_logos_into_our_bucket(self):
-        """A station whose thumbnail_url names its upload in an older bucket:
-        the file is copied into ours under the same name, as it is."""
-        for station in Stations.objects.exclude(thumbnail='').exclude(thumbnail__isnull=True):
-            ours = station.thumbnail.url
-            if station.thumbnail_url == ours:
-                continue
-            storage = station.thumbnail.storage
-            if not storage.exists(station.thumbnail.name):
-                content = _download(station.thumbnail_url).content if station.thumbnail_url else None
-                if content is None:
-                    self.stderr.write(f"{station.slug}: {station.thumbnail.name} is in no bucket we can read")
-                    continue
-                storage.save(station.thumbnail.name, ContentFile(content))
-            Stations.objects.filter(pk=station.pk).update(thumbnail_url=ours)
-            self.stdout.write(f"{station.slug}: logo now {ours}")
+        """Station logos only in an older bucket are copied into ours (services/station_logos.py)."""
+        restored = restore_missing_logos()
+        for slug in sorted(set(restored.copied) | set(restored.repointed)):
+            self.stdout.write(f"{slug}: logo now in our bucket")
+        for slug in restored.lost:
+            self.stderr.write(f"{slug}: its logo is in no bucket we can read")
 
     def _repoint_at_existing_copies(self, named: set[str]):
         """Rows still naming a URL copied already: a report that raced the copy wrote it back."""

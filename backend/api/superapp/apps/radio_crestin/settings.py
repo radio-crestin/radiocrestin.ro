@@ -100,6 +100,10 @@ def extend_superapp_settings(main_settings):
                 # The index that finds a station's song by its sound (services/fingerprint_index.py).
                 'schedule': crontab(minute='*'),
             },
+            'restore-station-logos': {
+                'task': 'superapp.apps.radio_crestin.tasks.restore_station_logos.restore_station_logos',
+                'schedule': crontab(minute=7),  # Every hour
+            },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute
