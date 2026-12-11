@@ -1,53 +1,88 @@
-import json
+"""Each station's latest uptime check (one row per station, updated by the streaming pods and the uptime task): the
+"Live" section's second list. Down ones first, then in the stations' order; a badge (Up, Down, Not checked, Station
+disabled), the latency and when it was checked. The rows refresh themselves."""
 from django.contrib import admin
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
-from django.utils.html import format_html
-from django.urls import reverse
+from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
+
 from ..models import StationsUptime
+from . import station_display as show
 
 
 @admin.register(StationsUptime, site=superapp_admin_site)
-class StationsUptimeAdmin(SuperAppModelAdmin):
-    list_display = ['station_link', 'status_indicator', 'latency_ms', 'timestamp']
-    list_filter = ['is_up', 'timestamp', 'station']
+class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+    ui_section = show.LIVE_SECTION
+    ui_live = 30
+    list_display = ['station_cell', 'status_badge', 'latency_cell', 'checked_cell', 'checked_by_cell', 'problem_cell']
+    ui_status_column = 'status_badge'
+    list_filter = ['is_up', 'station', 'timestamp']
     search_fields = ['station__title']
-    autocomplete_fields = ['station']
     readonly_fields = ['created_at', 'updated_at', 'raw_data']
-    date_hierarchy = 'timestamp'
     list_select_related = ['station']
-
-    # Optimization for large datasets
-    list_per_page = 25
-    show_full_result_count = False
+    # Down first (a disabled station's last check doesn't count), then as the stations are ordered.
+    ordering = ['station__disabled', 'is_up', 'station__station_order', 'station__title']
+    ui_quick_filters = (
+        QuickFilter('up', _("Up"), q=show.uptime_up_q),
+        QuickFilter('down', _("Down"), q=Q(is_up=False, station__disabled=False)),
+        QuickFilter('not_checked', _("Not checked"), q=show.uptime_not_checked_q),
+    )
+    ui_edit_action = 'menu'  # written by the streaming pods and the uptime task
+    list_per_page = 100  # one row per station
 
     fieldsets = (
-        (_("Basic Information"), {
+        (_("Check"), {
             'fields': ('station', 'timestamp', 'is_up', 'latency_ms')
         }),
-        (_("Data"), {
+        (_("Report"), {
             'fields': ('raw_data',),
             'classes': ('collapse',)
         }),
-        (_("Timestamps"), {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',)
-        })
     )
 
-    def station_link(self, obj):
-        if obj.station:
-            url = reverse('admin:radio_crestin_stations_change', args=[obj.station.pk])
-            return format_html('<a href="{}">{}</a>', url, obj.station.title)
-        return _("No station")
-    station_link.short_description = _("Station")
-    station_link.admin_order_field = 'station__title'
+    def has_add_permission(self, request):
+        return False  # every station has its row, made and kept by its streaming pod or the uptime task
 
-    def status_indicator(self, obj):
-        if obj.is_up:
-            return format_html('<span style="color: green;">●</span> {}', _("Up"))
-        return format_html('<span style="color: red;">●</span> {}', _("Down"))
-    status_indicator.short_description = _("Status")
-    status_indicator.admin_order_field = 'is_up'
+    def get_ui_search_placeholder(self, request):
+        return _("Search by station")
+
+    @display(description=_("Station"), ordering='station__title')
+    def station_cell(self, obj):
+        return show.station_named(obj.station)
+
+    @display(description=_("Status"), ordering='is_up', label=show.UPTIME_LABELS)
+    def status_badge(self, obj):
+        return show.uptime_status(obj)
+
+    @display(description=_("Latency (ms)"), ordering='latency_ms')
+    def latency_cell(self, obj):
+        return obj.latency_ms if obj.latency_ms > 0 else None
+
+    @display(description=_("Checked"), ordering='timestamp')
+    def checked_cell(self, obj):
+        return show.ago(obj.timestamp)
+
+    @display(description=_("Checked by"))
+    def checked_by_cell(self, obj):
+        return show.uptime_checked_by(obj)
+
+    @display(description=_("Problem"))
+    def problem_cell(self, obj):
+        return show.uptime_problem(obj) or None
+
+    def get_ui_detail_title(self, request, obj):
+        return obj.station.title
+
+    def get_ui_detail_facts(self, request, obj):
+        return [DetailRow(_("Station"), _("View station"), href=show.station_link(request, self, obj.station))]
+
+    def get_ui_key_facts(self, request, obj):
+        return [
+            DetailRow(_("Latency"), f'{obj.latency_ms} ms' if obj.latency_ms > 0 else None),
+            DetailRow(_("Checked"), show.ago(obj.timestamp)),
+            DetailRow(_("Checked by"), show.uptime_checked_by(obj)),
+        ]

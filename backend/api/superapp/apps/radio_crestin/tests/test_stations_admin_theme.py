@@ -1,0 +1,386 @@
+"""The station admins on the dashboard theme: the stations directory (status badges, tabs, its cost), a station's
+page (now playing, stream, playlist API, uptime, tables, actions by state), its edit form, the "Live" and
+"Station setup" lists and their record pages. Station 0 (Aripi Spre Cer in production) is one of them."""
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from ..admin import station_display as show
+from ..models import (
+    Artists, Songs, StationGroups, StationKind, StationMetadataFetchCategories, StationPlatformSettings,
+    StationPlaylistItems, Stations, StationsMetadataFetch, StationsNowPlaying, StationsNowPlayingHistory,
+    StationStreams, StationsUptime, StationToStationGroup,
+)
+from .helpers import make_station
+
+LIST = reverse('admin:radio_crestin_stations_changelist')
+POD_REPORT = {'reason': 'ffmpeg producing segments', 'source': 'ffmpeg_pod'}
+SKIPPED = [{'method': 'skipped', 'reason': 'check_uptime_disabled'}]
+
+
+def change(model, pk, suffix=''):
+    return reverse(f'admin:radio_crestin_{model._meta.model_name}_change', args=(pk,)) + suffix
+
+
+def with_uptime(station, is_up=True, raw_data=None, latency_ms=120):
+    station.latest_station_uptime = StationsUptime.objects.create(
+        station=station, timestamp=timezone.now(), is_up=is_up, latency_ms=latency_ms,
+        raw_data=POD_REPORT if raw_data is None else raw_data)
+    station.save(update_fields=['latest_station_uptime'])
+    return station
+
+
+def with_song(station, name='Cântec nou', artist='Artist', started=None):
+    song = Songs.objects.get_or_create(name=name, artist=Artists.objects.get_or_create(name=artist)[0],
+                                       defaults={'thumbnail_url': 'https://example.com/cover.jpg'})[0] if name else None
+    now_playing = StationsNowPlaying.objects.create(station=station, song=song, timestamp=timezone.now(),
+                                                    listeners=12, raw_data={'raw_title': 'Artist - Cântec nou'})
+    if started is not None:
+        StationsNowPlaying.objects.filter(pk=now_playing.pk).update(timestamp=started)
+    station.latest_station_now_playing = now_playing
+    station.save(update_fields=['latest_station_now_playing'])
+    return station
+
+
+class StationsThemeTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        cls.zero = with_song(with_uptime(make_station('aripi-spre-cer', id=0,
+                                                      thumbnail_url='https://example.com/logo.png')))
+        cls.zero.title = 'Aripi Spre Cer'
+        cls.zero.save(update_fields=['title'])
+        cls.down = with_song(with_uptime(make_station('down-radio'), is_up=False,
+                                         raw_data=[{'error': 'Connection refused'}]))
+        cls.off = with_uptime(make_station('off-radio', disabled=True))
+        cls.private = with_song(with_uptime(make_station('private-radio', is_public=False)))
+        cls.unchecked = with_song(with_uptime(make_station('unchecked-radio', check_uptime=False), raw_data=SKIPPED))
+        cls.stale = with_song(with_uptime(make_station('stale-radio')), started=timezone.now() - timedelta(hours=5))
+        cls.silent = with_song(with_uptime(make_station('silent-radio')), name='')
+        cls.playlist = with_uptime(make_station('playlist-station', station_type=StationKind.PLAYLIST,
+                                                transcode_enabled=False))
+        cls.group = StationGroups.objects.create(name='Muzică', slug='muzica')
+        StationToStationGroup.objects.create(station=cls.zero, group=cls.group)
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def pks(self, response):
+        return {row.pk for row in response.context['cl'].result_list}
+
+
+class StationsListTests(StationsThemeTestCase):
+    def test_the_directory_shows_logo_name_and_one_status_in_words(self):
+        response = self.client.get(LIST)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'src="https://example.com/logo.png"')
+        self.assertContains(response, change(Stations, 0))
+        for words in ('Live', 'Down', 'Disabled', 'Private', 'Not checked'):
+            self.assertContains(response, f'>{words}</span>')
+        self.assertContains(response, 'Cântec nou — Artist')
+        self.assertContains(response, 'Muzică')
+        self.assertContains(response, 'Search by name, slug, website or email')
+
+    def test_the_status_of_each_station(self):
+        statuses = {s.slug: show.station_status(s)[0] for s in Stations.objects.select_related('latest_station_uptime')}
+        self.assertEqual(statuses['aripi-spre-cer'], show.LIVE)
+        self.assertEqual(statuses['down-radio'], show.DOWN)
+        self.assertEqual(statuses['off-radio'], show.DISABLED)
+        self.assertEqual(statuses['private-radio'], show.PRIVATE)
+        self.assertEqual(statuses['unchecked-radio'], show.UNCHECKED)
+
+    def test_the_tabs_ask_the_real_questions(self):
+        expected = {
+            'live': {0, self.stale.pk, self.silent.pk, self.playlist.pk},
+            'attention': {self.down.pk, self.stale.pk},  # the Overview's "View more"
+            'down': {self.down.pk},
+            'stale': {self.stale.pk, self.silent.pk},
+            'disabled': {self.off.pk},
+            'private': {self.private.pk},
+            'playlists': {self.playlist.pk},
+        }
+        for view, pks in expected.items():
+            with self.subTest(view=view):
+                response = self.client.get(f'{LIST}?view={view}')
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.pks(response), pks)
+
+    def test_the_rebuild_is_in_the_header_menu(self):
+        self.assertContains(self.client.get(LIST), reverse('admin:radio_crestin_stations_rebuild_website'))
+
+    def test_the_list_costs_the_same_however_many_stations(self):
+        self.client.get(LIST)  # warms per-process caches
+        with CaptureQueriesContext(connection) as small:
+            self.client.get(LIST)
+        for index in range(12):
+            station = with_song(with_uptime(make_station(f'more-{index}')))
+            StationToStationGroup.objects.create(station=station, group=self.group)
+        with self.assertNumQueries(len(small)):
+            self.client.get(LIST)
+        self.assertLessEqual(len(small), 22)
+
+    def test_the_row_menu_of_station_0_has_its_actions(self):
+        response = self.client.get(reverse('admin:radio_crestin_stations_row_menu', args=(0,)))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse('admin:radio_crestin_stations_scrape_single_station_sync', args=(0,)))
+        self.assertContains(response, 'Scrape now')
+
+
+class StationPageTests(StationsThemeTestCase):
+    def test_station_0_has_its_page(self):
+        response = self.client.get(change(Stations, 0))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Aripi Spre Cer')
+        self.assertContains(response, 'el-pill el-p-ok">Live')
+        # Now playing: the song, its cover, when it started.
+        self.assertContains(response, 'Cântec nou')
+        self.assertContains(response, 'src="https://example.com/cover.jpg"')
+        self.assertContains(response, 'Started')
+        # The stream: its HLS playlists and the player (live transcoding is on).
+        self.assertContains(response, '/aripi-spre-cer/master.m3u8')
+        self.assertContains(response, 'https://live.radiocrestin.ro/aripi-spre-cer/')
+        # The uptime, the tables, the rail's details.
+        self.assertContains(response, 'Its streaming pod')
+        for title in ('Metadata scrapers', 'Streams', 'History', 'Groups', 'Visibility', 'Owner', 'Logo'):
+            self.assertContains(response, f'>{title}</h2>')
+        self.assertContains(response, 'All platforms')  # "Shows on" of station 0, not "-"
+        # The tables come from the lists; the page builds no inline forms.
+        self.assertNotIn('station_streams-TOTAL_FORMS', response.content.decode())
+
+    def test_actions_follow_the_state(self):
+        response = self.client.get(change(Stations, 0))
+        scrape = reverse('admin:radio_crestin_stations_scrape_single_station_sync', args=(0,))
+        self.assertContains(response, scrape)
+        self.assertContains(response, 'Open player')
+        self.assertContains(response, 'Edit station')
+        self.assertNotContains(response, 'New playlist API key')
+
+        disabled = self.client.get(change(Stations, self.off.pk)).content.decode()
+        self.assertIn('The station is disabled.', disabled)
+        self.assertNotIn('Scrape in the background', disabled)
+
+        playlist = self.client.get(change(Stations, self.playlist.pk)).content.decode()
+        self.assertNotIn('Open player', playlist)  # no live transcoding
+        self.assertIn('New playlist API key', playlist)
+
+    def test_a_playlist_station_shows_its_api_key_and_items(self):
+        StationPlaylistItems.objects.create(station=self.playlist, url='https://example.com/a.mp3', title='Primul')
+        self.playlist.refresh_from_db()
+        response = self.client.get(change(Stations, self.playlist.pk))
+        self.assertContains(response, self.playlist.playlist_api_key)
+        self.assertContains(response, 'X-Api-Key: ' + self.playlist.playlist_api_key)
+        self.assertContains(response, 'Primul')
+        self.assertNotContains(response, 'user-select:all')  # the old card's inline styles are gone
+        self.assertNotContains(response, '>Now playing</h2>')
+
+    def test_a_radio_without_items_has_no_playlist_table(self):
+        self.assertNotContains(self.client.get(change(Stations, 0)), '>Playlist items</h2>')
+
+    def test_a_down_station_says_why(self):
+        response = self.client.get(change(Stations, self.down.pk))
+        self.assertContains(response, 'el-pill el-p-bad">Down')
+        self.assertContains(response, 'Connection refused')
+
+    def test_a_stale_station_shows_its_last_report(self):
+        response = self.client.get(change(Stations, self.stale.pk))
+        self.assertContains(response, '>Stale<')
+        self.assertContains(response, 'Last report')
+
+    def test_the_page_costs_the_same_however_much_history(self):
+        url = change(Stations, 0)
+        now = timezone.now()
+
+        def played(count, start):
+            StationsNowPlayingHistory.objects.bulk_create([
+                StationsNowPlayingHistory(station=self.zero, timestamp=now - timedelta(minutes=start + index))
+                for index in range(count)
+            ])
+
+        played(6, 0)  # more than the table shows: it counts them
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as small:
+            self.client.get(url)
+        played(40, 10)
+        with self.assertNumQueries(len(small)):
+            self.client.get(url)
+
+
+class StationActionsTests(StationsThemeTestCase):
+    def test_scraping_station_0_while_disabled_runs_nothing(self):
+        Stations.objects.filter(pk=0).update(disabled=True)
+        url = reverse('admin:radio_crestin_stations_scrape_single_station_sync', args=(0,))
+        with patch('superapp.apps.radio_crestin.admin.stations.StationsAdmin._execute_station_tasks') as tasks:
+            response = self.client.post(url)
+        self.assertRedirects(response, change(Stations, 0), fetch_redirect_response=False)
+        tasks.assert_not_called()
+
+    def test_a_new_playlist_api_key_asks_first(self):
+        url = reverse('admin:radio_crestin_stations_new_playlist_api_key', args=(self.playlist.pk,))
+        old = self.playlist.playlist_api_key
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.playlist.refresh_from_db()
+        self.assertEqual(self.playlist.playlist_api_key, old)
+        self.client.post(url)
+        self.playlist.refresh_from_db()
+        self.assertNotEqual(self.playlist.playlist_api_key, old)
+
+    def test_only_playlist_stations_get_a_key(self):
+        url = reverse('admin:radio_crestin_stations_new_playlist_api_key', args=(0,))
+        self.client.post(url)
+        self.zero.refresh_from_db()
+        self.assertEqual(self.zero.playlist_api_key, '')
+
+
+class StationFormTests(StationsThemeTestCase):
+    def form_data(self, station, **extra):
+        response = self.client.get(change(Stations, station.pk, '?_edit=1'))
+        self.assertEqual(response.status_code, 200)
+        data = {
+            'title': station.title, 'slug': station.slug, 'station_type': station.station_type,
+            'station_order': '0', 'website': station.website, 'stream_url': station.stream_url,
+            'audio_gain_db': '0', 'metadata_timestamp_source': station.metadata_timestamp_source,
+            'metadata_scrape_interval': '30', 'id3_metadata_delay_offset': '0',
+            'allowed_platforms': ['web', 'ios'], 'transcode_enabled': 'on', 'is_public': 'on', 'check_uptime': 'on',
+        }
+        for formset in response.context['inline_admin_formsets']:
+            prefix = formset.formset.prefix
+            data.update({f'{prefix}-TOTAL_FORMS': '0', f'{prefix}-INITIAL_FORMS': '0',
+                         f'{prefix}-MIN_NUM_FORMS': '0', f'{prefix}-MAX_NUM_FORMS': '1000'})
+        data.update(extra)
+        return data, [formset.formset.prefix for formset in response.context['inline_admin_formsets']]
+
+    def test_the_edit_form_has_its_rows_and_platforms(self):
+        response = self.client.get(change(Stations, 0, '?_edit=1'))
+        self.assertContains(response, 'station_streams-TOTAL_FORMS')
+        self.assertContains(response, 'name="allowed_platforms"')
+        self.assertContains(response, 'Live transcoding')
+        # A radio without items has no playlist items to edit; a playlist station has.
+        self.assertNotContains(response, 'playlist_items-TOTAL_FORMS')
+        self.assertContains(self.client.get(change(Stations, self.playlist.pk, '?_edit=1')),
+                            'playlist_items-TOTAL_FORMS')
+
+    def test_saving_keeps_platforms_and_adds_a_stream(self):
+        station = make_station('fresh-radio')
+        data, prefixes = self.form_data(station)
+        self.assertIn('station_streams', prefixes)
+        data.update({'station_streams-TOTAL_FORMS': '1', 'station_streams-0-stream_url': 'https://example.com/x.aac',
+                     'station_streams-0-type': 'direct_stream', 'station_streams-0-station_stream_order': '0',
+                     'station_streams-0-enabled': 'on'})
+        response = self.client.post(change(Stations, station.pk, '?_edit=1'), data)
+        self.assertIn(response.status_code, (302, 204), response.content[:2000])
+        station.refresh_from_db()
+        self.assertEqual(station.hidden_platforms, ['android', 'apple_tv', 'android_tv', 'desktop'])
+        self.assertTrue(StationStreams.objects.filter(station=station, stream_url='https://example.com/x.aac').exists())
+
+    def test_the_add_page_fills_the_slug_from_the_title(self):
+        response = self.client.get(reverse('admin:radio_crestin_stations_add'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'django-admin-prepopulated-fields-constants')
+
+
+class LiveListsTests(StationsThemeTestCase):
+    def test_now_playing(self):
+        url = reverse('admin:radio_crestin_stationsnowplaying_changelist')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '>Playing</span>')
+        self.assertContains(response, '>Stale</span>')
+        self.assertContains(response, '>No song</span>')
+        self.assertContains(response, 'src="https://example.com/cover.jpg"')
+        stale = self.client.get(f'{url}?view=stale')
+        stations = {row.station_id for row in stale.context['cl'].result_list}
+        self.assertEqual(stations, {self.stale.pk, self.silent.pk})
+        self.assertNotContains(response, reverse('admin:radio_crestin_stationsnowplaying_add'))
+
+    def test_now_playing_page(self):
+        now_playing = self.zero.latest_station_now_playing
+        response = self.client.get(change(StationsNowPlaying, now_playing.pk))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Cântec nou — Artist')
+        self.assertContains(response, change(Stations, 0))
+
+    def test_uptime(self):
+        url = reverse('admin:radio_crestin_stationsuptime_changelist')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        for words in ('Up', 'Down', 'Not checked', 'Station disabled'):
+            self.assertContains(response, f'>{words}</span>')
+        self.assertContains(response, 'Its streaming pod')
+        down = self.client.get(f'{url}?view=down')
+        self.assertEqual({row.station_id for row in down.context['cl'].result_list}, {self.down.pk})
+        unchecked = self.client.get(f'{url}?view=not_checked')
+        self.assertEqual({row.station_id for row in unchecked.context['cl'].result_list}, {self.unchecked.pk})
+        self.assertEqual(self.client.get(change(StationsUptime, self.zero.latest_station_uptime_id)).status_code, 200)
+
+    def test_history_by_station_and_time(self):
+        now = timezone.now()
+        mine = StationsNowPlayingHistory.objects.create(station=self.zero, timestamp=now, listeners=3,
+                                                        song=self.zero.latest_station_now_playing.song)
+        StationsNowPlayingHistory.objects.create(station=self.down, timestamp=now, listeners=4)
+        url = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist')
+        response = self.client.get(f'{url}?station__id__exact=0&timestamp__gte={now.date().isoformat()}')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.pks(response), {mine.pk})
+        self.assertNotContains(self.client.get(url), reverse('admin:radio_crestin_stationsnowplayinghistory_add'))
+        self.assertEqual(self.client.get(change(StationsNowPlayingHistory, mine.pk)).status_code, 200)
+
+    def test_the_section_tabs_are_named(self):
+        response = self.client.get(reverse('admin:radio_crestin_stationsuptime_changelist'))
+        section = response.context['ui_section']
+        self.assertEqual(section['title'], 'Live')
+        self.assertEqual([str(tab['label']) for tab in section['tabs']], ['Now playing', 'Uptime', 'History'])
+
+
+class SetupListsTests(StationsThemeTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.stream = StationStreams.objects.create(station=cls.zero, stream_url='https://example.com/s.mp3',
+                                                   type='direct_stream')
+        category = StationMetadataFetchCategories.objects.create(slug='shoutcast')
+        cls.scraper = StationsMetadataFetch.objects.create(station=cls.zero, station_metadata_fetch_category=category,
+                                                           url='https://example.com/stats')
+        cls.item = StationPlaylistItems.objects.create(station=cls.playlist, url='https://example.com/a.mp3')
+        cls.category = category
+
+    def test_lists_and_pages(self):
+        records = [
+            (StationStreams, self.stream.pk, 'https://example.com/s.mp3'),
+            (StationsMetadataFetch, self.scraper.pk, 'shoutcast'),
+            (StationPlaylistItems, self.item.pk, 'https://example.com/a.mp3'),
+            (StationToStationGroup, StationToStationGroup.objects.get(station=self.zero).pk, 'Muzică'),
+            (StationGroups, self.group.pk, 'Muzică'),
+            (StationMetadataFetchCategories, self.category.pk, 'shoutcast'),
+            (StationPlatformSettings, StationPlatformSettings.load().pk, 'Need the station'),
+        ]
+        for model, pk, words in records:
+            with self.subTest(model=model.__name__):
+                listed = self.client.get(reverse(f'admin:radio_crestin_{model._meta.model_name}_changelist'))
+                self.assertEqual(listed.status_code, 200)
+                self.assertContains(listed, words)
+                self.assertEqual(self.client.get(change(model, pk)).status_code, 200)
+
+    def test_setup_section(self):
+        response = self.client.get(reverse('admin:radio_crestin_stationstreams_changelist'))
+        self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],
+                         ['Streams', 'Metadata scrapers', 'Playlist items', 'Group memberships'])
+
+    def test_a_stream_is_added_from_the_station_in_the_drawer(self):
+        url = reverse('admin:radio_crestin_stationstreams_add') + '?station=0'
+        response = self.client.get(url, HTTP_X_UI_CONTAINER='drawer', HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)  # the drawer itself, not a page to go to
+        self.assertContains(response, 'Aripi Spre Cer')  # locked to station 0
+
+    def test_the_station_page_links_its_rows_and_lists(self):
+        response = self.client.get(change(Stations, 0))
+        self.assertContains(response, change(StationStreams, self.stream.pk))
+        self.assertContains(response, change(StationsMetadataFetch, self.scraper.pk))
+        streams = reverse('admin:radio_crestin_stationstreams_changelist')
+        self.assertContains(response, f'{streams}?station__id__exact=0')
+        self.assertContains(response, reverse('admin:radio_crestin_stationstreams_add') + '?station=0')

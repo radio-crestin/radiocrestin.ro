@@ -1,38 +1,60 @@
+"""A station's metadata scrapers: where its now playing is read from (a category of scraper on a URL), with how a
+title splits into artist and song. In the "Station setup" section and as a table on the station's page, the highest
+priority first."""
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
-from django.utils.html import format_html
+from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui.pages import DetailRow
+
 from ..models import StationsMetadataFetch
+from . import station_display as show
 
 
 @admin.register(StationsMetadataFetch, site=superapp_admin_site)
-class StationsMetadataFetchAdmin(SuperAppModelAdmin):
-    list_display = ['station', 'station_metadata_fetch_category', 'url_preview', 'priority', 'created_at']
-    list_filter = ['station_metadata_fetch_category', 'created_at']
-    search_fields = ['station__title', 'url', 'station_metadata_fetch_category__name']
-    autocomplete_fields = ['station', 'station_metadata_fetch_category']
+class StationsMetadataFetchAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
+    ui_section = show.SETUP_SECTION
+    ui_parent = 'station'
+    ui_add_label = _("Add metadata scraper")
+    ui_empty_text = _("A station's scrapers appear here once added from its page.")
+    list_display = ['category_cell', 'station_cell', 'url_cell', 'priority', 'dirty_metadata', 'created_at']
+    default_hidden_columns = ('created_at',)
+    list_filter = ['station_metadata_fetch_category', 'dirty_metadata', 'station', 'created_at']
+    search_fields = ['station__title', 'url', 'station_metadata_fetch_category__slug']
+    list_select_related = ['station', 'station_metadata_fetch_category']
     readonly_fields = ['created_at', 'updated_at']
-    ordering = ['station', '-priority']
-    
+    ordering = ['station__station_order', 'station__title', '-priority']
+
     fieldsets = (
-        (_("Basic Configuration"), {
+        (_("Scraper"), {
             'fields': ('station', 'station_metadata_fetch_category', 'url', 'priority', 'dirty_metadata')
         }),
-        (_("Regex Configuration"), {
+        (_("Artist and title"), {
             'fields': ('split_character', 'station_name_regex', 'artist_regex', 'title_regex'),
-            'classes': ('collapse',)
+            'classes': ('collapse',),
+            'description': _("How a title the scraper reads becomes an artist and a song."),
         }),
-        (_("Timestamps"), {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',)
-        })
     )
-    
-    def url_preview(self, obj):
-        if obj.url:
-            truncated = obj.url[:50] + '...' if len(obj.url) > 50 else obj.url
-            return format_html('<code>{}</code>', truncated)
-        return _("No URL")
-    url_preview.short_description = _("URL")
+
+    def get_ui_search_placeholder(self, request):
+        return _("Search by station, URL or scraper")
+
+    @display(description=_("Scraper"), ordering='station_metadata_fetch_category__slug')
+    def category_cell(self, obj):
+        return obj.station_metadata_fetch_category.slug
+
+    @display(description=_("Station"), ordering='station__title')
+    def station_cell(self, obj):
+        return show.station_named(obj.station)
+
+    @display(description=_("URL"), ordering='url')
+    def url_cell(self, obj):
+        return obj.url
+
+    def get_ui_detail_title(self, request, obj):
+        return obj.station_metadata_fetch_category.slug
+
+    def get_ui_detail_facts(self, request, obj):
+        return [DetailRow(_("URL"), obj.url, copy=True)]

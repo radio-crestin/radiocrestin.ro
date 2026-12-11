@@ -1,0 +1,11 @@
+{% load i18n %}{% comment %}
+The "Logo" module's rows on a station's page (StationsAdmin.ui_card_templates): the logo itself and where it is
+served from. Context: module, fieldset, original (the station).
+{% endcomment %}{% if original.thumbnail_url %}
+    <div class="flex items-center gap-3 min-w-0">
+        <img class="w-16 h-16 shrink-0 rounded-md object-cover" src="{{ original.thumbnail_url }}" width="64" height="64" alt="{% blocktranslate with name=original.title %}{{ name }}'s logo{% endblocktranslate %}" loading="lazy">
+        <a class="el-link truncate" href="{{ original.thumbnail_url }}" target="_blank" rel="noopener noreferrer" title="{{ original.thumbnail_url }}">{% translate "Open the logo" %}</a>
+    </div>
+{% else %}
+    <p class="el-module-empty">{% translate "No logo yet" %}</p>
+{% endif %}

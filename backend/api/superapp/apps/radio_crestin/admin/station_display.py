@@ -1,0 +1,269 @@
+"""What the station admins share: a station's state as one badge in words, its logo next to its name, a song with
+its cover, times as "5 min ago", and the two sections their lists form ("Live", "Station setup").
+
+Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
+from django.db.models import Q
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
+from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
+
+from superapp.apps.admin_portal.templatetags.ui import when
+
+from ..models import StationKind
+from ..services import station_health
+from ..services.song_thumbnail import clean_song_thumbnail_url
+
+# A radio whose song started this long ago, or that has no song, has stale metadata: its scraper or its stream's
+# titles stopped (or repeat). The Overview's "no new song" (services/station_health.py), so both agree.
+STALE_AFTER = station_health.NO_NEW_SONG_AFTER
+
+LIVE, DOWN, PRIVATE, DISABLED, UNCHECKED = 'live', 'down', 'private', 'disabled', 'unchecked'
+# Unfold's label types (@display(label=...)), drawn as the theme's badges.
+STATION_STATUS_LABELS = {LIVE: 'success', DOWN: 'danger', PRIVATE: 'info', DISABLED: '', UNCHECKED: 'warning'}
+STATION_STATUS_WORDS = {
+    LIVE: _('Live'), DOWN: _('Down'), PRIVATE: _('Private'), DISABLED: _('Disabled'), UNCHECKED: _('Not checked'),
+}
+
+
+def station_status(station):
+    """(key, words): disabled first, then down (its latest uptime check failed), private, not checked (no check yet,
+    or checks are off and nothing else reports it), live."""
+    uptime = station.latest_station_uptime
+    if station.disabled:
+        key = DISABLED
+    elif uptime is not None and not uptime.is_up:
+        key = DOWN
+    elif not station.is_public:
+        key = PRIVATE
+    elif uptime is None or uptime_skipped(uptime):
+        key = UNCHECKED
+    else:
+        key = LIVE
+    return key, STATION_STATUS_WORDS[key]
+
+
+# The uptime task's report for a station whose checks are off: "up", 0 ms, never really checked.
+SKIPPED = 'skipped'
+
+
+def _skipped_q(prefix=''):
+    return Q(**{f'{prefix}raw_data__0__method': SKIPPED})
+
+
+def _skipped_uptimes():
+    """The uptime rows nothing checked. As a subquery: a negated JSON path is NULL, not true, where it is missing (a
+    pod's report is an object), which would leave those rows out too."""
+    from ..models import StationsUptime
+
+    return StationsUptime.objects.filter(_skipped_q()).values('pk')
+
+
+def live_q():
+    return Q(disabled=False, is_public=True, latest_station_uptime__is_up=True) & ~Q(
+        latest_station_uptime__in=_skipped_uptimes())
+
+
+def down_q():
+    return Q(disabled=False, latest_station_uptime__is_up=False)
+
+
+def stale_metadata_q():
+    """Enabled radios with no new song for STALE_AFTER (the Overview's "no new song"), or none at all."""
+    no_song = Q(station_type=StationKind.RADIO, latest_station_now_playing__song__isnull=True)
+    return Q(disabled=False) & (station_health.no_new_song_q() | no_song)
+
+
+def is_stale(now_playing):
+    """A radio's now playing without a song, or whose song started over STALE_AFTER ago."""
+    if now_playing.station.station_type != StationKind.RADIO:
+        return False
+    return now_playing.song_id is None or now_playing.timestamp < timezone.now() - STALE_AFTER
+
+
+# Now playing rows ---------------------------------------------------------------------------------------------------
+
+PLAYING, STALE, NO_SONG, ERROR, STATION_OFF = 'playing', 'stale', 'no_song', 'error', 'station_off'
+NOW_PLAYING_LABELS = {PLAYING: 'success', STALE: 'warning', NO_SONG: 'warning', ERROR: 'danger', STATION_OFF: ''}
+NOW_PLAYING_WORDS = {
+    PLAYING: _('Playing'), STALE: _('Stale'), NO_SONG: _('No song'), ERROR: _('Error'), STATION_OFF: _('Station disabled'),
+}
+
+
+def now_playing_status(now_playing):
+    """(key, words) of a station's now playing: its station disabled, an error, no song, stale, else playing."""
+    if now_playing.station.disabled:
+        key = STATION_OFF
+    elif now_playing.error:
+        key = ERROR
+    elif now_playing.song_id is None:
+        key = NO_SONG
+    elif is_stale(now_playing):
+        key = STALE
+    else:
+        key = PLAYING
+    return key, NOW_PLAYING_WORDS[key]
+
+
+def now_playing_stale_q():
+    """Now playing rows of enabled radios with no song, or whose song started over STALE_AFTER ago."""
+    since = timezone.now() - STALE_AFTER
+    return Q(station__disabled=False, station__station_type=StationKind.RADIO) & (
+        Q(song__isnull=True) | Q(timestamp__lt=since)
+    )
+
+
+# Uptime rows --------------------------------------------------------------------------------------------------------
+
+UP, NOT_CHECKED = 'up', 'not_checked'
+UPTIME_LABELS = {UP: 'success', DOWN: 'danger', NOT_CHECKED: '', DISABLED: ''}
+UPTIME_WORDS = {UP: _('Up'), DOWN: _('Down'), NOT_CHECKED: _('Not checked'), DISABLED: _('Station disabled')}
+
+
+def uptime_skipped(uptime):
+    """Whether the latest report says nothing checked it (checks off, and no streaming pod reports it)."""
+    raw = uptime.raw_data
+    return isinstance(raw, list) and bool(raw) and isinstance(raw[0], dict) and raw[0].get('method') == SKIPPED
+
+
+def uptime_status(uptime):
+    """(key, words): a disabled station's, one nothing checks (its report says "up" anyway), else up / down."""
+    if uptime.station.disabled:
+        key = DISABLED
+    elif uptime_skipped(uptime):
+        key = NOT_CHECKED
+    else:
+        key = UP if uptime.is_up else DOWN
+    return key, UPTIME_WORDS[key]
+
+
+def uptime_up_q():
+    return Q(is_up=True, station__disabled=False) & ~Q(pk__in=_skipped_uptimes())
+
+
+def uptime_not_checked_q():
+    return Q(station__disabled=False) & _skipped_q()
+
+
+def uptime_checked_by(uptime):
+    """Who checked the station last: its streaming pod (while it makes HLS segments), the uptime task, or nobody."""
+    raw = uptime.raw_data
+    if isinstance(raw, dict) and raw.get('source') == 'ffmpeg_pod':
+        return _('Its streaming pod')
+    if uptime_skipped(uptime):
+        return _('Nobody: uptime checks are off')
+    return _('The uptime task')
+
+
+def uptime_problem(uptime):
+    """What a failed check said, in a line ("" when up)."""
+    if uptime.is_up:
+        return ''
+    raw = uptime.raw_data
+    first = raw[0] if isinstance(raw, list) and raw and isinstance(raw[0], dict) else raw if isinstance(raw, dict) else {}
+    found = first.get('error') or first.get('reason') or first.get('status_code') or ''
+    return str(found)[:300]
+
+
+# Cells --------------------------------------------------------------------------------------------------------------
+
+def picture(url, size=24, alt=''):
+    """A small square picture (a logo, a cover), or an empty tile of the same size where there is none."""
+    sizes = {24: 'w-6 h-6', 32: 'w-8 h-8', 40: 'w-10 h-10', 64: 'w-16 h-16'}[size]
+    if not url:
+        return format_html('<span class="{} inline-block align-middle shrink-0 rounded-md bg-bg-sub" aria-hidden="true"></span>',
+                           sizes)
+    return format_html(
+        '<img class="{} inline-block align-middle shrink-0 rounded-md object-cover" src="{}" width="{}" height="{}" '
+        'alt="{}" loading="lazy">', sizes, url, size, size, alt)
+
+
+def named(url, name, size=24):
+    """A name after its picture, for a list's first column ("[logo] Aripi Spre Cer") or a page's title."""
+    gap = 'gap-2' if size < 32 else 'gap-3'
+    return format_html('<span class="inline-flex items-center {} min-w-0">{}<span class="truncate">{}</span></span>',
+                       gap, picture(url, size), name)
+
+
+def station_logo(station):
+    return station.thumbnail_url or None
+
+
+def station_named(station):
+    return named(station_logo(station), station.title)
+
+
+def song_words(song):
+    """"Name — Artist" (the name alone without an artist), or "" without a song."""
+    if song is None:
+        return ''
+    artist = song.artist.name if song.artist_id and song.artist else ''
+    return f'{song.name} — {artist}' if artist else song.name
+
+
+def song_cover(song, now_playing=None):
+    """The song's cover as the apps show it: the now playing's, else the song's (station logos left out)."""
+    url = getattr(now_playing, 'thumbnail_url', None) or (song.thumbnail_url if song is not None else None)
+    return clean_song_thumbnail_url(url)
+
+
+def order(value):
+    """An order as people write it: 3, 2.5 (a float field; 3.0 is 3)."""
+    if value is None:
+        return None
+    return int(value) if float(value).is_integer() else value
+
+
+def ago(value):
+    """"5 min ago" with the date and time on hover; "—" for none."""
+    if not value:
+        return None
+    return when(value)
+
+
+# Sections -----------------------------------------------------------------------------------------------------------
+
+LIVE_SECTION = (_('Live'), (
+    'radio_crestin.stationsnowplaying', 'radio_crestin.stationsuptime', 'radio_crestin.stationsnowplayinghistory',
+))
+SETUP_SECTION = (_('Station setup'), (
+    'radio_crestin.stationstreams', 'radio_crestin.stationsmetadatafetch', 'radio_crestin.stationplaylistitems',
+    'radio_crestin.stationtostationgroup',
+))
+# The section's tabs say what each list is; the models' plural names repeat "Station" and are in title case.
+SECTION_TABS = {
+    'radio_crestin.stationsnowplaying': _('Now playing'),
+    'radio_crestin.stationsuptime': _('Uptime'),
+    'radio_crestin.stationsnowplayinghistory': _('History'),
+    'radio_crestin.stationstreams': _('Streams'),
+    'radio_crestin.stationsmetadatafetch': _('Metadata scrapers'),
+    'radio_crestin.stationplaylistitems': _('Playlist items'),
+    'radio_crestin.stationtostationgroup': _('Group memberships'),
+}
+
+
+class SectionTabsMixin:
+    """A list of a section, its tabs named by SECTION_TABS."""
+
+    def get_ui_section(self, request):
+        section = super().get_ui_section(request)
+        if not section:
+            return section
+        names = {}
+        for label, words in SECTION_TABS.items():
+            app_label, model_name = label.split('.')
+            try:
+                names[reverse(f'{self.admin_site.name}:{app_label}_{model_name}_changelist')] = words
+            except NoReverseMatch:
+                continue
+        for tab in section['tabs']:
+            tab['label'] = names.get(tab['href'], tab['label'])
+        return section
+
+
+def station_link(request, model_admin, station):
+    """The station's page, for whoever may view it there ("" otherwise)."""
+    station_admin = model_admin.admin_site._registry.get(type(station))
+    if station_admin is None or not station_admin.has_view_permission(request, station):
+        return ''
+    return reverse(f'{model_admin.admin_site.name}:radio_crestin_stations_change', args=(station.pk,))
