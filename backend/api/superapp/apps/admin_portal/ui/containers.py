@@ -47,10 +47,10 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from django import forms
 from django.contrib.admin.options import TO_FIELD_VAR
-from django.contrib.admin.utils import quote, unquote
+from django.contrib.admin.utils import NestedObjects, quote, unquote
 from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import FieldDoesNotExist, PermissionDenied
-from django.db import models, router, transaction
+from django.db import router, transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, path, reverse
@@ -398,31 +398,18 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
 
 def delete_blocked(model_admin: Any, request: HttpRequest, obj: Any) -> str:
     """Why the record can't be deleted now ("" when it can): other records protect it, or, for an archivable admin
-    (`ui_archive_field`), other records use it: then it can only be archived. One EXISTS per relation that could say
-    so, never the related rows themselves (collecting them read a station's whole history on each record page);
-    Django's delete view still checks everything when someone deletes."""
-    archivable = bool(getattr(model_admin, "ui_archive_field", None))
-    protected = in_use = False
-    for relation in obj._meta.related_objects:
-        on_delete = getattr(relation, "on_delete", None)
-        stops = on_delete in (models.PROTECT, models.RESTRICT)
-        uses = archivable and relation.related_model is not obj._meta.model and (
-            on_delete is models.CASCADE or relation.many_to_many)
-        if (stops or uses) and relation.related_model._base_manager.filter(**{relation.field.name: obj}).exists():
-            protected, in_use = protected or stops, in_use or uses
-    if archivable and not in_use:
-        in_use = any(_linked(obj, field) for field in obj._meta.many_to_many)
-    if archivable and (protected or in_use):
-        plural = capfirst(str(obj._meta.verbose_name_plural))
-        return _("%(names)s that are in use can only be archived.") % {"names": plural}
-    if protected:
+    (`ui_archive_field`), other records use it: then it can only be archived."""
+    using = router.db_for_write(obj._meta.model)
+    collector = NestedObjects(using=using, origin=obj)
+    collector.collect([obj])
+    if getattr(model_admin, "ui_archive_field", None):
+        others = sum(len(objs) for model, objs in collector.model_objs.items() if model is not obj._meta.model)
+        if collector.protected or others:
+            plural = capfirst(str(obj._meta.verbose_name_plural))
+            return _("%(names)s that are in use can only be archived.") % {"names": plural}
+    if collector.protected:
         return _("Other records still use this %(name)s, so it can't be deleted.") % {"name": obj._meta.verbose_name}
     return ""
-
-
-def _linked(obj: Any, field: Any) -> bool:
-    """Whether the record has rows in one of its own many-to-many fields (deleting it deletes those links)."""
-    return bool(getattr(obj, field.name).exists())
 
 
 def archive_field(model_admin: Any) -> str:
