@@ -13,8 +13,12 @@ section's fields in the drawer), its tables right under it:
     Reviews          the rating, how many, the newest
     Technical        IDs and versions, folded
 
-Nothing is said twice: the header's state, song and listeners aren't rows below. `station_sections` builds them for
-the station's admin (stations.py); `stations/sections.html` draws them.
+Nothing is said twice: the header's state, song and listeners aren't rows below. StationsAdmin.ui_record_context
+(stations.py) builds them; `stations/sections.html` draws them.
+
+A partner's station page (PartnerStationPage, for partners.PartnerStationAdmin) has the same header strip and
+their own sections only: Public details, Listening (the stream and whether it works), Reviews (theirs) and
+Statistics (a link to their numbers); no owner, metadata, platforms or technical details.
 """
 from __future__ import annotations
 
@@ -48,6 +52,9 @@ METADATA = _("Metadata")
 PLATFORMS = _("Platforms")
 REVIEWS = _("Reviews")
 TECHNICAL = _("Technical")
+STATISTICS = _("Statistics")
+SECTIONS_TEMPLATE = 'admin/radio_crestin/stations/sections.html'
+
 
 @dataclass(frozen=True)
 class Row:
@@ -106,17 +113,31 @@ def seconds(value):
     return _("%(seconds)s s") % {'seconds': number_format(shown).replace('-', '−')}
 
 
-def stars(value):
-    """★ 4.6: a rating out of 5, one decimal."""
-    return format_html('{} {}', icon('star', size=14), number_format(round(value, 1), decimal_pos=1))
+def stars(value, decimals=1):
+    """★ 4.6: a rating out of 5 (an average with one decimal; a review's stars without)."""
+    return format_html('{} {}', icon('star', size=14), number_format(round(value, decimals), decimal_pos=decimals))
 
 
-def with_owners(own, owners):
-    """The station's own contact, else its owner's (said under it), else none."""
+def rating_rows(station):
+    """The station's public (verified) reviews: the average, how many, the newest; [] when none."""
+    found = Reviews.objects.filter(station=station, verified=True).aggregate(count=Count('id'), rating=Avg('stars'))
+    if not found['count']:
+        return []
+    newest = Reviews.objects.filter(station=station, verified=True).order_by('-created_at').first()
+    return [
+        Row(_("Rating"), format_html('{} {}', stars(found['rating']), _("out of 5"))),
+        Row(_("Reviews"), ngettext('%(count)d review', '%(count)d reviews', found['count']) % {'count': found['count']}),
+        Row(_("Newest"), format_html('{} · {}', stars(newest.stars, decimals=0), when(newest.created_at)),
+            hint=Truncator(newest.message or '').chars(160)),
+    ]
+
+
+def with_owners(own, owners, theirs):
+    """The station's own contact, else its owner's (said under it: `theirs`), else none."""
     if own:
         return own, ''
     if owners:
-        return owners, _("The owner's: the station has none of its own")
+        return owners, theirs
     return None, ''
 
 
@@ -229,7 +250,7 @@ def playlist_rows(station, endpoint, curl):
     ]
 
 
-def public_details(model_admin, request, station):
+def public_details(model_admin, request, station, edit=None, partner=False):
     owner = station.owner
     rows = [Row(_("Website"), external(station.website))]
     for label, own, owners in (
@@ -237,7 +258,8 @@ def public_details(model_admin, request, station):
         (_("Public phone"), station.phone, getattr(owner, 'phone', '')),
         (_("WhatsApp"), station.whatsapp, getattr(owner, 'whatsapp', '')),
     ):
-        value, hint = with_owners(own, owners)
+        value, hint = with_owners(own, owners, _("From your public contacts: the station has none of its own")
+                                  if partner else _("The owner's: the station has none of its own"))
         rows.append(Row(label, value, hint=hint, copy=value or ''))
     page = station.facebook_page_id
     rows.append(Row(_("Facebook page"), external(f'https://www.facebook.com/{page}', page) if page else None))
@@ -250,8 +272,8 @@ def public_details(model_admin, request, station):
     logo = station.thumbnail.url if station.thumbnail else station.thumbnail_url
     rows.append(Row(_("Logo"), external(logo, _("View the logo")) if logo else None,
                     hint=_("Uploaded") if station.thumbnail else ''))
-    return Section('public', PUBLIC_DETAILS, rows, edit=pencil(model_admin, request, station, PUBLIC_DETAILS),
-                   description=station.description or '')
+    edit = pencil(model_admin, request, station, PUBLIC_DETAILS) if edit is None else edit
+    return Section('public', PUBLIC_DETAILS, rows, edit=edit, description=station.description or '')
 
 
 def owner(model_admin, request, station, can_view_agreements, update_page):
@@ -319,19 +341,11 @@ def platforms(model_admin, request, station):
 
 
 def reviews(model_admin, request, station):
-    found = Reviews.objects.filter(station=station, verified=True).aggregate(count=Count('id'), rating=Avg('stars'))
-    if not found['count']:
+    rows = rating_rows(station)
+    if not rows:
         return Section('reviews', REVIEWS, [], empty=_("No reviews yet."))
     list_url = reviews_list(model_admin, request, station)
-    links = [Link(_("View reviews"), list_url)] if list_url else []
-    newest = Reviews.objects.filter(station=station, verified=True).order_by('-created_at').first()
-    rows = [
-        Row(_("Rating"), stars(found['rating']), hint=_("Out of 5")),
-        Row(_("Reviews"), ngettext('%(count)d review', '%(count)d reviews', found['count']) % {'count': found['count']}),
-        Row(_("Newest"), format_html('{} {}', stars(newest.stars), when(newest.created_at)),
-            hint=Truncator(newest.message or '').chars(160)),
-    ]
-    return Section('reviews', REVIEWS, rows, links=links)
+    return Section('reviews', REVIEWS, rows, links=[Link(_("View reviews"), list_url)] if list_url else [])
 
 
 def reviews_list(model_admin, request, station):
@@ -355,3 +369,77 @@ def technical(model_admin, request, station):
         Row(_("Updated"), time_html(station.updated_at)),
     ]
     return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL), folded=True)
+
+
+# A partner's station page ---------------------------------------------------------------------------------------------
+
+STREAM_WORDS = {
+    show.UP: _("Works"), show.DOWN: _("Doesn't work"), show.NOT_REPORTING: _("Not checked lately"),
+    show.NOT_CHECKED: _("Not checked"), show.DISABLED: _("Station disabled"),
+}
+
+
+def stream_check(station):
+    """Whether the station's stream works, in a partner's words, and since when / when it was checked."""
+    uptime = station.latest_station_uptime
+    if uptime is None:
+        return Row(_("Stream check"), None, hint=_("Not checked yet"))
+    uptime.station = station  # no query
+    key, _words = show.uptime_status(uptime)
+    since = show.state_since(uptime) if key in (show.UP, show.DOWN) else None
+    hint = format_html('{} {}', _("Since"), time_html(since)) if since else \
+        format_html('{} {}', _("Checked"), show.ago(uptime.timestamp))
+    return Row(_("Stream check"), pill(show.UPTIME_LABELS[key], STREAM_WORDS[key]), hint=hint)
+
+
+def partner_listening(station, player_base, edit=''):
+    rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url), stream_check(station)]
+    if station.transcode_enabled:
+        rows.append(Row(_("Player"), external(f'{player_base}/{station.slug}/')))
+    return Section('listening', LISTENING, rows, edit=edit)
+
+
+def partner_reviews(station, reviews_url):
+    rows = rating_rows(station)
+    if not rows:
+        return Section('reviews', REVIEWS, [], empty=_("Reviews appear here when listeners rate the station."))
+    return Section('reviews', REVIEWS, rows, links=[Link(_("View reviews"), reviews_url)] if reviews_url else [])
+
+
+def partner_statistics(stats_url):
+    return Section('statistics', STATISTICS, [], links=[Link(_("View statistics"), stats_url)] if stats_url else [],
+                   empty=_("Listeners, listening hours and the songs played, by day."))
+
+
+class PartnerStationPage:
+    """A partner's station record page in sections (for partners.PartnerStationAdmin, before its PartnerModelAdmin):
+    the header strip (listeners, the song playing), then Public details, Listening, Reviews and Statistics. Their
+    pencils open `partner_edit_url` (the admin's own drawer); the rail keeps the notes only. The admin gives
+    `partner_reviews_url` and `partner_stats_url` too."""
+
+    change_form_before_template = SECTIONS_TEMPLATE
+    player_base = 'https://live.radiocrestin.ro'
+
+    def partner_edit_url(self, request, obj):
+        return ''
+
+    def partner_reviews_url(self, request, obj):
+        return ''
+
+    def partner_stats_url(self, request, obj):
+        return ''
+
+    def get_ui_key_facts(self, request, obj):
+        return key_facts(self, request, obj)
+
+    def ui_record_context(self, request, obj, context):
+        found = super().ui_record_context(request, obj, context)
+        edit = self.partner_edit_url(request, obj)
+        found.update(ui_station_sections=[
+            public_details(self, request, obj, edit=edit, partner=True),
+            partner_listening(obj, self.player_base, edit=edit),
+            partner_reviews(obj, self.partner_reviews_url(request, obj)),
+            partner_statistics(self.partner_stats_url(request, obj)),
+        ], ui_main_modules=[], ui_rail_modules=[], ui_details_rows=[], ui_details_edit='', ui_table_modules=[])
+        return found
+

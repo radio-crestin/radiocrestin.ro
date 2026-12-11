@@ -18567,10 +18567,6 @@ msgid "View reviews"
 msgstr "Vezi recenziile"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Out of 5"
-msgstr "Din 5"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
 #, python-format
 msgid "%(count)d review"
 msgid_plural "%(count)d reviews"
@@ -18585,3 +18581,43 @@ msgstr "Cea mai nouă"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Off: nothing checks the stream"
 msgstr "Oprite: nimic nu verifică fluxul"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Stream check"
+msgstr "Verificarea fluxului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Works"
+msgstr "Funcționează"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Doesn't work"
+msgstr "Nu funcționează"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Not checked lately"
+msgstr "Neverificat recent"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Statistics"
+msgstr "Statistici"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "View statistics"
+msgstr "Vezi statisticile"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listeners, listening hours and the songs played, by day."
+msgstr "Ascultători, ore de ascultare și melodiile difuzate, pe zile."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Reviews appear here when listeners rate the station."
+msgstr "Recenziile apar aici când ascultătorii evaluează stația."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "out of 5"
+msgstr "din 5"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "From your public contacts: the station has none of its own"
+msgstr "Din datele dumneavoastră de contact publice: stația nu are unele proprii"
