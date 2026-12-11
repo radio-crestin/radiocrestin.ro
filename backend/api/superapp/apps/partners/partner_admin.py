@@ -2,6 +2,7 @@
 
     class PartnerStationAdmin(PartnerModelAdmin):        # on a proxy model, never the staff admin's
         partner_permissions = ('view', 'change')         # the "Parteneri" group's permissions on this model
+        fields = ('title', 'website')                     # only what it names is shown
         def partner_queryset(self, request, queryset):   # the partner's rows only (access.owner_for(request))
             return queryset.filter(owner=owner_for(request))
 
@@ -55,13 +56,15 @@ def is_partner_safe(view_func) -> bool:
 
 
 class PartnerModelAdmin(SuperAppModelAdmin):
-    """The base of every partner admin: a partner's own rows (`partner_queryset`), and none of the staff tools:
-    no bulk actions, deleting, history, notes, inline edits, metadata, import or export, no activity. Only partners
-    open it; staff have their own admins."""
+    """The base of every partner admin: a partner's own rows (`partner_queryset`) and only the fields it names
+    (`fields`), and none of the staff tools: no bulk actions, deleting, history, notes, inline edits, metadata,
+    import or export, no activity. Only partners open it; staff have their own admins."""
 
     partner_safe = True
     # The "Parteneri" group's permissions on this model (access.sync_group): "view", "change", "add".
     partner_permissions: tuple[str, ...] = ('view',)
+    # Only partners of this kind ("station": station owners, "producer": music producers); None: every partner.
+    partner_kind: str | None = None
 
     actions = None
     list_editable = ()
@@ -72,6 +75,28 @@ class PartnerModelAdmin(SuperAppModelAdmin):
     ui_metadata_field = None
     ui_filters = False
 
+    def get_fields(self, request, obj=None):
+        """Only the fields the admin names (`fields`): a model's other columns (keys, settings) are staff's. Fails
+        closed: none named, none shown."""
+        return list(self.fields or ())
+
+    def get_readonly_fields(self, request, obj=None):
+        """Every field is read-only unless the admin lets partners change this model."""
+        if 'change' in self.partner_permissions or 'add' in self.partner_permissions:
+            return super().get_readonly_fields(request, obj)
+        return tuple(self.get_fields(request, obj))
+
+    def get_fields(self, request, obj=None):
+        """Only the fields the admin names (`fields`): a model's other columns (keys, settings) are staff's. Fails
+        closed: none named, none shown."""
+        return list(self.fields or ())
+
+    def get_readonly_fields(self, request, obj=None):
+        """Every field is read-only unless the admin lets partners change this model."""
+        if 'change' in self.partner_permissions or 'add' in self.partner_permissions:
+            return super().get_readonly_fields(request, obj)
+        return tuple(self.get_fields(request, obj))
+
     def partner_queryset(self, request, queryset):
         """The rows this partner may see. Fails closed: a partner admin that doesn't say shows nothing."""
         return queryset.none()
@@ -79,21 +104,26 @@ class PartnerModelAdmin(SuperAppModelAdmin):
     def get_queryset(self, request):
         return self.partner_queryset(request, super().get_queryset(request))
 
+    def is_its_partner(self, request) -> bool:
+        """A partner of this admin's kind."""
+        kinds = {None: access.is_partner_request, 'station': access.is_station_owner, 'producer': access.is_producer}
+        return kinds[self.partner_kind](request)
+
     def has_module_permission(self, request):
-        return access.is_partner_request(request)
+        return self.is_its_partner(request)
 
     def has_view_permission(self, request, obj=None):
-        return access.is_partner_request(request) and super().has_view_permission(request, obj)
+        return self.is_its_partner(request) and super().has_view_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
         return (
             'change' in self.partner_permissions
-            and access.is_partner_request(request)
+            and self.is_its_partner(request)
             and super().has_change_permission(request, obj)
         )
 
     def has_add_permission(self, request):
-        return 'add' in self.partner_permissions and access.is_partner_request(request) and super().has_add_permission(
+        return 'add' in self.partner_permissions and self.is_its_partner(request) and super().has_add_permission(
             request)
 
     def has_delete_permission(self, request, obj=None):

@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %}The confirmations of a version, one checkbox each with its exact text.{% endcomment %}
+<fieldset class="el-stack-sm m-0 p-0 border-0">
+    <legend class="el-label">{% translate "Confirm:" %}</legend>
+    {% for field in form %}
+        <label class="flex items-start gap-3 text-text">
+            {{ field }}
+            <span class="el-stack-sm">
+                <span>{{ field.label }}</span>
+                {% for error in field.errors %}<span class="el-err" role="alert">{{ error }}</span>{% endfor %}
+            </span>
+        </label>
+    {% endfor %}
+</fieldset>

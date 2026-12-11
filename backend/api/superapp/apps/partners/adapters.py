@@ -1,50 +1,25 @@
 """allauth's adapter for this project (ACCOUNT_ADAPTER in superapp/settings.py): the authentication app's
-(closed sign-up, lockout, directory checks), plus the partner portal's choices.
+(closed sign-up, lockout, directory checks), plus the partners' emails.
 
-- After signing in, a partner goes to the portal (/parteneri/), staff to the admin as before.
-- On the portal's pages, and for partners anywhere, the account emails (a new password, the password changed, no
-  account with that address) are the portal's Romanian ones, and the new-password link opens the portal's page.
+Partners sign in to the admin like staff (access.py). Their account emails (a new password, the password changed) are
+the partners' plain Romanian ones (templates/partners/emails/), as every email they get.
 """
-from allauth.core import context as allauth_context
-from django.urls import reverse
 
 from superapp.apps.authentication.adapters import SuperAppAccountAdapter
 
-PORTAL_PREFIX = '/parteneri/'
-PORTAL_EMAILS = {
+PARTNER_EMAILS = {
     'account/email/password_reset_key': 'partners/emails/password_reset_key',
     'account/email/password_reset': 'partners/emails/password_reset',
     'account/email/password_changed': 'partners/emails/password_changed',
-    'account/email/unknown_account': 'partners/emails/unknown_account',
 }
-
 
 def is_partner(user) -> bool:
     from .access import is_partner as partner
 
     return partner(user)
 
-
-def on_portal(request) -> bool:
-    return request is not None and request.path.startswith(PORTAL_PREFIX)
-
-
 class PartnerAccountAdapter(SuperAppAccountAdapter):
-    def get_login_redirect_url(self, request):
-        if is_partner(request.user):
-            return reverse('partners:home')
-        return super().get_login_redirect_url(request)
-
     def render_mail(self, template_prefix, email, context, headers=None):
-        request = context.get('request') or allauth_context.request
-        if template_prefix in PORTAL_EMAILS and (on_portal(request) or is_partner(context.get('user'))):
-            template_prefix = PORTAL_EMAILS[template_prefix]
+        if template_prefix in PARTNER_EMAILS and is_partner(context.get('user')):
+            template_prefix = PARTNER_EMAILS[template_prefix]
         return super().render_mail(template_prefix, email, context, headers=headers)
-
-    def get_reset_password_from_key_url(self, key):
-        if on_portal(self.request):
-            from .services import accounts
-
-            uidb36, _sep, token = key.partition('-')
-            return accounts.portal_url(reverse('partners:password_reset_key', kwargs={'uidb36': uidb36, 'key': token}))
-        return super().get_reset_password_from_key_url(key)

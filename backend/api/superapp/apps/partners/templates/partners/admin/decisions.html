@@ -1,0 +1,14 @@
+{% load i18n %}{% comment %}The partner's decisions on the terms, newest first.{% endcomment %}
+<ul class="el-stack m-0 p-0">
+    {% for decision in decisions %}
+        <li class="flex flex-wrap items-center justify-between gap-2">
+            <span class="flex flex-col">
+                <a class="el-link" href="{{ decision.terms_version.url }}" target="_blank" rel="noopener">{{ decision.terms_version.title }} ({{ decision.terms_version.version }})</a>
+                <span class="el-hint">{{ decision.created_at|date:"DATETIME_FORMAT" }}{% if decision.method == "tacit" %} · {% translate "tacitly, after 30 days" %}{% endif %}</span>
+            </span>
+            {% if decision.decision == "accept" %}<span class="el-pill el-p-ok">{% translate "Accepted" %}</span>{% else %}<span class="el-pill el-p-bad">{% translate "Rejected" %}</span>{% endif %}
+        </li>
+    {% empty %}
+        <li class="text-text-2">{% translate "No decision yet." %}</li>
+    {% endfor %}
+</ul>
