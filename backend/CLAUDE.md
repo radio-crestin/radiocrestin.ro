@@ -212,6 +212,10 @@ def extend_superapp_settings(main_settings):
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
   switch in "Contul meu"). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
+- A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
+  hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and
+  reviews (`admin/partner_songs.py`); aggregates only, from the daily roll-ups. How they count:
+  [docs/partner-portal.md#numbers-the-home-page-and-songs-in-the-admin](docs/partner-portal.md#numbers-the-home-page-and-songs-in-the-admin).
 - At most 200 emails a day leave the backend, every email counted (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`).
 
 ## Environment Configuration
