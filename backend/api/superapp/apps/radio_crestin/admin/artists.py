@@ -16,7 +16,7 @@ from superapp.apps.admin_portal.ui.record import time_html
 from ..models import Artists, Songs, StationsNowPlayingHistory
 from ..services import AutocompleteService
 from .picture_cells import picture, picture_name
-from .songs import PLAYS_DAYS, SOURCE_LABELS, play_start, plays_since, ranked, recent_plays_module
+from .songs import MUSIC_SECTION, PLAYS_DAYS, SOURCE_LABELS, play_start, plays_since, ranked, recent_plays_module
 
 
 def without_photo_q():
@@ -50,6 +50,7 @@ class ArtistsAdmin(SuperAppModelAdmin):
         QuickFilter('by-hand', _('Added by hand'), q=Q(dirty_metadata=False), more=True),
     )
     ui_empty_text = _('Artists appear here with the first song a station plays by them.')
+    ui_section = MUSIC_SECTION
     ui_related = (
         ('songs_set', {'columns': ('song_cell', 'source_badge', 'created_at'), 'title': _('Songs')}),
     )

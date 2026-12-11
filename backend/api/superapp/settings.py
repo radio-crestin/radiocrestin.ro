@@ -319,6 +319,8 @@ SUPERAPP_SITE_NAME = "Radio Creștin"
 # The admin theme's accent: the red of radiocrestin.ro's logo (its favicon tile, #FF0057), as saturated as the logo;
 # the theme keeps white text readable on it (buttons #E80E50) in light and dark.
 SUPERAPP_THEME_ACCENT = "#FF0057"
+# The admin's Settings opens from the top bar's gear (and g then ","): no sidebar entry repeating it.
+SUPERAPP_SETTINGS_SIDEBAR_GROUP = None
 # The sidebar lists only the navigation the apps configure (radio_crestin/sidebar.py), not every model. The home
 # page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py).
 # The site's mark and favicons are radiocrestin.ro's own (web/public/favicon/, copied to radio_crestin/static/

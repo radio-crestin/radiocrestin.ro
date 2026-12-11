@@ -1,17 +1,24 @@
-"""The admin's sidebar: Radio Creștin's pages grouped by what staff do, in admin_portal's sidebar builder, and the
-partners' own (station owners and music producers sign in to the same admin, partners/access.py).
+"""The admin's sidebar, in admin_portal's sidebar builder: staff's pages in the order of their day, and the partners'
+own (station owners and music producers sign in to the same admin, partners/access.py).
 
-Lists shown as one section with tabs (an admin's ``ui_section``) get one sidebar entry that points at the section's
-first list and stays current on all of them. The shared apps' own groups (users, backups, Celery) are folded into
-Administration by ``fold_shared_groups``, which the project's settings call after every app has added its entries.
+Staff (STAFF): what needs them every day first, with a count of what waits (open messages, stations needing
+attention, partners' changes to review); then the content they look after every week; what they open rarely is
+under Administration, each area one entry whose pages open under it. A page that is a section of lists (an admin's
+``ui_section``, shown as tabs) is one entry pointing at its first list, current on all of them. The shared apps' own
+groups (users, backups, Celery) and pages (health, audit trail, API documentation) are folded into Administration by
+``fold_shared_groups``, which the project's settings call after every app has added its entries. The admin's
+Settings has the top bar's gear (and ``g ,``), not a sidebar entry (SUPERAPP_SETTINGS_SIDEBAR_GROUP).
 
-The role switch: staff's pages (PAGES, CONFIGURATION, Overview) never show to a partner and the partners' pages
-(PARTNER_PAGES) only to partners, whatever their permissions; the shared apps' pages need permissions partners
-don't hold.
+Partners (PARTNER_PAGES): their home, then what listeners say and their stations; their account under Account.
+
+The role switch: staff's pages never show to a partner and the partners' pages only to partners, whatever their
+permissions; the shared apps' pages need permissions partners don't hold.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from django.urls import reverse_lazy
@@ -19,59 +26,94 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.sidebar import BUILDER_KEY, add_sidebar_item, allowed, register_sidebar_group
 
-GROUPS = (
-    ("stations", _("Stations"), 10),
-    ("music", _("Music"), 20),
-    ("listeners", _("Listeners"), 30),
-    ("content", _("Content"), 40),
-    ("partners", _("Partners"), 50),
-)
-ADMINISTRATION = "administration"
 
-# (group, title, icon, the lists it opens (the first is its link), g-key shortcut or "", count callable path or "").
-# A list is a radio_crestin model name, or "<app label>.<model name>" for another app's.
-PAGES = (
-    ("stations", _("Stations"), "wave", ("stations",), "s", ""),
-    ("stations", _("Live"), "activity", ("stationsnowplaying", "stationsuptime", "stationsnowplayinghistory"), "l", ""),
-    ("stations", _("Station setup"), "wrench",
-     ("stationstreams", "stationsmetadatafetch", "stationplaylistitems", "stationtostationgroup"), "", ""),
-    ("stations", _("Station groups"), "folder", ("stationgroups",), "", ""),
-    ("music", _("Songs"), "disc", ("songs",), "m", ""),
-    ("music", _("Artists"), "user", ("artists",), "", ""),
-    ("music", _("Thumbnail checks"), "eye", ("songthumbnailchecks",), "", ""),
-    ("listeners", _("App users"), "users", ("appusers",), "u", ""),
-    ("listeners", _("Listening sessions"), "pulse", ("listeningsessions",), "", ""),
-    ("listeners", _("Reviews"), "star", ("reviews",), "", ""),
-    ("listeners", _("Share links"), "link", ("sharelink", "sharelinkvisit"), "", ""),
-    ("content", _("Announcements"), "send", ("announcement", "announcementcategory"), "a", ""),
-    ("content", _("Posts"), "file", ("posts",), "", ""),
-    ("content", _("Daily verses"), "book", ("dailyverse",), "", ""),
-    ("content", _("Background images"), "layers", ("backgroundimage",), "", ""),
-    ("content", _("Forms"), "listchecks", ("form", "formsubmission"), "", ""),
-    ("partners", _("Contact messages"), "inbox", ("contactmessage",), "i",
-     "superapp.apps.radio_crestin.sidebar.open_contact_messages"),
-    ("partners", _("Station owners"), "building", ("stationowner", "agreement"), "o", ""),
-    ("partners", _("Terms"), "policy", ("partners.termsversion", "partners.termsdecision"), "", ""),
+@dataclass(frozen=True)
+class Page:
+    """A sidebar entry: the lists it opens (a radio_crestin model name, or "<app label>.<model name>"; the first is
+    its link, all keep it current: a section's tabs), its "g" key, the count of what waits there (a function of this
+    module, called with the request) and the pages that open under it. Without lists it only opens its pages."""
+
+    title: Any
+    lists: tuple[str, ...] = ()
+    icon: str = ""
+    key: str = ""
+    count: str = ""
+    pages: tuple[Page, ...] = ()
+
+
+DAILY, CONTENT, ADMINISTRATION = "home", "content", "administration"
+STAFF_GROUPS = (
+    (DAILY, "", 0),  # no heading: the day's work opens the sidebar
+    (CONTENT, _("Content"), 20),
+    # Administration is the shared apps' group (order 900): what staff open rarely.
+)
+STAFF = (
+    (DAILY, (
+        Page(_("Messages"), ("contactmessage",), "inbox", "i", "open_contact_messages"),
+        Page(_("Stations"), ("stations",), "wave", "s", "stations_needing_attention", pages=(
+            Page(_("Live"), ("stationsnowplaying", "stationsuptime", "stationsnowplayinghistory"), key="l"),
+            Page(_("Station setup"),
+                 ("stationstreams", "stationsmetadatafetch", "stationplaylistitems", "stationtostationgroup")),
+            Page(_("Station groups"), ("stationgroups",)),
+        )),
+        Page(_("Partners"), ("agreement", "stationowner"), "building", "p", "changes_to_review", pages=(
+            Page(_("Terms"), ("partners.termsversion", "partners.termsdecision")),
+        )),
+        Page(_("Reviews"), ("reviews",), "star", "r"),
+    )),
+    (CONTENT, (
+        Page(_("Announcements"), ("announcement", "announcementcategory"), "send", "a", pages=(
+            Page(_("Forms"), ("form", "formsubmission")),
+        )),
+        Page(_("Music"), ("songs", "artists", "songthumbnailchecks"), "disc", "m"),
+        Page(_("Daily verses"), ("dailyverse",), "book", "v"),
+        Page(_("Posts"), ("posts",), "file"),
+        Page(_("Background images"), ("backgroundimage",), "layers"),
+    )),
+    (ADMINISTRATION, (
+        Page(_("Listeners"), icon="users", pages=(
+            Page(_("App users"), ("appusers",), key="u"),
+            Page(_("Listening sessions"), ("listeningsessions",)),
+            Page(_("Share links"), ("sharelink", "sharelinkvisit")),
+        )),
+        Page(_("Configuration"), icon="sliders", pages=(
+            Page(_("Station platforms"), ("stationplatformsettings",)),
+            Page(_("Metadata categories"), ("stationmetadatafetchcategories",)),
+            Page(_("Announcement settings"), ("announcementsettings",)),
+            Page(_("Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),
+        )),
+        # Then Users and System (fold_shared_groups).
+    )),
+)
+# The shared apps' pages Administration › System gathers, in this order, wherever the apps put them (URL names).
+SYSTEM = (
+    "admin:platform_health",
+    "admin:django_celery_beat_periodictask_changelist",
+    "admin:django_celery_results_taskresult_changelist",
+    "admin:django_celery_results_groupresult_changelist",
+    "admin:backups_backup_changelist",
+    "admin:backups_restore_changelist",
+    "admin:admin_portal_auditevent_changelist",
+    "admin:api_docs",
 )
 
-# The partners' pages: (group, title, icon, link, who, g-key shortcut or ""). The link is a list ("partners.<model>"
-# of a PartnerModelAdmin, its view permission needed) or a page's URL name ("admin:..."); who: "all", "station"
-# (station owners) or "producer" (music producers).
+# The partners' pages: (group, title, icon, link, who, g key or ""). The link is a list ("partners.<model>" of a
+# PartnerModelAdmin, its view permission needed) or a page's URL name ("admin:..."); who: "all", "station" (station
+# owners) or "producer" (music producers). Their day: Home (their dashboard: add_partner_pages puts it first), what
+# listeners say (Reviews, Songs), then their stations or details; what they open rarely (public contacts, terms, their
+# account) under Account.
 PARTNER_GROUPS = (
     ("partner", "", 1),
+    ("partner_account", _("Account"), 2),
 )
 PARTNER_PAGES = (
-    ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
     ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
+    ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
 )
-
-# Configuration pages staff open rarely: under Administration › Configuration.
-CONFIGURATION = (
-    (_("Station platforms"), ("stationplatformsettings",)),
-    (_("Metadata categories"), ("stationmetadatafetchcategories",)),
-    (_("Announcement settings"), ("announcementsettings",)),
-    (_("Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),
-)
+# The count of what waits on a partner page (a function of this module), by its link.
+PARTNER_COUNTS = {
+    "partners.partnerreview": "unanswered_reviews",
+}
 
 
 def app_and_model(name: str) -> tuple[str, str]:
@@ -85,7 +127,11 @@ def _changelist(model_name: str) -> Any:
     return reverse_lazy(f"admin:{app}_{model}_changelist")
 
 
-def _on_any(model_names: tuple[str, ...]):
+def _view_permission(model_name: str) -> str:
+    return "{}.view_{}".format(*app_and_model(model_name))
+
+
+def _on_any(model_names: tuple[str, ...]) -> Callable:
     """The sidebar's ``active``: current on every page of these lists (their records too)."""
     prefixes = tuple("/{}/{}/".format(*app_and_model(name)) for name in model_names)
 
@@ -101,7 +147,7 @@ def _is_partner(request) -> bool:
     return is_partner_request(request)
 
 
-def for_staff(*permissions: str):
+def for_staff(*permissions: str) -> Callable:
     """A sidebar ``permission``: staff holding these permissions, never a partner."""
     holds = allowed(*permissions)
 
@@ -111,7 +157,7 @@ def for_staff(*permissions: str):
     return check
 
 
-def for_partners(who: str = "all", *permissions: str):
+def for_partners(who: str = "all", *permissions: str) -> Callable:
     """A sidebar ``permission``: a partner of this kind ("all", "station", "producer"), holding these permissions."""
     holds = allowed(*permissions)
 
@@ -124,19 +170,26 @@ def for_partners(who: str = "all", *permissions: str):
     return check
 
 
-def _item(title: Any, icon: str, model_names: tuple[str, ...], shortcut: str = "", count: str = "") -> dict:
-    item = {
-        "title": title,
-        "icon": icon,
-        "link": _changelist(model_names[0]),
-        "permission": for_staff("{}.view_{}".format(*app_and_model(model_names[0]))),
-    }
-    if len(model_names) > 1:
-        item["active"] = _on_any(model_names)
-    if shortcut:
-        item["shortcut"] = shortcut
-    if count:
-        item["count"] = count
+def _count(name: str) -> str:
+    return f"{__name__}.{name}"
+
+
+def _staff_item(page: Page) -> dict:
+    item: dict[str, Any] = {"title": page.title, "icon": page.icon}
+    if page.lists:
+        item["link"] = _changelist(page.lists[0])
+        item["permission"] = for_staff(_view_permission(page.lists[0]))
+        if len(page.lists) > 1:
+            item["active"] = _on_any(page.lists)
+    else:
+        item["permission"] = for_staff()  # shown while one of its pages is (admin_portal's finish_items)
+    if page.key:
+        item["shortcut"] = page.key
+    if page.count:
+        item["count"] = _count(page.count)
+    if page.pages:
+        # In the order listed: the builder sorts sub-items by their own order.
+        item["items"] = [{**_staff_item(sub), "order": position * 10} for position, sub in enumerate(page.pages)]
     return item
 
 
@@ -148,92 +201,155 @@ def _partner_item(title: Any, icon: str, link: str, who: str, shortcut: str = ""
             "title": title,
             "icon": icon,
             "link": _changelist(link),
-            "permission": for_partners(who, "{}.view_{}".format(*app_and_model(link))),
+            "permission": for_partners(who, _view_permission(link)),
         }
     if shortcut:
         item["shortcut"] = shortcut
+    if link in PARTNER_COUNTS:
+        item["count"] = _count(PARTNER_COUNTS[link])
     return item
 
 
 def add_partner_pages(main_settings: dict) -> None:
-    add_sidebar_item(main_settings, "home", {
-        "title": _("Home"), "icon": "home", "link": reverse_lazy("admin:index"), "shortcut": "h",
-        "permission": for_partners(),
-    })
     for key, title, order in PARTNER_GROUPS:
         register_sidebar_group(main_settings, key, title, order=order)
-    for order, (group, title, icon, link, who, shortcut) in enumerate(PARTNER_PAGES):
-        add_sidebar_item(main_settings, group, _partner_item(title, icon, link, who, shortcut), order=order * 10)
+    add_sidebar_item(main_settings, PARTNER_GROUPS[0][0], {
+        "title": _("Home"), "icon": "home", "link": reverse_lazy("admin:index"), "shortcut": "h",
+        "permission": for_partners(),
+    }, order=0)
+    for position, (group, title, icon, link, who, shortcut) in enumerate(PARTNER_PAGES, start=1):
+        add_sidebar_item(main_settings, group, _partner_item(title, icon, link, who, shortcut), order=position * 10)
 
 
 def add_pages(main_settings: dict) -> None:
-    register_sidebar_group(main_settings, "home", "", order=0)  # no heading: the overview opens the sidebar
-    add_sidebar_item(main_settings, "home", {
+    for key, title, order in STAFF_GROUPS:
+        register_sidebar_group(main_settings, key, title, order=order)
+    add_sidebar_item(main_settings, DAILY, {
         "title": _("Overview"), "icon": "home", "link": reverse_lazy("admin:index"), "shortcut": "h",
         "permission": for_staff(),
-    })
-    for key, title, order in GROUPS:
-        register_sidebar_group(main_settings, key, title, order=order)
-    for order, (group, title, icon, model_names, shortcut, count) in enumerate(PAGES):
-        add_sidebar_item(main_settings, group, _item(title, icon, model_names, shortcut, count), order=order * 10)
-    add_sidebar_item(main_settings, ADMINISTRATION, {
-        "title": _("Configuration"),
-        "icon": "sliders",
-        "items": [_item(title, "", model_names) for title, model_names in CONFIGURATION],
-        "permission": for_staff(),
-    }, order=60)
+    }, order=0)
+    for group, pages in STAFF:
+        for position, page in enumerate(pages, start=1):
+            add_sidebar_item(main_settings, group, _staff_item(page), order=position * 10)
     add_partner_pages(main_settings)
 
 
-def _url_names(group: dict) -> set[str]:
-    """The URL names its items' lazy links (reverse_lazy) will resolve, read without resolving them."""
-    names = set()
-    for item in group.get("items", []):
-        args = getattr(item.get("link"), "_args", ())
-        if args and isinstance(args[0], str):
-            names.add(args[0])
-    return names
+# ---------------------------------------------------------------------------------------------------------------------
+# Administration: the shared apps' groups and pages folded under it
+
+
+def _url_name(item: dict) -> str:
+    """The URL name a lazy link (reverse_lazy) will resolve, read without resolving it."""
+    args = getattr(item.get("link"), "_args", ())
+    return args[0] if args and isinstance(args[0], str) else ""
+
+
+def _sub_items(items: list[dict]) -> list[dict]:
+    """Pages under an entry, in the order given (the builder sorts sub-items by their own order), without icons."""
+    return [
+        {**{key: value for key, value in item.items() if key != "icon"}, "order": position * 10}
+        for position, item in enumerate(items)
+    ]
+
+
+def _take_system_pages(groups: list[dict]) -> list[dict]:
+    """Removes SYSTEM's pages from these groups' items; returns them in SYSTEM's order."""
+    found = {}
+    for group in groups:
+        kept = []
+        for item in group.get("items", []):
+            if _url_name(item) in SYSTEM:
+                found[_url_name(item)] = item
+            else:
+                kept.append(item)
+        group["items"] = kept
+    return [found[name] for name in SYSTEM if name in found]
 
 
 def fold_shared_groups(main_settings: dict) -> None:
     """Moves the groups the shared apps append on their own (users, backups, Celery) and our Accounts pages under
-    Administration, each as one entry with its pages under it, so the sidebar starts with Radio Creștin's work. The
-    account pages (invitations, email addresses, second factors) join Users."""
+    Administration, so the sidebar starts with Radio Creștin's work: Users (the account pages, invitations, email
+    addresses and second factors, join it), then System (SYSTEM: health, background tasks, backups, audit trail, API
+    documentation, taken out of Administration's own entries too). Another app's group gets an entry of its own."""
     navigation = main_settings["UNFOLD"]["SIDEBAR"]["navigation"]
     folded = [group for group in navigation if not group.get(BUILDER_KEY) or group.get("key") == "accounts"]
     # By identity: comparing the dicts would read their lazy titles before the apps load.
     navigation[:] = [group for group in navigation if not any(group is moved for moved in folded)]
+    administration = [group for group in navigation if group.get(BUILDER_KEY) and group.get("key") == ADMINISTRATION]
+    system = _take_system_pages(folded + administration)
+
     accounts = next((group for group in folded if group.get("key") == "accounts"), None)
     users = next((group for group in folded if any(
-        name.startswith(("admin:authentication_", "admin:auth_group")) for name in _url_names(group))), None)
-    for order, group in enumerate(folded):
-        if group is accounts and users is not None:
-            continue
-        items = list(group.get("items", []))
+        _url_name(item).startswith(("admin:authentication_", "admin:auth_group")) for item in group.get("items", [])
+    )), None)
+    after = len(STAFF[-1][1]) + 1
+    for order, group in enumerate(folded, start=after):
+        if (group is accounts and users is not None) or not group.get("items"):
+            continue  # joined Users, or all its pages went to System
+        items = list(group["items"])
         if group is users and accounts is not None:
             items += accounts.get("items", [])
-        is_celery = any(name.startswith("admin:django_celery") for name in _url_names(group))
         add_sidebar_item(main_settings, ADMINISTRATION, {
             # Titles are lazy: never read them before the apps load.
-            "title": _("Background tasks") if is_celery else group["title"] if "title" in group else _("More"),
+            "title": group["title"] if "title" in group else _("More"),
             "icon": (group.get("items") or [{}])[0].get("icon", "apps"),
-            # In the order listed here: the builder sorts sub-items by their own order.
-            "items": [
-                {**{key: value for key, value in item.items() if key != "icon"}, "order": position * 10}
-                for position, item in enumerate(items)
-            ],
-        }, order=10 + order)
+            "items": _sub_items(items),
+        }, order=order * 10)
+    if system:
+        add_sidebar_item(main_settings, ADMINISTRATION, {
+            "title": _("System"), "icon": "server", "items": _sub_items(system),
+        }, order=(after + len(folded)) * 10)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Counts: what waits on a page. Every admin page draws the sidebar, so each is one indexed count, kept a short while
+# and left behind at once when what it counts is saved (the overview's cache versions, services/overview_cache.py).
+
+
+def _kept(name: str, topic: str, count: Callable[[], int], seconds: int) -> int:
+    from django.core.cache import cache  # noqa: PLC0415
+
+    from .services import overview_cache  # noqa: PLC0415
+
+    return cache.get_or_set(f"radio_crestin:sidebar:{name}:{overview_cache.version(topic)}", count, seconds)
 
 
 def open_contact_messages(request) -> int:
-    """Contact messages still to handle, the inbox's default view: counted at most every 30 s, as every admin page
-    draws the sidebar."""
-    from django.core.cache import cache  # noqa: PLC0415
-
+    """Contact messages still to handle: the inbox's default view."""
     from .models.contact_messages import CLOSED_STATUSES, ContactMessage  # noqa: PLC0415
+    from .services.overview_cache import INBOX  # noqa: PLC0415
 
-    return cache.get_or_set(
-        "radio_crestin:sidebar:open_contact_messages",
-        lambda: ContactMessage.objects.exclude(status__in=CLOSED_STATUSES).count(),
-        30,
-    )
+    return _kept("open_contact_messages", INBOX,
+                 lambda: ContactMessage.objects.exclude(status__in=CLOSED_STATUSES).count(), 30)
+
+
+def stations_needing_attention(request) -> int:
+    """Enabled stations that are down, not reporting or stuck on one song: the stations list's "Needs attention"."""
+    from .models import Stations  # noqa: PLC0415
+    from .services import station_health  # noqa: PLC0415
+    from .services.overview_cache import STATIONS  # noqa: PLC0415
+
+    # Uptime and songs move without a save: kept a minute, as the Overview's.
+    return _kept("stations_needing_attention", STATIONS,
+                 lambda: Stations.objects.filter(station_health.needs_attention_q()).count(), 60)
+
+
+def changes_to_review(request) -> int:
+    """Partners' answers whose changes to public details wait for staff's "Review changes"."""
+    from .models import Agreement  # noqa: PLC0415
+    from .services.overview_cache import AGREEMENTS  # noqa: PLC0415
+
+    return _kept("changes_to_review", AGREEMENTS, lambda: Agreement.objects.filter(to_review=True).count(), 60)
+
+
+def unanswered_reviews(request) -> int:
+    """The station owner's reviews with a message and no reply yet (its Reviews' "Not replied")."""
+    from superapp.apps.partners.access import owner_for  # noqa: PLC0415
+    from superapp.apps.partners.services import reviews  # noqa: PLC0415
+
+    from .services.overview_cache import REVIEWS  # noqa: PLC0415
+
+    owner = owner_for(request)
+    if owner is None:
+        return 0
+    return _kept(f"unanswered_reviews:{owner.pk}", REVIEWS, lambda: reviews.unanswered_count(owner), 60)

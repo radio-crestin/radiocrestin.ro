@@ -298,20 +298,24 @@ class SidebarLinkTests(TestCase):
         self.assertFalse(sidebar.get('show_all_applications'))
         self.assertFalse([link for link in links if 'posthog' in link])
         links = {link.split('?')[0] for link in links}
-        # From each share link's visit count, and from each station agreement's answers.
-        linked_elsewhere = {'radio_crestin_sharelinkvisit', 'radio_crestin_agreementanswer'}
-        # Lists of a section (radio_crestin/sidebar.py): the sidebar opens its first, the section's tabs the rest.
-        from superapp.apps.radio_crestin import sidebar as radio_sidebar
-        def label(name):
-            return '{}_{}'.format(*radio_sidebar.app_and_model(name))
 
-        linked_elsewhere |= {label(name) for *_, names, _key, _count in radio_sidebar.PAGES for name in names}
-        linked_elsewhere |= {label(name) for _title, names in radio_sidebar.CONFIGURATION for name in names}
+        def changelist(model):
+            return reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist')
+
+        # A list the sidebar opens brings its section's other lists as tabs (an admin's ui_section).
+        from django.apps import apps
+        reachable = set(links)
+        for model_admin in superapp_admin_site._registry.values():
+            members = [apps.get_model(label) for label in (getattr(model_admin, 'ui_section', None) or ('', ()))[1]]
+            if any(changelist(member) in links for member in members):
+                reachable |= {changelist(member) for member in members}
+        # From each station agreement's answers.
+        linked_elsewhere = {'radio_crestin_agreementanswer'}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry
             if f'{model._meta.app_label}_{model._meta.model_name}' not in linked_elsewhere
-            and reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist') not in links
+            and changelist(model) not in reachable
         ]
         self.assertEqual(unreachable, [])
 
