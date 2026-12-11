@@ -6,10 +6,10 @@ from django.urls import reverse
 from superapp.apps.radio_crestin.models import (
     AgreementAnswer, AgreementAnswerStation, AgreementStatus, ContactKind, ContactMessage, Decision, OwnerType,
 )
-from superapp.apps.radio_crestin.services import agreement_changes
+from superapp.apps.radio_crestin.services import agreement_changes, agreements as rc
 
 from ..models import TermsDecision, TermsDecisionMethod
-from .helpers import ORGANIZATION, PortalTestCase, first_version, producer_agreement, station_agreement
+from .helpers import ORGANIZATION, PortalTestCase, first_version, make_station, producer_agreement, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 
@@ -98,6 +98,28 @@ class OnboardingTests(PortalTestCase):
         self.assertEqual(self.client.get(reverse('partners:home')).status_code, 200)
 
 
+class StationZeroTests(PortalTestCase):
+    """A station whose id is 0 (Aripi Spre Cer has it in production) is a station like any other."""
+
+    def test_its_owner_updates_it_and_the_team_reviews_it(self):
+        zero = make_station('aripi-zero', 'Aripi Zero', id=0, email='zero@exemplu.test')
+        with patch(EMAILS):
+            self.onboard(rc.for_station(zero))
+        form = {'name': 'Aripi Zero FM', 'stream_url': zero.stream_url, 'website': 'exemplu.test', 'facebook': '',
+                'public_email': '', 'phone': '', 'whatsapp': ''}
+        self.assertContains(self.client.get(reverse('partners:home')), reverse('partners:station', args=(0,)))
+        with patch(EMAILS):
+            response = self.client.post(reverse('partners:station', args=(0,)), form)
+        self.assertRedirects(response, reverse('partners:home'), fetch_redirect_response=False)
+        self.agreement.refresh_from_db()
+        answer = self.agreement.latest_answer
+        self.assertEqual(answer.stations.get(station_id=0).name, 'Aripi Zero FM')
+        self.assertIn('0:name', {change.key for change in agreement_changes.changes(answer)})
+        agreement_changes.apply(answer, {'0:name'}, None)
+        zero.refresh_from_db()
+        self.assertEqual(zero.title, 'Aripi Zero FM')
+
+
 class StationOwnerPortalTests(PortalTestCase):
     def setUp(self):
         super().setUp()
@@ -151,6 +173,33 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertEqual(latest[self.kids.pk].name, 'Kids Nou')
         logo = self.client.get(reverse('partners:station_logo', args=(self.station.pk,)))
         self.assertEqual((logo.status_code, logo['Content-Type']), (200, 'image/png'))
+
+    def test_the_station_page_has_the_logo_editor_the_stream_check_and_whatsapp_as_the_phone(self):
+        page = self.client.get(reverse('partners:station', args=(self.station.pk,)))
+        self.assertContains(page, 'radio_crestin/widgets/widgets.js')
+        self.assertContains(page, 'Schimbați sigla')
+        self.assertContains(page, 'Același număr ca la telefon')
+        policy = page['Content-Security-Policy']
+        self.assertIn('blob:', policy)  # hls.js plays the stream it checks through a MediaSource
+        self.assertNotIn('blob:', self.client.get(reverse('partners:contacts'))['Content-Security-Policy'])
+        with patch(EMAILS):
+            self.client.post(reverse('partners:station', args=(self.station.pk,)),
+                             {**self.station_form(phone='0712 345 678', stream_url='stream.exemplu.test/live'),
+                              'whatsapp-same': '1'})
+        self.agreement.refresh_from_db()
+        row = self.agreement.latest_answer.stations.get(station=self.station)
+        self.assertEqual((row.whatsapp, row.stream_url), ('0712 345 678', 'https://stream.exemplu.test/live'))
+
+    def test_a_new_logo_waiting_for_review_can_be_dropped(self):
+        with patch(EMAILS):
+            self.client.post(reverse('partners:station', args=(self.station.pk,)), self.station_form(logo=png()))
+        page = self.client.get(reverse('partners:station', args=(self.station.pk,)))
+        self.assertContains(page, reverse('partners:station_logo', args=(self.station.pk,)))
+        with patch(EMAILS):
+            self.client.post(reverse('partners:station', args=(self.station.pk,)),
+                             {**self.station_form(), 'logo-discard': '1'})
+        self.agreement.refresh_from_db()
+        self.assertFalse(self.agreement.latest_answer.stations.get(station=self.station).artwork)
 
     def test_the_page_rules_apply(self):
         response = self.client.post(reverse('partners:station', args=(self.station.pk,)),

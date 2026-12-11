@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.urls import reverse
+from django.utils import timezone
 
 from superapp.apps.admin_portal.notifications.models import Notification
 from superapp.apps.radio_crestin.models import AgreementAnswer, AgreementStatus, Decision, StationOwner
@@ -12,7 +13,7 @@ from superapp.apps.tasks.celery_entrypoint import celery_app
 from ..models import PartnerAccount, TermsDecision, TermsDecisionKind, TermsDecisionMethod, TermsVersion
 from ..services import terms
 from ..tasks import terms as tasks
-from .helpers import PortalTestCase, first_version, station_agreement
+from .helpers import PASSWORD, PortalTestCase, first_version, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 TERMS_EMAIL = 'superapp.apps.partners.tasks.terms.send_terms_email.delay'
@@ -157,7 +158,40 @@ class DecidingTests(TermsTestCase):
         decision_id, email, titles = emails.call_args.args
         tasks.send_rejection_emails(decision_id, email, titles)
         self.assertIn('Radio Exemplu Kids', mail.outbox[-1].body)
-        # The link no longer makes an account; the version concerns it no more.
-        self.assertContains(self.client.get(reverse('partners:access', args=(self.agreement.code,))),
-                            'Ați respins termenii')
+        # The version concerns it no more.
         self.assertFalse(terms.eligible(self.version).exists())
+
+    def reject(self):
+        self.client.force_login(self.account.user)
+        with patch('superapp.apps.partners.views.portal.send_rejection_emails.delay'):
+            self.client.post(reverse('partners:reject'))
+
+    def set_password(self, code):
+        return self.client.post(reverse('partners:access', args=(code,)),
+                                {'new_password1': PASSWORD, 'new_password2': PASSWORD})
+
+    def test_rejecting_kills_every_link_mailed_so_far(self):
+        old_code = self.agreement.code
+        self.reject()
+        self.agreement.refresh_from_db()
+        self.assertNotEqual(self.agreement.code, old_code)
+        self.assertEqual(self.client.get(reverse('partners:access', args=(old_code,))).status_code, 404)
+        self.set_password(old_code)
+        self.assertFalse(PartnerAccount.objects.exists())
+
+    def test_after_rejecting_not_even_the_new_link_makes_a_login_until_the_team_invites_again(self):
+        self.reject()
+        self.agreement.refresh_from_db()
+        code = self.agreement.code
+        self.assertContains(self.client.get(reverse('partners:access', args=(code,))), 'Ați respins termenii')
+        self.assertContains(self.set_password(code), 'Ați respins termenii')
+        self.assertFalse(PartnerAccount.objects.exists())
+
+        # The team sends the request email again: its new link makes the login, then the terms come first.
+        from superapp.apps.radio_crestin.services import agreement_emails
+        with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(seconds=1)):
+            self.assertTrue(agreement_emails.send_request(self.agreement))
+        self.assertIn(f'/parteneri/acces/{code}/', mail.outbox[-1].body)
+        self.assertRedirects(self.set_password(code), reverse('partners:home'), fetch_redirect_response=False)
+        self.assertTrue(PartnerAccount.objects.filter(agreement=self.agreement).exists())
+        self.assertRedirects(self.client.get(reverse('partners:home')), reverse('partners:onboarding_terms'))

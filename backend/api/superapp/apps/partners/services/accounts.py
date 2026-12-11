@@ -55,6 +55,10 @@ def email_for(agreement: Agreement) -> str:
 
 def refusal(agreement: Agreement) -> str:
     """Why the link can't make an account now ('' when it can)."""
+    from . import terms
+
+    if terms.rejected_since_invited(agreement):
+        return 'rejected'
     if PartnerAccount.objects.filter(agreement=agreement).exists():
         return 'exists'
     email = email_for(agreement)

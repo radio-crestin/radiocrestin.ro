@@ -143,8 +143,8 @@ def save_station(agreement: Agreement, station: Stations, values: dict, evidence
         part.values, part.remove, part.artwork, part.keep_artwork = rc.station_values(station, {}), True, None, False
     else:
         part.values, part.remove = values, False
-        if artwork is not None:
-            part.artwork, part.keep_artwork = artwork, False
+        if artwork is not None:  # a new logo, or False: the one waiting for review dropped
+            part.artwork, part.keep_artwork = artwork or None, False
     return _record(agreement, answer, evidence)
 
 
@@ -157,8 +157,8 @@ def save_contacts(agreement: Agreement, contacts: dict, evidence: Evidence):
 def save_producer(agreement: Agreement, values: dict, evidence: Evidence, *, artwork=None):
     answer = snapshot(agreement)
     answer.values.update({name: values.get(name, '') for name in PRODUCER_PUBLIC})
-    if artwork is not None:
-        answer.artwork, answer.keep_artwork = artwork, False
+    if artwork is not None:  # a new picture, or False: the one waiting for review dropped
+        answer.artwork, answer.keep_artwork = artwork or None, False
     return _record(agreement, answer, evidence)
 
 

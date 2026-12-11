@@ -54,6 +54,8 @@ def reject(account: PartnerAccount, evidence: Evidence) -> Rejected:
             station.save(update_fields=['disabled'])
             station_platforms.refresh(station)
         account.user.delete()  # the PartnerAccount goes with it; the decision keeps the address
+        # Every link mailed so far stops working: only a new request email (staff) carries the new one.
+        rc.regenerate_code(agreement)
     logger.info('Agreement %s rejected the terms %s; %d stations disabled', agreement.pk, version.pk, len(stations))
     return Rejected(decision, email, [station.title for station in stations])
 

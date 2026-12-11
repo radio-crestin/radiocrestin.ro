@@ -552,13 +552,17 @@ class ProducerTests(TestCase):
         add = reverse('admin:radio_crestin_agreement_add')
         page = self.client.post(add, {'kind': 'producer', 'title': '', 'send_to': 'x@example.com',
                                       'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertContains(page, "Write the producer", status_code=422)  # the drawer's form answers 422
+        # The theme's add form (a drawer, or its page without JavaScript) answers a refused post with 422 and
+        # the errors, which its script swaps in (admin_portal ui/containers.py invalid()).
+        self.assertContains(page, "Write the producer", status_code=422)
         page = self.client.post(add, {'kind': 'station', 'title': 'x', 'send_to': 'x@example.com',
                                       'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
         self.assertContains(page, 'Pick the station', status_code=422)
-        self.client.post(add, {'kind': 'producer', 'title': 'Corul Harul', 'send_to': 'cor@example.com',
-                               'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertTrue(Agreement.objects.filter(kind='producer', title='Corul Harul').exists())
+        page = self.client.post(add, {'kind': 'producer', 'title': 'Corul Harul', 'send_to': 'cor@example.com',
+                                      'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
+        added = Agreement.objects.get(kind='producer', title='Corul Harul')
+        self.assertRedirects(page, reverse('admin:radio_crestin_agreement_change', args=(added.pk,)),
+                             fetch_redirect_response=False)
 
 
 class LinkTests(AgreementTestCase):

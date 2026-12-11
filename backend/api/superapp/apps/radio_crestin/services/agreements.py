@@ -200,7 +200,7 @@ def _answered_rows(agreement: Agreement) -> dict[int, AgreementAnswerStation]:
     last = agreement.latest_answer
     if last is None or last.decision != Decision.ACCEPT:
         return {}
-    return {row.station_id: row for row in last.stations.all() if row.station_id}
+    return {row.station_id: row for row in last.stations.all() if row.station_id is not None}
 
 
 def _station_values(station: Stations, rows: dict, owner_contacts: dict | None = None) -> dict:

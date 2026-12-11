@@ -187,10 +187,10 @@ class ContactMessageAdmin(SuperAppModelAdmin):
     @admin.display(description=_('Created from this message'))
     def drafts_display(self, obj):
         links = []
-        if obj.created_station_id:
+        if obj.created_station_id is not None:
             links.append((reverse('admin:radio_crestin_stations_change', args=(obj.created_station_id,)),
                           _('Station: %s') % obj.created_station))
-        if obj.created_announcement_id:
+        if obj.created_announcement_id is not None:
             links.append((reverse('admin:radio_crestin_announcement_change', args=(obj.created_announcement_id,)),
                           _('Announcement: %s') % obj.created_announcement))
         return format_html_join(' · ', '<a class="el-link" href="{}">{}</a>', links) if links else '-'
