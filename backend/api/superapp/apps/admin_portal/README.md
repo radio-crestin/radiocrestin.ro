@@ -60,6 +60,7 @@ it is read.
 | `SUPERAPP_SITE_URL` | `""` | The public address used for absolute links, such as in emails. ([ui/links.py](ui/links.py)) |
 | `SUPERAPP_HELP_URL` | `""` | Where the top bar's help button goes. ([templatetags/ui_shell.py](templatetags/ui_shell.py)) |
 | `SUPERAPP_UI_CACHE` | `"default"` | The cache for sidebar counts, notifications and dashboard widgets. ([ui/shell.py](ui/shell.py)) |
+| `SUPERAPP_ROLE_LABEL` | none | A callable (or its dotted path), request → str or None: the account's role under its name and under the site's, e.g. "Partner" for outside users who are staff too. ([ui/shell.py](ui/shell.py)) |
 | `SUPERAPP_SIDEBAR_GROUPS` | `()` | The project's own sidebar groups and their order. ([sidebar.py](sidebar.py)) |
 | `SUPERAPP_MONEY_FORMAT` | `""` | The dotted path of a function that formats amounts on record pages. ([ui/record.py](ui/record.py)) |
 | `SUPERAPP_IMPORT_MAX_ROWS` | `5000` | The most rows an import file may have. ([ui/exchange_formats.py](ui/exchange_formats.py)) |

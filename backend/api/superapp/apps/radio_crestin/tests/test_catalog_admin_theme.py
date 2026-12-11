@@ -477,3 +477,12 @@ class ShellAndContainerGuardsTests(TestCase):
         self.assertNotIn('Server-Timing', self.client.get(admin_url('songs')))
         self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
         self.assertIn('Server-Timing', self.client.get(admin_url('songs')))
+
+    def test_the_account_says_the_projects_word_for_its_role(self):
+        page = self.client.get(admin_url('songs')).content.decode()
+        self.assertIn('<span>Staff</span>', page)
+        self.assertIn('<span>Admin</span>', page)
+        with self.settings(SUPERAPP_ROLE_LABEL=lambda request: 'Partner' if not request.user.is_superuser else None):
+            page = self.client.get(admin_url('songs')).content.decode()
+        self.assertNotIn('<span>Staff</span>', page)
+        self.assertEqual(page.count('<span>Partner</span>'), 2)  # under the name and under the site's
