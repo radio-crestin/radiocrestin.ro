@@ -665,6 +665,7 @@ msgstr "Cere un cod nou"
 #: superapp/apps/authentication/templates/mfa/webauthn/edit_form.html
 #: superapp/apps/authentication/templates/mfa/webauthn/signup_form.html
 #: superapp/apps/partners/templates/partners/admin/form.html
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/agreement/review_changes.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/agreement/send_confirmation.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/reorder.html
@@ -10805,12 +10806,13 @@ msgid "The Radio Creștin team hid this reply, so it can no longer be changed."
 msgstr "Echipa Radio Creștin a ascuns acest răspuns, așa că nu mai poate fi modificat."
 
 #: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
 msgid "Your reply"
 msgstr "Răspunsul dumneavoastră"
 
 #: superapp/apps/partners/admin/partner_reviews.py
-msgid "Public: it shows under the review on the website and in the apps, with your station's name. If the listener left an email address, we send them the reply; you never see their address."
-msgstr "Public: apare sub recenzie pe site și în aplicații, cu numele stației dumneavoastră. Dacă ascultătorul a lăsat o adresă de e-mail, îi trimitem răspunsul; adresa lui nu o vedeți niciodată."
+msgid "Anonymous listener"
+msgstr "Ascultător anonim"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/partners/admin/partner_songs.py
@@ -10897,6 +10899,7 @@ msgid "Review"
 msgstr "Recenzie"
 
 #: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/partners/templates/partners/admin/review_thread.html
 msgid "Stars only, no message"
 msgstr "Doar stele, fără mesaj"
 
@@ -10906,6 +10909,7 @@ msgid "Reply"
 msgstr "Răspuns"
 
 #: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
 msgid "Hidden by the team"
 msgstr "Ascuns de echipă"
 
@@ -10916,12 +10920,6 @@ msgid "No message"
 msgstr "Fără mesaj"
 
 #: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/radio_crestin/admin/reviews.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Rating"
-msgstr "Notă"
-
-#: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
 #: superapp/apps/radio_crestin/admin/reviews.py
 #: superapp/apps/radio_crestin/models/contact_messages.py
@@ -10930,53 +10928,9 @@ msgid "Message"
 msgstr "Mesaj"
 
 #: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/radio_crestin/admin/reviews.py
-msgid "No reply yet."
-msgstr "Încă nu există un răspuns."
-
-#: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/partners/admin/partner_songs.py
-#: superapp/apps/radio_crestin/admin/reviews.py
-msgid "Written"
-msgstr "Scrisă"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/radio_crestin/admin/reviews.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Visibility"
-msgstr "Vizibilitate"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "Hidden by the Radio Creștin team"
-msgstr "Ascuns de echipa Radio Creștin"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/radio_crestin/admin/reviews.py
-msgid "Shown under the review on the website and in the apps"
-msgstr "Apare sub recenzie pe site și în aplicații"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/partners/models/partner_reviews.py
-#: superapp/apps/radio_crestin/admin/reviews.py
 #, python-format
-msgid "%(stars)s-star review of %(station)s"
-msgstr "Recenzie pentru %(station)s, nota %(stars)s"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "The Radio Creștin team hid your reply: it no longer shows on the website or in the apps. Write to contact@radiocrestin.ro with any question."
-msgstr "Echipa Radio Creștin v-a ascuns răspunsul: nu mai apare pe site și nici în aplicații. Pentru orice întrebare, scrieți-ne la contact@radiocrestin.ro."
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "Your reply shows under the review on the website and in the apps. Listeners who left an email address get it by email; you never see their address."
-msgstr "Răspunsul dumneavoastră apare sub recenzie pe site și în aplicații. Ascultătorii care au lăsat o adresă de e-mail îl primesc pe e-mail; adresa lor nu o vedeți niciodată."
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "Edit reply"
-msgstr "Modifică răspunsul"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "Delete reply"
-msgstr "Șterge răspunsul"
+msgid "Review of %(station)s"
+msgstr "Recenzie pentru %(station)s"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 msgid "Reply published"
@@ -10987,24 +10941,17 @@ msgid "Reply saved"
 msgstr "Răspuns salvat"
 
 #: superapp/apps/partners/admin/partner_reviews.py
-msgid "Reply to the review"
-msgstr "Răspunde la recenzie"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "Publish reply"
-msgstr "Publică răspunsul"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-msgid "Save reply"
-msgstr "Salvează răspunsul"
-
-#: superapp/apps/partners/admin/partner_reviews.py
 msgid "This review has no reply."
 msgstr "Această recenzie nu are răspuns."
 
 #: superapp/apps/partners/admin/partner_reviews.py
 msgid "Delete reply?"
 msgstr "Ștergeți răspunsul?"
+
+#: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Delete reply"
+msgstr "Șterge răspunsul"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 msgid "It stops showing under the review on the website and in the apps. An email already sent to the listener stays."
@@ -11114,6 +11061,11 @@ msgstr "Ultimele recenzii"
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "Stars"
 msgstr "Stele"
+
+#: superapp/apps/partners/admin/partner_songs.py
+#: superapp/apps/radio_crestin/admin/reviews.py
+msgid "Written"
+msgstr "Scrisă"
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/overview_widgets.py
@@ -11940,6 +11892,12 @@ msgstr "recenzie a stației"
 msgid "station reviews"
 msgstr "recenzii ale stațiilor"
 
+#: superapp/apps/partners/models/partner_reviews.py
+#: superapp/apps/radio_crestin/admin/reviews.py
+#, python-format
+msgid "%(stars)s-star review of %(station)s"
+msgstr "Recenzie pentru %(station)s, nota %(stars)s"
+
 #: superapp/apps/partners/models/partner_songs.py
 #: superapp/apps/radio_crestin/models/songs.py
 msgid "song"
@@ -12426,6 +12384,43 @@ msgstr "Aceste date nu se publică. Le folosim doar pentru acordul de difuzare."
 #: superapp/apps/partners/templates/partners/admin/owner_fields.html
 msgid "The person who agrees on behalf of the organization. For an individual, the owner is also the representative."
 msgstr "Persoana care acceptă în numele organizației. Pentru o persoană fizică, titularul este și reprezentantul."
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "replied"
+msgstr "a răspuns"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Write your reply to the listener…"
+msgstr "Scrieți un răspuns pentru ascultător…"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Public: it shows under the review on the website and in the apps, with your station's name. If the listener left an email address, we send them the reply; you never see their address."
+msgstr "Public: apare sub recenzie pe site și în aplicații, cu numele stației dumneavoastră. Dacă ascultătorul a lăsat o adresă de e-mail, îi trimitem răspunsul; adresa lui nu o vedeți niciodată."
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Save reply"
+msgstr "Salvează răspunsul"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Publish reply"
+msgstr "Publică răspunsul"
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "it no longer shows on the website or in the apps, and it can't be changed. Write to contact@radiocrestin.ro with any question."
+msgstr "nu mai apare pe site și în aplicații și nu mai poate fi modificat. Pentru orice întrebare, scrieți-ne la contact@radiocrestin.ro."
+
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Edit reply"
+msgstr "Modifică răspunsul"
+
+#: superapp/apps/partners/templates/partners/admin/review_thread.html
+msgid "Review and reply"
+msgstr "Recenzia și răspunsul"
+
+#: superapp/apps/partners/templates/partners/admin/review_thread.html
+#, python-format
+msgid "about “%(song)s”"
+msgstr "despre „%(song)s”"
 
 #: superapp/apps/partners/templates/partners/admin/station.html
 #: superapp/apps/partners/templates/partners/admin/station_drawer.html
@@ -14057,6 +14052,15 @@ msgid "Search by message, station or song"
 msgstr "Căutați după mesaj, stație sau melodie"
 
 #: superapp/apps/radio_crestin/admin/reviews.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Rating"
+msgstr "Notă"
+
+#: superapp/apps/radio_crestin/admin/reviews.py
+msgid "No reply yet."
+msgstr "Încă nu există un răspuns."
+
+#: superapp/apps/radio_crestin/admin/reviews.py
 msgid "a deleted login"
 msgstr "un cont șters"
 
@@ -14066,9 +14070,18 @@ msgid "By %(by)s, %(when)s"
 msgstr "De %(by)s, %(when)s"
 
 #: superapp/apps/radio_crestin/admin/reviews.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Visibility"
+msgstr "Vizibilitate"
+
+#: superapp/apps/radio_crestin/admin/reviews.py
 #, python-format
 msgid "Hidden by staff since %(when)s"
 msgstr "Ascuns de echipă din %(when)s"
+
+#: superapp/apps/radio_crestin/admin/reviews.py
+msgid "Shown under the review on the website and in the apps"
+msgstr "Apare sub recenzie pe site și în aplicații"
 
 #: superapp/apps/radio_crestin/admin/reviews.py
 msgid "Emailed to the reviewer"
