@@ -19,6 +19,7 @@ from . import station_display as show
 @admin.register(StationGroups, site=superapp_admin_site)
 class StationGroupsAdmin(SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
+    ui_create_description = _("A group the apps and the website sort stations into")
     ui_summary = _("The groups the apps and the website sort stations into, in their order.")
     ui_add_label = _("Add group")
     ui_empty_text = _("Groups appear here once you add them.")

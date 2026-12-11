@@ -412,6 +412,11 @@ class SetupListsTests(StationsThemeTestCase):
                 self.assertContains(listed, words)
                 self.assertEqual(self.client.get(change(model, pk)).status_code, 200)
 
+    def test_the_create_menu_says_what_each_is(self):
+        html = self.client.get(LIST).content.decode()
+        self.assertIn('An address the apps play a station from: HLS, proxied or direct', html)
+        self.assertIn('A group the apps and the website sort stations into', html)
+
     def test_groups_say_how_many_stations(self):
         response = self.client.get(reverse('admin:radio_crestin_stationgroups_changelist'))
         self.assertContains(response, '1 station<')  # a phone's card has no column titles

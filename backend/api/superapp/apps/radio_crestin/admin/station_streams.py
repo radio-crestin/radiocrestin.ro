@@ -23,6 +23,7 @@ def enabled_words(enabled):
 @admin.register(StationStreams, site=superapp_admin_site)
 class StationStreamsAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
+    ui_create_description = _("An address the apps play a station from: HLS, proxied or direct")
     ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add stream")
