@@ -87,7 +87,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
     actions_list = ['create_missing']
     actions_detail = ['update_email']
     ui_related = (
-        ('stations', {'columns': ('title', 'status_indicator', 'station_type'), 'title': _('Stations'), 'add': False}),
+        ('stations', {'columns': ('station_cell', 'status_badge', 'type_cell'), 'title': _('Stations'), 'add': False}),
         ('contact_messages', {'columns': ('subject', 'status_badge', 'created_at'), 'title': _('Stations it asked to add'),
                               'add': False}),
     )
