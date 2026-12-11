@@ -31,7 +31,7 @@ class AccessLinkTests(PortalTestCase):
         page = self.client.get(access(self.agreement.code))
         self.assertContains(page, 'Setați parola')
         self.assertContains(page, 'radio@exemplu.test')
-        self.assertEqual(page['Referrer-Policy'], 'no-referrer')
+        self.assertEqual(page['Referrer-Policy'], 'same-origin')
         self.assertIn('no-store', page['Cache-Control'])
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.status, AgreementStatus.OPENED)

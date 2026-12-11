@@ -38,8 +38,9 @@ def _limited(request, ip: str) -> bool:
 
 
 def _private(response):
-    # The address holds the code: never sent to another page as a referrer, never cached.
-    response['Referrer-Policy'] = 'no-referrer'
+    # The address holds the code: never sent to another site as a referrer, never cached. same-origin, not
+    # no-referrer: with that the browser posts "Origin: null" and Django's CSRF check refuses the form.
+    response['Referrer-Policy'] = 'same-origin'
     return no_store(response)
 
 

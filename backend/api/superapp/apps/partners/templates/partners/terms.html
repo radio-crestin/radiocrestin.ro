@@ -1,4 +1,4 @@
-{% extends "partners/base.html" %}
+{% extends "partners/base.html" %}{% load partners %}
 {% block title %}Termenii{% endblock %}
 {% block content %}
     {% include "partners/includes/page_title.html" with title="Termenii" %}
@@ -6,7 +6,7 @@
     <section class="el-card" id="accept">
         <div class="el-card-head"><h2>Termeni noi: {{ pending.title }}</h2></div>
         <div class="el-card-body flex flex-col gap-4">
-            <p class="m-0 text-text">Se aplică din {{ pending.effective_at|date:"j E Y" }}. Dacă nu răspundeți până atunci, îi considerăm acceptați.</p>
+            <p class="m-0 text-text">Se aplică din {{ pending.effective_at|ro_day }}. Dacă nu răspundeți până atunci, îi considerăm acceptați.</p>
             {% if pending.summary %}<div class="flex flex-col gap-1"><span class="el-label">Ce se schimbă</span><p class="m-0 text-text-2 whitespace-pre-line">{{ pending.summary }}</p></div>{% endif %}
             <p class="m-0 text-text-2">Textul complet: <a class="el-link" href="{{ pending.url }}" target="_blank" rel="noopener">{{ pending.url }}</a></p>
             <form method="post" class="flex flex-col gap-4" novalidate>

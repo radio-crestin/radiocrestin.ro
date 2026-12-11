@@ -121,8 +121,7 @@ class OwnershipForm(RulesForm):
         error_messages={'required': copy.error('required'), 'invalid_choice': copy.error('invalid_choice')})
     legal_name = text('Numele titularului', hint='Numele organizației, al firmei sau numele și prenumele '
                       'persoanei, ca în acte.')
-    tax_id = text('Codul de identificare fiscală (CUI/CIF)', placeholder='RO12345678',
-                  hint='Pentru o firmă sau o organizație.')
+    tax_id = text('Codul de identificare fiscală (CUI/CIF)', placeholder='RO12345678')
     registration_number = text('Numărul de înregistrare (opțional)',
                                hint='Din Registrul Comerțului sau din registrul asociațiilor.')
     address = text('Adresa', hint='Sediul, sau domiciliul unei persoane.', autocomplete='street-address')
@@ -134,8 +133,9 @@ class OwnershipForm(RulesForm):
     representative_role = text('Funcția', placeholder='Director, președinte sau administrator')
     representative_email = text('E-mailul reprezentantului', kind='email', placeholder='nume@exemplu.ro',
                                 autocomplete='email')
-    representative_phone = text('Telefon', kind='phone', placeholder='0712 345 678', autocomplete='tel',
-                                hint='Pentru o persoană fizică: telefonul titularului.')
+    representative_phone = text('Telefon de contact', kind='phone', placeholder='0712 345 678', autocomplete='tel',
+                                hint='Al reprezentantului, sau al titularului dacă este o persoană fizică. Nu se '
+                                     'publică.')
 
     def __init__(self, *args, account_email: str = '', **kwargs):
         super().__init__(*args, **kwargs)

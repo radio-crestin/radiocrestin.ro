@@ -9,5 +9,9 @@ document.addEventListener("alpine:init", () => {
     pick(event) {
       this.ownerType = event.target.value;
     },
+    // The chosen type's card is drawn selected (the theme's .el-radio-card.on).
+    cardClass(value) {
+      return this.ownerType === value ? "on" : "";
+    },
   }));
 });

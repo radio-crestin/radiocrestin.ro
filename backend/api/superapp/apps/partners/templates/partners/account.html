@@ -1,4 +1,4 @@
-{% extends "partners/base.html" %}
+{% extends "partners/base.html" %}{% load partners %}
 {% block title %}Contul meu{% endblock %}
 {% block content %}
     {% include "partners/includes/page_title.html" with title="Contul meu" %}
@@ -10,7 +10,7 @@
         <div class="el-card-body">
             <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
                 <div><dt class="text-[12px] leading-4 text-text-3">Adresa de e-mail</dt><dd class="m-0 text-text">{{ request.user.email }}</dd></div>
-                <div><dt class="text-[12px] leading-4 text-text-3">Cont făcut pe</dt><dd class="m-0 text-text">{{ account.created_at|date:"j E Y" }}</dd></div>
+                <div><dt class="text-[12px] leading-4 text-text-3">Cont făcut pe</dt><dd class="m-0 text-text">{{ account.created_at|ro_day }}</dd></div>
             </dl>
         </div>
     </section>

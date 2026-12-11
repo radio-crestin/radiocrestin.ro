@@ -6,6 +6,9 @@
     {% if in_review %}
         <div class="el-note el-info">{% icon "clock" size=16 %}<div class="el-note-text"><span>Avem modificări de la dumneavoastră pe care încă le verificăm.</span></div></div>
     {% endif %}
+    {% if not values.catalogue %}
+        <div class="el-note el-warn">{% icon "info" size=16 %}<div class="el-note-text"><span>Spuneți-ne unde găsim melodiile: adresele albumelor, un canal YouTube sau lista lor.</span></div><div class="el-note-action"><a class="el-btn" href="{% url 'partners:producer' %}">Completați</a></div></div>
+    {% endif %}
     <section class="el-card">
         <div class="el-card-head">
             <h2>{{ values.name|default:partner_name }}</h2>
