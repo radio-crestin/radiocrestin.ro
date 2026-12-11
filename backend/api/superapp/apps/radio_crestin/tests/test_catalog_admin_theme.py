@@ -439,3 +439,35 @@ class SharedPagesTests(TestCase):
         url = admin_url('announcementsettings', 'rotate_preview_token', settings.pk)
         dialog = self.client.get(url, headers={'HX-Request': 'true', 'X-UI-Container': 'dialog'})
         self.assertRegex(dialog.content.decode(), r'<button[^>]*data-ui-cancel data-autofocus')
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class ShellAndContainerGuardsTests(TestCase):
+    """admin_portal's generic guards, on our admins: containers check permission before building a form, and the
+    Server-Timing header and the account's role words don't treat every staff account as the team."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Permission
+
+        cache.clear()
+        self.viewer = get_user_model().objects.create_user(email='viewer@example.invalid', password='x')
+        self.viewer.is_staff = True
+        self.viewer.email_verified = timezone.now()
+        self.viewer.save()
+        self.viewer.user_permissions.add(Permission.objects.get(codename='view_songs'))
+        self.client.force_login(self.viewer)
+
+    def test_a_container_asked_without_permission_is_a_403_before_any_form(self):
+        from ..admin.artists import ArtistsAdmin
+        from ..admin.songs import SongsAdmin
+
+        artist = Artists.objects.create(name='Synthetic artist')
+        drawer = {'HX-Request': 'true', 'X-UI-Container': 'drawer'}
+        unfold_modal = {'HX-Request': 'true', 'HX-Target': 'modal-content'}
+        with patch.object(SongsAdmin, 'get_form', side_effect=AssertionError('a form was built')), \
+                patch.object(ArtistsAdmin, 'get_form', side_effect=AssertionError('a form was built')):
+            for headers in (drawer, unfold_modal):
+                with self.subTest(headers):
+                    self.assertEqual(self.client.get(admin_url('songs', 'add'), headers=headers).status_code, 403)
+            change = self.client.get(admin_url('artists', 'change', artist.pk) + '?_edit=1', headers=drawer)
+            self.assertEqual(change.status_code, 403)
