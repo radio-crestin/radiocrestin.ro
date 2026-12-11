@@ -448,9 +448,10 @@ class ReviewsListApiEndpoint(RestApiEndpoint):
     """
     REST API endpoint for listing station reviews.
 
-    GET /api/v1/reviews?station_id=<id>&timestamp=<timestamp>
+    GET /api/v1/reviews?station_id=<id>&limit=<n>&offset=<k>&timestamp=<timestamp>
 
-    Returns verified reviews for all stations or a specific station if station_id is provided.
+    Returns verified reviews for all stations or a specific station if station_id is provided, newest first;
+    `limit` and `offset` page them (at most 500 a page; ignored when not numbers).
     Uses the same timestamp-based cache control as the stations endpoint.
     """
 
@@ -521,6 +522,11 @@ class ReviewsListApiEndpoint(RestApiEndpoint):
                 pass
         elif station_slug:
             variables['station_slug'] = station_slug
+        # Pages of a station's reviews, newest first (the apps ask 20 at a time); at most 500 a page.
+        for name in ('limit', 'offset'):
+            value = request.GET.get(name)
+            if value is not None and value.isdigit():
+                variables[name] = int(value)
 
         return variables
 

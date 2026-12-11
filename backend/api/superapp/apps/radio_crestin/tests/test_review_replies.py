@@ -86,8 +86,23 @@ class ReviewerEmailTests(ReviewApiTestCase):
         self.post_review(message='Foarte frumos')
         self.post_review(message='Foarte frumos!', email='')
         self.assertEqual(Reviews.objects.get().email, EMAIL)
-        self.post_review(message='Foarte frumos!', email='alta@exemplu.test')
-        self.assertEqual(Reviews.objects.get().email, 'alta@exemplu.test')
+
+    def test_only_the_device_that_wrote_the_review_replaces_its_address(self):
+        self.post_review(message='Frumos', email=EMAIL, user_identifier='device-a')
+        # Someone else behind the same IP: no device, another device, or first taking the device's place.
+        self.post_review(message='Frumos', email='intrus@exemplu.test')
+        self.post_review(message='Frumos', email='intrus@exemplu.test', user_identifier='device-b')
+        self.assertEqual(Reviews.objects.get().user_identifier, 'device-a')
+        self.post_review(message='Frumos', email='intrus@exemplu.test', user_identifier='device-b')
+        self.assertEqual(Reviews.objects.get().email, EMAIL)
+        # The reviewer's own device may change it.
+        self.post_review(message='Frumos', email='nou@exemplu.test', user_identifier='device-a')
+        self.assertEqual(Reviews.objects.get().email, 'nou@exemplu.test')
+
+    def test_a_review_without_an_address_takes_one(self):
+        self.post_review(message='Frumos', user_identifier='device-a')
+        self.post_review(message='Frumos', email=EMAIL)
+        self.assertEqual(Reviews.objects.get().email, EMAIL)
 
     def test_an_address_that_is_not_one_is_refused_with_400_and_nothing_is_saved(self):
         for wrong in ('nu-e-adresa', 'a@b', f'{"x" * 250}@exemplu.test', 42):
@@ -106,6 +121,24 @@ class ReviewerEmailTests(ReviewApiTestCase):
         result = self.graphql(SUBMIT, {'input': {'station_slug': 'reviewed', 'stars': 5, 'email': EMAIL}})
         self.assertTrue(result['submit_review']['success'])
         self.assertEqual(Reviews.objects.get().email, EMAIL)
+
+
+class ReviewPagesTests(ReviewApiTestCase):
+    def test_a_station_s_reviews_come_in_pages_newest_first_with_their_replies(self):
+        made = [self.review(message=f'Recenzia {index}', ip_address=f'198.51.100.{index + 1}') for index in range(5)]
+        review_replies.upsert(made[4], 'Mulțumim!', self.owner_login)
+
+        def page(**params):
+            response = self.client.get('/api/v1/reviews', {'station_id': self.station.pk, 'timestamp': now_timestamp(),
+                                                           **params})
+            return response.json()['data']['reviews']
+
+        first = page(limit=2, offset=0)
+        self.assertEqual([review['message'] for review in first], ['Recenzia 4', 'Recenzia 3'])
+        self.assertEqual(first[0]['station_reply'], 'Mulțumim!')
+        self.assertEqual([review['message'] for review in page(limit=2, offset=4)], ['Recenzia 0'])
+        self.assertEqual(len(page(limit='x', offset='-1')), 5)  # not numbers: ignored
+        self.assertEqual(len(page()), 5)
 
 
 class StationReplyApiTests(ReviewApiTestCase):

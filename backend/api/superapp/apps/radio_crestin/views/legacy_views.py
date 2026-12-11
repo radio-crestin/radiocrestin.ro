@@ -496,6 +496,8 @@ def api_schema_view(request):
                     "parameters": [
                         {"name": "station_id", "in": "query", "description": "Filter by station ID", "schema": {"type": "integer"}, "example": 0},
                         {"name": "station_slug", "in": "query", "description": "Filter by station slug (alternative to station_id)", "schema": {"type": "string"}, "example": "aripi-spre-cer"},
+                        {"name": "limit", "in": "query", "description": "Reviews per page, newest first (at most 500)", "schema": {"type": "integer"}, "example": 20},
+                        {"name": "offset", "in": "query", "description": "Reviews to skip (page × limit)", "schema": {"type": "integer"}, "example": 0},
                         {"name": "timestamp", "in": "query", "description": "Unix timestamp for cache control", "schema": {"type": "integer"}},
                     ],
                     "responses": {

@@ -72,7 +72,8 @@ class ReviewService:
             user_identifier: Optional unique identifier from the client
             song_id: Optional song ID to associate the review with
             email: Optional reviewer email (private: only to send the station's reply). Empty or None keeps the
-                one given before; InvalidReviewEmail when it isn't an address.
+                one given before, and so does an update from another device (see may_set_email);
+                InvalidReviewEmail when it isn't an address.
 
         Returns:
             Dict containing review info and whether it was created or updated
@@ -98,14 +99,14 @@ class ReviewService:
             'message': message,
         }
 
-        if user_identifier:
-            review_data['user_identifier'] = user_identifier
-        if email:
+        existing = Reviews.objects.filter(station=station, ip_address=ip_address, song=song).first()
+        had_message = bool(existing and existing.message)
+        if email and may_set_email(existing, user_identifier):
             review_data['email'] = email
-
-        had_message = Reviews.objects.filter(
-            station=station, ip_address=ip_address, song=song,
-        ).exclude(message__isnull=True).exclude(message='').exists()
+        # A review with an address keeps its device: otherwise a first update could take the device's id and a
+        # second one the address.
+        if user_identifier and not (existing and existing.email):
+            review_data['user_identifier'] = user_identifier
 
         review, created = Reviews.objects.update_or_create(
             station=station,
@@ -165,6 +166,14 @@ class ReviewService:
             return True
         except Reviews.DoesNotExist:
             return False
+
+
+def may_set_email(existing: Optional[Reviews], user_identifier: Optional[str]) -> bool:
+    """A review takes an address when it has none, or when the update comes from the device that wrote it (the same
+    `user_identifier`): anyone behind the same IP can't replace the reviewer's address with theirs."""
+    if existing is None or not existing.email:
+        return True
+    return bool(user_identifier) and user_identifier == existing.user_identifier
 
 
 def reply_time(review: Reviews) -> Optional[str]:
