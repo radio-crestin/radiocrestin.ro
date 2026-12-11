@@ -119,9 +119,10 @@ PARTNER_PAGES = (
     ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
     ("partner", _("My account"), "usercircle", "admin:partners_account", "all", "a"),
 )
-# The count of what waits on a partner page (a function of this module), by its link.
+# What waits on a partner page, by its link: the import path of a callable(request) -> int, kept cached by the app
+# that owns it (every admin page the partner opens draws the sidebar). Its number shows as the entry's badge.
 PARTNER_COUNTS = {
-    "partners.partnerreview": "unanswered_reviews",
+    "partners.partnerreview": "superapp.apps.partners.badges.unopened_reviews",  # reviews it hasn't opened yet
 }
 
 
@@ -215,7 +216,7 @@ def _partner_item(title: Any, icon: str, link: str, who: str, shortcut: str = ""
     if shortcut:
         item["shortcut"] = shortcut
     if link in PARTNER_COUNTS:
-        item["count"] = _count(PARTNER_COUNTS[link])
+        item["count"] = PARTNER_COUNTS[link]
     return item
 
 
@@ -355,16 +356,3 @@ def changes_to_review(request) -> int:
     from .services.overview_cache import AGREEMENTS  # noqa: PLC0415
 
     return _kept("changes_to_review", AGREEMENTS, lambda: Agreement.objects.filter(to_review=True).count(), 60)
-
-
-def unanswered_reviews(request) -> int:
-    """The station owner's reviews with a message and no reply yet (its Reviews' "Not replied")."""
-    from superapp.apps.partners.access import owner_for  # noqa: PLC0415
-    from superapp.apps.partners.services import reviews  # noqa: PLC0415
-
-    from .services.overview_cache import REVIEWS  # noqa: PLC0415
-
-    owner = owner_for(request)
-    if owner is None:
-        return 0
-    return _kept(f"unanswered_reviews:{owner.pk}", REVIEWS, lambda: reviews.unanswered_count(owner), 60)

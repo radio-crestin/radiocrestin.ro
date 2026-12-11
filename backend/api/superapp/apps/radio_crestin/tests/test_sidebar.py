@@ -1,5 +1,7 @@
 """The admin's sidebar (radio_crestin/sidebar.py): each role sees its own pages in the order of its day, only those it
 may open, with the counts of what waits, which cost no query while they are kept."""
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
@@ -7,13 +9,14 @@ from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import translation
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.partners.tests.helpers import PortalTestCase, producer_agreement, station_agreement
+from superapp.apps.radio_crestin import sidebar as sidebar_module
 from superapp.test_runner import site_language
 
-from ..models import Agreement, ContactMessage, Reviews
+from ..models import ContactMessage
 from ..models.contact_messages import ContactStatus
 from .test_admin_romanian import setUpModule as compile_the_catalogue
 
@@ -158,18 +161,19 @@ class RomanianSidebarTests(TestCase):
 
 @override_settings(CACHES=LOCMEM)
 class PartnerSidebarTests(PortalTestCase):
-    def test_a_station_owner_sees_its_day_and_its_reviews_waiting(self):
-        agreement = station_agreement('radio-unu')
-        partner = self.account(agreement).user
+    def test_a_station_owner_sees_its_day(self):
+        partner = self.account(station_agreement('radio-unu')).user
         # Public contacts and the terms are in My account (the user's decision).
         self.assertEqual(outline(partner), [('', ['Home', 'My stations', 'Songs', 'Reviews', 'My account'])])
 
-        station = agreement.owner.stations.get()
-        Reviews.objects.create(station=station, stars=4, message='Frumos', ip_address='198.51.100.1')
-        Reviews.objects.create(station=station, stars=5, ip_address='198.51.100.2')  # stars only: nothing to answer
-        Reviews.objects.create(station=station, stars=5, message='Mulțumim', ip_address='198.51.100.3',
-                               station_reply='Cu drag', station_reply_at=timezone.now())
-        self.assertEqual(badges(partner)['Reviews'], '1')
+    def test_a_partner_page_shows_what_waits_on_it_as_a_badge(self):
+        # The partners app counts (PARTNER_COUNTS names its callables); the sidebar shows the number.
+        partner = self.account(station_agreement('radio-unu')).user
+        counts = {path: (lambda request, n=n: n) for n, path in enumerate(sidebar_module.PARTNER_COUNTS.values(), 3)}
+        with patch('superapp.apps.admin_portal.sidebar.import_string', side_effect=counts.__getitem__):
+            shown = badges(partner)
+        self.assertEqual(shown['Reviews'], '3')
+        self.assertFalse(shown['Home'])
 
     def test_a_producer_has_no_stations_nor_reviews(self):
         producer = self.account(producer_agreement()).user
