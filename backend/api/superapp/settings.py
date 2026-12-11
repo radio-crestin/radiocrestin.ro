@@ -344,7 +344,7 @@ MB = 1024 * 1024
 SUPERAPP_BODY_LIMITS = {
     "api": [
         (r"/api/v1/contact/", 32 * MB + 64 * 1024),  # contact_api.MAX_BODY_BYTES, attachments included
-        (r"/api/v1/agreements/[^/]+/", 10 * MB + 64 * 1024),  # agreements_api.MAX_UPLOAD_BODY_BYTES (a new logo)
+        (r"/api/v1/agreements/[^/]+/", 30 * MB + 64 * 1024),  # agreements_api.MAX_UPLOAD_BODY_BYTES (new logos)
         (r"/api/v1/station-playlist/update", 2 * MB),  # up to 500 items (playlist_update_api.MAX_ITEMS)
         (r"/api/v1/.*", 1 * MB),  # every other JSON endpoint (events, form answers, reviews, pod health)
     ],

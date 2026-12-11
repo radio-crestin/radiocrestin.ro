@@ -1,0 +1,19 @@
+---
+// A music producer's secret page, /actualizare-producator/<slug>/<code>/: its details, where we find its songs
+// (for the music on demand) and its rights. Rendered like /actualizare-radio/ (see that page).
+import { env } from "cloudflare:workers";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AgreementForm from "@/components/Agreement/AgreementForm";
+import { loadServerPage, PAGE_HEADERS } from "@/components/Agreement/serverPage";
+import { SEO_PRODUCER_UPDATE } from "@/utils/seo";
+
+export const prerender = false;
+
+const page = await loadServerPage(Astro.url, Astro.request, env.AGREEMENT_PROXY_KEY);
+Astro.response.status = page.status;
+for (const [name, value] of Object.entries(PAGE_HEADERS)) Astro.response.headers.set(name, value);
+---
+
+<BaseLayout {...SEO_PRODUCER_UPDATE} title={page.title ?? SEO_PRODUCER_UPDATE.title} analytics={false} announcements={false}>
+  <AgreementForm client:load code={page.code} initial={page.initial} />
+</BaseLayout>

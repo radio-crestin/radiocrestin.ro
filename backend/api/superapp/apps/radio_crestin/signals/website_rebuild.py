@@ -8,7 +8,7 @@ Announcements are handled in signals/announcements.py.
 from django.db.models.fields.files import FieldFile
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 
-from ..models import StationGroups, StationStreams, Stations, StationToStationGroup
+from ..models import StationGroups, StationOwner, StationStreams, Stations, StationToStationGroup
 from ..services import web_deploy
 
 # What the website renders, per model (field names).
@@ -18,7 +18,10 @@ WEBSITE_FIELDS = {
         'thumbnail', 'thumbnail_url', 'stream_url', 'transcode_enabled', 'station_type',
         'order', 'station_order', 'disabled', 'is_public',
         'website', 'email', 'facebook_page_id', 'phone', 'whatsapp', 'rss_feed', 'feature_latest_post', 'audio_gain_db', 'platforms',
+        'owner',
     ),
+    # A station without contacts of its own shows its owner's.
+    StationOwner: ('public_email', 'phone', 'whatsapp'),
     StationStreams: ('station', 'stream_url', 'type', 'enabled', 'order', 'station_stream_order'),
     StationGroups: ('slug', 'name', 'station_group_order', 'order'),
     StationToStationGroup: ('station', 'group', 'order', 'station_to_station_group_order'),

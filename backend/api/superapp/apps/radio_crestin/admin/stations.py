@@ -91,12 +91,12 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
     # Unfold's full add page: the admin theme's add dialog has no tabs or conditional fields.
     ui_add_dialog = False
     form = StationPlatformsForm
-    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status', 'update_email_display']
+    list_display = ['title', 'station_type', 'is_public', 'status_indicator', 'thumbnail_preview', 'station_order', 'website_link', 'groups_display', 'latest_uptime_status']
     list_filter = [UpdateEmailFilter, 'disabled', 'is_public', 'station_type', 'transcode_enabled', 'feature_latest_post', 'groups', 'created_at']
     list_per_page = 100  # every station (~75) on one page
     search_fields = ['title', 'slug', 'website', 'email']
     prepopulated_fields = {'slug': ('title',)}
-    autocomplete_fields = ['latest_station_uptime', 'latest_station_now_playing', 'visible_to_devices']
+    autocomplete_fields = ['latest_station_uptime', 'latest_station_now_playing', 'visible_to_devices', 'owner']
     readonly_fields = [
         'thumbnail_url', 'created_at', 'updated_at', 'thumbnail_preview',
         'now_playing_display', 'hls_url_display', 'player_link_display',
@@ -114,7 +114,8 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
                 'title', 'slug', 'station_type', 'station_order', 'disabled',
                 # Grouped together: the allowlist only applies when not public
                 'is_public', 'visible_to_devices',
-                'website', 'email', 'phone', 'whatsapp', 'update_page_display',
+                'owner', 'update_page_display',
+                'website', 'email', 'phone', 'whatsapp',
                 'allowed_platforms', 'platforms_display',
             ),
         }),
@@ -331,11 +332,11 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             'latest_station_now_playing',
             'latest_station_now_playing__song',
             'latest_station_now_playing__song__artist',
-            'agreement',
+            'owner',
         ).prefetch_related('groups')
 
     # Admin actions for manual scraping + playlist API key management
-    actions = ['send_update_emails', 'send_update_emails_together',
+    actions = ['send_update_emails', 'same_owner',
                'scrape_metadata_rss_sync', 'scrape_metadata_rss_async', 'regenerate_playlist_api_key']
 
     def regenerate_playlist_api_key(self, request, queryset):
@@ -358,7 +359,6 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
         'scrape_single_station_sync',
         'scrape_single_station_async',
         'update_email',
-        'open_agreement',
     ]
     actions_list = ['rebuild_website']
 
@@ -371,16 +371,6 @@ class StationsAdmin(StationUpdateEmailsMixin, SuperAppModelAdmin):
             return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
         labels = dict(Platform.choices)
         return ', '.join(str(labels.get(key, key)) for key in obj.platforms)
-
-    # A link to the station's agreement, which it creates once if missing (idempotent, nothing sent).
-    @shows_own_page
-    @unfold.decorators.action(description=_("Agreement"), permissions=['change'])
-    def open_agreement(self, request, object_id: int):
-        """The station's agreement, created (addressed to the station's email) if it has none."""
-        from ..services import agreements
-
-        agreement = agreements.for_station(Stations.objects.get(pk=object_id))
-        return redirect(reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)))
 
     @shows_own_page  # its GET asks to confirm (confirm_action.html); only the POST rebuilds
     @unfold.decorators.action(description=_("Rebuild website now"), permissions=['change'])

@@ -26,6 +26,9 @@ class Consent:
     key: str
     ro: str
     en: str
+    # For a station owner with several stations; empty: the same text.
+    ro_many: str = ''
+    en_many: str = ''
 
 
 @dataclass(frozen=True)
@@ -49,15 +52,19 @@ TERMS = {
         consents=(
             Consent(
                 'rights',
-                'Confirm că reprezint stația și că aceasta are drepturile și licențele necesare pentru '
-                'fluxul live și materialele stației (muzică, emisiuni, siglă).',
-                'I confirm that I represent the station and that it holds the rights and licences needed for its '
-                'live stream and station materials (music, programmes, logo).',
+                'Confirm că reprezint titularul stației și că acesta deține drepturile și licențele necesare '
+                'pentru fluxul live și pentru materialele difuzate (muzică, emisiuni, siglă).',
+                'I confirm that I represent the owner of the station and that it holds the rights and licences needed '
+                'for the live stream and the material broadcast (music, programmes, logo).',
+                'Confirm că reprezint titularul stațiilor și că acesta deține drepturile și licențele necesare '
+                'pentru fluxurile live și pentru materialele difuzate (muzică, emisiuni, sigle).',
+                'I confirm that I represent the owner of the stations and that it holds the rights and licences needed '
+                'for the live streams and the material broadcast (music, programmes, logos).',
             ),
             Consent(
                 'terms',
-                'Accept Termenii pentru stații și Politica de confidențialitate.',
-                'I accept the Station Terms and the Privacy Policy.',
+                'Am citit și accept Termenii pentru stații și Politica de confidențialitate.',
+                'I have read and accept the Station Terms and the Privacy Policy.',
             ),
         ),
     ),
@@ -68,15 +75,15 @@ TERMS = {
         consents=(
             Consent(
                 'rights',
-                'Confirm că reprezint producătorul și că acesta are drepturile și licențele necesare pentru '
+                'Confirm că reprezint producătorul și că acesta deține drepturile și licențele necesare pentru '
                 'melodiile pe care ni le oferă (înregistrări, compoziții, versuri, coperți).',
                 'I confirm that I represent the producer and that it holds the rights and licences needed for the '
                 'songs it gives us (recordings, compositions, lyrics, covers).',
             ),
             Consent(
                 'terms',
-                'Accept Termenii pentru producători și Politica de confidențialitate.',
-                'I accept the Producer Terms and the Privacy Policy.',
+                'Am citit și accept Termenii pentru producători și Politica de confidențialitate.',
+                'I have read and accept the Producer Terms and the Privacy Policy.',
             ),
         ),
     ),
@@ -92,8 +99,8 @@ def site_url() -> str:
 
 
 def page_url(agreement: Agreement) -> str:
-    """/actualizare-radio/<station slug>/<code>/: the slug only reads well, the code opens the page."""
-    slug = agreement.station.slug if agreement.station_id else slugify(agreement.title)
+    """/actualizare-radio/<owner's name>/<code>/: the slug only reads well, the code opens the page."""
+    slug = slugify(agreement.owner.name if agreement.owner_id else agreement.title)
     return f'{site_url()}{terms_for(agreement).page_prefix}{slug or "pagina"}/{agreement.code}/'
 
 
@@ -106,12 +113,19 @@ def privacy_url() -> str:
 
 
 def consents_shown(agreement: Agreement) -> list[dict]:
-    return [{'key': consent.key, 'text': consent.ro} for consent in terms_for(agreement).consents]
+    """What the page asks to tick: for an owner of several stations, the plural wording."""
+    many = agreement.owner_id is not None and agreement.owner.stations.filter(disabled=False).count() > 1
+    return [{'key': consent.key, 'text': (many and consent.ro_many) or consent.ro}
+            for consent in terms_for(agreement).consents]
 
 
 def english_text(kind: str, key: str, shown_text: str) -> str:
     """The English translation of a stored confirmation, if its Romanian text is still the one shown."""
     for consent in TERMS[kind].consents:
-        if consent.key == key and consent.ro == shown_text:
+        if consent.key != key:
+            continue
+        if consent.ro == shown_text:
             return consent.en
+        if consent.ro_many and consent.ro_many == shown_text:
+            return consent.en_many
     return ''

@@ -12,7 +12,8 @@ import requests
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from ..models import Agreement, AgreementAnswer
+from ..models import Agreement, AgreementAnswer, AgreementAnswerStation, Stations
+from . import station_owners
 
 logger = logging.getLogger(__name__)
 
@@ -87,27 +88,44 @@ def clean_upload(upload) -> ContentFile:
 # What the page's editor opens ---------------------------------------------------------------------------
 
 def pending_answer(agreement: Agreement) -> AgreementAnswer | None:
-    """The latest answer, when it carries a logo nobody reviewed yet."""
+    """A producer's latest answer, when it carries a picture nobody reviewed yet."""
     answer = agreement.latest_answer
     if answer and answer.artwork and answer.reviewed_at is None:
         return answer
     return None
 
 
-def pending_picture(agreement: Agreement) -> Picture | None:
-    answer = pending_answer(agreement)
-    if answer is None:
+def pending_station(agreement: Agreement, station: Stations) -> AgreementAnswerStation | None:
+    """The station's part of the owner's latest answer, when it carries a logo nobody reviewed yet."""
+    answer = agreement.latest_answer
+    if answer is None or answer.reviewed_at is not None:
         return None
-    with answer.artwork.open('rb') as file:
+    return answer.stations.filter(station=station).exclude(artwork='').first()
+
+
+def _primary(agreement: Agreement, station: Stations | None) -> Stations | None:
+    """The station asked for; for an owner, else its primary station (what the page before owners shows)."""
+    if station is not None or not agreement.owner_id:
+        return station
+    stations = station_owners.stations_of(agreement.owner)
+    return stations[0] if stations else None
+
+
+def pending_picture(agreement: Agreement, station: Stations | None = None) -> Picture | None:
+    station = _primary(agreement, station)
+    found = pending_station(agreement, station) if station else pending_answer(agreement)
+    if found is None:
+        return None
+    with found.artwork.open('rb') as file:
         return Picture(file.read(), 'image/png')
 
 
-def current_picture(agreement: Agreement) -> Picture | None:
+def current_picture(agreement: Agreement, station: Stations | None = None) -> Picture | None:
     """The logo the apps show now (the station's, or the linked artist's), checked to be an image."""
-    owner = agreement.station or agreement.artist
-    if owner is None:
+    pictured = _primary(agreement, station) or agreement.artist
+    if pictured is None:
         return None
-    data = _read_file(owner.thumbnail) if owner.thumbnail else _fetch(owner.thumbnail_url or '')
+    data = _read_file(pictured.thumbnail) if pictured.thumbnail else _fetch(pictured.thumbnail_url or '')
     if not data:
         return None
     try:

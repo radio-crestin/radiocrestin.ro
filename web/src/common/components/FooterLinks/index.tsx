@@ -1,6 +1,5 @@
 import styles from "./styles.module.scss";
 
-const YEAR = new Date().getFullYear();
 
 interface FooterLinksProps {
   /** Pages that already render DownloadAppBanner above the footer hide the
@@ -9,6 +8,8 @@ interface FooterLinksProps {
 }
 
 export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps) {
+  // Read while rendering: a Worker's clock stands at 1970 outside a request (the agreement pages render there).
+  const year = new Date().getFullYear();
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
@@ -111,7 +112,7 @@ export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps
         </div>
 
         <div className={styles.bottom}>
-          <p>© {YEAR} Radio Creștin. Toate drepturile rezervate.</p>
+          <p>© {year} Radio Creștin. Toate drepturile rezervate.</p>
           <p>Făcut cu ♥ pentru ascultători.</p>
         </div>
       </div>

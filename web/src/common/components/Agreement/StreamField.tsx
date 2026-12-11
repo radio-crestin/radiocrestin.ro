@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { FieldShell, inputId } from "@/components/Contact/Field";
-import type { FieldCopy } from "@/components/Contact/copyText";
-import { isHttpUrl, withScheme, type FieldDef } from "@/components/Contact/schema";
-import contactStyles from "@/components/Contact/styles.module.scss";
+import { isHttpUrl, withScheme } from "@/components/Contact/schema";
 import { STREAM_COPY as COPY } from "./copy";
+import { describedBy as fieldDescribedBy, FieldShell, fieldId, type FieldProps } from "./FormField";
+import formStyles from "./form.module.scss";
 import { openStream, type StreamTest } from "./streamTest";
 import styles from "./stream.module.scss";
 
@@ -12,18 +11,10 @@ export const CHECK_DELAY_MS = 3000;
 
 type Status = "idle" | "checking" | "ok" | "failed" | "insecure" | "loading" | "playing";
 
-interface Props {
-  field: FieldDef;
-  copy: FieldCopy;
-  value: string;
-  error?: string;
-  required: boolean;
-  onChange: (value: string) => void;
-}
-
 /** The stream's address, a play button to hear it, and a check that it plays, 3 s after the typing stops. */
-export default function StreamField({ field, copy, value, error, required, onChange }: Props) {
-  const id = inputId(field.name);
+export default function StreamField(props: FieldProps) {
+  const { field, copy, value, error, required, onChange } = props;
+  const id = fieldId(field.name);
   const [status, setStatus] = useState<Status>("idle");
   const test = useRef<StreamTest | null>(null);
   const pendingCheck = useRef<number | undefined>(undefined);
@@ -65,12 +56,10 @@ export default function StreamField({ field, copy, value, error, required, onCha
   const isPlaying = status === "playing" || status === "loading";
   const togglePlay = () => (isPlaying ? (stop(), setStatus("idle")) : run(true, "loading", "playing"));
   const statusText = status === "idle" ? "" : COPY.status[status];
-  const describedBy = [copy.hint && `${id}-hint`, error && `${id}-error`, statusText && `${id}-status`]
-    .filter(Boolean)
-    .join(" ");
+  const describedBy = fieldDescribedBy(field.name, copy, error, statusText ? `${id}-status` : undefined);
 
   return (
-    <FieldShell field={field} copy={copy} error={error} required={required}>
+    <FieldShell {...props}>
       <div className={styles.row}>
         <input
           id={id}
@@ -79,13 +68,13 @@ export default function StreamField({ field, copy, value, error, required, onCha
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          className={contactStyles.input}
+          className={formStyles.input}
           maxLength={field.maxLength}
           placeholder={copy.placeholder}
           value={value}
           aria-invalid={error ? true : undefined}
           aria-required={required || undefined}
-          aria-describedby={describedBy || undefined}
+          aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value)}
         />
         <button

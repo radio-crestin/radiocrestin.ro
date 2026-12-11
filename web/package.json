@@ -12,11 +12,12 @@
     "upload-sourcemaps": "node scripts/upload-sourcemaps.cjs",
     "preview": "astro preview --port 3005",
     "deploy": "npm run build && wrangler deploy",
-    "start": "npx serve@latest dist",
+    "start": "npx serve@latest dist/client",
     "test": "vitest run",
     "inject-modulepreload": "node scripts/inject-modulepreload.cjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^14.4.10",
     "@astrojs/react": "^7.1.9",
     "astro": "^7.4.14",
     "hls.js": "^1.7.5",
