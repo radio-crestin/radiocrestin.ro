@@ -21,7 +21,7 @@ link to the reviews page when the portal has one. Nothing about a reviewer is sh
             <span class="el-control el-searchbox flex-[1_1_220px] min-w-0" x-data="elSearchInput"><span class="el-control-ic">{% icon "search" size=16 %}</span><input class="el-control-input" type="search" id="songs-q" name="q" value="{{ search }}" placeholder="Titlu sau artist" maxlength="100" autocomplete="off"><button type="button" class="el-searchbox-clear" hidden x-bind:hidden="false" x-on:click="clear()" aria-label="Ștergeți căutarea">{% icon "x" size=14 %}</button></span>
             <label class="el-sr" for="songs-sort">Ordinea</label>
             <span class="el-select-wrap w-[200px] max-w-full shrink-0">
-                <select class="el-native-select" id="songs-sort" name="sort" x-on:change="submit">
+                <select class="el-native-select" id="songs-sort" name="sort" data-no-combo x-on:change="submit">
                     {% for value, name in sorts %}<option value="{{ value }}"{% if value == sort %} selected{% endif %}>{{ name }}</option>{% endfor %}
                 </select>
                 {% icon "chevdown" size=16 css="el-select-chev" %}
