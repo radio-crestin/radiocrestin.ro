@@ -6,7 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.dashboard.registry import permitted
@@ -21,13 +21,15 @@ from .helpers import PortalTestCase, make_station, producer_agreement, station_a
 
 
 def sidebar_titles(user) -> set[str]:
+    """The sidebar's titles in English (a request of an earlier test may have left another language active)."""
     request = RequestFactory().get('/portal/')
     request.user = user
     titles = set()
-    for group in superapp_admin_site.get_sidebar_list(request):
-        for item in group['items']:
-            titles.add(str(item['title']))
-            titles.update(str(sub['title']) for sub in item.get('items') or ())
+    with translation.override('en'):
+        for group in superapp_admin_site.get_sidebar_list(request):
+            for item in group['items']:
+                titles.add(str(item['title']))
+                titles.update(str(sub['title']) for sub in item.get('items') or ())
     return titles
 
 
@@ -35,9 +37,9 @@ class PartnerAdminTestCase(PortalTestCase):
     def setUp(self):
         super().setUp()
         self.agreement = station_agreement('radio-unu', 'radio-unu-copii')
-        self.partner = self.account(self.agreement).user
+        self.partner = self.ready_account(self.agreement).user
         self.other = station_agreement('radio-doi', email='doi@exemplu.test')
-        self.account(self.other)
+        self.ready_account(self.other)
         self.staff = get_user_model().objects.create_superuser(email='echipa@exemplu.test', password='x')
         get_user_model().objects.filter(pk=self.staff.pk).update(email_verified=timezone.now())
 
@@ -76,13 +78,21 @@ class RoleTests(PartnerAdminTestCase):
         self.assertTrue(self.partner.is_staff)
         self.assertTrue(self.partner.groups.filter(name=access.PARTNER_GROUP).exists())
 
+    def test_error_reports_tell_partners_from_staff(self):
+        from superapp.apps.posthog_error_tracking.settings import add_user_tags
+
+        request = RequestFactory().get('/portal/')
+        for user, partner in ((self.partner, True), (self.staff, False)):
+            request.user = user
+            self.assertEqual((add_user_tags(request)['is_staff'], add_user_tags(request)['is_partner']), (True, partner))
+
     def test_what_the_request_says_of_the_partner(self):
         request = RequestFactory().get('/portal/')
         request.user = self.partner
         self.assertEqual(access.owner_for(request), self.agreement.owner)
         self.assertIsNone(access.producer_for(request))
         producer = producer_agreement()
-        request.user = self.account(producer).user
+        request.user = self.ready_account(producer).user
         self.assertIsNone(access.owner_for(request))
         self.assertEqual(access.producer_for(request), producer)
 
@@ -95,6 +105,16 @@ class ScopingTests(PartnerAdminTestCase):
         self.assertNotIn('Radio Doi', page)
         own = self.station('radio-unu')
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_change', args=(own.pk,))), 200)
+
+    def test_a_station_shows_only_what_listeners_see(self):
+        own = self.station('radio-unu')
+        own.playlist_api_key = 'cheie-de-test-ascunsa'
+        own.save(update_fields=['playlist_api_key'])
+        self.client.force_login(self.partner)
+        page = self.client.get(reverse('admin:partners_partnerstation_change', args=(own.pk,))).content.decode()
+        self.assertIn(own.stream_url, page)
+        for staffs in ('cheie-de-test-ascunsa', 'Playlist API Key', 'Metadata Scrape Interval', 'Audio Gain'):
+            self.assertNotIn(staffs, page)
 
     def test_another_partners_station_is_not_found(self):
         theirs = self.station('radio-doi')
@@ -116,7 +136,7 @@ class ScopingTests(PartnerAdminTestCase):
         self.assertEqual(own.title, 'Radio Unu')
 
     def test_a_producer_has_no_stations(self):
-        self.client.force_login(self.account(producer_agreement()).user)
+        self.client.force_login(self.ready_account(producer_agreement()).user)
         page = self.client.get(reverse('admin:partners_partnerstation_changelist')).content.decode()
         self.assertNotIn('Radio Unu', page)
 
@@ -125,6 +145,15 @@ class ScopingTests(PartnerAdminTestCase):
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_changelist'), self.staff), 403)
         own = self.station('radio-unu')
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_change', args=(own.pk,)), self.staff), 403)
+
+    def test_every_partner_admin_refuses_staff_its_list_and_add_pages(self):
+        partner_admins = [admin for admin in superapp_admin_site._registry.values() if is_partner_safe(admin)]
+        self.assertGreaterEqual(len(partner_admins), 2)
+        for admin in partner_admins:
+            for page in ('changelist', 'add'):
+                url = reverse(f'admin:{admin.opts.app_label}_{admin.opts.model_name}_{page}')
+                with self.subTest(url):
+                    self.assertEqual(self.status(url, self.staff), 403)
 
 
 class GuardTests(PartnerAdminTestCase):
@@ -183,14 +212,16 @@ class SidebarTests(PartnerAdminTestCase):
     def test_a_station_owner_sees_only_its_pages(self):
         titles = sidebar_titles(self.partner)
         self.assertIn('My stations', titles)
+        self.assertIn('Songs', titles)
         self.assertIn('Home', titles)
-        for staff_page in ('Overview', 'Stations', 'Station owners', 'Terms', 'Configuration', 'Users'):
+        for staff_page in ('Overview', 'Stations', 'Station owners', 'Contact messages', 'Configuration', 'Users'):
             self.assertNotIn(staff_page, titles)
 
     def test_a_producer_has_no_stations_page(self):
-        titles = sidebar_titles(self.account(producer_agreement()).user)
+        titles = sidebar_titles(self.ready_account(producer_agreement()).user)
         self.assertIn('Home', titles)
         self.assertNotIn('My stations', titles)
+        self.assertNotIn('Songs', titles)
 
     def test_staff_see_theirs_and_not_the_partners(self):
         titles = sidebar_titles(self.staff)
@@ -205,7 +236,8 @@ class SidebarTests(PartnerAdminTestCase):
         # The palette: the pages it finds, and the lists of unfold's own model search (the app list).
         links = [str(result.link) for result in search_callback(request, 'stat')]
         lists = [str(model['admin_url']) for app in superapp_admin_site.get_app_list(request) for model in app['models']]
-        self.assertEqual(lists, [reverse('admin:partners_partnerstation_changelist'),
-                                 reverse('admin:partners_partnerreview_changelist')])
+        self.assertEqual(sorted(lists), sorted([reverse('admin:partners_partnerstation_changelist'),
+                                                reverse('admin:partners_partnersong_changelist'),
+                                                reverse('admin:partners_partnerreview_changelist')]))
         self.assertFalse([link for link in links if '/radio_crestin/' in link], links)
         self.assertEqual(permitted(request, OVERVIEW), {})

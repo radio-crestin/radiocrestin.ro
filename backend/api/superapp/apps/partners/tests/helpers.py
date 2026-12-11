@@ -1,7 +1,8 @@
-"""Builders for the portal's tests: synthetic owners, stations, agreements and accounts (never real people)."""
+"""Builders for the partners' tests: synthetic owners, stations, agreements and accounts (never real people)."""
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Stations
 from superapp.apps.radio_crestin.services import agreements
@@ -47,6 +48,13 @@ class PortalTestCase(TestCase):
     def account(self, agreement: Agreement):
         return accounts.create(agreement, PASSWORD)
 
+    def ready_account(self, agreement: Agreement):
+        """A partner's account past the first steps (marked done; the steps themselves are tested apart)."""
+        account = self.account(agreement)
+        account.onboarded_at = timezone.now()
+        account.save(update_fields=['onboarded_at'])
+        return account
+
     def sign_in(self, agreement: Agreement):
         account = self.account(agreement)
         self.client.force_login(account.user)
@@ -55,10 +63,10 @@ class PortalTestCase(TestCase):
     def accept_terms(self):
         version = first_version(self.agreement.kind)
         form = {f'consent_{item["key"]}': 'on' for item in version.consents}
-        return self.client.post(reverse('partners:onboarding_terms'), form)
+        return self.client.post(reverse('admin:partners_start_terms'), form)
 
     def identify(self, **overrides):
-        return self.client.post(reverse('partners:onboarding_ownership'), {**ORGANIZATION, **overrides})
+        return self.client.post(reverse('admin:partners_start_owner'), {**ORGANIZATION, **overrides})
 
     def onboard(self, agreement: Agreement):
         """A signed-in partner past the first steps."""

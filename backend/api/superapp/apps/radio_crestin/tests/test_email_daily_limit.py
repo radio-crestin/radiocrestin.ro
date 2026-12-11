@@ -7,7 +7,9 @@ from zoneinfo import ZoneInfo
 from django.core import mail
 from django.core.cache import cache
 from django.core.mail import EmailMessage, get_connection, send_mail
-from django.test import SimpleTestCase, override_settings
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
 from ..mail import CAPPED_BACKEND, cap_daily_mail
 from ..mail import capped_backend
@@ -72,7 +74,12 @@ class SettingsTests(SimpleTestCase):
         cap_daily_mail(found)
         self.assertEqual(found['EMAIL_BACKEND'], CAPPED_BACKEND)
         self.assertEqual(found['CAPPED_EMAIL_BACKEND'], 'django.core.mail.backends.smtp.EmailBackend')
-        self.assertEqual(found['EMAIL_DAILY_LIMIT'], 200)
+        self.assertEqual((found['EMAIL_DAILY_LIMIT'], found['EMAIL_DAILY_NOTIFICATION_LIMIT']), (200, 150))
+
+    def test_the_project_limits_password_resets(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.ACCOUNT_RATE_LIMITS['reset_password'], '10/h/ip,3/h/key')
 
 
 @override_settings(**{**CAPPED, 'EMAIL_DAILY_LIMIT': 5, 'EMAIL_DAILY_NOTIFICATION_LIMIT': 3})
@@ -111,3 +118,32 @@ class AccountMailKeepsItsRoomTests(SimpleTestCase):
                 'account/email/password_reset_key', 'partener@exemplu.test',
                 {'password_reset_url': 'https://admin.radiocrestin.ro/x/', 'user': None, 'request': request})
         self.assertTrue(capped_backend.is_account_mail(message))
+
+
+@override_settings(**{**CAPPED, 'EMAIL_DAILY_LIMIT': 10, 'EMAIL_DAILY_NOTIFICATION_LIMIT': 3},
+                   ACCOUNT_RATE_LIMITS={'reset_password': '10/h/ip,3/h/key'})
+@patch.dict('os.environ', {'CONTACT_NOTIFY_EMAILS': ''})
+class PasswordResetMailTests(TestCase):
+    """A password reset goes as account mail once notifications have stopped; one address asks for 3 an hour."""
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+        user = get_user_model().objects.create_user(email='cont@exemplu.test', password='parola-veche-1')
+        user.is_staff = True
+        user.save()
+
+    def reset(self):
+        return self.client.post(reverse('account_reset_password'), {'email': 'cont@exemplu.test'})
+
+    def test_a_password_reset_goes_after_notifications_stop(self):
+        self.assertEqual([send_mail(f'Notificare {i}', 'Text', None, ['statie@exemplu.test']) for i in range(4)],
+                         [1, 1, 1, 0])
+        mail.outbox = []
+        self.reset()
+        self.assertEqual([message.to for message in mail.outbox], [['cont@exemplu.test']])
+
+    def test_one_address_asks_for_three_resets_an_hour(self):
+        for _ in range(4):
+            self.reset()
+        self.assertEqual(len(mail.outbox), 3)

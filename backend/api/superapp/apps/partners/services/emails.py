@@ -35,9 +35,10 @@ def _name(agreement: Agreement) -> str:
 
 
 def _link(agreement: Agreement) -> str:
-    """The portal's terms page for a partner with a login; the access link (to make one) for the others."""
+    """The partner's terms page in the admin for a partner with a login; the access link (to make one) for the
+    others."""
     if PartnerAccount.objects.filter(agreement=agreement).exists():
-        return accounts.absolute('terms')
+        return accounts.absolute('admin:partners_terms')
     return agreement_terms.page_url(agreement)
 
 
@@ -128,7 +129,7 @@ def new_review(review: Reviews, account: PartnerAccount) -> EmailMessage:
     """To the station owner's login: a new review with a message, and the link to its page in the admin."""
     context = {**_review_context(review),
                'reply_url': accounts.portal_url(reverse('admin:partners_partnerreview_change', args=(review.pk,))),
-               'account_url': accounts.portal_url(reverse('admin:index')),
+               'account_url': accounts.portal_url(reverse('admin:partners_account')),
                'max_per_day': MAX_REVIEW_EMAILS_PER_DAY}
     return _message('review_new', context,
                     f'Recenzie nouă pentru {review.station.title}: {review.stars} din 5', account.user.email)

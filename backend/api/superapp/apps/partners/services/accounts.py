@@ -39,8 +39,9 @@ def portal_url(path: str = '') -> str:
     return settings.PARTNER_PORTAL_URL.rstrip('/') + path
 
 
-def absolute(name: str, *args) -> str:
-    return portal_url(reverse(f'partners:{name}', args=args))
+def absolute(url_name: str, *args) -> str:
+    """An admin page's whole address, for emails ("admin:partners_terms")."""
+    return portal_url(reverse(url_name, args=args))
 
 
 def account_of(user) -> PartnerAccount | None:

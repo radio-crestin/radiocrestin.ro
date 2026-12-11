@@ -1,9 +1,10 @@
 from django.apps import AppConfig
+from django.utils.translation import gettext_lazy as _
 
 
 class BackupsConfig(AppConfig):
     name = "superapp.apps.backups"
-    verbose_name = "Backups and Restores"
+    verbose_name = _("Backups and restores")  # translated: the admin shows it (permissions, breadcrumbs)
 
     def ready(self):
         import superapp.apps.backups.signals  # noqa: F401

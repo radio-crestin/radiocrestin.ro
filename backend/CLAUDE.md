@@ -109,7 +109,10 @@ api/superapp/apps/
 - Use `django-unfold` with `SuperAppModelAdmin` for admin
 - Register with `superapp_admin_site` from `superapp.apps.admin_portal.sites`
 - Prefer `autocomplete_fields` for ForeignKey/ManyToMany relationships
-- All user-facing strings must use Django i18n: `_('Text')`
+- All user-facing strings must use Django i18n: `_('Text')`, in English. The admin shows them in Romanian, for
+  everyone: after adding or changing texts, `make messages` (in `api/`) lists what to translate in
+  `api/locale/ro/LC_MESSAGES/django.po`; the rules and the glossary: [docs/admin-romanian.md](docs/admin-romanian.md).
+  Tests run in English; the public API keeps the client's language.
 
 ### Services Pattern
 - Keep services with just two operations: `upsert` and `delete`
@@ -158,8 +161,10 @@ class MyModelAdmin(SuperAppModelAdmin):
   numbers, one aggregate query each and what each means: `services/overview.py`; which stations need attention:
   `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
 - The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`): widgets on it show older buckets as
-  gaps. Uptime keeps only each station's latest report, plus `status_since`, when its current state (up or down)
-  began: the uptime service moves it in the same UPDATE when `is_up` flips ("Down for 2 h · since 14:05").
+  gaps. Longer listener and song numbers come from the daily roll-ups `station_listening_days` and
+  `station_song_days` (`services/listening_days.py`). Uptime keeps only each station's latest report, plus
+  `status_since`, when its current state (up or down) began: the uptime service moves it in the same UPDATE when
+  `is_up` flips ("Down for 2 h · since 14:05").
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
@@ -172,10 +177,12 @@ def extend_superapp_settings(main_settings):
 ## Agreements, station owners and platforms
 - Permission for what the apps carry (App Store guideline 5.2.3), from radio stations and from music producers
   (their songs, for the music on demand). Stations have **owners** (`StationOwner`, admin "Partners"): one
-  owner, one agreement, one login for all its stations in the **partner portal**,
-  https://admin.radiocrestin.ro/parteneri/ (app `partners`, Romanian, not the staff admin): the mailed link
-  `/parteneri/acces/<code>/` makes the login, then the owner accepts the terms, names the titular and updates its
-  stations there. How it works: [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
+  owner, one agreement, one login for all its stations. **Partners work in the admin** (`/portal/`, app
+  `partners`) with their own view: a partner sees only its pages (`PartnerModelAdmin` on proxy models,
+  `partner_view`), the guard (`PartnerGuardMiddleware`) answers 403 to the rest, and the sidebar switches by role
+  (`PARTNER_PAGES`). Never widen a staff admin for partners. The mailed link `/parteneri/acces/<code>/` makes the
+  login; then the owner accepts the terms, names the titular and updates its stations. How it works:
+  [docs/partner-portal.md](docs/partner-portal.md); the owners, agreements and what
   an answer does: [docs/station-owner-agreements.md](docs/station-owner-agreements.md). Each answer is kept
   unchanged as evidence (IP, browser, browser session, the confirmations' exact text, each station's details);
   "Evidence for the App Store" prints them in English. Terms have versions (admin "Terms"): publishing one emails
@@ -203,14 +210,20 @@ def extend_superapp_settings(main_settings):
   out a station whose owner asked to be removed, and, until its owner accepts, the platforms in "Station
   Platforms" settings. A station that shows nowhere is left out of the public lists.
 - The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
-  portal's access page (`web/src/common/utils/partnerPortal.ts`).
+  access page (`web/src/common/utils/partnerPortal.ts`).
 - Reviews (`Reviews`, admin "Reviews"): a station's owner reads them and replies in its own "Reviews" in the admin
   (partners `PartnerReview`); the reply is public (`station_reply`, `station_reply_at` in every review the API
   serves, null once staff hide it), and the reviewer's optional `email` is private (never served or exported; only
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
-  switch in "Contul meu"). How it works:
+  switch in "My account"). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
-- At most 200 emails a day leave the backend, every email counted (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`).
+- A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
+  hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and
+  reviews (`admin/partner_songs.py`); aggregates only, from the daily roll-ups. How they count:
+  [docs/partner-portal.md#numbers-the-home-page-and-songs-in-the-admin](docs/partner-portal.md#numbers-the-home-page-and-songs-in-the-admin).
+- At most 200 emails a day leave the backend, every email counted; notifications stop at 150, the rest is kept for
+  sign-in and password emails (`radio_crestin/mail/`, `EMAIL_DAILY_LIMIT`, `EMAIL_DAILY_NOTIFICATION_LIMIT`). An
+  account email sent outside allauth carries the `X-Radio-Crestin-Mail: account` header (`capped_backend.ACCOUNT_HEADER`).
 
 ## Environment Configuration
 

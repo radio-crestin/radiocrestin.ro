@@ -59,6 +59,11 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.update_announcement_stat_buckets.update_announcement_stat_buckets',
                 'schedule': crontab(minute='*/5'),  # Every 5 minutes
             },
+            # The stations' listening days for the partner portal's statistics (services/listening_days.py).
+            'update-listening-days': {
+                'task': 'superapp.apps.radio_crestin.tasks.update_listening_days.update_listening_days',
+                'schedule': crontab(minute=40),  # Hourly: a day is filled once it is over (after 00:30 in Bucharest)
+            },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute

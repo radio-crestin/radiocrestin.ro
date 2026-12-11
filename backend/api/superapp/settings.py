@@ -17,7 +17,6 @@ from pathlib import Path
 import dj_database_url
 from django.core.management.utils import get_random_secret_key
 from django.templatetags.static import static
-from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -235,7 +234,10 @@ LOGGING = {
 ######################################################################
 # Localization
 ######################################################################
-LANGUAGE_CODE = "en"
+# The admin, the account pages and everything made outside a request (emails, notifications) are in Romanian, for
+# everyone: no other language to choose. The public API keeps answering in the client's language, English by default
+# (radio_crestin/middleware.py PublicApiLanguageMiddleware). The catalogue and its commands: docs/admin-romanian.md.
+LANGUAGE_CODE = "ro"
 
 # Romania's: the admin's dates and times, its "today" and the Overview's days. Celery beat doesn't follow it: the
 # schedules run on UTC (CELERY_TIMEZONE, tasks/celery_entrypoint.py), so each task keeps its UTC time.
@@ -245,13 +247,13 @@ USE_I18N = True
 USE_L10N = True
 USE_TZ = True
 
-LANGUAGES = (
-    ("en", _("English")),
-    ("ro", _("Română")),
-    ("de", _("German")),
-)
+LANGUAGES = [("ro", "Română")]
 LOCALE_PATHS = [os.path.join(BASE_DIR, 'locale')]
 LANGUAGE_COOKIE_NAME = 'django_language'
+# Romanian dates in the theme's way ("15 oct 2026, 11:21"); English and German from the theme.
+FORMAT_MODULE_PATH = ["superapp.formats", "superapp.apps.admin_portal.ui.formats"]
+# Tests assert the English source text: they run in English (superapp/test_runner.py).
+TEST_RUNNER = "superapp.test_runner.EnglishTestRunner"
 
 ######################################################################
 # Static
@@ -340,6 +342,8 @@ def _brand(name):
 
 UNFOLD = {
     "SIDEBAR": {"show_all_applications": False},
+    # Romanian only: no language switch in the account menu.
+    "SHOW_LANGUAGES": False,
     "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
     "SITE_ICON": {"light": _brand("android-chrome-192x192.png"), "dark": _brand("android-chrome-192x192.png")},
     "SITE_FAVICONS": [
@@ -410,10 +414,21 @@ from superapp.apps.radio_crestin.sidebar import fold_shared_groups
 
 fold_shared_groups(globals())
 
+# The public API keeps the language it had (radio_crestin/middleware.py says why): right after LocaleMiddleware.
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.locale.LocaleMiddleware") + 1,
+    "superapp.apps.radio_crestin.middleware.PublicApiLanguageMiddleware",
+)
+
 # Every email goes through the daily limit (EMAIL_DAILY_LIMIT, 200): radio_crestin/mail/capped_backend.py.
 from superapp.apps.radio_crestin.mail import cap_daily_mail
 
 cap_daily_mail(globals())
+
+# Password resets name an address anyone can type, and each one sends an email (to an unknown address too: "no
+# account with that address"): fewer than allauth's default 20/m/ip, 5/m/key, so they can't use up the day's account
+# mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
+ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
 
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
