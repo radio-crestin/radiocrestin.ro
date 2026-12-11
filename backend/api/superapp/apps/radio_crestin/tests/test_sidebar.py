@@ -170,10 +170,12 @@ class PartnerSidebarTests(PortalTestCase):
     def test_a_partner_page_shows_what_waits_on_it_as_a_badge(self):
         # The partners app counts (PARTNER_COUNTS names its callables); the sidebar shows the number.
         partner = self.account(station_agreement('radio-unu')).user
-        counts = {path: (lambda request, n=n: n) for n, path in enumerate(sidebar_module.PARTNER_COUNTS.values(), 3)}
+        waiting = {'partners.partnerstation': 2, 'partners.partnerreview': 3}
+        self.assertEqual(set(sidebar_module.PARTNER_COUNTS), set(waiting))
+        counts = {sidebar_module.PARTNER_COUNTS[link]: (lambda request, n=n: n) for link, n in waiting.items()}
         with patch('superapp.apps.admin_portal.sidebar.import_string', side_effect=counts.__getitem__):
             shown = badges(partner)
-        self.assertEqual(shown['Reviews'], '3')
+        self.assertEqual((shown['My stations'], shown['Reviews']), ('2', '3'))
         self.assertFalse(shown['Home'])
 
     def test_a_producer_has_no_stations_nor_reviews(self):
