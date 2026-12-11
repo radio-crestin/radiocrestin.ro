@@ -542,8 +542,8 @@ class _NowPlaying extends StatelessWidget {
   Widget build(BuildContext context) {
     final station = playing.station;
     final item = playing.playlistItem;
-    // The station's line, the song's (the station's name without one) and
-    // the artist's, always: nothing moves when a song starts or ends.
+    // The artist's line, the song's and the station's, always, the first
+    // two empty without a song: nothing moves when a song starts or ends.
     final song = TvHomeText.song(station);
     final title = item?.title ?? song.title;
     final artist = station.isPlaylist ? '' : song.artist;
@@ -644,6 +644,27 @@ class _SongAndStation extends StatelessWidget {
           const TvRestingLyricsNotice(),
           const SizedBox(height: 7),
         ],
+        // Too long, a line ends in "…" and now and then slides to its end;
+        // the song's later, so the two don't move together. Laid out also
+        // when empty (blank), so the block keeps its height and the lines
+        // their place, as Apple TV's: the artist, the song, the station.
+        TvMarqueeText(TvHomeText.keepsLine(artist),
+            truncatesAtRest: true,
+            style: const TextStyle(
+              color: Color(0xD9FFFFFF),
+              fontSize: 14,
+              shadows: _textShadow,
+            )),
+        TvMarqueeText(TvHomeText.keepsLine(title),
+            truncatesAtRest: true,
+            startDelay: const Duration(seconds: 6),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              shadows: _textShadow,
+            )),
+        const SizedBox(height: 4),
         Row(
           children: [
             Text(station.toUpperCase(), style: _stationStyle),
@@ -660,27 +681,6 @@ class _SongAndStation extends StatelessWidget {
             TvPlayingBars(isPlaying: isPlaying, height: 10),
           ],
         ),
-        const SizedBox(height: 4),
-        // Too long, a line ends in "…" and now and then slides to its end;
-        // the artist's later, so the two don't move together.
-        TvMarqueeText(title,
-            truncatesAtRest: true,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              shadows: _textShadow,
-            )),
-        // Laid out even without an artist (blank), so the block keeps its
-        // height and the lines above it their place.
-        TvMarqueeText(artist.isEmpty ? ' ' : artist,
-            truncatesAtRest: true,
-            startDelay: const Duration(seconds: 6),
-            style: const TextStyle(
-              color: Color(0xD9FFFFFF),
-              fontSize: 14,
-              shadows: _textShadow,
-            )),
       ],
     );
   }

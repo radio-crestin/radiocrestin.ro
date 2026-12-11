@@ -980,8 +980,8 @@ void main() {
     });
 
     test(
-        'a station that names no song shows its name on the song\'s line, '
-        'the artist\'s line empty in its place, on its page, its card, '
+        'the artist stands over the song; a station that names no song '
+        'leaves both lines empty in their place, on its page, its card, '
         '"Se aude acum" and the resting screen', (app) async {
       var pressedAt = await app.pressCard(Stations.alpha);
       await expectPlays(app, Stations.alpha, since: pressedAt);
@@ -995,30 +995,34 @@ void main() {
           w is TvCircleButton && (w.label == 'Pauză' || w.label == 'Redă')));
       final songAt =
           app.tester.getRect(marquee(Stations.alpha.songTitle)).topLeft;
+      final artistAt =
+          app.tester.getRect(inPane(find.text(Stations.alpha.songArtist)));
+      expect(artistAt.bottom, lessThanOrEqualTo(songAt.dy),
+          reason: 'the artist over the song');
       final playAt = app.tester.getRect(play).topLeft;
 
       pressedAt = await app.pressCard(Stations.noSong);
       await expectPlays(app, Stations.noSong, since: pressedAt);
       await app.pumpFor(const Duration(seconds: 1));
       const name = 'E2E No Song';
-      expect(marquee(name), findsOneWidget,
-          reason: 'its name on the song\'s line; ${app.describe()}');
+      expect(marquee(name), findsNothing,
+          reason: 'its name not on the song\'s line; ${app.describe()}');
       expect(inPane(find.text(name.toUpperCase())), findsOneWidget,
-          reason: 'and on the station\'s line, where it always is');
-      expect(app.tester.getRect(marquee(name)).topLeft, songAt,
-          reason: 'where a song stands');
+          reason: 'only on the station\'s line, where it always is');
+      expect(app.tester.getRect(marquee(' ')).topLeft, songAt,
+          reason: 'the song\'s line empty, where a song stands');
       expect(app.tester.getRect(play).topLeft, playAt,
           reason: 'the buttons where they are under a song and its artist');
 
       await app.tester.binding.handlePopRoute();
       await app.waitFor(() => app.focusedCardSlug == Stations.noSong.slug,
           reason: 'Back to its card');
-      expect(app.focusedLabel, '$name, $name',
-          reason: 'its card\'s song line names the station');
-      await app.pressRemoteUntil(
-          LogicalKeyboardKey.arrowUp, () => onNowPlaying(app, Stations.noSong),
+      expect(app.focusedLabel, name,
+          reason: 'its card\'s song line empty');
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowUp,
+          () => app.focusedLabel?.startsWith('Se aude acum') ?? false,
           reason: 'Up to reach what plays', presses: 12);
-      expect(app.focusedLabel, 'Se aude acum: $name, pe $name');
+      expect(app.focusedLabel, 'Se aude acum: $name');
 
       await app.pressRemote(LogicalKeyboardKey.select);
       await app.waitFor(() => focusedButton(app) == 'Pauză',
@@ -1031,17 +1035,20 @@ void main() {
       final resting = find.byType(TvRestingScreen);
       await app.waitFor(() => resting.evaluate().isNotEmpty,
           reason: 'the playing screen');
+      Finder onResting(Finder finder) =>
+          find.descendant(of: resting, matching: finder);
       expect(
-          find.descendant(
-              of: resting,
-              matching: find.byWidgetPredicate(
-                  (w) => w is TvMarqueeText && w.text == name)),
-          findsOneWidget,
-          reason: 'the playing screen\'s song line names the station');
+          onResting(find.byWidgetPredicate(
+              (w) => w is TvMarqueeText && w.text == name)),
+          findsNothing,
+          reason: 'the playing screen\'s song line doesn\'t name the station');
       expect(
-          find.descendant(of: resting, matching: find.text(name.toUpperCase())),
-          findsOneWidget,
-          reason: 'its station line too, where it always is');
+          onResting(find.byWidgetPredicate(
+              (w) => w is TvMarqueeText && w.text == ' ')),
+          findsNWidgets(2),
+          reason: 'the artist\'s and the song\'s lines empty in their place');
+      expect(onResting(find.text(name.toUpperCase())), findsOneWidget,
+          reason: 'its station line, under them, where it always is');
     });
   });
 

@@ -597,30 +597,30 @@ class _Info extends StatelessWidget {
     final model = pane.model;
     final item = model.isPlaylist ? model.playlistItem : null;
     final isRadio = !station.isTv && !station.isPlaylist;
-    // Apple TV's `HomeHeroText.title` and `subtitle`; a radio without a
-    // song names itself on the song's line ([TvHomeText.song]).
-    final song = TvHomeText.song(station);
-    final title = item?.title ?? (isRadio ? song.title : station.title);
-    final subtitle = isRadio ? song.artist : TvHomeText.cardSubtitle(station);
+    final stationLine = _StationLine(model: model, station: station);
+    // A radio: its name, the artist, then the song, both lines kept empty
+    // without them ([TvHomeText.song]), as Apple TV's station page.
+    if (isRadio) {
+      final song = TvHomeText.song(station);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          stationLine,
+          const SizedBox(height: 4),
+          _SecondLine(text: song.artist),
+          const SizedBox(height: 3),
+          _TitleLine(text: song.title),
+        ],
+      );
+    }
+    // Apple TV's `HomeHeroText.title` and `subtitle`.
+    final subtitle = TvHomeText.cardSubtitle(station);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _StationLine(model: model, station: station),
+        stationLine,
         const SizedBox(height: 4),
-        AnimatedSwitcher(
-          duration: TvLook.contentChange,
-          layoutBuilder: _topLeft,
-          child: TvMarqueeText(
-            title,
-            key: ValueKey(title),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              shadows: heroTextShadow,
-            ),
-          ),
-        ),
+        _TitleLine(text: item?.title ?? station.title as String),
         const SizedBox(height: 3),
         if (station.isPlaylist)
           _PlaylistLine(
@@ -630,32 +630,70 @@ class _Info extends StatelessWidget {
             onArrow: (to) => pane.actions.onArrow(TvSpot.playlistLine, 0, to),
           )
         else
-          SizedBox(
-            height: 20,
-            child: AnimatedSwitcher(
-              duration: TvLook.contentChange,
-              layoutBuilder: _topLeft,
-              child: Text(
-                subtitle,
-                key: ValueKey(subtitle),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: TvColors.textSecondary,
-                  fontSize: 15.5,
-                  shadows: heroTextShadow,
-                ),
-              ),
-            ),
-          ),
+          _SecondLine(text: subtitle),
       ],
     );
   }
+}
 
-  static Widget _topLeft(Widget? current, List<Widget> previous) => Stack(
-        alignment: Alignment.topLeft,
-        children: [...previous, if (current != null) current],
-      );
+Widget _topLeft(Widget? current, List<Widget> previous) => Stack(
+      alignment: Alignment.topLeft,
+      children: [...previous, if (current != null) current],
+    );
+
+/// The page's large line: the song, a playlist's item or the station's
+/// name; one line's height also when empty.
+class _TitleLine extends StatelessWidget {
+  const _TitleLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: TvLook.contentChange,
+      layoutBuilder: _topLeft,
+      child: TvMarqueeText(
+        TvHomeText.keepsLine(text),
+        key: ValueKey(text),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          shadows: heroTextShadow,
+        ),
+      ),
+    );
+  }
+}
+
+/// The page's small line: a radio's artist, or what a TV is.
+class _SecondLine extends StatelessWidget {
+  const _SecondLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 20,
+      child: AnimatedSwitcher(
+        duration: TvLook.contentChange,
+        layoutBuilder: _topLeft,
+        child: Text(
+          text,
+          key: ValueKey(text),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: TvColors.textSecondary,
+            fontSize: 15.5,
+            shadows: heroTextShadow,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A playlist's line under the title, "Listă de redare · 3 piese ›", which

@@ -53,7 +53,9 @@ class TvStationTile extends StatelessWidget {
       onFocusChange: (focused) {
         if (focused) onFocused();
       },
-      semanticLabel: '${station.title}, ${TvHomeText.cardSubtitle(station)}',
+      semanticLabel: [station.title as String, TvHomeText.cardSubtitle(station)]
+          .where((part) => part.isNotEmpty)
+          .join(', '),
       builder: (context, focused, _) => SizedBox(
         width: TvLook.tileSide,
         child: Column(
