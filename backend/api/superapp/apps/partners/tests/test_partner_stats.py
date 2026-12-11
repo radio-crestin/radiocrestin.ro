@@ -343,6 +343,7 @@ class SongsAdminTests(StatsTestCase):
             song = played(self.main if index % 2 else self.kids, f'Cântec {index}', day=self.yesterday, average=index)
             review(self.main, song, 4, 'Da', ip=f'10.0.2.{index}')
             review(self.kids, song, 2, 'Nu', ip=f'10.0.3.{index}')
+        self.list()  # the sidebar's count of reviews waiting for a reply follows the new reviews once
         with CaptureQueriesContext(connection) as many:
             page = self.list()
         self.assertEqual(len(page.context['cl'].result_list), 25)

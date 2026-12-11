@@ -23,6 +23,6 @@ def extend_superapp_settings(main_settings):
             # New terms: the reminder 7 days before they apply, then the tacit acceptance once they do.
             'partners-terms-daily': {
                 'task': 'superapp.apps.partners.tasks.terms.run_terms_schedule',
-                'schedule': crontab(hour=9, minute=0),
+                'schedule': crontab(hour=9, minute=0),  # 09:00 UTC: 11:00 in Romania (12:00 in summer)
             },
         })

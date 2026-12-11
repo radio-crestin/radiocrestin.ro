@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.cache import caches
 from django.utils import timezone, translation
 
+from ...components.charts import ChartPlaceholder
 from ..htmx import is_htmx
 from .filters import DashboardFilters
 from .registry import Rows, WidgetQuery
@@ -90,6 +91,7 @@ class WidgetFragment:
         drawn = replace(self.query, updated=timezone.localtime(computed))
         chart = widget.render(data, drawn) if widget.render and not empty else None
         return {
+            "placeholder": ChartPlaceholder(widget.placeholder_kind()) if empty else None,
             "widget": widget,
             "data": data,
             "chart": chart,

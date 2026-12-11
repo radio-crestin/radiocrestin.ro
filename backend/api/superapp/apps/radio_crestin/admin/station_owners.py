@@ -9,7 +9,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.html import format_html_join
-from django.utils.translation import gettext_lazy as _, ngettext
+from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from unfold.decorators import display
 
@@ -179,7 +179,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
             return AgreementStatus.NOT_SENT, _('Not sent')
         return agreement.status, agreement.get_status_display()
 
-    @display(description=_('Review'), label={'review': 'primary'})
+    @display(description=pgettext_lazy('changes to check', 'Review'), label={'review': 'primary'})
     def review_display(self, obj):
         agreement = getattr(obj, 'agreement', None) if obj else None
         return ('review', _('To review')) if agreement is not None and agreement.to_review else None

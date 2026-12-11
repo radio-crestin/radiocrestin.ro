@@ -38,6 +38,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from django.http import HttpRequest
+from django.utils.functional import Promise
 from django.utils.html import conditional_escape
 from django.utils.module_loading import import_string
 
@@ -130,7 +131,8 @@ def _item(item: dict[str, Any], order: int | None) -> dict[str, Any]:
     children = made.get("items")
     if children:
         made["items"] = [_item(child, None) for child in children]
-        if not made.get("link"):
+        # A parent's own link may be lazy (reverse_lazy): never resolve it here, before the URLs load.
+        if not isinstance(made.get("link"), Promise) and not made.get("link"):
             made["link"] = TOGGLE_LINK
     return made
 
