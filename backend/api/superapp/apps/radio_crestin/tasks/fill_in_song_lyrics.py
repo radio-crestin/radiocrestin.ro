@@ -17,7 +17,7 @@ RUN_SECONDS = 8 * 60
 LOCK_KEY = 'radio_crestin:fill_in_song_lyrics'
 
 
-@shared_task(ignore_result=True, time_limit=RUN_SECONDS + 120)
+@shared_task(ignore_result=True, time_limit=RUN_SECONDS + 120, soft_time_limit=RUN_SECONDS + 120)
 def fill_in_song_lyrics():
     if not cache.add(LOCK_KEY, 1, RUN_SECONDS + 120):
         logger.info('LRCLIB lyrics: the previous run is still going')
