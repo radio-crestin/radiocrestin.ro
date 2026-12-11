@@ -1,0 +1,30 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}The partner's terms (views/terms.py TermsPage): a new version to accept, then every decision so far.{% endcomment %}
+{% block page %}
+<div class="el-stack-lg max-w-2xl">
+    {% if pending %}
+    <section class="el-card" id="accept">
+        <div class="el-card-head"><h2>{% blocktranslate with title=pending.title %}New terms: {{ title }}{% endblocktranslate %}</h2></div>
+        <div class="el-card-body el-stack">
+            <p class="m-0 text-text">{% blocktranslate with day=pending.effective_at|date:"DATE_FORMAT" %}They apply from {{ day }}. If you don't answer by then, they count as accepted.{% endblocktranslate %}</p>
+            {% if pending.summary %}<div class="el-stack-sm"><span class="el-label">{% translate "What changes" %}</span><p class="m-0 text-text-2 whitespace-pre-line">{{ pending.summary }}</p></div>{% endif %}
+            <p class="m-0 text-text-2">{% translate "The full text:" %} <a class="el-link" href="{{ pending.url }}" target="_blank" rel="noopener">{{ pending.url }}</a></p>
+            <form class="el-stack" method="post" novalidate>
+                {% csrf_token %}
+                {% include "partners/admin/errors.html" %}
+                {% include "partners/admin/terms_checks.html" %}
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="el-btn el-btn-primary">{% translate "I accept the new terms" %}</button>
+                    <a class="el-btn" href="{% url 'admin:partners_terms_reject' %}">{% translate "I reject them" %}</a>
+                </div>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "What you accepted" %}</h2></div>
+        <div class="el-card-body">{% include "partners/admin/decisions.html" %}</div>
+    </section>
+</div>
+{% endblock %}

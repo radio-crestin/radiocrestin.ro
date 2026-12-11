@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.urls import reverse
@@ -37,7 +39,7 @@ class AccessLinkTests(PortalTestCase):
         self.assertEqual(self.agreement.status, AgreementStatus.OPENED)
 
         response = self.set_password()
-        self.assertRedirects(response, reverse('partners:home'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
         user = get_user_model().objects.get(email='radio@exemplu.test')
         # Partners sign in to the admin: staff, in the "Parteneri" group, kept on their pages by the guard.
         self.assertTrue(user.is_staff)
@@ -48,7 +50,7 @@ class AccessLinkTests(PortalTestCase):
         self.assertEqual(user.partner_account.agreement, self.agreement)
         self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
         # The first step after the password is the terms.
-        self.assertRedirects(self.client.get(reverse('partners:home')), reverse('partners:onboarding_terms'))
+        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))
 
     def test_weak_or_different_passwords_are_refused_in_romanian(self):
         response = self.set_password(password='parola')
@@ -62,15 +64,13 @@ class AccessLinkTests(PortalTestCase):
         self.set_password()
         self.client.logout()
         response = self.client.get(access(self.agreement.code))
-        self.assertRedirects(response, reverse('partners:login'), fetch_redirect_response=False)
-        login = self.client.get(reverse('partners:login'))
-        self.assertContains(login, 'value="radio@exemplu.test"')
+        self.assertRedirects(response, reverse('account_login') + '?next=/portal/', fetch_redirect_response=False)
 
     def test_a_forwarded_link_cannot_take_the_account_over(self):
         self.set_password()
         self.client.logout()
         response = self.set_password(password='Parola-hotului-77')
-        self.assertRedirects(response, reverse('partners:login'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('account_login') + '?next=/portal/', fetch_redirect_response=False)
         self.assertNotIn('_auth_user_id', self.client.session)
         user = get_user_model().objects.get(email='radio@exemplu.test')
         self.assertTrue(user.check_password(PASSWORD))
@@ -114,50 +114,46 @@ class SignInTests(PortalTestCase):
         self.agreement = station_agreement('radio-exemplu')
         self.user = self.account(self.agreement).user
 
-    def test_a_partner_signs_in_and_lands_in_the_portal(self):
-        response = self.client.post(reverse('partners:login'), {'login': 'radio@exemplu.test', 'password': PASSWORD})
-        self.assertRedirects(response, reverse('partners:home'), fetch_redirect_response=False)
+    def sign_in(self, password=PASSWORD):
+        return self.client.post(reverse('account_login') + '?next=/portal/',
+                                {'login': 'radio@exemplu.test', 'password': password})
+
+    def test_a_partner_signs_in_to_the_admin_and_lands_on_its_first_step(self):
+        response = self.sign_in()
+        self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))
 
     def test_a_wrong_password_is_refused_and_counts_toward_the_lockout(self):
         from superapp.apps.authentication.models import SignInLockout
 
-        response = self.client.post(reverse('partners:login'), {'login': 'radio@exemplu.test', 'password': 'gresit'})
+        response = self.sign_in('gresit')
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
         self.assertTrue(SignInLockout.objects.exists())
 
-    def test_staff_signing_in_there_go_to_the_admin(self):
-        staff = get_user_model().objects.create_user('staff@exemplu.test', 'Staff-parola-55')
-        staff.is_staff = True
-        staff.save()
-        response = self.client.post(reverse('partners:login'), {'login': 'staff@exemplu.test',
-                                                                'password': 'Staff-parola-55'})
-        self.assertEqual(response.status_code, 302)
-        self.assertNotIn('/parteneri/', response['Location'])
-
     def test_partners_reach_only_their_part_of_the_admin(self):
         self.client.force_login(self.user)
-        self.assertEqual(self.client.get('/portal/').status_code, 200)
+        self.assertRedirects(self.client.get('/portal/'), reverse('admin:partners_start_terms'))
         self.assertEqual(self.client.get(reverse('admin:radio_crestin_stations_changelist')).status_code, 403)
+
+    def test_the_old_portal_addresses_go_to_the_admin(self):
+        for path in ('/parteneri/', '/parteneri/statii/3/', '/parteneri/autentificare/'):
+            self.assertRedirects(self.client.get(path), reverse('admin:index'), fetch_redirect_response=False)
 
     def test_signing_out(self):
         self.client.force_login(self.user)
-        response = self.client.post(reverse('partners:logout'))
-        self.assertRedirects(response, reverse('partners:login'), fetch_redirect_response=False)
+        self.client.post(reverse('admin:logout'))
         self.assertNotIn('_auth_user_id', self.client.session)
 
-    def test_a_forgotten_password_mails_a_romanian_link_to_the_portal(self):
-        response = self.client.post(reverse('partners:password_reset'), {'email': 'radio@exemplu.test'})
-        self.assertRedirects(response, reverse('partners:password_reset_done'), fetch_redirect_response=False)
+    def test_a_forgotten_password_mails_the_partners_romanian_email(self):
+        response = self.client.post(reverse('account_reset_password'), {'email': 'radio@exemplu.test'})
+        self.assertEqual(response.status_code, 302)
         message = mail.outbox[-1]
         self.assertIn('parolă nouă', message.subject.lower())
-        link = next(line for line in message.body.splitlines() if '/parteneri/parola-noua/' in line).strip()
-        path = link.removeprefix('https://admin.exemplu.test')
-        # The key moves out of the address, then the new password signs the partner in.
-        form = self.client.get(path)
+        link = next(line for line in message.body.splitlines() if '/accounts/password/reset/key/' in line).strip()
+        # The key moves out of the address, then the new password is set.
+        form = self.client.get(urlsplit(link).path)
         self.assertEqual(form.status_code, 302)
-        page = self.client.get(form['Location'])
-        self.assertContains(page, 'Alegeți parola nouă')
         done = self.client.post(form['Location'], {'password1': 'Parola-noua-2027', 'password2': 'Parola-noua-2027'})
         self.assertEqual(done.status_code, 302)
         self.user.refresh_from_db()

@@ -225,14 +225,14 @@ class HomeTests(StatsTestCase):
 
     def test_an_owner_of_one_station_has_no_picker_nor_stations_list(self):
         single = station_agreement('radio-singur', email='singur@exemplu.test')
-        user = self.account(single).user
+        user = self.ready_account(single).user
         page = self.home(user)
         self.assertNotContains(page, 'All stations')
         self.assertNotIn('stations', [cell.widget.slug for cell in page.context['dashboard'].cells])
         self.assertEqual(self.widget('stations', user).status_code, 403)
 
     def test_a_producer_has_no_numbers(self):
-        producer = self.account(producer_agreement()).user
+        producer = self.ready_account(producer_agreement()).user
         page = self.home(producer)
         self.assertEqual(page.status_code, 200)
         self.assertNotIn('dashboard', page.context)
@@ -306,7 +306,7 @@ class SongsAdminTests(StatsTestCase):
         self.assertEqual(self.status(reverse('admin:partners_partnersong_changelist'), self.staff), 403)
         self.assertEqual(self.status(reverse('admin:partners_partnersong_change', args=(mine.pk,)), self.staff), 403)
         self.assertEqual(self.status(reverse('admin:radio_crestin_songs_changelist')), 403)
-        producer = self.account(producer_agreement()).user
+        producer = self.ready_account(producer_agreement()).user
         self.client.force_login(producer)
         self.assertEqual(self.client.get(reverse('admin:partners_partnersong_changelist')).status_code, 403)
 

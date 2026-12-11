@@ -1,21 +1,22 @@
 """The partners' middleware.
 
-- PortalLanguageMiddleware: the old portal (/parteneri/) speaks Romanian, whatever the browser asks for.
-- PartnerGuardMiddleware: a partner reaches only its own part of the admin (/portal/).
+- PortalLanguageMiddleware: the mailed link's page (/parteneri/acces/…) speaks Romanian, whatever the browser asks.
+- PartnerGuardMiddleware: a partner reaches only its own part of the admin (/portal/), and the first steps first.
 """
 from __future__ import annotations
 
 from functools import cache
 
 from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import translation
 
 from . import access
-from .adapters import PORTAL_PREFIX
 from .partner_admin import PartnerModelAdmin, is_partner_safe
 
 PORTAL_LANGUAGE = 'ro'
+PORTAL_PREFIX = '/parteneri/'
 
 # The admin's own pages a partner may open: its account, the shell (search, shortcuts, notifications, appearance)
 # and the dashboard's widgets (each checks its own permission). Each is the signed-in person's own or shows only
@@ -28,6 +29,12 @@ PARTNER_ADMIN_URLS = frozenset({
     'settings', 'settings_personal', 'settings_profile', 'settings_appearance', 'settings_appearance_apply',
     'settings_notifications', 'settings_notifications_apply',
     'ui_dashboard_widget', 'ui_dashboard_catalogue', 'ui_dashboard_layout',
+})
+# What a partner on its first steps may open besides them (the step pages send it to its step themselves).
+DURING_STEPS = frozenset({
+    'partners_start_terms', 'partners_start_owner', 'logout', 'jsi18n', 'ui_favicon', 'ui_preferences',
+    'notifications_panel', 'notifications_poll', 'notifications_read_all', 'notifications_read',
+    'notifications_dismiss', 'settings_appearance_apply',
 })
 # What a partner admin's URLs leave out: the staff tools PartnerModelAdmin turns off.
 STAFF_ONLY_SUFFIXES = (
@@ -43,9 +50,11 @@ class PortalLanguageMiddleware:
     def __call__(self, request):
         if not request.path_info.startswith(PORTAL_PREFIX):
             return self.get_response(request)
-        translation.activate(PORTAL_LANGUAGE)
-        request.LANGUAGE_CODE = PORTAL_LANGUAGE
-        response = self.get_response(request)
+        with translation.override(PORTAL_LANGUAGE):
+            request.LANGUAGE_CODE = PORTAL_LANGUAGE
+            response = self.get_response(request)
+            if hasattr(response, 'render') and callable(response.render) and not response.is_rendered:
+                response.render()  # a TemplateResponse renders after the middleware: in Romanian still
         response.headers.setdefault('Content-Language', PORTAL_LANGUAGE)
         return response
 
@@ -82,7 +91,8 @@ def partner_may_open(request, view_func) -> bool:
 
 class PartnerGuardMiddleware:
     """A partner signed in to the admin opens only its own pages (`partner_view`, the partner admins) and the
-    admin's pages listed in PARTNER_ADMIN_URLS; anything else of the admin answers 403. Staff are not touched."""
+    admin's pages listed in PARTNER_ADMIN_URLS; anything else of the admin answers 403. Until its first steps are
+    done (terms, owner) every other page sends it to the step it is on. Staff are not touched."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -95,4 +105,9 @@ class PartnerGuardMiddleware:
             return None
         if not partner_may_open(request, view_func):
             raise PermissionDenied
+        from .views.pages import current_step, step_url
+
+        account = access.account_for(request)
+        if request.resolver_match.url_name not in DURING_STEPS and current_step(account) is not None:
+            return redirect(step_url(account))
         return None

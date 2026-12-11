@@ -1,0 +1,31 @@
+{% extends "partners/admin/form.html" %}
+{% load i18n ui unfold %}
+{% comment %}A station's details (views/stations.py StationEditPage): the station, then its contacts.{% endcomment %}
+{% block before %}
+    {% if removal %}{% component "ui/components/callout.html" with tone="warn" icon="warning" %}<span>{% translate "You asked to remove this station. We check it within 7 days. Saving the details below cancels the request." %}</span>{% endcomponent %}{% endif %}
+{% endblock %}
+{% block fields %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "The station" %}</h2></div>
+        <div class="el-card-body el-stack">
+            {% include "partners/admin/field.html" with field=form.name %}
+            {% include "partners/admin/field.html" with field=form.logo %}
+            {% include "partners/admin/field.html" with field=form.stream_url %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% include "partners/admin/field.html" with field=form.website %}
+                {% include "partners/admin/field.html" with field=form.facebook %}
+            </div>
+        </div>
+    </section>
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "The station's contacts" %}</h2></div>
+        <div class="el-card-body el-stack">
+            <p class="m-0 text-text-2">{% url 'admin:partners_contacts' as contacts_url %}{% blocktranslate %}Leave a field empty and we show the owner's public contacts (<a class="el-link" href="{{ contacts_url }}">see them here</a>).{% endblocktranslate %}</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {% include "partners/admin/field.html" with field=form.public_email %}
+                {% include "partners/admin/field.html" with field=form.phone %}
+                {% include "partners/admin/field.html" with field=form.whatsapp %}
+            </div>
+        </div>
+    </section>
+{% endblock %}
