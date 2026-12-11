@@ -28,9 +28,9 @@ def change(model, pk, suffix=''):
     return reverse(f'admin:radio_crestin_{model._meta.model_name}_change', args=(pk,)) + suffix
 
 
-def with_uptime(station, is_up=True, raw_data=None, latency_ms=120):
+def with_uptime(station, is_up=True, raw_data=None, latency_ms=120, at=None):
     station.latest_station_uptime = StationsUptime.objects.create(
-        station=station, timestamp=timezone.now(), is_up=is_up, latency_ms=latency_ms,
+        station=station, timestamp=at or timezone.now(), is_up=is_up, latency_ms=latency_ms,
         raw_data=POD_REPORT if raw_data is None else raw_data)
     station.save(update_fields=['latest_station_uptime'])
     return station
@@ -63,6 +63,7 @@ class StationsThemeTestCase(TestCase):
         cls.unchecked = with_song(with_uptime(make_station('unchecked-radio', check_uptime=False), raw_data=SKIPPED))
         cls.stale = with_song(with_uptime(make_station('stale-radio')), started=timezone.now() - timedelta(hours=5))
         cls.silent = with_song(with_uptime(make_station('silent-radio')), name='')
+        cls.quiet = with_song(with_uptime(make_station('quiet-radio'), at=timezone.now() - timedelta(minutes=30)))
         cls.playlist = with_uptime(make_station('playlist-station', station_type=StationKind.PLAYLIST,
                                                 transcode_enabled=False))
         cls.group = StationGroups.objects.create(name='Muzică', slug='muzica')
@@ -81,7 +82,7 @@ class StationsListTests(StationsThemeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'src="https://example.com/logo.png"')
         self.assertContains(response, change(Stations, 0))
-        for words in ('Live', 'Down', 'Disabled', 'Private', 'Not checked'):
+        for words in ('Live', 'Down', 'Not reporting', 'Disabled', 'Private', 'Not checked'):
             self.assertContains(response, f'>{words}</span>')
         self.assertContains(response, 'Cântec nou — Artist')
         self.assertContains(response, 'Muzică')
@@ -94,11 +95,12 @@ class StationsListTests(StationsThemeTestCase):
         self.assertEqual(statuses['off-radio'], show.DISABLED)
         self.assertEqual(statuses['private-radio'], show.PRIVATE)
         self.assertEqual(statuses['unchecked-radio'], show.UNCHECKED)
+        self.assertEqual(statuses['quiet-radio'], show.NOT_REPORTING)  # no uptime report for 30 minutes
 
     def test_the_tabs_ask_the_real_questions(self):
         expected = {
             'live': {0, self.stale.pk, self.silent.pk, self.playlist.pk},
-            'attention': {self.down.pk, self.stale.pk},  # the Overview's "View more"
+            'attention': {self.down.pk, self.stale.pk, self.quiet.pk},  # the Overview's "View more"
             'down': {self.down.pk},
             'stale': {self.stale.pk, self.silent.pk},
             'disabled': {self.off.pk},
@@ -328,11 +330,15 @@ class LiveListsTests(StationsThemeTestCase):
         url = reverse('admin:radio_crestin_stationsuptime_changelist')
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        for words in ('Up', 'Down', 'Not checked', 'Station disabled'):
+        for words in ('Up', 'Down', 'Not reporting', 'Not checked', 'Station disabled'):
             self.assertContains(response, f'>{words}</span>')
         self.assertContains(response, 'Its streaming pod')
         down = self.client.get(f'{url}?view=down')
         self.assertEqual({row.station_id for row in down.context['cl'].result_list}, {self.down.pk})
+        quiet = self.client.get(f'{url}?view=not_reporting')
+        self.assertEqual({row.station_id for row in quiet.context['cl'].result_list}, {self.quiet.pk})
+        up = self.client.get(f'{url}?view=up')
+        self.assertNotIn(self.quiet.pk, {row.station_id for row in up.context['cl'].result_list})
         unchecked = self.client.get(f'{url}?view=not_checked')
         self.assertEqual({row.station_id for row in unchecked.context['cl'].result_list}, {self.unchecked.pk})
         self.assertEqual(self.client.get(change(StationsUptime, self.zero.latest_station_uptime_id)).status_code, 200)

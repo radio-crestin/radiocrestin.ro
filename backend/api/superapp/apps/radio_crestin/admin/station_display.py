@@ -17,26 +17,39 @@ from ..services.song_thumbnail import clean_song_thumbnail_url
 # A radio whose song started this long ago, or that has no song, has stale metadata: its scraper or its stream's
 # titles stopped (or repeat). The Overview's "no new song" (services/station_health.py), so both agree.
 STALE_AFTER = station_health.NO_NEW_SONG_AFTER
+# Its pod and the uptime task report every minute: no report for this long, and nothing is watching it (the Overview's).
+NOT_REPORTING_AFTER = station_health.NOT_REPORTING_AFTER
 
-LIVE, DOWN, PRIVATE, DISABLED, UNCHECKED = 'live', 'down', 'private', 'disabled', 'unchecked'
+LIVE, DOWN, NOT_REPORTING, PRIVATE, DISABLED, UNCHECKED = (
+    'live', 'down', 'not_reporting', 'private', 'disabled', 'unchecked')
 # Unfold's label types (@display(label=...)), drawn as the theme's badges.
-STATION_STATUS_LABELS = {LIVE: 'success', DOWN: 'danger', PRIVATE: 'info', DISABLED: '', UNCHECKED: 'warning'}
+STATION_STATUS_LABELS = {
+    LIVE: 'success', DOWN: 'danger', NOT_REPORTING: 'warning', PRIVATE: 'info', DISABLED: '', UNCHECKED: 'warning',
+}
 STATION_STATUS_WORDS = {
-    LIVE: _('Live'), DOWN: _('Down'), PRIVATE: _('Private'), DISABLED: _('Disabled'), UNCHECKED: _('Not checked'),
+    LIVE: _('Live'), DOWN: _('Down'), NOT_REPORTING: _('Not reporting'), PRIVATE: _('Private'),
+    DISABLED: _('Disabled'), UNCHECKED: _('Not checked'),
 }
 
 
+def not_reporting(uptime):
+    """No uptime report at all, or none for NOT_REPORTING_AFTER (as the Overview's "Not reporting")."""
+    return uptime is None or uptime.timestamp < timezone.now() - NOT_REPORTING_AFTER
+
+
 def station_status(station):
-    """(key, words): disabled first, then down (its latest uptime check failed), private, not checked (no check yet,
-    or checks are off and nothing else reports it), live."""
+    """(key, words): disabled first, then down (its latest uptime check failed), not reporting, private, not checked
+    (checks are off and nothing else reports it), live; in the Overview's order (services/station_health.py)."""
     uptime = station.latest_station_uptime
     if station.disabled:
         key = DISABLED
     elif uptime is not None and not uptime.is_up:
         key = DOWN
+    elif not_reporting(uptime):
+        key = NOT_REPORTING
     elif not station.is_public:
         key = PRIVATE
-    elif uptime is None or uptime_skipped(uptime):
+    elif uptime_skipped(uptime):
         key = UNCHECKED
     else:
         key = LIVE
@@ -60,8 +73,9 @@ def _skipped_uptimes():
 
 
 def live_q():
-    return Q(disabled=False, is_public=True, latest_station_uptime__is_up=True) & ~Q(
-        latest_station_uptime__in=_skipped_uptimes())
+    reported = timezone.now() - NOT_REPORTING_AFTER
+    return Q(disabled=False, is_public=True, latest_station_uptime__is_up=True,
+             latest_station_uptime__timestamp__gte=reported) & ~Q(latest_station_uptime__in=_skipped_uptimes())
 
 
 def down_q():
@@ -116,8 +130,11 @@ def now_playing_stale_q():
 # Uptime rows --------------------------------------------------------------------------------------------------------
 
 UP, NOT_CHECKED = 'up', 'not_checked'
-UPTIME_LABELS = {UP: 'success', DOWN: 'danger', NOT_CHECKED: '', DISABLED: ''}
-UPTIME_WORDS = {UP: _('Up'), DOWN: _('Down'), NOT_CHECKED: _('Not checked'), DISABLED: _('Station disabled')}
+UPTIME_LABELS = {UP: 'success', DOWN: 'danger', NOT_REPORTING: 'warning', NOT_CHECKED: '', DISABLED: ''}
+UPTIME_WORDS = {
+    UP: _('Up'), DOWN: _('Down'), NOT_REPORTING: _('Not reporting'), NOT_CHECKED: _('Not checked'),
+    DISABLED: _('Station disabled'),
+}
 
 
 def uptime_skipped(uptime):
@@ -127,18 +144,28 @@ def uptime_skipped(uptime):
 
 
 def uptime_status(uptime):
-    """(key, words): a disabled station's, one nothing checks (its report says "up" anyway), else up / down."""
+    """(key, words): a disabled station's, down, an old report (not reporting), one nothing checks (its report says
+    "up" anyway), else up."""
     if uptime.station.disabled:
         key = DISABLED
+    elif not uptime.is_up:
+        key = DOWN
+    elif not_reporting(uptime):
+        key = NOT_REPORTING
     elif uptime_skipped(uptime):
         key = NOT_CHECKED
     else:
-        key = UP if uptime.is_up else DOWN
+        key = UP
     return key, UPTIME_WORDS[key]
 
 
 def uptime_up_q():
-    return Q(is_up=True, station__disabled=False) & ~Q(pk__in=_skipped_uptimes())
+    reported = timezone.now() - NOT_REPORTING_AFTER
+    return Q(is_up=True, station__disabled=False, timestamp__gte=reported) & ~Q(pk__in=_skipped_uptimes())
+
+
+def uptime_not_reporting_q():
+    return Q(station__disabled=False, timestamp__lt=timezone.now() - NOT_REPORTING_AFTER)
 
 
 def uptime_not_checked_q():

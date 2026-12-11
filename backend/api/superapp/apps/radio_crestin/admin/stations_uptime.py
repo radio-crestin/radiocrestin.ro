@@ -1,6 +1,6 @@
 """Each station's latest uptime check (one row per station, updated by the streaming pods and the uptime task): the
-"Live" section's second list. Down ones first, then in the stations' order; a badge (Up, Down, Not checked, Station
-disabled), the latency and when it was checked. The rows refresh themselves."""
+"Live" section's second list. Down ones first, then in the stations' order; a badge (Up, Down, Not reporting, Not
+checked, Station disabled), the latency and when it was checked. The rows refresh themselves."""
 from django.contrib import admin
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -29,6 +29,7 @@ class StationsUptimeAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     ui_quick_filters = (
         QuickFilter('up', _("Up"), q=show.uptime_up_q),
         QuickFilter('down', _("Down"), q=Q(is_up=False, station__disabled=False)),
+        QuickFilter('not_reporting', _("Not reporting"), q=show.uptime_not_reporting_q),
         QuickFilter('not_checked', _("Not checked"), q=show.uptime_not_checked_q),
     )
     ui_edit_action = 'menu'  # written by the streaming pods and the uptime task
