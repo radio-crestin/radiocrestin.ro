@@ -160,7 +160,7 @@ def _hours_chart(hours, query):
 
 def _register_hours():
     _add(
-        'busiest_hours', _('Busiest hours'), group=LISTENERS, kind='chart', span=3,
+        'busiest_hours', _('Busiest hours'), group=LISTENERS, kind='chart', span=3, placeholder='bar',
         compute=lambda q: stats.by_hour(_stations(q), q.window), render=_hours_chart,
         empty=lambda hours: not any(hours),
         info=_('Listeners on average at each hour of the day (Romania time) over the chosen dates. ') + DAYS_NOTE,

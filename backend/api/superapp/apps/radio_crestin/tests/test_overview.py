@@ -13,6 +13,8 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from superapp.apps.admin_portal.components.charts import ChartPlaceholder
+from superapp.apps.admin_portal.components.charts.placeholder import KINDS as PLACEHOLDER_KINDS
 from superapp.apps.admin_portal.ui.dashboard.periods import window_between
 from superapp.apps.admin_portal.ui.dashboard.registry import registered
 
@@ -299,6 +301,9 @@ class OverviewPageTests(TestCase):
         self.assertContains(self.fragment('new_messages'), 'Radio Nou')
         self.assertContains(self.fragment('latest_reviews'), 'Frumos')
         self.assertContains(self.fragment('stations_attention'), '/portal/radio_crestin/stations/?view=attention')
+        for slug in ('new_messages', 'latest_reviews', 'listening_now', 'stations_live', 'agreements'):
+            with self.subTest(widget=slug):
+                self.assertNotContains(self.fragment(slug), 'el-chart-ph')  # data: no shaded chart
 
     def test_every_widget_says_what_is_missing_when_empty(self):
         for model in (ContactMessage, Agreement, Reviews, Announcement, StationsNowPlaying, Stations):
@@ -310,6 +315,24 @@ class OverviewPageTests(TestCase):
                 self.assertContains(response, f'<span class="el-wcard-pill">{EMPTY_TEXTS[widget.slug]}</span>',
                                     html=True)
                 self.assertNotContains(response, 'No data')
+                # Under the words, a shaded chart of the widget's kind, hidden from screen readers.
+                self.assertContains(response, f'<div class="el-chart-ph is-{widget.placeholder_kind()}" '
+                                              'aria-hidden="true">')
+
+    def test_a_shaded_chart_is_drawn_the_same_each_time_in_greys_only(self):
+        for kind in (*PLACEHOLDER_KINDS, 'unknown'):
+            with self.subTest(kind=kind):
+                html = str(ChartPlaceholder(kind))
+                self.assertEqual(html, str(ChartPlaceholder(kind)))
+                self.assertIn(f'is-{kind if kind in PLACEHOLDER_KINDS else "line"}"', html)
+                self.assertIn('aria-hidden="true"', html)
+                self.assertNotIn('chart-1', html)  # no colour of real data
+                self.assertNotIn('style=', html)  # the CSP: classes only
+        self.assertEqual(str(ChartPlaceholder('bar')).count('<rect'), 12)
+        self.assertEqual({w.slug: w.placeholder_kind() for w in registered(PAGE) if w.slug in (
+            'agreements', 'app_devices', 'stations_with_song_info', 'reported_listeners', 'top_songs')},
+            {'agreements': 'meter', 'app_devices': 'meter', 'stations_with_song_info': 'line',
+             'reported_listeners': 'metric', 'top_songs': 'list'})
 
     def test_listening_now_counts_only_fresh_reports(self):
         """A local copy of production's data says "No listeners reported" an hour after its last report: its

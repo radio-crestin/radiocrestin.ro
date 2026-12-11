@@ -251,7 +251,7 @@ def _register_inbox():
     )
     _add(
         'agreements', _('Agreements'), group=INBOX_GROUP, kind='chart', span=3, filtered=False, timeout=PERIOD,
-        version=versioned(AGREEMENTS), compute=lambda q: overview.agreements(), render=_agreements_chart,
+        placeholder='meter', version=versioned(AGREEMENTS), compute=lambda q: overview.agreements(), render=_agreements_chart,
         template='radio_crestin/overview/agreements.html', empty=lambda data: not data.total,
         permission='radio_crestin.view_agreement', info=_('Agreements with station owners and music producers.'),
         href='admin:radio_crestin_agreement_changelist',
@@ -285,7 +285,7 @@ def _register_content():
         href='admin:radio_crestin_reviews_changelist',
     )
     _add(
-        'app_devices', _('App devices'), group=APPS, kind='chart', span=2, timeout=PERIOD,
+        'app_devices', _('App devices'), group=APPS, kind='chart', span=2, timeout=PERIOD, placeholder='meter',
         compute=lambda q: overview.app_devices(q.window), render=_devices_chart, empty=lambda data: not data.total,
         permission='radio_crestin.view_appusers',
         info=_('Devices that opened the app in the period, by platform. A device is forgotten 7 days after it '

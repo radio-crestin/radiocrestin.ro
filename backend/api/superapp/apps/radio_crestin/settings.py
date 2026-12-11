@@ -45,15 +45,15 @@ def extend_superapp_settings(main_settings):
             },
             'delete-old-anonymous-users': {
                 'task': 'superapp.apps.radio_crestin.tasks.delete_old_anonymous_users.delete_old_anonymous_users',
-                'schedule': crontab(hour=2, minute=0),  # Daily at 2 AM
+                'schedule': crontab(hour=2, minute=0),  # Daily at 02:00 UTC (04:00 or 05:00 in Romania)
             },
             'delete-old-now-playing-history': {
                 'task': 'superapp.apps.radio_crestin.tasks.delete_old_now_playing_history.delete_old_now_playing_history',
-                'schedule': crontab(hour=2, minute=15),  # Daily at 2:15 AM
+                'schedule': crontab(hour=2, minute=15),  # Daily at 02:15 UTC
             },
             'delete-old-announcement-events': {
                 'task': 'superapp.apps.radio_crestin.tasks.delete_old_announcement_events.delete_old_announcement_events',
-                'schedule': crontab(hour=2, minute=30),  # Daily at 2:30 AM
+                'schedule': crontab(hour=2, minute=30),  # Daily at 02:30 UTC
             },
             'update-announcement-stat-buckets': {
                 'task': 'superapp.apps.radio_crestin.tasks.update_announcement_stat_buckets.update_announcement_stat_buckets',
