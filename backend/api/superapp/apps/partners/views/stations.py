@@ -111,7 +111,7 @@ class StationRemovePage(OneStationMixin, UIPage):
 
 
 def can_ask_to_remove(agreement, station) -> bool:
-    """Not while a removal waits, and never the owner's only station (rejecting the terms is that)."""
+    """Not while a removal waits, and never the owner's only station (deleting the account is that)."""
     return not answers.pending_removal(agreement, station) and len(rc.stations_of(agreement)) > 1
 
 

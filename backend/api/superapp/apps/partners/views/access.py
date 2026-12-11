@@ -120,7 +120,7 @@ class AccessView(View):
         account = PartnerAccount.objects.filter(agreement=self.agreement).first()
         return render(request, LINK, {
             'problem': 'staff', 'agreement': self.agreement, 'account': account,
-            'rejected': terms.rejected_since_invited(self.agreement),
+            'left': terms.left_since_invited(self.agreement),
         })
 
     def form(self, data=None):
@@ -128,10 +128,11 @@ class AccessView(View):
         return PartnerPasswordForm(get_user_model()(email=email), data, initial={'email': email})
 
     def answer(self, request, form):
-        """The password form, or why there is none: the login exists (sign in), the terms were rejected, no
-        address, or the address belongs to another account."""
-        if terms.rejected_since_invited(self.agreement):
-            return render(request, LINK, {'problem': 'rejected', 'agreement': self.agreement})
+        """The password form, or why there is none: the login exists (sign in), the partner deleted its account (or
+        rejected the terms, before 2026-12-11), no address, or the address belongs to another account."""
+        refused = accounts.refusal(self.agreement)
+        if refused in ('deleted', 'rejected'):
+            return render(request, LINK, {'problem': refused, 'agreement': self.agreement})
         account = PartnerAccount.objects.select_related('user').filter(agreement=self.agreement).first()
         if account is not None:
             if request.user.is_authenticated and request.user.pk == account.user_id:

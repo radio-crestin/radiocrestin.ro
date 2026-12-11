@@ -40,20 +40,21 @@ def send_terms_email(kind: str, version_id: int = 0, agreement_id: int = 0, deci
 
 
 @shared_task(soft_time_limit=60, time_limit=60)
-def send_rejection_emails(decision_id: int, email: str, station_titles: list):
+def send_leaving_emails(decision_id: int, email: str, station_titles: list):
     """The partner's confirmation and the team's notice; one failing doesn't stop the other."""
     decision = TermsDecision.objects.select_related('agreement__owner', 'terms_version').filter(pk=decision_id).first()
     if decision is None:
         return {'success': False, 'message': 'not found'}
     sent = {}
-    builds = {'partner': lambda: emails.rejection_confirmed(decision.agreement, decision.terms_version, email,
-                                                            station_titles),
-              'team': lambda: emails.team_rejection(decision.agreement, decision.terms_version, email, station_titles)}
+    builds = {'partner': lambda: emails.account_deleted(decision.agreement, decision.terms_version, email,
+                                                        station_titles),
+              'team': lambda: emails.team_account_deleted(decision.agreement, decision.terms_version, email,
+                                                          station_titles)}
     for who, build in builds.items():
         try:
             sent[who] = emails.send(build())
         except Exception as error:
-            logger.error('Rejection email (%s) for decision %s failed: %s', who, decision_id, error)
+            logger.error('Account deleted email (%s) for decision %s failed: %s', who, decision_id, error)
             sent[who] = False
     return {'success': True, 'sent': sent}
 

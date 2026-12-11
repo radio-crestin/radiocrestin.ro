@@ -7,10 +7,10 @@ Ce se schimbă:
 {% endif %}
 Textul complet: {{ terms_url }}
 
-Îi puteți accepta sau respinge aici:
+Îi puteți citi și accepta aici:
 {{ link }}
 
-Dacă nu ne răspundeți până pe {{ effective_on }}, considerăm că ați acceptat termenii noi. Dacă îi respingeți, {% if is_station %}stațiile dumneavoastră nu vor mai apărea pe site și în aplicații{% else %}melodiile dumneavoastră nu vor mai apărea în aplicații{% endif %}, iar contul de acces se șterge. Păstrăm doar evidența acordului.
+Dacă nu ne răspundeți până pe {{ effective_on }}, considerăm că ați acceptat termenii noi. Dacă nu sunteți de acord cu ei, vă puteți șterge contul până atunci, din „Contul meu”: {% if is_station %}stațiile dumneavoastră nu vor mai apărea pe site și în aplicații{% else %}melodiile dumneavoastră nu vor mai apărea în aplicații{% endif %}. Păstrăm doar evidența acordului.
 
 Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
 

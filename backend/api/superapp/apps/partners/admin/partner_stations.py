@@ -2,8 +2,10 @@
 (an answer staff review: views/stations.py) and to ask for its removal; "Add a station" asks us to add one."""
 import unfold.decorators
 from django.contrib import admin
+from django.template.loader import render_to_string
 from django.urls import path, reverse
 from django.utils.formats import date_format
+from django.utils.html import format_html
 from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 
@@ -69,8 +71,9 @@ class PartnerStationAdmin(PartnerModelAdmin):
         if banner is not None:
             version = banner['version']
             return {'tone': 'warn', 'icon': 'policy', 'heading': _('New terms: %(title)s') % {'title': version.title},
-                    'text': version.summary or _('They apply from %(day)s unless you reject them.') % {
+                    'text': format_html('{} {}', version.summary or _('They apply from %(day)s.') % {
                         'day': date_format(localtime(version.effective_at), 'DATE_FORMAT')},
+                        render_to_string('partners/admin/how_to_leave.html', {'day': version.effective_at})),
                     'action': Action(_('Read and accept'), href=reverse('admin:partners_terms'))}
         account = account_for(request)
         if account is not None and account.agreement.to_review:

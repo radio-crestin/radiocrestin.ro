@@ -11,9 +11,9 @@ from superapp.apps.radio_crestin.models import AgreementAnswer, AgreementStatus,
 from superapp.apps.tasks.celery_entrypoint import celery_app
 
 from ..models import PartnerAccount, TermsDecision, TermsDecisionKind, TermsDecisionMethod, TermsVersion
-from ..services import terms
+from ..services import emails as partner_emails, terms
 from ..tasks import terms as tasks
-from .helpers import PASSWORD, PortalTestCase, first_version, station_agreement
+from .helpers import PASSWORD, PortalTestCase, first_version, producer_agreement, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 TERMS_EMAIL = 'superapp.apps.partners.tasks.terms.send_terms_email.delay'
@@ -31,9 +31,6 @@ def run_sync(delay):
     """Runs the queued emails now, as the worker would."""
     for call in delay.call_args_list:
         tasks.send_terms_email(*call.args, **call.kwargs)
-
-
-REJECTION_EMAILS = 'superapp.apps.partners.views.terms.send_rejection_emails.delay'
 
 
 class TermsTestCase(PortalTestCase):
@@ -98,7 +95,7 @@ class PublishingTests(TermsTestCase):
         celery_app.loader.import_default_modules()
         for name in ('superapp.apps.partners.tasks.terms.run_terms_schedule',
                      'superapp.apps.partners.tasks.terms.send_terms_email',
-                     'superapp.apps.partners.tasks.terms.send_rejection_emails'):
+                     'superapp.apps.partners.tasks.terms.send_leaving_emails'):
             task = celery_app.tasks[name]
             self.assertEqual(task.soft_time_limit, task.time_limit)
 
@@ -132,18 +129,57 @@ class DecidingTests(TermsTestCase):
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.latest_answer.terms_version, '2027-03-01')
 
-    def test_rejecting_disables_the_stations_and_deletes_the_login_but_keeps_the_evidence(self):
+    def test_the_way_to_leave_is_deleting_the_account_never_rejecting(self):
+        # The user: "remove respinge termenii button and add a button to delete the account".
+        for name in ('admin:partners_terms', 'admin:partners_account', 'admin:partners_partnerstation_changelist'):
+            page = self.client.get(reverse(name))
+            self.assertNotContains(page, 'eject')  # no "Reject the terms", "I reject them", "unless you reject them"
+            self.assertContains(page, reverse('admin:partners_account_delete'))
+        self.assertContains(self.client.get(reverse('admin:partners_terms')), "If you don't agree")
+
+
+ACCOUNT_DELETED_EMAILS = 'superapp.apps.partners.views.account.send_leaving_emails.delay'
+CONTAINER = {'HTTP_X_UI_CONTAINER': 'dialog'}
+
+
+class DeletingTheAccountTests(TermsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.account.user)
+
+    def delete_account(self, **headers):
+        with patch(ACCOUNT_DELETED_EMAILS) as emails:
+            response = self.client.post(reverse('admin:partners_account_delete'), {'understood': 'on'}, **headers)
+        return response, emails
+
+    def set_password(self, code):
+        return self.client.post(reverse('admin:partners_access', args=(code,)),
+                                {'new_password1': PASSWORD, 'new_password2': PASSWORD})
+
+    def test_the_dialog_names_what_happens_and_asks_to_confirm(self):
+        dialog = self.client.get(reverse('admin:partners_account_delete'), **CONTAINER)
+        self.assertContains(dialog, 'Your 2 stations are disabled and taken off the Radio Creștin website and apps')
+        self.assertContains(dialog, 'Radio Exemplu Kids')
+        self.assertContains(dialog, 'We keep the answers you signed')
+        self.assertContains(dialog, "I understand that this can&#x27;t be undone")
+        refused = self.client.post(reverse('admin:partners_account_delete'), {}, **CONTAINER)
+        self.assertEqual(refused.status_code, 422)
+        self.assertTrue(PartnerAccount.objects.exists())
+
+    def test_deleting_disables_the_stations_and_deletes_the_login_but_keeps_the_evidence(self):
         staff = get_user_model().objects.create_user('staff@exemplu.test', 'Staff-parola-55')
         staff.is_staff = staff.is_superuser = True
         staff.save()
-        page = self.client.get(reverse('admin:partners_terms_reject'))
-        self.assertContains(page, 'Radio Exemplu Kids')
-        self.assertContains(page, 'your account is deleted')
         answers_before = AgreementAnswer.objects.filter(agreement=self.agreement).count()
-        with patch(REJECTION_EMAILS) as emails:
-            response = self.client.post(reverse('admin:partners_terms_reject'))
-        self.assertContains(response, 'We have your answer')
+        response, emails = self.delete_account(**CONTAINER)
+        # The dialog sends the browser to the confirmation, signed out (once; then the sign-in).
+        self.assertEqual(response['HX-Redirect'], reverse('admin:partners_account_deleted'))
         self.assertNotIn('_auth_user_id', self.client.session)
+        done = self.client.get(reverse('admin:partners_account_deleted'))
+        self.assertContains(done, 'Your account was deleted')
+        self.assertContains(done, 'Radio Exemplu Kids')
+        self.assertRedirects(self.client.get(reverse('admin:partners_account_deleted')), reverse('account_login'),
+                             fetch_redirect_response=False)
 
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.status, AgreementStatus.DECLINED)
@@ -155,44 +191,49 @@ class DecidingTests(TermsTestCase):
         self.assertFalse(get_user_model().objects.filter(email='radio@exemplu.test').exists())
         self.assertTrue(StationOwner.objects.filter(pk=self.agreement.owner_id).exists())
         self.assertEqual(AgreementAnswer.objects.filter(agreement=self.agreement).count(), answers_before + 1)
-        rejected = TermsDecision.objects.get(decision=TermsDecisionKind.REJECT)
-        self.assertEqual((rejected.terms_version, rejected.email), (self.version, 'radio@exemplu.test'))
-        self.assertEqual(TermsDecision.objects.filter(agreement=self.agreement).count(), 2)
-        self.assertTrue(Notification.objects.filter(recipient=staff).exists())
+        # Its own decision kind, not a rejection of the terms.
+        deleted = TermsDecision.objects.get(agreement=self.agreement, decision=TermsDecisionKind.ACCOUNT_DELETED)
+        self.assertEqual(deleted.email, 'radio@exemplu.test')
+        self.assertFalse(TermsDecision.objects.filter(decision=TermsDecisionKind.REJECT).exists())
+        self.assertTrue(Notification.objects.filter(recipient=staff, title__contains='deleted its account').exists())
 
         decision_id, email, titles = emails.call_args.args
-        tasks.send_rejection_emails(decision_id, email, titles)
+        tasks.send_leaving_emails(decision_id, email, titles)
+        self.assertIn('Am șters contul dumneavoastră', mail.outbox[-1].body)
         self.assertIn('Radio Exemplu Kids', mail.outbox[-1].body)
-        # The version concerns it no more.
+        team = partner_emails.team_account_deleted(self.agreement, deleted.terms_version, email, titles)
+        self.assertIn('și-a șters contul', team.subject)
+
+    def test_without_javascript_the_confirmation_is_a_page(self):
+        response, _emails = self.delete_account()
+        self.assertRedirects(response, reverse('admin:partners_account_deleted'), fetch_redirect_response=False)
+
+    def test_a_pending_version_concerns_it_no_more_and_the_others_still_accept_it_tacitly(self):
+        self.publish()
+        self.delete_account(**CONTAINER)
         self.assertFalse(terms.eligible(self.version).exists())
+        self.assertEqual(TermsDecision.objects.get(decision=TermsDecisionKind.ACCOUNT_DELETED).terms_version,
+                         self.version)
+        self.assertEqual(terms.accept_tacitly(self.version.effective_at + timedelta(days=1)), [])
 
-    def reject(self):
-        self.client.force_login(self.account.user)
-        with patch(REJECTION_EMAILS):
-            self.client.post(reverse('admin:partners_terms_reject'))
-
-    def set_password(self, code):
-        return self.client.post(reverse('admin:partners_access', args=(code,)),
-                                {'new_password1': PASSWORD, 'new_password2': PASSWORD})
-
-    def test_rejecting_kills_every_link_mailed_so_far(self):
+    def test_deleting_kills_every_link_mailed_so_far(self):
         old_code = self.agreement.code
-        self.reject()
+        self.delete_account(**CONTAINER)
         self.agreement.refresh_from_db()
         self.assertNotEqual(self.agreement.code, old_code)
         self.assertEqual(self.client.get(reverse('admin:partners_access', args=(old_code,))).status_code, 404)
         self.set_password(old_code)
         self.assertFalse(PartnerAccount.objects.exists())
 
-    def test_after_rejecting_not_even_the_new_link_makes_a_login_until_the_team_invites_again(self):
-        self.reject()
+    def test_after_deleting_not_even_the_new_link_makes_a_login_until_the_team_invites_again(self):
+        self.delete_account(**CONTAINER)
         self.agreement.refresh_from_db()
         code = self.agreement.code
-        self.assertContains(self.client.get(reverse('admin:partners_access', args=(code,))), 'You rejected the terms')
-        self.assertContains(self.set_password(code), 'You rejected the terms')
+        self.assertContains(self.client.get(reverse('admin:partners_access', args=(code,))), 'You deleted your account')
+        self.assertContains(self.set_password(code), 'You deleted your account')
         self.assertFalse(PartnerAccount.objects.exists())
 
-        # The team sends the request email again: its new link makes the login, then the terms come first.
+        # The team sends the request email again: its new link makes the login, then the first steps.
         from superapp.apps.radio_crestin.services import agreement_emails
         with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(seconds=1)):
             self.assertTrue(agreement_emails.send_request(self.agreement))
@@ -200,3 +241,39 @@ class DecidingTests(TermsTestCase):
         self.assertRedirects(self.set_password(code), reverse('admin:index'), fetch_redirect_response=False)
         self.assertTrue(PartnerAccount.objects.filter(agreement=self.agreement).exists())
         self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_owner'))
+
+    def test_a_rejection_from_before_stays_readable(self):
+        # Until 2026-12-11 partners left by rejecting the terms: those decisions keep their kind and words.
+        rejected = TermsDecision.objects.create(
+            agreement=self.agreement, terms_version=first_version(), decision=TermsDecisionKind.REJECT,
+            method=TermsDecisionMethod.EXPLICIT, email='radio@exemplu.test')
+        self.assertEqual(rejected.get_decision_display(), 'Rejected')
+        self.assertTrue(terms.has_left(self.agreement))
+        self.assertEqual(terms.left_since_invited(self.agreement), TermsDecisionKind.REJECT)
+        PartnerAccount.objects.all().delete()
+        self.client.logout()
+        self.assertContains(self.client.get(reverse('admin:partners_access', args=(self.agreement.code,))),
+                            'You rejected the terms')
+        staff = get_user_model().objects.create_user('staff@exemplu.test', 'Staff-parola-55')
+        staff.is_staff = staff.is_superuser = True
+        staff.save()
+        self.client.force_login(staff)
+        listing = self.client.get(reverse('admin:partners_termsdecision_changelist'))
+        self.assertContains(listing, 'Rejected')
+        self.assertContains(listing, 'Account deleted')  # the view for the new kind
+
+
+class ProducerDeletingTheAccountTests(PortalTestCase):
+    def test_a_producer_deletes_its_account_and_its_songs_leave_the_catalogue(self):
+        with patch(EMAILS):
+            account = self.onboard(producer_agreement())
+        dialog = self.client.get(reverse('admin:partners_account_delete'), **CONTAINER)
+        self.assertContains(dialog, 'We no longer include your songs in Radio Creștin.')
+        with patch(ACCOUNT_DELETED_EMAILS):
+            self.client.post(reverse('admin:partners_account_delete'), {'understood': 'on'}, **CONTAINER)
+        agreement = account.agreement
+        agreement.refresh_from_db()
+        self.assertEqual(agreement.status, AgreementStatus.DECLINED)  # its consent for the catalogue ends
+        self.assertFalse(PartnerAccount.objects.exists())
+        self.assertContains(self.client.get(reverse('admin:partners_account_deleted')),
+                            'We no longer include your songs in Radio Creștin.')

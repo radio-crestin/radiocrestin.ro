@@ -1,0 +1,15 @@
+{% load i18n %}{% comment %}
+"Delete account"'s dialog (views/account.py DeleteAccountPage, inside ui/record/dialog_body.html): what happens, then
+the box to tick.
+{% endcomment %}
+<ul class="el-stack-sm m-0 ps-5 list-disc text-text">
+    {% if is_station %}
+        {% if stations %}<li>{% blocktranslate count count=stations|length with titles=stations|join:", " %}Your station is disabled and taken off the Radio Creștin website and apps: {{ titles }}.{% plural %}Your {{ count }} stations are disabled and taken off the Radio Creștin website and apps: {{ titles }}.{% endblocktranslate %}</li>{% endif %}
+    {% else %}
+        <li>{% translate "We no longer include your songs in Radio Creștin." %}</li>
+    {% endif %}
+    <li>{% translate "Your login is deleted and you are signed out." %}</li>
+    <li>{% translate "We keep the answers you signed and your decisions on the terms, as evidence for the app stores." %}</li>
+    <li>{% translate "To come back, write to us at contact@radiocrestin.ro." %}</li>
+</ul>
+{% for field in form %}{% include "ui/forms/field.html" with field=field %}{% endfor %}

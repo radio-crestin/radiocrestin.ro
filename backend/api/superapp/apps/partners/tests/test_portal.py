@@ -408,7 +408,7 @@ class StationOwnerPortalTests(PortalTestCase):
     def test_account_shows_the_terms_accepted(self):
         page = self.client.get(reverse('admin:partners_account'))
         self.assertContains(page, 'Termenii pentru stații (2026-12-09)')
-        self.assertContains(page, reverse('admin:partners_terms_reject'))
+        self.assertContains(page, reverse('admin:partners_account_delete'))
         self.assertContains(page, reverse('account_change_password'))
 
     def test_the_review_emails_switch_in_the_account(self):
