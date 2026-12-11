@@ -15,10 +15,9 @@ version waits for the partner's decision, the page's messages, then the page. Wo
                 <span class="text-[12px] leading-4 text-text-3 truncate">{{ partner_name }}</span>
             </span>
         </a>
-        <nav class="flex flex-wrap items-center justify-end gap-1 ml-auto" aria-label="Portal">
+        <nav class="flex items-center gap-1 ml-auto" aria-label="Portal">
             {% if not onboarding %}
             <a class="el-btn el-btn-ghost" href="{% url 'partners:home' %}">{% icon "home" size=16 %}<span>Acasă</span></a>
-            {% if is_station and agreement.owner_id %}<a class="el-btn el-btn-ghost" href="{% url 'partners:reviews' %}">{% icon "star" size=16 %}<span>Recenzii</span></a>{% endif %}
             <a class="el-btn el-btn-ghost" href="{% url 'partners:account' %}">{% icon "user" size=16 %}<span>Contul meu</span></a>
             {% endif %}
             <form method="post" action="{% url 'partners:logout' %}">

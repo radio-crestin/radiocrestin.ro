@@ -14,16 +14,6 @@
             </dl>
         </div>
     </section>
-    {% if has_reviews %}
-    <section class="el-card">
-        <div class="el-card-head"><h2>Notificări</h2></div>
-        <form method="post" action="{% url 'partners:review_emails' %}" class="el-card-body flex flex-wrap items-center justify-between gap-4">
-            {% csrf_token %}
-            {% include "ui/components/toggle.html" with name="review_emails" id="review-emails" label="Un e-mail pentru fiecare recenzie nouă cu mesaj" hint=review_emails_hint checked=account.review_emails %}
-            <button type="submit" class="el-btn">Salvați</button>
-        </form>
-    </section>
-    {% endif %}
     <section class="el-card">
         <div class="el-card-head">
             <h2>Titularul</h2>

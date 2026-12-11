@@ -1,7 +1,7 @@
 """The portal's pages, /parteneri/ on the admin's address: its own URLs (not the admin's, which need staff)."""
 from django.urls import include, path, re_path
 
-from .views import access, auth, onboarding, portal, reviews
+from .views import access, auth, onboarding, portal
 
 app_name = 'partners'
 
@@ -23,11 +23,7 @@ urlpatterns = [
     path('contacte/', portal.ContactsView.as_view(), name='contacts'),
     path('date/', portal.ProducerView.as_view(), name='producer'),
     path('date/imagine-noua/', portal.ProducerPictureView.as_view(), name='producer_picture'),
-    path('recenzii/', reviews.ReviewsView.as_view(), name='reviews'),
-    path('recenzii/<int:pk>/', reviews.ReviewReplyView.as_view(), name='review'),
-    path('recenzii/<int:pk>/stergere/', reviews.ReviewReplyDeleteView.as_view(), name='review_reply_delete'),
     path('cont/', portal.AccountView.as_view(), name='account'),
-    path('cont/recenzii/', reviews.ReviewEmailsView.as_view(), name='review_emails'),
     path('cont/parola/', auth.PasswordChangeView.as_view(), name='password_change'),
     path('cont/titular/', onboarding.OwnershipView.as_view(), name='ownership'),
     path('termeni/', portal.TermsView.as_view(), name='terms'),
