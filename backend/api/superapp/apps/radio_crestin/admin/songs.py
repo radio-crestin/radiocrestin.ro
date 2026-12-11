@@ -167,7 +167,7 @@ class SongsAdmin(SuperAppModelAdmin):
 
     @display(description=_('Picture'))
     def cover_preview(self, obj):
-        return picture(obj.thumbnail_url, obj.name) if obj and obj.thumbnail_url else ''
+        return picture(obj.thumbnail_url, obj.name, square=True) if obj and obj.thumbnail_url else ''
     cover_preview.ui_wide = True
 
     def get_search_results(self, request, queryset, search_term):
