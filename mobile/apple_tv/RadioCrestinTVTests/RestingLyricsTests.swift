@@ -267,7 +267,22 @@ final class RestingLyricsTests: XCTestCase {
         XCTAssertEqual(column.height, 3 * line + 2 * column.spacing + 2 * column.edge)
         XCTAssertEqual(column.middleSlot, column.edge + line + column.spacing)
         XCTAssertEqual(column.middleSlot + line / 2, column.height / 2, accuracy: 0.5)
-        XCTAssertEqual(AmbientLyrics.height, LyricsColumn.height(for: LyricLineFit.size))
+    }
+
+    /// A page's window holds its two lines and the one before and after
+    /// it; the resting screen keeps room for it, the taller of the two.
+    func test_a_pages_window_holds_four_lines_and_the_page_under_the_line_before() {
+        let column = LyricsColumn(texts: ["Unu", "Doi", "Trei", "Patru"], room: room,
+                                  rows: PlainLyricsPages.windowRows)
+        let line = LyricLineFit.lineHeight(column.size)
+
+        XCTAssertEqual(column.height, 4 * line + 3 * column.spacing + 2 * column.edge)
+        XCTAssertEqual(column.middleSlot, column.edge + line + column.spacing)
+        XCTAssertEqual(
+            AmbientLyrics.height,
+            LyricsColumn.height(for: LyricLineFit.size, rows: PlainLyricsPages.windowRows)
+        )
+        XCTAssertGreaterThan(AmbientLyrics.height, LyricsColumn.height(for: LyricLineFit.size))
     }
 
     // MARK: - Timed or not
@@ -347,13 +362,35 @@ final class RestingLyricsTests: XCTestCase {
     func test_a_page_turning_scrolls_the_column_up_by_the_page() {
         let pages = [["Unu", "Doi"], ["Trei"], ["Patru", "Cinci"]]
         let firstLines = PlainLyricsPages.firstLines(of: pages)
-        let column = LyricsColumn(texts: pages.flatMap { $0 }, room: AmbientLyrics.width)
-        let slot = column.pageSlot
+        let column = LyricsColumn(texts: pages.flatMap { $0 }, room: AmbientLyrics.width,
+                                  rows: PlainLyricsPages.windowRows)
+        let slot = column.middleSlot
 
         XCTAssertEqual(firstLines, [0, 2, 3])
         let up = column.offset(showing: firstLines[0], at: slot)
             - column.offset(showing: firstLines[1], at: slot)
         XCTAssertEqual(up, column.rowHeights[0] + column.rowHeights[1] + 2 * column.spacing)
+    }
+
+    /// "also display previous and next verse": the page bright, the line
+    /// before it and the one after it dimmed, the others out of sight.
+    func test_a_page_shows_between_the_line_before_and_the_one_after() {
+        let page = 2..<4
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 2, page: page), 1)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 3, page: page), 1)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 1, page: page), LyricsWindow.dim)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 4, page: page), LyricsWindow.dim)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 0, page: page), 0)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 5, page: page), 0)
+    }
+
+    /// The first page has no line before it; a page of one line its next.
+    func test_the_first_page_and_a_one_line_page_have_their_neighbours() {
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 0, page: 0..<2), 1)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 2, page: 0..<2), LyricsWindow.dim)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 3, page: 3..<4), 1)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 2, page: 3..<4), LyricsWindow.dim)
+        XCTAssertEqual(PlainLyricsPages.opacity(of: 4, page: 3..<4), LyricsWindow.dim)
     }
 
     /// After the last page the first comes back with a fade, not a scroll

@@ -47,9 +47,9 @@ extension AmbientView {
 /// lines come and go through the window's faded edges (the user: "like a
 /// scrolling, not a scalling thing"). The size is the one at which all
 /// the song's lines stay on one line (`LyricsColumn`). Lyrics without times
-/// show two lines at a time, all as bright, scrolling up by a page every
-/// few seconds (`PlainLyricsPages`): nothing pretends to follow the
-/// singing. They come in once loaded, from the store the lyrics button
+/// show two lines at a time, all as bright, between the line before and
+/// the one after, dimmed, scrolling up by a page every few seconds
+/// (`PlainLyricsPages`): nothing pretends to follow the singing. They come in once loaded, from the store the lyrics button
 /// shares (one fetch a song), and fade out and in with the song.
 struct AmbientLyrics: View {
     let station: Station
@@ -59,11 +59,15 @@ struct AmbientLyrics: View {
 
     @ObservedObject private var store = SongLyricsStore.shared
 
-    /// Three lines at the largest size, and the window's faded edges.
-    static let height: CGFloat = LyricsColumn.height(for: LyricLineFit.size)
-    /// The lines' room: wide, from the song's name (`AmbientLayout`), and
-    /// clear of the right edge.
-    static let width: CGFloat = 1440
+    /// The taller window, a page's, at the largest size, and its faded
+    /// edges: the timed lines' stands at its bottom.
+    static let height: CGFloat = LyricsColumn.height(
+        for: LyricLineFit.size, rows: PlainLyricsPages.windowRows
+    )
+    /// The lines' room: wide, from the screen's left edge with the picture
+    /// under it (the user: "the song lyrics should be displayed aligned to
+    /// left"; from the song's name before), clear of the right edge.
+    static let width: CGFloat = 1600
     /// Above what plays, the middle line about the screen's middle.
     static let gap: CGFloat = 72
     /// From one line, or one page, to the next: a slow, soft scroll.
@@ -183,9 +187,9 @@ private struct AmbientSyncedLyrics: View {
 
 // MARK: - Plain
 
-/// Lyrics without times: a page of a line or two, all as bright, the
-/// column scrolling up by a page every few seconds. After the last page
-/// the first fades back in.
+/// Lyrics without times: a page of a line or two, all as bright, between
+/// the line before and the one after, dimmed; the column scrolling up by a
+/// page every few seconds. After the last page the first fades back in.
 private struct AmbientLyricsPages: View {
     let pages: [[String]]
     /// The pages follow the song's time when it is known.
@@ -203,7 +207,8 @@ private struct AmbientLyricsPages: View {
         self.heardClock = heardClock
         texts = pages.flatMap { $0 }
         firstLines = PlainLyricsPages.firstLines(of: pages)
-        column = LyricsColumn(texts: texts, room: AmbientLyrics.width)
+        column = LyricsColumn(texts: texts, room: AmbientLyrics.width,
+                              rows: PlainLyricsPages.windowRows)
     }
 
     var body: some View {
@@ -217,9 +222,9 @@ private struct AmbientLyricsPages: View {
                 texts: texts,
                 column: column,
                 rows: max(0, first - 2)..<min(texts.count, shown.upperBound + 2),
-                offset: column.offset(showing: first, at: column.pageSlot)
+                offset: column.offset(showing: first, at: column.middleSlot)
             ) { index in
-                shown.contains(index) ? 1 : 0
+                PlainLyricsPages.opacity(of: index, page: shown)
             }
             .id(round)
             .transition(.opacity)

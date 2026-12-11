@@ -9,10 +9,6 @@ enum AmbientLayout {
     /// top (the user: "move on the screensaver the credit and the metadata
     /// station a bit lower"; the golden ratio's 129 pt sat high).
     static let bottomInset: CGFloat = sideInset
-    /// Where the song's name starts, right of the station's picture; the
-    /// lyrics start there too, toward the middle (the user: "make the
-    /// lyrics a bit more in the middle and a bit more to top").
-    static let songTextLeading: CGFloat = AmbientNowPlaying.side + Theme.Spacing.lg
 }
 
 /// The idle screen, shown when the remote rests: the background picture
@@ -52,7 +48,6 @@ struct AmbientView: View {
                 }
                 Spacer()
                 lyricsBlock
-                    .padding(.leading, AmbientLayout.songTextLeading)
                 HStack(alignment: .bottom) {
                     if let station {
                         // The song takes the row up to the credit, which

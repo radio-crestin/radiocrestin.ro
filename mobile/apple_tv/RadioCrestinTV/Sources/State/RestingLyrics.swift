@@ -113,7 +113,8 @@ enum LyricLineFit {
 }
 
 /// The resting screen's lyrics as one column of a song's lines, all at one
-/// size, seen through a window three lines tall that fades at its edges.
+/// size, seen through a window a few lines tall (three for timed lyrics,
+/// four for pages) that fades at its edges.
 /// The column scrolls (the user: "like a scrolling, not a scalling
 /// thing"): a line moving on moves it up by exactly that line's height.
 struct LyricsColumn: Equatable {
@@ -122,8 +123,10 @@ struct LyricsColumn: Equatable {
     /// smallest size.
     let rowHeights: [CGFloat]
     let spacing: CGFloat
+    /// The lines the window holds.
+    let rows: Int
 
-    init(texts: [String], room: CGFloat) {
+    init(texts: [String], room: CGFloat, rows: Int = 3) {
         let size = LyricLineFit.songSize(for: texts, room: room)
         let lineHeight = LyricLineFit.lineHeight(size)
         self.size = size
@@ -131,6 +134,7 @@ struct LyricsColumn: Equatable {
             CGFloat(LyricLineFit.lineCount($0, size: size, room: room)) * lineHeight
         }
         spacing = Self.spacing(for: size)
+        self.rows = rows
     }
 
     static func spacing(for size: CGFloat) -> CGFloat { (size * 0.25).rounded() }
@@ -140,19 +144,19 @@ struct LyricsColumn: Equatable {
         (LyricLineFit.lineHeight(size) * 0.6).rounded()
     }
 
-    /// The window's height: three lines and their edges.
-    static func height(for size: CGFloat) -> CGFloat {
-        3 * LyricLineFit.lineHeight(size) + 2 * spacing(for: size) + 2 * edge(for: size)
+    /// The window's height: its lines and their edges.
+    static func height(for size: CGFloat, rows: Int = 3) -> CGFloat {
+        CGFloat(rows) * LyricLineFit.lineHeight(size)
+            + CGFloat(rows - 1) * spacing(for: size) + 2 * edge(for: size)
     }
 
-    var height: CGFloat { Self.height(for: size) }
+    var height: CGFloat { Self.height(for: size, rows: rows) }
     var edge: CGFloat { Self.edge(for: size) }
     private var pitch: CGFloat { LyricLineFit.lineHeight(size) + spacing }
 
-    /// Where the sung line's top stands in the window: the middle line.
+    /// Where the sung line's top stands in the window, or a page's first
+    /// line: under the line before it, the second of the window.
     var middleSlot: CGFloat { edge + pitch }
-    /// Where a page of plain lyrics starts: two lines in the middle.
-    var pageSlot: CGFloat { edge + pitch / 2 }
 
     /// The top of line `index` in the column.
     func top(of index: Int) -> CGFloat {
@@ -167,11 +171,22 @@ struct LyricsColumn: Equatable {
 
 /// Lyrics without times on the resting screen: a page of a line or two
 /// at a time, never across verses, the next page every few seconds and the
-/// first again after the last. All its lines are as bright: nothing
-/// pretends to follow the singing.
+/// first again after the last. Its lines are all as bright: nothing
+/// pretends to follow the singing. The line before the page and the one
+/// after it show dimmed around it, as around a timed line (the user: "also
+/// display previous and next verse").
 enum PlainLyricsPages {
     /// Lines a page holds.
     static let linesPerPage = 2
+    /// The window's lines: the page's, and the one before and after it.
+    static let windowRows = linesPerPage + 2
+
+    /// How bright line `index` is while the lines `page` show: fully, the
+    /// line just before or after them dimmed, the others out of sight.
+    static func opacity(of index: Int, page: Range<Int>) -> Double {
+        if page.contains(index) { return 1 }
+        return index == page.lowerBound - 1 || index == page.upperBound ? LyricsWindow.dim : 0
+    }
     /// Long enough to read two lines from the sofa.
     static let interval: TimeInterval = 7
 
