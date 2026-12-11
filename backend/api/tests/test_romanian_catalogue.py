@@ -9,6 +9,7 @@ A failure lists the texts: run `make messages`, translate them in the .po, `make
 """
 
 import ast
+import collections
 import gettext
 import io
 import re
@@ -116,8 +117,13 @@ def _unescape(text):
 
 def catalogue():
     """{(context or None, msgid): (flags, [msgstr…])} of every entry but the header."""
-    found = {}
-    for block in CATALOGUE.read_text(encoding="utf-8").strip().split("\n\n")[1:]:
+    return {(context, msgid): (flags, strs) for context, msgid, flags, strs in _in_order()}
+
+
+def _in_order(path=CATALOGUE):
+    """(context or None, msgid, flags, [msgstr…]) of every entry but the header, as the file has them."""
+    found = []
+    for block in re.split(r"\n\s*\n", path.read_text(encoding="utf-8").strip())[1:]:
         fields, current = {}, None
         for line in block.splitlines():
             if line.startswith("#"):
@@ -130,8 +136,16 @@ def catalogue():
         flags = " ".join(line for line in block.splitlines() if line.startswith("#,"))
         context = _unescape(_unquote(fields["msgctxt"])) if "msgctxt" in fields else None
         strs = [_unquote(value) for key, value in fields.items() if key.startswith("msgstr")]
-        found[(context, _unescape(_unquote(fields["msgid"])))] = (flags, strs)
+        found.append((context, _unescape(_unquote(fields["msgid"])), flags, strs))
     return found
+
+
+@pytest.mark.parametrize("path", CATALOGUES, ids=lambda path: path.name)
+def test_no_text_is_in_the_catalogue_twice(path):
+    """A block added by hand (at the end, to merge without conflicts) that repeats an entry: msgfmt refuses the whole
+    catalogue, and the image's build stops. `make messages` sorts such blocks into place; keep one of the two."""
+    counts = collections.Counter((context, msgid) for context, msgid, _flags, _strs in _in_order(path))
+    assert [key for key, count in counts.items() if count > 1] == []
 
 
 def test_the_python_build_carries_every_translation():

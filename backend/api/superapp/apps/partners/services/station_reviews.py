@@ -17,18 +17,20 @@ from .evidence import Evidence
 COUNT_CACHE_SECONDS = 600  # the sidebar draws it on every page
 
 
-def _reviewed():
+def reviewed() -> Exists:
+    """On Stations: its owner's agreement reviewed it (an annotation, or negated in a filter)."""
     return Exists(StationReview.objects.filter(station=OuterRef('pk'), agreement=OuterRef('owner__agreement')))
 
 
 def needs_review_q() -> Q:
-    """On Stations: its owner's agreement has no review of it. A QuickFilter's q, or `.filter(needs_review_q())`."""
-    return Q(~_reviewed())
+    """On Stations: its owner's agreement has no review of it. My stations' "To check" tab (QuickFilter 'to_check'),
+    or `.filter(needs_review_q())`."""
+    return Q(~reviewed())
 
 
 def annotate(queryset):
     """Stations with `needs_review` (one EXISTS per row), for a column."""
-    return queryset.annotate(needs_review=~_reviewed())
+    return queryset.annotate(needs_review=~reviewed())
 
 
 def is_pending(station: Stations) -> bool:

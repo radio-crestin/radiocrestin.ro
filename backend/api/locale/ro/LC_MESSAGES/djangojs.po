@@ -184,3 +184,25 @@ msgstr "vin."
 msgctxt "abbrev. day Saturday"
 msgid "Sat"
 msgstr "sâm."
+
+# Overrides Django's own Romanian, "%s disponibil": the picker's lists (groups, permissions) are plural.
+#: contrib/admin/static/admin/js/SelectFilter2.js:45
+#, javascript-format
+msgid "Available %s"
+msgstr "%s disponibile"
+
+# Overrides Django's own Romanian (familiar "Scrie în acest chenar"), as its pair for the chosen list says it.
+#: contrib/admin/static/admin/js/SelectFilter2.js:61
+#, javascript-format
+msgid "Type into this box to filter down the list of available %s."
+msgstr "Scrieți aici ca să filtrați lista disponibilă (%s)."
+
+# Overrides Django's own Romanian (familiar "Ai selectat…", "Te rugăm apasa"), as the other actions message says it.
+#: contrib/admin/static/admin/js/actions.js:174
+msgid "You have selected an action, but you haven’t saved your changes to individual fields yet. Please click OK to save. You’ll need to re-run the action."
+msgstr "Ați ales o acțiune, dar nu ați salvat încă modificările din câmpuri. Apăsați „OK” ca să le salvați, apoi rulați din nou acțiunea."
+
+# Overrides Django's own Romanian (ţ with the cedilla, the old "cîmpuri").
+#: contrib/admin/static/admin/js/actions.js:161
+msgid "You have unsaved changes on individual editable fields. If you run an action, your unsaved changes will be lost."
+msgstr "Aveți modificări nesalvate în câmpuri. Dacă rulați o acțiune, le veți pierde."

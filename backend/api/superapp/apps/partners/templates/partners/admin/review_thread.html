@@ -1,0 +1,19 @@
+{% load i18n ui %}{% comment %}
+A review's page for its station's owner (partners/admin/partner_reviews.py), read as an email thread: the listener's
+message first (who, the stars, the station, when, what it is about, then the message in body text), the station's
+reply under it, indented as a reply (partners/admin/review_reply.html: the reply, or the box to write it). Styles:
+partners/static/partners/reviews.css. Never the reviewer's address, IP or device.
+{% endcomment %}<article class="partner-thread" aria-label="{% translate 'Review and reply' %}">
+    <section class="partner-message" aria-labelledby="review-from">
+        <header class="partner-thread-head">
+            <span class="partner-avatar" aria-hidden="true">{{ reviewer_initial }}</span>
+            <span class="partner-thread-who">
+                <span class="partner-thread-line"><strong id="review-from" class="partner-thread-name">{{ reviewer }}</strong><span class="partner-stars">{{ stars }}</span></span>
+                <span class="partner-thread-meta partner-muted">{{ review.station.title }} · {% when review.created_at %}</span>
+                {% if review.song_id %}<span class="partner-thread-meta partner-muted">{% blocktranslate with song=review.song %}about “{{ song }}”{% endblocktranslate %}</span>{% endif %}
+            </span>
+        </header>
+        {% if review.message %}<div class="partner-message-body">{{ review.message }}</div>{% else %}<p class="partner-message-body partner-muted">{% translate "Stars only, no message" %}</p>{% endif %}
+    </section>
+    {% include "partners/admin/review_reply.html" %}
+</article>

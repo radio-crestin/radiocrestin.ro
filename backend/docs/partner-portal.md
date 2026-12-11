@@ -168,11 +168,19 @@ staff get 403.
 
 A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
 `PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
-first; views "Not replied" (written reviews without a reply: star-only ratings need none), "Replied", "1–2 stars";
-filters `?station=<id>` (its own stations only) and `?song=<id>` (the songs page links with them). A review's page
-shows the reply; "Reply" / "Edit reply" open a dialog (at most 2000 characters), "Delete reply" asks first.
-Another owner's review is a 404; staff get 403 there and keep their own Reviews admin. The reviewer's address, IP
-and device never show (the proxy's name leaves the IP out).
+first; views "Unopened" (first while there are any), "Not replied" (written reviews without a reply: star-only
+ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only) and `?song=<id>` (the
+songs page links with them). The review column takes the room (its message on 3 lines, the song after the stars),
+the others stay narrow (`partners/static/partners/reviews.css`, the admin's Media; the page loads in full,
+`ui_boost = False`, so the stylesheet is always there). A review's page reads as an email thread
+(`templates/partners/admin/review_thread.html`): the listener's message first (an anonymous listener unless an
+app user's first name, the stars, the station, "acum 2 h" with the date on hover, the song, then the message in
+body text), the station's reply under it as a reply (`review_reply.html`); without one, or while "Edit reply" is
+open, the reply box sits there: saved in place with htmx (the page then shows it, `ui:saved`, and a toast), its
+error under the text, ⌘/Ctrl+Enter sends it (`reviews.js`); without JavaScript a plain form and `?reply=edit`.
+"Delete reply" asks in a dialog. Partners never see the ID, the dates' fields, the IP, the device, the address or
+the other technical fields (staff have them in their own Reviews admin). Another owner's review is a 404; staff get
+403 there and keep their own Reviews admin.
 
 - Unopened: a review with a message whose page the owner hasn't opened yet (`Reviews.owner_opened_at`, set the first
   time the owner opens it; not by staff, the list or the browser's prefetch, which is refused while it is unopened).
