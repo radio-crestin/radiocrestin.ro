@@ -81,8 +81,8 @@ class RejectPage(PartnerPageMixin, UIPage):
         except Exception:  # the rejection stands; the emails are a convenience
             logger.exception('Could not queue the rejection emails of agreement %s', agreement.pk)
         logout(request)
-        # Signed out: the confirmation is a page of its own, outside the admin (in Romanian, as the access page).
-        return render(request, 'partners/rejected.html', {
+        # Signed out: the confirmation is an account page, as the sign-in.
+        return render(request, 'partners/access/rejected.html', {
             'station_titles': done.station_titles, 'email': done.email,
             'is_station': agreement.kind == AgreementKind.STATION,
         })

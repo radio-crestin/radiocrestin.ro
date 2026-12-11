@@ -1,7 +1,8 @@
-"""The mailed link, /parteneri/acces/<code>/: the first time it makes the partner's login (its password, twice) and
-leads into the admin (/portal/), where the first steps wait; once the login exists it only opens the admin's sign-in
-page, so a forwarded link can't take the account over. Unknown codes answer 404 and count toward a per-IP limit, like
-the agreements' API. A page of its own outside the admin, in Romanian: its visitor isn't signed in yet."""
+"""The mailed link, /portal/acces/<code>/ (admin:partners_access): the first time it makes the partner's login (its
+password, twice) and opens the admin, where the first steps wait; once the login exists it only opens the admin's
+sign-in page, so a forwarded link can't take the account over. Unknown codes answer 404 and count toward a per-IP
+limit, like the agreements' API. Its pages are the admin's account pages (the sign-in card: templates/partners/access/),
+for a visitor who isn't signed in yet. The old address, /parteneri/acces/<code>/, sends here (`old_link`)."""
 from allauth.account.internal.flows.login import record_authentication
 from django.contrib.auth import get_user_model, login, logout
 from django.shortcuts import redirect, render
@@ -27,6 +28,12 @@ REQUEST_RATE = ('partners-access-ip', '60/h')
 MISS_RATE = ('agreement-miss', '20/h')
 NO_CACHE = 'private, no-store'
 LOGIN_BACKEND = 'django.contrib.auth.backends.ModelBackend'
+LINK = 'partners/access/link.html'
+
+
+def old_link(request, code):
+    """/parteneri/acces/<code>/, the address of emails sent before the move: the same page in the admin."""
+    return _private(redirect('admin:partners_access', code=code))
 
 
 def no_store(response):
@@ -73,13 +80,13 @@ class AccessView(View):
     def dispatch(self, request, code):
         ip = safe_ip(client_ip(request)) or 'unknown'
         if _limited(request, ip):
-            return _private(render(request, 'partners/link.html', {'problem': 'rate_limited'}, status=429))
+            return _private(render(request, LINK, {'problem': 'rate_limited'}, status=429))
         agreement = None
         if code.isalnum() and code.islower() and CODE_LENGTH[0] <= len(code) <= CODE_LENGTH[1]:
             agreement = Agreement.objects.select_related('owner').filter(code=code).first()
         if agreement is None:
             _usage(request, MISS_RATE[0], ip, MISS_RATE[1], increment=True)
-            return _private(render(request, 'partners/link.html', {'problem': 'not_found'}, status=404))
+            return _private(render(request, LINK, {'problem': 'not_found'}, status=404))
         self.agreement = agreement
         return _private(super().dispatch(request, code))
 
@@ -87,12 +94,12 @@ class AccessView(View):
         if is_staff(request):
             return self.staff_notice(request)
         agreements.mark_opened(self.agreement)
-        return self.answer(request, PartnerPasswordForm(self.new_user()))
+        return self.answer(request, self.form())
 
     def post(self, request, code):
         if is_staff(request):
             return self.staff_notice(request)
-        form = PartnerPasswordForm(self.new_user(), request.POST)
+        form = self.form(request.POST)
         if not form.is_valid():
             return self.answer(request, form)
         try:
@@ -110,19 +117,20 @@ class AccessView(View):
         """Someone of the team opened it (the admin's "Open its link"): only the partner sets its password, so the
         page says where the login stands instead, and the link doesn't count as opened."""
         account = PartnerAccount.objects.filter(agreement=self.agreement).first()
-        return render(request, 'partners/link.html', {
+        return render(request, LINK, {
             'problem': 'staff', 'agreement': self.agreement, 'account': account,
             'rejected': terms.rejected_since_invited(self.agreement),
         })
 
-    def new_user(self):
-        return get_user_model()(email=accounts.email_for(self.agreement))
+    def form(self, data=None):
+        email = accounts.email_for(self.agreement)
+        return PartnerPasswordForm(get_user_model()(email=email), data, initial={'email': email})
 
     def answer(self, request, form):
         """The password form, or why there is none: the login exists (sign in), the terms were rejected, no
         address, or the address belongs to another account."""
         if terms.rejected_since_invited(self.agreement):
-            return render(request, 'partners/link.html', {'problem': 'rejected', 'agreement': self.agreement})
+            return render(request, LINK, {'problem': 'rejected', 'agreement': self.agreement})
         account = PartnerAccount.objects.select_related('user').filter(agreement=self.agreement).first()
         if account is not None:
             if request.user.is_authenticated and request.user.pk == account.user_id:
@@ -130,8 +138,8 @@ class AccessView(View):
             return redirect(sign_in_url())
         problem = accounts.refusal(self.agreement)
         if problem:
-            return render(request, 'partners/link.html', {'problem': problem, 'agreement': self.agreement})
-        return render(request, 'partners/set_password.html', {
-            'form': form, 'agreement': self.agreement, 'email': accounts.email_for(self.agreement),
+            return render(request, LINK, {'problem': problem, 'agreement': self.agreement})
+        return render(request, 'partners/access/set_password.html', {
+            'form': form, 'is_station': self.agreement.owner_id is not None,
             'partner_name': self.agreement.owner.name if self.agreement.owner_id else self.agreement.title,
         })

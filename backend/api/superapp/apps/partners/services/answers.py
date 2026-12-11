@@ -11,7 +11,7 @@ import logging
 from django.db import transaction
 
 from superapp.apps.radio_crestin.models import (
-    LEGAL_FIELDS, Agreement, AgreementKind, ContactKind, ContactMessage, Decision, OwnerType,
+    LEGAL_FIELDS, Agreement, AgreementKind, ContactKind, ContactMessage, Decision, OwnerType, owner_type_of,
     Stations,
 )
 from superapp.apps.radio_crestin.models.contact_messages import CLOSED_STATUSES
@@ -38,11 +38,12 @@ def _accepted_answer(agreement: Agreement):
 
 def legal_values(agreement: Agreement) -> dict:
     """The owner's legal details and representative: the owner's (station owners), else the producer's last
-    accepted answer's."""
+    accepted answer's (one signed as a "company" reads as an organization)."""
     if agreement.owner_id:
         return {name: getattr(agreement.owner, name) for name in LEGAL_FIELDS}
     last = _accepted_answer(agreement)
-    return {name: getattr(last, name) if last else '' for name in LEGAL_FIELDS}
+    values = {name: getattr(last, name) if last else '' for name in LEGAL_FIELDS}
+    return {**values, 'owner_type': owner_type_of(values['owner_type'])}
 
 
 def ownership_complete(agreement: Agreement) -> bool:

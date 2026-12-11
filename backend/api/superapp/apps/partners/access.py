@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import logging
 
+from django.utils.translation import gettext as _
+
 logger = logging.getLogger(__name__)
 
 PARTNER_GROUP = 'Parteneri'
@@ -51,6 +53,14 @@ def is_partner(user) -> bool:
 def is_partner_request(request) -> bool:
     """`is_partner` for the request's user: a page's or a sidebar item's permission."""
     return is_partner(getattr(request, 'user', None))
+
+
+def role_label(request):
+    """The account's role under its name and the site's (SUPERAPP_ROLE_LABEL): "Station owner" or "Producer" for a
+    partner, where is_staff alone would say "Staff"; None for the team (the theme's own words)."""
+    if not is_partner_request(request):
+        return None
+    return _('Station owner') if is_station_owner(request) else _('Producer')
 
 
 def account_for(request):

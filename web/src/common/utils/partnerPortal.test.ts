@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { codeFromLocation, portalRedirect, portalUrl } from "./partnerPortal";
 
-const PORTAL = "https://admin.radiocrestin.ro/parteneri";
+const PORTAL = "https://admin.radiocrestin.ro/portal";
 
 describe("codeFromLocation", () => {
   it("reads the code after the slug, for a station and a producer", () => {
@@ -19,7 +19,7 @@ describe("codeFromLocation", () => {
 });
 
 describe("portalUrl", () => {
-  it("sends an old link to the portal's access page for its code", () => {
+  it("sends an old link to the admin's access page for its code", () => {
     expect(portalUrl(new URL("https://www.radiocrestin.ro/actualizare-radio/radio-exemplu/4stds8bfef/"))).toBe(
       `${PORTAL}/acces/4stds8bfef/`,
     );
@@ -28,7 +28,7 @@ describe("portalUrl", () => {
     );
   });
 
-  it("sends a link without a valid code to the portal's sign-in", () => {
+  it("sends a link without a valid code to the admin's sign-in", () => {
     expect(portalUrl(new URL("https://www.radiocrestin.ro/actualizare-radio/"))).toBe(`${PORTAL}/`);
     expect(portalUrl(new URL("https://www.radiocrestin.ro/actualizare-radio/x/<script>/"))).toBe(`${PORTAL}/`);
   });

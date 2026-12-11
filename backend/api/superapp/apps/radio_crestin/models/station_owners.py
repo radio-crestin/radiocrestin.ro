@@ -8,9 +8,24 @@ from django.utils.translation import gettext_lazy as _
 
 
 class OwnerType(models.TextChoices):
-    COMPANY = 'company', _('Company')
-    ORGANIZATION = 'organization', _('Non-profit or church')
+    """An organization (a company, an association, a church: any legal entity, which names a legal representative) or
+    an individual (its own representative)."""
+
+    ORGANIZATION = 'organization', _('Organization')
     INDIVIDUAL = 'individual', _('Individual')
+
+
+# Before 2026-12-11 an owner could also be a "company". Answers keep it as signed (the evidence) and show it as an
+# organization; owners were moved to "organization" (migration 0093).
+LEGACY_COMPANY = 'company'
+SIGNED_OWNER_TYPES = [*OwnerType.choices, (LEGACY_COMPANY, _('Organization (company)'))]
+
+
+def owner_type_of(value: str) -> str:
+    """An owner type as an owner holds it now: anything but an individual is an organization; none stays none."""
+    if not value:
+        return ''
+    return OwnerType.INDIVIDUAL if value == OwnerType.INDIVIDUAL else OwnerType.ORGANIZATION
 
 
 # The owner's details its update page fills in (private: no API sends them back).

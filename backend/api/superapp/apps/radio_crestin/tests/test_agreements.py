@@ -516,7 +516,7 @@ class ProducerTests(TestCase):
     def test_its_link_and_page_are_the_producers(self):
         # The partner portal's access page, on the admin's address (the website's pages redirect there).
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://admin.radiocrestin.ro/parteneri/acces/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/portal/acces/{self.agreement.code}/')
         body = self.client.get(url(self.agreement.code)).json()
         self.assertEqual(body['kind'], 'producer')
         self.assertEqual(body['subject']['title'], 'Grupul Speranța')
@@ -568,4 +568,4 @@ class ProducerTests(TestCase):
 class LinkTests(AgreementTestCase):
     def test_a_stations_link_is_the_portal_access_page_opened_with_its_code(self):
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://admin.radiocrestin.ro/parteneri/acces/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/portal/acces/{self.agreement.code}/')
