@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import Promise
 
+from superapp.apps.admin_portal.settings_groups import versions as settings_versions
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from ..models import Announcement, AnnouncementEvent, AppUsers
@@ -141,6 +142,7 @@ class AdminQueryCountTests(TestCase):
 
     def setUp(self):
         cache.clear()
+        settings_versions.forget_all()  # as a fresh process: settings an earlier test saved are read and kept again
         self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
         self.announcement = Announcement.objects.get(slug='whatsapp-versetul-zilei')
 

@@ -178,6 +178,7 @@ the value pasted into the `notesPlain` field):
 **One-time setup**:
 ```bash
 brew install 1password-cli      # if you don't already have op
+brew install ruby               # fastlane needs Ruby 3.2+; macOS's own Ruby 2.6 can't run it
 cd ios     && bundle install    # installs fastlane gem
 cd android && bundle install    # installs fastlane gem
 ```

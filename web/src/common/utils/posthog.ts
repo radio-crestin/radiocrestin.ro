@@ -4,7 +4,7 @@ import type { AnnouncementEventType, ClickTarget, Placement } from "@/models/Ann
 
 const POSTHOG_KEY = "phc_9lTquHDSyoFxkYq4VPd8cFiQ21VZd627Lv8jSV8S7Fi";
 
-// posthog-js (~58KB gzipped) is dynamically imported on idle so it stays out
+// posthog-js (~130KB gzipped) is dynamically imported on idle so it stays out
 // of the islands' hydration bundles. Events fired before it arrives are queued
 // and flushed in order once init completes.
 let client: PostHog | null = null;
@@ -94,7 +94,7 @@ export const initPostHog = () => {
 
 // Runs `fn` once the first contentful paint is on screen. Hydration often ends
 // before the first frame is presented, and an idle callback alone can then
-// start the ~73KB posthog-js download ahead of it, competing with the page's
+// start the ~130KB posthog-js download ahead of it, competing with the page's
 // own first-render bytes. Falls back to running right away where paint timing
 // is unsupported, and after 3s where no paint comes (background tabs).
 const afterFirstPaint = (fn: () => void) => {
