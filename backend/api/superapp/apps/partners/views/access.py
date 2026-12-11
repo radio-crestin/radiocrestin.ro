@@ -1,9 +1,11 @@
-"""The mailed link, /parteneri/acces/<code>/: the first time it makes the partner's login (its password, twice);
-once the login exists it only opens the sign-in page with the address filled in, so a forwarded link can't take the
-account over. Unknown codes answer 404 and count toward a per-IP limit, like the agreements' API."""
+"""The mailed link, /parteneri/acces/<code>/: the first time it makes the partner's login (its password, twice) and
+leads into the admin (/portal/), where the first steps wait; once the login exists it only opens the admin's sign-in
+page, so a forwarded link can't take the account over. Unknown codes answer 404 and count toward a per-IP limit, like
+the agreements' API. A page of its own outside the admin, in Romanian: its visitor isn't signed in yet."""
 from allauth.account.internal.flows.login import record_authentication
 from django.contrib.auth import get_user_model, login, logout
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.utils.decorators import method_decorator
@@ -18,14 +20,29 @@ from .. import access
 from ..forms import PartnerPasswordForm
 from ..models import PartnerAccount
 from ..services import accounts, terms
-from .base import no_store
 
 CODE_LENGTH = (6, 32)
 REQUEST_RATE = ('partners-access-ip', '60/h')
 # Shared with the agreements' API: a code guessed here or there counts once against the same limit.
 MISS_RATE = ('agreement-miss', '20/h')
-LOGIN_EMAIL_KEY = 'partners_login_email'
+NO_CACHE = 'private, no-store'
 LOGIN_BACKEND = 'django.contrib.auth.backends.ModelBackend'
+
+
+def no_store(response):
+    """A partner's page: never cached, never indexed."""
+    response['Cache-Control'] = NO_CACHE
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
+
+
+def sign_in_url() -> str:
+    """The admin's sign-in page (allauth's), back to the admin afterwards."""
+    return f"{reverse('account_login')}?next={reverse('admin:index')}"
+
+
+def signed_in_to_admin():
+    return redirect('admin:index')
 
 
 def is_staff(request) -> bool:
@@ -87,7 +104,7 @@ class AccessView(View):
         login(request, account.user, backend=LOGIN_BACKEND)
         record_authentication(request, account.user, method='password', email=account.user.email)
         accounts.session_id(request)
-        return redirect('partners:home')
+        return signed_in_to_admin()
 
     def staff_notice(self, request):
         """Someone of the team opened it (the admin's "Open its link"): only the partner sets its password, so the
@@ -109,9 +126,8 @@ class AccessView(View):
         account = PartnerAccount.objects.select_related('user').filter(agreement=self.agreement).first()
         if account is not None:
             if request.user.is_authenticated and request.user.pk == account.user_id:
-                return redirect('partners:home')
-            request.session[LOGIN_EMAIL_KEY] = account.user.email
-            return redirect('partners:login')
+                return signed_in_to_admin()
+            return redirect(sign_in_url())
         problem = accounts.refusal(self.agreement)
         if problem:
             return render(request, 'partners/link.html', {'problem': problem, 'agreement': self.agreement})

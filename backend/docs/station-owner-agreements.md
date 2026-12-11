@@ -1,8 +1,8 @@
 # Station owners, agreements and their answers
 
 Who owns which stations, the agreement with each owner or producer, and what an answer does. Open it before
-changing the owners, the agreements' API, or what an answer writes. Owners and producers answer in the partner
-portal now ([partner-portal.md](partner-portal.md)); the API below, which the website's old update page used, still
+changing the owners, the agreements' API, or what an answer writes. Owners and producers answer in the admin,
+on their own pages, now ([partner-portal.md](partner-portal.md)); the API below, which the website's old update page used, still
 answers this release, deprecated.
 
 ## The model

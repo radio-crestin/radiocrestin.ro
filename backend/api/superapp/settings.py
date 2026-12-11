@@ -413,6 +413,11 @@ from superapp.apps.radio_crestin.mail import cap_daily_mail
 
 cap_daily_mail(globals())
 
+# Password resets name an address anyone can type, and each one sends an email (to an unknown address too: "no
+# account with that address"): fewer than allauth's default 20/m/ip, 5/m/key, so they can't use up the day's account
+# mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
+ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
+
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
     "superapp.apps.radio_crestin.middleware.SignedInTimeZoneMiddleware"

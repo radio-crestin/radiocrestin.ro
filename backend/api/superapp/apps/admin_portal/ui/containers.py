@@ -691,33 +691,38 @@ class UIContainersMixin:
         return opens(self._ui_add_kind())
 
     def add_view(self, request: HttpRequest, form_url: str = "", extra_context: Any = None) -> HttpResponse:
-        if container_of(request) and request.method == "GET" and (
-            self._ui_own_page(request, add=True) or self._ui_scripts(request)
-        ):
-            return go(request.get_full_path())  # the add page as a page
+        if container_of(request) and request.method == "GET":
+            # Permission first: someone who may not add gets Django's 403, not a form built (or its FieldError) only
+            # to choose the container.
+            if self.has_add_permission(request) and self._ui_as_page(request, add=True):  # type: ignore[attr-defined]
+                return go(request.get_full_path())  # the add page as a page
         return super().add_view(request, form_url, extra_context)  # type: ignore[misc, no-any-return]
 
     def change_view(
         self, request: HttpRequest, object_id: str, form_url: str = "", extra_context: Any = None
     ) -> HttpResponse:
-        if container_of(request) and request.method == "GET" and (
-            self._ui_own_page(request, add=False) or self._ui_scripts(request, object_id)
-        ):
-            from django.utils.http import urlencode  # noqa: PLC0415
+        if container_of(request) and request.method == "GET":
+            obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
+            # Permission first, as in add_view: without it, Django's own answer (403, or the record is gone).
+            allowed = obj is not None and self.has_view_or_change_permission(request, obj)  # type: ignore[attr-defined]
+            if allowed and self._ui_as_page(request, obj):
+                from django.utils.http import urlencode  # noqa: PLC0415
 
-            section = self._ui_section(request)
-            query = urlencode({FIELDSET_VAR: section} if section else {EDIT_VAR: "1"})
-            return go(f"{request.path}?{query}")
+                section = self._ui_section(request)
+                query = urlencode({FIELDSET_VAR: section} if section else {EDIT_VAR: "1"})
+                return go(f"{request.path}?{query}")
         return super().change_view(request, object_id, form_url, extra_context)  # type: ignore[misc, no-any-return]
 
-    def _ui_scripts(self, request: HttpRequest, object_id: str | None = None) -> bool:
-        """The form's widgets (or an inline's ordering) need scripts a swapped container doesn't run."""
+    def _ui_as_page(self, request: HttpRequest, obj: Any = None, add: bool = False) -> bool:
+        """A container can't show this form (the admin draws it, or its widgets bring scripts): it opens as a page."""
+        return self._ui_own_page(request, add=add) or self._ui_scripts(request, obj)
+
+    def _ui_scripts(self, request: HttpRequest, obj: Any = None) -> bool:
+        """The form's widgets (or an inline's ordering) need scripts a swapped container doesn't run (`obj`: the
+        record being changed, None to add)."""
         own_form = getattr(self, "ui_add_form", None)
-        if own_form is not None and not object_id:
+        if own_form is not None and obj is None:
             return bool(getattr(own_form(request=request).media, "_js", None))
-        obj = self.get_object(request, unquote(object_id)) if object_id else None  # type: ignore[attr-defined]
-        if object_id and obj is None:
-            return False
         forms_ = [self.get_form(request, obj, change=obj is not None)]
         for formset, inline in self.get_formsets_with_inlines(request, obj):
             if getattr(inline, "ordering_field", None) or own_template(inline):
@@ -853,7 +858,9 @@ class UIContainersMixin:
         """A record others use (an archivable admin) can't be deleted: asked again by a POST, it is refused."""
         if request.method == "POST" and archive_field(self):
             obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
-            if obj is not None and delete_blocked(self, request, obj):
+            # Permission first: delete_blocked reads the record's relations only for someone who may delete it.
+            may_delete = obj is not None and self.has_delete_permission(request, obj)  # type: ignore[attr-defined]
+            if may_delete and delete_blocked(self, request, obj):
                 raise PermissionDenied
         return super().delete_view(request, object_id, extra_context)  # type: ignore[misc, no-any-return]
 

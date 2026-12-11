@@ -33,6 +33,9 @@ def run_sync(delay):
         tasks.send_terms_email(*call.args, **call.kwargs)
 
 
+REJECTION_EMAILS = 'superapp.apps.partners.views.terms.send_rejection_emails.delay'
+
+
 class TermsTestCase(PortalTestCase):
     def setUp(self):
         super().setUp()
@@ -62,7 +65,7 @@ class PublishingTests(TermsTestCase):
         message = mail.outbox[-1]
         self.assertEqual(message.to, ['radio@exemplu.test'])
         self.assertIn('Am adăugat podcasturile.', message.body)
-        self.assertIn('https://admin.exemplu.test/parteneri/termeni/', message.body)
+        self.assertIn('https://admin.exemplu.test/portal/partener/termeni/', message.body)
         with self.assertRaises(terms.AlreadyPublished):
             terms.publish(self.version)
 
@@ -107,23 +110,25 @@ class DecidingTests(TermsTestCase):
         self.client.force_login(self.account.user)
 
     def test_a_banner_on_every_page_until_the_partner_decides(self):
-        for name in ('partners:home', 'partners:account'):
+        for name in ('admin:index', 'admin:partners_partnerstation_changelist', 'admin:partners_account',
+                     'admin:partners_contacts'):
             self.assertContains(self.client.get(reverse(name)), 'Am adăugat podcasturile.')
-        page = self.client.get(reverse('partners:terms'))
-        self.assertContains(page, 'Accept termenii noi')
+        page = self.client.get(reverse('admin:partners_terms'))
+        self.assertContains(page, 'I accept the new terms')
 
     def test_accepting_explicitly(self):
-        response = self.client.post(reverse('partners:terms'), {'consent_rights': 'on', 'consent_terms': 'on'})
-        self.assertRedirects(response, reverse('partners:terms'), fetch_redirect_response=False)
+        response = self.client.post(reverse('admin:partners_terms'), {'consent_rights': 'on', 'consent_terms': 'on'})
+        self.assertRedirects(response, reverse('admin:partners_terms'), fetch_redirect_response=False)
         decision = TermsDecision.objects.get(terms_version=self.version)
         self.assertEqual(decision.method, TermsDecisionMethod.EXPLICIT)
         self.assertIn('noii Termeni', decision.consents[1]['text'])
-        self.assertNotContains(self.client.get(reverse('partners:home')), 'Am adăugat podcasturile.')
+        self.assertNotContains(self.client.get(reverse('admin:partners_partnerstation_changelist')),
+                               'Am adăugat podcasturile.')
         # It is no longer anyone's to remind or accept tacitly.
         self.assertEqual(terms.accept_tacitly(self.version.effective_at + timedelta(days=1)), [])
         # Later answers carry the version accepted.
         with patch(EMAILS):
-            self.client.post(reverse('partners:contacts'), {'public_email': 'radio@exemplu.test'})
+            self.client.post(reverse('admin:partners_contacts'), {'public_email': 'radio@exemplu.test'})
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.latest_answer.terms_version, '2027-03-01')
 
@@ -131,12 +136,12 @@ class DecidingTests(TermsTestCase):
         staff = get_user_model().objects.create_user('staff@exemplu.test', 'Staff-parola-55')
         staff.is_staff = staff.is_superuser = True
         staff.save()
-        page = self.client.get(reverse('partners:reject'))
+        page = self.client.get(reverse('admin:partners_terms_reject'))
         self.assertContains(page, 'Radio Exemplu Kids')
-        self.assertContains(page, 'contul dumneavoastră se șterge')
+        self.assertContains(page, 'your account is deleted')
         answers_before = AgreementAnswer.objects.filter(agreement=self.agreement).count()
-        with patch('superapp.apps.partners.views.portal.send_rejection_emails.delay') as emails:
-            response = self.client.post(reverse('partners:reject'))
+        with patch(REJECTION_EMAILS) as emails:
+            response = self.client.post(reverse('admin:partners_terms_reject'))
         self.assertContains(response, 'Am primit refuzul')
         self.assertNotIn('_auth_user_id', self.client.session)
 
@@ -163,8 +168,8 @@ class DecidingTests(TermsTestCase):
 
     def reject(self):
         self.client.force_login(self.account.user)
-        with patch('superapp.apps.partners.views.portal.send_rejection_emails.delay'):
-            self.client.post(reverse('partners:reject'))
+        with patch(REJECTION_EMAILS):
+            self.client.post(reverse('admin:partners_terms_reject'))
 
     def set_password(self, code):
         return self.client.post(reverse('partners:access', args=(code,)),
@@ -192,6 +197,6 @@ class DecidingTests(TermsTestCase):
         with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(seconds=1)):
             self.assertTrue(agreement_emails.send_request(self.agreement))
         self.assertIn(f'/parteneri/acces/{code}/', mail.outbox[-1].body)
-        self.assertRedirects(self.set_password(code), reverse('partners:home'), fetch_redirect_response=False)
+        self.assertRedirects(self.set_password(code), reverse('admin:index'), fetch_redirect_response=False)
         self.assertTrue(PartnerAccount.objects.filter(agreement=self.agreement).exists())
-        self.assertRedirects(self.client.get(reverse('partners:home')), reverse('partners:onboarding_terms'))
+        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_terms'))

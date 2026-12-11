@@ -14,7 +14,7 @@ def extend_superapp_settings(main_settings):
     if guard not in middleware:
         middleware.append(guard)
 
-    # The portal's absolute links in emails: the admin's address, where /parteneri/ lives.
+    # The partners' absolute links in emails: the admin's address (/portal/, and /parteneri/acces/<code>/).
     main_settings.setdefault(
         'PARTNER_PORTAL_URL', os.environ.get('PARTNER_PORTAL_URL', 'https://admin.radiocrestin.ro').rstrip('/'))
 

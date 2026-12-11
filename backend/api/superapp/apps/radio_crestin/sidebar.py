@@ -59,10 +59,16 @@ PAGES = (
 # (station owners) or "producer" (music producers).
 PARTNER_GROUPS = (
     ("partner", "", 1),
+    ("partner_account", _("Account"), 2),
 )
 PARTNER_PAGES = (
     ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
+    ("partner", _("Songs"), "disc", "partners.partnersong", "station", ""),
     ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
+    ("partner", _("Public contacts"), "contacts", "admin:partners_contacts", "station", ""),
+    ("partner", _("My details"), "user", "admin:partners_producer", "producer", ""),
+    ("partner_account", _("Terms"), "policy", "admin:partners_terms", "all", ""),
+    ("partner_account", _("My account"), "usercircle", "admin:partners_account", "all", ""),
 )
 
 # Configuration pages staff open rarely: under Administration › Configuration.

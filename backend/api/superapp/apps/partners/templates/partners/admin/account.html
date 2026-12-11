@@ -1,0 +1,47 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}"My account" (views/account.py AccountPage): the sign-in, the owner, the terms, the emails, the way out.{% endcomment %}
+{% block page %}
+<div class="el-stack-lg max-w-2xl">
+    {% if terms_banner %}{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}{% endif %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "Sign-in" %}</h2></div>
+        <div class="el-card-body">
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="el-hint">{% translate "Email address" %}</dt><dd class="m-0 text-text">{{ request.user.email }}</dd></div>
+                <div><dt class="el-hint">{% translate "Account made on" %}</dt><dd class="m-0 text-text">{{ account.created_at|date:"DATE_FORMAT" }}</dd></div>
+            </dl>
+        </div>
+    </section>
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "Owner" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_owner' %}">{% translate "Change" %}</a></div>
+        <div class="el-card-body">
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="el-hint">{% translate "Name" %}</dt><dd class="m-0 text-text">{{ legal.legal_name|default:"—" }}</dd></div>
+                <div><dt class="el-hint">{% translate "Representative" %}</dt><dd class="m-0 text-text">{{ legal.representative_name|default:"—" }}{% if legal.representative_role %}, {{ legal.representative_role }}{% endif %}</dd></div>
+            </dl>
+        </div>
+    </section>
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "Terms" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_terms' %}">{% translate "See the terms" %}</a></div>
+        <div class="el-card-body">{% include "partners/admin/decisions.html" %}</div>
+    </section>
+    {% if form.fields %}
+    <form class="el-card" method="post" novalidate>
+        {% csrf_token %}
+        <div class="el-card-head"><h2>{% translate "Emails" %}</h2></div>
+        <div class="el-card-body el-stack">
+            {% for field in form %}{% include "partners/admin/field.html" with field=field %}{% endfor %}
+            <div><button type="submit" class="el-btn el-btn-primary el-btn-sm">{% translate "Save" %}</button></div>
+        </div>
+    </form>
+    {% endif %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "Leaving Radio Creștin" %}</h2></div>
+        <div class="el-card-body flex flex-wrap items-center justify-between gap-3">
+            <p class="m-0 text-text-2">{% if is_station %}{% translate "Reject the terms if you no longer want your stations in Radio Creștin." %}{% else %}{% translate "Reject the terms if you no longer want your songs in Radio Creștin." %}{% endif %}</p>
+            <a class="el-btn el-btn-danger" href="{% url 'admin:partners_terms_reject' %}">{% translate "Reject the terms" %}</a>
+        </div>
+    </section>
+</div>
+{% endblock %}
