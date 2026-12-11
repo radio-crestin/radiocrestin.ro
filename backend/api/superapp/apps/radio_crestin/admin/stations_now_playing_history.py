@@ -34,6 +34,9 @@ class StationsNowPlayingHistoryAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     ui_export_date_field = 'timestamp'
     ui_edit_action = False  # every field is the scrapers'
     list_per_page = 25
+    # Django's paginator, not Unfold's InfinitePaginator (its count is a sentinel: the pager read "of 9,999,999,999").
+    # A filtered list counts only its rows, never the whole history too; unfiltered, a week of rows counts in ms.
+    show_full_result_count = False
 
     fieldsets = (
         (_("Song"), {

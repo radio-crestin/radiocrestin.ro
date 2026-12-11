@@ -330,6 +330,20 @@ class LiveListsTests(StationsThemeTestCase):
         self.assertNotContains(self.client.get(url), reverse('admin:radio_crestin_stationsnowplayinghistory_add'))
         self.assertEqual(self.client.get(change(StationsNowPlayingHistory, mine.pk)).status_code, 200)
 
+    def test_history_pager_counts_only_what_it_shows(self):
+        now = timezone.now()
+        StationsNowPlayingHistory.objects.bulk_create(
+            [StationsNowPlayingHistory(station=self.zero, timestamp=now - timedelta(minutes=i)) for i in range(30)]
+            + [StationsNowPlayingHistory(station=self.down, timestamp=now - timedelta(minutes=i)) for i in range(4)])
+        url = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist') + '?station__id__exact=0'
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url)
+        self.assertContains(response, '1 – 25 of 30 results')
+        counts = [q['sql'] for q in queries.captured_queries
+                  if 'COUNT(' in q['sql'] and 'stations_now_playing_history' in q['sql']]
+        self.assertEqual(len(counts), 1)  # the station's rows only: no count of the whole history
+        self.assertIn('WHERE', counts[0])
+
     def test_the_section_tabs_are_named(self):
         response = self.client.get(reverse('admin:radio_crestin_stationsuptime_changelist'))
         section = response.context['ui_section']
