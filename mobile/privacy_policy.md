@@ -6,8 +6,10 @@ privacy policy linked from Google Play and the App Store.
 
 **No account, no personal details**
 
-The app has no accounts and never asks for your name, email address, phone number or contacts. Everything
-below is tied to a random ID the app creates when it is installed, not to who you are.
+The app has no accounts and never asks for your name, phone number or contacts. The review form has one
+optional field for an email address: we use it only to tell you that the station replied to your review,
+never publish it or give it to the station, and delete it with the review. Everything else below is tied to
+a random ID the app creates when it is installed, not to who you are.
 
 **What the app sends, and why**
 
