@@ -11438,7 +11438,7 @@ msgstr "Nicio stație activată"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Your stations were not down on these dates"
-msgstr "Stațiile dumneavoastră au funcționat tot timpul în aceste zile"
+msgstr "Stațiile dumneavoastră nu au fost oprite în aceste date"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Your stations' own servers' listener count from the last hour, plus those listening through Radio Creștin's stream: the number the apps show."
@@ -11523,11 +11523,11 @@ msgstr "Stațiile dumneavoastră"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Each station: its listeners on average and at the peak over the chosen dates, now, and its uptime."
-msgstr "Fiecare stație: ascultătorii ei în medie și la vârf în datele alese, acum, și disponibilitatea."
+msgstr "Fiecare stație: ascultătorii în medie și la vârf în datele alese, acum, și disponibilitatea."
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "The share of time your stations' streams were up, from our stream checks; the bars are the minutes down in each interval. Outages are recorded from the day this card was added."
-msgstr "Cât timp au funcționat fluxurile stațiilor dumneavoastră, după verificările noastre; barele arată minutele de nefuncționare din fiecare interval. Întreruperile se înregistrează din ziua în care a apărut acest card."
+msgstr "Cât la sută din timp au funcționat fluxurile stațiilor dumneavoastră, după verificările noastre; barele arată minutele în care au fost oprite, în fiecare interval. Întreruperile se înregistrează din ziua în care a apărut acest card."
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/admin/station_display.py
@@ -11541,7 +11541,7 @@ msgstr "Ultimele întreruperi"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "When your stations were down over the chosen dates, the latest first, and for how long."
-msgstr "Când nu au funcționat stațiile dumneavoastră în datele alese, cele mai recente întâi, și cât timp."
+msgstr "Când au fost oprite stațiile dumneavoastră în datele alese, cele mai recente primele, și cât timp."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "The address we sent the link to. For another, write to us at contact@radiocrestin.ro."
@@ -12576,7 +12576,7 @@ msgstr "Niciun număr în ultima oră"
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
 #, python-format
 msgid "%(percent)s%% up"
-msgstr "%(percent)s%% funcționare"
+msgstr "%(percent)s%% disponibilitate"
 
 #: superapp/apps/partners/templates/partners/widgets/top_songs.html
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_songs.html
@@ -16989,7 +16989,7 @@ msgstr "Răspuns trimis pe e-mail la"
 
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "When the reviewer was last emailed the reply (10 minutes after it was written; one reply email a day per address)."
-msgstr "Când a primit autorul recenziei ultima dată răspunsul pe e-mail (la 10 minute după ce a fost scris; un e-mail cu răspuns pe zi pentru fiecare adresă)."
+msgstr "Când i-am trimis ultima dată autorului răspunsul pe e-mail (la 10 minute după ce a fost scris; cel mult un e-mail pe zi la aceeași adresă)."
 
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "Opened by the station's owner at"
@@ -16997,7 +16997,7 @@ msgstr "Deschisă de proprietarul stației la"
 
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "When the station's owner first opened the review in the admin; empty: not yet (it counts in their Reviews badge)."
-msgstr "Când a deschis proprietarul stației recenzia în admin; gol: încă nu (se numără în insigna Recenzii)."
+msgstr "Când proprietarul stației a deschis prima dată recenzia în admin; gol: încă nu (apare în numărul de la „Recenzii”)."
 
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "review"
@@ -17196,11 +17196,11 @@ msgstr "categorii de metadate"
 
 #: superapp/apps/radio_crestin/models/station_outages.py
 msgid "Down since"
-msgstr "Oprită din"
+msgstr "Oprită de la"
 
 #: superapp/apps/radio_crestin/models/station_outages.py
 msgid "Up again at"
-msgstr "Funcționează din nou de la"
+msgstr "Pornită din nou la"
 
 #: superapp/apps/radio_crestin/models/station_outages.py
 msgid "Reason"
@@ -17783,7 +17783,7 @@ msgstr "Stațiile activate al căror flux funcționează și a raportat în ulti
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "The share of time the enabled stations' streams were up, all together, from their stream checks; the bars are the minutes down in each interval. Outages are recorded from the day this card was added."
-msgstr "Cât timp au funcționat împreună fluxurile stațiilor activate, după verificările lor; barele arată minutele de nefuncționare din fiecare interval. Întreruperile se înregistrează din ziua în care a apărut acest card."
+msgstr "Cât la sută din timp au funcționat fluxurile stațiilor active, toate la un loc, după verificările lor; barele arată minutele în care au fost oprite, în fiecare interval. Întreruperile se înregistrează din ziua în care a apărut acest card."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Stations needing attention"
@@ -17799,7 +17799,7 @@ msgstr "Stațiile oprite cel mai mult"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "The enabled stations whose stream was down longest in the period, and their uptime."
-msgstr "Stațiile activate al căror flux a fost oprit cel mai mult în perioadă, și disponibilitatea lor."
+msgstr "Stațiile active al căror flux a fost oprit cel mai mult în perioadă, și disponibilitatea lor."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Stations with song info"
@@ -18353,7 +18353,7 @@ msgstr "oprită acum"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
 msgid "Time down in the period"
-msgstr "Timp oprită în perioadă"
+msgstr "Timp oprit în perioadă"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/reviews.html
 #, python-format
@@ -18437,11 +18437,11 @@ msgstr "Disponibilitatea se înregistrează din ziua în care a apărut acest ca
 
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "Minutes down"
-msgstr "Minute oprită"
+msgstr "Minute oprit"
 
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "Minutes down in each interval"
-msgstr "Minute de nefuncționare în fiecare interval"
+msgstr "Minute oprit în fiecare interval"
 
 #: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Direct (MP3)"
@@ -19353,3 +19353,4 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
+

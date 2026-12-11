@@ -12,16 +12,13 @@ Romanian calls romanian_catalogue() first.
 
 import importlib
 import os
-import shutil
-import subprocess
-import tempfile
-from pathlib import Path
 
-from django.conf import settings
 from django.core.signals import request_finished
 from django.test.runner import DiscoverRunner, ParallelTestSuite, _init_worker
 from django.test.utils import override_settings
 from django.utils import translation
+
+from superapp import catalogues
 
 ENGLISH = {"LANGUAGE_CODE": "en", "LANGUAGES": [("en", "English")]}
 
@@ -33,32 +30,9 @@ def site_language() -> override_settings:
     return override_settings(LANGUAGE_CODE=module.LANGUAGE_CODE, LANGUAGES=list(module.LANGUAGES))
 
 
-def _catalogues() -> list[tuple[Path, Path]]:
-    """(.po, .mo) of the pages' texts (django) and of the admin's JavaScript (djangojs)."""
-    folder = Path(settings.BASE_DIR) / "locale" / "ro" / "LC_MESSAGES"
-    return [(folder / f"{domain}.po", folder / f"{domain}.mo") for domain in ("django", "djangojs")]
-
-
-def _fresh(po: Path, mo: Path) -> bool:
-    return mo.exists() and mo.stat().st_mtime >= po.stat().st_mtime
-
-
 def compile_the_catalogue() -> None:
-    """Builds each .mo from its .po when it is missing or older, if GNU gettext is installed: into a file beside it,
-    then moved over it in one step, so no reader ever sees half a catalogue. Without msgfmt it leaves it as it is
-    (romanian_catalogue() then says what to run)."""
-    msgfmt = shutil.which("msgfmt")
-    for po, mo in _catalogues():
-        if _fresh(po, mo) or msgfmt is None:
-            continue
-        handle, partial = tempfile.mkstemp(dir=mo.parent, suffix=".mo.partial")
-        os.close(handle)
-        try:
-            subprocess.run([msgfmt, "--check", "-o", partial, str(po)], check=True)
-            os.replace(partial, mo)
-        finally:
-            if os.path.exists(partial):
-                os.remove(partial)
+    """Builds each .mo that is missing or older than its .po (superapp/catalogues.py: plain Python, no gettext)."""
+    catalogues.build_stale()
 
 
 def romanian_catalogue() -> None:
@@ -66,8 +40,8 @@ def romanian_catalogue() -> None:
     process reads it again rather than translations it may have loaded before."""
     from django.utils.translation import trans_real
 
-    for po, mo in _catalogues():
-        if not _fresh(po, mo):
+    for po, mo in catalogues.pairs():
+        if not catalogues.fresh(po, mo):
             raise RuntimeError(f"{mo} is missing or older than the .po: run make compilemessages (backend/api).")
     trans_real._translations = {}
     trans_real._default = None
