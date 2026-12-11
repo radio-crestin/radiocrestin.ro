@@ -100,6 +100,11 @@ class AdminPagesInRomanianTests(TestCase):
 
         self.assertContains(response, 'Alege toate (%s)')  # the permission picker
         self.assertContains(response, 'ian.')  # the calendar's months
+        # Our overrides of Django's own Romanian: its "%s disponibil" doesn't agree with the plural lists.
+        self.assertContains(response, '"%s disponibile"')
+        self.assertNotContains(response, '"%s disponibil"')
+        self.assertNotContains(response, 'Te rug\\u0103m')  # familiar
+        self.assertNotContains(response, '\\u0163')  # ţ, with the cedilla
 
     def test_the_sign_in_page_is_romanian(self):
         self.client.logout()

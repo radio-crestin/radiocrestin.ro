@@ -4742,6 +4742,7 @@ msgstr "SuperApp"
 #: superapp/apps/admin_portal/ui/search.py
 #: superapp/apps/authentication/directory/diagnose.py
 #: superapp/apps/radio_crestin/foreign_labels.py
+#: superapp/apps/radio_crestin/sidebar.py
 msgid "Settings"
 msgstr "Setări"
 
@@ -19353,4 +19354,3 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
-
