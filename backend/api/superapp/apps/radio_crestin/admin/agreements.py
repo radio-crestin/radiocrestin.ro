@@ -332,11 +332,11 @@ class AgreementAdmin(SuperAppModelAdmin):
             send = reverse('admin:radio_crestin_agreement_send_request_one', args=(obj.pk,))
             label = _('Send a reminder') if obj.sent_count else _('Send the request email')
             description = ''
-            if partner_terms.has_rejected(obj):
-                # Its links died with the rejection; this email carries the new one, which may make a login again.
+            if partner_terms.has_left(obj):
+                # Its links died when it left; this email carries the new one, which may make a login again.
                 label = _('Invite again')
-                description = _('It rejected the terms. The email carries a new link that makes its login again; '
-                                'its stations stay disabled until you enable them.')
+                description = _('It deleted its account (or rejected the terms). The email carries a new link that '
+                                'makes its login again; its stations stay disabled until you enable them.')
             if agreements.recipient(obj):
                 found.append(ObjectAction(label, send, icon='send', description=description))
             else:

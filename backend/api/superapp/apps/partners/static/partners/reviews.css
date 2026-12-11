@@ -1,0 +1,197 @@
+/* The partners' "Reviews" (partners/admin/partner_reviews.py loads it as the admin's Media). The list: the review column
+   takes the room the other columns leave (they keep their natural width, on one line; the station's name is cut
+   shorter) and its text wraps to at most
+   3 lines; the whole review is on its page. On a phone card the review stays the card's main line, wrapped the same.
+   No colours of its own: the theme's tokens and classes do the rest. */
+.el-dt .field-review_cell {
+  white-space: normal;
+}
+.el-dt .field-review_cell .el-dt-clip {
+  display: block;
+  max-width: none;
+  overflow: visible;
+}
+.partner-review-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.partner-review-text.is-unopened {
+  font-weight: 600;
+}
+@media (min-width: 640px) {
+  .el-dt .column-review_cell,
+  .el-dt .field-review_cell {
+    width: 100%;
+    min-width: 20rem;
+  }
+  .el-dt .field-review_cell {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  /* The row's "…" column otherwise takes what is left (list.css). */
+  .el-dt:has(.field-review_cell) .el-dt-menu {
+    width: auto;
+  }
+}
+@media (min-width: 1200px) {
+  .el-dt .column-review_cell,
+  .el-dt .field-review_cell {
+    min-width: 28rem;
+  }
+}
+/* The stars and the song on one line, cut with "…" (the whole review is the cell's title). */
+.partner-review-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The station's name gives way to the review: cut shorter, with "…" and the whole name as the cell's title. */
+.el-dt .field-station_name .el-dt-clip {
+  max-width: 12rem;
+}
+@media (max-width: 639.98px) {
+  .el-dt:not(.el-dt-mini) tbody > tr > .field-review_cell[data-role] {
+    white-space: normal;
+    text-overflow: clip;
+  }
+}
+
+/* A review's page, read as an email thread (templates/partners/admin/review_thread.html): the listener's message
+   first, in body text; the station's reply under it, indented as a reply with a thin rule; the reply box in its
+   place while there is none or it is being changed. */
+.partner-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 46rem;
+}
+.partner-thread-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.partner-thread-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.partner-thread-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.partner-thread-meta {
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.partner-thread-name {
+  color: var(--text);
+  font-weight: 600;
+}
+.partner-muted {
+  color: var(--text-2);
+}
+.partner-avatar,
+.partner-logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+}
+.partner-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-sub);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.partner-logo {
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+.partner-message-body {
+  margin-top: 16px;
+  max-width: 68ch;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.partner-message-body.partner-muted {
+  color: var(--text-3);
+}
+.partner-reply {
+  margin-left: 15px;
+  padding-left: 27px;
+  border-left: 2px solid var(--border);
+}
+.partner-reply-body {
+  margin-top: 12px;
+  max-width: 68ch;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.partner-reply.is-hidden .partner-reply-body {
+  color: var(--text-3);
+}
+.partner-hidden-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.partner-reply-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.partner-reply-text {
+  width: 100%;
+  min-height: 7.5rem;
+  font-size: 15px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.partner-reply-note {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.partner-reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.partner-reply-box .partner-reply-actions {
+  margin-top: 4px;
+}
+@media (max-width: 639.98px) {
+  .partner-thread {
+    gap: 24px;
+  }
+  .partner-reply {
+    margin-left: 6px;
+    padding-left: 16px;
+  }
+}

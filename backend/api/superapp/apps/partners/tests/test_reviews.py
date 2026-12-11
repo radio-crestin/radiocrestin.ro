@@ -137,30 +137,65 @@ class ReviewsListTests(ReviewsTestCase):
         self.assertNotContains(page, 'Frumos', status_code=page.status_code)
 
 
-class ReplyTests(ReviewsTestCase):
-    def test_reply_edit_and_delete(self):
-        review = self.review(message='Frumos', email=LISTENER)
-        page = self.client.get(change(review))
-        self.assertContains(page, 'Frumos')
-        self.assertContains(page, reply_url(review))
-        self.assertNotContains(page, LISTENER)
-        self.assertContains(self.client.get(reply_url(review)), 'you never see their address')
+HTMX = {'HTTP_HX_REQUEST': 'true'}
 
+
+class ReplyTests(ReviewsTestCase):
+    """The reply is written under the message, in place: the box on the page, saved with htmx (the page then shows
+    it), "Edit reply" turning it back into the box."""
+
+    def test_the_page_has_the_reply_box_under_the_message(self):
+        review = self.review(message='Frumos', email=LISTENER)
+        page = self.client.get(change(review)).content.decode()
+        self.assertIn('data-partner-reply', page)
+        self.assertIn(f'hx-post="{reply_url(review)}"', page)
+        self.assertIn('you never see their address', page)
+        self.assertIn('partners/reviews.js', page)
+        self.assertLess(page.index('Frumos'), page.index('data-partner-reply'))  # the box right after the message
+        self.assertNotIn(LISTENER, page)
+
+    def test_publishing_saves_in_place_and_the_page_shows_the_reply(self):
+        review = self.review(message='Frumos', email=LISTENER)
         with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reply_url(review), {'reply': 'Mulțumim!\r\nVă așteptăm.'})
+            answer = self.client.post(reply_url(review), {'reply': 'Mulțumim!\r\nVă așteptăm.'}, **HTMX)
         queued.assert_called_once_with((review.pk,), countdown=600)
+        self.assertEqual(answer.status_code, 200)
+        self.assertIn('ui:saved', answer['HX-Trigger'])
+        self.assertEqual(answer['HX-Reswap'], 'none')
+        self.assertContains(answer, 'Reply published')  # the toast
         review.refresh_from_db()
         self.assertEqual((review.station_reply, review.station_reply_by), ('Mulțumim!\nVă așteptăm.',
                                                                             self.partner.user))
-        page = self.client.get(change(review))
-        self.assertContains(page, remove_url(review))
-        self.assertContains(page, 'Mulțumim!<br>Vă așteptăm.')
-        self.assertNotContains(page, reverse('admin:partners_partnerreview_history', args=(review.pk,)))
+        page = self.client.get(change(review)).content.decode()
+        self.assertIn('Mulțumim!\nVă așteptăm.', page)
+        self.assertNotIn('data-partner-reply', page)  # the reply, no box
+        self.assertIn(remove_url(review), page)
+        self.assertNotIn(reverse('admin:partners_partnerreview_history', args=(review.pk,)), page)
 
-        with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reply_url(review), {'reply': 'Mulțumim mult!'})
-        queued.assert_called_once()
+    def test_edit_reply_turns_it_back_into_the_box(self):
+        review = self.review(message='Frumos')
+        review_replies.upsert(review, 'Mulțumim!', self.partner.user)
+        box = self.client.get(reply_url(review), **HTMX)
+        self.assertContains(box, 'data-partner-reply')
+        self.assertContains(box, '>Mulțumim!</textarea>')
+        self.assertContains(box, 'Save reply')
+        self.assertNotContains(self.client.get(reply_url(review) + '?cancel=1', **HTMX), 'data-partner-reply')
+        self.assertContains(self.client.get(change(review) + '?reply=edit'), 'data-partner-reply')  # without JS
+        with patch(REPLY_EMAIL), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reply_url(review), {'reply': 'Mulțumim mult!'}, **HTMX)
+        review.refresh_from_db()
+        self.assertEqual(review.station_reply, 'Mulțumim mult!')
 
+    def test_without_javascript_the_form_posts_and_comes_back(self):
+        review = self.review(message='Frumos')
+        answer = self.client.post(reply_url(review), {'reply': 'Mulțumim!'})
+        self.assertRedirects(answer, change(review), fetch_redirect_response=False)
+        review.refresh_from_db()
+        self.assertEqual(review.station_reply, 'Mulțumim!')
+
+    def test_delete_reply_asks_first(self):
+        review = self.review(message='Frumos')
+        review_replies.upsert(review, 'Mulțumim!', self.partner.user)
         self.assertContains(self.client.get(remove_url(review)), 'Delete reply?')
         self.client.post(remove_url(review), {'confirm': 'yes'})
         review.refresh_from_db()
@@ -169,17 +204,17 @@ class ReplyTests(ReviewsTestCase):
     def test_no_email_without_the_reviewer_s_address(self):
         review = self.review(message='Frumos')
         with patch(REPLY_EMAIL) as queued, self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reply_url(review), {'reply': 'Mulțumim!'})
+            self.client.post(reply_url(review), {'reply': 'Mulțumim!'}, **HTMX)
         queued.assert_not_called()
         review.refresh_from_db()
         self.assertEqual(review.station_reply, 'Mulțumim!')
 
-    def test_an_empty_or_long_reply_is_refused(self):
+    def test_an_empty_or_long_reply_is_refused_in_the_box(self):
         review = self.review(message='Frumos')
-        self.assertContains(self.client.post(reply_url(review), {'reply': '   '}), 'Write the reply.',
-                            status_code=422)
-        self.assertContains(self.client.post(reply_url(review), {'reply': 'x' * 2001}), 'at most 2000',
-                            status_code=422)
+        empty = self.client.post(reply_url(review), {'reply': '   '}, **HTMX)
+        self.assertContains(empty, 'Write the reply.')
+        self.assertContains(empty, 'aria-invalid="true"')
+        self.assertContains(self.client.post(reply_url(review), {'reply': 'x' * 2001}, **HTMX), 'at most 2000')
         review.refresh_from_db()
         self.assertEqual(review.station_reply, '')
 
@@ -187,13 +222,51 @@ class ReplyTests(ReviewsTestCase):
         review = self.review(message='Frumos')
         review_replies.upsert(review, 'Ceva nepotrivit', self.partner.user)
         review_replies.hide(review)
-        page = self.client.get(change(review))
-        self.assertContains(page, 'The Radio Creștin team hid your reply')
-        self.assertNotContains(page, remove_url(review))
-        self.client.post(reply_url(review), {'reply': 'Altceva'})
+        page = self.client.get(change(review)).content.decode()
+        self.assertIn('Hidden by the team', page)
+        self.assertIn('Ceva nepotrivit', page)
+        for absent in ('data-partner-reply', remove_url(review), 'Edit reply'):
+            self.assertNotIn(absent, page)
+        self.assertNotContains(self.client.get(reply_url(review), **HTMX), 'data-partner-reply')
+        self.client.post(reply_url(review), {'reply': 'Altceva'}, **HTMX)
         self.client.post(remove_url(review), {'confirm': 'yes'})
         review.refresh_from_db()
         self.assertEqual(review.station_reply, 'Ceva nepotrivit')
+
+
+class ThreadTests(ReviewsTestCase):
+    """The user: "make sure that i can see clearly the user message only, and the reply is integrated nicely like in
+    gmail a reply"."""
+
+    def test_partners_never_see_the_private_or_technical_fields(self):
+        review = self.review(message='Frumos', email=LISTENER, user_identifier='device-secret', ip='198.51.100.77')
+        page = self.client.get(change(review)).content.decode()
+        for private in (LISTENER, 'device-secret', '198.51.100.77', 'Verified', 'IP address', 'Opened by',
+                        'Reply emailed', 'User identifier'):
+            self.assertNotIn(private, page)
+        self.assertIn('Anonymous listener', page)
+
+    def test_the_thread_reads_message_then_reply(self):
+        review = self.review(message='Mesajul ascultătorului', song=self.song)
+        review_replies.upsert(review, 'Răspunsul stației', self.partner.user)
+        page = self.client.get(change(review)).content.decode()
+        order = [page.index(text) for text in ('Anonymous listener', 'Cântarea nouă', 'Mesajul ascultătorului',
+                                                'id="review-reply"', 'Răspunsul stației')]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('partner-message-body', page)
+        self.assertIn('partner-reply', page)
+
+    def test_the_box_only_while_there_is_no_reply_or_it_is_being_changed(self):
+        review = self.review(message='Frumos')
+        self.assertContains(self.client.get(change(review)), 'data-partner-reply')
+        review_replies.upsert(review, 'Mulțumim!', self.partner.user)
+        self.assertNotContains(self.client.get(change(review)), 'data-partner-reply')
+        self.assertContains(self.client.get(reply_url(review), **HTMX), 'data-partner-reply')
+
+    def test_another_owner_s_review_is_a_404_for_the_box_too(self):
+        theirs = self.review(self.other, message='Al altcuiva')
+        self.assertEqual(self.client.get(reply_url(theirs), **HTMX).status_code, 404)
+        self.assertEqual(self.client.post(reply_url(theirs), {'reply': 'Hei'}, **HTMX).status_code, 404)
 
 
 class ReplyEmailTests(ReviewsTestCase):

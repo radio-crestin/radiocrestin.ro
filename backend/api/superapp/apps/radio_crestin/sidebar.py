@@ -107,22 +107,28 @@ SHORT_TITLES = {
 
 # The partners' pages: (group, title, icon, link, who, g key or ""). The link is a list ("partners.<model>" of a
 # PartnerModelAdmin, its view permission needed) or a page's URL name ("admin:..."); who: "all", "station" (station
-# owners) or "producer" (music producers). Home (their dashboard) comes first (add_partner_pages), then their stations
-# or details, what was played and what listeners say; My account holds the rest (public contacts, terms, password).
+# owners) or "producer" (music producers). Home (their dashboard) opens the sidebar without a heading (add_partner_pages),
+# a producer's details beside it; a station owner's daily work is grouped under "Stations" (its stations, what they
+# played, what listeners say), and My account, which holds the rest (public contacts, terms, password), under
+# "Settings" (the user: "group the sidebar things, add one for stations").
 PARTNER_GROUPS = (
     ("partner", "", 1),
+    ("partner_stations", _("Stations"), 2),
+    ("partner_settings", _("Settings"), 3),
 )
 PARTNER_PAGES = (
-    ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
     ("partner", _("My details"), "user", "admin:partners_producer", "producer", "d"),
-    ("partner", _("Songs"), "disc", "partners.partnersong", "station", "m"),
-    ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
-    ("partner", _("My account"), "usercircle", "admin:partners_account", "all", "a"),
+    ("partner_stations", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
+    ("partner_stations", _("Songs"), "disc", "partners.partnersong", "station", "m"),
+    ("partner_stations", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
+    ("partner_settings", _("My account"), "usercircle", "admin:partners_account", "all", "a"),
 )
 # What waits on a partner page, by its link: the import path of a callable(request) -> int, kept cached by the app
 # that owns it (every admin page the partner opens draws the sidebar). Its number shows as the entry's badge.
 PARTNER_COUNTS = {
-    "partners.partnerreview": "superapp.apps.partners.badges.unopened_reviews",  # reviews it hasn't opened yet
+    # Its stations still waiting for its review (the stations guide's), and the reviews it hasn't opened yet.
+    "partners.partnerstation": "superapp.apps.partners.badges.stations_to_review",
+    "partners.partnerreview": "superapp.apps.partners.badges.unopened_reviews",
 }
 
 

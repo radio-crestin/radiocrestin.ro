@@ -1,20 +1,31 @@
 """The partner's "My account": its sign-in (the password through the account pages), the owner and representative,
-the terms, the emails it gets, and the way out (rejecting the terms)."""
+the public contacts, the terms, the emails it gets, and the way out: "Delete account" (services/leaving.py)."""
+import logging
+
 from django import forms
 from django.contrib import messages
-from django.shortcuts import redirect
+from django.contrib.auth import logout
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
+from django.views import View
 
+from superapp.apps.admin_portal.ui import containers, record_views
+from superapp.apps.admin_portal.ui.htmx import is_htmx
 from superapp.apps.admin_portal.ui.pages import Action, Crumb
-from superapp.apps.admin_portal.ui.views import UIFormPage
+from superapp.apps.admin_portal.ui.views import UIFormPage, UIPage
 from superapp.apps.radio_crestin.models import AgreementKind
+from superapp.apps.radio_crestin.services import agreements as rc
 
 from ..forms import OwnershipForm
 from ..partner_admin import partner_view
-from ..services import answers, evidence, reviews, terms
+from ..services import answers, evidence, leaving, reviews, terms
+from ..tasks.terms import send_leaving_emails
 from .pages import PartnerPageMixin
+
+logger = logging.getLogger(__name__)
+LEFT_KEY = 'partners_account_deleted'  # what the confirmation shows, in the new session after signing out
 
 
 class EmailPreferencesForm(forms.Form):
@@ -100,3 +111,54 @@ class OwnerPage(PartnerPageMixin, UIFormPage):
 
     def get_success_url(self):
         return reverse('admin:partners_account')
+
+
+class DeleteAccountForm(forms.Form):
+    understood = forms.BooleanField(label=_("I understand that this can't be undone"))
+
+
+@partner_view
+class DeleteAccountPage(PartnerPageMixin, UIPage):
+    """"Delete account": a dialog naming what happens (a page without JavaScript); confirmed, the account goes
+    (services/leaving.py), the partner is signed out and sees what was done (AccountDeletedPage)."""
+
+    title = _('Delete your account?')
+
+    def get(self, request, *args, **kwargs):
+        return self.dialog(DeleteAccountForm())
+
+    def post(self, request, *args, **kwargs):
+        form = DeleteAccountForm(request.POST)
+        if not form.is_valid():
+            return self.dialog(form)
+        agreement = self.agreement
+        left = leaving.delete_account(self.account, evidence.from_request(request))
+        leaving.tell_staff(left)
+        try:
+            send_leaving_emails.delay(left.decision.pk, left.email, left.station_titles)
+        except Exception:  # the deletion stands; the emails are a convenience
+            logger.exception('Could not queue the emails of agreement %s deleting its account', agreement.pk)
+        logout(request)
+        request.session[LEFT_KEY] = {'station_titles': left.station_titles, 'email': left.email,
+                                     'is_station': agreement.kind == AgreementKind.STATION}
+        done = reverse('admin:partners_account_deleted')
+        return containers.go(done) if containers.container_of(request) or is_htmx(request) else redirect(done)
+
+    def dialog(self, form):
+        return record_views.dialog_response(self.request, {
+            **self.get_context_data(),
+            'title': self.title, 'form': form, 'url': self.request.get_full_path(), 'size': '',
+            'template': 'partners/admin/delete_account.html', 'stations': rc.stations_of(self.agreement),
+            'submit': gettext('Delete account'), 'danger': True, 'cautious': True,
+            'cancel': reverse('admin:partners_account'),
+        })
+
+
+class AccountDeletedPage(View):
+    """Signed out: what was done, once (an account page, as the sign-in). Anyone else goes to the sign-in."""
+
+    def get(self, request):
+        left = request.session.pop(LEFT_KEY, None)
+        if left is None:
+            return redirect('account_login')
+        return render(request, 'partners/access/account_deleted.html', left)

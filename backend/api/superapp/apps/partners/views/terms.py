@@ -1,26 +1,17 @@
-"""The partner's "Terms" page: what stands, a new version waiting for its decision (accept it here), the decisions so
-far, and the way to reject (a confirmation naming what happens, then services/rejection.py)."""
-import logging
-
+"""The partner's "Terms" page: what stands, a new version waiting for its decision (accept it here) and the decisions so
+far. There is no rejecting: a partner who doesn't agree deletes its account (views/account.py), before the new
+version applies."""
 from django.contrib import messages
-from django.contrib.auth import logout
-from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.shortcuts import redirect
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.ui.pages import Action
-from superapp.apps.admin_portal.ui.views import UIFormPage, UIPage
-from superapp.apps.radio_crestin.models import AgreementKind
-from superapp.apps.radio_crestin.services import agreements as rc
+from superapp.apps.admin_portal.ui.views import UIFormPage
 
 from ..forms import TermsForm
 from ..partner_admin import partner_view
-from ..services import evidence, rejection, terms
-from ..tasks.terms import send_rejection_emails
+from ..services import evidence, terms
 from .pages import PartnerPageMixin
-
-logger = logging.getLogger(__name__)
 
 
 @partner_view
@@ -29,9 +20,6 @@ class TermsPage(PartnerPageMixin, UIFormPage):
     summary = _('The terms you agreed to, and new versions waiting for your decision.')
     template_name = 'partners/admin/terms.html'
     form_class = TermsForm
-
-    def get_actions(self):
-        return [Action(_('Reject the terms'), href=reverse('admin:partners_terms_reject'), css='el-btn-dangerous')]
 
     def get_form_kwargs(self):
         self.pending = terms.pending(self.agreement)
@@ -52,37 +40,3 @@ class TermsPage(PartnerPageMixin, UIFormPage):
         terms.accept(self.agreement, self.pending, evidence.from_request(self.request), form.ticked())
         messages.success(self.request, gettext('You accepted %(title)s.') % {'title': self.pending.title})
         return redirect('admin:partners_terms')
-
-
-@partner_view
-class RejectPage(PartnerPageMixin, UIPage):
-    """A confirmation that names what happens; posting it rejects, signs the partner out and says what was done."""
-
-    title = _('Reject the terms?')
-    template_name = 'partners/admin/reject.html'
-
-    def get_breadcrumbs(self):
-        from superapp.apps.admin_portal.ui.pages import Crumb
-
-        return [Crumb(_('Terms'), reverse('admin:partners_terms'))]
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context.update(version=terms.pending(self.agreement) or terms.current(self.agreement.kind),
-                       stations=rc.stations_of(self.agreement), terms_banner=None)
-        return context
-
-    def post(self, request, *args, **kwargs):
-        agreement = self.agreement
-        done = rejection.reject(self.account, evidence.from_request(request))
-        rejection.tell_staff(done)
-        try:
-            send_rejection_emails.delay(done.decision.pk, done.email, done.station_titles)
-        except Exception:  # the rejection stands; the emails are a convenience
-            logger.exception('Could not queue the rejection emails of agreement %s', agreement.pk)
-        logout(request)
-        # Signed out: the confirmation is an account page, as the sign-in.
-        return render(request, 'partners/access/rejected.html', {
-            'station_titles': done.station_titles, 'email': done.email,
-            'is_station': agreement.kind == AgreementKind.STATION,
-        })

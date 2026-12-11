@@ -2,7 +2,8 @@
 {% load i18n ui unfold %}
 {% comment %}
 "My account" (views/account.py AccountPage): the sign-in, the owner, a station owner's public contacts (changed on
-their own page, views/details.py ContactsPage), the terms, the emails, the way out.
+their own page, views/details.py ContactsPage), the terms, the emails, and "Delete account" (a dialog,
+views/account.py DeleteAccountPage).
 {% endcomment %}
 {% block page %}
 <div class="el-stack-lg max-w-2xl">
@@ -52,11 +53,11 @@ their own page, views/details.py ContactsPage), the terms, the emails, the way o
         </div>
     </form>
     {% endif %}
-    <section class="el-card">
-        <div class="el-card-head"><h2>{% translate "Leaving Radio Creștin" %}</h2></div>
+    <section class="el-card" id="delete">
+        <div class="el-card-head"><h2>{% translate "Delete account" %}</h2></div>
         <div class="el-card-body flex flex-wrap items-center justify-between gap-3">
-            <p class="m-0 text-text-2">{% if is_station %}{% translate "Reject the terms if you no longer want your stations in Radio Creștin." %}{% else %}{% translate "Reject the terms if you no longer want your songs in Radio Creștin." %}{% endif %}</p>
-            <a class="el-btn el-btn-danger" href="{% url 'admin:partners_terms_reject' %}">{% translate "Reject the terms" %}</a>
+            <p class="m-0 text-text-2 flex-1">{% if is_station %}{% translate "Your stations are disabled and taken off the website and the apps, and your login is deleted. We keep what you signed, as evidence." %}{% else %}{% translate "Your songs are no longer included in Radio Creștin, and your login is deleted. We keep what you signed, as evidence." %}{% endif %}</p>
+            <a class="el-btn el-btn-danger" href="{% url 'admin:partners_account_delete' %}" data-ui-dialog data-no-prefetch>{% translate "Delete account" %}</a>
         </div>
     </section>
 </div>
