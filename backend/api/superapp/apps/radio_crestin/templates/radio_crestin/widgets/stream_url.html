@@ -1,0 +1,12 @@
+{% load i18n ui %}{% comment %}
+A station's stream address (radio_crestin/widgets/stream.py): the input, a play button beside it, and the browser's
+check under it (role="status"). rcStreamField (static/radio_crestin/widgets/widgets.js) checks the address 3 s after
+the typing stops (muted, until it could play; 10 s at most) and plays it from the button; an HLS address (.m3u8) goes
+through hls.js (data-hls), loaded only then. Without the script it is a plain text input.
+{% endcomment %}<div class="rc-stream" x-data="rcStreamField" data-hls="{{ widget.hls_src }}" data-delay="{{ widget.delay }}" data-timeout="{{ widget.timeout }}" data-text-play="{{ widget.copy.play }}" data-text-stop="{{ widget.copy.stop }}" data-text-checking="{{ widget.copy.checking }}" data-text-ok="{{ widget.copy.ok }}" data-text-failed="{{ widget.copy.failed }}" data-text-insecure="{{ widget.copy.insecure }}" data-text-loading="{{ widget.copy.loading }}" data-text-playing="{{ widget.copy.playing }}">
+<div class="rc-stream-row">
+<input type="{{ widget.type }}" name="{{ widget.name }}"{% if widget.value != None %} value="{{ widget.value|stringformat:'s' }}"{% endif %}{% include "django/forms/widgets/attrs.html" %} x-ref="input" x-on:input="typed()">
+<button type="button" class="el-btn el-btn-icon rc-play rc-js" x-ref="play" x-on:click="toggle()" aria-label="{{ widget.copy.play }}" title="{{ widget.copy.play }}" data-state="idle" disabled><span class="rc-play-start">{% icon "play" size=16 %}</span><span class="rc-play-stop">{% icon "pause" size=16 %}</span><span class="el-spinner rc-play-wait" aria-hidden="true"></span></button>
+</div>
+<p class="rc-stream-status" id="{{ widget.status_id }}" x-ref="status" role="status" data-status="idle"></p>
+</div>
