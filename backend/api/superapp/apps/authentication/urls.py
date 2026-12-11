@@ -14,6 +14,9 @@ def extend_superapp_urlpatterns(main_urlpatterns):
             RedirectView.as_view(pattern_name="account_login", query_string=True),
             name="homepage_login",
         ),
+        # Before allauth's own pattern for the same path: the password change also answers inside admin_portal's
+        # dialog (views.PasswordChangeInDialog).
+        path("accounts/password/change/", views.password_change, name="account_change_password"),
         # Before allauth's own pattern for the same path: removing a passkey asks the MFA adapter first.
         path("accounts/2fa/webauthn/keys/<int:pk>/remove/", views.remove_passkey, name="mfa_remove_webauthn"),
         # "Continue" on the second-factor pages: where the sign-in was headed (second_factor.continue_url).
