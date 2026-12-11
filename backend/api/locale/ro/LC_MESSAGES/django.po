@@ -665,7 +665,6 @@ msgstr "Cere un cod nou"
 #: superapp/apps/authentication/templates/mfa/webauthn/edit_form.html
 #: superapp/apps/authentication/templates/mfa/webauthn/signup_form.html
 #: superapp/apps/partners/templates/partners/admin/form.html
-#: superapp/apps/partners/templates/partners/admin/reject.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/agreement/review_changes.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/agreement/send_confirmation.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/reorder.html
@@ -5835,6 +5834,7 @@ msgid "Check your connection, then try again."
 msgstr "Verificați conexiunea, apoi încercați din nou."
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/admin/change_list.html
+#: superapp/apps/partners/templates/partners/admin/station_drawer.html
 msgid "Save changes"
 msgstr "Salvează modificările"
 
@@ -11146,22 +11146,16 @@ msgid "Add a station"
 msgstr "Adaugă stație"
 
 #: superapp/apps/partners/admin/partner_stations.py
-#: superapp/apps/partners/templates/partners/admin/account.html
-#: superapp/apps/partners/views/details.py
-#: superapp/apps/radio_crestin/admin/station_owners.py
-msgid "Public contacts"
-msgstr "Date de contact publice"
-
-#: superapp/apps/partners/admin/partner_stations.py
 #: superapp/apps/partners/templates/partners/admin/terms.html
 #, python-format
 msgid "New terms: %(title)s"
 msgstr "Termeni noi: %(title)s"
 
+# t4 (portal-accounts): Delete account, the "My stations" count, the evidence (2026-12-11). Formal, as the rest.
 #: superapp/apps/partners/admin/partner_stations.py
 #, python-format
-msgid "They apply from %(day)s unless you reject them."
-msgstr "Se aplică din %(day)s, dacă nu îi respingeți."
+msgid "They apply from %(day)s."
+msgstr "Se aplică din %(day)s."
 
 #: superapp/apps/partners/admin/partner_stations.py
 #: superapp/apps/partners/templates/partners/admin/terms_banner.html
@@ -11242,8 +11236,8 @@ msgid "Each confirmation needs \"key\", \"ro\" and \"en\" (and optionally \"ro_m
 msgstr "Fiecare confirmare are nevoie de \"key\", \"ro\" și \"en\" (și, opțional, \"ro_many\", \"en_many\" pentru proprietarii cu mai multe stații)."
 
 #: superapp/apps/partners/admin/terms.py
-msgid "What partners accept. Publish a new version: partners who accepted an earlier one are emailed, and it counts as accepted 30 days later unless they reject it."
-msgstr "Ce acceptă partenerii. Publicați o versiune nouă: partenerii care au acceptat una anterioară primesc un e-mail, iar versiunea se consideră acceptată după 30 de zile dacă nu o resping."
+msgid "What partners accept. Publish a new version: partners who accepted an earlier one are emailed, and it counts as accepted 30 days later unless they delete their account."
+msgstr "Ce acceptă partenerii. Publicați o versiune nouă: partenerii care au acceptat una anterioară primesc un e-mail, iar după 30 de zile se consideră acceptată, dacă nu și-au șters contul."
 
 #: superapp/apps/partners/admin/terms.py
 msgid "Add terms version"
@@ -11296,11 +11290,9 @@ msgstr "Ar primi e-mail"
 msgid "Accepted"
 msgstr "Acceptat"
 
-#: superapp/apps/partners/admin/terms.py superapp/apps/partners/models/terms.py
-#: superapp/apps/partners/services/staff.py
-#: superapp/apps/partners/templates/partners/admin/decisions.html
-msgid "Rejected"
-msgstr "Respins"
+#: superapp/apps/partners/admin/terms.py
+msgid "Left"
+msgstr "Au plecat"
 
 #: superapp/apps/partners/admin/terms.py
 msgid "Not decided yet"
@@ -11346,8 +11338,8 @@ msgstr "Niciun partener nu a acceptat încă o versiune anterioară: nu se trimi
 
 #: superapp/apps/partners/admin/terms.py
 #, python-format
-msgid "It applies in %(days)d days, with a reminder 7 days before; then it counts as accepted by whoever didn't reject it. Its words can't change once published."
-msgstr "Versiunea se aplică peste %(days)d de zile, cu o reamintire cu 7 zile înainte; apoi se consideră acceptată de toți cei care nu au respins-o. Textul ei nu mai poate fi modificat după publicare."
+msgid "It applies in %(days)d days, with a reminder 7 days before; then it counts as accepted by every partner that kept its account. Its words can't change once published."
+msgstr "Se aplică peste %(days)d zile, cu o reamintire cu 7 zile înainte; apoi se consideră acceptată de fiecare partener care și-a păstrat contul. Textul nu se mai poate schimba după publicare."
 
 #: superapp/apps/partners/admin/terms.py
 #, python-format
@@ -11355,12 +11347,22 @@ msgid "Publish %(name)s?"
 msgstr "Publicați %(name)s?"
 
 #: superapp/apps/partners/admin/terms.py
-msgid "Each partner's acceptance or rejection of a version, with who, when and from where."
-msgstr "Acceptarea sau respingerea unei versiuni de către fiecare partener: cine, când și de unde."
+msgid "Each partner's acceptance of a version, or its account deleted, with who, when and from where."
+msgstr "Acceptarea unei versiuni de către fiecare partener sau contul șters, cu cine, când și de unde."
 
 #: superapp/apps/partners/admin/terms.py
-msgid "Decisions appear here as partners accept or reject the terms."
-msgstr "Deciziile apar aici pe măsură ce partenerii acceptă sau resping termenii."
+msgid "Decisions appear here as partners accept the terms or delete their account."
+msgstr "Deciziile apar aici pe măsură ce partenerii acceptă termenii sau își șterg contul."
+
+#: superapp/apps/partners/admin/terms.py superapp/apps/partners/models/terms.py
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+msgid "Account deleted"
+msgstr "Cont șters"
+
+#: superapp/apps/partners/admin/terms.py superapp/apps/partners/models/terms.py
+#: superapp/apps/partners/services/staff.py
+msgid "Rejected"
+msgstr "Respins"
 
 #: superapp/apps/partners/admin/terms.py
 msgid "Tacit"
@@ -11382,8 +11384,8 @@ msgid "Confirmations ticked"
 msgstr "Confirmări bifate"
 
 #: superapp/apps/partners/admin/terms.py
-msgid "None (tacit, or a rejection)."
-msgstr "Niciuna (acceptare tacită sau respingere)."
+msgid "None (tacit, a deleted account, or a rejection)."
+msgstr "Niciuna (tacit, cont șters sau respingere)."
 
 #: superapp/apps/partners/admin/terms.py
 #: superapp/apps/partners/services/staff.py
@@ -12068,8 +12070,8 @@ msgid "Explicitly"
 msgstr "Explicit"
 
 #: superapp/apps/partners/models/terms.py
-msgid "Tacitly (30 days, no rejection)"
-msgstr "Tacit (30 de zile, fără respingere)"
+msgid "Tacitly (30 days, account kept)"
+msgstr "Tacit (30 de zile, cont păstrat)"
 
 #: superapp/apps/partners/models/terms.py
 #: superapp/apps/radio_crestin/admin/agreements.py
@@ -12130,19 +12132,19 @@ msgstr "decizie privind termenii"
 msgid "terms decisions"
 msgstr "decizii privind termenii"
 
-#: superapp/apps/partners/services/rejection.py
+#: superapp/apps/partners/services/leaving.py
 #, python-format
 msgid "Its %(count)d stations were disabled and its login deleted."
 msgstr "Stațiile sale (%(count)d) au fost dezactivate, iar contul i-a fost șters."
 
-#: superapp/apps/partners/services/rejection.py
+#: superapp/apps/partners/services/leaving.py
 msgid "Its login was deleted."
 msgstr "Contul i-a fost șters."
 
-#: superapp/apps/partners/services/rejection.py
+#: superapp/apps/partners/services/leaving.py
 #, python-format
-msgid "%(name)s rejected the terms"
-msgstr "%(name)s a respins termenii"
+msgid "%(name)s deleted its account"
+msgstr "%(name)s și-a șters contul"
 
 #: superapp/apps/partners/services/staff.py
 msgid "Login"
@@ -12193,6 +12195,33 @@ msgstr "În așteptare"
 msgid "%(version)s, applies %(day)s"
 msgstr "%(version)s, se aplică din %(day)s"
 
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+msgid "Your account was deleted"
+msgstr "Contul dumneavoastră a fost șters"
+
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+#, python-format
+msgid "We took off the Radio Creștin website and apps: %(titles)s."
+msgstr "Am scos din Radio Creștin, de pe site și din aplicații: %(titles)s."
+
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+#: superapp/apps/partners/templates/partners/admin/delete_account.html
+msgid "We no longer include your songs in Radio Creștin."
+msgstr "Nu mai includem melodiile dumneavoastră în Radio Creștin."
+
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+#, python-format
+msgid "We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
+msgstr "Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
+
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+msgid "We keep only the record of the agreement and of the decisions."
+msgstr "Păstrăm doar evidența acordului și a deciziilor."
+
+#: superapp/apps/partners/templates/partners/access/account_deleted.html
+msgid "If you change your mind, write to us at contact@radiocrestin.ro."
+msgstr "Dacă v-ați răzgândit, scrieți-ne la contact@radiocrestin.ro."
+
 #: superapp/apps/partners/templates/partners/access/link.html
 msgid "The partner's link"
 msgstr "Linkul partenerului"
@@ -12205,6 +12234,10 @@ msgstr "Linkul nu funcționează"
 #, python-format
 msgid "The link of %(name)s"
 msgstr "Linkul lui %(name)s"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner deleted its account. Send the request email again to invite it back."
+msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul și-a șters contul. Trimiteți din nou e-mailul de solicitare ca să-l invitați înapoi."
 
 #: superapp/apps/partners/templates/partners/access/link.html
 msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted."
@@ -12235,6 +12268,14 @@ msgid "You opened too many links in a short time. Try again in an hour."
 msgstr "Ați deschis prea multe linkuri într-un timp scurt. Încercați din nou peste o oră."
 
 #: superapp/apps/partners/templates/partners/access/link.html
+msgid "You deleted your account"
+msgstr "V-ați șters contul"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The account was deleted at your request. To come back to Radio Creștin, write to us at contact@radiocrestin.ro."
+msgstr "Contul a fost șters la cererea dumneavoastră. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
+
+#: superapp/apps/partners/templates/partners/access/link.html
 msgid "You rejected the terms"
 msgstr "Ați respins termenii"
 
@@ -12261,36 +12302,6 @@ msgstr "Există deja un cont cu adresa la care v-am scris. Scrieți-ne la contac
 #: superapp/apps/partners/templates/partners/access/link.html
 msgid "Have an account? Sign in"
 msgstr "Aveți cont? Intrați în cont"
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-msgid "Terms rejected"
-msgstr "Termeni respinși"
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-msgid "We have your answer"
-msgstr "Am primit refuzul"
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-#, python-format
-msgid "We took off the Radio Creștin website and apps: %(titles)s."
-msgstr "Am scos din Radio Creștin, de pe site și din aplicații: %(titles)s."
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-msgid "We no longer include your songs in Radio Creștin."
-msgstr "Nu mai includem melodiile dumneavoastră în Radio Creștin."
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-#, python-format
-msgid "The account was deleted. We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
-msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-msgid "The account was deleted. We keep only the record of the agreement and of the decisions."
-msgstr "Contul a fost șters. Păstrăm doar evidența acordului și a deciziilor."
-
-#: superapp/apps/partners/templates/partners/access/rejected.html
-msgid "If you change your mind, write to us at contact@radiocrestin.ro."
-msgstr "Dacă v-ați răzgândit, scrieți-ne la contact@radiocrestin.ro."
 
 #: superapp/apps/partners/templates/partners/access/set_password.html
 msgid "Set the password and continue"
@@ -12319,6 +12330,12 @@ msgstr "Reprezentant"
 
 #: superapp/apps/partners/templates/partners/admin/account.html
 #: superapp/apps/partners/views/details.py
+#: superapp/apps/radio_crestin/admin/station_owners.py
+msgid "Public contacts"
+msgstr "Date de contact publice"
+
+#: superapp/apps/partners/templates/partners/admin/account.html
+#: superapp/apps/partners/views/details.py
 msgid "Shown for your stations that have no contact details of their own."
 msgstr "Le afișăm pentru stațiile fără date de contact proprii."
 
@@ -12331,21 +12348,17 @@ msgid "Emails"
 msgstr "E-mailuri"
 
 #: superapp/apps/partners/templates/partners/admin/account.html
-msgid "Leaving Radio Creștin"
-msgstr "Retragerea din Radio Creștin"
+#: superapp/apps/partners/views/account.py
+msgid "Delete account"
+msgstr "Șterge contul"
 
 #: superapp/apps/partners/templates/partners/admin/account.html
-msgid "Reject the terms if you no longer want your stations in Radio Creștin."
-msgstr "Respingeți termenii dacă nu mai doriți ca stațiile dumneavoastră să apară în Radio Creștin."
+msgid "Your stations are disabled and taken off the website and the apps, and your login is deleted. We keep what you signed, as evidence."
+msgstr "Stațiile dumneavoastră sunt dezactivate și scoase de pe site și din aplicații, iar contul se șterge. Păstrăm ce ați semnat, ca dovadă."
 
 #: superapp/apps/partners/templates/partners/admin/account.html
-msgid "Reject the terms if you no longer want your songs in Radio Creștin."
-msgstr "Respingeți termenii dacă nu mai doriți ca melodiile dumneavoastră să apară în Radio Creștin."
-
-#: superapp/apps/partners/templates/partners/admin/account.html
-#: superapp/apps/partners/views/terms.py
-msgid "Reject the terms"
-msgstr "Respinge termenii"
+msgid "Your songs are no longer included in Radio Creștin, and your login is deleted. We keep what you signed, as evidence."
+msgstr "Melodiile dumneavoastră nu mai sunt incluse în Radio Creștin, iar contul se șterge. Păstrăm ce ați semnat, ca dovadă."
 
 #: superapp/apps/partners/templates/partners/admin/decisions.html
 msgid "tacitly, after 30 days"
@@ -12355,11 +12368,32 @@ msgstr "tacit, după 30 de zile"
 msgid "No decision yet."
 msgstr "Nicio decizie încă."
 
+#: superapp/apps/partners/templates/partners/admin/delete_account.html
+#, python-format
+msgid "Your station is disabled and taken off the Radio Creștin website and apps: %(titles)s."
+msgid_plural "Your %(count)s stations are disabled and taken off the Radio Creștin website and apps: %(titles)s."
+msgstr[0] "Stația dumneavoastră este dezactivată și scoasă de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
+msgstr[1] "Cele %(count)s stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
+msgstr[2] "Cele %(count)s de stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
+
+#: superapp/apps/partners/templates/partners/admin/delete_account.html
+msgid "Your login is deleted and you are signed out."
+msgstr "Contul se șterge și sunteți deconectat."
+
+#: superapp/apps/partners/templates/partners/admin/delete_account.html
+msgid "We keep the answers you signed and your decisions on the terms, as evidence for the app stores."
+msgstr "Păstrăm răspunsurile semnate și deciziile dumneavoastră privind termenii, ca dovadă pentru magazinele de aplicații."
+
+#: superapp/apps/partners/templates/partners/admin/delete_account.html
+msgid "To come back, write to us at contact@radiocrestin.ro."
+msgstr "Dacă doriți să reveniți, scrieți-ne la contact@radiocrestin.ro."
+
 #: superapp/apps/partners/templates/partners/admin/errors.html
 msgid "Correct the marked fields."
 msgstr "Corectați câmpurile marcate."
 
 #: superapp/apps/partners/templates/partners/admin/form.html
+#: superapp/apps/partners/templates/partners/admin/station_drawer.html
 msgid "We are still checking changes you sent. Until then, you see here the details you sent."
 msgstr "Avem modificări de la dumneavoastră pe care încă le verificăm. Până atunci, aici vedeți datele trimise."
 
@@ -12370,6 +12404,11 @@ msgstr "O zi se numără după ce s-a încheiat: cifrele de azi apar mâine. Doa
 #: superapp/apps/partners/templates/partners/admin/home.html
 msgid "Your pages are in the menu on the left."
 msgstr "Paginile dumneavoastră sunt în meniul din stânga."
+
+#: superapp/apps/partners/templates/partners/admin/how_to_leave.html
+#, python-format
+msgid "If you don't agree, <a class=\"el-link\" href=\"%(delete_url)s\" data-ui-dialog data-no-prefetch>delete your account</a> before %(day)s."
+msgstr "Dacă nu sunteți de acord, <a class=\"el-link\" href=\"%(delete_url)s\" data-ui-dialog data-no-prefetch>vă puteți șterge contul</a> până pe %(day)s."
 
 #: superapp/apps/partners/templates/partners/admin/new_station.html
 msgid "In review"
@@ -12388,62 +12427,17 @@ msgstr "Aceste date nu se publică. Le folosim doar pentru acordul de difuzare."
 msgid "The person who agrees on behalf of the organization. For an individual, the owner is also the representative."
 msgstr "Persoana care acceptă în numele organizației. Pentru o persoană fizică, titularul este și reprezentantul."
 
-#: superapp/apps/partners/templates/partners/admin/reject.html
-#, python-format
-msgid "If you reject %(title)s:"
-msgstr "Dacă respingeți %(title)s:"
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-msgid "If you reject the terms:"
-msgstr "Dacă respingeți termenii:"
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-#, python-format
-msgid "we take the station %(title)s off the Radio Creștin website and apps, at once;"
-msgstr "scoatem de pe site și din aplicațiile Radio Creștin stația %(title)s, de îndată;"
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-#, python-format
-msgid "we take your station off the Radio Creștin website and apps, at once: %(titles)s;"
-msgid_plural "we take all your %(count)s stations off the Radio Creștin website and apps, at once: %(titles)s;"
-msgstr[0] "scoatem de pe site și din aplicațiile Radio Creștin stația dumneavoastră, de îndată: %(titles)s;"
-msgstr[1] "scoatem de pe site și din aplicațiile Radio Creștin toate cele %(count)s stații, de îndată: %(titles)s;"
-msgstr[2] "scoatem de pe site și din aplicațiile Radio Creștin toate cele %(count)s de stații, de îndată: %(titles)s;"
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-msgid "we no longer include your songs in Radio Creștin;"
-msgstr "nu mai includem melodiile dumneavoastră în Radio Creștin;"
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-msgid "your account is deleted and you are signed out;"
-msgstr "contul dumneavoastră se șterge și ieșiți din cont;"
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-msgid "we keep only the record of the agreement and of the decisions, as the app stores require."
-msgstr "păstrăm doar evidența acordului și a deciziilor, cum cer magazinele de aplicații."
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-msgid "To come back, you will have to write to us at contact@radiocrestin.ro."
-msgstr "Pentru a reveni, va trebui să ne scrieți la contact@radiocrestin.ro."
-
-#: superapp/apps/partners/templates/partners/admin/reject.html
-msgid "I reject the terms"
-msgstr "Resping termenii"
-
 #: superapp/apps/partners/templates/partners/admin/station.html
+#: superapp/apps/partners/templates/partners/admin/station_drawer.html
 msgid "You asked to remove this station. We check it within 7 days. Saving the details below cancels the request."
 msgstr "Ați cerut eliminarea stației. O verificăm în cel mult 7 zile. Dacă salvați datele de mai jos, cererea de eliminare se anulează."
 
-#: superapp/apps/partners/templates/partners/admin/station.html
-msgid "The station"
-msgstr "Stația"
-
-#: superapp/apps/partners/templates/partners/admin/station.html
+#: superapp/apps/partners/templates/partners/admin/station_fields.html
 #: superapp/apps/partners/templates/partners/onboarding/station.html
 msgid "The station's contacts"
 msgstr "Date de contact ale stației"
 
-#: superapp/apps/partners/templates/partners/admin/station.html
+#: superapp/apps/partners/templates/partners/admin/station_fields.html
 #, python-format
 msgid "Leave a field empty and we show the owner's public contacts (<a class=\"el-link\" href=\"%(contacts_url)s\">in My account</a>)."
 msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului (<a class=\"el-link\" href=\"%(contacts_url)s\">în Contul meu</a>)."
@@ -12476,10 +12470,6 @@ msgstr "Textul complet:"
 #: superapp/apps/partners/templates/partners/admin/terms.html
 msgid "I accept the new terms"
 msgstr "Accept termenii noi"
-
-#: superapp/apps/partners/templates/partners/admin/terms.html
-msgid "I reject them"
-msgstr "Îi resping"
 
 #: superapp/apps/partners/templates/partners/admin/terms.html
 msgid "What you accepted"
@@ -12623,6 +12613,14 @@ msgstr "Titularul care își dă acordul și cine îl reprezintă. Aceste date n
 #: superapp/apps/partners/views/account.py
 msgid "The owner's details are saved."
 msgstr "Am salvat datele titularului."
+
+#: superapp/apps/partners/views/account.py
+msgid "I understand that this can't be undone"
+msgstr "Înțeleg că acțiunea nu poate fi anulată"
+
+#: superapp/apps/partners/views/account.py
+msgid "Delete your account?"
+msgstr "Vă ștergeți contul?"
 
 #: superapp/apps/partners/views/details.py
 msgid "Save contacts"
@@ -12779,10 +12777,6 @@ msgstr "Termenii pe care i-ați acceptat și versiunile noi care așteaptă deci
 #, python-format
 msgid "You accepted %(title)s."
 msgstr "Ați acceptat %(title)s."
-
-#: superapp/apps/partners/views/terms.py
-msgid "Reject the terms?"
-msgstr "Respingeți termenii?"
 
 #: superapp/apps/radio_crestin/admin/agreements.py
 msgid "Every station owner and music producer we asked for permission, and what they answered: the evidence for the App Store."
@@ -12944,8 +12938,8 @@ msgid "Invite again"
 msgstr "Invită din nou"
 
 #: superapp/apps/radio_crestin/admin/agreements.py
-msgid "It rejected the terms. The email carries a new link that makes its login again; its stations stay disabled until you enable them."
-msgstr "Partenerul a respins termenii. E-mailul conține un link nou, cu care partenerul își poate face din nou contul; stațiile lui rămân dezactivate până când le activați."
+msgid "It deleted its account (or rejected the terms). The email carries a new link that makes its login again; its stations stay disabled until you enable them."
+msgstr "Și-a șters contul (sau a respins termenii). E-mailul conține un link nou cu care își face din nou contul; stațiile rămân dezactivate până le activați."
 
 #: superapp/apps/radio_crestin/admin/agreements.py
 msgid "No address: add the owner's email (or the producer's \"Send to\")."
@@ -19354,88 +19348,3 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
-
-# t4 (portal-accounts): Delete account, the "My stations" count, the evidence (2026-12-11). Formal, as the rest.
-msgid "They apply from %(day)s."
-msgstr "Se aplică din %(day)s."
-
-msgid "What partners accept. Publish a new version: partners who accepted an earlier one are emailed, and it counts as accepted 30 days later unless they delete their account."
-msgstr "Ce acceptă partenerii. Publicați o versiune nouă: partenerii care au acceptat una anterioară primesc un e-mail, iar după 30 de zile se consideră acceptată, dacă nu și-au șters contul."
-
-msgid "Each partner's acceptance of a version, or its account deleted, with who, when and from where."
-msgstr "Acceptarea unei versiuni de către fiecare partener sau contul șters, cu cine, când și de unde."
-
-msgid "Decisions appear here as partners accept the terms or delete their account."
-msgstr "Deciziile apar aici pe măsură ce partenerii acceptă termenii sau își șterg contul."
-
-msgid "Account deleted"
-msgstr "Cont șters"
-
-msgid "None (tacit, a deleted account, or a rejection)."
-msgstr "Niciuna (tacit, cont șters sau respingere)."
-
-msgid "Left"
-msgstr "Au plecat"
-
-msgid "It applies in %(days)d days, with a reminder 7 days before; then it counts as accepted by every partner that kept its account. Its words can't change once published."
-msgstr "Se aplică peste %(days)d zile, cu o reamintire cu 7 zile înainte; apoi se consideră acceptată de fiecare partener care și-a păstrat contul. Textul nu se mai poate schimba după publicare."
-
-msgid "Tacitly (30 days, account kept)"
-msgstr "Tacit (30 de zile, cont păstrat)"
-
-msgid "%(name)s deleted its account"
-msgstr "%(name)s și-a șters contul"
-
-msgid "Your account was deleted"
-msgstr "Contul dumneavoastră a fost șters"
-
-msgid "We keep only the record of the agreement and of the decisions. We sent the confirmation to %(email)s."
-msgstr "Păstrăm doar evidența acordului și a deciziilor. V-am trimis confirmarea la %(email)s."
-
-msgid "We keep only the record of the agreement and of the decisions."
-msgstr "Păstrăm doar evidența acordului și a deciziilor."
-
-msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner deleted its account. Send the request email again to invite it back."
-msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul și-a șters contul. Trimiteți din nou e-mailul de solicitare ca să-l invitați înapoi."
-
-msgid "You deleted your account"
-msgstr "V-ați șters contul"
-
-msgid "The account was deleted at your request. To come back to Radio Creștin, write to us at contact@radiocrestin.ro."
-msgstr "Contul a fost șters la cererea dumneavoastră. Dacă doriți să reveniți în Radio Creștin, scrieți-ne la contact@radiocrestin.ro."
-
-msgid "Delete account"
-msgstr "Șterge contul"
-
-msgid "Your stations are disabled and taken off the website and the apps, and your login is deleted. We keep what you signed, as evidence."
-msgstr "Stațiile dumneavoastră sunt dezactivate și scoase de pe site și din aplicații, iar contul se șterge. Păstrăm ce ați semnat, ca dovadă."
-
-msgid "Your songs are no longer included in Radio Creștin, and your login is deleted. We keep what you signed, as evidence."
-msgstr "Melodiile dumneavoastră nu mai sunt incluse în Radio Creștin, iar contul se șterge. Păstrăm ce ați semnat, ca dovadă."
-
-msgid "Your login is deleted and you are signed out."
-msgstr "Contul se șterge și sunteți deconectat."
-
-msgid "We keep the answers you signed and your decisions on the terms, as evidence for the app stores."
-msgstr "Păstrăm răspunsurile semnate și deciziile dumneavoastră privind termenii, ca dovadă pentru magazinele de aplicații."
-
-msgid "To come back, write to us at contact@radiocrestin.ro."
-msgstr "Dacă doriți să reveniți, scrieți-ne la contact@radiocrestin.ro."
-
-msgid "If you don't agree, <a class=\"el-link\" href=\"%(delete_url)s\" data-ui-dialog data-no-prefetch>delete your account</a> before %(day)s."
-msgstr "Dacă nu sunteți de acord, <a class=\"el-link\" href=\"%(delete_url)s\" data-ui-dialog data-no-prefetch>vă puteți șterge contul</a> până pe %(day)s."
-
-msgid "Delete your account?"
-msgstr "Vă ștergeți contul?"
-
-msgid "I understand that this can't be undone"
-msgstr "Înțeleg că acțiunea nu poate fi anulată"
-
-msgid "It deleted its account (or rejected the terms). The email carries a new link that makes its login again; its stations stay disabled until you enable them."
-msgstr "Și-a șters contul (sau a respins termenii). E-mailul conține un link nou cu care își face din nou contul; stațiile rămân dezactivate până le activați."
-
-msgid "Your station is disabled and taken off the Radio Creștin website and apps: %(titles)s."
-msgid_plural "Your %(count)s stations are disabled and taken off the Radio Creștin website and apps: %(titles)s."
-msgstr[0] "Stația dumneavoastră este dezactivată și scoasă de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
-msgstr[1] "Cele %(count)s stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
-msgstr[2] "Cele %(count)s de stații ale dumneavoastră sunt dezactivate și scoase de pe site-ul și din aplicațiile Radio Creștin: %(titles)s."
