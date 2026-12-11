@@ -9,7 +9,7 @@ groups (users, backups, Celery) and pages (health, audit trail, API documentatio
 ``fold_shared_groups``, which the project's settings call after every app has added its entries. The admin's
 Settings has the top bar's gear (and ``g ,``), not a sidebar entry (SUPERAPP_SETTINGS_SIDEBAR_GROUP).
 
-Partners (PARTNER_PAGES): their home, then what listeners say and their stations; their account under Account.
+Partners (PARTNER_PAGES): their home, their stations, what was played and what listeners say, their account.
 
 The role switch: staff's pages never show to a partner and the partners' pages only to partners, whatever their
 permissions; the shared apps' pages need permissions partners don't hold.
@@ -23,6 +23,7 @@ from typing import Any
 
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from superapp.apps.admin_portal.sidebar import BUILDER_KEY, add_sidebar_item, allowed, register_sidebar_group
 
@@ -80,7 +81,8 @@ STAFF = (
             Page(_("Station platforms"), ("stationplatformsettings",)),
             Page(_("Metadata categories"), ("stationmetadatafetchcategories",)),
             Page(_("Announcement settings"), ("announcementsettings",)),
-            Page(_("Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),
+            # Sidebar wording where the Romanian would not fit the sidebar's width ("Înregistrare sesiuni").
+            Page(pgettext_lazy("sidebar", "Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),
         )),
         # Then Users and System (fold_shared_groups).
     )),
@@ -97,27 +99,30 @@ SYSTEM = (
     "admin:api_docs",
 )
 
+# Shorter titles for the shared apps' pages whose Romanian would not fit the sidebar's width, by URL name.
+SHORT_TITLES = {
+    "admin:authentication_directoryconnection_changelist": pgettext_lazy("sidebar", "Directory sign-in"),
+    "admin:socialaccount_socialtoken_changelist": pgettext_lazy("sidebar", "Social tokens"),
+}
+
 # The partners' pages: (group, title, icon, link, who, g key or ""). The link is a list ("partners.<model>" of a
 # PartnerModelAdmin, its view permission needed) or a page's URL name ("admin:..."); who: "all", "station" (station
-# owners) or "producer" (music producers). Their day: Home (their dashboard: add_partner_pages puts it first), what
-# listeners say (Reviews, Songs), then their stations or details; what they open rarely (public contacts, terms, their
-# account) under Account.
+# owners) or "producer" (music producers). Home (their dashboard) comes first (add_partner_pages), then their stations
+# or details, what was played and what listeners say; My account holds the rest (public contacts, terms, password).
 PARTNER_GROUPS = (
     ("partner", "", 1),
-    ("partner_account", _("Account"), 2),
 )
 PARTNER_PAGES = (
-    ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
-    ("partner", _("Songs"), "disc", "partners.partnersong", "station", "m"),
     ("partner", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
     ("partner", _("My details"), "user", "admin:partners_producer", "producer", "d"),
-    ("partner_account", _("Public contacts"), "contacts", "admin:partners_contacts", "station", ""),
-    ("partner_account", _("Terms"), "policy", "admin:partners_terms", "all", ""),
-    ("partner_account", _("My account"), "usercircle", "admin:partners_account", "all", ""),
+    ("partner", _("Songs"), "disc", "partners.partnersong", "station", "m"),
+    ("partner", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
+    ("partner", _("My account"), "usercircle", "admin:partners_account", "all", "a"),
 )
-# The count of what waits on a partner page (a function of this module), by its link.
+# What waits on a partner page, by its link: the import path of a callable(request) -> int, kept cached by the app
+# that owns it (every admin page the partner opens draws the sidebar). Its number shows as the entry's badge.
 PARTNER_COUNTS = {
-    "partners.partnerreview": "unanswered_reviews",
+    "partners.partnerreview": "superapp.apps.partners.badges.unopened_reviews",  # reviews it hasn't opened yet
 }
 
 
@@ -211,7 +216,7 @@ def _partner_item(title: Any, icon: str, link: str, who: str, shortcut: str = ""
     if shortcut:
         item["shortcut"] = shortcut
     if link in PARTNER_COUNTS:
-        item["count"] = _count(PARTNER_COUNTS[link])
+        item["count"] = PARTNER_COUNTS[link]
     return item
 
 
@@ -250,9 +255,14 @@ def _url_name(item: dict) -> str:
 
 
 def _sub_items(items: list[dict]) -> list[dict]:
-    """Pages under an entry, in the order given (the builder sorts sub-items by their own order), without icons."""
+    """Pages under an entry, in the order given (the builder sorts sub-items by their own order), without icons, with
+    SHORT_TITLES."""
     return [
-        {**{key: value for key, value in item.items() if key != "icon"}, "order": position * 10}
+        {
+            **{key: value for key, value in item.items() if key != "icon"},
+            "title": SHORT_TITLES.get(_url_name(item), item.get("title")),
+            "order": position * 10,
+        }
         for position, item in enumerate(items)
     ]
 
@@ -302,7 +312,8 @@ def fold_shared_groups(main_settings: dict) -> None:
         }, order=order * 10)
     if system:
         add_sidebar_item(main_settings, ADMINISTRATION, {
-            "title": _("System"), "icon": "server", "items": _sub_items(system),
+            # Its own context: the theme's "System" is a choice of appearance ("like the system").
+            "title": pgettext_lazy("sidebar", "System"), "icon": "server", "items": _sub_items(system),
         }, order=(after + len(folded)) * 10)
 
 
@@ -345,16 +356,3 @@ def changes_to_review(request) -> int:
     from .services.overview_cache import AGREEMENTS  # noqa: PLC0415
 
     return _kept("changes_to_review", AGREEMENTS, lambda: Agreement.objects.filter(to_review=True).count(), 60)
-
-
-def unanswered_reviews(request) -> int:
-    """The station owner's reviews with a message and no reply yet (its Reviews' "Not replied")."""
-    from superapp.apps.partners.access import owner_for  # noqa: PLC0415
-    from superapp.apps.partners.services import reviews  # noqa: PLC0415
-
-    from .services.overview_cache import REVIEWS  # noqa: PLC0415
-
-    owner = owner_for(request)
-    if owner is None:
-        return 0
-    return _kept(f"unanswered_reviews:{owner.pk}", REVIEWS, lambda: reviews.unanswered_count(owner), 60)
