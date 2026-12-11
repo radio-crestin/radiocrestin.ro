@@ -11544,7 +11544,7 @@ msgstr "Adresa de la care se ascultă stația. Dacă o schimbați, o verificăm 
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Station's public email address"
-msgstr "Adresa de e-mail publică a stației"
+msgstr "E-mail public"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Public email address"

@@ -105,6 +105,8 @@ dialog.rc-dialog::backdrop {
 /* The stream address ---------------------------------------------------------------------------------------------- */
 .rc-stream-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rc-stream-row > .el-input { flex: 1 1 auto; min-width: 0; }
+/* Beside a large input (a form whose fields are .el-input-lg) the play button is as tall, so the row lines up. */
+.rc-stream-row > .el-input-lg ~ .rc-play { width: 40px; height: 40px; }
 .rc-play .rc-play-start, .rc-play .rc-play-stop { display: inline-flex; }
 .rc-play .rc-play-stop, .rc-play .rc-play-wait { display: none; }
 .rc-play[data-state="playing"] .rc-play-start, .rc-play[data-state="loading"] .rc-play-start { display: none; }
