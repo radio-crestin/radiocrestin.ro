@@ -26,84 +26,184 @@ def png(side=600) -> SimpleUploadedFile:
 
 
 class OnboardingTests(PortalTestCase):
+    """The first steps after the password: owner, representative (an organization's), terms; then the stations."""
+
     def setUp(self):
         super().setUp()
         self.agreement = station_agreement('radio-exemplu', 'radio-exemplu-kids')
         self.account = self.sign_in(self.agreement)
 
-    def test_the_steps_go_in_order_and_cannot_be_skipped(self):
-        for name in ('admin:index', 'admin:partners_start_owner', 'admin:partners_account', 'admin:partners_contacts',
-                     'admin:partners_partnerstation_changelist', 'admin:search'):
-            self.assertRedirects(self.client.get(reverse(name)), reverse('admin:partners_start_terms'),
-                                 fetch_redirect_response=False)
-        self.assertContains(self.client.get(reverse('admin:partners_start_terms')), 'Accept the terms')
-        self.assertEqual(self.client.post(reverse('admin:partners_start_terms'), {}).status_code, 422)
-        self.assertFalse(TermsDecision.objects.exists())
+    def redirects_to(self, response, name):
+        self.assertRedirects(response, reverse(name), fetch_redirect_response=False)
 
-        self.assertRedirects(self.accept_terms(), reverse('admin:partners_start_owner'),
-                             fetch_redirect_response=False)
+    def test_the_steps_go_in_order_and_cannot_be_skipped(self):
+        for name in ('admin:index', 'admin:partners_start_terms', 'admin:partners_start_representative',
+                     'admin:partners_account', 'admin:partners_contacts', 'admin:partners_partnerstation_changelist',
+                     'admin:search'):
+            self.redirects_to(self.client.get(reverse(name)), 'admin:partners_start_owner')
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('class="el-auth-card"', page)  # the sign-in card: no sidebar, no top bar
+        self.assertNotIn('el-sidebar', page)
+        self.assertEqual(self.name_owner(legal_name='').status_code, 422)
+
+        self.redirects_to(self.name_owner(), 'admin:partners_start_representative')
+        self.redirects_to(self.client.get(reverse('admin:partners_start_terms')),
+                          'admin:partners_start_representative')
+        self.assertFalse(TermsDecision.objects.exists())
+        self.redirects_to(self.name_representative(), 'admin:partners_start_terms')
+        terms_page = self.client.get(reverse('admin:partners_start_terms'))
+        self.assertContains(terms_page, 'You accept as Ana Exemplu, Președinte, on behalf of Asociația Exemplu.')
+        self.assertEqual(self.client.post(reverse('admin:partners_start_terms'), {}).status_code, 422)
+
+        with patch(EMAILS):
+            self.redirects_to(self.accept_terms(), 'admin:partners_start_stations')
         decision = TermsDecision.objects.get()
         self.assertEqual((decision.decision, decision.method), ('accept', TermsDecisionMethod.EXPLICIT))
         self.assertEqual(decision.email, 'radio@exemplu.test')
         # The owner of two stations sees the plural wording, kept word for word.
         self.assertIn('titularul stațiilor', decision.consents[0]['text'])
-        self.assertRedirects(self.client.get(reverse('admin:index')), reverse('admin:partners_start_owner'),
-                             fetch_redirect_response=False)
-        self.assertRedirects(self.client.get(reverse('admin:partners_start_terms')),
-                             reverse('admin:partners_start_owner'), fetch_redirect_response=False)
-
-        with patch(EMAILS):
-            self.assertRedirects(self.identify(), reverse('admin:index'), fetch_redirect_response=False)
-        self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
         self.account.refresh_from_db()
         self.assertIsNotNone(self.account.onboarded_at)
+        self.assertEqual(self.account.draft, {})
+        self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
+
+    def test_a_step_done_can_be_changed_before_the_terms(self):
+        self.name_owner()
+        self.name_representative()
+        self.assertEqual(self.client.get(reverse('admin:partners_start_owner')).status_code, 200)
+        self.redirects_to(self.name_owner(legal_name='Asociația Alta'), 'admin:partners_start_terms')
+        self.assertContains(self.client.get(reverse('admin:partners_start_terms')), 'on behalf of Asociația Alta')
 
     def test_the_owner_is_an_organization_or_an_individual(self):
-        self.accept_terms()
         page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
         self.assertEqual(page.count('name="owner_type"'), 2)
         self.assertIn('A company, an association, a church or another legal entity', page)
-        self.assertContains(self.identify(owner_type='company'), 'Choose one of the options.', status_code=422)
+        self.assertContains(self.name_owner(owner_type='company'), 'Choose one of the options.', status_code=422)
+        self.assertContains(self.name_owner(tax_id=''), 'Fill in this field.', status_code=422)
 
-    def test_an_organization_names_its_representative(self):
-        self.accept_terms()
-        response = self.identify(owner_type='organization', tax_id='', representative_name='', representative_role='')
-        self.assertContains(response, 'Fill in this field.', status_code=422)
-        with patch(EMAILS):
-            self.identify(owner_type='organization')
+    def test_an_organization_names_its_representative_without_an_email(self):
+        self.name_owner()
+        page = self.client.get(reverse('admin:partners_start_representative')).content.decode()
+        self.assertIn('name="representative_name"', page)
+        self.assertNotIn('email', page.split('<form', 1)[1].split('</form>', 1)[0])
+        self.assertContains(self.name_representative(representative_role=''), 'Fill in this field.', status_code=422)
+        self.name_representative()
+        with patch(EMAILS) as emails, self.captureOnCommitCallbacks(execute=True):
+            self.accept_terms()
+        emails.assert_called_once()
         owner = self.agreement.owner
         owner.refresh_from_db()
         self.assertEqual((owner.owner_type, owner.legal_name, owner.representative_name, owner.representative_role),
                          ('organization', 'Asociația Exemplu', 'Ana Exemplu', 'Președinte'))
+        self.assertFalse(hasattr(owner, 'representative_email'))
         self.agreement.refresh_from_db()
         answer = self.agreement.latest_answer
-        self.assertEqual((answer.decision, answer.legal_name, answer.terms_version),
-                         (Decision.ACCEPT, 'Asociația Exemplu', '2026-12-09'))
+        self.assertEqual((answer.decision, answer.legal_name, answer.representative_email, answer.terms_version),
+                         (Decision.ACCEPT, 'Asociația Exemplu', '', '2026-12-09'))
         self.assertEqual(answer.consents, TermsDecision.objects.get().consents)
         self.assertEqual(self.agreement.status, AgreementStatus.ACCEPTED)
         # Nothing about the stations changed: nothing to review.
         self.assertFalse(self.agreement.to_review)
         self.assertEqual(answer.stations.count(), 2)
 
-    def test_an_individual_is_its_own_representative(self):
-        self.accept_terms()
+    def test_the_signers_copy_goes_to_the_login(self):
+        from superapp.apps.radio_crestin.services.agreement_emails import confirmation_email, team_email
+
+        self.name_owner()
+        self.name_representative()
         with patch(EMAILS):
-            response = self.identify(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='',
-                                     representative_name='', representative_role='', representative_email='',
-                                     representative_phone='0722 000 111')
-        self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
+            self.accept_terms()
+        answer = AgreementAnswer.objects.get()
+        self.assertEqual(confirmation_email(answer).to, ['radio@exemplu.test'])
+        self.assertIn('Ana Exemplu <radio@exemplu.test>', team_email(answer).body)
+
+    def test_an_individual_has_no_representative_step(self):
+        self.redirects_to(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='',
+                                          representative_phone='0722 000 111'), 'admin:partners_start_terms')
+        self.redirects_to(self.client.get(reverse('admin:partners_start_representative')),
+                          'admin:partners_start_terms')
+        page = self.client.get(reverse('admin:partners_start_terms')).content.decode()
+        self.assertIn('You accept as Ion Exemplu, the owner.', page)
+        self.assertNotIn('Representative', page.split('aria-label="Steps"', 1)[1].split('</ol>', 1)[0])
+        with patch(EMAILS):
+            self.accept_terms()
         owner = self.agreement.owner
         owner.refresh_from_db()
-        self.assertEqual((owner.representative_name, owner.representative_email, owner.representative_phone),
-                         ('Ion Exemplu', 'radio@exemplu.test', '0722 000 111'))
+        self.assertEqual((owner.owner_type, owner.representative_name, owner.representative_role,
+                          owner.representative_phone, owner.tax_id),
+                         ('individual', 'Ion Exemplu', 'Titular', '0722 000 111', ''))
 
-    def test_a_partner_that_answered_on_the_website_resumes_at_its_pages(self):
-        # The migration's acceptance and the website's answer: nothing left to do.
+    def test_turning_into_an_individual_drops_the_representative_given(self):
+        self.name_owner()
+        self.name_representative()
+        self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu')
+        self.account.refresh_from_db()
+        self.assertNotIn('representative', self.account.draft)
+
+    def test_a_partner_that_answered_on_the_website_has_nothing_to_do(self):
+        # The migration's acceptance and the website's answer: the first steps are done.
         TermsDecision.objects.create(agreement=self.agreement, terms_version=first_version(), decision='accept',
                                      method='explicit')
         with patch(EMAILS):
-            self.identify()
+            from superapp.apps.partners.services import answers, evidence
+
+            answers.save_ownership(self.agreement, ORGANIZATION, evidence.Evidence())
         self.assertEqual(self.client.get(reverse('admin:partners_partnerstation_changelist')).status_code, 200)
+
+
+class StationsGuideTests(PortalTestCase):
+    """After the terms, a station owner goes through its stations one at a time; "Later" puts one off; Home offers
+    the ones left."""
+
+    def setUp(self):
+        super().setUp()
+        with patch(EMAILS):
+            self.onboard(station_agreement('radio-unu', 'radio-doi', 'radio-trei'))
+        self.unu, self.doi, self.trei = (self.agreement.owner.stations.get(slug=slug)
+                                         for slug in ('radio-unu', 'radio-doi', 'radio-trei'))
+
+    def station_page(self, station):
+        return reverse('admin:partners_start_station', args=(station.pk,))
+
+    def form(self, station, **overrides):
+        return {'name': station.title, 'stream_url': station.stream_url, 'website': 'exemplu.test', 'facebook': '',
+                'public_email': '', 'phone': '', 'whatsapp': '', **overrides}
+
+    def test_the_guide_goes_through_each_station_then_home(self):
+        start = self.client.get(reverse('admin:partners_start_stations'))
+        self.assertRedirects(start, self.station_page(self.unu), fetch_redirect_response=False)
+        page = self.client.get(self.station_page(self.unu))
+        self.assertContains(page, 'Station 1 of 3')
+        self.assertContains(page, 'name="later"')
+        with patch(EMAILS):
+            saved = self.client.post(self.station_page(self.unu), self.form(self.unu, name='Radio Unu FM'))
+        self.assertRedirects(saved, reverse('admin:partners_start_stations'), fetch_redirect_response=False)
+        self.agreement.refresh_from_db()
+        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.unu).name, 'Radio Unu FM')
+        self.assertContains(self.client.get(self.station_page(self.doi)), 'Station 2 of 3')
+        self.client.post(self.station_page(self.doi), {'later': '1'})
+        last = self.client.post(self.station_page(self.trei), {'later': '1'})
+        self.assertRedirects(last, reverse('admin:index'), fetch_redirect_response=False)
+        self.assertNotContains(self.client.get(reverse('admin:index')), "Complete your stations")
+
+    def test_a_guide_left_halfway_is_offered_on_home(self):
+        self.client.post(self.station_page(self.unu), {'later': '1'})
+        home = self.client.get(reverse('admin:index'))
+        self.assertContains(home, "Complete your stations' details")
+        self.assertContains(home, '2 of your 3 stations are waiting')
+        self.assertRedirects(self.client.get(reverse('admin:partners_start_stations')), self.station_page(self.doi),
+                             fetch_redirect_response=False)
+
+    def test_an_invalid_station_stays_on_its_page(self):
+        response = self.client.post(self.station_page(self.unu), self.form(self.unu, name=''))
+        self.assertContains(response, 'Fill in this field.', status_code=422)
+        self.account_reloaded = self.agreement.partner_account
+        self.account_reloaded.refresh_from_db()
+        self.assertEqual(self.account_reloaded.guided_stations, [])
+
+    def test_another_owners_station_is_not_in_the_guide(self):
+        other = station_agreement('radio-altul', email='altul@exemplu.test').owner.stations.get()
+        self.assertEqual(self.client.get(self.station_page(other)).status_code, 404)
 
 
 class StationZeroTests(PortalTestCase):
@@ -268,11 +368,30 @@ class StationOwnerPortalTests(PortalTestCase):
 
     def test_owner_contacts(self):
         with patch(EMAILS):
-            self.client.post(reverse('admin:partners_contacts'), {
+            response = self.client.post(reverse('admin:partners_contacts'), {
                 'public_email': 'Contact@Exemplu.test', 'phone': '', 'whatsapp': '0712 345 678'})
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.latest_answer.owner_contacts,
                          {'public_email': 'contact@exemplu.test', 'phone': '', 'whatsapp': '0712 345 678'})
+        # The public contacts are a section of My account (the user: "datele de contact publice should be in contul
+        # meu"): their page goes back there, and My account shows them with a way to change them.
+        self.assertRedirects(response, reverse('admin:partners_account'), fetch_redirect_response=False)
+        account = self.client.get(reverse('admin:partners_account'))
+        self.assertContains(account, 'Public contacts')
+        self.assertContains(account, 'contact@exemplu.test')
+        self.assertContains(account, f'href="{reverse("admin:partners_contacts")}"')
+        station = self.client.get(reverse('admin:partners_partnerstation_details', args=(self.station.pk,)))
+        self.assertContains(station, f'href="{reverse("admin:partners_account")}#contacts"')
+
+    def test_every_field_of_a_form_inside_the_admin_has_the_same_size(self):
+        # The admin's own size inside it; the sign-in card's large one only in the first steps.
+        for name, args in (('admin:partners_contacts', ()), ('admin:partners_account_owner', ()),
+                           ('admin:partners_new_station', ()),
+                           ('admin:partners_partnerstation_details', (self.station.pk,))):
+            with self.subTest(name):
+                html = self.client.get(reverse(name, args=args)).content.decode()
+                self.assertIn('el-input', html)
+                self.assertNotIn('el-input-lg', html)
 
     def test_asking_to_add_a_station(self):
         with patch(EMAILS):
@@ -281,7 +400,9 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertRedirects(response, reverse('admin:partners_partnerstation_changelist'),
                              fetch_redirect_response=False)
         message = ContactMessage.objects.get(kind=ContactKind.STATION)
-        self.assertEqual((message.station_owner, message.email), (self.agreement.owner, 'ana@exemplu.test'))
+        # From the representative, at the account's address (where we write back).
+        self.assertEqual((message.station_owner, message.name, message.email),
+                         (self.agreement.owner, 'Ana Exemplu', 'radio@exemplu.test'))
         self.assertContains(self.client.get(reverse('admin:partners_new_station')), 'Radio Nou')
 
     def test_account_shows_the_terms_accepted(self):
@@ -309,6 +430,42 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertRedirects(response, reverse('admin:partners_account'), fetch_redirect_response=False)
         self.agreement.owner.refresh_from_db()
         self.assertEqual(self.agreement.owner.legal_name, 'Asociația Exemplu Nouă')
+
+
+class ProducerOnboardingTests(PortalTestCase):
+    def test_a_producer_goes_password_owner_terms_then_home(self):
+        self.agreement = producer_agreement()
+        self.sign_in(self.agreement)
+        steps = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertNotIn('Stations', steps.split('aria-label="Steps"', 1)[1].split('</ol>', 1)[0])
+        self.assertRedirects(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id=''),
+                             reverse('admin:partners_start_terms'), fetch_redirect_response=False)
+        with patch(EMAILS):
+            self.assertRedirects(self.accept_terms(), reverse('admin:index'), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse('admin:partners_start_stations')).status_code, 404)
+        answer = self.agreement.answers.latest('created_at')
+        self.assertEqual((answer.legal_name, answer.representative_name, answer.representative_email),
+                         ('Ana Cântăreața', 'Ana Cântăreața', ''))
+
+
+class NoRepresentativeEmailTests(PortalTestCase):
+    """The user: "representative email can be removed". No page asks for it, the owner has none; an answer signed
+    before keeps its own (evidence)."""
+
+    def test_no_page_or_owner_asks_for_it(self):
+        from django.contrib.auth import get_user_model
+
+        from superapp.apps.radio_crestin.models import StationOwner
+
+        self.assertNotIn('representative_email', [field.name for field in StationOwner._meta.get_fields()])
+        with patch(EMAILS):
+            self.onboard(station_agreement('radio-exemplu'))
+        self.assertNotContains(self.client.get(reverse('admin:partners_account_owner')), 'representative_email')
+        staff = get_user_model().objects.create_superuser(email='echipa@exemplu.test', password='x')
+        self.client.force_login(staff)
+        page = self.client.get(reverse('admin:radio_crestin_stationowner_change', args=(self.agreement.owner_id,)))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'representative_email')
 
 
 class ProducerPortalTests(PortalTestCase):

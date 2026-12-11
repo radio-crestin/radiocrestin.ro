@@ -1,0 +1,21 @@
+{% extends "partners/onboarding/layout.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+The terms, after the owner and its representative (views/onboarding.py TermsStep): the version and its full text, who
+accepts (the representative, or the person who owns it), and each confirmation to tick.
+{% endcomment %}
+{% block card %}
+{% if version %}
+<form class="el-auth-form" method="post" novalidate>
+    {% csrf_token %}
+    {% include "partners/admin/errors.html" %}
+    <p class="el-auth-text">{{ version.title }}. {% translate "Read the full text:" %} <a class="el-link" href="{{ version.url }}" target="_blank" rel="noopener">{{ version.url }}</a></p>
+    <p class="el-auth-note">{% if signer.owner %}{% blocktranslate with name=signer.name role=signer.role owner=signer.owner %}You accept as {{ name }}, {{ role }}, on behalf of {{ owner }}.{% endblocktranslate %}{% else %}{% blocktranslate with name=signer.name %}You accept as {{ name }}, the owner.{% endblocktranslate %}{% endif %}</p>
+    {% include "partners/admin/terms_checks.html" %}
+    <p class="el-auth-text">{% translate "We keep the confirmation with its date and time, as evidence of the agreement." %}</p>
+    <button type="submit" class="el-btn el-btn-primary el-auth-submit">{% translate "I accept the terms" %}</button>
+</form>
+{% else %}
+{% component "ui/components/callout.html" with tone="warn" %}<span>{% translate "The terms aren't published yet. Come back later or write to us at contact@radiocrestin.ro." %}</span>{% endcomponent %}
+{% endif %}
+{% endblock %}

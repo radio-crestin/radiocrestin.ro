@@ -105,8 +105,12 @@ dialog.rc-dialog::backdrop {
 /* The stream address ---------------------------------------------------------------------------------------------- */
 .rc-stream-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rc-stream-row > .el-input { flex: 1 1 auto; min-width: 0; }
-/* Beside a large input (a form whose fields are .el-input-lg) the play button is as tall, so the row lines up. */
+/* The play button is a square as tall as the input beside it, at the theme's sizes: the admin's 32 px, the sign-in
+   card's large 40 px, 44 px on a touch screen (a large input stays 40). The inputs follow the theme, as every other
+   field of the form, so a row of fields lines up. */
+.rc-stream-row > .rc-play { flex: none; width: 32px; height: 32px; min-width: 0; min-height: 0; }
 .rc-stream-row > .el-input-lg ~ .rc-play { width: 40px; height: 40px; }
+@media (pointer: coarse) { .rc-stream-row > .el-input:not(.el-input-lg) ~ .rc-play { width: 44px; height: 44px; } }
 .rc-play .rc-play-start, .rc-play .rc-play-stop { display: inline-flex; }
 .rc-play .rc-play-stop, .rc-play .rc-play-wait { display: none; }
 .rc-play[data-state="playing"] .rc-play-start, .rc-play[data-state="loading"] .rc-play-start { display: none; }
@@ -133,14 +137,11 @@ dialog.rc-dialog::backdrop {
 /* Touch screens and phones: 44 px targets, 16 px text, the editor as a bottom sheet ------------------------------- */
 @media (pointer: coarse) {
   .rc-logo-actions .el-btn, .rc-tools .el-btn, .rc-swatch, .rc-dialog-foot .el-btn { height: 44px; }
-  .rc-play { width: 44px; height: 44px; }
   .rc-whatsapp-same, .rc-logo-drop { min-height: 44px; }
 }
 @media (max-width: 639.98px) {
   .rc-logo-actions { flex: 1 1 100%; }
   .rc-logo-actions .el-btn { flex: 1 1 0; height: 44px; font-size: 16px; }
-  .rc-play { width: 44px; height: 44px; }
-  .rc-stream-row > .el-input, .rc-whatsapp > .el-input { height: 44px; font-size: 16px; }
   dialog.rc-dialog {
     width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px)); margin: auto 0 0;
     border-radius: 16px 16px 0 0;

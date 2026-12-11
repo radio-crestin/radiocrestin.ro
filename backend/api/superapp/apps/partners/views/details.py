@@ -47,16 +47,20 @@ class ContactsPage(StationOwnerPageMixin, UIFormPage):
     template_name = 'partners/admin/form.html'
     form_class = ContactsForm
 
+    def get_breadcrumbs(self):  # a section of "My account", changed here
+        return [Crumb(_('My account'), reverse('admin:partners_account'))]
+
     def get_initial(self):
         return answers.owner_contacts(self.agreement)
 
     def get_context_data(self, **kwargs):
-        return {**super().get_context_data(**kwargs), 'submit': _('Save contacts')}
+        return {**super().get_context_data(**kwargs), 'submit': _('Save contacts'),
+                'cancel': reverse('admin:partners_account')}
 
     def form_valid(self, form):
         answers.save_contacts(self.agreement, form.cleaned_data, evidence.from_request(self.request))
         messages.success(self.request, str(SAVED))
-        return redirect('admin:partners_contacts')
+        return redirect('admin:partners_account')
 
 
 @partner_view

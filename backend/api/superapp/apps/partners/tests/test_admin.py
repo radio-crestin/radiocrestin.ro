@@ -79,7 +79,7 @@ class PartnerOnStaffPagesTests(StaffTestCase):
     def test_the_agreement_page_shows_the_login_and_the_terms(self):
         page = self.get('admin:radio_crestin_agreement_change', self.agreement.pk)
         self.assertIn('Partner login', page)
-        self.assertIn('ana@exemplu.test', page)
+        self.assertIn('radio@exemplu.test', page)  # the login; the representative has no email any more
         self.assertIn('Accepted 2026-12-09', page)
         self.assertIn('Terms decisions', page)
 
