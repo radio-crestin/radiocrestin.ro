@@ -37,8 +37,8 @@ class BackgroundImage(models.Model):
         managed = True
         db_table = 'background_images'
         ordering = ('id',)
-        verbose_name = _("Background image")
-        verbose_name_plural = _("Background images")
+        verbose_name = _("background image")
+        verbose_name_plural = _("background images")
 
     def __str__(self):
         return self.description or self.image_url

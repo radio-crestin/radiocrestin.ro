@@ -53,8 +53,8 @@ class Form(models.Model):
         managed = True
         db_table = 'forms'
         ordering = ('-created_at',)
-        verbose_name = _("Form")
-        verbose_name_plural = _("Forms")
+        verbose_name = _("form")
+        verbose_name_plural = _("forms")
 
     def __str__(self):
         return self.title
@@ -86,8 +86,8 @@ class FormQuestion(models.Model):
         managed = True
         db_table = 'form_questions'
         ordering = ('order', 'id')
-        verbose_name = _("Question")
-        verbose_name_plural = _("Questions")
+        verbose_name = _("question")
+        verbose_name_plural = _("questions")
 
     def __str__(self):
         return self.text

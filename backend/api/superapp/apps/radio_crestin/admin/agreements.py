@@ -237,7 +237,7 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     @admin.display(description=_('Stations'))
     def stations_display(self, obj):
-        stations = agreements.stations_of(obj) if obj and obj.pk else []
+        stations = agreements.stations_of(obj) if obj is not None and obj.pk is not None else []
         return format_html_join(', ', '<a class="el-link" href="{}">{}</a>', (
             (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title) for station in stations
         )) or '-'
@@ -265,7 +265,7 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     @admin.display(description=_('Its link'))
     def page_link(self, obj):
-        if not obj.pk:
+        if obj.pk is None:
             return '-'
         return format_html('<span class="el-mono break-all">{}</span>', terms.page_url(obj))
 
@@ -330,11 +330,14 @@ class AgreementAdmin(SuperAppModelAdmin):
                     'admin:radio_crestin_agreement_review_changes', args=(obj.pk,)), kind='primary', icon='check'))
             send = reverse('admin:radio_crestin_agreement_send_request_one', args=(obj.pk,))
             label = _('Send a reminder') if obj.sent_count else _('Send the request email')
+            description = ''
             if partner_terms.has_rejected(obj):
-                found.append(ObjectAction(label, '', icon='send',
-                                          disabled_reason=_('It rejected the terms: its login is deleted.')))
-            elif agreements.recipient(obj):
-                found.append(ObjectAction(label, send, icon='send'))
+                # Its links died with the rejection; this email carries the new one, which may make a login again.
+                label = _('Invite again')
+                description = _('It rejected the terms. The email carries a new link that makes its login again; '
+                                'its stations stay disabled until you enable them.')
+            if agreements.recipient(obj):
+                found.append(ObjectAction(label, send, icon='send', description=description))
             else:
                 found.append(ObjectAction(label, '', icon='send', disabled_reason=_(
                     "No address: add the owner's email (or the producer's \"Send to\").")))
@@ -443,7 +446,7 @@ class AgreementAdmin(SuperAppModelAdmin):
             answer = agreement.latest_answer
             agreement.station_rows = list(answer.stations.select_related('station'))
             for row in agreement.station_rows:
-                shows_on = row.station.platforms if row.station_id else []
+                shows_on = row.station.platforms if row.station_id is not None else []
                 row.platform_names = ', '.join(str(PLATFORM_NAMES.get(key, key)) for key in shows_on)
             agreement.consent_rows = [
                 (item['text'], terms.english_text(agreement.kind, item['key'], item['text'], published[agreement.kind]))

@@ -55,7 +55,7 @@ class SongThumbnailChecksAdmin(SuperAppModelAdmin):
 
     @display(description=_('Picture'))
     def picture_preview(self, obj):
-        return picture(obj.url) if obj and obj.url else ''
+        return picture(obj.url, square=True) if obj and obj.url else ''
     picture_preview.ui_wide = True
 
     def get_ui_detail_title(self, request, obj):

@@ -23,8 +23,8 @@ class PartnerAccount(models.Model):
 
     class Meta:
         db_table = 'partner_accounts'
-        verbose_name = _("Partner account")
-        verbose_name_plural = _("Partner accounts")
+        verbose_name = _("partner account")
+        verbose_name_plural = _("partner accounts")
 
     def __str__(self):
         return self.user.email or str(self.agreement)

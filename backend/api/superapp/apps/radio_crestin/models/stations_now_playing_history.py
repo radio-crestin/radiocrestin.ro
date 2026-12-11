@@ -52,8 +52,8 @@ class StationsNowPlayingHistory(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Now playing history")
-        verbose_name_plural = _("Now playing history")
+        verbose_name = _("now playing history")
+        verbose_name_plural = _("now playing history")
         db_table = 'stations_now_playing_history'
         ordering = ('-timestamp',)
         indexes = [

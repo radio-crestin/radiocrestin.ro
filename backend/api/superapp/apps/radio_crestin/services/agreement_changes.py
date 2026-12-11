@@ -150,7 +150,7 @@ def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
     """Applies the chosen changes and closes the review; the others are dismissed. Returns the applied keys."""
     agreement = answer.agreement
     owner = agreement.owner
-    rows = {str(row.station_id): row for row in answer.stations.select_related('station') if row.station_id}
+    rows = {str(row.station_id): row for row in answer.stations.select_related('station') if row.station_id is not None}
     touched, applied = {}, []
     with transaction.atomic():
         for change in changes(answer):

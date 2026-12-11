@@ -33,8 +33,8 @@ class DailyVerse(models.Model):
         managed = True
         db_table = 'daily_verses'
         ordering = (models.F('date').asc(nulls_last=True), 'id')
-        verbose_name = _("Daily verse")
-        verbose_name_plural = _("Daily verses")
+        verbose_name = _("daily verse")
+        verbose_name_plural = _("daily verses")
 
     def __str__(self):
         return self.reference

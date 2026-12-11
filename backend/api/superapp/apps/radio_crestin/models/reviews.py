@@ -62,8 +62,8 @@ class Reviews(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Review")
-        verbose_name_plural = _("Reviews")
+        verbose_name = _("review")
+        verbose_name_plural = _("reviews")
         db_table = 'reviews'
         ordering = ('-created_at',)
         constraints = [

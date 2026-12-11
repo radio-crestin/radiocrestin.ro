@@ -5,11 +5,13 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 
 from superapp.apps.radio_crestin.models import AgreementKind, Stations
 from superapp.apps.radio_crestin.services import agreement_artwork, agreements as rc
+from superapp.apps.radio_crestin.widgets import StreamCheckPolicyMixin
 
-from ..forms import ContactsForm, NewStationForm, ProducerForm, StationForm, TermsForm
+from ..forms import ContactsForm, NewStationForm, ProducerForm, StationForm, TermsForm, show_logo
 from ..services import answers, evidence, rejection, terms
 from ..tasks.terms import send_rejection_emails
 from .base import PartnerView
@@ -58,7 +60,9 @@ class HomeView(PartnerView):
         }
 
 
-class StationView(StationOwnerView):
+class StationView(StreamCheckPolicyMixin, StationOwnerView):
+    """A station's details; its stream address is played and checked in the browser (hence the page's policy)."""
+
     def get(self, request, pk):
         station = self.station(pk)
         return self.page(station, StationForm(initial=answers.station_values(self.agreement, station)))
@@ -75,9 +79,11 @@ class StationView(StationOwnerView):
         return redirect('partners:home')
 
     def page(self, station, form, status=200):
+        pending = self.agreement.to_review and agreement_artwork.pending_station(self.agreement, station) is not None
+        show_logo(form, 'logo', subject=station.title, current_url=station.thumbnail_url,
+                  pending_url=reverse('partners:station_logo', args=(station.pk,)) if pending else '')
         return self.render('partners/station.html', {
             'station': station, 'form': form,
-            'pending_logo': self.agreement.to_review and agreement_artwork.pending_station(self.agreement, station),
             'removal': answers.pending_removal(self.agreement, station),
             'only_station': len(rc.stations_of(self.agreement)) == 1,
         }, status=status)
@@ -189,10 +195,11 @@ class ProducerView(PartnerView):
             raise Http404
 
     def page(self, form, status=200):
-        return self.render('partners/producer.html', {
-            'form': form, 'pending_picture': self.agreement.to_review and agreement_artwork.pending_answer(
-                self.agreement) is not None,
-        }, status=status)
+        pending = self.agreement.to_review and agreement_artwork.pending_answer(self.agreement) is not None
+        artist = self.agreement.artist if self.agreement.artist_id is not None else None
+        show_logo(form, 'picture', subject=self.agreement.title, current_url=artist.thumbnail_url if artist else '',
+                  pending_url=reverse('partners:producer_picture') if pending else '')
+        return self.render('partners/producer.html', {'form': form}, status=status)
 
 
 class AccountView(PartnerView):

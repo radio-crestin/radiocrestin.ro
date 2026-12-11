@@ -47,6 +47,15 @@ def has_rejected(agreement: Agreement) -> bool:
     return latest is not None and latest.decision == TermsDecisionKind.REJECT
 
 
+def rejected_since_invited(agreement: Agreement) -> bool:
+    """It rejected the terms and nobody of the team invited it again since: a request email (or one counted as
+    sent) after the rejection lets its new link make a login again."""
+    latest = latest_decision(agreement)
+    if latest is None or latest.decision != TermsDecisionKind.REJECT:
+        return False
+    return agreement.last_sent_at is None or agreement.last_sent_at <= latest.created_at
+
+
 def accepted_decision(agreement: Agreement, explicit: bool = False) -> TermsDecision | None:
     """The acceptance that stands: the latest decision when it accepts (the latest explicit one, with `explicit`)."""
     latest = latest_decision(agreement)

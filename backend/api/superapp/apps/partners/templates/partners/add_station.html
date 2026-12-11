@@ -1,5 +1,6 @@
 {% extends "partners/base.html" %}
 {% block title %}Adăugați o stație{% endblock %}
+{% block extrahead %}{{ form.media }}{% endblock %}
 {% block content %}
     <a class="el-link" href="{% url 'partners:home' %}">← Stațiile mele</a>
     {% include "partners/includes/page_title.html" with title="Adăugați o stație" text="O stație a dumneavoastră care nu este încă în Radio Creștin. O verificăm și vă scriem." %}

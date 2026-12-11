@@ -106,6 +106,8 @@ class BadgeTests(CatalogAdminTestCase):
         body = self.client.get(admin_url('announcement')).content.decode()
         for word in ('Live', 'Scheduled', 'Ended', 'Draft', 'Preview'):
             self.assertIn(f'>{word}<', body)
+        self.assertIn('<time datetime=', body)  # the run's dates as HTML, not escaped text
+        self.assertNotIn('&lt;time', body)
 
     def test_review_listening_session_and_form_badges(self):
         Reviews.objects.create(station=self.station, ip_address='192.0.2.1', stars=2, verified=False)
@@ -115,6 +117,14 @@ class BadgeTests(CatalogAdminTestCase):
         self.assertContains(self.client.get(admin_url('reviews')), '>Unverified<')
         self.assertContains(self.client.get(admin_url('listeningsessions')), '>Active<')
         self.assertContains(self.client.get(admin_url('form')), '>Closed<')
+
+    def test_an_anonymous_devices_page_leaves_out_its_empty_rare_sections(self):
+        user = AppUsers.objects.create(anonymous_id='synthetic-device')
+        body = self.client.get(admin_url('appusers', 'change', user.pk)).content.decode()
+        self.assertNotIn('>Verification<', body)
+        self.assertNotIn('>Raw device info<', body)
+        form = self.client.get(admin_url('appusers', 'change', user.pk) + '?_edit=1').content.decode()
+        self.assertIn('Verification', form)
 
     def test_stars_are_text_without_inline_colours(self):
         Reviews.objects.create(station=self.station, ip_address='192.0.2.1', stars=3)

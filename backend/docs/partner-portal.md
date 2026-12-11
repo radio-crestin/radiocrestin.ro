@@ -21,7 +21,9 @@ The request email (`radio_crestin/agreements/request_email_*.txt`) links here. `
   makes the login and signs the partner in.
 - A login exists: the sign-in page with the email filled in. The code never signs anyone in after the first time,
   so a forwarded link can't take the account over.
-- Terms rejected: "Ați respins termenii" (the login was deleted).
+- Terms rejected: "Ați respins termenii" (the login was deleted), and no new login, until the team invites it again:
+  a request email sent (or counted as sent) after the rejection (`terms.rejected_since_invited`). Rejecting gave
+  the agreement a new code, so only that email's link works.
 - Staff opening it ("Open its link" on the agreement) see where the login stands, never the form; it doesn't
   count as opened.
 - Rate limits per IP: 60 requests an hour, and the agreements' API's limit of 20 wrong codes an hour (shared, so
@@ -50,7 +52,9 @@ stopped. Then the home page.
 ## The home page and the rest
 
 - A station owner: a card per station (logo, name, where it shows), each with its page (name, logo, website,
-  Facebook, stream address, its own email / phone / WhatsApp, "take it out of Radio Creștin"); the owner's public
+  Facebook, stream address, its own email / phone / WhatsApp, "take it out of Radio Creștin"); the logo editor, the
+  stream check and "the same number as the phone" are radio_crestin's form fields (`radio_crestin/widgets/`; the
+  station's page answers with their wider policy, `StreamCheckPolicyMixin`); the owner's public
   contacts; up to 5 open "add a station" requests (each a "New station" contact message linked to the owner).
 - A music producer: its details (name, logo, where its songs are, rights).
 - "Contul meu": the password, the owner's legal details, the terms accepted, and rejecting them.
@@ -82,7 +86,8 @@ form with CSRF; logos are kept in private storage with the answer.
 
 On its own page, which names the consequences. In one transaction (`services/rejection.py`): the decision row;
 every station of the owner disabled and taken off every platform; a declining `AgreementAnswer`; the agreement
-declined; the login deleted and the session ended. Then the partner gets a confirmation and the team an email and
+declined; the login deleted and the session ended; a new code, so every link mailed so far stops working. Staff
+invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets a confirmation and the team an email and
 an admin notification. The owner, the agreement, its answers and every decision stay, as evidence.
 
 ## Staff

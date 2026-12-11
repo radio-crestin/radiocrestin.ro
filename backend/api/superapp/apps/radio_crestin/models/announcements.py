@@ -285,8 +285,8 @@ class Announcement(models.Model):
         managed = True
         db_table = 'announcements'
         ordering = ('position', 'id')
-        verbose_name = _("Announcement")
-        verbose_name_plural = _("Announcements")
+        verbose_name = _("announcement")
+        verbose_name_plural = _("announcements")
         indexes = [
             models.Index(fields=['status', 'ends_at'], name='announcement_status_idx'),
         ]
@@ -355,8 +355,8 @@ class AnnouncementImage(models.Model):
         managed = True
         db_table = 'announcement_images'
         ordering = ('created_at',)
-        verbose_name = _("Page image")
-        verbose_name_plural = _("Page images")
+        verbose_name = _("page image")
+        verbose_name_plural = _("page images")
 
     def __str__(self):
         return self.caption or self.image.name

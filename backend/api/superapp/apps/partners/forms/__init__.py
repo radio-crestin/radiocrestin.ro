@@ -5,7 +5,8 @@ from django import forms
 from django.contrib.auth.forms import SetPasswordForm
 
 from superapp.apps.radio_crestin.models import OwnerType
-from superapp.apps.radio_crestin.services import agreement_artwork, agreements as rc, contact_form
+from superapp.apps.radio_crestin.services import agreements as rc, contact_form
+from superapp.apps.radio_crestin.widgets import LogoField, LogoInput, StreamUrlField, StreamUrlInput, WhatsAppField
 
 from . import copy
 
@@ -55,22 +56,9 @@ class RulesForm(forms.Form):
         return cleaned
 
 
-def artwork_field(label: str) -> forms.FileField:
-    # A plain file input until the logo editor's widget (radio_crestin/widgets/) replaces it: one line.
-    return forms.FileField(label=label, required=False, widget=forms.ClearableFileInput(
-        attrs={'accept': 'image/png,image/jpeg,image/webp', 'class': 'el-input'}),
-        help_text='Pătrată, de cel puțin 512 pixeli (PNG, JPG sau WebP, cel mult 10 MB). O verificăm înainte să o '
-                  'afișăm.')
-
-
-def clean_artwork(upload):
-    """The upload as a square PNG of at most 1024 px (decoded and saved again by Pillow), or a form error."""
-    if not upload:
-        return None
-    try:
-        return agreement_artwork.clean_upload(upload)
-    except agreement_artwork.ArtworkError as error:
-        raise forms.ValidationError(copy.error(error.code)) from error
+def show_logo(form, name, *, subject, current_url='', pending_url=''):
+    """What the logo's row draws (radio_crestin/widgets LogoField): the picture shown now and one waiting for review."""
+    form.fields[name].widget.show(subject=subject, current_url=current_url or '', pending_url=pending_url or '')
 
 
 # Signing up and onboarding ---------------------------------------------------------------------------------
@@ -163,24 +151,24 @@ class StationForm(RulesForm):
     specs = rc.STATION_FIELDS
     required = rc.STATION_REQUIRED
     name = text('Numele stației')
-    logo = artwork_field('Sigla stației')
-    stream_url = text('Adresa fluxului live', kind='url', placeholder='https://stream.radio-exemplu.ro/live',
-                      hint='Adresa de la care se ascultă stația. Dacă o schimbați, o verificăm și o schimbăm noi.')
+    # The logo editor; cleans to a square PNG, None (unchanged) or False (the logo waiting for review dropped).
+    logo = LogoField(label='Sigla stației', required=False)
+    # Played and checked in the browser (its page answers with StreamCheckPolicyMixin's policy).
+    stream_url = StreamUrlField(label='Adresa fluxului live', required=False, widget=StreamUrlInput(),
+                                help_text='Adresa de la care se ascultă stația. Dacă o schimbați, o verificăm și o '
+                                          'schimbăm noi.')
     website = text('Site web', kind='url', placeholder='radio-exemplu.ro')
     facebook = text('Facebook', kind='url', placeholder='facebook.com/radio-exemplu')
     public_email = text('Adresa de e-mail publică a stației', kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text('Telefon', kind='phone', placeholder='0264 123 456')
-    whatsapp = text('WhatsApp', kind='phone', placeholder='0712 345 678')
-
-    def clean_logo(self):
-        return clean_artwork(self.cleaned_data.get('logo'))
+    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
 
 
 class ContactsForm(RulesForm):
     specs = rc.OWNER_CONTACT_FIELDS
     public_email = text('Adresa de e-mail publică', kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text('Telefon', kind='phone', placeholder='0264 123 456')
-    whatsapp = text('WhatsApp', kind='phone', placeholder='0712 345 678')
+    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
 
 
 class ProducerForm(RulesForm):
@@ -188,15 +176,12 @@ class ProducerForm(RulesForm):
              'public_email': rc.PUBLIC_DETAILS['public_email'], 'catalogue': rc.OWN_FIELDS['producer'][0]['catalogue']}
     required = ('name', 'catalogue')
     name = text('Numele artistului, al formației sau al producătorului')
-    picture = artwork_field('Imaginea artistului')
+    picture = LogoField(label='Imaginea artistului', required=False, kind='producer')
     website = text('Site web', kind='url', placeholder='artist-exemplu.ro')
     public_email = text('Adresa de e-mail publică', kind='email', placeholder='contact@artist-exemplu.ro')
     catalogue = text('Unde găsim melodiile', textarea=True,
                      hint='Adresele albumelor, ale unui canal YouTube sau ale unui dosar cu fișiere; ori lista '
                           'melodiilor, câte una pe rând.')
-
-    def clean_picture(self):
-        return clean_artwork(self.cleaned_data.get('picture'))
 
 
 class NewStationForm(forms.Form):
@@ -230,9 +215,8 @@ class NewStationForm(forms.Form):
                                                                  'placeholder': 'facebook.com/radio-exemplu'}))
     note = forms.CharField(label='Alte informații utile (opțional)', required=False,
                            widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
-    logo = forms.FileField(label='Sigla (opțional)', required=False,
-                           widget=forms.ClearableFileInput(attrs={'accept': 'image/png,image/jpeg,image/webp',
-                                                                  'class': 'el-input'}))
+    # The logo editor's input; the file itself is checked with the rest (contact_form.validate_new_station).
+    logo = forms.FileField(label='Sigla (opțional)', required=False, widget=LogoInput(kind='station'))
 
     def clean(self):
         cleaned = super().clean()

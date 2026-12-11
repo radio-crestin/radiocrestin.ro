@@ -12,6 +12,8 @@
   .el-select { width: 100%; height: 32px; padding: 0 8px 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); }
   .el-select[multiple] { height: auto; min-height: 32px; padding: 4px 8px; }
   .el-erow-input .el-cb, .el-erow-input .el-select { width: 340px; max-width: 100%; }
+  /* A list_editable choice in a table row: contain makes the button as narrow as the column lets it ("D…"). */
+  .el-dt td .el-cb { min-width: 168px; }
   .el-combo-pop .el-pop-opt[aria-disabled="true"] { opacity: .5; cursor: default; }
   /* An option's label colour (data-color), in the list and the button. */
   .el-cb-swatch { background: var(--c, var(--border-strong)); }

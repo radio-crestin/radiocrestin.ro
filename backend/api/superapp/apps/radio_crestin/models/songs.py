@@ -21,8 +21,8 @@ class Songs(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Song")
-        verbose_name_plural = _("Songs")
+        verbose_name = _("song")
+        verbose_name_plural = _("songs")
         db_table = 'songs'
         constraints = [
             models.UniqueConstraint(
