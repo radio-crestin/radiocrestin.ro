@@ -71,3 +71,70 @@ struct PausedBadge: View {
         .environment(\.colorScheme, .dark)
     }
 }
+
+/// Beside a station's name on the playing screens: a spinner while its
+/// audio or video loads (the user: "while the video or audio streaming is
+/// loading, display a loading indicator near the station title"), "În
+/// pauză" while paused, nothing while it plays. Laid out all the time at
+/// the badge's size, shown or not: the name before it and the line around
+/// it never move.
+struct PlaybackSign: View {
+    let shown: Shown
+    /// The badge's text size.
+    var size: CGFloat = 18
+
+    enum Shown: Equatable { case none, loading, paused }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            // The badge keeps the room, shown or not.
+            PausedBadge(size: size)
+                .opacity(shown == .paused ? 1 : 0)
+            // Turning only while it shows. The system's spinner came out
+            // small and grey beside the name.
+            if shown == .loading {
+                Spinner(side: size * 1.5)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: shown)
+        .accessibilityElement(children: .ignore)
+        .accessibilityHidden(shown == .none)
+        .accessibilityLabel(shown == .loading ? "Se încarcă" : "În pauză")
+    }
+
+    /// Loading wins while it connects; a station that can't play here (a
+    /// playlist of YouTube clips) is not paused, it never played.
+    static func shown(isConnecting: Bool, wantsToPlay: Bool, canPlay: Bool) -> Shown {
+        if isConnecting { return .loading }
+        return wantsToPlay || !canPlay ? .none : .paused
+    }
+}
+
+extension PlaybackSign.Shown {
+    /// The sign of `station`, which `player` plays.
+    @MainActor
+    static func of(_ station: Station, player: AudioPlayer) -> Self {
+        PlaybackSign.shown(isConnecting: player.isConnecting,
+                           wantsToPlay: player.wantsToPlay,
+                           canPlay: !station.hasOnlyUnplayableItems)
+    }
+}
+
+/// A white arc turning, the size of a line of text.
+private struct Spinner: View {
+    let side: CGFloat
+
+    @State private var isTurning = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0.15, to: 1)
+            .stroke(.white, style: StrokeStyle(lineWidth: side * 0.14, lineCap: .round))
+            .frame(width: side, height: side)
+            .rotationEffect(.degrees(isTurning ? 360 : 0))
+            .animation(.linear(duration: 0.9).repeatForever(autoreverses: false),
+                       value: isTurning)
+            .onAppear { isTurning = true }
+    }
+}

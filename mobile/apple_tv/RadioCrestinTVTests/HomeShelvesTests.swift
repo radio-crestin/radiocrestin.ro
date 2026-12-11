@@ -864,3 +864,57 @@ final class HeroScrubberLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(bottom, HomeLayout.heroContentTop + HomeLayout.heroArtworkSide)
     }
 }
+
+/// What stands beside a station's name on the playing screens (the user:
+/// "while the video or audio streaming is loading, display a loading
+/// indicator near the station title").
+final class PlaybackSignTests: XCTestCase {
+
+    func test_a_spinner_while_it_loads() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: true, wantsToPlay: true, canPlay: true),
+                       .loading)
+    }
+
+    func test_nothing_while_it_plays() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: false, wantsToPlay: true, canPlay: true),
+                       .none)
+    }
+
+    func test_paused_while_paused() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: false, wantsToPlay: false, canPlay: true),
+                       .paused)
+    }
+
+    /// A playlist of YouTube clips never played: it is not paused.
+    func test_nothing_for_a_station_that_cant_play_here() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: false, wantsToPlay: false, canPlay: false),
+                       .none)
+    }
+}
+
+/// The station page's title line (the user: "when it's not displayed,
+/// display nothing"): the station's name, large, stands over it.
+final class HomeHeroTitleTests: XCTestCase {
+
+    private func radio(song: String?) -> Station {
+        Station(
+            id: 1, slug: "s1", title: "Radio Unu", order: 1,
+            thumbnailUrl: nil, totalListeners: 3,
+            stationStreams: [StationStream(order: 0, type: "HLS", streamUrl: "https://x/s.m3u8")],
+            uptime: Uptime(isUp: true, timestamp: nil),
+            nowPlaying: song.map {
+                NowPlaying(id: 1, timestamp: "2026-12-11T14:00:00+00:00",
+                           song: Song(id: 1, name: $0, thumbnailUrl: nil, artist: nil))
+            },
+            reviewsStats: nil, stationType: nil, playlistItems: nil, hlsDvrStreamUrl: nil
+        )
+    }
+
+    func test_the_song_on_air() {
+        XCTAssertEqual(HomeHeroText.title(radio(song: "Psalmul 23")), "Psalmul 23")
+    }
+
+    func test_nothing_without_a_song_not_the_stations_name_again() {
+        XCTAssertEqual(HomeHeroText.title(radio(song: nil)), "")
+    }
+}

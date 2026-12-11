@@ -150,10 +150,12 @@ struct AmbientClock: View {
     }
 }
 
-/// What plays: its picture, the station's line, the song (or the
-/// playlist's item) and the artist. A station without a song shows the
-/// same lines, its name as the song and no artist, so nothing moves when
-/// a song comes or goes.
+/// What plays: its picture and, beside it, the artist over the song (or
+/// the playlist's item), over the station's name, large, on the picture's
+/// lower edge (the user: "i want the station name bigger, easier to see
+/// and to the bottom, so that the songs without metadata … not create
+/// layout shift"). The song's lines keep their room, blank without a
+/// song: the station's name never moves, nor anything over it.
 struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
@@ -169,58 +171,66 @@ struct AmbientNowPlaying: View {
             NowPlayingArtwork(station: station, player: player, side: Self.side,
                               cornerRadius: 18)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
-            songAndStation
-                .shadow(color: .black.opacity(0.4), radius: 10)
-                .id(title + artist)
-                .transition(.opacity)
+            VStack(alignment: .leading, spacing: 14) {
+                // Over the lines, beside the picture's upper half: the lines
+                // stand where they were.
+                if showsLyricsNotice {
+                    AmbientLyricsNotice()
+                        .padding(.bottom, 6)
+                }
+                song
+                stationLine
+            }
+            .shadow(color: .black.opacity(0.4), radius: 10)
         }
         // As wide as its row lets it: a long song name reads further
         // before it ends in "…" and slides.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeInOut(duration: 0.4), value: title + artist)
-        .animation(.easeInOut(duration: 0.3), value: player.wantsToPlay)
     }
 
-    private var songAndStation: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Over the lines, beside the picture's upper half: the lines
-            // stand where they were.
-            if showsLyricsNotice {
-                AmbientLyricsNotice()
-                    .padding(.bottom, 6)
-            }
-            // The paused badge after the name: before it, it moved the name.
-            // As on the player: its name, who listens, its rating.
-            HStack(spacing: Theme.Spacing.sm) {
-                StationInfoLine(station: station, size: 21, showsRating: false)
-                playbackSign(height: 20)
-            }
-            // One line each: the block keeps its height from song to song.
-            // Too long, a line ends in "…" and now and then slides to its
-            // end; the artist's later, so the two don't move together.
-            MarqueeText(text: title, font: .system(size: 44, weight: .heavy),
-                        truncatesAtRest: true)
-                .foregroundStyle(.white)
-            // Laid out even without an artist (blank), so the block keeps
-            // its height and the lines above it their place.
+    /// The song's lines in their room. Another song fades in over the last
+    /// in place; none leaves the room blank (the user: "when it's not
+    /// displayed, display nothing"), where the station's name stood before.
+    private var song: some View {
+        ZStack(alignment: .bottomLeading) {
+            songLines(title: " ", artist: " ")
+                .hidden()
+                .accessibilityHidden(true)
+            songLines(title: title, artist: artist)
+                .id(title + artist)
+                .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: 0.4), value: title + artist)
+    }
+
+    /// The artist over the song (the user: "show the artist ABOVE the song
+    /// title"), its line kept, blank, without one: the title never moves.
+    /// One line each: too long, a line ends in "…" and now and then slides
+    /// to its end; the artist's later, so the two don't move together.
+    private func songLines(title: String, artist: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             MarqueeText(text: artist.isEmpty ? " " : artist, font: .system(size: 28),
                         startDelay: .seconds(6), truncatesAtRest: true)
                 .foregroundStyle(.white.opacity(0.85))
+                .accessibilityHidden(artist.isEmpty)
+            MarqueeText(text: title.isEmpty ? " " : title,
+                        font: .system(size: 44, weight: .heavy),
+                        truncatesAtRest: true)
+                .foregroundStyle(.white)
+                .accessibilityHidden(title.isEmpty)
         }
     }
 
-    /// "În pauză" while paused; nothing moves while it plays. Laid out all
-    /// the time, hidden while it plays: shown and removed, it changed the
-    /// line's height, which moved the title under it at every play or
-    /// pause.
-    private func playbackSign(height: CGFloat) -> some View {
-        PausedBadge(size: height * 0.85)
-            .opacity(player.wantsToPlay ? 0 : 1)
-            .accessibilityHidden(player.wantsToPlay)
-            .accessibilityLabel("În pauză")
+    /// The station's name, who listens, and after them whether it loads or
+    /// is paused: after the name, the sign never moves it.
+    private var stationLine: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            StationInfoLine(station: station, size: 26, showsRating: false, nameSize: 38)
+            PlaybackSign(shown: .of(station, player: player), size: 18)
+        }
     }
 
-    private var title: String { NowPlayingLines.title(station, player: player) }
+    private var title: String { NowPlayingLines.song(station, player: player) }
 
     private var artist: String { NowPlayingLines.artist(station) }
 }
@@ -309,6 +319,8 @@ struct IdleOverlay<Content: View>: View {
         let since: Date
         let delay: TimeInterval
         let isEnabled: Bool
+        /// Out of the app, nothing counts down.
+        let isInFront: Bool
     }
 
     private var currentDelay: TimeInterval {
@@ -317,8 +329,6 @@ struct IdleOverlay<Content: View>: View {
     }
 
     var body: some View {
-        /// Out of the app, nothing counts down.
-        let isInFront: Bool
         ZStack {
             if isShowing {
                 content().transition(.opacity)

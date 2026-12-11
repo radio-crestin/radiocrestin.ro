@@ -71,7 +71,7 @@ struct HomeChrome: View {
         let hero = appState.homeHero(in: shelves)
         ZStack(alignment: .topLeading) {
             if let hero, hero.station.kind == .playlist {
-                // The line under the title: the playlist's items, to play
+                // The line over the title: the playlist's items, to play
                 // another one.
                 HeroLineButton(
                     text: hero.station.cardSubtitle,
@@ -592,7 +592,7 @@ enum HomeControl: Hashable {
     case previous, play, next, like, dislike
     /// A playlist item's progress, over the buttons.
     case scrubber
-    /// A playlist's line under the title: its items.
+    /// A playlist's line over the title: its items.
     case playlist
     var isInCorner: Bool {
         [.back, .favorite, .settings, .rest].contains(self) || isInMenu

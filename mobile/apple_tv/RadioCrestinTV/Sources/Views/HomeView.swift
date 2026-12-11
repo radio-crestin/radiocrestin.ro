@@ -53,11 +53,10 @@ enum HomeLayout {
         heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
     /// From the top of the screen to the hero's buttons.
     static let heroControlsTop: CGFloat = scrubberTop + scrubberHeight + groupGap
-    /// From the top of the screen to the line under the title: a
+    /// From the top of the screen to the line over the title: a
     /// playlist's, which opens its items (`HomeChrome`).
     static let heroSubtitleTop: CGFloat =
-        heroContentTop + heroLinesInset
-            + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
+        heroContentTop + heroLinesInset + HomeHero.statusHeight + HomeHero.subtitleGap
 
     /// The play button, larger than the buttons beside it. A little
     /// smaller than Now Playing's, in the measure of the station page's
@@ -841,7 +840,12 @@ private struct PlayingStationHero: View {
                     isFavorite: appState.isFavorite(station),
                     itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
                     showsVideo: isCurrent && player.isVideoContent,
-                    subtitleIsButton: station.kind == .playlist
+                    subtitleIsButton: station.kind == .playlist,
+                    sign: PlaybackSign.shown(
+                        isConnecting: connecting.isOn,
+                        wantsToPlay: !isCurrent || !appState.isPlaybackPaused,
+                        canPlay: !station.hasOnlyUnplayableItems
+                    )
                 )
             } else {
                 Color.clear

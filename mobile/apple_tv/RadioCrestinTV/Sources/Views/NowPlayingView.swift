@@ -603,25 +603,29 @@ struct NowPlayingView: View {
 
     private var radioMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            // Room for a song, its title line and an artist, with the song
-            // at its top: the station line and the title stay where they
-            // are whatever comes next, an artist or none, the station's
-            // name until its song arrives, and the controls under the room
-            // keep their place. One title line: room for a second one left
-            // a gap over the controls for most songs.
+            // The station's name, large, at the column's top (the user: "in
+            // the player page, make the station bigger, with minimal layout
+            // shift"); a new station's comes as a cut.
+            stationLine
+                .cutsOnStationChange(station.id)
+            // Under it, room for a song, its title line and an artist: blank
+            // without a song (its name was the station's before), and the
+            // controls under the room keep their place whatever comes, an
+            // artist or none. One title line: room for a second one left a
+            // gap over the controls for most songs.
             ZStack(alignment: .topLeading) {
-                stationAndSong(title: " ", artist: " ")
+                songLines(title: " ", artist: " ")
                     .hidden()
                     .accessibilityHidden(true)
-                stationAndSong(
-                    title: displaySongTitle,
+                songLines(
+                    title: station.songTitle,
                     artist: station.songArtist
                 )
                 // Added to the last block rather than laid over it while
                 // the two cross (see `compositingGroup` below): what both
-                // show, as the station line between two songs of a
-                // station, stays as it is through the fade. Two layers at
-                // half opacity dimmed it by a quarter halfway, a blink.
+                // show, as an artist with two songs in a row, stays as it
+                // is through the fade. Two layers at half opacity dimmed it
+                // by a quarter halfway, a blink.
                 .blendMode(.plusLighter)
                 // Another song or station fades in over the last as a
                 // whole and in place, as the artwork beside it does. One
@@ -656,27 +660,22 @@ struct NowPlayingView: View {
         .frame(maxWidth: 900, alignment: .leading)
     }
 
-    /// The station line over the song title (one line) and its artist.
-    private func stationAndSong(
-        title: String,
-        artist: String
-    ) -> some View {
-        // The station line close over the title, one heading: 24 pt
-        // apart, the two read as separate blocks.
-        VStack(alignment: .leading, spacing: 12) {
-            stationLine
-            VStack(alignment: .leading, spacing: 8) {
-                // One line at one size: nothing under it or beside it
-                // moves from song to song. A long one slides now and then.
-                MarqueeText(text: title, font: .system(size: 56, weight: .heavy))
-                    .foregroundStyle(Theme.textPrimary)
-                if !artist.isEmpty {
-                    Text(artist)
-                        .font(.system(size: 28))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                }
-            }
+    /// The artist (the user: "show the artist ABOVE the song title") over
+    /// the song title (one line), each blank without one: the title keeps
+    /// its place with an artist or none.
+    private func songLines(title: String, artist: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(artist.isEmpty ? " " : artist)
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .accessibilityHidden(artist.isEmpty)
+            // One line at one size: nothing under it or beside it moves
+            // from song to song. A long one slides now and then.
+            MarqueeText(text: title.isEmpty ? " " : title,
+                        font: .system(size: 56, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityHidden(title.isEmpty)
         }
     }
 
@@ -684,11 +683,14 @@ struct NowPlayingView: View {
 
     private var playlistMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            // The station's name as large as a radio's, and where it loads
+            // or is paused, then which item plays.
             HStack(spacing: Theme.Spacing.md) {
-                Text(station.title.uppercased())
-                    .font(.system(size: 20, weight: .bold))
-                    .tracking(2)
-                    .foregroundStyle(Theme.textSecondary)
+                Text(station.title)
+                    .font(.system(size: Self.stationNameSize, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                PlaybackSign(shown: .of(station, player: player), size: 20)
                 if player.playlistCount > 0 {
                     Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
@@ -702,7 +704,7 @@ struct NowPlayingView: View {
             // One line: the buttons and the list under it keep their place
             // from item to item. A long one slides now and then.
             MarqueeText(
-                text: player.currentPlaylistItem?.title ?? station.title,
+                text: player.currentPlaylistItem?.title ?? " ",
                 font: .system(size: 52, weight: .heavy)
             )
             .foregroundStyle(Theme.textPrimary)
@@ -788,14 +790,13 @@ struct NowPlayingView: View {
         }
     }
 
-    /// The station's name, listeners and rating, always in the same
-    /// place: without a song the title under it says the name again.
+    /// The station's name, large, listeners and rating, and where it loads
+    /// or is paused, always in the same place.
     private var stationLine: some View {
         ZStack(alignment: .leading) {
-            // The height of the listener count, the line's tallest text,
-            // also on a station without listeners or reviews.
+            // The height of the name, the line's tallest text.
             Text(" ")
-                .font(.system(size: 21))
+                .font(.system(size: Self.stationNameSize, weight: .bold))
                 .hidden()
                 .accessibilityHidden(true)
             stationLineItems
@@ -811,8 +812,14 @@ struct NowPlayingView: View {
     }
 
     private var stationLineItems: some View {
-        StationInfoLine(station: station)
+        HStack(spacing: Theme.Spacing.md) {
+            StationInfoLine(station: station, size: 24, nameSize: Self.stationNameSize)
+            PlaybackSign(shown: .of(station, player: player), size: 20)
+        }
     }
+
+    /// The station's name on the page, over the song (the song's is 56).
+    private static let stationNameSize: CGFloat = 40
 
     /// Fixed-height status line that surfaces the connection spinner (or
     /// the wait before another try once every stream failed) or the
@@ -843,16 +850,9 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var hasSong: Bool { !station.songTitle.isEmpty }
-
-    /// The song title; without a song, the station's name.
-    private var displaySongTitle: String {
-        hasSong ? station.songTitle : station.title
-    }
-
     /// What the song block shows, to fade from one to the next.
     private var shownSong: [String] {
-        [station.slug, displaySongTitle, station.songArtist]
+        [station.slug, station.songTitle, station.songArtist]
     }
 
     /// "Pauză" while the listener wants audio, connecting included, so the

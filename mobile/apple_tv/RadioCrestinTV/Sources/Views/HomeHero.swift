@@ -24,6 +24,8 @@ struct HomeHero: View {
     /// The line under the title is a button over the hero (`HomeChrome`):
     /// a playlist's, which opens its items. Its room stays.
     var subtitleIsButton = false
+    /// Beside the station's name: a spinner while it loads, "În pauză".
+    var sign: PlaybackSign.Shown = .none
 
     var body: some View {
         details
@@ -76,18 +78,19 @@ struct HomeHero: View {
         .padding(.top, HomeLayout.heroContentTop)
     }
 
-    /// As on the player: the station's line (its name always, listeners,
-    /// rating), the song in one line that slides when long, its artist.
-    /// Without a song the title is the station's name, said twice.
+    /// As on the player: the station's line (its name, large, always,
+    /// listeners, rating, and whether it loads or is paused), the artist
+    /// (the user: "show the artist ABOVE the song title"), then the song in
+    /// one line that slides when long. Without a song or an artist their
+    /// lines stay blank, in their places (the user: "in the player page,
+    /// make the station bigger, with minimal layout shift").
     private var lines: some View {
         VStack(alignment: .leading, spacing: 0) {
-            StationInfoLine(station: station)
-                .frame(height: Self.statusHeight, alignment: .leading)
-            MarqueeText(text: itemTitle ?? HomeHeroText.title(station),
-                        font: .system(size: Self.titleSize, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(height: Self.titleHeight, alignment: .leading)
-                .padding(.top, Self.titleGap)
+            HStack(spacing: Theme.Spacing.md) {
+                StationInfoLine(station: station, size: 24, nameSize: Self.nameSize)
+                PlaybackSign(shown: sign, size: 20)
+            }
+            .frame(height: Self.statusHeight, alignment: .leading)
             Text(HomeHeroText.subtitle(station))
                 .font(.system(size: Self.songSize))
                 .foregroundStyle(Theme.textSecondary)
@@ -95,19 +98,30 @@ struct HomeHero: View {
                 .contentTransition(.opacity)
                 .opacity(subtitleIsButton ? 0 : 1)
                 .frame(height: Self.songHeight, alignment: .leading)
-                .padding(.top, 6)
+                .padding(.top, Self.subtitleGap)
+            MarqueeText(text: title.isEmpty ? " " : title,
+                        font: .system(size: Self.titleSize, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(height: Self.titleHeight, alignment: .leading)
+                .padding(.top, Self.titleGap)
         }
         .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
         // Readable over a bright picture or video.
         .shadow(color: .black.opacity(0.6), radius: 10, y: 2)
-        .animation(Self.songChange, value: itemTitle ?? HomeHeroText.title(station))
+        .animation(Self.songChange, value: title)
     }
+
+    private var title: String { itemTitle ?? HomeHeroText.title(station) }
 
     /// The app's content-change fade.
     private static let songChange: Animation = .easeInOut(duration: 0.25)
 
     static let titleGap: CGFloat = 8
-    static let statusHeight = lineHeight(23, .bold) + 6
+    /// Between the station's line and the artist's.
+    static let subtitleGap: CGFloat = 6
+    /// The station's name, over the song's (56).
+    private static let nameSize: CGFloat = 40
+    static let statusHeight = lineHeight(nameSize, .bold) + 6
 
     private static let titleSize: CGFloat = 56
 
@@ -117,9 +131,9 @@ struct HomeHero: View {
     static let songHeight = lineHeight(songSize, .regular)
     static let songSize: CGFloat = 31
 
-    /// The lines' height, from the station's line to the artist's:
-    /// the buttons stand in the middle of the room under them.
-    static let linesHeight = statusHeight + titleGap + titleHeight + 6 + songHeight
+    /// The lines' height, from the station's line to the song's: the
+    /// buttons stand in the middle of the room under them.
+    static let linesHeight = statusHeight + subtitleGap + songHeight + titleGap + titleHeight
 
     private static func lineHeight(
         _ size: CGFloat,
@@ -200,9 +214,11 @@ enum HomeHeroText {
         }
     }
 
-    /// The title line: the song on air, else the station's name.
+    /// The title line: a radio's song on air; nothing without one, nor for
+    /// a TV or playlist station (a playlist's item that plays comes in its
+    /// place): the station's name, large, over it says which.
     static func title(_ station: Station) -> String {
-        station.kind == .radio && !station.songTitle.isEmpty ? station.songTitle : station.title
+        station.kind == .radio ? station.songTitle : ""
     }
 
     /// A playlist's item plays: it has a length to move through, on a
@@ -211,9 +227,9 @@ enum HomeHeroText {
         station.kind == .playlist && isCurrent && playsItem
     }
 
-    /// Under the title: a radio's artist, blank without a song (the line
-    /// keeps its room, so nothing moves when a song comes or goes); what a
-    /// TV or playlist station is.
+    /// Over the title: a radio's artist, blank without one (the line keeps
+    /// its room, so nothing moves when a song comes or goes); what a TV or
+    /// playlist station is.
     static func subtitle(_ station: Station) -> String {
         station.kind == .radio ? station.songArtist : station.cardSubtitle
     }

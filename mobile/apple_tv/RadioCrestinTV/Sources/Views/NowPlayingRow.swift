@@ -3,8 +3,8 @@ import SwiftUI
 /// What plays, first on the list, above its rows (the user: "integrate
 /// what's playing now above for you, aligned to left and that's easy to
 /// focus and tap on it", "more native to the apple tvos ui"): a card of
-/// tvOS's own, of frosted glass, with the song's picture, the song, its
-/// artist and the station. A press opens the station's page, play in
+/// tvOS's own, of frosted glass, with the song's picture, the artist and
+/// the station over the song. A press opens the station's page, play in
 /// focus.
 struct NowPlayingRow: View {
     let station: Station
@@ -53,12 +53,14 @@ struct NowPlayingRow: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
             }
-            MarqueeText(text: title, font: .system(size: 30, weight: .bold))
-                .foregroundStyle(.white)
+            // The artist and the station over the song, as on the station's
+            // page (the user: "show the artist ABOVE the song title").
             Text([artist, station.title].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.system(size: 22))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
+            MarqueeText(text: title, font: .system(size: 30, weight: .bold))
+                .foregroundStyle(.white)
         }
     }
 
@@ -81,15 +83,23 @@ struct NowPlayingRow: View {
 /// What the now-playing blocks say: the song (a playlist's item), else the
 /// station's name; and the song's artist.
 enum NowPlayingLines {
+    /// The song, else the station's name.
     @MainActor
     static func title(_ station: Station, player: AudioPlayer) -> String {
+        let song = song(station, player: player)
+        return song.isEmpty ? station.title : song
+    }
+
+    /// The song, or the playlist's item; empty without one.
+    @MainActor
+    static func song(_ station: Station, player: AudioPlayer) -> String {
         #if DEBUG
         if let title = DebugLaunch.songTitle { return title }
         #endif
-        if station.kind == .playlist, let item = player.currentPlaylistItem {
-            return item.title
+        if station.kind == .playlist {
+            return player.currentPlaylistItem?.title ?? ""
         }
-        return station.songTitle.isEmpty ? station.title : station.songTitle
+        return station.songTitle
     }
 
     static func artist(_ station: Station) -> String {
