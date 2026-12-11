@@ -376,3 +376,9 @@ class SharedPagesTests(TestCase):
         response = self.client.get(reverse('admin:authentication_invite_changelist'))
         self.assertContains(response, 'Invitations</h1>', html=False)
         self.assertContains(response, '>Pending<')
+
+    def test_an_irreversible_dialog_focuses_cancel(self):
+        settings = AnnouncementSettings.load()
+        url = admin_url('announcementsettings', 'rotate_preview_token', settings.pk)
+        dialog = self.client.get(url, headers={'HX-Request': 'true', 'X-UI-Container': 'dialog'})
+        self.assertRegex(dialog.content.decode(), r'<button[^>]*data-ui-cancel data-autofocus')

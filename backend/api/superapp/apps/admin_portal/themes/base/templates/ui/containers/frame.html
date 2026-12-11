@@ -12,7 +12,8 @@ Arguments: title; eyebrow ("Change invoice status · Step 2 of 3"); summary (one
 "md", "lg": the container's width); action (the body and footer become a form posting there with htmx, back into
 the container; guarded against leaving with changes unless guard=False; multipart=True for files; errors_shown=True
 when it came back with errors); errors (non-field errors: the banner); submit (the primary's words) or foot (the
-footer's HTML instead of Cancel + submit); danger=True (a red primary); foot_start (HTML on the footer's left);
+footer's HTML instead of Cancel + submit); danger=True (a red primary); cautious=True (an action that can't be undone:
+Cancel takes the focus, as with danger, so Enter doesn't do it); foot_start (HTML on the footer's left);
 cancel (Cancel's words); body ("sub": the body on --bg-sub between a white header and footer, each with a divider,
 the default in a dialog for a form of fields; "plain": white, no dividers, the default for a short confirmation
 (size="sm") and anything without a form; a drawer's body is always white); css (more classes on the root); attrs
@@ -35,7 +36,7 @@ The body's fields sit in one fieldset (data-ui-fields) that is disabled while th
     <footer class="el-c-foot">
         {% if foot_start %}<div class="el-c-foot-start">{{ foot_start }}</div>{% endif %}
         {% if foot %}{{ foot }}{% else %}
-            <button type="button" class="el-btn el-btn-sm" data-ui-cancel>{% if cancel %}{{ cancel }}{% else %}{% translate "Cancel" %}{% endif %}</button>
+            <button type="button" class="el-btn el-btn-sm" data-ui-cancel{% if danger or cautious %} data-autofocus{% endif %}>{% if cancel %}{{ cancel }}{% else %}{% translate "Cancel" %}{% endif %}</button>
             {% if submit %}{% include "ui/containers/_primary.html" with label=submit %}{% endif %}
         {% endif %}
     </footer>

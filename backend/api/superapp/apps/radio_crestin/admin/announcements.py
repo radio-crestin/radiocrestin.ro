@@ -627,7 +627,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         waits = self._waits_for_start(announcement)
         can_send = bool(reach['total'] or waits)
         return confirm.confirm(
-            self, request, announcement, title=_('Send push notification'), size='md',
+            self, request, announcement, title=_('Send push notification'), size='md', cautious=True,
             submit=(_('Confirm for the start time') if waits else _('Send now')) if can_send else None,
             template='admin/radio_crestin/announcement/push_confirmation.html',
             announcement=announcement, reach=reach,
