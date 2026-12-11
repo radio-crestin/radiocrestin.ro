@@ -10,8 +10,9 @@ answers this release, deprecated.
 - **`StationOwner`** (`station_owners`): the person or organisation that owns one or more stations.
   - `name`: what we call it (the main station's name at first); `email`: where we write to it (the update emails).
   - Its legal details: `owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
-    `rights_info`, and its representative (`representative_name`, `_role`, `_email`, `_phone`). Private: never
-    sent back by any API. `owner_type` is `organization` (a company, an association, a church: any legal entity,
+    `rights_info`, and its representative (`representative_name`, `_role`, `_phone`). Private: never sent back by any
+    API. No representative's email since 2026-12-11 (migration 0096): the partner's login is the address; an
+    answer keeps the email the old page asked for (evidence). `owner_type` is `organization` (a company, an association, a church: any legal entity,
     which names a representative) or `individual` (its own representative). Until 2026-12-11 it could also be
     `company`: owners were moved to `organization` (migration 0094); answers keep `company` as signed, shown as
     "Organization (company)", and an answer that still says it makes an organization.
@@ -67,7 +68,8 @@ primary station's public details). A station agreement adds `owner`, `stations` 
 `multipart/form-data`, no custom headers (a simple CORS request). Unchanged: `decision` (`accept` | `decline`),
 `consents` (once per ticked key), `session_id`, `notes`, `decline_reason`, the owner's legal fields and the
 representative's (`owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
-`rights_info`, `representative_name`, `representative_role`, `representative_email`, `representative_phone`).
+`rights_info`, `representative_name`, `representative_role`, `representative_email` (optional since 2026-12-11; kept in
+the answer only), `representative_phone`).
 
 **The new format** is the one that sends `stations`: the ids the page showed, comma-separated (`"12,13,14"`).
 
@@ -84,7 +86,7 @@ representative's (`owner_type`, `legal_name`, `tax_id`, `registration_number`, `
 
 Rules: the same checks as before per field (emails, web addresses, phones of 6–15 digits, a Facebook page's
 address); the new stations' as on the contact page (`/contact/radio-nou/`). A decline needs only the
-representative's name and email (and keeps nothing else). Ids that are not the owner's stations are ignored.
+representative's name (and keeps nothing else; an email sent too is kept in the answer). Ids that are not the owner's stations are ignored.
 
 Errors: `400 {"status": "invalid", "errors": {field: code}}` with the field names above (`owner-phone`,
 `station-12-stream_url`, `new-0-station_name`, `station-12-artwork`, `new-0-logo`, `consent_rights`, …). Codes

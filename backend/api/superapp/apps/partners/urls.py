@@ -25,15 +25,28 @@ def extend_superapp_urlpatterns(main_urlpatterns):
     main_urlpatterns.append(path('parteneri/', include('superapp.apps.partners.urls')))
 
 
+def card_page(view_class, route: str, name: str):
+    """A first step's page in the sign-in card (views/onboarding.py): signed in (the admin's sign-in otherwise), a
+    partner's only, marked for the guard."""
+    from superapp.apps.admin_portal.sites import superapp_admin_site
+
+    from .partner_admin import partner_view
+
+    return path(route, superapp_admin_site.admin_view(partner_view(view_class.as_view())), name=name)
+
+
 def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
     from superapp.apps.admin_portal.ui.views import ui_page
 
-    from .views import access, account, details, steps, terms
+    from .views import access, account, details, onboarding, terms
 
     main_admin_urlpatterns += [
         path('acces/<str:code>/', access.AccessView.as_view(), name='partners_access'),
-        ui_page(steps.TermsStepPage, 'partener/incepe/termeni/', 'partners_start_terms'),
-        ui_page(steps.OwnershipStepPage, 'partener/incepe/titular/', 'partners_start_owner'),
+        card_page(onboarding.OwnerStep, 'partener/incepe/titular/', 'partners_start_owner'),
+        card_page(onboarding.RepresentativeStep, 'partener/incepe/reprezentant/', 'partners_start_representative'),
+        card_page(onboarding.TermsStep, 'partener/incepe/termeni/', 'partners_start_terms'),
+        card_page(onboarding.GuideStart, 'partener/incepe/statii/', 'partners_start_stations'),
+        card_page(onboarding.GuideStationPage, 'partener/incepe/statii/<int:station_id>/', 'partners_start_station'),
         ui_page(terms.TermsPage, 'partener/termeni/', 'partners_terms'),
         ui_page(terms.RejectPage, 'partener/termeni/respinge/', 'partners_terms_reject'),
         ui_page(account.AccountPage, 'partener/cont/', 'partners_account'),

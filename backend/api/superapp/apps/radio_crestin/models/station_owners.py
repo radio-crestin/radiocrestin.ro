@@ -28,10 +28,11 @@ def owner_type_of(value: str) -> str:
     return OwnerType.INDIVIDUAL if value == OwnerType.INDIVIDUAL else OwnerType.ORGANIZATION
 
 
-# The owner's details its update page fills in (private: no API sends them back).
+# The owner's details its update page fills in (private: no API sends them back). No representative's email (the
+# user, 2026-12-11): the partner's login is the address; answers keep one signed before (AgreementAnswer).
 LEGAL_FIELDS = (
     'owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country', 'rights_info',
-    'representative_name', 'representative_role', 'representative_email', 'representative_phone',
+    'representative_name', 'representative_role', 'representative_phone',
 )
 # Shown to the listeners of each of its stations that has none of its own (`Stations.email`, `phone`, `whatsapp`).
 PUBLIC_CONTACT_FIELDS = ('public_email', 'phone', 'whatsapp')
@@ -70,7 +71,6 @@ class StationOwner(models.Model):
 
     representative_name = models.CharField(_("Representative"), max_length=100, blank=True, default='')
     representative_role = models.CharField(_("Representative role"), max_length=100, blank=True, default='')
-    representative_email = models.CharField(_("Representative email"), max_length=254, blank=True, default='')
     representative_phone = models.CharField(_("Representative phone"), max_length=40, blank=True, default='')
 
     admin_notes = models.TextField(_("Admin notes"), blank=True, default='')

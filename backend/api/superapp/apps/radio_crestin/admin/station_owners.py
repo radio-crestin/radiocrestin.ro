@@ -104,8 +104,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
                        'rights_info'],
             'description': _('From the partner portal (or its latest answer on the old page); private.'),
         }),
-        (_('Representative'), {'fields': ['representative_name', 'representative_role', 'representative_email',
-                                           'representative_phone']}),
+        (_('Representative'), {'fields': ['representative_name', 'representative_role', 'representative_phone']}),
         (_('Activity'), {'fields': ['created_at', 'updated_at'], 'classes': ('ui-aside', 'collapse')}),
     ]
 

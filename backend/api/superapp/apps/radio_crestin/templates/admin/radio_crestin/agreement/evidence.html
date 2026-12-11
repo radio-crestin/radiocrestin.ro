@@ -59,7 +59,7 @@
     {% if s.registration_number %}<tr><th>Registration number</th><td>{{ s.registration_number }}</td></tr>{% endif %}
     <tr><th>Address</th><td>{{ s.address }}, {{ s.country }}</td></tr>
     {% if s.rights_info %}<tr><th>Rights and licences</th><td style="white-space:pre-wrap">{{ s.rights_info }}</td></tr>{% endif %}
-    <tr><th>Representative</th><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %} · {{ s.representative_email }}{% if s.representative_phone %} · {{ s.representative_phone }}{% endif %}</td></tr>
+    <tr><th>Representative</th><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %}{% if s.representative_email %} · {{ s.representative_email }}{% endif %}{% if s.representative_phone %} · {{ s.representative_phone }}{% endif %}</td></tr>
     <tr><th>Accepted</th><td>{{ s.created_at|utc|date:"Y-m-d H:i" }} UTC · IP {{ s.ip|default:"-" }} · browser session {{ s.session_id|default:"-" }}</td></tr>
     <tr><th>Terms version</th><td>{{ s.terms_version }}</td></tr>
   </table>
