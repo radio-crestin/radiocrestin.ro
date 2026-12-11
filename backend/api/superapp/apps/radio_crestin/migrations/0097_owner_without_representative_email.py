@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('radio_crestin', '0095_review_owner_opened_at'),
+        ('radio_crestin', '0096_station_outages'),
     ]
 
     operations = [

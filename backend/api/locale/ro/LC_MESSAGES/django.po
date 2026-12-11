@@ -18487,3 +18487,89 @@ msgstr "Partener"
 
 msgid "Organization (company)"
 msgstr "Organizație (firmă)"
+
+msgid "For us only: not published."
+msgstr "Doar pentru noi: nu se publică."
+
+msgid "When the partner finished the first steps: password, owner, representative, terms."
+msgstr "Când partenerul a terminat primii pași: parola, titularul, reprezentantul, termenii."
+
+msgid "First steps in progress"
+msgstr "Primii pași în lucru"
+
+msgid "Stations guide"
+msgstr "Ghidul stațiilor"
+
+msgid "An email for each new review with a message on its stations (at most 20 a day). The partner turns it off in \"My account\"."
+msgstr "Un e-mail pentru fiecare recenzie nouă cu mesaj la stațiile sale (cel mult 20 pe zi). Partenerul îl oprește din „Contul meu”."
+
+msgid "Leave a field empty and we show the owner's public contacts (<a class=\"el-link\" href=\"%(contacts_url)s\">in My account</a>)."
+msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului (<a class=\"el-link\" href=\"%(contacts_url)s\">în Contul meu</a>)."
+
+msgid "Complete your stations' details"
+msgstr "Completați datele stațiilor"
+
+msgid "Station %(position)s of %(total)s"
+msgstr "Stația %(position)s din %(total)s"
+
+msgid "Check what listeners see of this station and change what needs changing. We check changes before they show on the website and in the apps."
+msgstr "Verificați ce văd ascultătorii despre această stație și schimbați ce trebuie. Verificăm modificările înainte să apară pe site și în aplicații."
+
+msgid "Leave a field empty and we show the owner's public contacts."
+msgstr "Lăsați un câmp gol și afișăm datele de contact publice ale titularului."
+
+msgid "Save and continue"
+msgstr "Salvați și continuați"
+
+msgid "Later"
+msgstr "Mai târziu"
+
+msgid "You accept as %(name)s, %(role)s, on behalf of %(owner)s."
+msgstr "Acceptați ca %(name)s, %(role)s, în numele %(owner)s."
+
+msgid "You accept as %(name)s, the owner."
+msgstr "Acceptați ca %(name)s, titularul."
+
+msgctxt "partner first steps"
+msgid "Password"
+msgstr "Parola"
+
+msgctxt "partner first steps"
+msgid "Owner"
+msgstr "Titular"
+
+msgctxt "partner first steps"
+msgid "Representative"
+msgstr "Reprezentant"
+
+msgctxt "partner first steps"
+msgid "Terms"
+msgstr "Termeni"
+
+msgctxt "partner first steps"
+msgid "Stations"
+msgstr "Stații"
+
+msgid "The owner who agrees with Radio Creștin. These details are not published."
+msgstr "Titularul care își dă acordul pentru Radio Creștin. Aceste date nu se publică."
+
+msgid "Who represents it"
+msgstr "Cine îl reprezintă"
+
+msgid "The person who agrees with the terms on behalf of the organization."
+msgstr "Persoana care acceptă termenii în numele organizației."
+
+msgid "Thank you! Your account is ready."
+msgstr "Vă mulțumim! Contul este gata."
+
+msgid "Check your stations"
+msgstr "Verificați stațiile"
+
+msgid "Thank you! We check the changes you sent before they show. You can change your stations any time under My stations."
+msgstr "Vă mulțumim! Verificăm modificările trimise înainte să apară. Puteți schimba oricând datele la „Stațiile mele”."
+
+msgid "%(left)s of your %(total)s stations is waiting: check what listeners see of it."
+msgid_plural "%(left)s of your %(total)s stations are waiting: check what listeners see of each."
+msgstr[0] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii."
+msgstr[1] "%(left)s din cele %(total)s stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
+msgstr[2] "%(left)s din cele %(total)s de stații ale dumneavoastră așteaptă: verificați ce văd ascultătorii la fiecare."
