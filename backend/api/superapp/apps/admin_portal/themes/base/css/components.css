@@ -597,10 +597,6 @@
   .el-ufsearch.busy::after, .el-search-field.busy::after { @apply content-[''] absolute left-[11px] top-2.5 w-3 h-3 rounded-[50%]; border: 2px solid var(--text-3); @apply border-r-transparent animate-[spin_.7s_linear_infinite]; }
   .el-list-in > * { @apply animate-[fade_.14s_ease-out_both]; }
   .el-table.el-rows-in tbody tr { @apply animate-[fade_.16s_ease-out_both]; }
-  .el-theme-seg { @apply grid grid-cols-[repeat(3,minmax(0,1fr))] gap-0.5 p-1; }
-  .el-theme-seg button { @apply inline-flex items-center justify-center gap-1.5 h-8 border-0 rounded-md bg-transparent text-text-2 font-medium cursor-pointer; }
-  .el-theme-seg button:hover { @apply text-text; }
-  .el-theme-seg button[aria-pressed="true"] { @apply bg-bg-sub text-primary-text; }
   .el-pop-opt.current { @apply text-primary-text; }
   .el-pop-opt.danger .el-opt-ic { @apply ml-auto; }
   .el-proto-bar { @apply flex flex-wrap items-center gap-2 text-[12px] text-text-3 pt-3 border-t border-t-border; }
