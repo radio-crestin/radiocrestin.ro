@@ -89,11 +89,6 @@ def extend_superapp_settings(main_settings):
                 'schedule': crontab(hour='22,23', minute=0),
                 'kwargs': {'nightly': True},
             },
-            'fill-in-song-lyrics': {
-                'task': 'superapp.apps.radio_crestin.tasks.fill_in_song_lyrics.fill_in_song_lyrics',
-                # Reaches lrclib.net, which the egress proxy must allow; until then each run stops at once.
-                'schedule': crontab(minute='*/10'),
-            },
             'queue-song-recordings': {
                 'task': 'superapp.apps.radio_crestin.tasks.queue_song_recordings.queue_song_recordings',
                 # Feeds the lyrics worker (backend/lyrics_worker/); harmless while none runs.

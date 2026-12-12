@@ -21,8 +21,8 @@ The steps for one song, and why, are in [`lyrics_worker/pipeline.py`](lyrics_wor
 | Fingerprint the recording, for live lyrics sync | Chromaprint (the pods' `chromaprint_stream.py`) |
 | Publish our lyrics to LRCLIB where it had none that match | LRCLIB publish API |
 
-The backend shows the best lyrics of a song: typed in the admin, then ours, then YouTube's, then LRCLIB's
-(`services/song_lyrics_versions.py`). Ours are the last resort: on 15 songs with YouTube Music's lyrics, ours
+The backend shows the best lyrics of a song: typed in the admin, then ours, then YouTube's; never LRCLIB's
+(`services/song_lyrics_versions.py`, since 2026-12-12). Ours are the last resort: on 15 songs with YouTube Music's lyrics, ours
 differed from them by a median 14% of words.
 
 No GPU: OpenRouter transcribes, the small model answers, Chromaprint fingerprints on the CPU. The worker ran
