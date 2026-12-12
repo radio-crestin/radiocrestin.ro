@@ -907,6 +907,13 @@ class StreamsOnTheStationPageTests(StationsThemeTestCase):
         self.assertIn('>Disabled<', streams)
         self.assertIn('>No transcoding<', self.streams(self.playlist))  # a playlist nobody makes
 
+    def test_our_hls_without_a_pod_says_so_on_either_host(self):
+        legacy = StationStreams.objects.create(station=self.private, type='HLS',
+                                               stream_url='https://hls.radiocrestin.ro/hls/private-radio/index.m3u8')
+        self.assertIn('>No pod<', self.streams(self.private))  # private: the pods run for public stations only
+        StationStreams.objects.filter(pk=legacy.pk).update(station=self.playlist)
+        self.assertEqual(self.streams(self.playlist).count('>No transcoding<'), 2)
+
     def test_a_row_opens_its_form_in_the_drawer_and_there_is_no_list_to_go_to(self):
         streams = self.streams(self.zero)
         self.assertIn(f'href="{change(StationStreams, self.other.pk, "?_edit=1")}" data-ui-drawer', streams)

@@ -22778,3 +22778,7 @@ msgstr "Stația nu apare pe nicio platformă."
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "On, without a pod"
 msgstr "Activat, fără pod"
+
+#: superapp/apps/radio_crestin/admin/station_streams.py
+msgid "No pod"
+msgstr "Fără pod"
