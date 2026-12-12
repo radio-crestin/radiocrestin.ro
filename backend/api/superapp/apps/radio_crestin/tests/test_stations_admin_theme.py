@@ -193,6 +193,26 @@ class StationPageTests(StationsThemeTestCase):
         self.assertEqual(html.count('Listeners now'), 1)
         self.assertNotIn('>Now playing</h2>', html)  # the header's, not a section's
 
+    def test_a_disabled_private_station_says_both_in_the_header_and_nothing_plays(self):
+        Stations.objects.filter(pk=self.off.pk).update(is_public=False)
+        html = self.client.get(change(Stations, self.off.pk)).content.decode()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-listening"')]
+        self.assertIn('>Disabled</span>', head)
+        self.assertIn('>Private</span>', head)
+        self.assertNotIn('Listeners now', head)  # its last report is old: Metadata has it
+        private = self.client.get(change(Stations, self.private.pk)).content.decode()
+        self.assertEqual(private[:private.index('id="ui-listening"')].count('>Private</span>'), 1)  # the state
+
+    def test_the_sections_say_every_setting_both_ways(self):
+        html = self.client.get(change(Stations, self.off.pk)).content.decode()
+        listening = html[html.index('id="ui-listening"'):html.index('id="ui-public"')]
+        self.assertRegex(listening, r'Uptime checks</dt>\s*<dd[^>]*>\s*On')
+        platforms = html[html.index('id="ui-platforms"'):html.index('id="ui-reviews"')]
+        self.assertRegex(platforms, r'Enabled</dt>\s*<dd[^>]*>\s*No')
+        self.assertIn('The apps and the website leave it out.', platforms)
+        live = self.client.get(change(Stations, 0)).content.decode()
+        self.assertRegex(live[live.index('id="ui-platforms"'):], r'Enabled</dt>\s*<dd[^>]*>\s*Yes')
+
     def test_each_section_edits_its_own_fields_in_a_dialog(self):
         html = self.client.get(change(Stations, 0)).content.decode()
         for name in ('Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Technical'):

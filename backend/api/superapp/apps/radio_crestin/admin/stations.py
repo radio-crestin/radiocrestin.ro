@@ -409,7 +409,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         return sections.title(obj)
 
     def get_ui_detail_badges(self, request, obj):
-        return [sections.status_badge(obj)]
+        return sections.badges(obj)
 
     def get_ui_detail_facts(self, request, obj):
         return [DetailRow(_("Type"), obj.get_station_type_display())]
