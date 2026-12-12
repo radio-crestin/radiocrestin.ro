@@ -1,8 +1,15 @@
-"""Partners' logins: made from the agreement's mailed link, one per agreement, in the "Parteneri" group (access.py).
+"""Partners' logins: one per agreement, made when the agreement is (or, for one made before, when it is invited),
+in the "Parteneri" group (access.py). The user's request: "create users for the owners which are invited", "so the
+station owner will be a link to a user".
 
-The link (/portal/acces/<code>/) makes the account only while there is none: once it exists the code signs
-nobody in, so a forwarded email can't take the account over. The account's address is the agreement's (the
-owner's email, or the producer's `send_to`) and counts as verified: the link was mailed there.
+- `invite` makes it, inactive and without a password, as soon as the agreement has an address nobody else signs in
+  with; every request email (`agreements.mark_sent`) calls it again: it reuses the login and, while the link wasn't
+  used, moves it to the agreement's current address. A partner that deleted its account gets a new one only once
+  the team invites it again (terms.left_since_invited).
+- The mailed link (/portal/acces/<code>/) sets its password once (`activate`), which activates it; after that the
+  code signs nobody in, so a forwarded email can't take the account over. Its address counts as verified then: the
+  link was mailed there.
+- Where a login stands for staff (the owner's and the agreement's pages, the owners' list): staff.py `login_of`.
 """
 import logging
 import uuid
@@ -10,7 +17,9 @@ import uuid
 from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -55,44 +64,117 @@ def email_for(agreement: Agreement) -> str:
     return (agreements.recipient(agreement) or '').strip().lower()
 
 
+def invited_q(prefix: str = '') -> Q:
+    """On users (or `prefix`ed, e.g. 'user__'): a partner's login whose link wasn't used yet."""
+    return Q(**{f'{prefix}partner_account__isnull': False,
+                f'{prefix}password__startswith': UNUSABLE_PASSWORD_PREFIX})
+
+
+def is_invited(user) -> bool:
+    """Its password isn't set yet: the mailed link sets it."""
+    return not user.has_usable_password()
+
+
+def _taken(email: str, user=None) -> bool:
+    others = get_user_model().objects.filter(email__iexact=email)
+    return others.exclude(pk=user.pk).exists() if user is not None else others.exists()
+
+
+def _account(agreement: Agreement) -> PartnerAccount | None:
+    return PartnerAccount.objects.select_related('user').filter(agreement=agreement).first()
+
+
+def invite(agreement: Agreement) -> PartnerAccount | None:
+    """The agreement's login, made inactive and without a password the first time; None while it can't have one (no
+    address, an address another account signs in with, or it left and wasn't invited again)."""
+    from . import terms
+
+    if terms.left_since_invited(agreement):
+        return None
+    account = _account(agreement)
+    email = email_for(agreement)
+    if account is not None:
+        if is_invited(account.user) and email and account.user.email != email and not _taken(email, account.user):
+            _move(account.user, email)
+        return account
+    if not email or _taken(email):
+        return None
+    User = get_user_model()
+    try:
+        with transaction.atomic():
+            user = User(email=email, is_active=False, is_staff=True, is_superuser=False)
+            user.set_unusable_password()
+            user.save()
+            EmailAddress.objects.create(user=user, email=email, primary=True, verified=False)
+            account = PartnerAccount.objects.create(user=user, agreement=agreement)
+            access.enroll(user)
+    except IntegrityError:  # made meanwhile, or the address was taken meanwhile
+        return _account(agreement)
+    logger.info('Partner login %s made for agreement %s', user.pk, agreement.pk)
+    return account
+
+
+def _move(user, email: str):
+    """An invited login follows the agreement's address (changed before the link was used)."""
+    with transaction.atomic():
+        EmailAddress.objects.filter(user=user).delete()
+        user.email = email
+        user.save(update_fields=['email'])
+        EmailAddress.objects.create(user=user, email=email, primary=True, verified=False)
+
+
 def refusal(agreement: Agreement) -> str:
-    """Why the link can't make an account now ('' when it can)."""
+    """Why the link can't set a password now ('' when it can): rejected or deleted (it left), exists (the password is
+    set: sign in), no_email, email_taken."""
     from . import terms
 
     left = terms.left_since_invited(agreement)
     if left:
         return 'rejected' if left == TermsDecisionKind.REJECT else 'deleted'
-    if PartnerAccount.objects.filter(agreement=agreement).exists():
-        return 'exists'
+    account = _account(agreement)
+    if account is not None:
+        return '' if is_invited(account.user) else 'exists'
     email = email_for(agreement)
     if not email:
         return 'no_email'
-    if get_user_model().objects.filter(email__iexact=email).exists():
-        return 'email_taken'
-    return ''
+    return 'email_taken' if _taken(email) else ''
 
 
-def create(agreement: Agreement, password: str) -> PartnerAccount:
-    """The agreement's login, with this password (already checked by the form's validators)."""
+def link_email(agreement: Agreement) -> str:
+    """The address the link's form shows: the login's, else the agreement's."""
+    account = _account(agreement)
+    return account.user.email if account is not None else email_for(agreement)
+
+
+def activate(agreement: Agreement, password: str) -> PartnerAccount:
+    """The link's form: sets the login's password (already checked by the form's validators) and activates it."""
     code = refusal(agreement)
     if code:
         raise AccountRefused(code)
-    email = email_for(agreement)
+    account = invite(agreement)
+    if account is None:
+        raise AccountRefused(refusal(agreement) or 'no_email')
     User = get_user_model()
-    try:
-        with transaction.atomic():
-            # Staff: partners sign in to the admin, where the guard keeps them on their pages (access.py).
-            user = User(email=email, is_staff=True, is_superuser=False, email_verified=timezone.now())
-            user.set_password(password)
-            user.save()
-            EmailAddress.objects.create(user=user, email=email, primary=True, verified=True)
-            account = PartnerAccount.objects.create(user=user, agreement=agreement)
-            access.enroll(user)
-    except IntegrityError as error:  # made meanwhile (a second tab), or the address was taken meanwhile
-        raise AccountRefused('exists' if PartnerAccount.objects.filter(agreement=agreement).exists()
-                             else 'email_taken') from error
-    logger.info('Partner account %s made for agreement %s', user.pk, agreement.pk)
+    with transaction.atomic():
+        user = User.objects.select_for_update().get(pk=account.user_id)
+        if not is_invited(user):  # set meanwhile (a second tab)
+            raise AccountRefused('exists')
+        user.set_password(password)
+        user.is_active = True
+        user.is_staff = True
+        user.email_verified = timezone.now()
+        user.save()
+        EmailAddress.objects.update_or_create(user=user, email=user.email,
+                                              defaults={'primary': True, 'verified': True})
+    account.user = user
+    logger.info('Partner login %s activated for agreement %s', user.pk, agreement.pk)
     return account
+
+
+def has_login(agreement: Agreement) -> bool:
+    """It signs in: its login's password is set."""
+    account = _account(agreement)
+    return account is not None and not is_invited(account.user)
 
 
 def session_id(request) -> str:

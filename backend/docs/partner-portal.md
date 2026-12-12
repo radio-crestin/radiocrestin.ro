@@ -34,14 +34,31 @@ partner. The owners, agreements and answers it writes: [station-owner-agreements
   Server-Timing header goes to superusers only. Error reports tag it `is_partner`. The account menu and the site's
   name call it "Partner" (a station owner) or "Producer", not "Staff" or "Admin" (`SUPERAPP_ROLE_LABEL` → `access.role_label`).
 
+## The login: made at the invite
+
+Each agreement has its partner's login (a User with a `PartnerAccount`) from the start (`services/accounts.py`
+`invite`; the user: "create users for the owners which are invited", "so the station owner will be a link to a
+user"): made with the agreement, inactive and without a password, its address unverified, in the "Parteneri" group.
+Every request email (`agreements.mark_sent`) reuses it and, while the link wasn't used, moves it to the agreement's
+current address (so does a change of the owner's or producer's address: `signals/agreements.py`). None for an
+agreement without an address, with an address another account signs in with, or whose partner left and wasn't
+invited again. Agreements made before 2026-12-12 got theirs from partners migration 0011.
+
+Staff see it as a link to the user's page with where it stands (`services/staff.py` `login_of`): on the owner's
+page (a fact at the top, and "Partner login" with the last sign-in and the first steps), on the agreement's, and as
+the owners' list's "Partner login" column; the user's page names the owner (or producer) and its agreement, links back
+(`staff.user_sections`, through the authentication app's `SUPERAPP_USER_SECTIONS` hook). States: Not invited yet (no request email yet), Invited (the link not
+used), Active, Deactivated (by the team), Account deleted (by the partner), No login.
+
 ## The link: `/portal/acces/<code>/`
 
 The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`admin:partners_access`,
 `views/access.py`): an account page of the admin, in the sign-in card with the site's logo, as `/accounts/login/`
 (`templates/partners/access/`; its visitor isn't signed in). `Agreement.code` is the secret.
-- No login yet: "Set your password" (the email shown, disabled; the password twice, Django's validators). Saving
-  makes the login, signs the partner in and opens the admin, at the first step.
-- A login exists: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
+- Its password not set yet: "Set your password" (the email shown, disabled; the password twice, Django's
+  validators). Saving sets it (`accounts.activate`), activates the login, verifies its address, signs the partner
+  in and opens the admin, at the first step.
+- Its password is set: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
   link can't take the account over.
 - The account deleted: "You deleted your account" (or, for a partner that rejected the terms before 2026-12-11, "You
   rejected the terms"), and no new login, until the team invites it again: a request email sent (or counted as

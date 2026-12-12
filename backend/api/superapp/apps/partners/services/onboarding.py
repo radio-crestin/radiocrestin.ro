@@ -84,6 +84,8 @@ def finish(account: PartnerAccount, version, evidence: Evidence, ticked: list[di
 def progress(account: PartnerAccount | None, agreement=None) -> list[tuple[str, bool]]:
     """For staff: each first step and whether it is done."""
     agreement = agreement or (account.agreement if account else None)
+    if account is not None and accounts.is_invited(account.user):
+        account = None  # made at the invite: nothing done until the link sets its password
     if account is not None and step(account) is None:
         return [(PASSWORD, True), (OWNER, True), (REPRESENTATIVE, True), (TERMS, True)]
     draft = (account.draft or {}) if account is not None else {}
