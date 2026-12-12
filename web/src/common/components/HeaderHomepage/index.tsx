@@ -7,6 +7,7 @@ import HeadphoneIcon from "@/icons/Headphone";
 import PlayIcon from "@/icons/Play";
 import { getValidImageUrl, roPlural, stationThumbSmallImgProps, stepImageFallback } from "@/utils";
 import usePlayer from "@/store/usePlayer";
+import { openStationWindowInGesture } from "@/utils/httpStreamPopup";
 import type { IStation } from "@/models/Station";
 
 const Navigation = () => (
@@ -65,6 +66,8 @@ const HeaderHomepage = () => {
   const playStation = (station: IStation) => {
     // Hero picks come from the featured trio, not the favourites strip
     usePlayer.getState().setPlaybackSource("all");
+    // Inside the click: a plain-http stream's window may only open now
+    openStationWindowInGesture(station, !!ctx.maintenance);
     setCtx({ selectedStation: station });
     window.history.pushState(null, "", `/${station.slug}/`);
   };

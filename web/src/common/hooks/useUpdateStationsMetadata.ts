@@ -8,6 +8,7 @@ import { preserveLocalThumbnails, withoutLiveMetadata } from "@/utils";
 import usePlaybackState from "@/store/usePlaybackState";
 import type { IHlsNowPlaying } from "@/store/usePlaybackState";
 import { onMaintenance, type IMaintenance } from "@/services/maintenance";
+import { forgetClosedNotice } from "@/utils/maintenanceNotice";
 
 const FULL_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
 const POLL_INTERVAL = 10 * 1000;
@@ -269,7 +270,10 @@ export const useRefreshStations = () => {
       const data = await getStations();
       // A maintenance answer reaches the station poller (onMaintenance)
       if (stationsAnswer(data, inMaintenance) !== "apply") return;
-      if (data.fromApi && inMaintenance) setCtx({ maintenance: null });
+      if (data.fromApi && inMaintenance) {
+        forgetClosedNotice();
+        setCtx({ maintenance: null });
+      }
       if (data?.stations?.length > 0) {
         const stations = pinHlsNowPlaying(
           preserveLocalThumbnails(ctx.stations ?? [], data.stations),
@@ -385,6 +389,8 @@ const useUpdateStationsMetadata = () => {
         if (data.fromApi && maintenanceRef.current) {
           // Maintenance is over: the stations below bring the metadata back
           maintenanceRef.current = null;
+          // The next maintenance shows its notification again
+          forgetClosedNotice();
           setCtx({ maintenance: null });
         }
         if (data?.stations?.length > 0) {

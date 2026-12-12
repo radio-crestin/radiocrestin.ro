@@ -53,6 +53,8 @@ export default function DownloadAppBanner() {
               </a>
             </div>
           </div>
+          {/* No star ratings anywhere while the API is in maintenance */}
+          {!ctx?.maintenance && (
           <div className={styles.reviews_badge}>
             <span className={styles.stars}>
               {[1, 2, 3, 4, 5].map((i) => (
@@ -62,6 +64,7 @@ export default function DownloadAppBanner() {
             <span className={styles.rating}>{APP_RATING.replace(".", ",")}</span>
             <span className={styles.review_count}>(peste {APP_REVIEW_COUNT} de recenzii)</span>
           </div>
+          )}
         </div>
       </div>
       <div className={styles.image_container}>

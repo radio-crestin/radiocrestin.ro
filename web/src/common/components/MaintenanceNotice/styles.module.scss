@@ -1,20 +1,22 @@
 @use "public/styles/globalVariables";
 
-// Same dark surface as the player card in both themes, one step quieter:
-// a thin amber accent instead of the player's heavy lift.
+// A notification card in the site's dark notice style (the player card's
+// surface, like the "Link copiat" notice): amber icon, title, body, close.
 .notice {
+  position: relative;
+  // The floating card's width is the player's, padding included
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 8px;
-  padding: 10px 14px;
+  padding: 12px 44px 12px 14px;
   background-color: var(--radio-player-container-bg);
   border: 1px solid var(--radio-player-border);
-  border-left: 3px solid #fdae1c;
   border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
   font-family: globalVariables.$inter;
-  // Text only: not part of the player card, so a tap never opens its menu
+  // Not part of the player card: a tap here never opens its menu
   cursor: default;
 }
 
@@ -39,21 +41,60 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background-color: rgba(253, 174, 28, 0.14);
+  background-color: rgba(253, 174, 28, 0.16);
   color: #fdae1c;
 }
 
-.text {
+.content {
+  min-width: 0;
+}
+
+// Colours set here, not inherited: a global rule colours every <p>
+.title {
   margin: 0;
-  // Set here, not inherited: a global rule colours every <p>
-  color: #e6e6e6;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.body {
+  margin: 3px 0 0;
+  color: #c9c9c9;
   font-size: 0.8125rem;
   line-height: 1.45;
 
   @media (max-width: 767px) {
     font-size: 0.75rem;
+  }
+}
+
+.close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #a8a8a8;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fdae1c;
+    outline-offset: 1px;
   }
 }

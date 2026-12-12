@@ -7,6 +7,7 @@ import Star from "@/icons/Star";
 import Heart from "@/icons/Heart";
 import useFavourite from "@/store/useFavourite";
 import usePlayer from "@/store/usePlayer";
+import { openStationWindowInGesture } from "@/utils/httpStreamPopup";
 import { memo, useCallback, useContext, useMemo, useRef } from "react";
 import { Context } from "@/context/ContextProvider";
 import useSwapTransition, { songSwapEqual } from "@/hooks/useSwapTransition";
@@ -57,6 +58,8 @@ const StationItem = ({ station, badgeType }: StationItemProps) => {
       if (found) {
         // Grid pick → player prev/next cycles the full list
         usePlayer.getState().setPlaybackSource("all");
+        // Inside the click: a plain-http stream's window may only open now
+        openStationWindowInGesture(found, !!current.maintenance);
         setCtx({ selectedStation: found });
         if (!current.inPagePlayback) {
           window.history.pushState(null, "", `/${slug}/`);
@@ -71,6 +74,8 @@ const StationItem = ({ station, badgeType }: StationItemProps) => {
       badgeType={badgeType}
       isActive={isActive}
       onSelect={onSelect}
+      // Reviews come from the API: no ratings while it is in maintenance
+      showRating={!ctx.maintenance}
     />
   );
 };
@@ -80,6 +85,7 @@ interface StationCardProps {
   badgeType?: BadgeType;
   isActive: boolean;
   onSelect: (slug: string) => void;
+  showRating: boolean;
 }
 
 const StationCard = memo(function StationCard({
@@ -87,6 +93,7 @@ const StationCard = memo(function StationCard({
   badgeType,
   isActive,
   onSelect,
+  showRating,
 }: StationCardProps) {
   // Per-card boolean selector: a favourite toggle re-renders only the cards
   // whose heart actually flips, not all 64.
@@ -219,7 +226,7 @@ const StationCard = memo(function StationCard({
             )}
           </div>
         </div>
-        {data.reviews_stats?.average_rating > 0 && (
+        {showRating && data.reviews_stats?.average_rating > 0 && (
           <div className={styles.average_rating}>
             <Star fillWidth={1} height={11} />
             {data.reviews_stats.average_rating.toFixed(1).replace(".", ",")}
