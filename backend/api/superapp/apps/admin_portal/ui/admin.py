@@ -627,6 +627,8 @@ class UIChangeListMixin:
             return None
         label = self.ui_add_label or _("Add %(name)s") % {"name": self.opts.verbose_name}
         attrs = dict(getattr(self, "ui_add_attrs", dict)())  # the add dialog
+        if "data-ui-drawer" in attrs or "data-ui-dialog" in attrs:
+            attrs["data-ui-rows"] = containers.form_rows(self, request)  # its skeleton while it loads
         attrs["data-ui-primary"] = ""
         attrs["data-hotkey"] = "n"
         return Action(label, href=self._ui_url("add"), icon="plus", variant="primary", kbd="N", attrs=attrs)
@@ -1012,6 +1014,11 @@ class UIDetailMixin:
             *record.inline_modules(self, request, obj, context.get("inline_admin_formsets")),
             *record.related_modules(self, request, obj),
         ]
+        details_edit = (
+            record_actions.edit_url(self, obj)
+            if can_change and self.ui_edit_action is True and any(m.edit for m in modules)
+            else ""
+        )
         found = {
             "ui_record": obj,
             "ui_page": PageHeader(
@@ -1029,11 +1036,8 @@ class UIDetailMixin:
             "ui_rail_modules": [module for module in modules if module.aside],
             "ui_details_rows": details,
             "ui_details_shown": self.ui_details_shown,
-            "ui_details_edit": (
-                record_actions.edit_url(self, obj)
-                if can_change and self.ui_edit_action is True and any(m.edit for m in modules)
-                else ""
-            ),
+            "ui_details_edit": details_edit,
+            "ui_details_edit_rows": containers.adminform_rows(adminform) if details_edit else "",
             "ui_eyebrow": record.eyebrow(self, context) if self.ui_eyebrow else None,
             "ui_detail_badge": status_badge,
             "ui_table_modules": table_modules,

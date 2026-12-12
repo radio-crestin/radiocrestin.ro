@@ -429,6 +429,17 @@ with its own Cancel and Save (or choices that apply at once).
   for the same form as a full page; `ui_edit_in_page = True` keeps an admin's edits on pages.
 - **Phones**: the drawer is a full-screen sheet (Stripe's app: the title centred, × at the right, no dividers, one
   full-width 48 px primary at the bottom, × closes), the dialog a bottom sheet with its buttons full width (48 px).
+- **Opens at its final size**: while the form loads, the container shows a skeleton shaped like it: the locked strip,
+  each section's heading (a divider before the next), a closed section's line, and each row of fields as tall as its
+  widget draws it (a label line over a 32 px box; a two-box selector, a rich-text editor or a text area as tall as
+  theirs; a checkbox one line), and the primary's place; a confirmation's title and its lines of text. Its shape is
+  the one the same form had, else the opener's (`data-ui-rows`: the record page's pencils, Edit and Delete, a list's
+  Add, a related list's add; `containers.form_rows`), else 4 plain rows. A dialog opens at the height that form last
+  took on this kind of screen (every record's form alike); the drawer is full height anyway. The form replaces the
+  skeleton in place, and a dialog's change of height (a form back with its errors) moves in 180 ms, none with reduced
+  motion. What is kept between opens is the form's shape only, for this browser tab, never what was typed.
+- **Two-box selector** (`filter_horizontal`): its panels side by side share the form's width, shrinking to fit a
+  496 px dialog; a phone stacks them.
 - Multi-step: steps in the footer, the last step's button primary.
 
 **Editor** (a document with an output: an invoice, a quote; `ui_editor = "document"`, ui/editor.py): the whole

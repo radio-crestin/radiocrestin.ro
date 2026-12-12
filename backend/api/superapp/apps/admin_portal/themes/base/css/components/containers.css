@@ -103,20 +103,35 @@
     font: 500 11px/16px var(--font); opacity: 0.8;
   }
   .el-c-wait { display: grid; place-items: center; min-height: 160px; }
-  /* Loading: a skeleton of the form, field rows as the form's (a 20 px label line, a 32 px input, 24 px apart), and
-   * the primary button's place in the footer (containers.js shell). radiocrestin.ro, for upstream. */
-  .el-c-skeleton { display: flex; flex-direction: column; gap: 24px; overflow: hidden; }
+  /* Loading: a skeleton of the form (containers.js shell, from ui/containers.py skeleton), its parts as the form's
+   * (forms.css): rows of fields 16 px apart (a 20 px label line over its box, as tall as the field), a section's 24 px
+   * heading, a closed section's line, the locked strip (its own classes), a section after another under a divider
+   * 24 px on; a confirmation's two lines; the primary's place in the footer. */
+  .el-c-skeleton { display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .el-c-skeleton > * { flex: none; }
   .el-c-skel-field { display: flex; flex-direction: column; gap: 8px; }
-  .el-c-skel-label { width: 34%; height: 12px; margin-top: 4px; }
+  .el-c-skel-label { width: 34%; margin-top: 4px; }
   .el-c-skel-field:nth-of-type(3n + 2) .el-c-skel-label { width: 46%; }
   .el-c-skel-field:nth-of-type(3n) .el-c-skel-label { width: 24%; }
-  .el-c-skel-input { height: 32px; border-radius: 6px; }
-  .el-c-skel-submit { width: 112px; height: 32px; border-radius: 6px; }
-  /* The form replacing it: the panel's height moves to the form's (containers.js fit). */
+  .el-c-skel-input { flex: 1 1 auto; min-height: 0; border-radius: 6px; }
+  .el-c-skel-head, .el-c-skel-disc { display: flex; align-items: center; }
+  .el-c-skel-head { height: 24px; }
+  .el-c-skel-head > .el-skel { width: 38%; height: 14px; }
+  .el-c-skel-disc { height: 20px; }
+  .el-c-skel-disc > .el-skel { width: 26%; }
+  .el-c-skel-after { box-sizing: content-box; margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--divider); }
+  .el-c-body.el-c-skeleton > .el-c-skel-locked { margin-bottom: 8px; }
+  .el-c-skel-dt { width: 64px; height: 12px; margin: 2px 0; }
+  .el-c-skel-dd { width: 96px; height: 14px; margin: 3px 0; }
+  .el-c-skel-text { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+  .el-c-skel-text > :last-child { width: 62%; }
+  .el-c-skel-submit { width: 112px; height: 28px; border-radius: 6px; }
+  /* A dialog at a height of its own (the one its form last took, or the one it had while the next one swaps in): its
+   * body fills it, the footer at the bottom. The height moves to the form's own in 180 ms (containers.js fit). */
+  .el-cpanel.el-c-pinned :is(.el-cslot, .el-c, .el-c > .el-c-form) { flex: 1 1 auto; }
   .el-cpanel.el-c-fitting {
     transition: height 180ms var(--ease-out), opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
   }
-  .el-c-spin { width: 20px; height: 20px; opacity: 0; animation: spin 0.7s linear infinite, fade var(--dur-4) var(--ease-out) 200ms forwards; }
   .el-c-failed { margin-bottom: 12px; text-align: center; }
   .el-c-wait:has(.el-c-failed) { place-items: center; align-content: center; gap: 4px; }
 
@@ -155,7 +170,8 @@
     .el-c :is(input, select, textarea) { font-size: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .el-cscrim, .el-cdrawer, .el-cdialog, .el-chost[data-state] :is(.el-cscrim, .el-cdrawer, .el-cdialog) { transition: none; }
+    .el-cscrim, .el-cdrawer, .el-cdialog, .el-chost[data-state] :is(.el-cscrim, .el-cdrawer, .el-cdialog),
+    .el-cpanel.el-c-fitting { transition: none; }
   }
-  html[data-motion="reduced"] :is(.el-cscrim, .el-cdrawer, .el-cdialog) { transition: none; }
+  html[data-motion="reduced"] :is(.el-cscrim, .el-cdrawer, .el-cdialog, .el-cpanel.el-c-fitting) { transition: none; }
 }

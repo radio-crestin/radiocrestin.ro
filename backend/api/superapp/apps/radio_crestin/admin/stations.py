@@ -443,7 +443,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             sections.reviews(self, request, obj),
             sections.technical(self, request, obj),
         ]
-        sections.with_rows(self, request, obj, station_sections)
+        sections.with_rows(station_sections, context['adminform'])
         for section in station_sections:
             section.tables = [by_relation[name] for name in self.SECTION_TABLES.get(section.key, ()) if name in by_relation]
         found.update(title=sections.tab_title(self), ui_station_sections=station_sections, ui_table_modules=[], ui_details_rows=[],

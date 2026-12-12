@@ -103,6 +103,10 @@ select.el-combo-src { position: absolute !important; width: 1px !important; heig
 /* Unfold's "⋮" beside a related field on a form page (add, change, view the related record): a 32 px square drawn as
  * the field beside it, so the row stays 32 px (a drawer has none). */
 :is(.el-add, .el-c-form) .related-widget-wrapper [x-ref^="relatedWidgetWrapper"] { width: 32px; height: 32px; border-color: transparent; background-color: var(--raised); box-shadow: var(--ring); }
+/* Django's two-box selector fits its form: side by side its panels share the width (Unfold keeps each 240 px wide,
+ * wider than a 496 px dialog holds), each shrinking with its filter box; a phone stacks them (Unfold's). */
+:is(.el-add, .el-c-form, .el-erow-input) .selector :is(.selector-available, .selector-chosen) { min-width: 0; }
+:is(.el-add, .el-c-form, .el-erow-input) .selector .selector-filter input { min-width: 0; width: 100%; }
 /* Django's two-box selector on the theme's tokens, light and dark (Unfold draws its lines navy and its lists base-900
  * in dark): each panel on --raised with --border lines; its lists on the panel with --text-body rows, no stripes, and
  * a picked row --primary-soft with --primary-text, as a selected table row (DESIGN_SYSTEM.md §10). In a list that

@@ -22,7 +22,7 @@ from superapp.apps.admin_portal.ui.views import UIPage
 from superapp.apps.radio_crestin.admin import station_display as show
 from superapp.apps.radio_crestin.admin.station_sections import LISTENING, PUBLIC_DETAILS, external, with_owners
 
-from ..forms import STATION_SECTIONS, StationForm
+from ..forms import STATION_SECTIONS, StationForm, only_fields, station_skeleton
 from ..partner_admin import partner_view
 from ..services import evidence, station_reviews
 from .stations import OneStationMixin
@@ -30,19 +30,20 @@ from .stations import OneStationMixin
 REVIEW_VAR = 'review'
 CONTACT_EMAIL = 'contact@radiocrestin.ro'
 TEMPLATE = 'partners/admin/station_review.html'
+SKELETON_ROWS = 7  # the review's height in plain field rows (admin_portal containers.skeleton), while it loads
 ROWS_TEMPLATE = 'partners/admin/station_review_rows.html'
 
 
 @dataclass(frozen=True)
 class ReviewRow:
     """One detail as listeners see it (text or HTML; None: "—"), a line under it, and where it changes: a section's
-    dialog (`fix`, with its form's `rows`), or an email to us (`by_email`)."""
+    dialog (`fix`, with its form's skeleton: `rows`), or an email to us (`by_email`)."""
 
     label: Any
     value: Any = None
     hint: Any = ''
     fix: str = ''
-    rows: int = 0
+    rows: str = ''
     by_email: bool = False
     long: bool = False  # a text folded after three lines
 
@@ -68,7 +69,7 @@ def review_groups(station) -> list[ReviewGroup]:
 
     def section(key):
         return {'fix': reverse('admin:partners_partnerstation_section', args=(station.pk, key)),
-                'rows': len(STATION_SECTIONS[key])}
+                'rows': station_skeleton(only_fields(StationForm(), STATION_SECTIONS[key]))}
 
     public, email = section('public'), {'fix': write_to_us(station), 'by_email': True}
     owner = station.owner
@@ -119,7 +120,7 @@ class StationReviewPage(OneStationMixin, UIPage):
             'summary': _("This is what listeners see on the website and in the apps. Confirm the details if they "
                          "are correct, or change what is out of date."),
             'groups': review_groups(self.station), 'url': review_url(self.station.pk),
-            'edit_url': f"{self.record_url()}?{EDIT_VAR}=1", 'edit_rows': len(StationForm.base_fields),
+            'edit_url': f"{self.record_url()}?{EDIT_VAR}=1", 'edit_rows': station_skeleton(StationForm()),
             'submit': _('The details are correct'), 'cancel': self.record_url(), 'size': 'md',
             'template': ROWS_TEMPLATE,
         }

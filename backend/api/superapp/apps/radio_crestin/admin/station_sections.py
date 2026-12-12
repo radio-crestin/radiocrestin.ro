@@ -82,7 +82,7 @@ class Section:
     rows: list[Row] = field(default_factory=list)
     edit: str = ''  # the pencil: this section's fields, in a dialog (edit_container)
     edit_container: str = 'dialog'  # 'drawer': the pencil opens the whole form there
-    edit_rows: int = 0  # the pencil's form's fields: the skeleton while it loads (admin_portal containers.js)
+    edit_rows: str = ''  # the pencil's form's skeleton while it loads (admin_portal ui/containers.py skeleton)
     links: list[Link] = field(default_factory=list)
     empty: Any = ''  # said when there are no rows
     description: Any = ''  # a long text after the rows, folded after four lines
@@ -198,15 +198,17 @@ def key_facts(model_admin, request, station):
 
 # The sections --------------------------------------------------------------------------------------------------------
 
-def with_rows(model_admin, request, station, sections):
-    """Each pencil's form's field count (its fieldset's, or the whole form's in the drawer): the dialog opens at about
-    its final height, a skeleton of as many fields while it loads."""
-    named = {str(name): options.get('fields') for name, options in model_admin.get_fieldsets(request, station)}
+def with_rows(sections, adminform):
+    """Each pencil's form's skeleton while it loads, from the page's own form (`adminform`): its fieldset's in the
+    dialog, the whole form's in the drawer. The container opens at about its final height."""
+    by_title = {str(fieldset.name): fieldset for fieldset in adminform}
     for section in sections:
-        if section.edit and section.edit_container == 'dialog' and not section.edit_rows:
-            section.edit_rows = containers.fieldset_rows(named.get(str(section.title)))
-        elif section.edit and not section.edit_rows:
-            section.edit_rows = containers.form_rows(model_admin, request, station)
+        if not section.edit or section.edit_rows:
+            continue
+        if section.edit_container != 'dialog':
+            section.edit_rows = containers.adminform_rows(adminform)
+        elif str(section.title) in by_title:
+            section.edit_rows = containers.adminform_rows(adminform, by_title[str(section.title)])
     return sections
 
 
@@ -516,8 +518,8 @@ class PartnerStationPage:
         return ''
 
     def partner_section_rows(self, request, obj, key):
-        """How many fields that dialog's form has ('' key: the whole form's), for its skeleton while it loads."""
-        return 0
+        """That dialog's form's skeleton while it loads ('' key: the whole form's; admin_portal containers.skeleton)."""
+        return ''
 
     def partner_reviews_url(self, request, obj):
         return ''

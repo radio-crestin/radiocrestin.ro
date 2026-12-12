@@ -30,6 +30,7 @@ class WhatsAppInput(forms.TextInput):
     input_type = 'tel'
     template_name = 'radio_crestin/widgets/whatsapp.html'
     media = WIDGET_MEDIA
+    skeleton_px = (62, 62)  # the number and its box under it, while a dialog's form loads (admin_portal containers)
 
     def __init__(self, attrs=None):
         defaults = {'inputmode': 'tel', 'autocomplete': 'off', 'placeholder': _('e.g. 0712 345 678')}
