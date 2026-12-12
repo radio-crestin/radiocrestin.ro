@@ -1,0 +1,6 @@
+{% load i18n ui unfold %}{% comment %}
+What an admin's own add form shows once saved (`ui_add_done`), in its container: the admin's template (context: obj,
+next, add_url), then Close.
+{% endcomment %}{% capture as foot silent %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel data-autofocus>{% translate "Close" %}</button>{% endcapture %}{% component "ui/containers/frame.html" with title=obj guard=False foot=foot %}
+    {% include done %}
+{% endcomponent %}

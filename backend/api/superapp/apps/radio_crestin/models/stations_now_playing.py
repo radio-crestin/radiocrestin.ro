@@ -15,11 +15,10 @@ class StationsNowPlaying(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Now Playing")
-        verbose_name_plural = _("Station Now Playing")
+        verbose_name = _("now playing")
+        verbose_name_plural = _("now playing")
         db_table = 'stations_now_playing'
         ordering = ('-timestamp',)
 
     def __str__(self):
-        song_display = self.song if self.song else "No song"
-        return f"{self.station} - {song_display} ({self.timestamp})"
+        return f"{self.station}: {self.song or _('no song')}"

@@ -1,0 +1,14 @@
+{% load i18n ui_notifications %}{% comment %}
+The component gallery's notifications (DESIGN_SYSTEM.md §14): the bell's panel as it opens, with sample rows (an
+unread "action required", an unread update, a read one) that mark nothing read; the bell itself is in the top bar.
+{% endcomment %}{% sample_notifications as sample %}<section class="el-gallery-sec" aria-labelledby="g-notifications">
+    <h2 id="g-notifications" class="el-sec-title">{% translate "Notifications" %}</h2>
+    <div class="el-bell-pop el-notif-sample" role="group" aria-labelledby="g-notif-title">
+        <div class="el-notif-panel">
+            <div class="el-notif-head"><h3 id="g-notif-title" class="el-notif-heading">{% translate "Notifications" %}</h3><button type="button" class="el-link el-notif-all">{% translate "Mark all as read" %}</button></div>
+            <div class="el-notif-filter">{% include "notifications/_cards.html" with cards=sample.cards fetch="" %}</div>
+            <ul class="el-notif-list">{% for n in sample.rows %}<li>{% include "notifications/_row.html" with sample=True %}</li>{% endfor %}</ul>
+            <div class="el-notif-foot"><a class="el-link" href="{% url 'admin:notifications' %}">{% translate "View all" %}</a></div>
+        </div>
+    </div>
+</section>

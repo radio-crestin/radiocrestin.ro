@@ -1,7 +1,8 @@
 # Design guideline: pages with a form
 
-How radiocrestin.ro lays out and words a page where someone fills something in (the update pages first; the contact pages next).
-Open it before you build or restyle such a page. The approved reference is the station owner's update page, `/actualizare-radio/<slug>/<code>/`.
+How radiocrestin.ro lays out and words a page where someone fills something in (the contact pages).
+Open it before you build or restyle such a page. It was drawn for the station owner's update page, which moved to the
+partner portal on the admin's address (backend app `partners`); its examples still show that page.
 
 ## The look stays the site's
 

@@ -1,0 +1,18 @@
+{% load i18n %}{% comment %}
+The unsaved-changes dialog (DESIGN_SYSTEM.md §9 "Dirty form"; js/components/dirty_form.js), once on a page with a
+guarded form (<form data-dirty-guard x-data="elDirtyForm">). While one of them has changes, leaving the page (a link,
+the sidebar, a boosted page change, Back, another form that loads a page) asks here first: "Resume editing" (focused;
+also Esc and a click beside the dialog) or "Leave page". A reload or closing the tab gets the browser's own question.
+Argument: leave (the destructive button's words; settings pages say "Leave settings").
+
+    {% include "ui/components/leave_guard.html" %}
+{% endcomment %}<dialog id="ui-leave-guard" class="el-leave" aria-labelledby="ui-leave-title" aria-describedby="ui-leave-text">
+    <div class="el-leave-box">
+        <h2 id="ui-leave-title" class="el-leave-title">{% translate "Leave without saving changes?" %}</h2>
+        <p id="ui-leave-text" class="el-leave-text">{% translate "If you leave this page now, you will lose your changes." %}</p>
+        <div class="el-leave-foot">
+            <button type="button" class="el-btn" data-leave-resume autofocus>{% translate "Resume editing" %}</button>
+            <button type="button" class="el-btn el-btn-danger" data-leave-confirm>{% if leave %}{{ leave }}{% else %}{% translate "Leave page" %}{% endif %}</button>
+        </div>
+    </div>
+</dialog>

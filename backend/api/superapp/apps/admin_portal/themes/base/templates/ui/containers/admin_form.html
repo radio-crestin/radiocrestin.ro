@@ -1,0 +1,8 @@
+{% load i18n ui unfold %}{% comment %}
+An admin's add or edit form in a container (ui/containers.py UIContainersMixin; frame.html): "Add customer" /
+"Edit customer" / "Edit billing information" with "Open as page" beside ×, the form (_admin_body.html) and its widgets'
+media, and the footer: Cancel and the primary ("Add customer", "Update customer", "Update"); while an inline row's own
+form is shown, Back and Next instead.
+{% endcomment %}{% capture as foot silent %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel data-inline-main>{% translate "Cancel" %}</button>{% include "ui/containers/_primary.html" with label=ui_c.submit attrs="data-inline-main" %}{% if ui_c.rows_inlines %}<button type="button" class="el-btn el-btn-sm" data-inline-act="back" data-inline-sub hidden>{% translate "Back" %}</button>{% translate "Next" as next %}{% include "ui/containers/_primary.html" with label=next type="button" attrs='data-inline-act="next" data-inline-sub hidden' %}{% endif %}{% endcapture %}
+{% if ui_c.open_row %}{% capture as frame_attrs silent %}data-inline-open="{{ ui_c.open_row }}"{% endcapture %}{% endif %}
+{% component "ui/containers/frame.html" with title=ui_c.title summary=ui_c.summary action=ui_c.action multipart=ui_c.multipart errors=ui_c.errors errors_shown=ui_c.invalid foot=foot attrs=frame_attrs media=ui_c.media page=ui_c.page %}{% include "ui/containers/_admin_body.html" %}{% endcomponent %}

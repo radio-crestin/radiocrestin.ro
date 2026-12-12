@@ -1,0 +1,102 @@
+{% extends "admin/change_list.html" %}
+{% load i18n admin_list admin_urls unfold unfold_list ui %}
+{% comment %}
+The theme's list page (ui/admin.py; themes/dashboard/DESIGN_SYSTEM.md §8 List, §10), Stripe's current list: the page header
+(Export and Import as icon buttons, the header's "…" menu, the add button with its N key), an optional notice, saved
+views as tabs with "+ Save as" (ui/list/views.html), the toolbar (instant search, the Filter button and its popover:
+ui/list/filter.html, Table settings: ui/list/table_settings.html), the applied filters as pills (ui/list/pills.html),
+the table (results.html) or an empty state, the pagination, the floating bar while rows are ticked (bulk_bar.html)
+and a quick look. Search, views, filters, sorting and paging ask htmx for the ui-results partial only (the tabs, the
+Filter button and the pills come along out of band) and push the URL, which always carries the state; a slow answer
+shows skeleton rows after 150 ms (a search keeps the old rows), a failed one a banner with "Try again"
+(js/components/data_table.js); a page turn looks like a page load: at the top, fading in (js/components/motion.js).
+{% endcomment %}
+{% block nav-global-side %}{% endblock %}
+{% block content %}
+    {% capture as ui_actions silent %}{% for action in ui_page.actions %}{% component "ui/components/action.html" with action=action %}{% endcomponent %}{% endfor %}{% if ui_export %}<a class="el-btn el-btn-icon el-btn-square" href="{{ ui_export.href }}"{% attrs ui_export.attrs %} data-tip="{{ ui_export.label }}" aria-label="{{ ui_export.label }}" data-ui-export>{% icon ui_export.icon size=16 %}</a>{% endif %}{% if ui_import %}<a class="el-btn el-btn-icon el-btn-square" href="{{ ui_import.href }}"{% attrs ui_import.attrs %} data-tip="{{ ui_import.label }}" aria-label="{{ ui_import.label }}">{% icon ui_import.icon size=16 %}</a>{% endif %}{% if ui_menu %}{% component "ui/components/menu.html" with items=ui_menu title=_("More actions") %}{% endcomponent %}{% endif %}{% if ui_page.primary %}{% component "ui/components/action.html" with action=ui_page.primary %}{% endcomponent %}{% endif %}{% endcapture %}
+    <div class="el-page-body el-dt-page" id="changelist" data-ui-list x-data="elDataList" data-selected="{% trans 'selected' %}" data-all-selected="{% if cl.ui_uncounted %}{% trans 'All selected' %}{% else %}{% blocktrans with total=cl.result_count|floatformat:'g' %}All {{ total }} selected{% endblocktrans %}{% endif %}">
+        {% capture as ui_tabs silent %}{% if ui_section %}{% include "ui/list/section_tabs.html" with section=ui_section %}{% endif %}{% endcapture %}
+        {% component "ui/components/page_header.html" with title=ui_page.title summary=ui_page.summary actions=ui_actions live=ui_page.live tabs=ui_tabs %}{% endcomponent %}
+
+        {% if cl.formset and cl.formset.errors %}
+            {% include "unfold/helpers/messages/errornote.html" with errors=cl.formset.errors %}
+        {% endif %}
+
+        {% if ui_callout %}{% include "ui/admin/list_notice.html" with notice=ui_callout %}{% endif %}
+
+        {% partialdef ui-views inline %}{% include "ui/list/views.html" %}{% endpartialdef %}
+
+        <div class="el-dt-toolbar" role="toolbar" aria-label="{% trans 'Table tools' %}"{% if not cl.ui_any_rows %} hidden{% endif %}>
+            {% if cl.search_fields %}
+                <form id="changelist-search" class="el-dt-search" method="get" role="search" x-data="elListSearch" hx-get="{{ request.path }}" hx-trigger="input changed delay:300ms from:#searchbar, search from:#searchbar" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" x-bind:class="{ 'has-text': filled }">
+                    <label class="el-sr" for="searchbar">{% trans "Search" %}</label>
+                    {% icon "search" size=15 %}
+                    <input class="el-input" type="search" id="searchbar" name="q" value="{{ cl.query }}" placeholder="{{ ui_search_placeholder }}" autocomplete="off" data-list-search x-on:input="typed()">
+                    <button type="button" class="el-dt-search-x" x-cloak x-show="filled" x-on:click="clear()" aria-label="{% trans 'Clear the search' %}" data-tip="{% trans 'Clear' %}">{% icon "x" size=13 %}</button>
+                    <kbd aria-hidden="true" x-show="!filled">/</kbd>
+                </form>
+            {% endif %}
+            {% partialdef ui-tools inline %}
+                <div id="ui-tools" class="el-dt-tool-btns"{% if ui_oob %} hx-swap-oob="true"{% endif %}>
+                    {% for name, value in request.GET|ui_keep_params %}<input type="hidden" name="{{ name }}" value="{{ value }}" form="changelist-search">{% endfor %}
+                    {% if cl.has_filters %}{% include "ui/list/filter.html" %}{% endif %}
+                    {% if ui_live %}<span hidden aria-hidden="true" hx-get="{{ request.get_full_path|ui_without_drawer }}" hx-trigger="every {{ ui_live }}s" hx-target="#ui-results" hx-swap="outerHTML" data-ui-live></span>{% endif %}
+                    <span hidden aria-hidden="true" hx-get="{{ request.get_full_path|ui_without_drawer }}" hx-trigger="ui-added from:body" hx-target="#ui-results" hx-swap="outerHTML"></span>{# a record added in the dialog over the list #}
+                </div>
+            {% endpartialdef %}
+            {% if column_choice and not is_popup %}{% include "ui/list/table_settings.html" %}{% endif %}
+        </div>
+
+        {% partialdef ui-pills inline %}{% include "ui/list/pills.html" %}{% endpartialdef %}
+
+        <div class="el-dt-failed" x-cloak x-show="failed" role="alert">
+            {% capture as retry silent %}<button type="button" class="el-btn el-btn-sm" x-on:click="retry()">{% icon "refresh" size=14 %}{% trans "Try again" %}</button>{% endcapture %}
+            {% component "ui/components/callout.html" with tone="bad" icon="error" heading=_("The list didn't load.") text=_("Check your connection, then try again.") action=retry %}{% endcomponent %}
+        </div>
+
+        {% partialdef ui-results inline %}
+            <div id="ui-results" data-guide="list" class="el-dt-results" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true"{% if ui_live %} data-ui-live{% endif %} data-query="{{ cl.query }}"{% if ui_export %} data-export-href="{{ ui_export.href }}"{% endif %}>
+                {# Unfold's list hooks, so an admin's list_before_template / list_after_template still show. #}
+                {% if cl.model_admin.list_before_template and not is_popup %}{% include cl.model_admin.list_before_template %}{% endif %}
+                {% if cl.result_count == 0 %}
+                    {% include "ui/admin/list_empty.html" %}
+                {% else %}
+                    <form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate hx-boost="false">
+                        {% csrf_token %}
+                        {% if cl.formset %}{{ cl.formset.management_form }}{% endif %}
+                        <input type="hidden" name="index" value="0">
+                        <input type="hidden" name="select_across" value="0" class="select-across" x-bind:value="across ? 1 : 0">
+                        {% if cl.model_admin.list_sections %}
+                            <div class="el-table-wrap el-list-table">{% unfold_result_list cl %}</div>
+                        {% else %}
+                            {% with table=cl.ui_table %}{% include "ui/admin/results.html" %}{% endwith %}
+                        {% endif %}
+                        {# list_editable: the row fields post with _save, as Django's own list does (there was no button to save them) #}
+                        {% if cl.formset %}<div class="flex justify-end mt-2"><button type="submit" name="_save" value="1" class="el-btn el-btn-sm el-btn-primary">{% trans "Save changes" %}</button></div>{% endif %}
+                    </form>
+                    {% include "ui/admin/pager.html" %}
+                    {% if ui_footer or ui_live %}<p class="el-dt-foot">{% if ui_live %}{% trans "Updated just now" %}{% endif %}{% if ui_footer and ui_live %} · {% endif %}{{ ui_footer }}</p>{% endif %}
+                {% endif %}
+                {% if cl.model_admin.list_after_template and not is_popup %}{% include cl.model_admin.list_after_template %}{% endif %}
+                {% if request.htmx.partial %}{% with ui_oob=1 %}{% partial ui-views %}{% partial ui-tools %}{% partial ui-pills %}{% endwith %}{% endif %}
+            </div>
+        {% endpartialdef %}
+
+        {% if ui_bulk_actions %}{% include "ui/admin/bulk_bar.html" %}{% endif %}
+        <span class="el-sr" id="ui-list-live" aria-live="polite"></span>
+        {% include "ui/list/row_menu_host.html" %}
+
+        {% if ui_look_obj %}
+            <div class="el-look-boot" x-data x-to-modal>{% partial modal-content %}</div>
+        {% endif %}
+    </div>
+{% endblock %}
+{% block footer %}{% endblock %}
+{% comment %}The quick look (HX-Target: modal-content, or ?look=<pk> on a full load).{% endcomment %}
+{% partialdef modal-content %}
+    {% if ui_look_obj %}
+        <div id="ui-look" class="el-look" x-data="elLook" data-look-pk="{{ ui_look_obj.pk }}" data-look-list="{{ request.path }}">
+            {% include ui_look_template with obj=ui_look_obj model_admin=cl.model_admin %}
+        </div>
+    {% endif %}
+{% endpartialdef %}

@@ -1,0 +1,25 @@
+{% load i18n ui unfold %}{% comment %}
+An empty list (themes/dashboard/DESIGN_SYSTEM.md §10 "States", §16): with filters, a search or another view on, Stripe's
+grey "No results" panel in place of the table, with what to search by and "Clear all" (back to the view as saved; never
+the add action); a list that opens on its open items (`empty_open`) offers all of them; a list with no rows yet says
+so ("No payments yet."), when rows appear (`ui_empty_text`) and offers the add action. Context: cl, ui_page,
+empty_state, empty_open, ui_empty_text, ui_search_hint.
+{% endcomment %}{% if cl.ui_filtered %}<div class="el-dt-noresults" id="empty-state">
+    <div class="el-dt-noresults-text">
+        <h2>{% trans "No results" %}</h2>
+        <p>{% if cl.query and ui_search_hint %}{% blocktrans with fields=ui_search_hint %}Try searching by {{ fields }}.{% endblocktrans %}{% else %}{% trans "Try changing or clearing the filters." %}{% endif %}</p>
+    </div>
+    <a class="el-btn el-btn-sm" href="{{ cl.ui_clear_filters }}" hx-get="{{ cl.ui_clear_filters }}">{% trans "Clear all" %}</a>
+</div>{% else %}<div class="el-dt-empty-state" id="empty-state">
+    {% if empty_open and empty_open.count %}
+        <span class="el-dt-empty-tile" aria-hidden="true">{% icon "check" size=24 %}</span>
+        <h2>{{ empty_open.message }}</h2>
+        <a class="el-btn" href="{{ empty_open.url }}">{% blocktrans with count=empty_open.count %}Show all ({{ count }}){% endblocktrans %}</a>
+    {% else %}
+        <span class="el-dt-empty-tile" aria-hidden="true">{% icon "inbox" size=24 %}</span>
+        {% blocktrans asvar nothing with names=cl.opts.verbose_name_plural %}No {{ names }} yet.{% endblocktrans %}
+        <h2>{{ empty_state|default:nothing }}</h2>
+        {% if ui_empty_text %}<p>{{ ui_empty_text }}</p>{% elif ui_page.primary %}<p>{% blocktrans with names=cl.opts.verbose_name_plural %}The {{ names }} you add appear here.{% endblocktrans %}</p>{% endif %}
+        {% if ui_page.primary %}{% component "ui/components/action.html" with action=ui_page.primary %}{% endcomponent %}{% endif %}
+    {% endif %}
+</div>{% endif %}

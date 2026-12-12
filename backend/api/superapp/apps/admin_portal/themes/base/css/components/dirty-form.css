@@ -1,0 +1,27 @@
+/* The unsaved-changes dialog (ui/components/leave_guard.html, js/components/dirty_form.js; DESIGN_SYSTEM.md §9): a
+ * native modal <dialog> (the rest of the page is inert under it, Esc resumes), 400 px wide, centred, radius 12 with
+ * the modal shadow over the theme's scrim; it enters like the theme's dialogs (fade and scale from .96, 240 ms) and
+ * not at all with reduced motion. "Resume editing" and the destructive "Leave page" on the right.
+ * Not in a layer: Unfold's source styles every <dialog> and its backdrop (padding, width, a blur) with unlayered
+ * rules, and only an unlayered rule beats them (as unfold-skin.css says). */
+dialog.el-leave {
+  position: fixed; inset: 0; width: min(400px, calc(100vw - 32px)); max-width: none; height: fit-content;
+  margin: auto; padding: 0; translate: none; border-radius: 12px;
+  background: var(--raised); color: var(--text-body); box-shadow: var(--modal);
+}
+dialog.el-leave[open] { animation: el-dialog-in var(--dur-4) var(--ease-out); }
+dialog.el-leave::backdrop {
+  background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none;
+  animation: fade var(--dur-4) var(--ease-out);
+}
+.el-leave-box { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.el-leave-title { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--text); }
+.el-leave-text { margin: 0; }
+.el-leave-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 12px; }
+@media (max-width: 639px) {
+  .el-leave-foot .el-btn { flex: 1 1 auto; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.el-leave[open], dialog.el-leave::backdrop { animation: none; }
+}
+html[data-motion="reduced"] dialog.el-leave[open], html[data-motion="reduced"] dialog.el-leave::backdrop { animation: none; }

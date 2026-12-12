@@ -1,0 +1,296 @@
+/* Record pages (ui/admin/detail_form.html, _detail_head.html, themes/base/templates/ui/record/; themes/dashboard/DESIGN_SYSTEM.md §8
+ * Detail, §9): read-only. The header's line of key facts and the key facts strip; a 12-column grid from 1200 px (main
+ * 9 / the right column 3, 48 px apart: 948 / 284 in a 1280 column: the rail, then the activity; below it the rail,
+ * main, the activity; never sticky); modules with a 20/28 title
+ * and a 28 px icon button on the right, label / value rows, compact tables with "N results", the dashed empty box;
+ * the timeline, the note composer and the yellow pinned note; dates with a dotted underline and their popover; the
+ * metadata and object-action dialogs; the property list. Tokens only. */
+@layer components {
+  /* The header: one line of key facts (links, mono IDs, copy buttons) under the title, the modules 16 px under it
+     (Stripe's payment page: crumb, 4, title, facts, then the grid). */
+  .el-record { gap: 16px; }
+  /* The eyebrow over the title, 4 px above it: an icon and the record's kind ("PAYMENT"), 12/16 600 --text-3, a link
+     to its list. */
+  .el-eyebrow { margin: 0; }
+  .el-eyebrow a { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; text-decoration: none; }
+  .el-eyebrow a:hover { color: var(--text-2); }
+  .el-eyebrow a:focus-visible { border-radius: 4px; outline: none; box-shadow: var(--focus); }
+  /* A unit after the title's number ("€1,200.00 EUR"): lighter. */
+  .el-title-unit { color: var(--text-3); font-weight: 400; }
+  .el-record-head .el-ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions" "facts facts" "desc desc"; align-items: center; gap: 4px 16px; }
+  .el-record-head .el-ph-title { grid-area: title; }
+  .el-record-head .el-ph-actions { grid-area: actions; justify-content: flex-end; }
+  .el-record-head .el-facts { grid-area: facts; }
+  .el-record-head .el-ph-desc { grid-area: desc; margin: 0; }
+  @media (max-width: 899.98px) {
+    .el-record-head .el-ph { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "facts" "desc" "actions"; }
+    .el-record-head .el-ph-actions { justify-content: flex-start; margin-top: 12px; }
+  }
+  /* Only "More actions" (a payout: nothing to do but from the menu): its "…" stays at the title's right on every
+     width, with no bottom bar on a phone. */
+  .el-record-head.is-menu-only .el-ph { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions" "facts facts" "desc desc"; }
+  .el-record-head.is-menu-only .el-ph-actions { justify-content: flex-end; margin-top: 0; }
+  .el-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; color: var(--text-2); font-size: 14px; line-height: 20px; }
+  .el-fact { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  /* The dot ends a fact, so a wrapped line never starts with one (4 px + the fact's 4 px gap: 8 px each side). */
+  .el-fact:not(:last-child)::after { content: "·"; margin: 0 8px 0 4px; color: var(--text-3); }
+  .el-fact .el-mono { font-size: 13px; }
+
+  /* The key facts strip: cells split by hairlines, label 12/16 above value 14/20. */
+  .el-keyfacts { display: flex; flex-wrap: wrap; gap: 12px 0; margin: 0 0 32px; padding: 0; }
+  .el-keyfact { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 24px; border-left: 1px solid var(--border); }
+  .el-keyfact:first-child { padding-left: 0; border-left: 0; }
+  .el-keyfact dt { color: var(--text-3); font-size: 12px; line-height: 16px; }
+  .el-keyfact dd { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 500; }
+
+  /* Two columns from 1200 px on a 12-column grid: main 9, the right column 3 (the rail, then the activity); nothing
+     sticks. Below it one column: the rail, main, the activity (the right column's box steps aside). */
+  .el-record-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
+  .el-record-main, .el-record-side, .el-record-rail, .el-record-activity { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+  .el-record-side, .el-record-rail, .el-record-activity { gap: 40px; }
+  .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> *)) { display: none; }
+  @media (min-width: 1200px) {
+    .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
+    .el-record-main { grid-column: span 9; }
+    .el-record-side { grid-column: span 3; }
+  }
+  @media (max-width: 1199.98px) {
+    .el-record-side { display: contents; }
+  }
+  /* radiocrestin.ro, for upstream: a tablet puts the rail first; a phone reads the record first, its summary after. */
+  @media (min-width: 640px) and (max-width: 1199.98px) {
+    .el-record-rail { order: -1; }
+  }
+
+  /* A module: its title 20/28 700 with a 28 px icon button (pencil, +) or a small button on the right; no frame,
+     no divider. In the rail the title is 16/24. */
+  .el-module { display: flex; flex-direction: column; min-width: 0; }
+  .el-module-head { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 12px; }
+  .el-module-head h2 { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; }
+  /* The rail's titles as Stripe's: 20/28 with a rule under them (also a breakdown's). */
+  .el-record-side .el-module-head, .el-module-head-ruled { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+
+  /* A breakdown (breakdown.html): label / amount rows split by hairlines; a row that opens (its refunds); the total
+     bold. */
+  .el-bd { display: flex; flex-direction: column; }
+  .el-bd-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; color: var(--text); font-size: 14px; line-height: 20px; }
+  .el-bd > .el-bd-row { border-bottom: 1px solid var(--border); }
+  .el-bd > .el-bd-row:first-child > .el-bd-line, .el-bd > .el-bd-line:first-child { padding-top: 0; }
+  .el-bd-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .el-bd-value { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .el-bd-info { display: inline-flex; padding: 0; border: 0; background: none; color: var(--text-3); cursor: help; }
+  .el-bd-info:hover { color: var(--text-2); }
+  .el-bd-group > summary { cursor: pointer; list-style: none; }
+  .el-bd-group > summary::-webkit-details-marker { display: none; }
+  .el-bd-chev { color: var(--text-3); transition: transform var(--dur-2) ease-out; }
+  .el-bd-group[open] .el-bd-chev { transform: rotate(90deg); }
+  .el-bd-group > summary:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus); }
+  .el-bd-children { margin: 0 0 8px; padding: 0 0 0 20px; list-style: none; }
+  .el-bd-child { padding: 4px 0; color: var(--text-2); }
+  .el-bd > .el-bd-total { border-bottom: 0; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .el-bd-chev { transition: none; } }
+
+  /* A colour value's swatch ("#675DFF"). */
+  .el-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; box-shadow: inset 0 0 0 1px var(--border-strong); }
+  /* A rail value's icon, its "Edit ✎" link, a card brand's neutral mark ("VISA"). */
+  .el-plist-ic { display: inline-flex; vertical-align: -2px; margin-right: 6px; color: var(--text-3); }
+  .el-plist-edit { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--primary); font-weight: 600; text-decoration: none; }
+  .el-plist-edit:hover { text-decoration: underline; }
+  .el-brand-mark { display: inline-flex; align-items: center; height: 16px; margin-right: 6px; padding: 0 4px; border-radius: 3px; background: var(--bg-sub); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-2); font-size: 9px; line-height: 16px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; }
+  .el-module-desc { margin: -4px 0 12px; color: var(--text-2); font-size: 14px; line-height: 20px; }
+  .el-module-more { align-self: flex-start; margin-top: 8px; color: var(--primary-text); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
+  a.el-module-more:hover { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 2px; }
+  a.el-module-more:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+  /* Empty: an 84 px dashed box with a centred line. */
+  .el-module-empty {
+    display: grid; place-items: center; min-height: 84px; margin: 0; padding: 16px; border: 1px dashed var(--border-strong);
+    border-radius: var(--r-card); color: var(--text-2); font-size: 14px; line-height: 20px; text-align: center;
+  }
+  .el-record-side .el-module-empty { min-height: 64px; }
+
+  /* Label / value rows: the label 14/20 600 above its value; two columns in the main column on a wide page. */
+  .el-props { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 32px; margin: 0; }
+  .el-prop { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-prop.is-wide { grid-column: 1 / -1; }
+  .el-prop dt { color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-prop dd { margin: 0; min-width: 0; color: var(--text-body); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .el-prop dd .whitespace-pre-line { display: block; }
+  @media (min-width: 900px) {
+    .el-record-main .el-props:has(> .el-prop:nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .el-copy-value { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+
+  /* Related records: the theme's table, compact, no frame; the first cell links the row; the "…" shows on hover
+     (always on touch screens). */
+  .el-dt-related tbody > tr > td { height: 44px; color: var(--text-body); }
+  .el-dt-related :is(th, td):first-child { padding-left: 0; }
+  .el-dt-related tbody > tr:last-child > td { border-bottom: 0; }
+  .el-dt-related .el-dt-num { text-align: right; font-variant-numeric: tabular-nums; }
+  .el-dt-related tbody td:first-child { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .el-dt-related tr.has-link { position: relative; }
+  .el-dt-related .el-row-link { color: inherit; font-weight: inherit; text-decoration: none; }
+  .el-dt-related .el-row-link::after { content: ""; position: absolute; inset: 0; }
+  .el-dt-related .el-row-link:focus-visible { outline: none; }
+  .el-dt-related tr:has(.el-row-link:focus-visible) > td { box-shadow: inset 0 2px 0 var(--primary), inset 0 -2px 0 var(--primary); }
+  .el-dt-related .el-dt-menu { position: relative; z-index: 1; }
+  @media (hover: hover) {
+    .el-dt-related tbody .el-dt-menu .el-menu { opacity: 0; transition: opacity var(--dur-2) var(--ease-ui); }
+    .el-dt-related tbody > tr:is(:hover, :focus-within) .el-dt-menu .el-menu, .el-dt-related .el-dt-menu .el-menu:has([aria-expanded="true"]) { opacity: 1; }
+  }
+
+  /* The timeline (Stripe's): an icon per entry on a hairline, in the entry's tone; title 14/20, the words under it,
+     "View details" with a dotted underline, then who and when 12/16 --text-3. */
+  .el-timeline { margin: 0; padding: 0; list-style: none; }
+  .el-tl-item { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; padding-bottom: 20px; }
+  .el-tl-item:last-child { padding-bottom: 0; }
+  .el-tl-item:not(:last-child)::before { content: ""; position: absolute; left: 9.5px; top: 24px; bottom: 4px; width: 1px; background: var(--border); }
+  .el-tl-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--text-3); }
+  .el-tl-item.tone-ok .el-tl-icon { color: var(--ok-dot); }
+  .el-tl-item.tone-bad .el-tl-icon { color: var(--bad-dot); }
+  .el-tl-item.tone-warn .el-tl-icon { color: var(--warn-dot); }
+  .el-tl-item.tone-info .el-tl-icon { color: var(--info-dot); }
+  .el-tl-item.tone-brand .el-tl-icon { color: var(--primary); }
+  .el-tl-main { min-width: 0; }
+  .el-tl-title { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 400; }
+  .el-tl-pin { display: inline-flex; color: var(--text-3); }
+  .el-tl-body { margin-top: 2px; color: var(--text-body); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .el-tl-note { margin-top: 6px; padding: 8px 12px; border-radius: var(--r-card); background: var(--bg-sub); }
+  .el-tl-link { display: inline-block; margin-top: 2px; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
+  .el-tl-link:hover { color: var(--primary); }
+  .el-tl-when { margin: 2px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+  .el-tl-when .el-time { color: inherit; }
+  .el-tl-menu { margin: -4px -4px 0 0; }
+
+  /* "Events": sentences on the left, the time on the right, rows split by dividers. */
+  .el-events-list { margin: 0; padding: 0; list-style: none; }
+  .el-event { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .el-event:first-child { padding-top: 0; }
+  .el-event:last-child { border-bottom: 0; }
+  .el-event-main { min-width: 0; }
+  .el-event-by { margin: 2px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; }
+  .el-event-title { margin: 0; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+
+  /* The note composer above the timeline. */
+  .el-note-composer { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .el-btn-keys { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-size: 11px; }
+  .el-btn-keys .el-btn-kbd { margin-left: 0; }
+  .el-note-composer[hidden] { display: none; }
+  .el-note-input {
+    width: 100%; min-height: 76px; padding: 8px 10px; border: 0; border-radius: var(--r-control); background: var(--raised);
+    color: var(--text-body); font: inherit; font-size: 14px; line-height: 20px; resize: vertical; box-shadow: var(--ring); field-sizing: content;
+  }
+  .el-note-input:hover { box-shadow: var(--ring-hover); }
+  .el-note-input:focus { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+  .el-note-input[aria-invalid="true"] { box-shadow: var(--ring-danger); }
+  .el-note-composer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .el-note-hint { color: var(--text-3); font-size: 14px; line-height: 20px; white-space: pre; }
+  .el-note-composer-btns { display: flex; gap: 8px; margin-left: auto; }
+
+  /* The pinned note: yellow paper at the top of the rail. */
+  .el-note-card { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-card); background: var(--note-bg); box-shadow: inset 0 0 0 1px var(--note-border); color: var(--text); }
+  .el-note-card-body { margin: 0; padding: 10px 12px 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  blockquote.el-note-card-body { padding-bottom: 10px; }
+  .el-note-card-by { margin: 0; padding: 6px 12px 10px; color: var(--text-2); font-size: 12px; line-height: 16px; }
+  .el-note-card-foot { padding: 8px 12px; border-top: 1px solid var(--note-border); color: var(--primary-text); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
+  .el-note-card-foot:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .el-note-card-foot:focus-visible { outline: none; box-shadow: inset var(--focus); }
+
+  /* A date with its time conversion (record.py time_html, record.js initTimes). */
+  .el-time { text-decoration: underline dotted var(--border-hover); text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: default; border-radius: 2px; }
+  .el-time:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-time-popover {
+    position: fixed; z-index: 95; display: none; grid-template-columns: auto auto auto; gap: 6px 16px; align-items: baseline;
+    max-width: calc(100vw - 16px); padding: 10px 12px; border-radius: var(--r-card); background: var(--raised); box-shadow: var(--pop);
+    color: var(--text); font-size: 13px; line-height: 18px; white-space: nowrap; pointer-events: none;
+  }
+  .el-time-popover.show { display: grid; animation: fade .1s ease-out; }
+  .el-time-popover .el-time-title { grid-column: 1 / -1; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: var(--text-2); font-size: 12px; line-height: 16px; font-weight: 600; }
+  .el-time-popover > span:not(.el-time-title):nth-child(3n + 2) { color: var(--text-2); }
+  .el-time-popover > span:not(.el-time-title):not(:nth-child(3n + 2)) { font-variant-numeric: tabular-nums; }
+
+  /* An object action's small dialog and the metadata rows (record_views.py dialog_response). */
+  .el-rdialog { display: flex; flex-direction: column; min-width: 0; }
+  .el-rdialog-head h2 { margin: 0; color: var(--text); font-size: 16px; line-height: 24px; font-weight: 700; }
+  .el-rdialog-body { display: flex; flex-direction: column; gap: 16px; }
+  .el-rdialog-notice { margin: 0; color: var(--text-2); font-size: 14px; line-height: 20px; }
+  .el-rdialog-fields { display: flex; flex-direction: column; gap: 16px; }
+  .el-rdialog .el-field > label { color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-rdialog-foot { display: flex; justify-content: flex-end; gap: 8px; }
+  .el-rdialog-page .el-rdialog { width: min(496px, 100%); padding: 24px; border-radius: 12px; background: var(--raised); box-shadow: var(--ring); }
+  .el-rdialog-page .el-rdialog-sm { width: min(368px, 100%); }
+  .el-meta { display: flex; flex-direction: column; gap: 8px; }
+  .el-meta-head, .el-meta-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 28px; gap: 8px; align-items: start; }
+  .el-meta-head { color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-meta-row[hidden] { display: none; }
+  .el-meta-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .el-meta-value { height: auto; min-height: 32px; resize: vertical; field-sizing: content; }
+  .el-meta-row > .el-btn { margin-top: 2px; }
+  .el-meta-add { align-self: flex-start; gap: 4px; }
+
+  /* The property list (ui/components/property_list.html): the label 14/20 600 above its value 14/20; "Show more"
+     after six rows (three on a phone). */
+  .el-plist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+  .el-plist-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .el-plist-row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-plist dt { color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-plist dd { margin: 0; min-width: 0; color: var(--text-body); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .el-plist-wrap:not(.is-open) .el-plist-row.is-more { display: none; }
+  .el-plist-more { margin-top: 12px; font-weight: 500; }
+  .el-plist-more.is-phone-only { display: none; }
+  @media (max-width: 639.98px) {
+    .el-plist-2 { grid-template-columns: minmax(0, 1fr); }
+    .el-plist-wrap:not(.is-open) .el-plist-row.is-more-phone { display: none; }
+    .el-plist-more.is-phone-only { display: inline; }
+  }
+  /* A phone: the actions in a bar stuck to the bottom (the first wide and filled, then "…"), the key facts as a grey
+     band of rows (label left, value right). */
+  .el-phone-bar { display: none; }
+  @media (max-width: 767.98px) {
+    .el-record-head .el-ph-actions { display: none; }
+    .el-record-head.is-menu-only .el-ph-actions { display: flex; }
+    .el-phone-bar { position: fixed; inset: auto 0 0; z-index: 60; display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); box-shadow: inset 0 1px 0 var(--border); }
+    .el-phone-bar .el-btn { height: 40px; }
+    .el-phone-bar .el-btn-icon { width: 48px; }
+    .el-phone-primary { flex: 1 1 auto; justify-content: center; }
+    .el-record { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+    .el-keyfacts { display: flex; flex-direction: column; gap: 0; margin: 0 -16px 24px; padding: 4px 16px; background: var(--bg-sub); }
+    .el-keyfact { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-left: 0; }
+    .el-keyfact + .el-keyfact { border-top: 1px solid var(--border); }
+    .el-keyfact:first-child { padding-left: 0; }
+    .el-keyfact dt { color: var(--text-2); font-size: 14px; line-height: 20px; }
+    .el-keyfact dd { justify-content: flex-end; font-weight: 600; text-align: right; }
+  }
+
+  .el-detail { min-width: 0; }
+  /* The ID chip (a page header's ID with copy). */
+  .el-id-chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 8px; border-radius: var(--r-control); background: var(--bg-sub); color: var(--text-2); }
+  .el-id-chip code { font-size: 12px; line-height: 16px; }
+
+  /* Edit cards on pages of their own (ui/components/edit_card.html, UIEditCardsMixin: settings). */
+  .el-detail-full { min-width: 0; max-width: 1040px; }
+  .el-detail-aside { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 16px; }
+  .el-ecard-desc { padding: 12px 20px 0; }
+  .el-ecard .el-card-head { min-height: 52px; }
+  .el-erow-read, .el-erow-input { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+  .el-erow-input { flex: 1 1 340px; }
+  .el-erow-input > :is(input, select, textarea), .el-erow-input .el-input { max-width: 100%; }
+  .el-erow-bad .el-erow-l > label { color: var(--danger-text); }
+  .el-erow-msg { flex-basis: 100%; }
+  /* A field that is the whole card (ui_wide: a settings section): no label column. */
+  .el-erow.el-erow-wide { grid-template-columns: minmax(0, 1fr); }
+  .el-erow-wide .el-erow-read, .el-erow-wide .el-erow-input { display: flex; width: 100%; }
+  /* Unfold's widgets inside a card: the theme's input look, same height as the text. Not what a widget draws inside
+     its own box (select2's search box, the file's name, the two-box selector's lists: unfold-skin.css). */
+  .el-erow-input :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input:not([type]), select):not(:where(.select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 340px; max-width: 100%; }
+  /* Grows with its text (from one line), so opening a card moves nothing. */
+  .el-erow-input textarea { field-sizing: content; min-height: 32px; max-height: 320px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; }
+  .el-erow-input :is(input, select, textarea):not(:where(.select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))):focus { outline: none; box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+  .el-erow-bad .el-erow-input :is(input, select, textarea):not(:where(.select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { box-shadow: 0 0 0 1px var(--danger); }
+}
+/* Unfold's selects carry py-2 (the utilities layer wins over components):
+   unlayered, so the 32px select shows its whole line. */
+.el-erow-input select { padding-block: 0; }
+/* A text area in a card is one line tall, like the value it replaces (no
+   layout shift); notes keep the read box's size (.el-notes-box). */
+.el-erow-input textarea { padding-block: 5px; line-height: 20px; min-height: 32px; }
+.el-erow-input textarea.el-notes-box { min-height: 76px; padding-inline: 10px; }

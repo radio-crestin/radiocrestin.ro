@@ -1,0 +1,5 @@
+{% extends "admin_portal/errors/base.html" %}
+{% load i18n %}
+{% block error_title %}{% translate "Too large" %}{% endblock %}
+{% block error_heading %}{{ heading|default:_("Your upload exceeds the size limit for this page.") }}{% endblock %}
+{% block error_text %}{{ text|default:_("Choose a smaller file, or send fewer files at once.") }}{% endblock %}

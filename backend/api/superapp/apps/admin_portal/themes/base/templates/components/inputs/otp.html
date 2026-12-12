@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+A one-time code (components/inputs/otp.py). The single field is what the form posts (and what shows without
+JavaScript); elOtp (js/components/inputs/otp.js) shows one box per character, hides the field, gives the first box
+its id (the label points there) and writes every change back.
+{% endcomment %}<div class="el-otp" x-data="elOtp" data-numeric="{{ widget.numeric|yesno:'1,' }}">{% include "django/forms/widgets/input.html" %}<div class="el-otp-boxes" role="group" hidden x-bind:hidden="false">{% for box in widget.boxes %}<input type="text" class="el-otp-box" value="{{ box.char }}" inputmode="{{ widget.numeric|yesno:'numeric,text' }}" autocomplete="{% if forloop.first %}one-time-code{% else %}off{% endif %}" spellcheck="false" aria-label="{{ box.label }}" data-index="{{ box.index }}" x-on:input="typed($event)" x-on:keydown="keys($event)" x-on:paste.prevent="paste($event)" x-on:focus="focused($event)">{% endfor %}</div></div>

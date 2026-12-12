@@ -1,0 +1,8 @@
+{% load i18n ui %}{% comment %}
+What can't change in this form (ui/containers.py Locked): a saved record's read-only fields and a locked foreign key
+(an add from its parent's page), as one strip on top of the form, label over value with a lock; never greyed inputs.
+    {% include "ui/forms/locked.html" with rows=locked %}
+{% endcomment %}{% if rows %}<div class="el-flocked">
+    <dl class="el-flocked-list">{% for row in rows %}<div class="el-flocked-item"><dt>{{ row.label }}</dt><dd>{{ row.value|default:"—" }}</dd></div>{% endfor %}</dl>
+    <span class="el-flocked-ic" data-tip="{% translate "These can't be changed here." %}" aria-label="{% translate "These can't be changed here." %}" role="img">{% icon "lock" size=14 %}</span>
+</div>{% endif %}

@@ -1,0 +1,32 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+Notifications (settings_groups/personal_pages.py NotificationsSettingsPage; DESIGN_SYSTEM.md §14, §15): a row per kind
+of notification, a box per channel (in the app, by email). Each box applies at once: htmx posts that one box to
+admin:settings_notifications_apply (hx-params; the hidden input before it sends "off" when it is cleared), and the
+answer's toast says "Saved", or "Couldn't save" and the box goes back (elInstantForm). Without scripts a Save posts
+every box to the page.
+{% endcomment %}
+{% block page %}
+    {% url "admin:settings_notifications_apply" as apply %}
+    <div class="el-set-page">
+        <form id="notifications-form" class="el-set-section" method="post" action="{% url 'admin:settings_notifications' %}" x-data="elInstantForm">
+            {% csrf_token %}
+            <table class="el-set-table">
+                <thead><tr><th scope="col"><span class="el-sr">{% translate "Kind" %}</span></th><th scope="col">{% translate "In the app" %}</th><th scope="col">{% translate "By email" %}</th></tr></thead>
+                <tbody>
+                    {% for kind in form.kinds %}
+                        <tr>
+                            <th scope="row"><span class="el-set-label">{{ kind.label }}</span><span class="el-hint">{{ kind.hint }}</span></th>
+                            {% for box in kind.boxes %}
+                                <td hx-post="{{ apply }}" hx-trigger="change" hx-params="{{ box.html_name }}" hx-swap="none"><label class="el-set-cell"><span class="el-sr">{{ kind.label }}: {{ box.label }}</span><input type="hidden" name="{{ box.html_name }}" value="">{{ box }}</label></td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p class="el-hint el-set-foot-hint">{% translate "Turned off in the app, a kind no longer reaches your bell. Your email choice is kept for when this site sends notifications by mail." %}</p>
+            <noscript><div class="el-set-actions"><button type="submit" class="el-btn el-btn-primary el-btn-sm">{% translate "Save" %}</button></div></noscript>
+        </form>
+    </div>
+{% endblock %}

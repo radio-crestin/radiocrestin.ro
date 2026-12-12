@@ -1,0 +1,49 @@
+/* Adding a record (ui/admin/add_form.html, add_body.html) and importing or
+ * exporting (import_body.html, export_body.html): the theme's dialogs.
+ * More than four fields make the add dialog wide with two columns; import is
+ * extra wide. On the fallback page the same form sits in a card. Unfold's own widgets get the
+ * theme's input look in unfold-skin.css (they must beat its utilities). */
+@layer components {
+  #modal-content > .el-add { display: contents; }
+  #modal-content:has(> .el-add[data-wide]) { width: min(640px, 100%); }
+  #modal-content:has(> .el-add[data-xwide]) { width: min(880px, 100%); }
+  .el-exchange-step { padding: 20px 20px 0; }
+  .el-exchange-format { width: 220px; max-width: 100%; }
+  .el-add-page { max-width: 880px; }
+  .el-add-page .el-dialog-body { padding-top: 20px; }
+  /* The import preview's changed values (django-import-export marks them with inline colours for a light page). */
+  .el-imp-preview ins { background: var(--ok-bg) !important; color: var(--ok-fg); text-decoration: none; border-radius: 3px; }
+  .el-imp-preview del { background: var(--bad-bg) !important; color: var(--bad-fg); border-radius: 3px; }
+  .el-add-fields { display: flex; flex-direction: column; gap: 16px; }
+  .el-add-fields.el-grid { display: grid; }
+  .el-add-fields .el-field:has(textarea) { grid-column: 1 / -1; }
+  .el-field-bad > label { color: var(--danger-text); }
+  /* A field with its own button (Add server: MAC + Generate). */
+  .el-mac-row { display: flex; gap: 8px; align-items: center; }
+  .el-mac-row > input { flex: 1 1 auto; min-width: 0; }
+
+  /* The theme's dialog look (DESIGN_SYSTEM.md §8 Form, §9 Dialog, §13 Confirm): a 20/28 title with ×, a footer
+   * that stays in view (Cancel, then the primary verb + noun), 560 px; on a phone a sheet from the bottom. */
+  #modal-content:has(> .el-add) { width: min(560px, 100%); }
+  #modal-content:has(> .el-delete) { width: min(480px, 100%); }
+  .el-add-head { flex-direction: row; align-items: flex-start; gap: 12px; padding: 20px 20px 4px 24px; }
+  .el-add-title { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+  .el-add-head h2 { color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; }
+  .el-add-head .el-btn-icon { margin: 2px -4px 0 0; flex: none; }
+  .el-add .el-dialog-body { padding: 16px 24px; }
+  .el-add-foot { position: sticky; bottom: 0; z-index: 1; padding: 12px 24px; border-top: 1px solid var(--border); background: var(--raised); }
+  .el-add-page .el-add-foot { position: static; }
+  @media (max-width: 639.98px) {
+    .el-modal-wrap:has(#modal-content > .el-add) { place-items: end stretch; padding: 0; }
+    #modal-content:has(> .el-add) {
+      width: 100%; max-width: none; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+      border-radius: 16px 16px 0 0; animation: el-sheet-up var(--dur-6) var(--ease-out);
+    }
+    .el-add-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .el-add-foot .el-btn { flex: 1 1 0; }
+    .el-add .el-field :is(input, select, textarea) { font-size: 16px; }
+  }
+  @keyframes el-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #modal-content:has(> .el-add) { animation: none; } }
+  html[data-motion="reduced"] #modal-content:has(> .el-add) { animation: none; }
+}

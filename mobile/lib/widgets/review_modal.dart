@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:posthog_flutter/posthog_flutter.dart' show PostHogMaskWidget;
 import 'package:radio_crestin/services/analytics_service.dart';
 import 'package:radio_crestin/services/review_service.dart';
+import 'package:radio_crestin/widgets/review_email_field.dart';
 import 'package:radio_crestin/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,6 +58,9 @@ class ReviewModal extends StatefulWidget {
 class _ReviewModalState extends State<ReviewModal> {
   late int _selectedStars = widget.initialStars;
   final _messageController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _emailFocus = FocusNode();
+  String? _emailError;
   bool _isSubmitting = false;
 
   @override
@@ -71,6 +75,8 @@ class _ReviewModalState extends State<ReviewModal> {
   @override
   void dispose() {
     _messageController.dispose();
+    _emailController.dispose();
+    _emailFocus.dispose();
     super.dispose();
   }
 
@@ -112,9 +118,24 @@ class _ReviewModalState extends State<ReviewModal> {
     }
   }
 
+  /// Shows [error] under the email field and puts the cursor there, once
+  /// the field is enabled again after a submission.
+  void _showEmailError(String error) {
+    setState(() => _emailError = error);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _emailFocus.requestFocus();
+    });
+  }
+
   /// Submit with UI feedback — overrides the previous silent submission.
   Future<void> _submit() async {
     if (_selectedStars == 0 || _isSubmitting) return;
+
+    final invalidEmail = reviewEmailError(_emailController.text);
+    if (invalidEmail != null) {
+      _showEmailError(invalidEmail);
+      return;
+    }
 
     setState(() => _isSubmitting = true);
 
@@ -125,6 +146,7 @@ class _ReviewModalState extends State<ReviewModal> {
         message: _messageController.text.trim(),
         userIdentifier: _getUserIdentifier(),
         songId: widget.songId,
+        email: _emailController.text,
       );
 
       if (!mounted) return;
@@ -140,6 +162,8 @@ class _ReviewModalState extends State<ReviewModal> {
         );
         _showToast('Recenzia a fost trimisă cu succes!');
         Navigator.of(context).pop(true);
+      } else if (result.field == 'email' && result.error != null) {
+        _showEmailError(result.error!);
       } else {
         _showToast(result.error ?? 'A apărut o eroare la trimiterea recenziei', isError: true);
       }
@@ -325,6 +349,18 @@ class _ReviewModalState extends State<ReviewModal> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 16),
+                ReviewEmailField(
+                  controller: _emailController,
+                  focusNode: _emailFocus,
+                  error: _emailError,
+                  enabled: !_isSubmitting,
+                  onChanged: (_) {
+                    if (_emailError != null) {
+                      setState(() => _emailError = null);
+                    }
+                  },
                 ),
                 const SizedBox(height: 16),
                 // Submit button

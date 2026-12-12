@@ -6,6 +6,7 @@ from .views import (
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
     DailyVerseView, AgreementView, AgreementArtworkView,
 )
+from .views.review_email_stop import ReviewEmailStopView
 
 # App-specific URL patterns
 app_name = 'radio_crestin'
@@ -51,4 +52,17 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/agreements/<str:code>/', AgreementView.as_view(), name='api_v1_agreement'),
         path('api/v1/agreements/<str:code>/artwork/', AgreementArtworkView.as_view(),
              name='api_v1_agreement_artwork'),
+        # The reply email's "not me / stop" link: takes the reviewer's address off the review
+        path('api/v1/reviews/email/<str:token>/', ReviewEmailStopView.as_view(), name='api_v1_review_email_stop'),
     ])
+
+
+def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
+    """Admin pages. While DEBUG is on, a page to try the partner widgets by hand (views/partner_widgets_demo.py)."""
+    from django.conf import settings
+
+    if settings.DEBUG:
+        from superapp.apps.admin_portal.ui.views import ui_page
+        from .views.partner_widgets_demo import PartnerWidgetsDemoPage
+
+        main_admin_urlpatterns += [ui_page(PartnerWidgetsDemoPage, 'dev/partner-widgets/', 'dev_partner_widgets')]

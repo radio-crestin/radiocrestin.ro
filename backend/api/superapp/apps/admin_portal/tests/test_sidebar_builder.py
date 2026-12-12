@@ -3,6 +3,7 @@ from pathlib import Path
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from .. import settings as admin_portal_settings
+from ..package import here
 from ..sidebar import TOGGLE_LINK, add_sidebar_item, allowed, register_sidebar_group
 from ..sites import superapp_admin_site
 
@@ -148,7 +149,7 @@ class SidebarItemTests(SimpleTestCase):
             {"title": "Zero", "link": "/3/", "count": lambda request: 0},
             {"title": "Broken", "link": "/4/", "count": failing},
         ]
-        with self.assertLogs("superapp.apps.admin_portal.sidebar", "WARNING") as logs:
+        with self.assertLogs(here(".sidebar"), "WARNING") as logs:
             shown = {item["title"]: item.get("badge") for item in self._one_group(items)}
         self.assertEqual(shown, {"Callable": "7", "Path": "3", "Zero": None, "Broken": None})
         self.assertIn("Sidebar count of 'Broken' failed", logs.output[0])

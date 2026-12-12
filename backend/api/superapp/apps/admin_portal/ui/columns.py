@@ -1,9 +1,11 @@
-"""The column chooser on every admin list (README.md "Columns").
+"""The column chooser on every admin list: "Table settings" on the theme's list, "Columns" on
+Unfold's.
 
-"Columns" next to the list's search opens a list of the table's columns with a box each; the person's choice is saved
-for them and this list (admin_portal.ColumnChoice) and applies on every visit, in every browser.
+A box per column of the table; the person's choice is saved for them and this list (admin_portal.ColumnChoice) and
+applies on every visit, in every browser. On the theme's list the boxes apply at once, the columns drag into another
+order, "Wrap cells" lets long cells wrap, and "Reset to default" forgets the choice.
 
-- The first column always stays (it opens the record), and so do the columns of `list_display_links` and
+- The first column always stays, first (it opens the record), and so do the columns of `list_display_links` and
   `list_editable` (their form fields must be on the page) and columns without a heading (a button column).
 - `default_hidden_columns` on an admin: columns hidden until the person chooses (a short list for a wide table).
 - The theme's list (ui/admin/change_list.html) and Unfold's list (ui/portal/change_list.html, for an admin without a
@@ -23,7 +25,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from superapp.apps.admin_portal.ui import policy
+from . import policy
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
@@ -89,22 +91,36 @@ class UIColumnsMixin:
         except AttributeError:
             return column_key(column)
 
-    def _hidden(self, request: HttpRequest) -> set[str]:
-        from superapp.apps.admin_portal.ui.models import ColumnChoice  # noqa: PLC0415
+    def _choice(self, request: HttpRequest) -> tuple[set[str], list[str], bool]:
+        """The person's hidden columns, column order and wrapped cells for this list (one query a request)."""
+        from .models import ColumnChoice  # noqa: PLC0415
 
         user = getattr(request, "user", None)
         if not self.ui_columns or user is None or not user.is_authenticated:
-            return set()
-        memo: dict[str, set[str]] = request.__dict__.setdefault("_ui_hidden_columns", {})
+            return set(), [], False
+        memo: dict[str, tuple[set[str], list[str], bool]] = request.__dict__.setdefault("_ui_hidden_columns", {})
         page = self._columns_page()
         if page not in memo:
-            row = ColumnChoice.objects.filter(user_id=user.pk, page=page).values_list("hidden", flat=True).first()
-            chosen = self.default_hidden_columns if row is None else row
-            memo[page] = {str(name) for name in chosen or ()}
+            row = ColumnChoice.objects.filter(user_id=user.pk, page=page).values_list("hidden", "order", "wrap").first()
+            hidden, order, wrap = row if row is not None else (self.default_hidden_columns, [], False)
+            memo[page] = ({str(name) for name in hidden or ()}, [str(name) for name in order or ()], bool(wrap))
         return memo[page]
 
+    def _hidden(self, request: HttpRequest) -> set[str]:
+        return self._choice(request)[0]
+
+    def _ordered(self, request: HttpRequest, columns: list[Any]) -> list[Any]:
+        """The columns in the person's order; the first stays first, columns they never moved keep their place
+        after the ones they did."""
+        order = self._choice(request)[1]
+        if not order or len(columns) < 2:  # noqa: PLR2004
+            return columns
+        rank = {name: index for index, name in enumerate(order)}
+        rest = sorted(columns[1:], key=lambda c: (rank.get(column_key(c), len(rank)), columns.index(c)))
+        return [columns[0], *rest]
+
     def get_list_display(self, request: HttpRequest) -> Any:
-        columns = self._all_columns(request)
+        columns = self._ordered(request, self._all_columns(request))
         hidden = self._hidden(request)
         if not hidden:
             return columns
@@ -112,8 +128,9 @@ class UIColumnsMixin:
         return [c for c in columns if column_key(c) in fixed or column_key(c) not in hidden]
 
     def column_choice(self, request: HttpRequest) -> list[tuple[str, str, bool, bool]]:
-        """(name, label, shown, fixed) per column, for the chooser; columns without a heading are left out."""
-        columns = self._all_columns(request)
+        """(name, label, shown, fixed) per column in the person's order, for the chooser; columns without a heading
+        are left out."""
+        columns = self._ordered(request, self._all_columns(request))
         hidden = self._hidden(request)
         fixed = self._fixed(request, columns)
         rows = []
@@ -125,17 +142,30 @@ class UIColumnsMixin:
         return rows
 
     def save_columns(self, request: HttpRequest) -> HttpResponse:
-        """The chooser's POST: every column of this list not ticked is hidden (fixed ones never)."""
-        from superapp.apps.admin_portal.ui.models import ColumnChoice  # noqa: PLC0415
+        """The chooser's POST: every column of this list not ticked is hidden (fixed ones never), in the order the
+        `order` fields give, with `wrap`; `reset` forgets the person's choice. From the theme's list (X-UI-Instant)
+        it answers 204 and the page fetches its results again."""
+        from django.http import HttpResponse as Response  # noqa: PLC0415
+
+        from .models import ColumnChoice  # noqa: PLC0415
 
         if not self.ui_columns or not self.has_view_permission(request) or not request.user.is_authenticated:  # type: ignore[attr-defined]
             raise PermissionDenied
-        shown = set(request.POST.getlist("columns"))
         columns = self._all_columns(request)
-        fixed = self._fixed(request, columns)
-        hidden = [column_key(c) for c in columns if column_key(c) not in fixed and column_key(c) not in shown]
-        ColumnChoice.objects.update_or_create(user=request.user, page=self._columns_page(), defaults={"hidden": hidden})
+        page = self._columns_page()
+        if request.POST.get("reset"):
+            ColumnChoice.objects.filter(user=request.user, page=page).delete()
+        else:
+            shown = set(request.POST.getlist("columns"))
+            fixed = self._fixed(request, columns)
+            names = [column_key(c) for c in columns]
+            hidden = [name for name in names if name not in fixed and name not in shown]
+            order = [name for name in dict.fromkeys(request.POST.getlist("order")) if name in names]
+            defaults = {"hidden": hidden, "order": order, "wrap": bool(request.POST.get("wrap"))}
+            ColumnChoice.objects.update_or_create(user=request.user, page=page, defaults=defaults)
         request.__dict__.pop("_ui_hidden_columns", None)
+        if request.headers.get("X-UI-Instant") == "1":
+            return Response(status=204)
         target = request.get_full_path()
         back = request.POST.get("next", "")
         if back and url_has_allowed_host_and_scheme(back, {request.get_host()}, require_https=request.is_secure()):
@@ -149,5 +179,6 @@ class UIColumnsMixin:
         if self.ui_columns and IS_POPUP_VAR not in request.GET:
             extra["column_choice"] = self.column_choice(request)
             extra["columns_field"] = COLUMNS_FIELD
+            extra["ui_wrap"] = self._choice(request)[2]
         response: HttpResponse = super().changelist_view(request, extra)  # type: ignore[misc]
         return response

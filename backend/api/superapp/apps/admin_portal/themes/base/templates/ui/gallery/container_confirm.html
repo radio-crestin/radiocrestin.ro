@@ -1,0 +1,4 @@
+{% load i18n ui unfold %}{% comment %}The gallery's sample confirmation (ui/gallery.py _container): a small dialog naming the thing.{% endcomment %}{% translate "Delete sample" as submit %}{% component "ui/containers/frame.html" with title=_("Delete sample Ava Patel?") size="sm" action=action submit=submit danger=True guard=False %}
+    <p>{% translate "This also deletes 3 invoices." %}</p>
+    <p>{% translate "This can't be undone." %}</p>
+{% endcomponent %}

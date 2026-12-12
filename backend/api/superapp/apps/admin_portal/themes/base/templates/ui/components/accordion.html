@@ -1,0 +1,5 @@
+{% comment %}
+An accordion (DESIGN_SYSTEM.md §9): rows of a chevron and a 14 600 title, divided by lines; a row opens with its
+height and a fade (native <details>: keyboard and screen readers as usual). items: objects or dicts with title, text
+and open; or, without items, the children are rows drawn with accordion_item.html.
+{% endcomment %}<div class="el-acc">{% if items %}{% for item in items %}{% include "ui/components/accordion_item.html" with title=item.title text=item.text open=item.open children="" %}{% endfor %}{% else %}{{ children }}{% endif %}</div>

@@ -3,6 +3,7 @@ import styles from "./styles.module.scss";
 import Star from "@/icons/Star";
 import type { IReview, IReviewsStats } from "@/models/Station";
 import { formatReviewDate } from "@/utils";
+import StationReply from "@/components/Reviews/StationReply";
 
 // Panel content only — the portal, backdrop, scroll lock and Escape/backdrop
 // closing live in ReviewsModalShell, which keeps one persistent overlay
@@ -128,6 +129,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
                 {review.message && (
                   <p className={styles.review_message}>{review.message}</p>
                 )}
+                <StationReply review={review} />
               </div>
             ))
           )}

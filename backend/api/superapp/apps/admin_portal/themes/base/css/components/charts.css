@@ -1,0 +1,179 @@
+/* Dashboard charts (components/charts/, themes/base/templates/components/charts/, DESIGN_SYSTEM.md §12): colours only through
+ * the chart tokens (.el-c-chart-N sets `color`, marks draw in currentColor), faint gridlines, labels in caption grey,
+ * the tooltip a popover. Lines draw in from the left and bars rise (400 ms), never with reduced motion. */
+@layer components {
+  .el-c-chart-1 { color: var(--chart-1); }
+  .el-c-chart-2 { color: var(--chart-2); }
+  .el-c-chart-3 { color: var(--chart-3); }
+  .el-c-chart-4 { color: var(--chart-4); }
+  .el-c-chart-5 { color: var(--chart-5); }
+  .el-c-chart-6 { color: var(--chart-6); }
+  .el-c-chart-compare { color: var(--chart-compare); }
+
+  .el-chart { margin: 0; min-width: 0; container-type: inline-size; color: var(--text-3); }
+  .el-chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+  .el-chart-title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); }
+  .el-chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--text-2); }
+  .el-chart-legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .el-chart-key { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+  .el-chart-key.is-dashed { width: 12px; height: 0; border-radius: 0; background: none; border-top: 2px dashed currentColor; }
+
+  .el-chart-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "plot y" "x ."; column-gap: 8px; row-gap: 4px; }
+  .el-chart-body.is-left { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "y plot" ". x"; }
+  .el-chart-body.is-bare { grid-template-columns: minmax(0, 1fr); grid-template-areas: "plot" "x"; }
+  /* y_axis="ends" (a metric card's): the highest label at the top left, the lowest just above the baseline, which runs
+     under them too; the plot starts after the wider of the two (a hidden copy sizes that gutter). */
+  .el-chart-body.is-ends { position: relative; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "gutter plot" ". x"; column-gap: 4px; }
+  .el-chart-ygutter { grid-area: gutter; display: flex; flex-direction: column; height: 0; overflow: hidden; visibility: hidden; font-size: 12px; line-height: 16px; white-space: nowrap; }
+  .el-chart-body.is-ends .el-chart-plot { z-index: 1; }
+  .el-chart-yend { grid-row: 1; grid-column: 1 / -1; z-index: 2; justify-self: start; font-size: 12px; line-height: 16px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+  .el-chart-yend.is-top { align-self: start; }
+  .el-chart-yend.is-bottom { align-self: end; margin-bottom: 4px; }
+  .el-chart-base { grid-row: 1; grid-column: 1 / -1; align-self: end; height: 1px; margin-bottom: 1px; background: var(--chart-grid); pointer-events: none; }
+  .el-chart-plot { grid-area: plot; position: relative; min-width: 0; border-radius: 4px; outline: none; touch-action: pan-y; }
+  .el-chart-plot:focus-visible { box-shadow: var(--focus); }
+  .el-chart-svg, .el-chart-dots { display: block; }
+  .el-chart-dots { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .el-chart-y { grid-area: y; display: block; overflow: visible; }
+  .el-chart-x { grid-area: x; display: block; overflow: visible; }
+  .el-chart-y text, .el-chart-x text { fill: var(--text-3); font-family: var(--font); font-size: 12px; font-variant-numeric: tabular-nums; }
+  @container (max-width: 420px) { .el-chart-xmid { display: none; } }
+
+  .el-chart-gridline { stroke: var(--chart-grid); stroke-width: 1px; }
+  .el-chart-line { fill: none; stroke: currentColor; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+  .el-chart-line.is-dashed { stroke-width: 1.5px; stroke-dasharray: 4 4; stroke-linecap: butt; }
+  .el-chart-stop { stop-color: currentColor; stop-opacity: 0.16; }
+  .el-chart-stop.is-end { stop-opacity: 0; }
+  /* A hairline of the card's colour between stacked pieces. */
+  .el-chart-bar { fill: currentColor; stroke: var(--raised); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  .el-chart-band { fill: var(--chart-band); opacity: 0; transition: opacity var(--dur-2) var(--ease-ui); }
+  .el-chart-cross { stroke: var(--border-hover); stroke-width: 1px; opacity: 0; }
+  .el-chart.is-hover .el-chart-band, .el-chart.is-hover .el-chart-cross { opacity: 1; }
+  .el-chart-dot { fill: currentColor; stroke: var(--raised); stroke-width: 2px; opacity: 0; }
+  .el-chart.is-hover .el-chart-dot.is-on { opacity: 1; }
+  .el-chart-live { fill: currentColor; stroke: var(--raised); stroke-width: 1.5px; }
+  .el-chart-halo { fill: currentColor; opacity: 0.2; }
+
+  .el-chart-tip {
+    position: absolute; top: 4px; left: 0; z-index: 5; min-width: 168px; max-width: 260px; padding: 8px 10px;
+    border-radius: var(--r-card); background: var(--raised); box-shadow: var(--pop); color: var(--text);
+    font-size: 12px; line-height: 16px; pointer-events: none; opacity: 0; transform: translateX(12px);
+    transition: opacity var(--dur-2) var(--ease-ui);
+  }
+  .el-chart-tip.is-flip { transform: translateX(calc(-100% - 12px)); }
+  .el-chart.is-hover .el-chart-tip { opacity: 1; }
+  .el-chart-tip-head { margin-bottom: 6px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .el-chart-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; color: var(--text-2); }
+  .el-chart-tip-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el-chart-tip-row b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .el-chart-tip-row.is-total { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .el-chart-tip-row.is-total b, .el-chart-tip-row.is-total span { font-weight: 600; color: var(--text); }
+
+  .el-chart-empty { position: relative; display: flex; align-items: center; justify-content: center; border-radius: var(--r-card); background: var(--bg-sub2); }
+  .el-chart-empty p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 16px; font-size: 13px; color: var(--text-3); text-align: center; }
+  .el-chart-spacer { display: block; flex: none; width: 1px; visibility: hidden; }
+  .el-chart-skel { position: relative; display: flex; }
+  .el-chart-skel-plot { position: absolute; inset: 0 0 24px; display: flex; align-items: flex-end; gap: 6%; padding: 0 2%; border-bottom: 1px solid var(--border); }
+  .el-chart-skel-plot .el-skel { flex: 1; border-radius: 4px 4px 0 0; }
+  .el-chart-skel-plot .el-skel:nth-child(4n + 1) { height: 46%; }
+  .el-chart-skel-plot .el-skel:nth-child(4n + 2) { height: 68%; }
+  .el-chart-skel-plot .el-skel:nth-child(4n + 3) { height: 34%; }
+  .el-chart-skel-plot .el-skel:nth-child(4n) { height: 82%; }
+
+  /* An empty chart's stand-in (components/charts/placeholder.html; a widget with nothing to show): its kind's shape
+     in the border greys at low opacity, never a data colour, deaf to the pointer. Added by radio-crestin. */
+  .el-chart-ph {
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; width: 100%; min-height: 120px;
+    color: var(--border-strong); opacity: .7; pointer-events: none; user-select: none;
+  }
+  .el-chart-ph:is(.is-list, .is-meter) { justify-content: flex-start; gap: 0; }
+  .el-chart-ph.is-meter { gap: 4px; padding-top: 4px; }
+  .el-ph-plot { flex: 1 1 0; width: 100%; min-height: 72px; overflow: visible; }
+  .el-ph-grid { stroke: var(--border); stroke-width: 1px; }
+  .el-ph-base { stroke: currentColor; stroke-width: 1px; }
+  .el-ph-line { fill: none; stroke: currentColor; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+  .el-ph-fill { fill: currentColor; opacity: .18; }
+  .el-ph-shape { fill: currentColor; opacity: .45; }
+  .el-ph-ring { flex: 1 1 auto; align-self: center; width: auto; height: 100%; max-height: 140px; }
+  .el-ph-ring-track { fill: none; stroke: currentColor; stroke-width: 14; opacity: .45; }
+  .el-ph-bar { display: block; height: 10px; border-radius: 5px; background: currentColor; opacity: .45; }
+  .el-ph-bar.is-value { flex: none; width: 34%; height: 20px; border-radius: 6px; }
+  .el-ph-bar.is-sub { width: 48%; height: 8px; }
+  .el-ph-bar.is-meter { height: 16px; border-radius: 4px; margin-bottom: 8px; }
+  .el-ph-bar.is-end { flex: none; width: 12%; margin-left: auto; }
+  .el-ph-bar.is-w1 { width: 64%; }
+  .el-ph-bar.is-w2 { width: 48%; }
+  .el-ph-bar.is-w3 { width: 56%; }
+  .el-chart-ph.is-metric .el-ph-bar.is-sub { flex: none; width: 26%; margin-bottom: 6px; }
+  .el-ph-row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--border); }
+  .el-chart-ph.is-meter .el-ph-row { min-height: 36px; }
+  .el-ph-lines { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  .el-ph-dot { flex: none; width: 32px; height: 32px; border-radius: var(--r-control); background: currentColor; opacity: .35; }
+  .el-ph-dot.is-square { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* Sparkline, meter, donut. */
+  .el-spark { display: block; flex: none; overflow: visible; }
+  .el-spark-line { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; }
+  .el-spark-none { stroke: var(--border-strong); stroke-width: 1px; stroke-dasharray: 3 3; }
+  .el-meter, .el-donut { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .el-meter-bar { display: block; border-radius: 4px; overflow: hidden; }
+  .el-meter-track { fill: var(--bg-sub); }
+  .el-meter-seg { fill: currentColor; }
+  .el-meter-gap { stroke: var(--raised); stroke-width: 2px; }
+  .el-chart-parts { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; min-width: 0; }
+  .el-chart-parts li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .el-chart-part-label { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el-chart-part-value { color: var(--text); font-weight: 500; }
+  .el-chart-part-share { min-width: 48px; text-align: right; color: var(--text-3); }
+  /* A breakdown (MeterChart rows=True): a row per part between dividers, its value on the right. */
+  .el-meter.is-rows { gap: 16px; }
+  .el-chart-parts.is-rows { gap: 0; font-size: 14px; }
+  .el-chart-parts.is-rows li { gap: 10px; min-height: 44px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .el-chart-parts.is-rows .el-chart-key { width: 10px; height: 10px; border-radius: 3px; }
+  .el-chart-parts.is-rows .el-chart-part-label { color: var(--text); }
+  .el-chart-parts.is-rows .el-chart-part-value { font-weight: 600; }
+  .el-donut-body { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+  .el-donut-body .el-chart-parts { flex: 1 1 180px; }
+  .el-donut-svg { display: block; flex: none; }
+  .el-donut-track { fill: none; stroke: var(--bg-sub); stroke-width: 16; }
+  .el-donut-slice { fill: currentColor; transition: opacity var(--dur-2) var(--ease-ui); }
+  .el-donut-svg:hover .el-donut-slice:not(:hover) { opacity: 0.55; }
+  .el-donut-total { fill: var(--text); font-family: var(--font); font-size: 15px; font-weight: 600; }
+  .el-donut-caption { fill: var(--text-3); font-family: var(--font); font-size: 9px; }
+
+  /* Metric card (§12): title with (i), value, signed change, previous period, chart, foot. */
+  /* The metric card (payments.md "Your overview"): title 16/24 600 with its (i) and the change as a small badge;
+     the value 20/28 with "€14,775.00 previous period" beside it; the chart; "View more" left, "Updated 06:23" right. */
+  .el-mcard { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px; border-radius: var(--r-card); background: var(--raised); box-shadow: 0 0 0 1px var(--border); }
+  .el-mcard.is-selected { box-shadow: 0 0 0 2px var(--primary); }
+  .el-mcard-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .el-mcard-title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--text); }
+  .el-mcard-info { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--text-3); cursor: help; outline: none; }
+  .el-mcard-info:hover, .el-mcard-info:focus-visible { color: var(--text); }
+  .el-mcard-info:focus-visible { box-shadow: var(--focus); }
+  .el-mcard-delta { display: inline-flex; flex: none; align-items: center; height: 20px; margin-left: 4px; padding: 0 6px; border-radius: var(--r-badge); font-size: 12px; line-height: 16px; font-weight: 600; }
+  .el-mcard-delta.is-ok { background: var(--ok-bg); color: var(--ok-fg); box-shadow: inset 0 0 0 1px var(--ok-border); }
+  .el-mcard-delta.is-bad { background: var(--bad-bg); color: var(--bad-fg); box-shadow: inset 0 0 0 1px var(--bad-border); }
+  .el-mcard-delta.is-neutral { background: var(--bg-sub); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border); }
+  .el-mcard-figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+  .el-mcard-value { font-size: 20px; line-height: 28px; font-weight: 400; color: var(--text); animation: el-chart-fade var(--dur-4) var(--ease-out) both; }
+  .el-mcard-prev { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-3); }
+  .el-mcard-chart { margin-top: 16px; min-width: 0; }
+  .el-mcard-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px; font-size: 14px; line-height: 20px; color: var(--text-3); }
+  .el-mcard-foot > :last-child:not(.el-mcard-more) { margin-left: auto; }
+  .el-mcard-more { font-weight: 500; }
+
+  /* Motion: lines draw in from the left (the clip widens), areas and bars rise, values fade in. */
+  .el-chart-reveal { transform-origin: 0 0; animation: el-chart-reveal var(--dur-6) var(--ease-out) both; }
+  .el-chart-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: el-chart-rise var(--dur-6) var(--ease-out) both; }
+  .el-chart-area { animation: el-chart-fade var(--dur-6) var(--ease-out) both; }
+  @keyframes el-chart-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes el-chart-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes el-chart-fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .el-chart-reveal, .el-chart-bar, .el-chart-area, .el-mcard-value { animation: none; }
+    .el-chart-band, .el-chart-tip, .el-donut-slice { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-chart-reveal, .el-chart-bar, .el-chart-area, .el-mcard-value) { animation: none; }
+  html[data-motion="reduced"] :is(.el-chart-band, .el-chart-tip, .el-donut-slice) { transition: none; }
+}

@@ -4,7 +4,7 @@
  * template literals, no spread) and reaches no globals. This parses each one
  * with that same parser (node_modules/@alpinejs/csp/src/parser.js) and names
  * the ones it can't run, with the fix: a component method, or a magic of
- * js/csp.js.
+ * themes/base/js/csp.js.
  *
  *     node lint/alpine_csp.mjs [--unfold DIR --overrides DIR] [--self-test DIR] TEMPLATE...
  *
@@ -25,8 +25,9 @@
  * With --unfold, also every Unfold template we render: all of Unfold's and of
  * the unfold.contrib apps admin_portal installs (CONTRIB) except the ones we
  * override (--overrides) and NOT_RENDERED below; Unfold's own global functions
- * (its static/unfold/js) count as globals, except the ones js/csp.js puts on
- * the page's root data (ROOT_NAMES) or registers as Alpine data. --self-test DIR
+ * (its static/unfold/js) count as globals, except the ones themes/base/js/csp.js
+ * puts on the page's root data (ROOT_NAMES) or registers as Alpine data (any
+ * theme's script may register one). --self-test DIR
  * first checks each planted template there finds exactly the problems its
  * first line expects ({# expect N: … #}), so a check that stops working fails
  * the build too. build.sh runs it on every build.
@@ -195,11 +196,11 @@ function why(rawName, rawExpression) {
   try {
     const tree = new Parser(new Tokenizer(expression).tokenize()).parse();
     const globals = globalsIn(tree, null, null, new Set());
-    if (globals.size) return `uses ${[...globals].join(", ")} (a global): use a magic of js/csp.js`;
+    if (globals.size) return `uses ${[...globals].join(", ")} (a global): use a magic of themes/base/js/csp.js`;
     const dom = domAssignments(tree, new Set());
     if (dom.size) return `sets a property of ${[...dom].join(", ")} (a DOM object): use x-bind or a directive`;
     const blocked = blockedIn(tree, new Set());
-    if (blocked.size) return `uses ${[...blocked].join(", ")}, which the CSP build refuses: use a directive of js/csp.js`;
+    if (blocked.size) return `uses ${[...blocked].join(", ")}, which the CSP build refuses: use a directive of themes/base/js/csp.js`;
   } catch (error) {
     return `${error.message}: one expression only (a method, or $do(a, b) for several steps)`;
   }
@@ -303,9 +304,14 @@ if (unfold) {
   // except what csp.js registers as Alpine data under the same name or puts on
   // the page's root data (ROOT_NAMES: every expression reaches them by name).
   const registered = new Set();
-  for (const path of readdirSync("js", { recursive: true })) {
-    if (!String(path).endsWith(".js")) continue;
-    const text = readFileSync(join("js", String(path)), "utf8");
+  // The themes' scripts (themes/base/js/, themes/<name>/js/), from frontend/.
+  const folders = readdirSync("../themes")
+    .map((name) => join("../themes", name, "js"))
+    .filter((dir) => existsSync(dir));
+  const paths = folders.flatMap((dir) => readdirSync(dir, { recursive: true }).map((file) => join(dir, String(file))));
+  for (const path of paths) {
+    if (!path.endsWith(".js")) continue;
+    const text = readFileSync(path, "utf8");
     for (const m of text.matchAll(/Alpine\.data\(\s*"(\w+)"/g)) registered.add(m[1]);
     const root = /export const ROOT_NAMES = \[([^\]]*)\]/.exec(text);
     for (const m of root ? root[1].matchAll(/"(\w+)"/g) : []) registered.add(m[1]);

@@ -1,0 +1,219 @@
+/* The form inputs of components/inputs/ (themes/base/templates/components/inputs/, DESIGN_SYSTEM.md §11). A field is 32 px,
+ * radius 6, the control ring; hover the stronger ring, focus the accent ring plus the focus halo, invalid the danger
+ * ring, disabled on --bg-sub. An input with parts (affixes, a clear button, chips) is a box (.el-control) around a
+ * bare field (.el-control-input): the box takes the ring and shows the field's focus. 16 px text and 44 px boxes
+ * on touch screens (no zoom on iOS, room for a thumb). */
+@layer components {
+  /* A field (themes/base/templates/components/inputs/field.html): label, input, help or error. A group is a fieldset. */
+  .el-optional { font-weight: 400; color: var(--text-3); }
+  /* The error under the field says what is wrong; the label keeps its colour (Stripe). */
+  .el-field-bad > .el-label { color: var(--text); }
+  fieldset.el-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+  fieldset.el-field > legend { float: left; width: 100%; padding: 0; margin: 0 0 6px; }
+  fieldset.el-field > legend + * { clear: both; }
+  fieldset.el-field > :not(legend) + * { margin-top: 6px; }
+  .el-field > .el-err { align-items: flex-start; }
+  .el-field > .el-err > svg { flex: none; margin-top: 1px; }
+
+  /* The box. */
+  .el-control {
+    display: flex; align-items: center; gap: 6px; width: 100%; max-width: 42rem; height: 32px; padding: 0 10px;
+    border-radius: var(--r-control); background: var(--raised); color: var(--text-body); box-shadow: var(--ring);
+    transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-control:hover { box-shadow: var(--ring-hover); }
+  .el-control:focus-within { box-shadow: var(--ring-primary), var(--focus); }
+  .el-control:has([aria-invalid="true"]) { box-shadow: var(--ring-danger); }
+  .el-control:has([aria-invalid="true"]):focus-within { box-shadow: var(--ring-danger), var(--focus); }
+  .el-control:has(.el-control-input:disabled) { background: var(--bg-sub); color: var(--text-3); box-shadow: var(--ring); cursor: not-allowed; }
+  .el-control-input {
+    flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0;
+    background: transparent; color: inherit; font: inherit; outline: none; box-shadow: none;
+  }
+  .el-control-input:focus, .el-control-input:focus-visible { outline: none; box-shadow: none; }
+  .el-control-input::placeholder { color: var(--placeholder); opacity: 1; }
+  .el-control.is-end .el-control-input { text-align: right; font-variant-numeric: tabular-nums; }
+  .el-control-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+  .el-control-input[type="number"]::-webkit-inner-spin-button, .el-control-input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .el-control-affix { flex: none; color: var(--text-3); white-space: nowrap; user-select: none; cursor: text; }
+  .el-control-ic { display: inline-grid; place-items: center; flex: none; color: var(--text-3); cursor: text; }
+
+  /* Search: the × while it holds text, the key hint while it is empty and not focused. */
+  .el-searchbox { padding-right: 6px; }
+  .el-searchbox .el-control-input::-webkit-search-cancel-button, .el-searchbox .el-control-input::-webkit-search-decoration { -webkit-appearance: none; }
+  .el-searchbox-clear {
+    display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--bg-sub); color: var(--text-2); cursor: pointer; transition: background-color var(--dur-2) var(--ease-ui);
+  }
+  .el-searchbox-clear:hover { background: var(--border); color: var(--text); }
+  .el-searchbox-clear:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-searchbox:has(.el-control-input:placeholder-shown) .el-searchbox-clear { display: none; }
+  .el-searchbox:has(.el-control-input:focus, .el-control-input:not(:placeholder-shown)) .el-searchbox-kbd { display: none; }
+
+  /* An amount and its currency. */
+  .el-money { padding-right: 0; }
+  .el-money-sep { flex: none; align-self: stretch; width: 1px; margin: 7px 0; background: var(--border); }
+  .el-money-cur { position: relative; display: flex; align-items: center; height: 100%; flex: none; }
+  .el-control-select {
+    height: 100%; margin: 0; padding: 0 28px 0 10px; border: 0; background: transparent; color: var(--text-2);
+    font: inherit; font-weight: 500; appearance: none; -webkit-appearance: none; cursor: pointer; outline: none; box-shadow: none;
+  }
+  .el-control-select:focus, .el-control-select:focus-visible { outline: none; box-shadow: none; }
+  .el-money-chev { position: absolute; right: 10px; color: var(--text-3); pointer-events: none; }
+
+  /* Date and date range. */
+  .el-date { width: auto; min-width: 9.5rem; font-variant-numeric: tabular-nums; }
+  .el-date::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+  .el-date::-webkit-calendar-picker-indicator:hover { opacity: 0.9; }
+  .el-date::-webkit-datetime-edit { padding: 0; }
+  .el-time { min-width: 7rem; }
+  .el-datetime { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .el-daterange { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .el-daterange-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .el-daterange-sep { color: var(--text-3); }
+
+  /* A native select with its chevron. */
+  .el-select-wrap { position: relative; display: inline-flex; align-items: center; width: 100%; max-width: 42rem; }
+  .el-native-select {
+    width: 100%; height: 32px; margin: 0; padding: 0 34px 0 10px; border: 0; border-radius: var(--r-control);
+    background: var(--raised); color: var(--text-body); font: inherit; box-shadow: var(--ring);
+    appearance: none; -webkit-appearance: none; cursor: pointer; transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-native-select:hover { box-shadow: var(--ring-hover); }
+  .el-native-select:focus, .el-native-select:focus-visible { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+  .el-native-select[aria-invalid="true"] { box-shadow: var(--ring-danger); }
+  .el-native-select:disabled { background: var(--bg-sub); color: var(--text-3); cursor: not-allowed; }
+  .el-native-select[multiple] { height: auto; min-height: 96px; padding: 4px; }
+  .el-select-chev { position: absolute; right: 10px; color: var(--text-3); pointer-events: none; }
+
+  /* Rows of a checkbox or switch with its words. */
+  .el-check-row, .el-toggle-row { display: inline-flex; align-items: flex-start; gap: 8px; color: var(--text-body); cursor: pointer; }
+  .el-check-row > .el-check { margin-top: 2px; }
+  .el-check-row:has(:disabled), .el-toggle-row:has(:disabled) { color: var(--text-3); cursor: not-allowed; }
+
+  /* Choice cards. */
+  .el-choice-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; max-width: 56rem; }
+  .el-choice-card {
+    position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px 14px;
+    border-radius: var(--r-card); background: var(--raised); box-shadow: var(--ring); cursor: pointer;
+    transition: box-shadow var(--dur-2) var(--ease-ui), background-color var(--dur-2) var(--ease-ui);
+  }
+  .el-choice-card:hover { box-shadow: var(--ring-hover); }
+  .el-choice-card > input { order: 3; flex: none; margin: 2px 0 0 auto; }
+  .el-choice-card:has(> input:checked) { box-shadow: 0 0 0 2px var(--primary); }
+  .el-choice-card:has(> input:focus-visible) { box-shadow: 0 0 0 2px var(--primary), var(--focus); }
+  .el-choice-card:has(> input[aria-invalid="true"]:not(:checked)) { box-shadow: var(--ring-danger); }
+  .el-choice-card:has(> input:disabled) { opacity: 0.6; cursor: not-allowed; }
+  .el-choice-card > input:focus-visible { outline: none; }
+  .el-choice-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-control); background: var(--bg-sub); color: var(--text-2); }
+  .el-choice-card:has(> input:checked) .el-choice-ic { background: var(--primary-soft); color: var(--primary-text); }
+  .el-choice-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-choice-row { display: flex; align-items: baseline; gap: 12px; }
+  .el-choice-title { font-weight: 600; color: var(--text); }
+  .el-choice-aside { margin-left: auto; flex: none; color: var(--text); font-variant-numeric: tabular-nums; }
+  .el-choice-desc { font-size: 13px; line-height: 18px; color: var(--text-3); }
+  /* In a drawer or dialog a card with a description or an amount is Stripe's option card: white on the grey body,
+   * a bare 16 px icon on the title's line, the description under the title, the radio out of sight (still focused
+   * and read: the card shows its focus ring). */
+  .el-c .el-choice-card { padding: 16px; }
+  .el-c .el-choice-cards:has(.el-choice-desc, .el-choice-aside) { grid-template-columns: 1fr; }
+  .el-c .el-choice-card:has(.el-choice-desc, .el-choice-aside) .el-choice-ic { width: 20px; height: 20px; background: none; color: var(--primary-text); }
+  .el-c .el-choice-card:has(.el-choice-desc, .el-choice-aside) .el-choice-title { font-weight: 500; }
+  .el-c .el-choice-cards.is-radio .el-choice-card:has(.el-choice-desc, .el-choice-aside) > input {
+    position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none;
+  }
+  .el-c .el-choice-card:has(.el-choice-desc, .el-choice-aside) .el-choice-desc { font-size: 14px; line-height: 20px; color: var(--text-2); }
+
+  /* Tags. */
+  .el-tags { flex-wrap: wrap; height: auto; min-height: 32px; padding: 3px 4px; gap: 4px; cursor: text; }
+  .el-tags:not(.is-ready) { padding: 0 10px; }
+  .el-tags:not(.is-ready) > .el-tags-raw { height: 30px; }
+  .el-tags.is-ready > .el-tags-raw { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .el-tag {
+    display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 24px; padding: 0 2px 0 8px;
+    border-radius: var(--r-badge); background: var(--tag-bg); color: var(--text); font-size: 13px; font-weight: 500;
+  }
+  .el-tag-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el-tag-x { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--text-3); cursor: pointer; }
+  .el-tag-x:hover { background: var(--tag-hover); color: var(--text); }
+  .el-tag-x:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-tags-entry { flex: 1 0 96px; min-width: 96px; height: 24px; margin: 0; padding: 0 6px; border: 0; background: transparent; color: inherit; font: inherit; outline: none; box-shadow: none; }
+  .el-tags-entry:focus, .el-tags-entry:focus-visible { outline: none; box-shadow: none; }
+  .el-tags-entry::placeholder { color: var(--placeholder); }
+
+  /* Colour. */
+  .el-color { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 42rem; }
+  .el-color-field { width: 12rem; }
+  .el-color-pick { display: inline-flex; flex: none; }
+  .el-color-native { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .el-color-native::-webkit-color-swatch-wrapper { padding: 0; }
+  .el-color-native::-webkit-color-swatch { border: 0; border-radius: 4px; }
+  .el-color-native::-moz-color-swatch { border: 0; border-radius: 4px; }
+  .el-color-native:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .el-color-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .el-color-swatch {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--c, var(--bg-sub)); color: var(--on-primary); cursor: pointer;
+    box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-color-swatch svg { opacity: 0; transition: opacity var(--dur-2) var(--ease-ui); }
+  .el-color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--c, var(--primary)); }
+  .el-color-swatch[aria-pressed="true"] svg { opacity: 1; }
+  .el-color-swatch:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+  /* One-time code. */
+  .el-otp-raw { width: 14ch; max-width: 100%; letter-spacing: 0.3em; }
+  .el-otp.is-ready > .el-otp-raw { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+  .el-otp-boxes { display: flex; gap: 8px; max-width: 100%; }
+  .el-otp-box {
+    flex: 1 1 0; min-width: 0; max-width: 44px; height: 48px; margin: 0; padding: 0; border: 0;
+    border-radius: var(--r-control); background: var(--raised); color: var(--text); box-shadow: var(--ring);
+    font: 600 20px/1 var(--mono); text-align: center; caret-color: var(--primary); transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-otp-box:hover { box-shadow: var(--ring-hover); }
+  .el-otp-box:focus, .el-otp-box:focus-visible { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+  .el-otp-boxes[aria-invalid="true"] .el-otp-box { box-shadow: var(--ring-danger); }
+
+  /* File drop. */
+  .el-drop { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 42rem; }
+  .el-drop-current { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; }
+  .el-drop-zone {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    min-height: 112px; padding: 20px 16px; border: 1px dashed var(--border-strong); border-radius: var(--r-card);
+    background: var(--bg-sub2); color: var(--text-2); text-align: center;
+    transition: border-color var(--dur-2) var(--ease-ui), background-color var(--dur-2) var(--ease-ui);
+  }
+  .el-drop-zone:hover, .el-drop.is-over .el-drop-zone { border-color: var(--primary); background: var(--primary-soft); }
+  .el-drop-zone:has(.el-drop-input:focus-visible) { border-color: var(--primary); box-shadow: var(--focus); }
+  .el-drop:has(.el-drop-input[aria-invalid="true"]) .el-drop-zone { border-color: var(--danger); }
+  .el-drop-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .el-drop-input:focus-visible { outline: none; }
+  .el-drop-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); color: var(--text-2); box-shadow: var(--ring); }
+  .el-drop-text { font-weight: 500; color: var(--text); }
+  .el-drop-files { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .el-drop-files li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--r-control); background: var(--bg-sub); font-size: 13px; animation: el-chart-fade var(--dur-3) var(--ease-out) both; }
+  .el-drop-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .el-drop-size { color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .el-drop-progress { height: 4px; border-radius: 2px; background: var(--bg-sub); overflow: hidden; }
+  .el-drop-progress > i { display: block; width: 0; height: 100%; background: var(--primary); transition: width var(--dur-2) linear; }
+
+  /* A text area that grows, and its count. */
+  .el-autotext { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 42rem; }
+  .el-autogrow { field-sizing: content; min-height: 64px; max-height: 320px; resize: vertical; }
+  .el-autotext-count { align-self: flex-end; font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-autotext-count.is-near { color: var(--danger-text); font-weight: 500; }
+
+  @media (max-width: 640px) {
+    .el-input, .el-textarea, .el-native-select, .el-control, .el-control-input, .el-control-select, .el-tags-entry { font-size: 16px; }
+  }
+  @media (pointer: coarse) {
+    .el-control, .el-native-select, .el-input:not(.el-textarea) { height: 44px; }
+    .el-tags { min-height: 44px; }
+    .el-otp-box { height: 52px; }
+    .el-searchbox-clear { width: 28px; height: 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .el-control, .el-native-select, .el-choice-card, .el-otp-box, .el-drop-zone, .el-color-swatch, .el-color-swatch svg { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-control, .el-native-select, .el-choice-card, .el-otp-box, .el-drop-zone, .el-color-swatch, .el-color-swatch svg) { transition: none; }
+}

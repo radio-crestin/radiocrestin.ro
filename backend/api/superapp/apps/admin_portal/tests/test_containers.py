@@ -1,0 +1,601 @@
+"""Drawers and dialogs (ui/containers.py): the contract every view answers by, and the
+admin's add, edit, section, quick-create, delete and archive views answering in them."""
+
+import json
+import re
+from unittest import mock
+
+from django.contrib.admin import helpers
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import resolve, reverse
+
+from ..audit.models import AuditEvent
+from ..package import here
+from ..ui import containers
+from .urls_containers import containers_site, scripted_site
+
+URLS = here(".tests.urls_containers")
+DRAWER = {"HX-Request": "true", "X-UI-Container": "drawer"}
+DIALOG = {"HX-Request": "true", "X-UI-Container": "dialog"}
+
+
+def _user(name, **flags):
+    return get_user_model().objects.create(username=name, email=f"{name}@example.com", is_active=True, **flags)
+
+
+def _media(response):
+    """The frame's widget media (frame.html): what containers.js loads before it shows the form."""
+    body = response.content.decode()
+    return body.split("<template data-ui-media>")[1].split("</template>")[0] if "data-ui-media" in body else ""
+
+
+def _url(model, view, *args):
+    app = "contenttypes" if model == "contenttype" else "auth"
+    return reverse(f"containers_test:{app}_{model}_{view}", args=args)
+
+
+class ContractTests(SimpleTestCase):
+    def test_the_container_a_request_asks_for(self):
+        factory = RequestFactory()
+        self.assertEqual(containers.container_of(factory.get("/", headers={"X-UI-Container": "drawer"})), "drawer")
+        self.assertEqual(containers.container_of(factory.get("/", headers={"X-UI-Container": "dialog"})), "dialog")
+        self.assertEqual(containers.container_of(factory.get("/", headers={"X-UI-Container": "sheet"})), "")
+        self.assertEqual(containers.container_of(factory.get("/")), "")
+
+    def test_link_attributes(self):
+        self.assertEqual(containers.opens("drawer"), {"data-ui-drawer": "", "data-no-prefetch": ""})
+        self.assertEqual(containers.opens("dialog", "sm")["data-ui-size"], "sm")
+        self.assertNotIn("data-ui-size", containers.opens("dialog", "huge"))
+        with self.assertRaises(ValueError):
+            containers.opens("popup")
+
+    def test_answers(self):
+        saved = containers.saved()
+        self.assertEqual((saved.status_code, json.loads(saved["HX-Trigger"])), (204, {"ui:saved": {}}))
+        self.assertEqual(json.loads(containers.saved("ui-detail")["HX-Trigger"]), {"ui:saved": {"refresh": ["ui-detail"]}})
+        group = Group(pk=7, name="Editors")
+        created = containers.created(group)
+        self.assertEqual(json.loads(created["HX-Trigger"]), {"ui:created": {"value": "7", "label": "Editors"}})
+        went = containers.go("/portal/x/")
+        self.assertEqual((went.status_code, went["HX-Redirect"]), (204, "/portal/x/"))
+
+    def test_words(self):
+        self.assertEqual(containers.section_slug("Billing information"), "billing-information")
+        self.assertEqual(containers.lower_first("Billing information"), "billing information")
+        self.assertEqual(containers.lower_first("VAT number"), "VAT number")
+        self.assertEqual(containers.deleted_words({"groups": 1}, "groups"), "")
+        self.assertEqual(
+            containers.deleted_words({"groups": 1, "permissions": 3, "users": 1}, "groups"),
+            "This also deletes 3 permissions and 1 user.",
+        )
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class AddTests(TestCase):
+    def setUp(self):
+        self.client.force_login(_user("boss", is_staff=True, is_superuser=True))
+
+    def test_the_drawer_shows_the_add_form(self):
+        response = self.client.get(_url("group", "add"), headers=DRAWER)
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertTrue(body.lstrip().startswith('<div class="el-c" data-ui-frame'))
+        self.assertIn('<h2 class="el-c-title" data-ui-title>Add group</h2>', body)
+        self.assertIn("<span>Add group</span>", body)  # the primary repeats the title
+        self.assertIn("data-dirty-guard", body)
+        self.assertIn('<summary class="el-fdisc"><span>Access</span>', body)  # the collapsed fieldset
+        self.assertIn('<span class="el-ff-opt">Optional</span>', body)  # the phone's chip on an optional field
+        self.assertNotIn("<details class=\"el-fsec el-fsec-disc\" open", body)  # closed on an add form
+        self.assertNotIn("_continue", body)  # no "Save and continue" / "Save and add another"
+        self.assertEqual(re.findall(r"\s(on[a-z]+)=[\"']", body), [])  # no inline handlers (CSP)
+
+    def test_errors_come_back_in_the_drawer(self):
+        response = self.client.post(_url("group", "add"), {"name": "", **_members(0)}, headers=DRAWER)
+        self.assertEqual(response.status_code, 422)
+        body = response.content.decode()
+        self.assertIn('aria-invalid="true"', body)
+        self.assertIn('aria-describedby="id_name_error"', body)
+        self.assertIn("Name is required.", body)
+        self.assertIn("data-dirty-start", body)
+
+    def test_after_create_the_new_records_page(self):
+        response = self.client.post(_url("group", "add"), {"name": "Writers", "_save": "1", **_members(0)}, headers=DRAWER)
+        group = Group.objects.get(name="Writers")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response["HX-Redirect"], _url("group", "change", group.pk))
+        self.assertTrue(LogEntry.objects.filter(object_id=str(group.pk), action_flag=ADDITION).exists())
+        self.assertNotIn("messages", response.cookies)  # the page is the confirmation: no toast
+
+    def test_a_parents_plus_locks_its_foreign_key(self):
+        kind = ContentType.objects.get_for_model(Group)
+        url = _url("permission", "add") + f"?content_type={kind.pk}"
+        body = self.client.get(url, headers=DRAWER).content.decode()
+        self.assertIn('class="el-flocked"', body)
+        self.assertIn(str(kind), body)
+        self.assertNotIn('name="content_type"', body)  # locked: no input to change it
+        response = self.client.post(url, {"name": "Can audit groups", "codename": "audit_group"}, headers=DRAWER)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(json.loads(response["HX-Trigger"]), {"ui:saved": {}})  # it appears on its parent's page
+        self.assertEqual(Permission.objects.get(codename="audit_group").content_type, kind)
+
+    def test_a_picker_offers_to_add_and_the_dialog_selects_the_new_record(self):
+        body = self.client.get(_url("permission", "add"), headers=DRAWER).content.decode()
+        self.assertIn(f'data-quick-add="{_url("contenttype", "add")}"', body)
+        self.assertNotIn("_popup=1", body)  # none of Django's popup windows in a drawer
+        self.assertIn("data-quick-add-words=", body)
+        url = _url("contenttype", "add") + "?_quick=shop"
+        dialog = self.client.get(url, headers=DIALOG).content.decode()
+        self.assertIn('value="shop"', dialog)  # the typed text in the first text field
+        self.assertRegex(dialog, r'<input[^>]*name="model"[^>]*data-autofocus')  # the cursor in the next one
+        self.assertNotIn("data-inline=", dialog)
+        response = self.client.post(url, {"app_label": "shop", "model": "basket"}, headers=DIALOG)
+        made = ContentType.objects.get(app_label="shop", model="basket")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(json.loads(response["HX-Trigger"]), {"ui:created": {"value": str(made.pk), "label": str(made)}})
+
+    def test_quick_create_answers_only_with_an_allowed_concrete_key(self):
+        # Django's view checks the POST's _to_field when there is one; the answer must not trust the URL's.
+        url = _url("user", "add") + "?_quick=Jane&_to_field=password"
+        data = {"username": "jane", "email": "jane@example.com", "is_active": "on",
+                "date_joined_0": "2026-01-01", "date_joined_1": "00:00:00", "_to_field": "id"}  # fmt: skip
+        response = self.client.post(url, data, headers=DIALOG)
+        jane = get_user_model().objects.get(username="jane")
+        self.assertEqual(json.loads(response["HX-Trigger"])["ui:created"]["value"], str(jane.pk))
+        self.assertNotIn("password", response["HX-Trigger"])
+        for name in ("password", "is_superuser", "get_full_name", "groups", "nothing"):
+            with self.subTest(to_field=name):
+                person = _user(f"p-{name}")
+                request = RequestFactory().post(f"/?_to_field={name}", {})
+                request.user = get_user_model().objects.get(username="boss")
+                admin = containers_site._registry[get_user_model()]
+                self.assertIsNone(admin._ui_picked_value(request, person))
+
+    def test_first_and_last_name_split_the_typed_text(self):
+        url = _url("user", "add") + "?_quick=Jane%20van%20Diaz"
+        initial = self.client.get(url, headers=DIALOG).context["adminform"].form.initial
+        self.assertEqual((initial["first_name"], initial["last_name"]), ("Jane", "van Diaz"))
+
+    def test_without_a_container_the_add_form_is_a_page(self):
+        response = self.client.get(_url("group", "add"))
+        self.assertContains(response, "<html")
+        self.assertContains(response, 'class="el-card el-c-page"')
+
+    def test_dates_are_the_browsers_own_fields_in_the_drawer(self):
+        url = reverse("scripted_test:auth_user_add")
+        body = self.client.get(url, headers=DRAWER).content.decode()
+        self.assertIn('<input type="date" name="date_joined_0"', body)
+        self.assertIn('<input type="time" name="date_joined_1"', body)
+        self.assertNotIn("DateTimeShortcuts", body)
+        data = {"username": "jane", "date_joined_0": "2026-03-01", "date_joined_1": "09:30"}
+        self.assertEqual(self.client.post(url, data, headers=DRAWER).status_code, 204)
+        joined = get_user_model().objects.get(username="jane").date_joined
+        self.assertEqual((joined.year, joined.month, joined.day, joined.minute), (2026, 3, 1, 30))
+
+    def test_a_time_keeps_its_seconds(self):
+        from datetime import time
+
+        from ..components.inputs import TimeInput
+
+        self.assertEqual(TimeInput().format_value(time(9, 30)), "09:30")
+        self.assertEqual(TimeInput().format_value(time(9, 30, 15)), "09:30:15")
+        self.assertIn('step="1"', TimeInput().render("t", time(9, 30, 15)))
+
+    def test_a_form_whose_widgets_bring_scripts_opens_in_its_container(self):
+        url = reverse("scripted_test:auth_group_add")
+        response = self.client.get(url, headers=DRAWER)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-ui-frame")
+        self.assertIn('<script src="/static/shop/widget.js"></script>', _media(response))
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class EditTests(TestCase):
+    def setUp(self):
+        self.client.force_login(_user("boss", is_staff=True, is_superuser=True))
+        self.group = Group.objects.create(name="Editors")
+        self.member = _user("ava")
+        self.member.groups.add(self.group)
+
+    def _edit(self, **query):
+        params = "&".join(f"{k}={v}" for k, v in (query or {"_edit": "1"}).items())
+        return f"{_url('group', 'change', self.group.pk)}?{params}"
+
+    def test_the_drawer_shows_the_whole_form_with_its_inline_as_rows(self):
+        body = self.client.get(self._edit(), headers=DRAWER).content.decode()
+        self.assertIn("data-ui-title>Edit group</h2>", body)
+        self.assertIn("<span>Update group</span>", body)
+        self.assertIn('<details class="el-fsec el-fsec-disc">', body)  # closed, as in Django's admin
+        self.assertIn('data-inline="', body)
+        self.assertIn(f">{self.member}</span>", body)  # the member's summary row
+        self.assertIn("__prefix__", body)  # the template of a new row
+
+    def test_a_save_closes_and_the_page_shows_it(self):
+        url = self._edit()
+        data = {"name": "Chief editors", "_save": "1", **_members(1, self.group, self.member)}
+        response = self.client.post(url, data, headers=DRAWER)
+        self.assertEqual(response.status_code, 204, response.content[:400])
+        self.assertEqual(json.loads(response["HX-Trigger"]), {"ui:saved": {}})
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, "Chief editors")
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.group.pk), action_flag=CHANGE).exists())
+
+    def test_an_inline_row_added_in_the_drawer_saves_with_it(self):
+        other = _user("liam")
+        data = {"name": "Editors", **_members(2, self.group, self.member, extra=[other])}
+        self.assertEqual(self.client.post(self._edit(), data, headers=DRAWER).status_code, 204)
+        self.assertEqual(set(self.group.user_set.values_list("username", flat=True)), {"ava", "liam"})
+
+    def test_a_section_edits_just_its_fields_in_a_dialog(self):
+        url = self._edit(_fieldset="access")
+        body = self.client.get(url, headers=DIALOG).content.decode()
+        self.assertIn("data-ui-title>Edit access</h2>", body)
+        self.assertIn("<span>Update</span>", body)
+        self.assertIn('name="permissions"', body)
+        self.assertNotIn('name="name"', body)
+        self.assertNotIn("data-inline=", body)  # a dialog has no inlines
+        permission = Permission.objects.first()
+        response = self.client.post(url, {"permissions": [permission.pk]}, headers=DIALOG)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(list(self.group.permissions.all()), [permission])
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, "Editors")
+
+    def test_an_unknown_section_is_not_found(self):
+        self.assertEqual(self.client.get(self._edit(_fieldset="nothing"), headers=DIALOG).status_code, 404)
+
+    def test_read_only_fields_are_a_locked_strip(self):
+        url = _url("user", "change", self.member.pk) + "?_edit=1"
+        body = self.client.get(url, headers=DRAWER).content.decode()
+        self.assertIn('class="el-flocked"', body)
+        self.assertIn("<dt>Date joined</dt>", body)
+        self.assertIn('class="el-fline" data-cols="2"', body)  # first and last name side by side
+
+    def test_without_a_container_the_edit_form_is_a_page_that_saves_back_to_the_record(self):
+        url = self._edit()
+        self.assertContains(self.client.get(url), 'class="el-card el-c-page"')
+        response = self.client.post(url, {"name": "Copy desk", **_members(1, self.group, self.member)})
+        self.assertRedirects(response, _url("group", "change", self.group.pk), fetch_redirect_response=False)
+
+    def test_only_who_may_change_it(self):
+        self.client.force_login(_user("viewer", is_staff=True))
+        self.assertEqual(self.client.get(self._edit(), headers=DRAWER).status_code, 403)
+        self.assertEqual(self.client.get(_url("group", "add"), headers=DRAWER).status_code, 403)
+
+    def test_a_dialog_costs_less_than_the_record_page(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as page:
+            self.client.get(_url("group", "change", self.group.pk))
+        with CaptureQueriesContext(connection) as dialog:
+            self.client.get(self._edit(_fieldset="group"), headers=DIALOG)
+        self.assertLess(len(dialog), len(page))
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class DeleteAndArchiveTests(TestCase):
+    def setUp(self):
+        self.boss = _user("boss", is_staff=True, is_superuser=True)
+        self.client.force_login(self.boss)
+
+    def test_delete_asks_in_a_small_dialog_then_goes_to_the_list(self):
+        group = Group.objects.create(name="Editors")
+        url = _url("group", "delete", group.pk)
+        body = self.client.get(url, headers=DIALOG).content.decode()
+        self.assertIn('data-ui-size="sm"', body)
+        self.assertIn("Delete group Editors?", body)
+        self.assertIn("This can't be undone.", body)
+        self.assertIn("el-btn-danger", body)
+        response = self.client.post(url, {"post": "yes"}, headers=DIALOG)
+        self.assertEqual((response.status_code, response["HX-Redirect"]), (204, _url("group", "changelist")))
+        self.assertFalse(Group.objects.filter(pk=group.pk).exists())
+
+    def test_archive_and_unarchive(self):
+        person = _user("ava")
+        url = _url("user", "archive", person.pk)
+        body = self.client.get(url, headers=DIALOG).content.decode()
+        self.assertIn("Archive user ava?", body)
+        self.assertIn("Archived people can&#x27;t sign in.", body)
+        self.assertIn("el-btn-primary", body)  # it can be undone: not red
+        response = self.client.post(url, headers=DIALOG)
+        self.assertEqual(json.loads(response["HX-Trigger"]), {"ui:saved": {}})
+        person.refresh_from_db()
+        self.assertFalse(person.is_active)
+        self.assertIn("Unarchive user ava?", self.client.get(url, headers=DIALOG).content.decode())
+        self.client.post(url, headers=DIALOG)
+        person.refresh_from_db()
+        self.assertTrue(person.is_active)
+
+    def test_archive_and_unarchive_are_audited(self):
+        person = _user("ava")
+        url = _url("user", "archive", person.pk)
+        self.client.post(url)  # the page
+        self.client.post(url, headers=DIALOG)
+        entries = AuditEvent.objects.filter(object_type="auth.user", object_id=str(person.pk)).order_by("id")
+        self.assertEqual(
+            [(e.action, e.actor, e.details.get("summary")) for e in entries],
+            [("auth.user.change", self.boss, "Archived."), ("auth.user.change", self.boss, "Unarchived.")],
+        )
+
+    def test_a_save_that_changed_nothing_is_not_audited(self):
+        person = _user("ava")
+        model_admin = containers_site._registry[get_user_model()]
+        request = RequestFactory().post("/")
+        request.user = self.boss
+        for message in ([], "", "  "):
+            model_admin.log_change(request, person, message)
+        self.assertFalse(AuditEvent.objects.filter(object_type="auth.user").exists())
+
+    def test_a_record_in_use_can_only_be_archived(self):
+        person = _user("ava")
+        LogEntry.objects.create(user=person, action_flag=ADDITION, object_repr="x")
+        url = _url("user", "delete", person.pk)
+        body = self.client.get(url, headers=DIALOG).content.decode()
+        self.assertIn("Users that are in use can only be archived.", body)
+        self.assertIn(_url("user", "archive", person.pk), body)
+        self.assertNotIn("el-btn-danger", body)
+        self.assertEqual(self.client.post(url, {"post": "yes"}, headers=DIALOG).status_code, 403)
+        self.assertTrue(get_user_model().objects.filter(pk=person.pk).exists())
+
+    def test_delete_selected_keeps_a_record_in_use_too(self):
+        person, unused = _user("ava"), _user("ben")
+        LogEntry.objects.create(user=person, action_flag=ADDITION, object_repr="x")
+        chosen = {"action": "delete_selected", helpers.ACTION_CHECKBOX_NAME: [person.pk, unused.pk], "post": "yes"}
+        response = self.client.post(_url("user", "changelist"), chosen)
+        self.assertContains(response, "Users that are in use can only be archived.")
+        self.assertEqual(set(get_user_model().objects.filter(pk__in=[person.pk, unused.pk])), {person, unused})
+        self.assertTrue(LogEntry.objects.filter(user=person).exists())
+
+
+def _members(count, group=None, *members, extra=()):
+    """The members inline's management form and rows (existing members first, then new ones)."""
+    prefix = "User_groups"  # Django's default prefix for the through model's inline
+    data = {f"{prefix}-TOTAL_FORMS": str(count), f"{prefix}-INITIAL_FORMS": str(len(members)),
+            f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "1000"}  # fmt: skip
+    through = get_user_model().groups.through
+    for index, member in enumerate(members):
+        row = through.objects.get(group=group, user=member)
+        data.update({f"{prefix}-{index}-id": str(row.pk), f"{prefix}-{index}-user": str(member.pk),
+                     f"{prefix}-{index}-group": str(group.pk)})  # fmt: skip
+    for offset, person in enumerate(extra, start=len(members)):
+        data.update({f"{prefix}-{offset}-user": str(person.pk), f"{prefix}-{offset}-group": str(group.pk) if group else ""})
+    return data
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class DrawerInTheAddressTests(TestCase):
+    """`?drawer=<path>` is the page's state (containers.js reopens it): a change list neither reads it as a lookup
+    (Django would redirect to ?e=1) nor carries it into its own links."""
+
+    def setUp(self):
+        self.client.force_login(_user("boss", is_staff=True, is_superuser=True))
+        Group.objects.create(name="Editors")
+        Group.objects.create(name="Writers")
+        self.drawer = "drawer=" + _url("group", "add").replace("/", "%2F")
+
+    def _list(self, site, query):
+        return self.client.get(reverse(f"{site}:auth_group_changelist") + "?" + query)
+
+    def test_the_themes_list_and_djangos_ignore_it(self):
+        for site in ("containers_test", "scripted_test"):
+            with self.subTest(site=site):
+                response = self._list(site, f"q=Edit&{self.drawer}")
+                self.assertEqual(response.status_code, 200)  # not a redirect to ?e=1
+                cl = response.context["cl"]
+                self.assertEqual([group.name for group in cl.result_list], ["Editors"])  # the search still applies
+                self.assertEqual(cl.get_query_string({"p": 2}), "?p=2&q=Edit")  # pages
+                self.assertEqual(cl.get_query_string({"o": "1"}), "?o=1&q=Edit")  # sorting
+                self.assertNotIn('name="drawer"', response.content.decode())  # the search form's hidden fields
+
+    def test_a_form_goes_back_to_the_list_without_the_drawer(self):
+        admin = containers_site._registry[Group]
+        request = RequestFactory().get(reverse("containers_test:auth_group_changelist") + f"?q=Edit&{self.drawer}")
+        request.resolver_match = resolve(reverse("containers_test:auth_group_changelist"))
+        request.user = get_user_model().objects.get(username="boss")
+        self.assertEqual(admin.get_preserved_filters(request), "_changelist_filters=q%3DEdit")
+
+
+class SavedDrawerScriptTests(SimpleTestCase):
+    """A drawer's save that reloads the page (a list: no region to load again) takes the drawer out of the address at
+    once, before the reload: Back over its entry (history.back, asynchronous) used to come after the reload, which
+    opened the drawer again from the address (containers.js, checked in the built ui.js)."""
+
+    def setUp(self):
+        from .test_shell_layout import THEME  # noqa: PLC0415
+
+        self.js = (THEME / "ui.js").read_text(encoding="utf-8")
+
+    def test_the_drawer_leaves_the_address_before_the_page_reloads(self):
+        start = re.search(r"saved\(\w+\)\{", self.js).start()
+        saved = self.js[start : self.js.index("created(", start)]  # Container.saved, up to the next method
+        drop, close, reload = (saved.index(word) for word in ("this.dropAddress()", "this.close(", "location.reload()"))
+        self.assertLess(drop, close)  # at once, before the drawer closes
+        self.assertLess(close, reload)
+        self.assertRegex(saved, r"this\.close\(\{refocus:!1,history:!\w+\}\)")  # and no Back over its entry then
+
+    def test_its_entry_becomes_the_pages_own_address(self):
+        drop = re.search(r"dropAddress\(\)\{.*?replaceState\([^)]*\)\)", self.js).group(0)
+        self.assertIn("this.pushed=!1", drop)  # Back from it is the page's, as before the drawer opened
+        self.assertRegex(drop, r"delete \w+\.uiDrawer")
+        self.assertRegex(drop, r'replaceState\(\w+,"",\w+\(\)\)')  # the address without ?drawer=
+
+
+class GalleryContainerTests(TestCase):
+    """The gallery's sample drawer, dialog and confirmation (ui/gallery.py): fragments that close once saved."""
+
+    def setUp(self):
+        self.client.force_login(_user("boss", is_staff=True, is_superuser=True))
+        self.url = reverse("admin:ui_gallery")
+
+    def test_the_gallery_opens_them(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertIn('id="g-containers"', body)
+        self.assertIn("data-ui-drawer", body)
+
+    def test_the_sample_drawer_checks_and_closes(self):
+        body = self.client.get(self.url + "?part=c-drawer", headers=DRAWER).content.decode()
+        self.assertIn("data-ui-title>Add sample</h2>", body)
+        self.assertEqual(self.client.post(self.url + "?part=c-drawer", {}, headers=DRAWER).status_code, 422)
+        saved = self.client.post(self.url + "?part=c-drawer", {"name": "Ava"}, headers=DRAWER)
+        self.assertEqual(saved.status_code, 204)
+        confirm = self.client.get(self.url + "?part=c-confirm", headers=DIALOG).content.decode()
+        self.assertIn('data-ui-size="sm"', confirm)
+        self.assertIn('data-body="plain"', confirm)  # a short confirmation: white, no dividers
+
+    def test_a_dialog_of_fields_has_the_grey_body_and_option_cards(self):
+        body = self.client.get(self.url + "?part=c-dialog", headers=DIALOG).content.decode()
+        self.assertIn('data-body="sub"', body)
+        self.assertIn('<span class="el-choice-aside">€0.00</span>', body)
+        self.assertIn('class="el-choice-desc"', body)
+
+
+class WithoutDrawerFilterTests(SimpleTestCase):
+    def test_the_open_drawer_is_dropped_and_the_rest_kept(self):
+        from ..templatetags.ui import ui_without_drawer
+
+        self.assertEqual(
+            ui_without_drawer("/portal/x/?q=Ava&drawer=%2Fportal%2Fx%2Fadd%2F&p=2"), "/portal/x/?q=Ava&p=2"
+        )
+        self.assertEqual(ui_without_drawer("/portal/x/"), "/portal/x/")
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class DjangoWidgetsTests(TestCase):
+    """Django's two-box selector (filter_horizontal) and calendar (`ui_native_dates = False`) edit in the drawer: their
+    scripts come with the frame, and the theme (django_widgets.js) sets them up there and chooses every picked option
+    before htmx sends the form."""
+
+    def setUp(self):
+        self.client.force_login(_user("boss", is_staff=True, is_superuser=True))
+        self.person = _user("jane")
+        self.editors = Group.objects.create(name="Editors")
+        self.change = reverse("django_widgets_test:auth_user_change", args=[self.person.pk]) + "?_edit=1"
+
+    def test_the_selector_and_the_calendar_open_in_the_drawer(self):
+        response = self.client.get(self.change, headers=DRAWER)
+        self.assertEqual(response.status_code, 200)
+        media = _media(response)
+        for script in ("admin/js/SelectFilter2.js", "admin/js/calendar.js", "admin/js/admin/DateTimeShortcuts.js"):
+            self.assertLess(media.index(reverse("admin:jsi18n")), media.index(script))
+        self.assertContains(response, 'class="selectfilter"')
+        self.assertContains(response, "vDateField")
+        saved = self.client.post(self.change, {"username": "jane", "groups": [self.editors.pk],
+                                               "date_joined_0": "2026-03-01", "date_joined_1": "09:30:00"},
+                                 headers=DRAWER)  # fmt: skip
+        self.assertEqual(saved.status_code, 204)
+        self.assertEqual(list(self.person.groups.all()), [self.editors])
+
+    def test_the_theme_sets_them_up_in_a_container(self):
+        from .test_shell_layout import THEME  # noqa: PLC0415
+
+        js = (THEME / "ui.js").read_text(encoding="utf-8")
+        self.assertIn('"select.selectfilter, select.selectfilterstacked"', js)  # on formset:added
+        self.assertIn(".addCalendar(", js)
+        self.assertIn(".addClock(", js)
+        self.assertIn(".select_all(", js)  # every chosen option, before htmx reads the form
+        self.assertIn('".selectfilter"', js)  # the combo leaves the selector's own select alone
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class WidgetMediaTests(TestCase):
+    """A form whose widgets bring scripts and stylesheets opens in its container like any other (its media in the
+    frame, loaded by containers.js before it shows), unless the admin keeps editing on pages (`ui_edit_in_page`);
+    who may open and save it doesn't change."""
+
+    def setUp(self):
+        self.client.force_login(_user("boss", is_staff=True, is_superuser=True))
+        self.group = Group.objects.create(name="Editors")
+        self.admin = scripted_site._registry[Group]
+        self.change = reverse("scripted_test:auth_group_change", args=[self.group.pk])
+
+    def test_the_edit_drawer_brings_the_widgets_media_after_the_javascript_catalog(self):
+        response = self.client.get(f"{self.change}?_edit=1", headers=DRAWER)
+        self.assertEqual(response.status_code, 200)
+        media = _media(response)
+        catalog = f'<script src="{reverse("admin:jsi18n")}"></script>'
+        self.assertLess(media.index(catalog), media.index('<script src="/static/shop/widget.js"></script>'))
+        self.assertIn('<link href="/static/shop/widget.css" media="all" rel="stylesheet">', media)
+        self.assertContains(response, 'name="name"')
+
+    def test_it_saves_in_the_container(self):
+        response = self.client.post(f"{self.change}?_edit=1", {"name": "Copy desk"}, headers=DRAWER)
+        self.assertEqual((response.status_code, json.loads(response["HX-Trigger"])), (204, {"ui:saved": {}}))
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, "Copy desk")
+        invalid = self.client.post(f"{self.change}?_edit=1", {"name": ""}, headers=DRAWER)
+        self.assertEqual(invalid.status_code, 422)
+        self.assertIn("shop/widget.js", _media(invalid))  # set up again after the errors come back
+
+    def test_the_header_opens_the_same_form_as_a_page(self):
+        url = f"{self.change}?_edit=1"
+        body = self.client.get(url, headers=DRAWER).content.decode()
+        self.assertIn(f'href="{url}" data-ui-page aria-label="Open as page"', body)
+        page = self.client.get(url)
+        self.assertContains(page, 'class="el-card el-c-page"')
+        self.assertContains(page, '<script src="/static/shop/widget.js"></script>')  # in the page's head
+        quick = self.client.get(reverse("scripted_test:auth_group_add") + "?_quick=Ops", headers=DIALOG)
+        self.assertNotIn("data-ui-page", quick.content.decode())  # a picker waits for it in the drawer
+
+    def test_a_phone_hides_the_button_not_the_page(self):
+        # The header's "Open as page" and the page's card once shared .el-c-page: a phone hid every form page.
+        from .test_shell_layout import THEME, rules  # noqa: PLC0415
+
+        body = self.client.get(f"{self.change}?_edit=1", headers=DRAWER).content.decode()
+        self.assertIn('el-c-open-page" href=', body)
+        css = (THEME / "ui.css").read_text(encoding="utf-8")
+        self.assertIn("display:none", rules(css, ".el-c-open-page"))
+        self.assertNotIn("display:none", "".join(rules(css, ".el-c-page")))
+
+    def test_a_form_without_widget_media_brings_none(self):
+        response = self.client.get(_url("group", "change", Group.objects.create(name="Plain").pk) + "?_fieldset=group",
+                                   headers=DIALOG)  # fmt: skip
+        self.assertNotIn("data-ui-media", response.content.decode())
+
+    def test_one_field_dialog_brings_its_widgets_media(self):
+        url = reverse("scripted_test:auth_group_field", args=[self.group.pk, "name"])
+        response = self.client.get(url, headers=DIALOG)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("shop/widget.js", _media(response))
+        self.assertContains(self.client.get(url), '<script src="/static/shop/widget.js"></script>')  # as a page
+
+    def test_an_admin_can_keep_editing_on_pages(self):
+        field = reverse("scripted_test:auth_group_field", args=[self.group.pk, "name"])
+        with mock.patch.object(type(self.admin), "ui_edit_in_page", True):
+            for url, kind in ((f"{self.change}?_edit=1", DRAWER), (field, DIALOG)):
+                with self.subTest(url):
+                    response = self.client.get(url, headers=kind)
+                    self.assertEqual((response.status_code, response["HX-Redirect"]), (204, url))
+                    self.assertEqual(self.client.get(url).status_code, 200)  # the page
+            add = reverse("scripted_test:auth_group_add")
+            self.assertEqual(self.client.get(add, headers=DRAWER).status_code, 200)  # adding: ui_add_container
+            saved = self.client.post(f"{self.change}?_edit=1", {"name": "Desk"})
+            self.assertRedirects(saved, self.change, fetch_redirect_response=False)
+
+    def test_who_may_open_and_save_it_is_unchanged(self):
+        self.client.force_login(_user("viewer", is_staff=True))
+        self.assertEqual(self.client.get(f"{self.change}?_edit=1", headers=DRAWER).status_code, 403)
+        self.assertEqual(self.client.post(f"{self.change}?_edit=1", {"name": "X"}, headers=DRAWER).status_code, 403)
+        field = reverse("scripted_test:auth_group_field", args=[self.group.pk, "name"])
+        self.assertEqual(self.client.get(field, headers=DIALOG).status_code, 404)
+        self.assertEqual(self.client.get(reverse("scripted_test:auth_group_add"), headers=DRAWER).status_code, 403)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, "Editors")
+
+    def test_the_widget_media_of_a_form_and_its_formsets(self):
+        from django import forms
+
+        from .urls_containers import ScriptedWidget
+
+        class Row(forms.Form):
+            note = forms.CharField(widget=ScriptedWidget)
+
+        rows = forms.formset_factory(Row)()
+        self.assertIsNone(containers.widget_media(forms.Form()))
+        media = containers.widget_media(forms.Form(), [rows])
+        self.assertEqual(media._js, [reverse("admin:jsi18n"), "shop/widget.js"])
+        self.assertEqual(media._css, {"all": ["shop/widget.css"]})
+        self.assertIsNone(containers.widget_media(None))

@@ -100,12 +100,14 @@ class PrivilegedAccountTests(TestCase):
 
     def test_superuser_status_and_admin_emails_are_read_only_for_admins(self):
         self.login(self.admin)
-        own = self.client.get(reverse("admin:authentication_user_change", args=[self.admin.pk]))
-        self.assertNotContains(own, 'name="is_superuser"')
-        other = self.client.get(reverse("admin:authentication_user_change", args=[self.other_admin.pk]))
-        self.assertNotContains(other, 'name="email"')
-        member = self.client.get(reverse("admin:authentication_user_change", args=[self.member.pk]))
-        self.assertContains(member, 'name="email"')
+
+        def edit_form(user):
+            # The change URL shows admin-portal's read-only record page; its form is the "Edit" one (?_edit=1).
+            return self.client.get(reverse("admin:authentication_user_change", args=[user.pk]), {"_edit": "1"})
+
+        self.assertNotContains(edit_form(self.admin), 'name="is_superuser"')
+        self.assertNotContains(edit_form(self.other_admin), 'name="email"')
+        self.assertContains(edit_form(self.member), 'name="email"')
 
     def test_only_a_superuser_invites_another_admin(self):
         self.login(self.admin)

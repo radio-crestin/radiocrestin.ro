@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+Export (ui/data_exchange.py DataExchangeAdminMixin, ui/list_export.py) opened as a page (a new tab, no JavaScript, or
+the form back with an error); over the list it opens in a dialog (export_container.html).
+{% endcomment %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_page.title crumbs=ui_page.crumbs %}{% endcomponent %}
+        <section class="el-card el-add-page" x-data="elExportFields">
+            <p class="el-muted el-exchange-step" data-export-scope>{{ ui_exchange.scope }}</p>
+            <div class="el-dialog-body">{% include "ui/admin/export_form.html" %}</div>
+            <div class="el-dialog-foot">
+                <a class="el-btn" href="{{ ui_exchange.list_url }}">{% trans "Cancel" %}</a>
+                <button type="submit" form="ui-export-form" class="el-btn el-btn-primary" x-bind:disabled="!ready"{% if not ui_exchange.count %} disabled{% endif %}>{% icon "download" size=14 %}{% trans "Export" %}</button>
+            </div>
+        </section>
+    </div>
+{% endblock %}

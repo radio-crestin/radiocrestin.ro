@@ -14,9 +14,10 @@ from ..audit import acting, record
 from ..audit.forwarding import forward_pending, frame
 from ..audit.models import AppendOnlyError, AuditEvent, AuditOutbox, Category, Result
 from ..audit.services import REDACTED, bound_details, client_address
-from .urls import CALLS
+from ..package import here
+from .urls import CALLS, audit_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 PASSWORD = "audit-test-password-1"
 
 
@@ -211,6 +212,68 @@ class AutomaticAdminEntriesTests(TestCase):
         self.client.post(reverse("audit_test:auth_group_touch_one", args=[group.pk]))
         self.assertEqual(AuditEvent.objects.exclude(category=Category.SIGN_IN).count(), 0)
         self.assertEqual(CALLS, [f"touch:{group.pk}"])
+
+
+@override_settings(ROOT_URLCONF=URLS, SUPERAPP_AUDIT_FORWARDING={"host": "siem.invalid"})
+class RefusedAndFailedEntriesOutliveTheRollbackTests(TestCase):
+    """A denied or failed entry stays when the request's transaction rolls back: ATOMIC_REQUESTS on or off, and in
+    the admin's change form (a submit-line action), which is always atomic."""
+
+    def setUp(self):
+        self.group = Group.objects.create(name="Editors")
+
+    def _atomic_requests(self, on: bool):
+        settings_dict = connection.settings_dict
+        self.addCleanup(settings_dict.__setitem__, "ATOMIC_REQUESTS", settings_dict["ATOMIC_REQUESTS"])
+        settings_dict["ATOMIC_REQUESTS"] = on
+
+    def _kept(self):
+        events = AuditEvent.objects.exclude(category=Category.SIGN_IN).order_by("id")
+        self.assertEqual(AuditOutbox.objects.filter(event__in=events).count(), events.count())
+        return [(e.action, e.result) for e in events]
+
+    def _refuse_and_break(self):
+        self.client.force_login(_user("admin", is_staff=True, is_superuser=True))
+        self.client.post(reverse("audit_test:auth_group_refuse_one", args=[self.group.pk]))
+        with self.assertRaises(RuntimeError):
+            self.client.post(reverse("audit_test:auth_group_break_one", args=[self.group.pk]))
+        model_admin = audit_site._registry[Group]
+        model_admin.actions_submit_line = ["break_one"]
+        self.addCleanup(delattr, model_admin, "actions_submit_line")
+        with self.assertRaises(RuntimeError):
+            self.client.post(reverse("audit_test:auth_group_change", args=[self.group.pk]),
+                             {"name": "Writers", "auth_group_break_one": "1"})  # fmt: skip
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, "Editors")  # the save rolled back with the action
+        self.assertEqual(
+            self._kept(),
+            [
+                ("auth.group.action.refuse_one", Result.DENIED),
+                ("auth.group.action.break_one", Result.FAILED),
+                ("auth.group.action.break_one", Result.FAILED),
+            ],
+        )
+
+    def _refuse_an_export(self):
+        self.client.force_login(_user("clerk", is_staff=True))
+        self.assertEqual(self.client.get(reverse("exchange_test:auth_group_export")).status_code, 403)
+        self.assertEqual(self._kept(), [("data.export", Result.DENIED)])
+
+    def test_actions_with_atomic_requests(self):
+        self._atomic_requests(True)
+        self._refuse_and_break()
+
+    def test_actions_without_atomic_requests(self):
+        self._atomic_requests(False)
+        self._refuse_and_break()
+
+    def test_an_export_with_atomic_requests(self):
+        self._atomic_requests(True)
+        self._refuse_an_export()
+
+    def test_an_export_without_atomic_requests(self):
+        self._atomic_requests(False)
+        self._refuse_an_export()
 
 
 class SignInTests(TestCase):

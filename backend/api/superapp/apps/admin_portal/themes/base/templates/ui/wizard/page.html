@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+A wizard opened directly (ui/wizard.py; no container, e.g. a new tab): the record's crumbs, then the step in a card
+(_step.html) with the drawer's footer; Cancel goes back to the record, Confirm too once done.
+{% endcomment %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_wizard.step.title summary=ui_wizard.heading crumbs=ui_page.crumbs %}{% endcomponent %}
+        <section class="el-card el-c-page el-wizard">
+            <form class="el-c-form" method="post" action="{{ ui_wizard.url }}" novalidate data-dirty-guard x-data="elDirtyForm"{% if ui_wizard.invalid %} data-dirty-start{% endif %}>
+                {% csrf_token %}
+                <div class="el-c-body">
+                    {% if ui_wizard.errors %}<div class="el-c-errors" role="alert">{% component "ui/components/callout.html" with tone="bad" icon="error" %}{% for error in ui_wizard.errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}</div>{% endif %}
+                    <fieldset class="el-c-fields" data-ui-fields>{% include "ui/wizard/_step.html" %}</fieldset>
+                </div>
+                <footer class="el-c-foot">
+                    {% if ui_wizard.first %}<a class="el-btn el-btn-sm" href="{{ ui_wizard.record_url }}" data-dirty-skip>{% translate "Cancel" %}</a>{% else %}<button type="submit" class="el-btn el-btn-sm" name="_wizard_go" value="back" formnovalidate data-dirty-skip>{% translate "Back" %}</button>{% endif %}
+                    {% if not ui_wizard.blocked %}{% if ui_wizard.last %}{% include "ui/containers/_primary.html" with label=ui_wizard.confirm name="_wizard_go" value="confirm" %}{% else %}{% translate "Next" as next %}{% include "ui/containers/_primary.html" with label=next name="_wizard_go" value="next" %}{% endif %}{% endif %}
+                </footer>
+            </form>
+        </section>
+    </div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% load i18n ui %}{% comment %}
+"Edit columns" in a list's toolbar (ui/columns.py; themes/dashboard/DESIGN_SYSTEM.md §10): a box per column, the
+person's choice saved for them and this list. The first column (and the admin's link and editable columns) can't
+be hidden. On the theme's list it also offers the rows per page (links that keep the list's state: `per` in the
+URL). Its own form: the table's form (actions) is a sibling, never a parent. Context: column_choice
+[(name, label, shown, fixed)], columns_field, ui_per_choices (optional) [{n, href, current}].
+{% endcomment %}<div class="el-menu el-colpick" x-data="elMenu" data-columns>
+    <button type="button" class="el-btn el-btn-sm" x-ref="trigger" aria-haspopup="true" x-bind:aria-expanded="open" x-on:click="toggle()" aria-controls="ui-columns-pop">
+        {% icon "columns" size=14 %}{% trans "Edit columns" %}
+    </button>
+    <div class="el-pop el-menu-pop el-colpick-pop" id="ui-columns-pop" role="group" aria-label="{% trans 'Edit columns' %}" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-end.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)">
+        <form method="post" hx-boost="false">
+            {% csrf_token %}
+            <input type="hidden" name="{{ columns_field }}" value="1">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="el-pop-head">{% trans "Show these columns" %}</div>
+            <div class="el-pop-list">
+                {% for name, label, shown, fixed in column_choice %}
+                    <label class="el-pop-opt el-colpick-opt{% if fixed %} el-colpick-fixed{% endif %}">
+                        <input type="checkbox" name="columns" value="{{ name }}"{% if shown %} checked{% endif %}{% if fixed %} disabled{% endif %}>
+                        <span class="el-opt-main">{{ label|capfirst }}</span>
+                        {% if fixed %}{% icon "lock" size=13 css="el-opt-ic" %}<span class="el-sr">{% trans "Always shown" %}</span>{% endif %}
+                    </label>
+                {% endfor %}
+            </div>
+            <div class="el-colpick-foot">
+                <span class="el-hint">{% trans "Remembered for you." %}</span>
+                <button type="submit" class="el-btn el-btn-sm el-btn-primary">{% trans "Show" %}</button>
+            </div>
+        </form>
+        {% if ui_per_choices %}
+            <div class="el-colpick-per" role="group" aria-labelledby="ui-per-title">
+                <span class="el-pop-head" id="ui-per-title">{% trans "Rows per page" %}</span>
+                <span class="el-colpick-per-opts">{% for per in ui_per_choices %}<a class="el-colpick-per-opt el-num" href="{{ per.href }}" hx-get="{{ per.href }}" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true"{% if per.current %} aria-current="true"{% endif %} x-on:click="close()">{{ per.n }}</a>{% endfor %}</span>
+            </div>
+        {% endif %}
+    </div>
+</div>

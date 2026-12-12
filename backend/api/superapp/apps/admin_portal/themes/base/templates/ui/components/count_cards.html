@@ -1,0 +1,15 @@
+{% load i18n ui %}{% comment %}
+Saved views as count cards (themes/dashboard/DESIGN_SYSTEM.md §9 "Count cards"): a row of 38 px cards, the label and
+the number of rows behind it; the selected one has a 2 px border. They scroll sideways in one row on a phone.
+Arguments: items [{label, count, href, current}], label (the row's name for screen readers), swap (the cards
+fetch with htmx: the element around them names hx-target), children (after the cards: a "More" menu).
+    {% include "ui/components/count_cards.html" with items=cl.ui_views label=_("Saved views") swap=1 %}
+{% endcomment %}<nav class="el-ccards" aria-label="{{ label|default:_('Saved views') }}">
+    {% for item in items %}{% if not item.more %}
+        <a class="el-ccard" href="{{ item.href }}"{% if swap %} hx-get="{{ item.href }}"{% endif %}{% if item.current %} aria-current="true"{% endif %}>
+            <span class="el-ccard-label">{{ item.label }}</span>
+            <span class="el-ccard-count el-num">{{ item.count|floatformat:"g" }}</span>
+        </a>
+    {% endif %}{% endfor %}
+    {{ children }}
+</nav>

@@ -1,0 +1,7 @@
+{% load i18n ui unfold %}{% comment %}
+The review in the dialog over the editor (ui/editor.py review_view; ui/containers/frame.html, 944 px): the title names
+the document ("Review €1,500.00 invoice for Orbit Labs"), what went wrong (a ValidationError from review_document)
+in the banner, the choices and the preview (review_body.html), Cancel and the primary. The frame posts into the
+dialog: the answer goes to the record's page (HX-Redirect) or comes back with its errors (422).
+{% endcomment %}{% capture as foot silent %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel>{% translate "Cancel" %}</button>{% include "ui/containers/_primary.html" with label=ui_review.primary name="_review" value="1" attrs="data-review-primary" %}{% endcapture %}
+{% component "ui/containers/frame.html" with title=ui_review.title size="lg" action=ui_review.url errors=ui_review.errors guard=False foot=foot css="el-review" attrs='x-data="elReview"' %}{% include "ui/editor/review_body.html" %}{% endcomponent %}

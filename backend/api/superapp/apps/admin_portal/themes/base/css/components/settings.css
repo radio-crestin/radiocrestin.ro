@@ -1,0 +1,232 @@
+/* Settings (themes/dashboard/DESIGN_SYSTEM.md §15; settings_groups/templates/admin_portal/settings_groups/): the index's
+ * search and cards (three columns, two on a tablet, one on a phone), a settings page's sections (the heading on top,
+ * rows with the label on the left and the control on the right, hairlines between, Cancel and Save at the end), the
+ * radio tiles of Appearance (with a small picture of each mode and density), the notification preferences' table and
+ * Personal details (Stripe's: sections with their actions on the title's row, label / value lists, compact tables). */
+@layer components {
+  /* The index: Stripe's cards, a tinted icon tile, the title in the accent, two lines of description, a tint on hover. */
+  .el-set-index { display: flex; flex-direction: column; gap: 40px; min-width: 0; max-width: 1200px; } /* Stripe's: 1200 of the page's 1280 */
+  .el-set-search { max-width: 360px; }
+  .el-set-search .el-input { height: 36px; }
+  .el-set-sec { display: flex; flex-direction: column; gap: 12px; }
+  .el-set-sec-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--text); }
+  .el-set-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .el-set-card {
+    display: flex; align-items: flex-start; gap: 12px; padding: 8px 24px 8px 8px; border-radius: var(--r-card);
+    color: var(--text-body); text-decoration: none; transition: background-color var(--dur-5) var(--ease-out);
+  }
+  .el-set-card:hover { background: var(--bg-sub); }
+  .el-set-card:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-set-card-ic {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 20%;
+    background: var(--bg-sub); color: var(--primary); transition: background-color var(--dur-5) var(--ease-out);
+  }
+  .el-set-card:hover .el-set-card-ic { background: transparent; }
+  .el-set-card-text { display: flex; flex-direction: column; min-width: 0; }
+  .el-set-card-title {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    font-size: 16px; line-height: 24px; font-weight: 700; color: var(--primary-text);
+  }
+  .el-set-card-desc {
+    display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    color: var(--text-body);
+  }
+  .el-set-none { margin: 0; color: var(--text-3); }
+
+  /* A settings page: sections of label-left rows, each section with its own Cancel and Save. */
+  .el-set-page { display: flex; flex-direction: column; gap: 40px; min-width: 0; max-width: 1080px; }
+  .el-set-page > .el-note { margin-bottom: -16px; }
+  .el-set-section { display: flex; flex-direction: column; min-width: 0; }
+  .el-set-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px; }
+  .el-set-heading { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--text); }
+  .el-set-desc { margin: 0; color: var(--text-3); max-width: 640px; }
+  .el-set-section > .el-note { margin-bottom: 16px; }
+  .el-set-rows { display: flex; flex-direction: column; min-width: 0; border-top: 1px solid var(--border); }
+  .el-set-row {
+    display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 8px 24px; padding: 16px 0;
+    border-bottom: 1px solid var(--border); min-width: 0;
+  }
+  .el-set-row-label { padding-top: 6px; min-width: 0; }
+  .el-set-label { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); }
+  .el-set-row-control { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 480px; }
+  .el-set-row-control > :is(a, button, .el-hint) { align-self: flex-start; }
+  /* A locked row: its disabled controls let the pointer through to the row's tooltip (data-tip), which says why. */
+  .el-set-row-control[data-tip] :disabled { pointer-events: none; }
+  .el-set-row-control .el-cb:disabled { background: var(--bg-sub); color: var(--text-3); cursor: not-allowed; }
+  .el-set-row-control > .el-set-value { padding-top: 6px; }
+  .el-set-value { color: var(--text); overflow-wrap: anywhere; }
+  .el-set-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 2px; }
+  .el-set-inline > .el-set-value { padding-top: 0; }
+  .el-set-check { display: flex; align-items: flex-start; gap: 10px; padding-top: 6px; cursor: pointer; }
+  .el-set-check input { flex: none; margin-top: 2px; }
+  .el-set-err { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 16px; color: var(--danger-text); }
+  .el-set-err svg { flex: none; margin-top: 1px; }
+  .el-set-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 16px; }
+  .el-set-bad { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--danger-text); }
+  .el-set-saved-at { margin: -16px 0 0; font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-set-foot-hint { margin: 12px 0 0; }
+
+  /* Radio tiles (Appearance): the chosen one with a 2 px accent ring and accent words; a picture above the words. */
+  .el-set-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 132px)); gap: 8px; width: 100%; }
+  .el-set-tiles:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 132px)); }
+  .el-set-tile {
+    position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--r-card);
+    background: var(--raised); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text); cursor: pointer;
+    transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-set-tile:hover { box-shadow: inset 0 0 0 1px var(--border-hover); }
+  .el-set-tile:has(input:checked) { box-shadow: inset 0 0 0 2px var(--primary); }
+  .el-set-tile:has(input:focus-visible) { box-shadow: inset 0 0 0 2px var(--primary), var(--focus); }
+  .el-set-tile:has(input:disabled) { cursor: not-allowed; opacity: .6; }
+  .el-set-tile-label { display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; font-weight: 500; line-height: 20px; }
+  .el-set-tile-label svg { flex: none; color: var(--text-3); }
+  .el-set-tile:has(input:checked) .el-set-tile-label { color: var(--primary-text); font-weight: 600; }
+  .el-set-tile:has(input:checked) .el-set-tile-label svg { color: var(--primary-text); }
+  .el-set-tiles-plain .el-set-tile { padding: 10px 12px; }
+
+  /* The pictures: a window with a sidebar and two lines (Light, Dark, System half and half); lines close or apart. */
+  .el-set-art {
+    position: relative; display: block; height: 52px; overflow: hidden; border-radius: 4px;
+    background: var(--white); box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .el-set-art > i { position: absolute; inset: 0 auto 0 0; width: 28%; background: color-mix(in srgb, var(--label-gray) 18%, transparent); }
+  .el-set-art > b { position: absolute; left: 36%; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--label-gray) 55%, transparent); }
+  .el-set-art > b:nth-of-type(1) { top: 12px; width: 44%; background: var(--primary); }
+  .el-set-art > b:nth-of-type(2) { top: 24px; width: 54%; }
+  .el-set-art-dark { background: var(--toast-bg); box-shadow: none; }
+  .el-set-art-dark > i { background: color-mix(in srgb, var(--white) 8%, transparent); }
+  .el-set-art-dark > b:nth-of-type(2) { background: color-mix(in srgb, var(--white) 35%, transparent); }
+  .el-set-art-system { background: linear-gradient(135deg, var(--white) 50%, var(--toast-bg) 50%); }
+  .el-set-art-comfortable, .el-set-art-compact { background: var(--bg-sub); box-shadow: none; }
+  .el-set-art-comfortable > b:nth-of-type(n), .el-set-art-compact > b:nth-of-type(n) {
+    left: 10px; right: 10px; width: auto; height: 4px; background: var(--border-strong);
+  }
+  .el-set-art-comfortable > b:nth-of-type(1) { top: 8px; background: var(--primary); }
+  .el-set-art-comfortable > b:nth-of-type(2) { top: 20px; }
+  .el-set-art-comfortable > b:nth-of-type(3) { top: 32px; }
+  .el-set-art-comfortable > b:nth-of-type(4) { display: none; }
+  .el-set-art-compact > b:nth-of-type(1) { top: 8px; background: var(--primary); }
+  .el-set-art-compact > b:nth-of-type(2) { top: 17px; }
+  .el-set-art-compact > b:nth-of-type(3) { top: 26px; }
+  .el-set-art-compact > b:nth-of-type(4) { top: 35px; }
+  /* Page width: the lines as a column in the middle of the page, or across it. */
+  .el-set-art-centred > b:nth-of-type(n) { left: 48%; width: 32%; }
+  .el-set-art-full > b:nth-of-type(n) { left: 36%; width: 56%; }
+
+  /* Notification preferences: a row per kind, a box per channel. */
+  .el-set-table { width: 100%; max-width: 720px; border-collapse: collapse; border-top: 1px solid var(--border); }
+  .el-set-table th, .el-set-table td { padding: 8px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+  .el-set-table thead th { padding: 12px 0 8px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-3); }
+  .el-set-table thead th + th, .el-set-table td { width: 104px; text-align: center; }
+  .el-set-table tbody th { padding: 12px 16px 12px 0; font-weight: 400; }
+  .el-set-table tbody th > span { display: block; }
+  .el-set-table tbody th > .el-hint { margin-top: 2px; }
+  .el-set-table tbody tr { transition: background-color var(--dur-2) var(--ease-ui); }
+  .el-set-table tbody tr:hover { background: var(--row-hover); }
+  .el-set-cell { display: inline-grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+
+  /* Personal details (settings_groups/profile.py), Stripe's measures: no cards; 32 px between sections (with the
+   * list's 8 and a row's 16, 56 of white between one section's last line and the next title); a section's title 20/28
+   * bold, its line under it, its actions on the title's row (Stripe's small outlined buttons: 28 high, 14/20 600, 8 a
+   * side, a 12 px icon); 16 from the title's row to the body; rows of 16 + 28 + 16 (60 apart) in a list 800 wide, the
+   * label 196 px (a 208 px column, 12 of it padding) 14/20 500, the value 14/20; tables are the record page's compact
+   * ones. */
+  .el-pro-page { gap: 32px; }
+  .el-pro-sec { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 72px; }
+  .el-pro-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  .el-pro-heading { display: flex; flex: 1 1 200px; flex-direction: column; gap: 4px; min-width: 0; }
+  .el-pro-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; color: var(--text); }
+  .el-pro-desc { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-2); max-width: 800px; }
+  .el-pro-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .el-pro-actions .el-set-bad { margin-right: 0; }
+  .el-pro-actions .el-btn, .el-pro-edit-actions .el-btn { height: 28px; padding: 0 8px; gap: 4px; font-size: 14px; line-height: 20px; }
+  .el-pro-actions .el-btn .el-btn-ic svg { width: 12px; height: 12px; }
+  .el-pro-list { display: flex; flex-direction: column; max-width: 800px; margin: 0; padding: 8px 0; }
+  .el-pro-row { display: grid; grid-template-columns: 208px minmax(0, 1fr) auto; align-items: center; padding: 16px 20px 16px 4px; min-width: 0; }
+  .el-pro-label { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px 4px 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text); }
+  .el-pro-info { display: inline-grid; place-items: center; color: var(--text-2); cursor: help; border-radius: 3px; }
+  .el-pro-info:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-pro-value { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; min-width: 0; font-size: 14px; line-height: 20px; color: var(--text); }
+  .el-pro-val { overflow-wrap: anywhere; }
+  .el-pro-value > .el-hint { flex-basis: 100%; }
+  .el-pro-act { margin: 0 0 0 16px; justify-self: end; }
+  .el-pro-table .el-dt-related tbody td:first-child { font-variant-numeric: normal; }
+  .el-pro-table .el-dt-related td .el-pill { margin-left: 6px; vertical-align: 1px; }
+  /* Stripe's: a row's "…" is always in sight here, on every screen; other tables bring it in on hover (detail.css). */
+  .el-pro-table .el-dt-related tbody .el-dt-menu .el-menu { opacity: 1; }
+  .el-pro-empty {
+    display: grid; place-items: center; min-height: 64px; margin: 0; padding: 12px 16px; border-radius: var(--r-card);
+    border: 1px dashed var(--border-strong); color: var(--text-3); text-align: center;
+  }
+  .el-pro-note { margin: 0; color: var(--text-2); max-width: 800px; }
+  .el-pro-fields { max-width: 800px; padding: 8px 0; border-top: 0; }
+  .el-pro-fields .el-set-row { grid-template-columns: 208px minmax(0, 1fr); gap: 0; align-items: center; padding: 16px 20px 16px 4px; border-bottom: 0; }
+  .el-pro-fields .el-set-row-label { padding: 4px 12px 4px 0; }
+  .el-pro-fields .el-set-label { font-weight: 500; }
+  .el-pro-fields .el-set-row-control { max-width: 480px; }
+  .el-pro-fields .el-set-row-control > div:has(> select) { width: 240px; max-width: 100%; }
+  /* A connected account (the authentication component's): its picture (or initials) and its name over its email. */
+  .el-pro-account { display: flex; align-items: center; gap: 12px; max-width: 800px; padding: 8px 0 8px 8px; min-width: 0; }
+  .el-pro-avatar {
+    position: relative; display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; overflow: hidden;
+    border-radius: 50%; background: var(--bg-sub2); color: var(--text-2); font-size: 14px; font-weight: 600;
+  }
+  .el-pro-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* A picture that can't load: only then does an img draw its pseudo-elements, so the initials cover the broken icon. */
+  .el-pro-avatar > img::after {
+    content: attr(data-initials); position: absolute; inset: 0; display: grid; place-items: center;
+    background: var(--bg-sub2); color: var(--text-2);
+  }
+  .el-pro-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .el-pro-who > b { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .el-pro-who > span { color: var(--text); overflow-wrap: anywhere; }
+  /* A section's other changes in its dialog, under its fields ("Change password", "Change email"). */
+  .el-pro-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--border); }
+  /* A section's choices in its dialog ("Add authentication method"): the choice cards, one a row, each a link. */
+  .el-pro-choices { grid-template-columns: minmax(0, 1fr); }
+  a.el-choice-card { align-items: center; color: inherit; text-decoration: none; }
+  a.el-choice-card > svg:last-child { flex: none; margin-left: auto; color: var(--text-3); }
+  a.el-choice-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary), var(--focus); }
+
+  @media (max-width: 1199px) {
+    .el-set-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .el-set-row { grid-template-columns: 240px minmax(0, 1fr); }
+  }
+  @media (max-width: 899px) {
+    .el-set-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .el-set-row-label { padding-top: 0; }
+    .el-set-row-control { max-width: none; }
+  }
+  @media (max-width: 639px) {
+    /* A row: the label over the value, 12 + 12 around them. */
+    .el-pro-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 0; padding: 12px 0; }
+    .el-pro-label { grid-column: 1 / -1; padding: 0; }
+    .el-pro-fields .el-set-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; }
+    .el-pro-fields .el-set-row-label { padding: 0; }
+    .el-pro-fields .el-set-row-control { max-width: none; }
+    .el-pro-account { padding-left: 0; }
+    .el-pro-actions { justify-content: flex-start; }
+    .el-pro-actions .el-btn, .el-pro-edit-actions .el-btn { height: 40px; padding: 0 16px; }
+    /* A table's row: its first cell over the others (each after its column's name), the "…" at the right. */
+    .el-pro-table .el-dt, .el-pro-table .el-dt tbody { display: block; width: 100%; }
+    .el-pro-table .el-dt thead { display: none; }
+    .el-pro-table .el-dt tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .el-pro-table .el-dt tbody > tr:last-child { border-bottom: 0; }
+    .el-pro-table .el-dt tbody > tr > td { grid-column: 1; height: auto; padding: 0; border: 0; white-space: normal; }
+    .el-pro-table .el-dt tbody > tr > td:not(:first-child, .el-dt-menu) { font-size: 13px; line-height: 18px; color: var(--text-3); }
+    .el-pro-table .el-dt tbody > tr > td:not(:first-child, .el-dt-menu)::before { content: attr(data-label) ": "; }
+    .el-pro-table .el-dt tbody > tr > td:empty:not(.el-dt-menu) { display: none; }
+    .el-pro-table .el-dt tbody > tr > td.el-dt-menu { grid-column: 2; grid-row: 1 / span 6; align-self: center; position: static; width: auto; box-shadow: none; }
+    .el-set-index { gap: 32px; }
+    .el-set-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .el-set-search { max-width: none; }
+    .el-set-page { gap: 32px; }
+    .el-set-actions .el-btn { height: 40px; padding: 0 16px; }
+    .el-set-tiles, .el-set-tiles:has(> :nth-child(2):last-child) { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+    .el-set-table thead th + th, .el-set-table td { width: 72px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .el-set-card, .el-set-card-ic, .el-set-tile, .el-set-table tbody tr { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-set-card, .el-set-card-ic, .el-set-tile, .el-set-table tbody tr) { transition: none; }
+}

@@ -4,7 +4,7 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
-import superapp.apps.admin_portal.ui.models
+from ..ui.models import validate_language
 
 
 class Migration(migrations.Migration):
@@ -51,7 +51,7 @@ class Migration(migrations.Migration):
                         blank=True,
                         help_text="Empty: the browser's language.",
                         max_length=15,
-                        validators=[superapp.apps.admin_portal.ui.models.validate_language],
+                        validators=[validate_language],
                         verbose_name="language",
                     ),
                 ),

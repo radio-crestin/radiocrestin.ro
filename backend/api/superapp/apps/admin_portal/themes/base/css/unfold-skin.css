@@ -1,0 +1,176 @@
+/* Our skin over Unfold's own markup. Not in a layer, and last: Unfold's
+ * source has unlayered rules too, and only a later unlayered rule beats them. */
+
+/* <html> has no x-cloak (no blank page while Alpine starts, skeleton.html):
+ * until Alpine has started, Unfold's closed overlays and menus stay hidden.
+ * Fieldsets and inlines of the open tab ("activeTab") show at once. */
+html:not(.ui-ready) [x-show]:not([x-show*="activeTab"]):not([x-show="sidebarOpen"]) {
+  display: none !important;
+}
+@media (max-width: 1279.98px) {
+  html:not(.ui-ready) [x-show="sidebarOpen"] {
+    display: none !important;
+  }
+}
+
+/* The page itself is the theme's --bg (white / near-black), not Unfold's grey. */
+body { background-color: var(--bg); }
+
+/* Unfold's tabs (tab_items.html) as the theme's segmented tabs (.useg). */
+#tabs-items { gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); box-shadow: var(--ring); }
+#tabs-items > a { height: 28px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-weight: 500; }
+#tabs-items > a:hover { background: transparent; color: var(--text); }
+#tabs-items > a.active, #tabs-items > a.active:hover { background: var(--bg-sub); color: var(--text); font-weight: 600; box-shadow: none; }
+
+/* Dark mode: Unfold's links and muted text bright enough on dark cards (4.5:1). */
+.dark .text-primary-600 { color: var(--color-primary-400); }
+.dark .text-base-500 { color: var(--color-base-400); }
+/* Narrow screens: the add button shows only its "+". */
+@media (max-width: 640px) { .el-add-label { display: none; } }
+
+/* Unfold's widgets in a record page's edit card (ui/admin/edit_card.html):
+ * the same 32 px as the read value (Unfold's border and padding utilities
+ * would make them 38), so opening a card moves nothing. Rows whose field is
+ * taller than one line (text areas, structured inputs, multiple selects)
+ * line up at the top in both modes: the value starts where it was. The
+ * theme's ring instead of Unfold's border (its shadow utility would hide it). */
+.el-erow-input :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input[type="search"], input:not([type]), select:not([multiple])):not(:where(.el-control *, .el-otp-box, .el-native-select, .select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { height: 32px; padding: 0 10px; border: 0; box-shadow: var(--ring); }
+.el-erow-input :is(input, select, textarea):not(:where(.el-control *, .el-otp-box, .el-native-select, .select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))):hover { box-shadow: var(--ring-hover); }
+.el-erow-input :is(input, select, textarea):not(:where(.el-control *, .el-otp-box, .el-native-select, [type="checkbox"], [type="radio"], [type="file"], .select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))):focus { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+.el-erow-input :is(input, select, textarea)[aria-invalid="true"]:not(:where(.el-control *, .el-otp-box, .el-native-select, .select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { box-shadow: var(--ring-danger); }
+.el-erow-input textarea { padding: 6px 10px; border: 0; line-height: 20px; box-shadow: var(--ring); }
+.el-erow:has(.el-erow-input :is(textarea, .structured-input, select[multiple])) { align-items: start; }
+.el-erow:has(.el-erow-input :is(textarea, .structured-input, select[multiple])) .el-erow-v { align-items: flex-start; }
+
+/* A select a combo took over (js/components/combo.js): kept in the form, out
+ * of sight and out of the layout; Unfold's arrow next to it hidden. */
+select.el-combo-src { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.el-combo-hide { display: none !important; }
+
+/* Unfold's widgets in the containers' forms (ui/forms/field.html) and the import and export dialogs: the theme's
+ * 32 px input, full width of its column. */
+:is(.el-add, .el-c-form) .el-field :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input[type="password"], input:not([type]), select:not([multiple])):not(:where(.el-control *, .el-otp-box, .el-native-select, .select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; max-width: 100%; }
+:is(.el-add, .el-c-form) .el-field textarea { field-sizing: content; min-height: 52px; max-height: 240px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; max-width: 100%; line-height: 20px; }
+:is(.el-add, .el-c-form) .el-field :is(input, select, textarea):not(:where(.el-control *, .el-otp-box, .el-native-select, [type="checkbox"], [type="radio"], [type="file"], .select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))):focus { outline: none; box-shadow: var(--ring-primary), var(--focus); }
+/* An invalid field's red ring outranks the plain ring above (input[type=…] weighs more than a class). */
+:is(.el-add, .el-c-form) .el-field.el-field-bad :is(input, select, textarea, .el-cb):not(:where(.el-control *, [type="checkbox"], [type="radio"], [type="file"], .selector *, .select2-search__field, label > input:has(+ span > input[type="file"]))) { box-shadow: var(--ring-danger); }
+:is(.el-add, .el-c-form) .el-field.el-field-bad :is(input, select, textarea, .el-cb):not(:where(.el-control *, [type="checkbox"], [type="radio"], [type="file"], .selector *, .select2-search__field, label > input:has(+ span > input[type="file"]))):focus { box-shadow: var(--ring-danger), var(--focus); }
+:is(.el-add, .el-c-form) .el-field .el-cb { max-width: 100%; }
+/* Widgets that draw their own box round an input of theirs, in the theme's forms: Django's autocomplete (select2),
+ * Unfold's file input, Django's two-box selector. The input rules above skip what is inside (select2's search box,
+ * among a multiple's chips or atop a single's dropdown; the file's name; the selector's lists), so only the box
+ * shows the field's state, once. select2's container and the file box are drawn as every input: --raised and
+ * --ring, on focus --ring-primary and --focus (instead of Unfold's 2 px outline), --ring-danger when invalid,
+ * --bg-sub when disabled. */
+.select2-search__field:focus-visible { box-shadow: none; }
+:is(.el-add, .el-c-form, .el-erow-input) :is(.select2.select2-container, div:has(> label > span > input[type="file"])) { border-color: transparent; background-color: var(--raised); box-shadow: var(--ring); }
+:is(.el-add, .el-c-form, .el-erow-input) :is(.select2.select2-container:is(.select2-container--focus, .select2-container--open), div:has(> label > span > input[type="file"]):focus-within) { border-bottom-width: 1px; outline: none; box-shadow: var(--ring-primary), var(--focus); }
+:is(.el-add, .el-c-form) .el-field.el-field-bad :is(.select2.select2-container, div:has(> label > span > input[type="file"])),
+.el-erow-input [aria-invalid="true"] + .select2.select2-container { box-shadow: var(--ring-danger); }
+:is(.el-add, .el-c-form) .el-field.el-field-bad :is(.select2.select2-container:is(.select2-container--focus, .select2-container--open), div:has(> label > span > input[type="file"]):focus-within),
+.el-erow-input [aria-invalid="true"] + .select2.select2-container:is(.select2-container--focus, .select2-container--open) { box-shadow: var(--ring-danger), var(--focus); }
+:is(.el-add, .el-c-form, .el-erow-input) label > input:has(+ span > input[type="file"]) { height: 32px; padding: 0 10px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--disabled { background-color: var(--bg-sub); }
+/* select2 at the field's height: 32 px, as every input (Unfold's is 38), growing by 28 a row of chips. A single's text
+ * 10 px in, its arrow and "×" centred. A multiple's chips are the theme's tags (inputs.css .el-tag: 24 px, --tag-bg,
+ * 13/500, the "×" a 20 px target before the name) 4 px apart and 3 px in, its search box where the next chip goes, its
+ * "×" (an optional field) centred at the right end of the first row. */
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete { min-height: 32px !important; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete :is(.select2-selection--single, .select2-selection--multiple) { min-height: 30px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--single .select2-selection__rendered { height: 30px; padding: 5px 32px 5px 10px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--single :is(.select2-selection__arrow, .select2-selection__clear) { height: 30px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--single .select2-selection__clear { margin-top: -5px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple .select2-selection__rendered { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple .select2-selection__rendered:has(> .select2-selection__clear) { padding-right: 32px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple li.select2-selection__choice { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 24px; margin: 0; padding: 0 8px 0 2px; border-radius: var(--r-badge); background: var(--tag-bg); color: var(--text); font-size: 13px; line-height: 24px; font-weight: 500; box-shadow: none; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple li.select2-selection__choice .select2-selection__choice__remove { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0; border-radius: 3px; color: var(--text-3); }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple li.select2-selection__choice .select2-selection__choice__remove:hover { background: var(--tag-hover); color: var(--text); }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple li.select2-search--inline .select2-search__field { height: 24px; margin: 0; padding: 0 5px; }
+:is(.el-add, .el-c-form, .el-erow-input) .select2.select2-container--admin-autocomplete .select2-selection--multiple .select2-selection__clear { position: absolute; top: 0; right: 0; height: 30px; margin: 0 10px 0 0; }
+/* select2's dropdown on the theme's tokens, light and dark (Unfold's is base-900 with navy lines in dark). It is
+ * attached to <body>, so under the theme's root rather than a form: a --raised panel with a --border edge, the search
+ * box a --bg-sub well over a --border line, --text-body options, the highlighted one (the pointer's or the arrow
+ * keys') --primary-soft with --primary-text, a picked one --primary-text. */
+[data-theme] .select2-container.select2-container--open .select2-dropdown { border-color: var(--border); background-color: var(--raised); color: var(--text-body); }
+[data-theme] .select2-container.select2-container--open .select2-search--dropdown { border-color: var(--border); }
+[data-theme] .select2-container.select2-container--open .select2-search--dropdown .select2-search__field { background-color: var(--bg-sub); color: var(--text); }
+[data-theme] .select2-container.select2-container--open .select2-results__option { color: var(--text-body); }
+[data-theme] .select2-container.select2-container--open .select2-results__option[aria-selected="true"] { color: var(--primary-text); }
+[data-theme] .select2-container.select2-container--open :is(.select2-results__option:hover, .select2-results__option--highlighted[aria-selected]) { background-color: var(--primary-soft) !important; color: var(--primary-text); }
+/* A dropdown that opens above its field keeps the same 4 px gap as one below (Unfold's margin-bottom moves nothing:
+ * select2 places it by its top), so it never covers the field's focus halo. */
+.select2-container.select2-container--open .select2-dropdown--above { margin-top: calc(var(--spacing) * -1); }
+/* Unfold's "⋮" beside a related field on a form page (add, change, view the related record): a 32 px square drawn as
+ * the field beside it, so the row stays 32 px (a drawer has none). */
+:is(.el-add, .el-c-form) .related-widget-wrapper [x-ref^="relatedWidgetWrapper"] { width: 32px; height: 32px; border-color: transparent; background-color: var(--raised); box-shadow: var(--ring); }
+/* Django's two-box selector on the theme's tokens, light and dark (Unfold draws its lines navy and its lists base-900
+ * in dark): each panel on --raised with --border lines; its lists on the panel with --text-body rows, no stripes, and
+ * a picked row --primary-soft with --primary-text, as a selected table row (DESIGN_SYSTEM.md §10). In a list that
+ * has focus Chrome paints a picked option in its own colours: only an image and the text's fill colour override
+ * them. */
+:is(.el-add, .el-c-form, .el-erow-input) .selector :is(.selector-available, .selector-chosen) { border-color: var(--border); background-color: var(--raised); }
+:is(.el-add, .el-c-form, .el-erow-input) .selector :is(h2, .selector-available-title label, .selector-chosen-title label, .helptext, .list-footer-display, .selector-chooseall, .selector-clearall) { border-color: var(--border); }
+:is(.el-add, .el-c-form, .el-erow-input) .selector select { background-color: transparent; color: var(--text-body); }
+:is(.el-add, .el-c-form, .el-erow-input) .selector option { color: var(--text-body); }
+:is(.el-add, .el-c-form, .el-erow-input) .selector option:nth-child(2n):not(:checked) { background-color: transparent; }
+:is(.el-add, .el-c-form, .el-erow-input) .selector option:checked { background: var(--primary-soft) linear-gradient(var(--primary-soft), var(--primary-soft)); color: var(--primary-text); -webkit-text-fill-color: var(--primary-text); }
+/* Each panel of the two-box selector shows it in its border: --primary and the --focus halo while its list has focus,
+ * --danger when the field is invalid. */
+:is(.el-add, .el-c-form, .el-erow-input) .selector select:focus-visible { box-shadow: none; }
+:is(.el-add, .el-c-form, .el-erow-input) .selector :is(.selector-available, .selector-chosen):has(select:focus) { border-color: var(--primary); box-shadow: var(--focus); }
+:is(.el-add, .el-c-form) .el-field.el-field-bad .selector :is(.selector-available, .selector-chosen) { border-color: var(--danger); }
+/* The "×" of a multiple's chip in the chip's middle, where Unfold's icon font puts it (unfold-glyphs.css's 1 em icon
+ * would sit at the top of the 28 px chip). */
+.select2-container--admin-autocomplete .select2-selection--multiple li.select2-selection__choice .select2-selection__choice__remove::after { vertical-align: middle; }
+/* A container's collapsed fieldset (ui/forms/section.html) is the theme's disclosure: none of Unfold's icon (an
+ * absolute ::after on every `fieldset details > summary`, drawn by unfold-glyphs.css with an !important content)
+ * and none of its gap under an open one. */
+.el-fsec-disc > summary.el-fdisc { display: inline-flex; margin-bottom: 0; }
+.el-fsec-disc > summary.el-fdisc::after { display: none; }
+
+/* A fieldset line of several fields (ui/admin/edit_card.html el-erow-parts):
+ * small inputs side by side in one row, at most 104 px each (a combo 140),
+ * narrower on a phone rather than wrapping: one line, like the values they
+ * replace, so opening the card moves nothing. */
+.el-erow-parts .el-erow-input { flex-wrap: nowrap; gap: 8px; }
+.el-erow-parts .el-erow-input > :is(div, input, select:not([multiple])) { flex: 0 1 104px; min-width: 0; width: auto; }
+.el-erow-parts .el-erow-input > :is(div:has(.el-cb), .el-cb) { flex-basis: 140px; }
+.el-erow-parts .el-erow-input > div :is(input, select:not([multiple]), .el-cb) { width: 100%; }
+.el-erow-parts .el-erow-read { gap: 6px; }
+
+/* Unfold's sort controls in a list header: readable (4.5:1), not the faint
+ * grey; they show only on a sorted column (Unfold). */
+#result_list thead .sortoptions a { color: var(--text-2); }
+#result_list thead .sortoptions a:hover { color: var(--text); }
+
+/* Unfold's own list (an admin with ui_list = False, or one that keeps Unfold's list: ui/policy.py) in the theme's
+ * table look (themes/dashboard/DESIGN_SYSTEM.md §10): header 12/16 600 in --text-3, rows of --row-h with a --border
+ * divider and --row-hover, no stripes, ticked rows in --primary-soft. The theme's own table is .el-dt. */
+#result_list:not(.el-dt) thead th { height: 32px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 600; text-align: left; white-space: nowrap; }
+#result_list:not(.el-dt) thead th a { color: inherit; }
+#result_list:not(.el-dt) thead th:is(.sorted, :hover) { color: var(--text); }
+#result_list:not(.el-dt) > tbody { background-color: var(--bg); }
+#result_list:not(.el-dt) > tbody > tr > :is(td, th) { height: var(--row-h); padding-top: 0; padding-bottom: 0; border-color: var(--border); color: var(--text-body); font-size: 14px; line-height: 20px; transition: background-color var(--dur-2) var(--ease-ui); }
+html[data-density="compact"] #result_list:not(.el-dt) > tbody > tr > :is(td, th) { height: var(--row-h-compact); }
+#result_list:not(.el-dt) > tbody > tr > th, #result_list:not(.el-dt) > tbody > tr > td:first-of-type:not(.action-checkbox) { color: var(--text); font-weight: 600; }
+#result_list:not(.el-dt) > tbody:hover > tr > :is(td, th) { background-color: var(--row-hover); }
+#result_list:not(.el-dt) > tbody > tr.sel > :is(td, th) { background-color: var(--primary-soft); }
+#result_list:not(.el-dt) a.text-important { color: inherit; }
+#result_list:not(.el-dt) .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Phones: a list's rows stack - the tick box and the
+ * name on the first line, the other cells as short items under it, the "…"
+ * at the end. Unlayered: it must beat Unfold's padding and border utilities. */
+@media (max-width: 640px) {
+  .el-list-table #result_list, .el-list-table #result_list tbody { display: block; width: 100%; }
+  .el-list-table #result_list thead { display: none; }
+  .el-list-table #result_list tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .el-list-table #result_list tbody tr > :is(td, th) { display: block; flex: 0 1 auto; width: auto; height: auto; min-width: 0; padding: 0; border: 0; }
+  .el-list-table #result_list tbody tr > :is(td, th):first-child:not(.action-checkbox),
+  .el-list-table #result_list tbody tr > .action-checkbox + :is(td, th) { flex: 1 1 calc(100% - 64px); }
+  /* The "…" sits at the row's top right, beside the name: never a line of its own (212 X11). */
+  .el-list-table #result_list tbody tr { position: relative; }
+  .el-list-table #result_list tbody tr > .el-row-menu-cell { position: absolute; top: 6px; right: 6px; margin: 0; }
+  .el-list-table #result_list tbody tr > :is(td, th):first-child:not(.action-checkbox),
+  .el-list-table #result_list tbody tr > .action-checkbox + :is(td, th) { padding-right: 36px; }
+}

@@ -34,7 +34,7 @@
 
 <h2>How the permissions were collected</h2>
 <p>Radio Creștin (radiocrestin.ro), operated by {{ operator }} ({{ contact_email }}), is a free directory of Christian radio stations, with a music on demand section. Its apps play each station's own live stream and show the station's name, logo and the song being played; the music on demand plays songs that their producers gave us.</p>
-<p>Each station and producer was emailed a private link to a form on www.radiocrestin.ro. There its representative reviewed its details and its owner (company, non-profit or individual), confirmed that it holds the rights for what it broadcasts or gives us, and accepted the terms (<a href="{{ site_url }}/termeni-statii/">Station Terms</a>, <a href="{{ site_url }}/termeni-producatori/">Producer Terms</a>), then sent the form in their name: that is the electronic signature. For every answer we store the exact text of each confirmation shown, the terms version, the date and time, the IP address, the browser and the browser session. The signer receives a copy by email and can update or withdraw the permission at any time from the same link. A station or producer that asks to be removed disappears from every app.</p>
+<p>Each station and producer was emailed a private link. Until December 2026 the link opened a form on www.radiocrestin.ro; since then it makes the station's or producer's own account, and the answers are given in the Radio Creștin admin, after signing in with that account. There its representative reviewed its details and its owner (an organization, such as a company, an association or a church, or an individual), confirmed that it holds the rights for what it broadcasts or gives us, and accepted the terms (<a href="{{ site_url }}/termeni-statii/">Station Terms</a>, <a href="{{ site_url }}/termeni-producatori/">Producer Terms</a>), then sent the form in their name: that is the electronic signature. For every answer we store the exact text of each confirmation shown, the terms version, the date and time, the IP address, the browser and the browser session. The signer receives a copy by email and can update or withdraw the permission at any time: from the same link until December 2026, from the account since (deleting the account withdraws it). A station or producer that asks to be removed disappears from every app.</p>
 
 {% for group, label, items in sections %}
 <h2>{{ label }}</h2>
@@ -59,7 +59,7 @@
     {% if s.registration_number %}<tr><th>Registration number</th><td>{{ s.registration_number }}</td></tr>{% endif %}
     <tr><th>Address</th><td>{{ s.address }}, {{ s.country }}</td></tr>
     {% if s.rights_info %}<tr><th>Rights and licences</th><td style="white-space:pre-wrap">{{ s.rights_info }}</td></tr>{% endif %}
-    <tr><th>Representative</th><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %} · {{ s.representative_email }}{% if s.representative_phone %} · {{ s.representative_phone }}{% endif %}</td></tr>
+    <tr><th>Representative</th><td>{{ s.representative_name }}{% if s.representative_role %}, {{ s.representative_role }}{% endif %}{% if s.representative_email %} · {{ s.representative_email }}{% endif %}{% if s.representative_phone %} · {{ s.representative_phone }}{% endif %}</td></tr>
     <tr><th>Accepted</th><td>{{ s.created_at|utc|date:"Y-m-d H:i" }} UTC · IP {{ s.ip|default:"-" }} · browser session {{ s.session_id|default:"-" }}</td></tr>
     <tr><th>Terms version</th><td>{{ s.terms_version }}</td></tr>
   </table>

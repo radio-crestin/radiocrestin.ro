@@ -1,0 +1,20 @@
+{% load i18n unfold %}{% comment %}
+An announcement's Results module, loaded after its page (results_view: counting unique devices reads the raw events):
+the unique numbers, then the events per type and platform and the clicks by where people tapped.
+{% endcomment %}<section class="el-module" id="ui-announcement-results" aria-labelledby="ui-announcement-results-title">
+    <div class="el-module-head"><h2 id="ui-announcement-results-title">{% trans "Results" %}</h2></div>
+    {% include "ui/components/stat_strip.html" with stats=stats label=_("Results") %}
+    <p class="el-module-desc mt-2">{% trans "Unique numbers come from the last 180 days of events, counted once per device." %}</p>
+    <h3 class="mt-4 mb-2 font-semibold">{% trans "Breakdown" %}</h3>
+    {% if events %}
+        <div class="el-dt-scroll" data-no-row-link>
+            <table class="el-dt el-dt-mini">
+                <thead><tr><th scope="col">{% trans "Event" %}</th><th scope="col">{% trans "Platform" %}</th><th scope="col" class="el-dt-num">{% trans "Events" %}</th></tr></thead>
+                <tbody>{% for row in events %}<tr><td>{{ row.type }}</td><td>{{ row.platform|default:"—" }}</td><td class="el-dt-num">{{ row.events }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="el-module-empty">{% trans "No events yet" %}</p>
+    {% endif %}
+    <p class="el-module-desc mt-2">{% trans "Clicks by where they tapped" %}: {% for label, count in targets %}{{ label }} {{ count }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+</section>

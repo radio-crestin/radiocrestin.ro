@@ -1,0 +1,25 @@
+{% load ui ui_shell %}{% comment %}
+The top of every page (themes/dashboard/DESIGN_SYSTEM.md §7, §8): the breadcrumbs of its ancestors (never the page
+itself: ui/components/breadcrumbs.html), the title (--title-* tokens: 28/36 bold in the dashboard theme) with a "Live" mark or status badges next to
+it, the page's actions on the right (the primary one last), and one plain sentence under it.
+Arguments: title, summary, live (bool), live_mark (False: no "Live" mark), badges (captured HTML: a status badge),
+actions (captured HTML: buttons, the primary one last; give the page's create button data-hotkey="n" so "N" runs it, as the
+list's primary action, data-ui-primary, does), crumbs
+(list of ui.pages.Crumb; a trailing crumb without a link is the page itself and is left out), lead (captured
+HTML before the title, e.g. a progress ring), sub (captured HTML: one line right under the title, e.g. "2 of 7
+done"), tabs (captured HTML right under the title: a list's section, ui/list/section_tabs.html) and divider (True: a 1 px line under the header, as on an overview's "Today"). On a model admin's page,
+Unfold's tabs for it (UNFOLD["TABS"]) follow under the header (ui_unfold_tabs).
+{% endcomment %}<header class="el-page-header{% if divider %} el-ph-divided{% endif %}">
+    {% ui_breadcrumbs crumbs %}
+    <div class="el-ph">
+        <div class="el-ph-title{% if lead %} gap-4{% endif %}">
+            {% if lead or sub %}{{ lead }}<div><h1 class="el-title" data-guide="page-title">{{ title }}</h1>{{ sub }}</div>{% else %}<h1 class="el-title" data-guide="page-title">{{ title }}</h1>{% endif %}
+            {% if live and live_mark is not False %}{% include "ui/components/live.html" %}{% endif %}
+            {{ badges }}
+        </div>
+        {% if actions %}<div class="el-ph-actions">{{ actions }}</div>{% endif %}
+    </div>
+    {% if summary %}<p class="el-ph-desc">{{ summary }}</p>{% endif %}
+    {{ tabs }}
+    {% ui_unfold_tabs %}
+</header>

@@ -10,11 +10,14 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 import os
+import sys
 from os import environ
 from pathlib import Path
 
 import dj_database_url
 from django.core.management.utils import get_random_secret_key
+from django.templatetags.static import static
+from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -40,6 +43,8 @@ CSRF_TRUSTED_ORIGINS = environ.get(
     "CSRF_TRUSTED_ORIGINS", ""
 ).split(",") + ['http://localhost:8080', 'http://localhost:3000']
 CSRF_TRUSTED_ORIGINS = [host for host in CSRF_TRUSTED_ORIGINS if host.strip()]
+# A refused form gets the admin's page, in its language (handlers 400-500: superapp/urls.py).
+CSRF_FAILURE_VIEW = "superapp.apps.admin_portal.errors.csrf_failure"
 
 ######################################################################
 # Apps
@@ -157,6 +162,13 @@ CACHES = {
     }
 }
 
+# `manage.py test`, its parallel processes included: each process its own in-memory cache. A test's counters
+# (sign-in limits), cached counts and cache.clear() (a flush of the whole Redis database) then never reach another
+# process's, nor a dev server's sharing the Redis.
+if sys.argv[1:2] == ['test']:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'tests',
+                          'TIMEOUT': 3600}}
+
 # Always log to console
 LOGGING = {
     'version': 1,
@@ -226,21 +238,26 @@ LOGGING = {
 ######################################################################
 # Localization
 ######################################################################
-LANGUAGE_CODE = "en"
+# The admin, the account pages and everything made outside a request (emails, notifications) are in Romanian, for
+# everyone: no other language to choose. The public API keeps answering in the client's language, English by default
+# (radio_crestin/middleware.py PublicApiLanguageMiddleware). The catalogue and its commands: docs/admin-romanian.md.
+LANGUAGE_CODE = "ro"
 
-TIME_ZONE = "Europe/Berlin"
+# Romania's: the admin's dates and times, its "today" and the Overview's days. Celery beat doesn't follow it: the
+# schedules run on UTC (CELERY_TIMEZONE, tasks/celery_entrypoint.py), so each task keeps its UTC time.
+TIME_ZONE = "Europe/Bucharest"
 
 USE_I18N = True
 USE_L10N = True
 USE_TZ = True
 
-LANGUAGES = (
-    ("en", _("English")),
-    ("ro", _("Română")),
-    ("de", _("German")),
-)
+LANGUAGES = [("ro", "Română")]
 LOCALE_PATHS = [os.path.join(BASE_DIR, 'locale')]
 LANGUAGE_COOKIE_NAME = 'django_language'
+# Romanian dates in the theme's way ("15 oct 2026, 11:21"); English and German from the theme.
+FORMAT_MODULE_PATH = ["superapp.formats", "superapp.apps.admin_portal.ui.formats"]
+# Tests assert the English source text: they run in English (superapp/test_runner.py).
+TEST_RUNNER = "superapp.test_runner.EnglishTestRunner"
 
 ######################################################################
 # Static
@@ -314,14 +331,50 @@ CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 # Shared apps (superapp-labs): this project's choices
 ######################################################################
 SUPERAPP_SITE_NAME = "Radio Creștin"
-# The sidebar lists only the navigation the apps configure (radio_crestin/settings.py), not every model.
-UNFOLD = {"SIDEBAR": {"show_all_applications": False}}
+# The admin theme's accent: the red of radiocrestin.ro's logo (its favicon tile, #FF0057), as saturated as the logo;
+# the theme keeps white text readable on it (buttons #E80E50) in light and dark.
+SUPERAPP_THEME_ACCENT = "#FF0057"
+# The admin's Settings opens from the top bar's gear (and g then ","): no sidebar entry repeating it.
+SUPERAPP_SETTINGS_SIDEBAR_GROUP = None
+# The sidebar lists only the navigation the apps configure (radio_crestin/sidebar.py), not every model. The home
+# page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py).
+# The site's mark and favicons are radiocrestin.ro's own (web/public/favicon/, copied to radio_crestin/static/
+# radio_crestin/brand/): the white fish on its red tile, in the sidebar, on the sign-in card and in the browser tab.
+
+
+def _brand(name):
+    return lambda request: static(f"radio_crestin/brand/{name}")
+
+
+UNFOLD = {
+    "SIDEBAR": {"show_all_applications": False},
+    # Romanian only: no language switch in the account menu.
+    "SHOW_LANGUAGES": False,
+    "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
+    "SITE_ICON": {"light": _brand("android-chrome-192x192.png"), "dark": _brand("android-chrome-192x192.png")},
+    "SITE_FAVICONS": [
+        {"rel": "icon", "type": "image/png", "sizes": "32x32", "href": _brand("favicon-32x32.png")},
+        {"rel": "icon", "type": "image/png", "sizes": "16x16", "href": _brand("favicon-16x16.png")},
+        {"rel": "apple-touch-icon", "sizes": "180x180", "href": _brand("apple-touch-icon.png")},
+    ],
+    "SITE_SYMBOL": "wave",  # only where an image can't go (the theme's fallbacks)
+    # ⌘K: stations, groups, owners, songs, artists and app users first, then admin_portal's pages and actions.
+    "COMMAND": {"search_callback": "superapp.apps.radio_crestin.search.search_callback"},
+    # The account menu: the password change opens in the theme's dialog, for staff and partners (the user: "changing
+    # the password should be also in a modal"; the authentication app's PasswordChangeInDialog answers it).
+    "ACCOUNT": {"navigation": [
+        {"title": _("Change password"), "icon": "key", "link": reverse_lazy("account_change_password"), "dialog": True},
+    ]},
+}
 
 # Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
 ACCOUNT_LOGIN_BY_CODE_ENABLED = False
 SOCIALACCOUNT_PROVIDERS = {}
 # A second factor (passkey or authenticator app) is each account's choice (/accounts/2fa/), not required of staff.
 SUPERAPP_SECOND_FACTOR_REQUIRED = False
+# The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails.
+ACCOUNT_ADAPTER = "superapp.apps.partners.adapters.PartnerAccountAdapter"
+ACCOUNT_USER_DISPLAY = "superapp.apps.partners.adapters.user_display"
 
 # Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
 SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]
@@ -367,6 +420,28 @@ extend_superapp_settings(
     superapp_apps=superapp_apps
 )
 
+# The shared apps' own sidebar groups (users, backups, Celery) go under Administration, after Radio Creștin's work.
+from superapp.apps.radio_crestin.sidebar import drop_user_type_tabs, fold_shared_groups
+
+fold_shared_groups(globals())
+drop_user_type_tabs(globals())
+
+# The public API keeps the language it had (radio_crestin/middleware.py says why): right after LocaleMiddleware.
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.locale.LocaleMiddleware") + 1,
+    "superapp.apps.radio_crestin.middleware.PublicApiLanguageMiddleware",
+)
+
+# Every email goes through the daily limit (EMAIL_DAILY_LIMIT, 200): radio_crestin/mail/capped_backend.py.
+from superapp.apps.radio_crestin.mail import cap_daily_mail
+
+cap_daily_mail(globals())
+
+# Password resets name an address anyone can type, and each one sends an email (to an unknown address too: "no
+# account with that address"): fewer than allauth's default 20/m/ip, 5/m/key, so they can't use up the day's account
+# mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
+ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
+
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
     "superapp.apps.radio_crestin.middleware.SignedInTimeZoneMiddleware"
@@ -385,3 +460,5 @@ if STATIC_URL.startswith(("https://", "http://")):
     for _directive in ("script-src", "style-src", "font-src"):
         SECURE_CSP[_directive] = [*SECURE_CSP[_directive], STATIC_URL]
 SECURE_CSP["media-src"] = ["'self'", "https:"]
+# The pages that check a station's stream address in the browser (radio_crestin/widgets/stream.py) add https fetches
+# and blob: media for hls.js to this policy themselves (stream_check_policy); every other page keeps it as it is.

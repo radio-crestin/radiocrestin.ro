@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static ui unfold %}
+{% comment %}
+"Change order" (AnnouncementAdmin.reorder_view): every announcement in the order the website and the apps show them.
+Drag a row, or move it with its arrows (also Alt + ↑ / ↓ on a focused row's arrow; a phone shows only the order,
+the title and the arrows, as it can't drag), then "Save order"
+(radio_crestin/announcements/reorder.js). The form posts the rows as Unfold's sortable list did (form-N-id,
+form-N-position, _save), so the list's own Save keeps working. Without scripts each arrow moves its row at once.
+{% endcomment %}
+{% block extrahead %}{{ block.super }}<script src="{% static 'radio_crestin/announcements/reorder.js' %}" defer></script>{% endblock %}
+{% block page_title %}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% trans "Drag rows to change the order, then press Save order. The website and the apps show the live ones in this order." as summary %}
+        {% component "ui/components/page_header.html" with title=title summary=summary crumbs=crumbs %}{% endcomponent %}
+        <form class="el-card el-c-page" method="post" data-reorder data-moved="{% trans 'Moved to position' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form-TOTAL_FORMS" value="{{ rows|length }}">
+            <input type="hidden" name="form-INITIAL_FORMS" value="{{ rows|length }}">
+            <input type="hidden" name="form-MIN_NUM_FORMS" value="0">
+            <input type="hidden" name="form-MAX_NUM_FORMS" value="1000">
+            {% if rows %}
+                <div class="el-dt-scroll" data-no-row-link>
+                    <table class="el-dt el-dt-mini">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="el-dt-num">{% trans "Order" %}</th>
+                                <th scope="col">{% trans "Title" %}</th>
+                                <th scope="col" class="hidden sm:table-cell">{% trans "Status" %}</th>
+                                <th scope="col" class="hidden sm:table-cell">{% trans "Placement" %}</th>
+                                <th scope="col"><span class="el-sr">{% trans "Move" %}</span></th>
+                            </tr>
+                        </thead>
+                        <tbody data-reorder-rows>
+                            {% for row in rows %}
+                                <tr draggable="true" class="cursor-move" data-reorder-row data-title="{{ row.title }}">
+                                    <td class="el-dt-num">
+                                        <span data-reorder-index>{{ forloop.counter }}</span>
+                                        <input type="hidden" name="form-{{ forloop.counter0 }}-id" value="{{ row.pk }}">
+                                        <input type="hidden" name="form-{{ forloop.counter0 }}-position" value="{{ forloop.counter0 }}" data-reorder-position>
+                                    </td>
+                                    <td class="whitespace-normal"><a class="el-link" href="{% url 'admin:radio_crestin_announcement_change' row.pk %}" draggable="false">{{ row.title }}</a></td>
+                                    <td class="hidden sm:table-cell">{% pill row.state_tone row.state_text %}</td>
+                                    <td class="hidden sm:table-cell">{{ row.get_placement_display }}</td>
+                                    <td class="text-right whitespace-nowrap">
+                                        {% blocktrans with name=row.title asvar up %}Move {{ name }} up{% endblocktrans %}
+                                        {% blocktrans with name=row.title asvar down %}Move {{ name }} down{% endblocktrans %}
+                                        <button type="submit" name="move" value="{{ row.pk }}:up" class="el-btn el-btn-ghost el-btn-sm el-btn-icon" data-reorder-move="up" aria-label="{{ up }}" data-tip="{% trans 'Move up' %}"{% if forloop.first %} disabled{% endif %}>{% icon "arrowup" size=14 %}</button>
+                                        <button type="submit" name="move" value="{{ row.pk }}:down" class="el-btn el-btn-ghost el-btn-sm el-btn-icon" data-reorder-move="down" aria-label="{{ down }}" data-tip="{% trans 'Move down' %}"{% if forloop.last %} disabled{% endif %}>{% icon "arrowdown" size=14 %}</button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                {% trans "No announcements yet." as empty_title %}
+                {% component "ui/components/empty_state.html" with icon="bell" title=empty_title section=1 %}{% endcomponent %}
+            {% endif %}
+            <p class="el-sr" aria-live="polite" data-reorder-live></p>
+            <footer class="el-c-foot">
+                <a class="el-btn el-btn-sm" href="{{ changelist_url }}">{% trans "Cancel" %}</a>
+                {% if rows %}<button type="submit" name="_save" value="1" class="el-btn el-btn-sm el-btn-primary">{% trans "Save order" %}</button>{% endif %}
+            </footer>
+        </form>
+    </div>
+{% endblock %}

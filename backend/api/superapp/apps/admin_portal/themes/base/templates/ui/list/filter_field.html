@@ -1,0 +1,36 @@
+{% load i18n ui %}{% comment %}
+A filter's own view in the Filter popover (ui/filters/popover.py FilterField): an operator (dates, numbers, text), then
+the value on a row led by "→": a number and a unit, one date or the date range control inline (dates); one or two
+numbers; boxes (choices, related records: found with the related admin's search), Yes / No (yes-or-no fields), a
+radio list of the filter's own links (any other filter), or the filter's own inputs. elFilterField
+(js/components/filters.js) turns it into lookups on Apply. Context: item, ui_today.
+{% endcomment %}{% with state=item.state %}
+{% if item.operators %}
+    <span class="el-select-wrap el-filter-op"><select class="el-native-select" data-no-combo x-ref="op" aria-label="{% blocktrans with title=item.title %}How to filter by {{ title }}{% endblocktrans %}" x-on:change="setOp($event)">{% for key, label in item.operators %}<option value="{{ key }}"{% if key == state.op %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "chevdown" size=16 css="el-select-chev" %}</span>
+{% endif %}
+{% if item.kind == "date" %}
+    <div class="el-filter-value" x-show="isOp('last')"><span class="el-filter-arrow" aria-hidden="true">{% icon "arrow" size=14 %}</span><input class="el-input" type="number" min="1" step="1" inputmode="numeric" x-ref="n" aria-label="{% trans 'How many' %}"><span class="el-select-wrap el-filter-unit"><select class="el-native-select" data-no-combo x-ref="unit" aria-label="{% trans 'Unit' %}"><option value="days">{% trans "days" %}</option><option value="weeks">{% trans "weeks" %}</option><option value="months">{% trans "months" %}</option></select>{% icon "chevdown" size=16 css="el-select-chev" %}</span></div>
+    <div class="el-filter-value" x-show="showsDay()"><span class="el-filter-arrow" aria-hidden="true">{% icon "arrow" size=14 %}</span><input class="el-input el-date" type="date" x-ref="day" value="{% if state.op == 'before' %}{{ state.end }}{% elif state.op == 'equal' or state.op == 'after' %}{{ state.start }}{% endif %}" max="{{ ui_today }}" aria-label="{% trans 'Date' %}"></div>
+    <div class="el-filter-range" x-show="isOp('between')">{% include "components/inputs/date_range_picker.html" with picker=item.picker %}</div>
+{% elif item.kind == "number" %}
+    <div class="el-filter-value"><span class="el-filter-arrow" aria-hidden="true">{% icon "arrow" size=14 %}</span><input class="el-input" type="number" step="any" inputmode="decimal" placeholder="0" x-ref="a" value="{{ state.a }}" aria-label="{% trans 'Value' %}"><span class="el-filter-and" x-show="isOp('between')">{% trans "and" %}</span><input class="el-input" type="number" step="any" inputmode="decimal" placeholder="0" x-ref="b" value="{{ state.b }}" x-show="isOp('between')" aria-label="{% trans 'Upper value' %}"></div>
+{% elif item.kind == "text" %}
+    <div class="el-filter-value"><span class="el-filter-arrow" aria-hidden="true">{% icon "arrow" size=14 %}</span><input class="el-input" type="text" x-ref="text" value="{{ state.text }}" autocomplete="off" aria-label="{{ item.title }}"></div>
+{% elif item.kind == "choice" %}
+    <div class="el-filter-boxes" role="group" aria-label="{{ item.title }}">{% for value, label in state.options %}<label class="el-filter-box"><input class="el-check" type="checkbox" name="v" value="{{ value }}"{% if value in state.chosen %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+{% elif item.kind == "boolean" %}
+    <div class="el-filter-boxes" role="radiogroup" aria-label="{{ item.title }}">{% for value, label in state.options %}<label class="el-filter-box"><input class="el-radio" type="radio" name="v" value="{{ value }}"{% if value == state.chosen %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+{% elif item.kind == "related" %}
+    {% if state.searchable %}<div class="el-filter-q is-boxed">{% icon "search" size=14 %}<input type="search" class="el-filter-q-input" placeholder="{% blocktrans with title=item.title|lower %}Search {{ title }}{% endblocktrans %}" aria-label="{% blocktrans with title=item.title %}Search {{ title }}{% endblocktrans %}" autocomplete="off" x-ref="q" x-on:input.debounce.250ms="find()" data-loading="{% trans 'Searching…' %}" data-nothing="{% trans 'Nothing found.' %}"></div>{% endif %}
+    <div class="el-filter-boxes" role="group" aria-label="{{ item.title }}" x-ref="boxes">
+        {% for value, label in state.chosen %}<label class="el-filter-box"><input class="el-check" type="checkbox" name="v" value="{{ value }}" checked><span>{{ label }}</span></label>{% endfor %}
+        {% for value, label in state.listed %}{% if value not in state.chosen_values %}<label class="el-filter-box"><input class="el-check" type="checkbox" name="v" value="{{ value }}"><span>{{ label }}</span></label>{% endif %}{% endfor %}
+        {% if state.nullable %}<label class="el-filter-box"><input class="el-check" type="checkbox" name="v" value="__empty__"{% if state.empty %} checked{% endif %}><span>{% trans "Empty" %}</span></label>{% endif %}
+    </div>
+    <p class="el-filter-note" x-ref="note" aria-live="polite"></p>
+{% elif item.kind == "links" %}
+    <div class="el-filter-boxes" role="radiogroup" aria-label="{{ item.title }}">{% for link in item.links %}<label class="el-filter-box"><input class="el-radio" type="radio" name="v" value="{{ link.href }}"{% if link.selected %} checked{% endif %}><span>{{ link.label }}</span></label>{% endfor %}</div>
+{% else %}
+    <div class="el-filter-own" data-own>{{ item.html }}</div>
+{% endif %}
+{% endwith %}

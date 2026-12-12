@@ -1,0 +1,19 @@
+{% load i18n ui unfold %}{% comment %}
+The review's content (review_dialog.html, review.html; DESIGN_SYSTEM.md §8 Editor "Review"): on the left the choices
+as a segmented control and the chosen one's panel (its line of description, its fields), on the right the preview of
+the saved document. The primary's words follow the choice ("Finalise" / "Finalise and send"; js/components/editor.js
+elReview).
+{% endcomment %}{% with review=ui_review %}<div class="el-review-body">
+    <div class="el-review-options">
+        <div class="el-seg el-review-seg" role="radiogroup" aria-label="{{ review.title }}">
+            {% for panel in review.panels %}<label class="el-seg-opt" for="ui-review-mode-{{ panel.option.value }}"><input type="radio" class="el-sr" name="mode" id="ui-review-mode-{{ panel.option.value }}" value="{{ panel.option.value }}"{% if panel.option.value == review.mode %} checked{% endif %} data-primary="{{ panel.option.primary }}"><span>{{ panel.option.label }}</span></label>{% endfor %}
+        </div>
+        {% for panel in review.panels %}
+            <div class="el-review-panel" data-show-when="mode" data-show-is="{{ panel.option.value }}"{% if panel.option.value != review.mode %} hidden{% endif %}>
+                {% if panel.option.description %}<p class="el-review-desc">{{ panel.option.description }}</p>{% endif %}
+                {% for bound in panel.fields %}{% include "ui/editor/input.html" %}{% endfor %}
+            </div>
+        {% endfor %}
+    </div>
+    {% if review.tabs %}<div class="el-review-preview">{% include "ui/editor/preview_frame.html" with tabs=review.tabs preview_url=review.preview_url saved=original %}</div>{% endif %}
+</div>{% endwith %}

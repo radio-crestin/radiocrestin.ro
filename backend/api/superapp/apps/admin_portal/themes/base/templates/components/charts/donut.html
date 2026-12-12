@@ -1,0 +1,15 @@
+{% load l10n %}{% comment %}
+A donut (components/charts/donut.py): ring slices with small gaps, the total (and center_label) in the middle, the
+legend beside it (under it in a narrow box). At most five slices. Coordinates unlocalised.
+{% endcomment %}{% localize off %}<figure class="el-donut">
+    {% if chart.title %}<figcaption class="el-chart-title">{{ chart.title }}</figcaption>{% endif %}
+    <div class="el-donut-body">
+        <svg class="el-donut-svg" width="{{ chart.size }}" height="{{ chart.size }}" viewBox="0 0 120 120" role="img" aria-label="{{ summary }}" focusable="false">
+            <circle class="el-donut-track" cx="60" cy="60" r="50"/>
+            {% for slice in slices %}<path class="el-donut-slice el-c-{{ slice.color }}" d="{{ slice.path }}"><title>{{ slice.label }}: {{ slice.text }} ({{ slice.share_text }})</title></path>{% endfor %}
+            <text class="el-donut-total el-num" x="60" y="{% if chart.center_label %}60{% else %}65{% endif %}" text-anchor="middle">{{ total_text }}</text>
+            {% if chart.center_label %}<text class="el-donut-caption" x="60" y="75" text-anchor="middle">{{ chart.center_label }}</text>{% endif %}
+        </svg>
+        {% if chart.legend %}<ul class="el-chart-parts">{% for row in rows %}<li><i class="el-chart-key el-c-{{ row.color }}" aria-hidden="true"></i><span class="el-chart-part-label">{{ row.label }}</span><span class="el-chart-part-value el-num">{{ row.text }}</span><span class="el-chart-part-share el-num">{{ row.share_text }}</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+</figure>{% endlocalize %}

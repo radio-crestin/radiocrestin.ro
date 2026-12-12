@@ -1,0 +1,2 @@
+{% comment %}A section's lines of fields (ui/forms/section.html, an inline's own form): one field a line, or the
+fields of a fieldset tuple side by side (first and last name). Arguments: lines, mixed.{% endcomment %}{% for line in lines %}{% if line|length > 1 %}<div class="el-fline" data-cols="{{ line|length }}">{% for field in line %}{% include "ui/forms/field.html" %}{% endfor %}</div>{% else %}{% include "ui/forms/field.html" with field=line.0 %}{% endif %}{% endfor %}

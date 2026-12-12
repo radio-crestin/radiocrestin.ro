@@ -1,3 +1,9 @@
+"""``manage.py truncate_all_models <app_label>``: delete every row of every model of one app, without asking.
+
+Deletes through the ORM (cascades and delete signals run), not SQL ``TRUNCATE``, and not in one transaction: when a
+model refuses (the audit trail's ``AuditEvent`` in ``admin_portal``), the models before it are already empty.
+"""
+
 from django.apps import apps
 from django.core.management.base import BaseCommand
 

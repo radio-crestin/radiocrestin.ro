@@ -1,0 +1,7 @@
+{% load i18n ui %}{% comment %}
+One form field the theme's way (DESIGN_SYSTEM.md §11): the label above (14/20 500, "Optional" after it for a field
+that may stay empty), the input, the help text below; an error replaces the help, in red with its icon. A group of
+radios or checkboxes, or a field of several inputs, is a fieldset with the label as its legend.
+    {% include "components/inputs/field.html" with field=form.price %}
+css: more classes on the field (e.g. "is-wide" to span a grid's row).
+{% endcomment %}{% with id=field.auto_id %}<{{ field.use_fieldset|yesno:"fieldset,div" }} class="el-field{% if field.errors %} el-field-bad{% endif %}{% if css %} {{ css }}{% endif %}">{% if field.use_fieldset %}<legend class="el-label">{% else %}<label class="el-label" for="{{ field.id_for_label }}">{% endif %}{{ field.label }}{% if not field.field.required %} <span class="el-optional">{% trans "Optional" %}</span>{% endif %}{% if field.use_fieldset %}</legend>{% else %}</label>{% endif %}{{ field }}{% if field.errors %}<p class="el-err" id="{{ id }}_error">{% icon "error" size=14 %}<span>{% for error in field.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</span></p>{% elif field.help_text %}<p class="el-hint" id="{{ id }}_helptext">{{ field.help_text }}</p>{% endif %}</{{ field.use_fieldset|yesno:"fieldset,div" }}>{% endwith %}

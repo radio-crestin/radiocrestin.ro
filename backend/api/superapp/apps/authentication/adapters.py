@@ -29,6 +29,7 @@ class SuperAppAccountAdapter(DefaultAccountAdapter):
     - Failed password sign-ins count towards the account lockout, and a locked account (or email without one)
       is refused before its password is checked (lockout.py).
     - A directory account signing in without its directory password asks the directory first (directory/live.py).
+    - A changed or set password comes back to Personal details for whoever may open it (profile_links.py).
 
     Projects with their own adapter should subclass this one to keep these rules.
     """
@@ -73,6 +74,11 @@ class SuperAppAccountAdapter(DefaultAccountAdapter):
         clear_login(request)
         messages.error(request, refusal, fail_silently=True)
         return redirect(reverse("account_login"))
+
+    def get_password_change_redirect_url(self, request):
+        from .profile_links import profile_url
+
+        return profile_url(request, "user") or super().get_password_change_redirect_url(request)
 
     def is_reauthentication_required(self, *, app: str, **kwargs) -> bool:
         required = super().is_reauthentication_required(app=app, **kwargs)

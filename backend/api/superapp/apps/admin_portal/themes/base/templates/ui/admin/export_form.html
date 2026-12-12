@@ -1,0 +1,1 @@
+{% comment %}The export's form (export_body.html inside): a plain post, never htmx (a download can't arrive through htmx).{% endcomment %}<form id="ui-export-form" class="el-xp" method="post" action="{{ request.get_full_path }}" novalidate hx-boost="false" x-on:submit="done()">{% csrf_token %}{% include "ui/admin/export_body.html" %}</form>

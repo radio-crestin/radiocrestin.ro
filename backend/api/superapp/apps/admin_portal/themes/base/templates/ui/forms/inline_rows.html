@@ -1,0 +1,17 @@
+{% load i18n ui ui_forms %}{% comment %}
+An inline in a container's form as summary rows (ui/containers.py Inline; container_inlines.js): a row per record
+(its summary fields: the first as the title, the rest under it, "Removed · Undo" once deleted), each with "…" (Edit,
+Duplicate, Delete); Edit, a row's click and "+ Add another <name>" swap the form to that row's own form (Back /
+Next). Delete is unavailable at the inline's min_num, "+ Add" at its max_num. The rows' fields post as Django's inline
+formset (its management form here); the empty form is the template of a new row.
+{% endcomment %}{% with prefix=inline.formset.formset.prefix %}<section class="el-fsec el-cinl" data-inline="{{ prefix }}" data-summary="{{ inline|ui_summary_json }}" data-min="{{ inline.min_num }}" data-max="{{ inline.max_num }}" data-count="{{ inline.rows|length }}" data-add-title="{% blocktranslate with name=inline.name %}Add {{ name }}{% endblocktranslate %}" data-edit-title="{% blocktranslate with name=inline.name %}Edit {{ name }}{% endblocktranslate %}" data-min-reason="{% blocktranslate count n=inline.min_num with names=inline.title|lower %}Keep at least one.{% plural %}Keep at least {{ n }} {{ names }}.{% endblocktranslate %}">
+    <h3 class="el-fsec-title">{{ inline.title }}</h3>
+    {{ inline.formset.formset.management_form }}
+    {% for error in inline.errors %}<p class="el-ff-err" role="alert">{% icon "alert" size=12 %}<span>{{ error }}</span></p>{% endfor %}
+    <ul class="el-cinl-rows" data-inline-rows>{% for row in inline.rows %}{% include "ui/forms/inline_row.html" %}{% endfor %}</ul>
+    <p class="el-cinl-empty">{% blocktranslate with names=inline.title|lower %}No {{ names }} yet.{% endblocktranslate %}</p>
+    {% if inline.can_add %}
+        <button type="button" class="el-btn el-btn-sm el-cinl-add" data-inline-act="add">{% icon "plus" size=14 %}<span class="el-cinl-add-first">{% blocktranslate with name=inline.name %}Add {{ name }}{% endblocktranslate %}</span><span class="el-cinl-add-more">{% blocktranslate with name=inline.name %}Add another {{ name }}{% endblocktranslate %}</span></button>
+        <template data-inline-template>{% include "ui/forms/inline_row.html" with row=inline.template %}{% include "ui/forms/inline_panel.html" with row=inline.template %}</template>
+    {% endif %}
+</section>{% endwith %}

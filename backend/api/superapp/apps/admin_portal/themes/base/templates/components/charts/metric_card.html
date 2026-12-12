@@ -1,0 +1,18 @@
+{% load i18n ui %}{% comment %}
+A metric card (components/charts/metric_card.py; payments.md "Your overview"): the title with its (i) tooltip and the
+change as a small badge with its sign (green up, red down; invert for metrics where down is good; "+∞" from nothing),
+the value with the previous period beside it, a chart, then "View more" and "Updated 06:23".
+selected: the 2 px accent border of the chosen card.
+{% endcomment %}<article class="el-mcard{% if card.selected %} is-selected{% endif %}">
+    <header class="el-mcard-head">
+        <h3 class="el-mcard-title">{{ card.title }}</h3>
+        {% if card.info %}<span class="el-mcard-info" tabindex="0" role="img" aria-label="{{ card.info }}" data-tip="{{ card.info }}">{% icon "info" size=14 %}</span>{% endif %}
+        {% if delta_text %}<span class="el-mcard-delta is-{{ delta_tone }} el-num" title="{% trans 'Change from the previous period' %}"><span class="el-sr">{% trans "Change from the previous period:" %} </span>{{ delta_text }}</span>{% endif %}
+    </header>
+    <div class="el-mcard-figures">
+        <span class="el-mcard-value el-num">{{ value_text }}</span>
+        {% if previous_text %}<span class="el-mcard-prev">{% blocktrans with value=previous_text %}{{ value }} previous period{% endblocktrans %}</span>{% endif %}
+    </div>
+    {% if card.chart %}<div class="el-mcard-chart">{{ card.chart }}</div>{% endif %}
+    {% if updated_text or card.href %}<footer class="el-mcard-foot">{% if card.href %}<a class="el-link el-mcard-more" href="{{ card.href }}">{% trans "View more" %}</a>{% endif %}{% if updated_text %}<span>{% blocktrans with time=updated_text %}Updated {{ time }}{% endblocktrans %}</span>{% endif %}</footer>{% endif %}
+</article>

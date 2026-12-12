@@ -51,10 +51,10 @@ class StationsMetadataFetch(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Metadata Fetch")
-        verbose_name_plural = _("Station Metadata Fetches")
+        verbose_name = _("metadata scraper")
+        verbose_name_plural = _("metadata scrapers")
         db_table = 'stations_metadata_fetch'
         ordering = ('station', '-priority')
 
     def __str__(self):
-        return f"{self.station}-{self.url}"
+        return f"{self.station} · {self.url}"

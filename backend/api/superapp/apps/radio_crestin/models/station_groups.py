@@ -12,13 +12,13 @@ class StationGroups(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Group")
-        verbose_name_plural = _("Station Groups")
+        verbose_name = _("station group")
+        verbose_name_plural = _("station groups")
         db_table = 'station_groups'
         ordering = ('station_group_order',)
 
     def __str__(self):
-        return f"{self.name} (station_group_order: {self.station_group_order})"
+        return self.name
 
     def save(self, *args, **kwargs):
         self.order = round(self.station_group_order)
