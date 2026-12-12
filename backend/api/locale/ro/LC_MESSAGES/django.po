@@ -19799,3 +19799,7 @@ msgstr "Partener, neinvitat încă"
 #: superapp/apps/radio_crestin/admin/people.py
 msgid "Producer, not invited yet"
 msgstr "Producător, neinvitat încă"
+
+#: superapp/apps/radio_crestin/overview_widgets.py
+msgid "Listener counts are kept for 7 days"
+msgstr "Numărul ascultătorilor se păstrează 7 zile"

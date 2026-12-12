@@ -42,8 +42,7 @@ EMPTY_TEXTS = {
     'stations_live': _('No enabled stations'),
     'stations_attention': _('No station needs attention'),
     'stations_with_song_info': _('No songs reported in this period'),
-    'listening_now': _('No listeners reported in the last hour'),
-    'reported_listeners': _('No listener counts in this period'),
+    'reported_listeners': _('Listener counts are kept for 7 days'),
     'top_stations': _('No listener counts in this period'),
     'new_messages': _('No new messages'),
     'agreements': _('No agreements yet'),
@@ -62,7 +61,7 @@ _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
-    _specs[slug] = (title, {'empty_text': EMPTY_TEXTS[slug], **options})
+    _specs[slug] = (title, {'empty_text': EMPTY_TEXTS.get(slug, ''), **options})
 
 
 def _x_format(interval):
@@ -84,11 +83,11 @@ def _metric_card(metric, query, *, title, info, href):
                       updated=query.updated)
 
 
-def _period_metric(slug, title, compute, *, group, info, permission, href):
+def _period_metric(slug, title, compute, *, group, info, permission, href, empty=lambda data: data.empty):
     _add(
         slug, title, group=group, kind='metric', span=2, timeout=PERIOD, compute=lambda q: compute(q.window, q.now),
         render=lambda data, q: _metric_card(data, q, title=title, info=info, href=_url(href)),
-        empty=lambda data: data.empty, info=info, permission=permission, href=f'admin:radio_crestin_{href}',
+        empty=empty, info=info, permission=permission, href=f'admin:radio_crestin_{href}',
     )
 
 
@@ -179,8 +178,7 @@ def _listening_now_card(data, query):
 def _register_listeners():
     _add(
         'listening_now', _('Listening now'), group=LISTENERS, kind='metric', span=2, filtered=False, timeout=NOW,
-        compute=lambda q: overview.listening_now(q.now), render=_listening_now_card,
-        empty=lambda data: not data.total, info=LISTENING_NOW_INFO,
+        compute=lambda q: overview.listening_now(q.now), render=_listening_now_card, info=LISTENING_NOW_INFO,
         permission=('radio_crestin.view_listeningsessions', 'radio_crestin.view_stations'),
         href='admin:radio_crestin_listeningsessions_changelist',
     )
@@ -189,6 +187,7 @@ def _register_listeners():
         info=_("The listeners the stations' own stream servers report: each station's average in an interval, added "
                "up; the value is the average interval. Song history is kept for 7 days."),
         permission='radio_crestin.view_stationsnowplayinghistory', href='stationsnowplayinghistory_changelist',
+        empty=lambda data: data.unknown,  # a quiet period draws its zeros; only one no longer kept has words
     )
     _add(
         'top_stations', _('Top stations by listeners'), group=LISTENERS, kind='list', span=2, timeout=PERIOD,
