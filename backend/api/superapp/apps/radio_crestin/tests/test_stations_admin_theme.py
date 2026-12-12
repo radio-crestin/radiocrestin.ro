@@ -289,7 +289,7 @@ class StationPageTests(StationsThemeTestCase):
                 for index in range(count)
             ])
 
-        played(6, 0)  # more than the table shows: it counts them
+        played(25, 0)  # more than the table's 20 rows: it counts them
         few = len(self.queries(url))
         played(40, 10)
         self.assertEqual(len(self.queries(url)), few)
@@ -694,8 +694,152 @@ class SetupListsTests(StationsThemeTestCase):
 
     def test_the_station_page_links_its_rows_and_lists(self):
         response = self.client.get(change(Stations, 0))
-        self.assertContains(response, change(StationStreams, self.stream.pk))
+        # A stream is edited only here: its row opens its form in the drawer, and no "N results" leads to its list.
+        self.assertContains(response, f'href="{change(StationStreams, self.stream.pk, "?_edit=1")}" data-ui-drawer')
         self.assertContains(response, change(StationsMetadataFetch, self.scraper.pk))
         streams = reverse('admin:radio_crestin_stationstreams_changelist')
-        self.assertContains(response, f'{streams}?station__id__exact=0')
+        self.assertNotContains(response, f'{streams}?station__id__exact=0')
         self.assertContains(response, reverse('admin:radio_crestin_stationstreams_add') + '?station=0')
+
+
+class StreamsOnTheStationPageTests(StationsThemeTestCase):
+    """The user: "/portal/radio_crestin/stationstreams/ should be integrated in each station directly, no need for this
+    admin page". Listening lists every stream: its type, its URL to copy, the order the apps try them in and whether
+    it works; a row opens its form in the drawer, its "…" moves it up or down; "+" adds one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from ..management.commands.check_hls_streams import TRANSCODED_HLS_PREFIX
+
+        def stream(station, url, kind='direct_stream', order=0, **extra):
+            return StationStreams.objects.create(station=station, stream_url=url, type=kind,
+                                                 station_stream_order=order, **extra)
+
+        cls.main = stream(cls.zero, cls.zero.stream_url, order=1)  # what the uptime check checks
+        cls.hls = stream(cls.zero, f'{TRANSCODED_HLS_PREFIX}aripi-spre-cer/index.m3u8', 'HLS', order=2)
+        cls.other = stream(cls.zero, 'https://example.com/other.mp3', 'proxied_stream', order=3)
+        cls.disabled = stream(cls.zero, 'https://example.com/old.mp3', order=4, enabled=False)
+        cls.orphan_hls = stream(cls.playlist, f'{TRANSCODED_HLS_PREFIX}playlist-station/index.m3u8', 'HLS')
+
+    def streams(self, station):
+        html = self.client.get(change(Stations, station.pk)).content.decode()
+        start = html.index('>Streams</h3>')
+        return html[start:html.index('</table>', start)]
+
+    def move(self, stream, direction):
+        return reverse(f'admin:radio_crestin_stationstreams_move_{direction}', args=(stream.pk,))
+
+    def test_each_stream_shows_its_type_url_order_and_health(self):
+        streams = self.streams(self.zero)
+        for words in ('Direct stream', 'HLS', 'Proxied stream', 'Type', 'Stream URL', 'Order', 'Health'):
+            self.assertIn(words, streams)
+        self.assertIn(f'data-copy="{self.other.stream_url}"', streams)
+        self.assertIn(f'title="{self.other.stream_url}"', streams)  # one line, whole on hover
+        self.assertEqual(streams.count('>Up<'), 2)  # the checked stream, and our HLS its pod reported
+        self.assertIn('>Not checked<', streams)  # another host's
+        self.assertIn('>Disabled<', streams)
+        self.assertIn('>No transcoding<', self.streams(self.playlist))  # a playlist nobody makes
+
+    def test_a_row_opens_its_form_in_the_drawer_and_there_is_no_list_to_go_to(self):
+        streams = self.streams(self.zero)
+        self.assertIn(f'href="{change(StationStreams, self.other.pk, "?_edit=1")}" data-ui-drawer', streams)
+        html = self.client.get(change(Stations, 0)).content.decode()
+        streams_list = reverse('admin:radio_crestin_stationstreams_changelist')
+        self.assertNotIn(f'href="{streams_list}"', html)
+        self.assertNotIn(f'href="{streams_list}?', html)
+        self.assertEqual(self.client.get(change(StationStreams, self.other.pk, '?_edit=1'), **DRAWER).status_code,
+                         200)
+
+    def test_the_first_moves_only_down_and_the_last_only_up(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        self.assertNotIn(self.move(self.main, 'up'), html)
+        self.assertIn(self.move(self.main, 'down'), html)
+        self.assertIn(self.move(self.disabled, 'up'), html)
+        self.assertNotIn(self.move(self.disabled, 'down'), html)
+        self.assertEqual(self.client.post(self.move(self.disabled, 'down')).status_code, 403)
+
+    def test_moving_one_swaps_it_with_its_neighbour_in_the_apps_order(self):
+        response = self.client.post(self.move(self.other, 'up'))
+        self.assertRedirects(response, change(Stations, 0, '#ui-listening'), fetch_redirect_response=False)
+        from ..services import station_streams
+
+        self.assertEqual(station_streams.ordered_ids(0), [self.main.pk, self.other.pk, self.hls.pk, self.disabled.pk])
+        self.assertEqual(list(StationStreams.objects.filter(station=self.zero).order_by('order', 'id')
+                              .values_list('order', flat=True)), [1, 2, 3, 4])
+
+    def test_a_link_to_a_move_asks_first(self):
+        response = self.client.get(self.move(self.other, 'up'))
+        self.assertEqual(response.status_code, 200)  # the confirmation, whose button POSTs it
+        from ..services import station_streams
+
+        self.assertEqual(station_streams.ordered_ids(0), [self.main.pk, self.hls.pk, self.other.pk, self.disabled.pk])
+
+    def test_streams_with_the_same_order_get_their_own_places(self):
+        StationStreams.objects.filter(station=self.zero).update(station_stream_order=0, order=0)
+        self.client.post(self.move(self.disabled, 'up'))
+        from ..services import station_streams
+
+        self.assertEqual(station_streams.ordered_ids(0), [self.main.pk, self.hls.pk, self.disabled.pk, self.other.pk])
+
+    def test_who_may_only_view_opens_its_page_and_moves_nothing(self):
+        from django.contrib.auth.models import Permission
+
+        viewer = get_user_model().objects.create_user(email='viewer@example.com', password='x')
+        get_user_model().objects.filter(pk=viewer.pk).update(is_staff=True, email_verified=timezone.now())
+        viewer.user_permissions.set(Permission.objects.filter(
+            content_type__app_label='radio_crestin', codename__in=('view_stations', 'view_stationstreams')))
+        self.client.force_login(viewer)
+        streams = self.streams(self.zero)
+        self.assertIn(f'href="{change(StationStreams, self.other.pk)}"', streams)
+        self.assertNotIn('_edit=1', streams)
+        self.assertNotIn('move-up', streams)
+        self.assertEqual(self.client.post(self.move(self.other, 'up')).status_code, 403)
+
+
+class NowPlayingOnTheStationPageTests(StationsThemeTestCase):
+    """The user: "/portal/radio_crestin/stationsnowplaying/ can be removed as it can be integrated directly in stations
+    page, nicely integrated in the right sections". The header says what plays (cover, song, since, listeners; the
+    song links to its page); Metadata says what reported it, the title as received and everything it sent (folded),
+    and lists the last 20 songs with their times."""
+
+    def metadata(self, station):
+        html = self.client.get(change(Stations, station.pk)).content.decode()
+        return html[html.index('id="ui-metadata"'):html.index('id="ui-platforms"')]
+
+    def test_the_header_links_the_song_to_its_page(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-listening"')]
+        self.assertIn(change(Songs, self.zero.latest_station_now_playing.song_id), head)
+        self.assertNotIn(change(StationsNowPlaying, self.zero.latest_station_now_playing_id), html)
+
+    def test_metadata_says_what_reported_it_and_what_it_sent(self):
+        metadata = self.metadata(self.zero)
+        self.assertIn('Stream title', metadata)
+        self.assertIn('Its streaming pod reads the titles in the stream.', metadata)
+        self.assertIn('Artist - Cântec nou', metadata)  # the title received
+        self.assertIn('What the station sent', metadata)
+        self.assertIn('<pre class="el-log-pre', metadata)
+        self.assertIn('&quot;raw_title&quot;: &quot;Artist - Cântec nou&quot;', metadata)
+        self.assertNotIn('View details', metadata)
+
+    def test_a_scrapers_report_says_how_many_answered(self):
+        StationsNowPlaying.objects.filter(pk=self.zero.latest_station_now_playing_id).update(
+            raw_data={'results': [{'priority': 1}, {'priority': 2}], 'merged_data': {}})
+        metadata = self.metadata(self.zero)
+        self.assertIn('>Scrapers', metadata)
+        self.assertIn('2 scrapers answered', metadata)
+
+    def test_the_last_20_songs_with_their_times(self):
+        now = timezone.now()
+        StationsNowPlayingHistory.objects.bulk_create([
+            StationsNowPlayingHistory(station=self.zero, timestamp=now - timedelta(minutes=4 * index),
+                                      timestamp_source='id3_metadata')
+            for index in range(25)
+        ])
+        metadata = self.metadata(self.zero)
+        history = metadata[metadata.index('>History</h3>'):]
+        self.assertEqual(history.split('</table>')[0].count('<tr'), 21)  # its head and 20 songs
+        self.assertIn('Played at', history)
+        self.assertIn('<time class="tabular-nums"', history)
+        self.assertIn('25 results', history)

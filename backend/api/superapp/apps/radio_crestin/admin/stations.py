@@ -249,9 +249,11 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             'title': _("Metadata scrapers"),
             'columns': ('category_cell', 'url_cell', 'priority'),
         }),
+        # Edited only here (its list redirects to the station): every stream, each row opening its form.
         ('station_streams', {
             'title': _("Streams"),
-            'columns': ('stream_cell', 'type', 'order_cell', 'enabled_badge'),
+            'columns': ('type_cell', 'url_cell', 'order_cell', 'health_cell'),
+            'rows': 20, 'more': False, 'open': 'edit',
         }),
         ('playlist_items', {
             'title': _("Playlist items"),
@@ -259,8 +261,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         }),
         ('now_playing_history', {
             'title': _("History"),
-            'columns': ('song_cell', 'started_cell', 'listeners'),
-            'add': False,
+            'columns': ('song_cell', 'played_cell', 'listeners', 'source_cell'),
+            'add': False, 'rows': 20,
         }),
         ('station_to_station_groups', {
             'title': _("Groups"),

@@ -7,7 +7,7 @@ from django.db.models import Q
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
-from django.utils.formats import number_format
+from django.utils.formats import date_format, number_format, time_format
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
@@ -215,10 +215,14 @@ def uptime_not_checked_q():
     return Q(station__disabled=False) & _skipped_q()
 
 
+def pod_reported(uptime):
+    """Whether the station's streaming pod sent the latest check (it does while it makes HLS segments)."""
+    return isinstance(uptime.raw_data, dict) and uptime.raw_data.get('source') == 'ffmpeg_pod'
+
+
 def uptime_checked_by(uptime):
     """Who checked the station last: its streaming pod (while it makes HLS segments), the uptime task, or nobody."""
-    raw = uptime.raw_data
-    if isinstance(raw, dict) and raw.get('source') == 'ffmpeg_pod':
+    if pod_reported(uptime):
         return _('Its streaming pod')
     if uptime_skipped(uptime):
         return _('Nobody: uptime checks are off')
@@ -296,6 +300,17 @@ def ago(value):
     if not value:
         return None
     return when(value)
+
+
+def clock(value):
+    """When, as a clock reads it ("14:05" today, else the date and time), the whole date and time on hover; a list of
+    songs reads down by their times."""
+    if not value:
+        return None
+    local = timezone.localtime(value)
+    shown = time_format(local) if local.date() == timezone.localdate() else date_format(local, 'SHORT_DATETIME_FORMAT')
+    return format_html('<time class="tabular-nums" datetime="{}" title="{}">{}</time>', value.isoformat(),
+                       date_format(local, 'DATETIME_FORMAT'), shown)
 
 
 # Sections -----------------------------------------------------------------------------------------------------------
