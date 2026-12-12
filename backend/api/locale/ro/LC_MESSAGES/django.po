@@ -22762,3 +22762,23 @@ msgstr "ex. radio-exemplu.ro/blog/feed"
 #: superapp/apps/partners/forms/__init__.py
 msgid "Your blog's feed: the apps show your latest posts from it. On a WordPress site, it is the site's address followed by /feed."
 msgstr "Feedul blogului: aplicațiile arată din el ultimele postări. Pe un site WordPress, este adresa site-ului urmată de /feed."
+
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "Live transcoding is off."
+msgstr "Transcodarea live este oprită."
+
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "The station is private: the pods run for public stations only."
+msgstr "Stația este privată: pod-urile rulează doar pentru stațiile publice."
+
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "The station shows on no platform."
+msgstr "Stația nu apare pe nicio platformă."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "On, without a pod"
+msgstr "Activat, fără pod"
+
+#: superapp/apps/radio_crestin/admin/station_streams.py
+msgid "No pod"
+msgstr "Fără pod"

@@ -1,21 +1,37 @@
-"""Report stations whose live transcoding and HLS streams disagree.
+"""Report stations whose live-streaming pods and HLS streams disagree.
 
-A transcoded station has a streaming pod serving its live playlist under
-TRANSCODED_HLS_PREFIX, but the apps only play HLS from an enabled
-`station_streams` row of type HLS. Without such a row the pod transcodes for
-nobody; with one but no transcoding, the apps try a playlist that does not
-exist. Editors curate station_streams, so this command only reports, and it
-exits with status 1 when it finds anything (for ops checks and CI).
+A station with a live-streaming pod (Stations.has_live_pod) has its live
+playlist under TRANSCODED_HLS_PREFIX, but the apps only play HLS from an
+enabled `station_streams` row of type HLS. Without such a row the pod
+transcodes for nobody; with one on our hosts but no pod (transcoding off, a
+private station), the apps try a playlist that does not exist. Editors curate
+station_streams, so this command only reports, and it exits with status 1 when
+it finds anything (for ops checks and CI).
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 
 from superapp.apps.radio_crestin.models import Stations, StationStreams
 
 # Where the streaming pods publish a transcoded station's playlists
 # (StationType.hls_stream_url).
 TRANSCODED_HLS_PREFIX = "https://live.radiocrestin.ro/hls/"
+# Every address the pods answer on (streaming/controller.py's ingresses):
+# live.radiocrestin.ro/<slug>/ and /hls/<slug>/, and the legacy
+# hls.radiocrestin.ro/hls/<slug>/, which the editors' streams name.
+POD_HLS_PREFIXES = ("https://live.radiocrestin.ro/", "https://hls.radiocrestin.ro/hls/")
+
+
+def is_pod_hls(url: str) -> bool:
+    return url.startswith(POD_HLS_PREFIXES)
+
+
+def on_pod_hosts() -> Q:
+    found = Q()
+    for prefix in POD_HLS_PREFIXES:
+        found |= Q(stream_url__startswith=prefix)
+    return found
 
 
 class Command(BaseCommand):
@@ -27,7 +43,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         problems = [
             *self._transcoded_without_hls(),
-            *self._hls_without_transcoding(),
+            *self._hls_without_pod(),
         ]
         for problem in problems:
             self.stdout.write(problem)
@@ -37,12 +53,11 @@ class Command(BaseCommand):
                 returncode=1,
             )
         self.stdout.write(self.style.SUCCESS(
-            "Transcoding and HLS streams agree for every station."))
+            "Pods and HLS streams agree for every station."))
 
     @staticmethod
     def _transcoded_without_hls():
-        """Stations the pods transcode (the selection of
-        `streaming_station_configs`) that no app plays over HLS."""
+        """Stations whose pod runs that no app plays over HLS."""
         enabled_hls = StationStreams.objects.filter(
             station=OuterRef('pk'), type='HLS', enabled=True)
         stations = Stations.objects.filter(
@@ -52,22 +67,19 @@ class Command(BaseCommand):
             f"Transcoded without an enabled HLS stream: {s.slug} (add "
             f"{TRANSCODED_HLS_PREFIX}{s.slug}/index.m3u8 or turn "
             f"transcoding off)"
-            for s in stations
+            for s in stations if s.has_live_pod
         ]
 
     @staticmethod
-    def _hls_without_transcoding():
-        """Enabled HLS streams on the pods' host whose station is not
-        transcoded. Other hosts' HLS streams (TV stations) are fine."""
+    def _hls_without_pod():
+        """Enabled HLS streams on the pods' hosts of an enabled station
+        without a pod: their playlist answers 404. Other hosts' HLS streams
+        (TV stations) are fine."""
         streams = StationStreams.objects.filter(
-            type='HLS',
-            enabled=True,
-            stream_url__startswith=TRANSCODED_HLS_PREFIX,
-            station__disabled=False,
-            station__transcode_enabled=False,
+            on_pod_hosts(), type='HLS', enabled=True, station__disabled=False,
         ).select_related('station').order_by('station__slug', 'id')
         return [
-            f"HLS stream without transcoding: {s.station.slug} "
-            f"({s.stream_url})"
-            for s in streams
+            f"HLS stream without a pod: {s.station.slug} "
+            f"({s.stream_url}): {s.station.why_no_live_pod}"
+            for s in streams if not s.station.has_live_pod
         ]
