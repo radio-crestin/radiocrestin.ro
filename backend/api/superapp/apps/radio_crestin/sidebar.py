@@ -52,10 +52,9 @@ STAFF = (
     (DAILY, (
         Page(_("Messages"), ("contactmessage",), "inbox", "i", "open_contact_messages"),
         # A station's own records (uptime, history, streams, scrapers, playlist items, groups) are in the Stations list
-        # and on its page; their lists redirect there (station_display.ListOnStationPage). A group isn't one station's.
-        Page(_("Stations"), ("stations",), "wave", "s", "stations_needing_attention", pages=(
-            Page(_("Station groups"), ("stationgroups",)),
-        )),
+        # and on its page; their lists redirect there (station_display.ListOnStationPage). The groups are the section's
+        # second tab (STATIONS_SECTION), as Announcements' categories.
+        Page(_("Stations"), ("stations", "stationgroups"), "wave", "s", "stations_needing_attention"),
         Page(_("Partners"), ("agreement", "stationowner"), "building", "p", "changes_to_review", pages=(
             Page(_("Terms"), ("partners.termsversion", "partners.termsdecision")),
         )),

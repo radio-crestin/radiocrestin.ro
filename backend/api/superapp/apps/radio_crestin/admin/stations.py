@@ -174,6 +174,10 @@ FIELD_LABELS = {
 }
 
 
+# Stations and their groups are one section, as Announcements and their categories: a tab each, one sidebar entry.
+STATIONS_SECTION = (_("Stations"), ("radio_crestin.stations", "radio_crestin.stationgroups"))
+
+
 @admin.register(Stations, site=superapp_admin_site)
 class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdmin):
     resource_classes = [StationResource]  # (resource_class is deprecated in django-import-export 4)
@@ -183,6 +187,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     ui_create_description = _("A radio, TV or playlist station the apps play")
     ui_summary = _("Every station the website and the apps play, in their order.")
     ui_empty_text = _("Stations appear here once you add them.")
+    ui_section = STATIONS_SECTION
     form = StationPlatformsForm
 
     # The uptime check's latency, when it ran and what failed are here too (the Live list is gone: the user, "everything

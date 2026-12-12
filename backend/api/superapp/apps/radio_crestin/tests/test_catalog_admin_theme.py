@@ -591,4 +591,4 @@ class OnStationPageTests(TestCase):
         page = self.client.get(admin_url('stations')).content.decode()
         for model in self.ON_STATION:
             self.assertNotIn(f'href="{admin_url(model)}"', page)
-        self.assertIn(f'href="{admin_url("stationgroups")}"', page)  # a group isn't one station's
+        self.assertIn(f'href="{admin_url("stationgroups")}"', page)  # a group isn't one station's: the section's tab

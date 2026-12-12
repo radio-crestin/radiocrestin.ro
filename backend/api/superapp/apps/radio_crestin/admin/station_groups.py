@@ -1,7 +1,8 @@
 """Station groups: the tabs the apps and the website sort stations into ("Toate", "Muzică", "Predici"), in their
 order. A group's page lists all its stations in their order there, an ordered list (admin_portal ui/related_lists.py):
 drag a station (or move it with the keys) and "Save order"; "Add station" puts one last; tick some and "Remove" takes
-them out of the group (the stations stay). The apps follow the saved order (`order` keeps up: utils/apps_order.py)."""
+them out of the group (the stations stay). The apps follow the saved order (`order` keeps up: utils/apps_order.py).
+A tab of the Stations section (STATIONS_SECTION)."""
 from django.contrib import admin
 from django.db.models import Count
 from django.urls import reverse
@@ -16,6 +17,7 @@ from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 
 from ..models import StationGroups
 from . import station_display as show
+from .stations import STATIONS_SECTION
 
 
 @admin.register(StationGroups, site=superapp_admin_site)
@@ -25,6 +27,7 @@ class StationGroupsAdmin(SuperAppModelAdmin):
     ui_summary = _("The groups the apps and the website sort stations into, in their order.")
     ui_add_label = _("Add group")
     ui_empty_text = _("Groups appear here once you add them.")
+    ui_section = STATIONS_SECTION
     list_display = ['name', 'station_count', 'slug', 'order_cell', 'created_at']  # a phone's card: name, count, slug
     list_filter = ['created_at', 'updated_at']
     search_fields = ['name', 'slug']

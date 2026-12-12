@@ -175,8 +175,9 @@ class MyModelAdmin(SuperAppModelAdmin):
   a record page's tables, `ui_related`, count as links). A station's own records (uptime, now playing and its
   history, streams, scrapers, playlist items, group memberships) have no entry: the Stations list (its tabs, columns
   to choose) and the station's page hold them, and their lists redirect there (`admin/station_display.py`
-  `ListOnStationPage`); under Stations only Station groups stays. A title must fit in
-  Romanian (about 145 px of text, ~22 letters; check in the browser): one that doesn't gets the sidebar's own wording,
+  `ListOnStationPage`); Station groups is the Stations section's second tab (`STATIONS_SECTION`), as
+  Announcements' categories. A title must fit in Romanian (about 145 px of text, ~22 letters; check in the
+  browser): one that doesn't gets the sidebar's own wording,
   `pgettext_lazy("sidebar", ...)` (sidebar.py's `SHORT_TITLES` for the shared apps' pages).
 - Users is the one place for people (`radio_crestin/admin/people.py`, which replaces the authentication app's user and
   invitation admins): an "Access" badge (Administrator, Staff, Partner or Producer, and a partner's login not invited

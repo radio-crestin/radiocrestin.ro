@@ -643,7 +643,17 @@ class SetupListsTests(StationsThemeTestCase):
 
     def test_the_create_menu_says_what_each_is(self):
         html = self.client.get(LIST).content.decode()
-        self.assertIn('A group the apps and the website sort stations into', html)
+        self.assertIn('A radio, TV or playlist station the apps play', html)
+
+    def test_groups_are_the_stations_second_tab(self):
+        # As Announcements' categories: one sidebar entry, a tab each; a group is added from its tab.
+        groups_list = reverse('admin:radio_crestin_stationgroups_changelist')
+        for url in (LIST, groups_list):
+            with self.subTest(url):
+                html = self.client.get(url).content.decode()
+                self.assertIn(f'href="{LIST}"', html)
+                self.assertIn(f'href="{groups_list}"', html)
+        self.assertContains(self.client.get(groups_list), 'Add group')
 
     def test_groups_say_how_many_stations(self):
         response = self.client.get(reverse('admin:radio_crestin_stationgroups_changelist'))
