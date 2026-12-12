@@ -53,3 +53,4 @@ class BackgroundVideoAdmin(SuperAppModelAdmin):
             return video
         return format_html('{}<br><audio src="{}" controls loop style="margin-top:8px"></audio>',
                            video, obj.sound_url)
+    player.ui_wide = True
