@@ -317,8 +317,9 @@ class WidgetViewTests(_Dashboard):
 
     def test_a_long_reason_wraps_centred_clear_of_the_dashed_edge(self):
         css = (Path(__file__).resolve().parent.parent / "static/admin_portal/theme/ui.css").read_text(encoding="utf-8")
-        self.assertRegex(css, r"\.el-wcard-empty\{[^}]*padding:16px")
-        self.assertRegex(css, r"\.el-wcard-pill\{[^}]*text-align:center")
+        # radiocrestin.ro, for upstream: the pill over the shaded chart (no dashed box) keeps 8 px clear of each edge.
+        self.assertRegex(css, r"\.el-wcard-empty>\.el-wcard-pill\{[^}]*max-width:calc\(100% - 16px\)")
+        self.assertRegex(css, r"\.el-wcard-empty>\.el-wcard-pill\{[^}]*text-align:center")
 
     def test_unknown_is_404_and_forbidden_is_403_before_anything_is_computed(self):
         self.assertEqual(self.client.get(self._url("nope"), **HTMX).status_code, 404)
