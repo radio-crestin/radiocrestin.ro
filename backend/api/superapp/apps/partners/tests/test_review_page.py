@@ -116,33 +116,22 @@ class StationAndListenerTests(ReviewPageTestCase):
         self.assertIn('2 reviews', station)
         self.assertIn(f'{changelist()}?station={self.station.pk}&amp;view=all', station)
 
-    def test_the_listener_s_other_reviews_by_device_never_shown(self):
+    def test_the_owner_is_never_offered_the_listener_s_other_reviews(self):
+        """The user: the listener's other reviews are staff's only."""
         here = self.review(message='Frumos', user_identifier=DEVICE)
-        same = self.review(self.kids, message='Tot eu', ip='198.51.100.2', user_identifier=DEVICE)
-        self.review(self.other, message='Tot eu, la alt radio', ip='198.51.100.3', user_identifier=DEVICE)
-        self.review(message='Altcineva', ip='198.51.100.4', user_identifier='another-device')
+        self.review(self.kids, message='Tot eu', ip='198.51.100.2', user_identifier=DEVICE)
         page = self.page(here)
-        self.assertNotIn(DEVICE, page)
-        self.assertIn('One other review by this listener', page)  # the other owner's isn't counted
-        url = f'{changelist()}?listener={here.pk}&amp;view=all'
-        self.assertIn(url, page)
-        listed = self.client.get(url.replace('&amp;', '&')).content.decode()
-        self.assertIn('Tot eu', listed)
-        self.assertIn('Frumos', listed)
-        self.assertNotIn('Altcineva', listed)
-        self.assertNotIn('alt radio', listed)
-        self.assertNotIn(DEVICE, listed)
-        first = self.review(message='Prima', ip='198.51.100.5', user_identifier='new-device')
-        self.assertIn("This listener&#x27;s first review of your stations.", self.page(first))
-        self.assertNotIn('review-rail-listener', self.page(self.review(message='Fără', ip='198.51.100.6')))
-        self.assertIn('One other review by this listener', self.page(same))
+        for absent in (DEVICE, 'review-rail-listener', 'other review', 'listener='):
+            self.assertNotIn(absent, page)
 
-    def test_another_owner_s_review_lists_nothing(self):
-        theirs = self.review(self.other, message='Al altcuiva', user_identifier=DEVICE)
-        self.review(message='Al meu', user_identifier=DEVICE)
-        listed = self.client.get(changelist(listener=theirs.pk, view='all')).content.decode()
-        self.assertNotIn('Al meu', listed)
-        self.assertNotIn('Al altcuiva', listed)
+    def test_the_owner_s_list_ignores_a_listener_filter(self):
+        here = self.review(message='Frumos', user_identifier=DEVICE)
+        self.review(message='Altcineva', ip='198.51.100.2', user_identifier='another-device')
+        response = self.client.get(changelist(listener=here.pk, view='all'), follow=True)
+        self.assertEqual(response.status_code, 200)
+        listed = response.content.decode()
+        self.assertIn('Altcineva', listed)  # not filtered by the listener: the parameter means nothing here
+        self.assertNotIn(DEVICE, listed)
 
 
 class StaffPageTests(ReviewPageTestCase):
@@ -174,6 +163,24 @@ class StaffPageTests(ReviewPageTestCase):
                      self.partner.user.email):
             self.assertIn(text, rail)
         self.assertLess(rail.index('review-nav'), rail.index('198.51.100.77'))  # where to go first, the fields after
+
+    def test_staff_see_the_listener_s_other_reviews(self):
+        review = self.review(message='Frumos', user_identifier=DEVICE)
+        self.review(self.kids, message='Tot eu', ip='198.51.100.2', user_identifier=DEVICE)
+        self.review(self.other, message='Tot eu, la alt radio', ip='198.51.100.3', user_identifier=DEVICE)
+        self.review(message='Altcineva', ip='198.51.100.4', user_identifier='another-device')
+        rail = self.staff_page(review)
+        rail = rail[rail.index('class="el-record-rail"'):]
+        self.assertIn('2 other reviews by this listener', rail)  # every station's, for staff
+        url = reverse('admin:radio_crestin_reviews_changelist') + f'?q={DEVICE}'
+        self.assertIn(f'href="{url}"', rail)
+        listed = self.client.get(url).content.decode()
+        for text in ('Tot eu', 'la alt radio'):
+            self.assertIn(text, listed)
+        self.assertNotIn('Altcineva', listed)
+        first = self.review(message='Prima', ip='198.51.100.5', user_identifier='new-device')
+        self.assertIn("This listener&#x27;s first review.", self.staff_page(first))
+        self.assertNotIn('review-rail-listener', self.staff_page(self.review(message='Fără', ip='198.51.100.6')))
 
     def test_no_reply_yet_and_the_edit_form_keeps_the_message(self):
         review = self.review(message='Fără răspuns')

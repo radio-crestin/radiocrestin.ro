@@ -19594,9 +19594,6 @@ msgstr "Până acceptă proprietarul"
 msgid "Waiting now"
 msgstr "Așteaptă acum"
 
-msgid "This listener's first review of your stations."
-msgstr "Prima recenzie a acestui ascultător la stațiile dumneavoastră."
-
 #, python-format
 msgid "Reply as <strong>%(station)s</strong>"
 msgstr "Răspundeți ca <strong>%(station)s</strong>"

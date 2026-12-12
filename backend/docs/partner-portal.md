@@ -192,8 +192,8 @@ staff get 403.
 A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
 `PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
 first; views "Unopened" (first while there are any), "Not replied" (written reviews without a reply: star-only
-ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only), `?song=<id>` (the
-songs page links with them) and `?listener=<review id>` (that review's listener's, from its page). The review column
+ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only) and `?song=<id>` (the
+songs page links with them). The review column
 takes the room (its message on 3 lines, the song after the stars), the others stay narrow
 (`partners/static/partners/reviews.css`, the admin's Media; the page loads in full, `ui_boost = False`, so the
 stylesheet is always there).
@@ -211,10 +211,11 @@ A review's page is one conversation, the same for staff (radio_crestin `admin/re
   it; without JavaScript a plain form and `?reply=edit`. "Delete reply" asks in a dialog;
 - the rail beside it: "Next unopened" (the newest unopened review, with how many are left; the owner's only), "Newer"
   and "Older" (the list's order, newest first; they keep the list the page came from, as its breadcrumb does),
-  "Back to reviews"; the station (logo, average stars and number of its public reviews, a link to them); the
-  listener's other reviews (by its app login, else the device it wrote from: counted and linked, the device never
-  shown; none known, no such block). Staff's rail goes on with their own fields: Details, the reply's author and
-  email, the reviewer (IP, device, login, email), verified. On a phone and a tablet the card comes first.
+  "Back to reviews"; the station (logo, average stars and number of its public reviews, a link to them). On staff's
+  page only (the user's choice: never the owner's), the listener's other reviews (by its app login, else the device
+  it wrote from: counted, linked to the list searched for it; none known, no such block), then their own fields:
+  Details, the reply's author and email, the reviewer (IP, device, login, email), verified. On a phone and a tablet
+  the card comes first.
 
 Partners never see the ID, the dates' fields, the IP, the device, the address or the other technical fields (staff
 have them in their own Reviews admin). Another owner's review is a 404; staff get 403 there and keep their own
