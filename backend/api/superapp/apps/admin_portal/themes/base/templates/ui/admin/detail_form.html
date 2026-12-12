@@ -2,8 +2,8 @@
 {% load i18n admin_urls static unfold ui %}
 {% comment %}
 The theme's record page (ui/admin.py UIDetailMixin; themes/dashboard/DESIGN_SYSTEM.md §8 Detail): read-only. The header
-(_detail_head.html: crumbs, title, status, key facts, actions), the next step when it comes first (`ui_next_step_first`,
-else it opens the main column), an optional strip of key facts, then a 12-column grid
+(_detail_head.html: crumbs, title, status, key facts, actions), an optional strip of key facts, the next step across the
+page when it comes first (`ui_next_step_first`, else it opens the main column), then a 12-column grid
 from 1200 px: the main column (9: a module per fieldset, the inlines and related records as tables) and the right
 column (3): the rail (the pinned note, insights, "Details", the `ui-aside` fieldsets, "Metadata"), then "Recent
 activity" and "Events" (`ui_activity_aside`; else at the end of the main column, or first with `ui_activity_first`).
@@ -32,8 +32,8 @@ what it did to screen readers ("Order saved").
             {% include "ui/admin/_detail_head.html" %}
             {% partialdef ui-detail inline %}
                 <div id="ui-detail" class="el-detail" hx-get="{{ request.path }}{% if preserved_filters %}?{{ preserved_filters }}{% endif %}" hx-trigger="ui:saved from:body" hx-target="this" hx-select="#ui-detail" hx-swap="outerHTML" hx-push-url="false" hx-disinherit="*" data-ui-quiet>
-                    {% if ui_next_step and ui_next_step_first %}<div class="el-next-first">{% component "ui/components/next_step.html" with step=ui_next_step %}{% endcomponent %}</div>{% endif %}
                     {% if ui_key_facts %}{% include "ui/record/key_facts.html" with facts=ui_key_facts %}{% endif %}
+                    {% if ui_next_step and ui_next_step_first %}<div class="el-next-first">{% component "ui/components/next_step.html" with step=ui_next_step %}{% endcomponent %}</div>{% endif %}
                     {% if adminform.model_admin.change_form_outer_before_template %}{% include adminform.model_admin.change_form_outer_before_template %}{% endif %}
                     <div class="el-record-cols">
                         <div class="el-record-main">
