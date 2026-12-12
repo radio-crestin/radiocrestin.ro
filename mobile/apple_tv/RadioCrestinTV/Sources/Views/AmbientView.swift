@@ -247,6 +247,10 @@ struct AmbientNowPlaying: View {
                 Color.clear
                     .frame(height: roomUnder - AmbientLayout.lineGap)
             }
+            .offset(y: centringShift)
+            // A song's artist coming or going; a state's change moves it
+            // as the screen moves.
+            .animation(.easeInOut(duration: 0.4), value: hasNoArtist)
             .shadow(color: .black.opacity(0.45), radius: 10)
         }
         // As wide as its row lets it: a long song name reads further
@@ -324,6 +328,25 @@ struct AmbientNowPlaying: View {
         isStationPage
             ? AmbientLayout.controlsRoom(hasScrubber: station.kind == .playlist)
             : AmbientLayout.centringRoom
+    }
+
+    /// Without an artist, the two lines left stand lower, centred: beside
+    /// the picture at rest, between the band's top and the buttons on the
+    /// station page (the user: "when the artist is empty, move the metadata
+    /// a bit lower.. so that it's centered properly.. and also when the
+    /// controls are displayed"). An offset: the band and the buttons keep
+    /// their places.
+    private var centringShift: CGFloat {
+        guard hasNoArtist else { return 0 }
+        let emptyLine = AmbientLayout.artistHeight + AmbientLayout.lineGap
+        let room = isStationPage ? emptyLine + AmbientLayout.controlsGap : emptyLine
+        return (room / 2).rounded()
+    }
+
+    /// No artist's line: a playlist's on the station page is its items'
+    /// button, which stands there.
+    private var hasNoArtist: Bool {
+        artist.isEmpty && !(isStationPage && station.kind == .playlist)
     }
 
     private var songTitle: String { NowPlayingLines.song(station, player: player) }
