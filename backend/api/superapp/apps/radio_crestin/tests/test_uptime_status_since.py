@@ -19,6 +19,7 @@ from ..services import station_health
 from .helpers import make_station
 
 UPTIME_LIST = reverse('admin:radio_crestin_stationsuptime_changelist')
+STATIONS_LIST = reverse('admin:radio_crestin_stations_changelist')
 
 
 def report(station, is_up, at):
@@ -104,17 +105,13 @@ class AdminTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_the_down_tab_shows_the_longest_down_first(self):
-        response = self.client.get(f'{UPTIME_LIST}?view=down')
-        self.assertEqual([row.station_id for row in response.context['cl'].result_list],
-                         [self.long_down.pk, self.short_down.pk])
+        response = self.client.get(f'{STATIONS_LIST}?view=down')
+        self.assertEqual([row.pk for row in response.context['cl'].result_list], [self.long_down.pk, self.short_down.pk])
+        self.assertRedirects(self.client.get(f'{UPTIME_LIST}?view=down'), f'{STATIONS_LIST}?view=down',
+                             fetch_redirect_response=False)  # the uptime list's Down tab is the Stations list's
 
-    def test_the_since_column_sorts(self):
-        response = self.client.get(UPTIME_LIST)
-        self.assertContains(response, 'Since')
-        index = response.context['cl'].list_display.index('since_cell')
-        ascending = self.client.get(f'{UPTIME_LIST}?o={index}')
-        self.assertEqual([row.station_id for row in ascending.context['cl'].result_list],
-                         [self.up.pk, self.long_down.pk, self.short_down.pk])
+    def test_the_stations_list_says_for_how_long_a_station_is_live(self):
+        self.assertContains(self.client.get(STATIONS_LIST), 'Live for 5 days')
 
     def test_the_stations_list_says_for_how_long_a_station_is_down(self):
         response = self.client.get(reverse('admin:radio_crestin_stations_changelist'))

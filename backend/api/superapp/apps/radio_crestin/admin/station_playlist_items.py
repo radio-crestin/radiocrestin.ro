@@ -1,5 +1,7 @@
-"""The items of playlist (and TV) stations: audio, video and YouTube links in their order, in the "Station setup"
-section and as a table on the station's page. A station's owner can replace them all through its playlist API."""
+"""The items of playlist (and TV) stations: audio, video and YouTube links in the apps' order (newest first), a table
+on the station's page (Listening): a row opens its form in the drawer, its "…" moves it up or down, edits or deletes
+it; "+" adds one. The list redirects there (ListOnStationPage). A station's owner can replace them all through its
+playlist API."""
 from django.contrib import admin
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -10,14 +12,17 @@ from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 
 from ..models import StationPlaylistItems
+from ..services import station_order
 from . import station_display as show
+from .station_order import MovesInStationOrder
 from .station_streams import ENABLED_LABELS, enabled_words
 
 
 @admin.register(StationPlaylistItems, site=superapp_admin_site)
-class StationPlaylistItemsAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
+class StationPlaylistItemsAdmin(MovesInStationOrder, show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
+    row_order = station_order.PLAYLIST_ITEMS
+    moved_words = (_("Moved up: the apps show it higher."), _("Moved down: the apps show it lower."))
     formfield_overrides = show.ONE_LINE_TEXT
-    ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add playlist item")
     ui_empty_text = _("Playlist stations' items appear here, added from the station's page or through its API.")
@@ -28,7 +33,7 @@ class StationPlaylistItemsAdmin(show.SearchWords, show.SectionTabsMixin, SuperAp
     search_fields = ['title', 'url', 'station__title']
     list_select_related = ['station']
     readonly_fields = ['created_at', 'updated_at']
-    ordering = ['station__station_order', 'station__title', 'playlist_item_order']
+    ordering = ['station__station_order', 'station__title', *station_order.PLAYLIST_ITEMS.by]  # the apps' order
     ui_quick_filters = (
         QuickFilter('disabled', _("Disabled"), q=Q(enabled=False)),
     )

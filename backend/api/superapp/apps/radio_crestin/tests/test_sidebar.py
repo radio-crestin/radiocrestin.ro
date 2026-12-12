@@ -68,7 +68,8 @@ class StaffSidebarTests(TestCase):
                          ['Announcements', 'Music', 'Daily verses', 'Posts', 'Background images'])
         self.assertEqual([title for title in administration if '›' not in title],
                          ['Listeners', 'Configuration', 'Users', 'System'])
-        self.assertIn('Stations › Live', daily)
+        self.assertIn('Stations › Station groups', daily)
+        self.assertNotIn('Stations › Live', daily)  # in the Stations list and on each station's page
         self.assertIn('Partners › Terms', daily)
         self.assertIn('System › Platform health', administration)
         self.assertIn('System › Audit trail', administration)
@@ -94,9 +95,10 @@ class StaffSidebarTests(TestCase):
             return next(item for group in sidebar(self.admin, path) for item in group['items']
                         if str(item['title']) == title)
 
-        stations = item(reverse('admin:radio_crestin_stationsuptime_changelist'), 'Stations')
-        live = next(sub for sub in stations['ui_children'] if str(sub['title']) == 'Live')
-        self.assertTrue(live['active'])
+        # Under Stations only its groups: a station's own records are in the list and on its page.
+        stations = item(reverse('admin:radio_crestin_stationgroups_changelist'), 'Stations')
+        self.assertEqual([str(sub['title']) for sub in stations['ui_children']], ['Station groups'])
+        self.assertTrue(stations['ui_children'][0]['active'])
         self.assertFalse(stations['active'])
         self.assertTrue(stations['ui_open'])
         partners = item(reverse('admin:radio_crestin_stationowner_changelist'), 'Partners')

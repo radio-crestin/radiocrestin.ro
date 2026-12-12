@@ -1,14 +1,15 @@
 """What the station admins share: a station's state as one badge in words, its logo next to its name, a song with
-its cover, times as "5 min ago", and the two sections their lists form ("Live", "Station setup").
+its cover, times as "5 min ago", and the redirect of the lists that live on a station's page (ListOnStationPage).
 
 Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
 from django.db import models
 from django.db.models import Q
 from django.shortcuts import redirect
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format, number_format, time_format
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
@@ -67,6 +68,21 @@ def station_status(station):
     if key == DOWN and uptime.status_since:
         return key, down_for(uptime)
     return key, STATION_STATUS_WORDS[key]
+
+
+def status_with_since(station):
+    """station_status, and for how long it has held where that is known: "Live for 3 h", "Not reporting for 2 h",
+    "Down for 45 min" (the Stations list's badge and a station's header)."""
+    key, words = station_status(station)
+    uptime = station.latest_station_uptime
+    lasted = ''
+    if uptime is not None and key == LIVE:
+        lasted = station_health.lasted(state_since(uptime))
+    elif uptime is not None and key == NOT_REPORTING:
+        lasted = station_health.lasted(uptime.timestamp)
+    if lasted:
+        words = _('%(status)s for %(lasted)s') % {'status': words, 'lasted': lasted}
+    return key, words
 
 
 def down_for(uptime):
@@ -215,6 +231,16 @@ def uptime_not_checked_q():
     return Q(station__disabled=False) & _skipped_q()
 
 
+def not_reporting_q():
+    """Enabled stations with no uptime report for NOT_REPORTING_AFTER, or none at all (the Overview's)."""
+    return Q(disabled=False) & station_health.not_reporting_q()
+
+
+def not_checked_q():
+    """Enabled stations whose latest report says nothing checked them (checks off, no streaming pod)."""
+    return Q(disabled=False, latest_station_uptime__in=_skipped_uptimes())
+
+
 def pod_reported(uptime):
     """Whether the station's streaming pod sent the latest check (it does while it makes HLS segments)."""
     return isinstance(uptime.raw_data, dict) and uptime.raw_data.get('source') == 'ffmpeg_pod'
@@ -315,23 +341,6 @@ def clock(value):
 
 # Sections -----------------------------------------------------------------------------------------------------------
 
-# Now playing and the streams have no list of their own: each station's page shows its own (ListOnStationPage).
-LIVE_SECTION = (_('Live'), ('radio_crestin.stationsuptime', 'radio_crestin.stationsnowplayinghistory'))
-SETUP_SECTION = (_('Station setup'), (
-    'radio_crestin.stationsmetadatafetch', 'radio_crestin.stationplaylistitems', 'radio_crestin.stationtostationgroup',
-))
-# The section's tabs say what each list is; the models' plural names repeat "Station" and are in title case.
-SECTION_TABS = {
-    'radio_crestin.stationsnowplaying': _('Now playing'),
-    'radio_crestin.stationsuptime': _('Uptime'),
-    'radio_crestin.stationsnowplayinghistory': _('History'),
-    'radio_crestin.stationstreams': _('Streams'),
-    'radio_crestin.stationsmetadatafetch': _('Metadata scrapers'),
-    'radio_crestin.stationplaylistitems': _('Playlist items'),
-    'radio_crestin.stationtostationgroup': _('Group memberships'),
-}
-
-
 def relabel(form, labels):
     """Sentence-case labels on a form's fields whose models name them in Title Case ("Split Character"): renaming
     the model fields would need a migration. The record page reads the same labels."""
@@ -372,34 +381,45 @@ class SearchWords:
 
 
 class ListOnStationPage:
-    """Records shown only on their station's page (the user: "integrated in each station directly, no need for this
-    admin page"): the list redirects there (filtered to a station: that station's page; else Stations). The admin stays
+    """Records shown on their station's page and in the Stations list (the user: "integrated in each station directly,
+    no need for this admin page", "everything like this should have been moved in stations"): the list redirects.
+    Filtered to a station, to that station's page; else to the page `elsewhere` names for another filter (a group's
+    stations, a song's page); else to Stations, in the tab `stations_views` gives for this list's tab. The admin stays
     for the forms the page opens, the record pages and the permissions."""
+
+    stations_views = {}  # this list's ?view= → the Stations list's
+
+    def elsewhere(self, request):
+        """The page another filter of this list leads to ("" for none)."""
+        return ''
 
     def changelist_view(self, request, extra_context=None):
         station = request.GET.get('station__id__exact') or request.GET.get('station')
         if station and station.isdigit():
             return redirect('admin:radio_crestin_stations_change', int(station))
-        return redirect('admin:radio_crestin_stations_changelist')
+        found = self.elsewhere(request)
+        if found:
+            return redirect(found)
+        stations = reverse('admin:radio_crestin_stations_changelist')
+        view = self.stations_views.get(request.GET.get('view', ''))
+        return redirect(f'{stations}?view={view}' if view else stations)
+
+    def delete_model(self, request, obj):
+        request._deleted_from_station = getattr(obj, 'station_id', None)
+        super().delete_model(request, obj)
+
+    def get_preserved_filters(self, request):
+        """After a delete, back to the station's page (through the list, filtered to it), not the Stations list."""
+        station = getattr(request, '_deleted_from_station', None)
+        if station is not None:
+            return urlencode({'_changelist_filters': f'station__id__exact={station}'})
+        return super().get_preserved_filters(request)
 
 
-class SectionTabsMixin:
-    """A list of a section, its tabs named by SECTION_TABS."""
-
-    def get_ui_section(self, request):
-        section = super().get_ui_section(request)
-        if not section:
-            return section
-        names = {}
-        for label, words in SECTION_TABS.items():
-            app_label, model_name = label.split('.')
-            try:
-                names[reverse(f'{self.admin_site.name}:{app_label}_{model_name}_changelist')] = words
-            except NoReverseMatch:
-                continue
-        for tab in section['tabs']:
-            tab['label'] = names.get(tab['href'], tab['label'])
-        return section
+def filtered_to(request, name):
+    """The record id a list's filter names (`?<name>=<id>`), or None."""
+    value = request.GET.get(name, '')
+    return int(value) if value.isdigit() else None
 
 
 def station_link(request, model_admin, station):

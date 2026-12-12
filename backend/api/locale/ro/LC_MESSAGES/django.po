@@ -19826,3 +19826,54 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "Stations guide"
+msgstr "Ghidul stațiilor"
+
+#: superapp/apps/partners/templates/partners/access/link.html
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. There is no login yet: the link asks the partner to choose its password."
+msgstr "Linkul funcționează. Sunteți în contul echipei, așa că nu vedeți formularul: doar partenerul își alege parola. Contul nu există încă: linkul îi cere partenerului să-și aleagă parola."
+
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+msgid "Save and continue"
+msgstr "Salvează și continuă"
+
+#: superapp/apps/partners/templates/partners/onboarding/station.html
+msgid "Later"
+msgstr "Mai târziu"
+
+#: superapp/apps/partners/views/home.py
+msgid "All your stations"
+msgstr "Toate stațiile dumneavoastră"
+
+#: superapp/apps/partners/views/onboarding.py
+msgctxt "partner first steps"
+msgid "Stations"
+msgstr "Stații"
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Where the station may show. A station that asked to be removed shows nowhere, and one that hasn't accepted its agreement yet stays off the platforms in Station Platforms settings."
+msgstr "Unde poate apărea stația. O stație care a cerut să fie scoasă nu apare nicăieri, iar una care încă nu a acceptat acordul rămâne în afara platformelor din Setări pentru platformele stațiilor."
+
+#: superapp/apps/partners/templates/partners/admin/station.html
+msgid "The station"
+msgstr "Stația"
+
+msgid "Moved up."
+msgstr "Mutat mai sus."
+
+msgid "Moved down."
+msgstr "Mutat mai jos."
+
+msgid "Moved up: the apps show it higher."
+msgstr "Mutat mai sus: aplicațiile îl afișează mai sus."
+
+msgid "Moved down: the apps show it lower."
+msgstr "Mutat mai jos: aplicațiile îl afișează mai jos."
+
+msgid "Check report"
+msgstr "Raportul verificării"
+
+msgid "What the check found"
+msgstr "Ce a găsit verificarea"

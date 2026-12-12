@@ -320,9 +320,12 @@ class SidebarLinkTests(TestCase):
             if not more:
                 break
             reachable |= more
-        # From each station agreement's answers; a station's streams and now playing from its own page.
+        # From each station agreement's answers; a station's own records from its page and the Stations list (their
+        # lists redirect there).
         linked_elsewhere = {'radio_crestin_agreementanswer', 'radio_crestin_stationstreams',
-                            'radio_crestin_stationsnowplaying'}
+                            'radio_crestin_stationsnowplaying', 'radio_crestin_stationsuptime',
+                            'radio_crestin_stationsnowplayinghistory', 'radio_crestin_stationsmetadatafetch',
+                            'radio_crestin_stationplaylistitems', 'radio_crestin_stationtostationgroup'}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry

@@ -1,7 +1,7 @@
-"""Each station's latest uptime check (one row per station, updated by the streaming pods and the uptime task): the
-"Live" section's second list. Down ones first, then in the stations' order; a badge (Up, Down, Not reporting, Not
-checked, Station disabled), since when the station is in that state, the latency and when it was checked. The Down tab
-puts the longest down first. The rows refresh themselves."""
+"""Each station's latest uptime check (one row per station, updated by the streaming pods and the uptime task), shown
+in the Stations list (its badge, "Down for 2 h"; latency, last check and problem as columns to choose) and on each
+station's page (Listening). Its list redirects there (ListOnStationPage), each of its tabs to the Stations list's
+(Down, Not reporting, Not checked; Up to Live). The admin keeps the record page and its columns."""
 from django.contrib import admin
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -16,8 +16,8 @@ from . import station_display as show
 
 
 @admin.register(StationsUptime, site=superapp_admin_site)
-class StationsUptimeAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
-    ui_section = show.LIVE_SECTION
+class StationsUptimeAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
+    stations_views = {'up': 'live', 'down': 'down', 'not_reporting': 'not_reporting', 'not_checked': 'not_checked'}
     ui_live = 30
     list_display = ['station_cell', 'status_badge', 'since_cell', 'latency_cell', 'checked_cell', 'checked_by_cell',
                     'problem_cell']

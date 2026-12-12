@@ -1,7 +1,8 @@
-"""Every song (and listener count) the stations reported, kept for a week: the "Live" section's third list, newest
-first, filtered by station and time; a station's page shows its latest 20 (Metadata). Written by the scrapers and the streaming
-pods only: nothing to add or edit here."""
+"""Every song (and listener count) the stations reported, kept for a week: a station's page shows its latest 20
+(Metadata), a song's page its recent plays. Its list redirects there (ListOnStationPage: filtered to a song, to the
+song's page; else to Stations). Written by the scrapers and the streaming pods only: nothing to add or edit here."""
 from django.contrib import admin
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
 
@@ -18,8 +19,7 @@ SOURCES = {'id3_metadata': _("Stream title"), 'scraper': _("Scraper")}
 
 
 @admin.register(StationsNowPlayingHistory, site=superapp_admin_site)
-class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
-    ui_section = show.LIVE_SECTION
+class StationsNowPlayingHistoryAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
     list_display = ['song_cell', 'station_cell', 'started_cell', 'listeners', 'source_cell', 'timestamp']
     default_hidden_columns = ('timestamp',)
     list_filter = [show.titled(StationsNowPlayingHistory, 'timestamp', _("Started")), 'station',
@@ -55,6 +55,10 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
 
     def has_add_permission(self, request):
         return False  # rows come from the scrapers and the streaming pods; the form has nothing to fill in
+
+    def elsewhere(self, request):
+        song = show.filtered_to(request, 'song__id__exact')
+        return reverse(f'{self.admin_site.name}:radio_crestin_songs_change', args=(song,)) if song else ''
 
     ui_search_words = _("station, song or artist")  # the search box and "No results"
 

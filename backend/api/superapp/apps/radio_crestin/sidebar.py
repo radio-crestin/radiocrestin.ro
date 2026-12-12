@@ -51,10 +51,9 @@ STAFF_GROUPS = (
 STAFF = (
     (DAILY, (
         Page(_("Messages"), ("contactmessage",), "inbox", "i", "open_contact_messages"),
+        # A station's own records (uptime, history, streams, scrapers, playlist items, groups) are in the Stations list
+        # and on its page; their lists redirect there (station_display.ListOnStationPage). A group isn't one station's.
         Page(_("Stations"), ("stations",), "wave", "s", "stations_needing_attention", pages=(
-            # Now playing and the streams are on each station's page (station_display.ListOnStationPage).
-            Page(_("Live"), ("stationsuptime", "stationsnowplayinghistory"), key="l"),
-            Page(_("Station setup"), ("stationsmetadatafetch", "stationplaylistitems", "stationtostationgroup")),
             Page(_("Station groups"), ("stationgroups",)),
         )),
         Page(_("Partners"), ("agreement", "stationowner"), "building", "p", "changes_to_review", pages=(
