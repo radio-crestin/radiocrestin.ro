@@ -122,13 +122,13 @@ class AccessLinkTests(PortalTestCase):
         self.set_password(code=producer.code)
         self.assertEqual(PartnerAccount.objects.get(agreement=producer).user.email, 'producator@exemplu.test')
 
-    def test_the_request_email_links_to_the_portal_and_mentions_the_password(self):
+    def test_the_request_email_links_to_the_portal_to_make_an_account(self):
         from superapp.apps.radio_crestin.services import agreement_emails
 
         agreement_emails.send_request(self.agreement)
         body = mail.outbox[0].body
         self.assertIn(f'/portal/acces/{self.agreement.code}/', body)
-        self.assertIn('parol', body)
+        self.assertIn('vă crea un cont', body)
 
 
 class SignInTests(PortalTestCase):
