@@ -36,7 +36,7 @@ from unfold.widgets import UnfoldAdminTextInputWidget
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppStackedInline, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui import record, record_views
-from superapp.apps.admin_portal.ui.pages import DetailRow, MenuItem, QuickFilter
+from superapp.apps.admin_portal.ui.pages import MenuItem, QuickFilter
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 
@@ -446,7 +446,9 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         return notes.header_html(self, request, obj) or None
 
     def get_ui_detail_facts(self, request, obj):
-        return [DetailRow(_("Type"), obj.get_station_type_display())]
+        """No line of facts: its type (and its ID, the theme's default) are rows of the Station and Technical sections,
+        and the header says nothing a section says (the user)."""
+        return []
 
     def get_ui_key_facts(self, request, obj):
         return sections.key_facts(self, request, obj)
