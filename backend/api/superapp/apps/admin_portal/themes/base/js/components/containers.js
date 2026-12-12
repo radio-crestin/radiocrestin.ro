@@ -584,6 +584,20 @@ function onKey(event) {
   }
 }
 
+/* Escape in Django's autocomplete (select2) in a container: the first closes its list, as select2 does, the next one
+ * closes the container, as Escape anywhere else in it. A multiple select's search field keeps its keys from the page
+ * (select2 stops their propagation), so this listens in the capture phase, before select2. radiocrestin.ro, for
+ * upstream (the user: "first Escape closes the dropdown, a second Escape closes the modal"). */
+function onSelect2Escape(event) {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  const widget = event.target.closest?.(".select2-container");
+  if (!widget || widget.classList.contains("select2-container--open")) return; // open: select2 closes its list
+  const current = top();
+  if (!current || !current.panel.contains(widget) || document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  current.dismiss();
+}
+
 /* Focus that lands on the page behind the top container comes back in. A native dialog over it keeps its own, and
  * so does what a widget opens at the end of <body> (select2's dropdown and its search field). */
 function onFocusIn(event) {
@@ -719,6 +733,7 @@ export function initContainers() {
   document.addEventListener("click", onPageLink, true);
   window.addEventListener("popstate", onPopState, true);
   document.addEventListener("keydown", onKey);
+  document.addEventListener("keydown", onSelect2Escape, true);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("htmx:beforeSwap", onBeforeSwap);
   document.addEventListener("htmx:afterSettle", onAfterSettle);
