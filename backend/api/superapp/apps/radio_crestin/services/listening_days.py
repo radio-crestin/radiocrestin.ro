@@ -10,9 +10,10 @@ an audience. Per day (Bucharest calendar days, hours of the day in Bucharest):
 - listener_seconds: listeners × the seconds each count stood; reported_seconds: the seconds a count stood. Their
   ratio is the average audience while the station reported one; listener_seconds / 3600 the listening hours.
 - peak_listeners: the highest count that stood that day.
-- plays: song starts with a known song that day (a listener-count row repeats its song's start: counted once);
-  songs: the different songs among them. A song that started before midnight counts on the day it started; its
-  audience counts on the day it was heard.
+- plays: the song starts that day, known song or not (a listener-count row repeats its song's start: counted
+  once). The history from before the catalogue's rebuild (9 Dec 2026) lost its songs, and a title we couldn't name
+  is still a song played; songs: the different known songs among them, and only known songs get song days. A song
+  that started before midnight counts on the day it started; its audience counts on the day it was heard.
 
 A day is filled once it is over and the history still holds all of it (from LONGEST_REPORT before its midnight, so
 the report standing at midnight is known); the task (tasks/update_listening_days.py) runs hourly, fills every such
@@ -73,6 +74,7 @@ class _StationTally:
     peak: int | None = None
     by_hour: list[_Audience] = field(default_factory=lambda: [_Audience() for _hour in range(HOURS)])
     songs: dict[int, _SongTally] = field(default_factory=lambda: defaultdict(_SongTally))
+    starts: set = field(default_factory=set)
 
     def heard(self, listeners: int, song_id: int | None, start: datetime, end: datetime):
         """`listeners` stood from `start` to `end` (inside the day), while `song_id` played."""
@@ -85,12 +87,14 @@ class _StationTally:
             hour = piece_start.astimezone(DAY_TIME_ZONE).hour
             self.by_hour[hour].add(listeners, (piece_end - piece_start).total_seconds())
 
-    def played(self, song_id: int, started: datetime):
-        self.songs[song_id].starts.add(started)
+    def played(self, song_id: int | None, started: datetime):
+        self.starts.add(started)
+        if song_id is not None:
+            self.songs[song_id].starts.add(started)
 
     @property
     def plays(self) -> int:
-        return sum(len(song.starts) for song in self.songs.values())
+        return len(self.starts)
 
 
 def _hours(start: datetime, end: datetime):
@@ -126,7 +130,7 @@ def _count(tallies, row, next_timestamp, start, end, now):
     """One history row: its song start if it is a play of the day, and the audience while it stood, inside the day."""
     station_id, timestamp, song_started_at, song_id, listeners = row
     song_start = song_started_at or timestamp
-    if song_id is not None and start <= song_start < end:
+    if start <= song_start < end:
         tallies[station_id].played(song_id, song_start)
     stood_until = timestamp + LONGEST_REPORT
     if next_timestamp is not None:

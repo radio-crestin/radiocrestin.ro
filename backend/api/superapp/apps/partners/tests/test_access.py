@@ -44,8 +44,10 @@ class AccessLinkTests(PortalTestCase):
         self.assertIn('class="el-auth-card"', page)
         self.assertIn('el-auth-logo', page)  # radiocrestin.ro's mark, as on the admin's sign-in
         self.assertIn('class="el-auth-form"', page)
-        self.assertIn('name="email"', page)
-        self.assertIn('disabled', page[page.index('name="email"') - 200:page.index('name="email"') + 200])
+        # The address is said, not shown as a box; a hidden username field holds it for password managers.
+        self.assertIn('You are creating your account with the address <strong>radio@exemplu.test</strong>.', page)
+        self.assertNotIn('name="email"', page)
+        self.assertIn('value="radio@exemplu.test" autocomplete="username"', page)
 
     def test_a_new_partner_sets_a_password_and_is_signed_in(self):
         page = self.client.get(access(self.agreement.code))

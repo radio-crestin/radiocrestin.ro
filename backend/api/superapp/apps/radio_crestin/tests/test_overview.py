@@ -33,6 +33,7 @@ BERLIN = ZoneInfo('Europe/Berlin')
 NOW = datetime(2026, 12, 10, 15, 0, tzinfo=BERLIN)
 TODAY = NOW.date()
 ZEROS = ('listening_now', 'reported_listeners')  # listener cards: a quiet station's are zeros, never words
+ALL_CLEAR = {'stations_attention': 'No station needs attention', 'new_messages': 'No messages waiting'}
 
 
 def window(first=TODAY, last=TODAY, interval='hour', compare='none'):
@@ -183,14 +184,14 @@ class MusicTests(TestCase):
         played(cls.three, cls.carol, nine.replace(hour=10))
         for minute in range(5):
             played(cls.one, cls.jingle, nine.replace(hour=11) + timedelta(minutes=minute * 10))
-        played(cls.two, None, nine.replace(hour=12), listeners=3)  # no song: not a play
+        played(cls.two, None, nine.replace(hour=12), listeners=3)  # a song the history lost: still a play
 
-    def test_songs_played_counts_each_start_once_per_station(self):
+    def test_songs_played_counts_each_start_once_per_station_known_song_or_not(self):
         metric = overview.songs_played(window(), NOW)
         points = dict(metric.points)
         nine = NOW.replace(hour=9)
-        self.assertEqual([points[nine.replace(hour=hour)] for hour in (9, 10, 11, 12)], [3, 1, 5, 0])
-        self.assertEqual(metric.value, 9)
+        self.assertEqual([points[nine.replace(hour=hour)] for hour in (9, 10, 11, 12)], [3, 1, 5, 1])
+        self.assertEqual(metric.value, 10)
 
     def test_top_songs_rank_by_stations_then_plays_and_leave_out_songs_without_artist(self):
         tops = overview.top_songs(window())
@@ -212,18 +213,28 @@ class MusicTests(TestCase):
             metric = overview.songs_played(window(TODAY - timedelta(days=13), TODAY, 'day', 'previous_period'), NOW)
         values = [y for _x, y in metric.points]
         self.assertEqual(values[:6], [None] * 6)  # the days before the history kept
-        self.assertEqual(values[-1], 9)
+        self.assertEqual(values[-1], 10)
         self.assertEqual((metric.compare_points, metric.previous), ([], None))
 
 
 @override_settings(CACHES=LOCMEM_CACHE)
 class InboxAndContentTests(TestCase):
-    def test_new_contact_messages_newest_first_with_their_count(self):
-        for index, status in enumerate([ContactStatus.NEW, ContactStatus.DONE, ContactStatus.NEW, ContactStatus.NEW]):
-            ContactMessage.objects.create(kind='general', status=status, subject=f'Message {index}',
-                                          email=f'person{index}@example.com')
-        rows = overview.new_contact_messages(shown=2)
-        self.assertEqual(([row.subject for row in rows], rows.total), (['Message 3', 'Message 2'], 3))
+    def test_open_messages_the_new_first_then_in_progress_the_longest_waiting_first(self):
+        statuses = [ContactStatus.NEW, ContactStatus.DONE, ContactStatus.IN_PROGRESS, ContactStatus.NEW,
+                    ContactStatus.SPAM, ContactStatus.IN_PROGRESS]
+        for index, status in enumerate(statuses):
+            message = ContactMessage.objects.create(kind='general', status=status, subject=f'Message {index}',
+                                                    email=f'person{index}@example.com')
+            ContactMessage.objects.filter(pk=message.pk).update(created_at=NOW - timedelta(days=10 - index))
+        rows = overview.open_contact_messages(shown=3)
+        self.assertEqual(([row.subject for row in rows], rows.total), (['Message 0', 'Message 3', 'Message 2'], 4))
+
+    def test_no_open_message_is_good_news(self):
+        ContactMessage.objects.create(kind='general', status=ContactStatus.DONE, subject='Answered',
+                                      email='done@example.com')
+        clear = overview.open_contact_messages()
+        self.assertTrue(clear.all_clear)
+        self.assertEqual(clear.title, 'No messages waiting')
 
     def test_agreements_by_status_and_to_review(self):
         for status, to_review in [(AgreementStatus.ACCEPTED, True), (AgreementStatus.ACCEPTED, False),
@@ -250,26 +261,31 @@ class InboxAndContentTests(TestCase):
         self.assertEqual(sorted(data.by_platform), [('', 1), ('android', 2), ('ios', 1)])
         self.assertEqual(data.total, 4)
 
-    def test_announcements_next_and_last_sent(self):
+    def test_announcements_showing_scheduled_sent_then_the_rest(self):
+        """Production's case: one showing for weeks with no end, one ended, a draft: all of them, never empty."""
         Announcement.objects.all().delete()  # the ones the migrations seed
-        Announcement.objects.create(slug='later', title='Later', status=AnnouncementStatus.ACTIVE,
-                                    starts_at=NOW + timedelta(days=3))
-        Announcement.objects.create(slug='soon', title='Soon', status=AnnouncementStatus.DRAFT,
-                                    starts_at=NOW + timedelta(days=1), push_enabled=True,
-                                    push_schedule=PushSchedule.AT_START, push_confirmed_at=NOW)
-        Announcement.objects.create(slug='draft', title='Draft', starts_at=NOW + timedelta(hours=1))
+        def make(slug, status=AnnouncementStatus.ACTIVE, **fields):
+            return Announcement.objects.create(slug=slug, title=slug.title(), status=status, **fields)
+        make('showing', starts_at=NOW - timedelta(days=29))
+        make('ended', starts_at=NOW - timedelta(days=28), ends_at=NOW - timedelta(days=20))
+        make('draft', AnnouncementStatus.DRAFT, starts_at=NOW - timedelta(days=22))
+        make('later', starts_at=NOW + timedelta(days=3))
+        make('soon', starts_at=NOW + timedelta(days=1), push_enabled=True, push_schedule=PushSchedule.AT_START,
+             push_confirmed_at=NOW)
         for slug, days in [('old', 9), ('recent', 2)]:
-            sent = Announcement.objects.create(slug=slug, title=slug, status=AnnouncementStatus.ACTIVE,
-                                               starts_at=NOW - timedelta(days=days))
+            sent = make(slug, starts_at=NOW - timedelta(days=days), ends_at=NOW - timedelta(days=days - 1))
             Announcement.objects.filter(pk=sent.pk).update(
                 push_sent_at=NOW - timedelta(days=days), push_sent_count=200, push_opens=30)
-        data = overview.announcements_now(NOW)
-        self.assertEqual((data.next.title, data.last_sent.title), ('Soon', 'recent'))
-        self.assertEqual(data.open_rate, 15.0)
+        rows = overview.latest_announcements(NOW, shown=6)
+        self.assertEqual([(line.announcement.title, line.state) for line in rows], [
+            ('Showing', 'showing'), ('Soon', 'scheduled'), ('Later', 'scheduled'), ('Recent', 'sent'),
+            ('Old', 'sent'), ('Ended', 'ended')])
+        self.assertEqual(rows.total, 7)
+        self.assertEqual(list(rows)[3].open_rate, 15.0)
 
     def test_announcements_none(self):
         Announcement.objects.all().delete()
-        self.assertTrue(overview.announcements_now(NOW).empty)
+        self.assertFalse(overview.latest_announcements(NOW))
 
 
 @override_settings(CACHES=LOCMEM_CACHE)
@@ -321,8 +337,14 @@ class OverviewPageTests(TestCase):
                 response = self.fragment(slug)
                 self.assertNotContains(response, 'el-chart-ph')
                 self.assertContains(response, '<span class="el-mcard-value el-num">0</span>', html=True)
+        for slug, words in ALL_CLEAR.items():  # nothing to list because all is well: a check, not a placeholder
+            with self.subTest(widget=slug):
+                response = self.fragment(slug)
+                self.assertContains(response, 'data-all-clear')
+                self.assertContains(response, words)
+                self.assertNotContains(response, 'el-chart-ph')
         for widget in registered(PAGE):
-            if widget.slug in ZEROS:
+            if widget.slug in ZEROS or widget.slug in ALL_CLEAR:
                 continue
             with self.subTest(widget=widget.slug):
                 response = self.fragment(widget.slug)
@@ -395,6 +417,26 @@ class OverviewPageTests(TestCase):
         self.assertNotContains(self.fragment('new_messages'), 'Concert')
         ContactMessage.objects.create(kind='general', subject='Concert', email='paul@example.com')
         self.assertContains(self.fragment('new_messages'), 'Concert')
+
+    def test_open_messages_in_progress_show_and_link_to_the_inbox(self):
+        """Production's case: no new message, two in progress (the sidebar's count): they show, with their state."""
+        ContactMessage.objects.update(status=ContactStatus.IN_PROGRESS)
+        self.client.force_login(self.admin)
+        response = self.fragment('new_messages')
+        self.assertContains(response, 'Radio Nou')
+        self.assertContains(response, 'In progress')
+        self.assertContains(response, 'href="/portal/radio_crestin/contactmessage/"')
+        self.assertNotContains(response, 'el-chart-ph')
+
+    def test_an_announcement_showing_fills_the_card(self):
+        Announcement.objects.all().delete()
+        Announcement.objects.create(slug='live', title='Colinde', status=AnnouncementStatus.ACTIVE,
+                                    starts_at=timezone.now() - timedelta(days=29))
+        self.client.force_login(self.admin)
+        response = self.fragment('announcements')
+        self.assertContains(response, 'Colinde')
+        self.assertContains(response, 'no end date')
+        self.assertContains(response, 'Showing')
 
     def test_the_date_range_reaches_the_period_widgets(self):
         self.client.force_login(self.admin)

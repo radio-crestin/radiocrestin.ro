@@ -57,8 +57,9 @@ class ListeningDayTests(TestCase):
         self.assertEqual(day.listener_seconds, 10 * 240 + 20 * 360 + 20 * 300)
         self.assertEqual(day.reported_seconds, 15 * 60)
         self.assertEqual(day.peak_listeners, 20)
-        # The listener-count row repeats its song's start: two plays, not three.
-        self.assertEqual((day.plays, day.songs), (2, 2))
+        # The listener-count row repeats its song's start: it is no play of its own. The last row starts a stretch
+        # without a known song: a play (starts count, known song or not), not a song.
+        self.assertEqual((day.plays, day.songs), (3, 2))
         self.assertEqual(day.listener_seconds_by_hour[10], day.listener_seconds)
         self.assertEqual(sum(day.reported_seconds_by_hour), 15 * 60)
 
@@ -103,6 +104,24 @@ class ListeningDayTests(TestCase):
         day = self.day()
         self.assertEqual((day.listener_seconds, day.reported_seconds, day.peak_listeners), (0, 0, None))
         self.assertEqual((day.plays, day.songs), (2, 2))
+
+    def test_songs_the_history_lost_still_count_as_plays(self):
+        """Before the catalogue's rebuild (9 Dec 2026) every history row lost its song: each start is still a play,
+        once per start, and a station without listener counts or known songs still has its day."""
+        other = make_station('radio-fara-numar')
+        history(self.station, at(9), listeners=4)
+        history(self.station, at(9, 2), listeners=6, started=at(9))  # the count changed: the same start
+        history(self.station, at(9, 5), song=self.first, listeners=6)
+        history(other, at(9))
+        history(other, at(9, 4))
+
+        listening_days.fill_day(DAY, self.now)
+
+        self.assertEqual((self.day().plays, self.day().songs), (2, 1))
+        self.assertEqual(StationSongDay.objects.get(station=self.station, day=DAY).song, self.first)
+        quiet = StationListeningDay.objects.get(station=other, day=DAY)
+        self.assertEqual((quiet.plays, quiet.songs, quiet.reported_seconds, quiet.peak_listeners), (2, 0, 0, None))
+        self.assertFalse(StationSongDay.objects.filter(station=other).exists())
 
     def test_the_days_the_history_holds_whole_are_filled_once(self):
         other = make_station('radio-alt')

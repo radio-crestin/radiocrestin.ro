@@ -32,7 +32,7 @@ class WhatsAppInput(forms.TextInput):
     media = WIDGET_MEDIA
 
     def __init__(self, attrs=None):
-        defaults = {'inputmode': 'tel', 'autocomplete': 'off', 'placeholder': '0712 345 678'}
+        defaults = {'inputmode': 'tel', 'autocomplete': 'off', 'placeholder': _('e.g. 0712 345 678')}
         super().__init__(with_class({**defaults, **(attrs or {})}, 'el-input'))
         self.phone_name = ''
         self.phone_value = ''
