@@ -407,6 +407,19 @@ class AdminTests(AgreementTestCase):
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)
 
+    def test_sending_one_shows_its_address_plainly_and_says_send_email(self):
+        url = reverse('admin:radio_crestin_agreement_send_request_one', args=(self.agreement.pk,))
+        page = self.client.get(url).content.decode()
+        self.assertRegex(page, r'class="send-to[^"]*text-xl[^"]*">.*contact@radiosperanta\.ro')
+        self.assertIn('To: <strong class="text-text">contact@radiosperanta.ro</strong>', page)
+        self.assertIn('Send email</button>', page)
+        self.assertNotIn('Send emails', page)
+        with patch(REQUEST_TASK) as task:
+            done = self.client.post(url, {'confirm': 'yes', 'action': 'send_request',
+                                          '_selected_action': [self.agreement.pk]}, follow=True)
+        task.assert_called_once_with(self.agreement.pk)
+        self.assertContains(done, 'The email to contact@radiosperanta.ro is on its way.')
+
     def test_the_station_page_has_no_agreement_button_any_more(self):
         page = self.client.get(reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)))
         self.assertNotContains(page, 'open_agreement')
