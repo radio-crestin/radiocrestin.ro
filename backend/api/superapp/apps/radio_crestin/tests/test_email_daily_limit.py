@@ -112,8 +112,8 @@ class AccountMailKeepsItsRoomTests(SimpleTestCase):
         self.assertEqual([self.account_mail('Resetare parolă 1'), self.account_mail('Resetare parolă 2')], [1, 1])
         self.assertEqual(self.account_mail('Resetare parolă 3'), 0)  # the whole day's 5 are used
         alerts = [message.subject for message in mail.outbox if 'Limita zilnică' in message.subject]
-        self.assertEqual(alerts, ['[Radio Crestin] Limita zilnică de e-mailuri atinsă (3)',
-                                  '[Radio Crestin] Limita zilnică de e-mailuri atinsă (5)'])
+        self.assertEqual(alerts, ['[Radio Creștin] Limita zilnică de e-mailuri atinsă (3)',
+                                  '[Radio Creștin] Limita zilnică de e-mailuri atinsă (5)'])
 
     def test_allauth_emails_are_marked_as_account_mail(self):
         from django.test import RequestFactory

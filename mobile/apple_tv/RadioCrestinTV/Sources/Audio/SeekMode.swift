@@ -33,7 +33,7 @@ enum SeekMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .instant: return "Live"
+        case .instant: return "În direct"
         case .twoMinutes: return "2 minute"
         case .fiveMinutes: return "5 minute"
         }
@@ -43,11 +43,11 @@ enum SeekMode: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .instant:
-            return "Asculți live, cu un mic decalaj de câteva secunde."
+            return "Auzi transmisia cu doar câteva secunde întârziere."
         case .twoMinutes:
-            return "Decalaj de 2 minute față de live. O cădere a internetului mai scurtă de atât nu se aude."
+            return "Poți asculta în continuare dacă pierzi conexiunea pentru mai puțin de 2 minute."
         case .fiveMinutes:
-            return "Decalaj de 5 minute față de live. Pentru o conexiune instabilă."
+            return "Alege 5 minute dacă pierzi des conexiunea la internet."
         }
     }
 }

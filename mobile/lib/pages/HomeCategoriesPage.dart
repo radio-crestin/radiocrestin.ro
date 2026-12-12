@@ -152,7 +152,7 @@ class _HomeCategoriesPageState extends State<HomeCategoriesPage> {
                   key: ValueKey<String>(category.key),
                   title: category.title,
                   subtitle: romanianCount(category.stationCount,
-                      one: 'stație', many: 'stații'),
+                      one: 'post', many: 'posturi'),
                   isOn: shown,
                   isFirst: index == 0,
                   isLast: index == _categories.length - 1,
@@ -185,15 +185,15 @@ class _HomeCategoriesPageState extends State<HomeCategoriesPage> {
   }
 
   String get _note => switch (_display.categories) {
-        HomeCategories.all => 'Poți păstra doar lista tuturor stațiilor '
+        HomeCategories.all => 'Poți păstra doar lista tuturor posturilor '
             '(„Pentru tine”) sau doar „Favorite”, sau poți ascunde unele '
             'categorii din filtru.',
         HomeCategories.forYouOnly => 'Pagina principală arată lista tuturor '
-            'stațiilor, fără secțiunea Favorite și fără filtrul de categorii.',
+            'posturilor, fără secțiunea Favorite și fără filtrul de categorii.',
         HomeCategories.favoritesOnly => 'Pagina principală arată doar '
-            'stațiile favorite. Căutarea găsește în continuare toate stațiile.',
+            'posturile favorite. Căutarea găsește în continuare toate posturile.',
         HomeCategories.hideSome => 'O categorie oprită dispare din filtru; '
-            '„Favorite” oprit ascunde secțiunea. Stațiile rămân în lista '
-            'tuturor stațiilor.',
+            '„Favorite” oprit ascunde secțiunea. Posturile rămân în lista '
+            'tuturor posturilor.',
       };
 }

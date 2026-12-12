@@ -3,10 +3,10 @@
 abstract final class CarStrings {
   static const favorites = 'Favorite';
   static const categories = 'Categorii';
-  static const songHistory = 'Redate recent';
+  static const songHistory = 'Melodii recente';
 
   /// The first entry of Categorii, which lists every station.
-  static const allStations = 'Toate radiourile';
+  static const allStations = 'Toate posturile';
 
   /// A favorite's title in a list that mixes it with other stations.
   static String starred(String title) => '★ $title';

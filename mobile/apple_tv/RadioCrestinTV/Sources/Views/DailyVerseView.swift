@@ -48,12 +48,12 @@ struct DailyVerseView: View {
             anyPicture = gallery.anyPicture(other: anyPicture)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Versetul zilei: \(verse.text), \(verse.reference)")
+        .accessibilityLabel("Versetul zilei, \(verse.reference). \(verse.text)")
     }
 
     private var verseBlock: some View {
         VStack(spacing: Theme.Spacing.xl) {
-            Text("VERSETUL ZILEI")
+            Text("Versetul zilei")
                 .font(.system(size: 22, weight: .bold))
                 .tracking(4)
                 .foregroundStyle(.white.opacity(0.75))

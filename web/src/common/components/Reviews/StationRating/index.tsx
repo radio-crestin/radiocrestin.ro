@@ -4,6 +4,7 @@ import Star from "@/icons/Star";
 import ReviewModal from "@/components/Reviews/ReviewModal";
 import ReviewsListModal from "@/components/Reviews/ReviewsListModal";
 import ReviewsModalShell from "@/components/Reviews/ReviewsModalShell";
+import { roPlural } from "@/utils";
 import { getStationReviews } from "@/services/getStations";
 import { stationTitle as stationPageTitle, stationReviewsTitle } from "@/utils/seo";
 import type { IReview, IReviewsStats } from "@/models/Station";
@@ -137,7 +138,7 @@ const StationRating: React.FC<StationRatingProps> = ({
             handleOpenReviewsList();
           }}
         >
-          ({reviewsStats?.number_of_reviews === 1 ? "o recenzie" : `${reviewsStats?.number_of_reviews || 0} recenzii`})
+          ({roPlural(reviewsStats?.number_of_reviews || 0, "recenzie", "recenzii")})
         </a>
         <a
           className={styles.add_review_button}

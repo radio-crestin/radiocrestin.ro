@@ -400,13 +400,13 @@ struct HomeChrome: View {
             // The song's, set apart from playback.
             let rating = songRatings.rating(of: station)
             control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
-                    "Apreciază", side: HomeLayout.heroSmallSide,
+                    "Îmi place", side: HomeLayout.heroSmallSide,
                     tint: rating == .liked ? Theme.primary : Theme.textPrimary) {
                 songRatings.press(.liked, for: station)
             }
             .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
             control(.dislike, rating == .disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
-                    "Nu îmi place", side: HomeLayout.heroSmallSide,
+                    "Nu-mi place", side: HomeLayout.heroSmallSide,
                     tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
                 songRatings.press(.disliked, for: station)
             }

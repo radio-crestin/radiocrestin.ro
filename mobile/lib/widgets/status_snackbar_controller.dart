@@ -25,7 +25,7 @@ enum StatusKind {
 String stationErrorReason(ConnectionErrorReason reason) => switch (reason) {
       ConnectionErrorReason.timeout => 'Conexiunea a expirat',
       ConnectionErrorReason.network => 'Verifică conexiunea la internet',
-      ConnectionErrorReason.httpError => 'Stația nu este disponibilă momentan',
+      ConnectionErrorReason.httpError => 'Postul nu este disponibil acum',
       ConnectionErrorReason.unknown => 'Nu răspunde momentan',
     };
 
@@ -53,7 +53,7 @@ class StatusMessage {
   /// The internet came back; [resuming]: playback continues with it.
   const StatusMessage.backOnline({required bool resuming})
       : kind = StatusKind.backOnline,
-        title = 'Conectat din nou',
+        title = 'Ai din nou internet',
         body = resuming ? 'redarea continuă' : null,
         station = null;
 
@@ -70,14 +70,14 @@ class StatusMessage {
   StatusMessage.stationHidden({required Station this.station})
       : kind = StatusKind.stationHidden,
         title = station.displayTitle,
-        body = 'Stație ascunsă. O poți readuce din Setări.';
+        body = 'Post ascuns. Îl poți readuce din Setări.';
 
   static const _noInternetOnWifi =
-      'Ești conectat la WiFi, dar rețeaua nu are internet.';
+      'Rețeaua Wi-Fi nu are acces la internet.';
   static const _noInternetOnMobileData =
-      'Ești conectat la date mobile, dar rețeaua nu are internet.';
+      'Rețeaua mobilă nu are acces la internet.';
   static const _resumesByItself =
-      'Redarea pornește singură când revine internetul.';
+      'Redarea pornește automat când revine conexiunea.';
 
   /// Which status this is.
   final StatusKind kind;
@@ -137,7 +137,7 @@ class StatusSnackbarController extends ChangeNotifier {
   /// How long a hidden station's undo stays, unless errors are held.
   final Duration hiddenDuration;
 
-  static const _fallbackStationTitle = 'Stația radio';
+  static const _fallbackStationTitle = 'Postul de radio';
 
   ConnectionStatus _network = ConnectionStatus.online;
   bool _onMobileData = false;

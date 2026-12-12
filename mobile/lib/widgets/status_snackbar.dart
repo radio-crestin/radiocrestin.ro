@@ -466,7 +466,7 @@ class _Content extends StatelessWidget {
           _BackOnlineContent(message: message, dense: dense),
         StatusKind.stationError => _station(
             _StatusAction(
-              label: 'Reîncearcă',
+              label: 'Încearcă din nou',
               icon: Icons.refresh_rounded,
               onPressed: onRetry,
             ),

@@ -1,17 +1,17 @@
 {% autoescape off %}Bună ziua,
 {% if reminder %}
-Revin cu un mesaj scurt, în caz că nu ați apucat să-l vedeți pe primul.
+Revin în cazul în care nu ați văzut primul mesaj.
 {% endif %}
 Sunt Iosif Nicolae, de la Radio Creștin. {% if stations|length == 1 %}Redăm gratuit fluxul live al stației {{ stations.0 }} pe site și în aplicațiile noastre.{% else %}Redăm gratuit, pe site și în aplicațiile noastre, fluxurile live ale stațiilor:
 {% for title in stations %}- {{ title }}
 {% endfor %}{% endif %}
-Actualizăm acum datele stațiilor, într-un portal pentru parteneri. Vă rog să deschideți linkul de mai jos și să vă setați o parolă: vă faceți astfel un cont cu această adresă de e-mail. Apoi acceptați termenii, ne spuneți cine este titularul și verificați {% if stations|length == 1 %}datele stației{% else %}datele fiecărei stații{% endif %}. Am completat deja ce știm. Durează câteva minute:
+Actualizăm datele stațiilor în portalul pentru parteneri. Vă rog să deschideți linkul de mai jos și să alegeți o parolă pentru contul de partener asociat acestei adrese de e-mail. Apoi completați datele titularului, acceptați termenii și verificați {% if stations|length == 1 %}datele stației{% else %}datele fiecărei stații{% endif %}. Am completat deja câmpurile pentru care avem informații. Durează câteva minute:
 
 {{ page_url }}
 
-Data viitoare intrați în cont cu adresa de e-mail și parola. Dacă dețineți și alte stații care nu sunt încă în Radio Creștin, le puteți adăuga tot de acolo.
+La următoarea autentificare, folosiți această adresă de e-mail și parola aleasă. Dacă dețineți și alte stații care nu sunt încă în Radio Creștin, puteți cere adăugarea lor din același cont.
 
-Linkul este destinat doar {% if stations|length == 1 %}stației {{ stations.0 }}{% else %}acestor stații{% endif %}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+Linkul este destinat doar {% if stations|length == 1 %}stației {{ stations.0 }}{% else %}acestor stații{% endif %}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest e-mail.
 
 Mulțumesc,
 {{ sender_name }}

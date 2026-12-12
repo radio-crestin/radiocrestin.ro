@@ -329,7 +329,7 @@ export default function RadioPlayer() {
       } else {
         await navigator.clipboard.writeText(withShareUtm(url, "copy_link"));
         trackShareCompleted(station.slug, station.title, "copy_link", "player_menu", station.id);
-        toast.success("Linkul stației a fost copiat");
+        toast.success("Link copiat");
       }
     } catch {
       // Share sheet dismissed — nothing to do
@@ -1067,12 +1067,12 @@ export default function RadioPlayer() {
       refreshStations();
       toast.error(
         <div>
-          Nu s-a putut stabili o conexiune cu stația:{" "}
-          <strong style={{ fontWeight: "bold" }}>{station.title}</strong>
+          Nu am putut porni postul{" "}
+          <strong style={{ fontWeight: "bold" }}>{station.title}</strong>.
           <br />
           <br />
           <span style={{ marginTop: 20 }}>
-            Vă rugăm să încercați mai târziu!
+            Încearcă din nou mai târziu.
           </span>
         </div>,
         {
@@ -1243,7 +1243,7 @@ export default function RadioPlayer() {
           className={`${styles.player_menu} ${menuOpen ? styles.player_menu_open : ""}`}
           role="menu"
           aria-hidden={!menuOpen}
-          aria-label={`Opțiuni ${station.title}`}
+          aria-label={`Opțiuni pentru ${station.title}`}
           data-menu-ignore
         >
           <div className={styles.menu_clip}>
@@ -1255,7 +1255,7 @@ export default function RadioPlayer() {
               <span
                 className={`${styles.menu_live_label} ${!isStationUp ? styles.menu_live_label_off : ""}`}
               >
-                {isStationUp ? "ÎN DIRECT" : "INDISPONIBIL"}
+                {isStationUp ? "În direct" : "Indisponibil"}
               </span>
               {isStationUp && station.total_listeners > 0 && (
                 <span className={styles.menu_listeners}>
@@ -1317,7 +1317,7 @@ export default function RadioPlayer() {
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
               </span>
-              <span className={styles.menu_item_label}>Melodii redate recent</span>
+              <span className={styles.menu_item_label}>Melodii difuzate recent</span>
             </button>
             <button
               className={styles.menu_item}
@@ -1341,7 +1341,7 @@ export default function RadioPlayer() {
                   <line x1="12" y1="2" x2="12" y2="15" />
                 </svg>
               </span>
-              <span className={styles.menu_item_label}>Distribuie stația</span>
+              <span className={styles.menu_item_label}>Distribuie postul</span>
             </button>
             {ctx.inPagePlayback && (
               <a
@@ -1367,7 +1367,7 @@ export default function RadioPlayer() {
                     <line x1="10" y1="14" x2="21" y2="3" />
                   </svg>
                 </span>
-                <span className={styles.menu_item_label}>Pagina stației</span>
+                <span className={styles.menu_item_label}>Pagina postului</span>
               </a>
             )}
           </div>
@@ -1384,7 +1384,7 @@ export default function RadioPlayer() {
               {station.description && (
                 <div>
                   <div className={styles.expanded_row_head}>
-                    <p className={styles.expanded_label}>Despre stație</p>
+                    <p className={styles.expanded_label}>Despre post</p>
                     {station.total_listeners > 0 && (
                       <span className={styles.expanded_listeners}>
                         {station.total_listeners} <HeadphoneIcon /> acum
@@ -1397,9 +1397,9 @@ export default function RadioPlayer() {
 
               <div>
                 <div className={styles.expanded_row_head}>
-                  <p className={styles.expanded_label}>Redate recent</p>
+                  <p className={styles.expanded_label}>Difuzate recent</p>
                   <a className={styles.expanded_page_link} href={`/${station.slug}/`}>
-                    Pagina stației →
+                    Pagina postului →
                   </a>
                 </div>
                 {historyLoading && !history?.length ? (
@@ -1442,7 +1442,7 @@ export default function RadioPlayer() {
                   </div>
                 ) : (
                   <p className={styles.expanded_empty}>
-                    Istoricul nu este disponibil pentru această stație.
+                    Istoricul nu este disponibil pentru acest post.
                   </p>
                 )}
               </div>
@@ -1456,7 +1456,7 @@ export default function RadioPlayer() {
               src={getValidImageUrl(
                 station.now_playing?.song?.thumbnail_url || station.thumbnail_url
               )}
-              alt={`${station.title} | Radio Crestin`}
+              alt={`${station.title} | Radio Creștin`}
               className={styles.station_thumbnail}
               onError={(e) => stepImageFallback(e.currentTarget, station.thumbnail_url)}
             />
@@ -1468,8 +1468,8 @@ export default function RadioPlayer() {
             tabIndex={0}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            aria-label={`Opțiuni ${station.title}`}
-            title="Opțiuni stație"
+            aria-label={`Opțiuni pentru ${station.title}`}
+            title="Opțiunile postului"
             data-player-info
             onKeyDown={(e) => {
               if (e.repeat) return;
@@ -1529,7 +1529,7 @@ export default function RadioPlayer() {
               value={playerVolume}
               className={styles.slider}
               onChange={(e) => setPlayerVolume(Number(e.target.value))}
-              aria-label="Player Volume"
+              aria-label="Volum"
               style={{ '--fill-percent': `${playerVolume}%` } as React.CSSProperties}
             />
           </div>
@@ -1549,8 +1549,8 @@ export default function RadioPlayer() {
             </button>
             <button
               type="button"
-              aria-label="Stația anterioară"
-              title="Stația anterioară"
+              aria-label="Postul anterior"
+              title="Postul anterior"
               className={styles.skip_button}
               onClick={() => stepStation(-1)}
             >
@@ -1586,8 +1586,8 @@ export default function RadioPlayer() {
             </button>
             <button
               type="button"
-              aria-label="Stația următoare"
-              title="Stația următoare"
+              aria-label="Postul următor"
+              title="Postul următor"
               className={styles.skip_button}
               onClick={() => stepStation(1)}
             >

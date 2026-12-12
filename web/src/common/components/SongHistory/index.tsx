@@ -155,7 +155,7 @@ const HistoryGroups = React.memo<{
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Cauta melodia pe YouTube"
+                  title="Caută melodia pe YouTube"
                 >
                   <span className={styles.song_thumbnail_wrap}>
                     <img
@@ -234,8 +234,8 @@ const DateFilterModal: React.FC<{
     <div className={styles.filter_overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={styles.filter_modal}>
         <div className={styles.filter_modal_header}>
-          <h3 className={styles.filter_modal_title}>Filtreaza dupa data</h3>
-          <button className={styles.filter_close} onClick={onClose} aria-label="Inchide">
+          <h3 className={styles.filter_modal_title}>Filtrează după dată</h3>
+          <button className={styles.filter_close} onClick={onClose} aria-label="Închide">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
               <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -243,7 +243,7 @@ const DateFilterModal: React.FC<{
         </div>
 
         <p className={styles.filter_description}>
-          Alege o data si ora pentru a vedea melodiile redate in acel moment.
+          Alege data ca să vezi ce melodii s-au difuzat. Poți alege și ora.
           Istoricul este disponibil pentru ultimele {RETENTION_DAYS} zile.
         </p>
 
@@ -263,7 +263,7 @@ const DateFilterModal: React.FC<{
             />
           </div>
           <div className={styles.filter_field}>
-            <label className={styles.filter_label}>Ora (optional)</label>
+            <label className={styles.filter_label}>Ora (opțional)</label>
             <input
               type="time"
               className={styles.filter_input}
@@ -276,14 +276,14 @@ const DateFilterModal: React.FC<{
 
         <div className={styles.filter_actions}>
           <button className={styles.filter_cancel_btn} onClick={onClose}>
-            Anuleaza
+            Anulează
           </button>
           <button
             className={styles.filter_apply_btn}
             onClick={() => onApply(date, time)}
             disabled={!date}
           >
-            Aplica filtrul
+            Aplică filtrul
           </button>
         </div>
       </div>
@@ -686,8 +686,8 @@ const SongHistory: React.FC<SongHistoryProps> = ({
         <div className={styles.modal_content}>
           <div className={styles.modal_header}>
             <div className={styles.header_top}>
-              <h2 className={styles.modal_title}>Melodii redate recent</h2>
-              <button className={styles.close_button} onClick={onClose} aria-label="Inchide">
+              <h2 className={styles.modal_title}>Melodii difuzate recent</h2>
+              <button className={styles.close_button} onClick={onClose} aria-label="Închide">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                   <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -727,7 +727,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
                     <line x1="8" y1="2" x2="8" y2="6" />
                     <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
-                  Filtreaza
+                  Filtrează
                 </button>
               </div>
             </div>
@@ -753,8 +753,8 @@ const SongHistory: React.FC<SongHistoryProps> = ({
             ) : isEmpty ? (
               <div className={styles.empty_state}>
                 {filterDate
-                  ? "Nicio melodie gasita pentru data selectata."
-                  : "Niciun istoric disponibil pentru aceasta statie."}
+                  ? "Nu am găsit melodii pentru data aleasă. Încearcă altă dată."
+                  : "Istoricul nu este disponibil pentru acest post."}
               </div>
             ) : (
               <>
@@ -772,7 +772,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
                   </div>
                 )}
                 {!hasMore && history.length > 0 && (
-                  <div className={styles.end_marker}>Nu mai sunt melodii de afisat</div>
+                  <div className={styles.end_marker}>Ai ajuns la sfârșitul listei.</div>
                 )}
               </>
             )}
@@ -787,7 +787,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
               // Smooth-scrolling from very deep positions takes seconds; jump instead
               el.scrollTo({ top: 0, behavior: el.scrollTop > 6000 ? "auto" : "smooth" });
             }}
-            aria-label="Inapoi la inceput"
+            aria-label="Înapoi la începutul listei"
             tabIndex={showScrollTop ? 0 : -1}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

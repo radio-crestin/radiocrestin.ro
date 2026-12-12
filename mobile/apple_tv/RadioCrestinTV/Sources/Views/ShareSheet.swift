@@ -39,7 +39,7 @@ struct ShareSheet: View {
                     // with the code, without its scheme.
                     .accessibilityValue(Self.spokenAddress(of: url))
 
-                Text("Scanează codul cu telefonul pentru a deschide linkul")
+                Text("Scanează codul QR ca să deschizi linkul pe telefon")
                     .font(.system(size: 22))
                     .foregroundStyle(Theme.textSecondary)
 

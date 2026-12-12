@@ -547,7 +547,7 @@ class TvFireplace extends ChangeNotifier {
   /// A muted player looping [file], paused.
   static Future<Player> _loopPlayer(String file) async {
     final player = Player(
-      configuration: const PlayerConfiguration(title: 'Radio Crestin'),
+      configuration: const PlayerConfiguration(title: 'Radio Creștin'),
     );
     await player.setVolume(0);
     await player.setPlaylistMode(PlaylistMode.single);

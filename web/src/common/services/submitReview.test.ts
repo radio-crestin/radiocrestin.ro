@@ -63,7 +63,7 @@ describe("submitReview: the optional email", () => {
     const result = await submitReview(review);
     expect(result.success).toBe(false);
     expect(result.field).toBeUndefined();
-    expect(result.error).toMatch(/^A apărut o eroare/);
+    expect(result.error).toBe("Nu am putut trimite recenzia. Încearcă din nou.");
   });
 
   it("keeps the general error when a 400 is not JSON", async () => {
@@ -90,6 +90,6 @@ describe("submitReview: a review the API did not save", () => {
     );
     const result = await submitReview(review);
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/^A apărut o eroare la trimiterea recenziei/);
+    expect(result.error).toBe("Nu am putut trimite recenzia. Încearcă din nou.");
   });
 });

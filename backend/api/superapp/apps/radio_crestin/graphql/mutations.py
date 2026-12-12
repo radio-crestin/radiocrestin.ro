@@ -152,7 +152,7 @@ class Mutation:
             link_info = result['share_link']
 
             # Create share message template
-            share_message = "Te invit să asculți acest post de Radio Creștin: {url}"
+            share_message = "Te invit să asculți Radio Creștin: {url}"
 
             # Create station-specific share message template for client-side rendering
             share_station_message = "Te invit să asculți {station_name}: {url}"
@@ -160,7 +160,7 @@ class Mutation:
             # Create share section title and message with visitor count
             share_section_title = "Ajută la răspândirea Evangheliei"
             share_section_message = (
-                "Trimite această aplicație prietenilor tăi pentru a-L cunoaște pe Mântuitorul și Salvatorul lumii."
+                "Trimite-le prietenilor tăi linkul către aplicație ca să-L cunoască și ei pe Mântuitorul și Salvatorul lumii."
             )
 
             share_link_data = ShareLinkData(
