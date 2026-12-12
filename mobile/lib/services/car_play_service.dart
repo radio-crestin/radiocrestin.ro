@@ -9,6 +9,7 @@ import 'package:flutter_carplay/flutter_carplay.dart';
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
 import 'package:radio_crestin/services/car_song_history.dart';
 import 'package:radio_crestin/services/image_cache_service.dart';
@@ -61,6 +62,7 @@ class CarPlayService {
   StreamSubscription? _carPlayStationsSubscription;
   StreamSubscription? _carPlaySortOrderSubscription;
   StreamSubscription? _mediaItemSubscription;
+  StreamSubscription? _maintenanceSubscription;
   StreamSubscription? _imageRetrySubscription;
 
   // Timers
@@ -508,6 +510,12 @@ class CarPlayService {
       _syncNowPlayingLikeState();
     });
 
+    // The thumbs and "Up Next" (the recent songs) need the API: Now
+    // Playing has only the favorite while the API is in maintenance.
+    _maintenanceSubscription = ApiMaintenance.instance.active.stream
+        .distinct()
+        .listen((inMaintenance) => _setNowPlayingSongActions(!inMaintenance));
+
     // Update favorite UI (Now Playing button + CarPlay lists) when favorites change
     _favoritesSubscription = _stationDataService.favoriteStationSlugs.stream.listen((_) {
       // Update Now Playing favorite button
@@ -533,6 +541,15 @@ class CarPlayService {
       await _nowPlayingChannel.invokeMethod('syncPlaybackState', {'isPlaying': isPlaying});
     } catch (e) {
       _log("Error syncing Now Playing playback state: $e");
+    }
+  }
+
+  Future<void> _setNowPlayingSongActions(bool enabled) async {
+    try {
+      await _nowPlayingChannel
+          .invokeMethod('setSongActionsEnabled', {'enabled': enabled});
+    } catch (e) {
+      _log("Error setting Now Playing song actions: $e");
     }
   }
 
@@ -1888,6 +1905,7 @@ class CarPlayService {
     _carPlayGroupsSubscription?.cancel();
     _carPlayHiddenSubscription?.cancel();
     _mediaItemSubscription?.cancel();
+    _maintenanceSubscription?.cancel();
     _imageRetrySubscription?.cancel();
     _connectionErrorSubscription?.cancel();
     _networkRecoverySubscription?.cancel();

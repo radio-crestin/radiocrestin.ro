@@ -2119,8 +2119,7 @@ class AppAudioHandler extends BaseAudioHandler {
     // The session's buttons follow the API in and out of maintenance. The
     // streams refused during it say nothing about them once it ends: the
     // next play starts on HLS again.
-    _maintenanceSub = ApiMaintenance.instance.notice.stream
-        .map((notice) => notice != null)
+    _maintenanceSub = ApiMaintenance.instance.active.stream
         .distinct()
         .skip(1)
         .listen((inMaintenance) {

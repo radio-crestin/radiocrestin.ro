@@ -164,7 +164,7 @@ class PrivateStationsService {
       // The maintenance page's 404 says nothing about the endpoint: asked
       // again once the servers are back.
       final maintenance = ApiMaintenance.instance.observeResponse(response);
-      if (response.statusCode == 404 && maintenance == null) {
+      if (response.statusCode == 404 && !maintenance) {
         _sessionGateClosed = true;
         _log('404 (not deployed) → keep last known, gate closed');
         return const PrivateStationsResult(PrivateFetchOutcome.notDeployed);

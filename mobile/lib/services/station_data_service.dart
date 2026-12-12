@@ -533,8 +533,7 @@ class StationDataService {
   /// [_withoutApiData]) and brings it back when it ends: the sync that
   /// follows fetches what changed meanwhile, then the list shows it.
   void _watchMaintenance() {
-    _maintenanceSubscription = ApiMaintenance.instance.notice.stream
-        .map((notice) => notice != null)
+    _maintenanceSubscription = ApiMaintenance.instance.active.stream
         .distinct()
         .skip(1)
         .listen((inMaintenance) {

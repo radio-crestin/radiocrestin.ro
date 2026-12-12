@@ -384,8 +384,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       }
     }));
 
-    _subscriptions.add(ApiMaintenance.instance.notice.stream
-        .map((notice) => notice != null)
+    _subscriptions.add(ApiMaintenance.instance.active.stream
         .distinct()
         .listen((inMaintenance) {
       if (mounted && inMaintenance != _inMaintenance) {

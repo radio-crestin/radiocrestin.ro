@@ -768,9 +768,8 @@ void main() {
         origins: [Origin.api, Origin.hls],
       );
       await app.pullToRefresh();
-      await app.waitFor(
-          () => app.showsText(FakeRadioServer.maintenanceMessageRo),
-          reason: "the notice to show the maintenance page's own text",
+      await app.waitFor(() => app.showsText(MaintenanceCopy.title),
+          reason: 'the maintenance notice to show',
           timeout: const Duration(seconds: 20));
     }
 
@@ -782,8 +781,11 @@ void main() {
           reason: 'the song shows before the maintenance');
 
       await enterMaintenance(app);
-      expect(app.showsText(MaintenanceNoticeCard.detail), isTrue,
-          reason: 'the notice says the stations still play');
+      expect(app.showsText(MaintenanceCopy.body), isTrue,
+          reason: 'the notice says the stations normally keep playing');
+      expect(app.showsText(FakeRadioServer.maintenanceMessageRo), isFalse,
+          reason: "the app's own words, not the page's (\"posturile vor "
+              'reveni"), as the stations play');
       expect(find.textContaining(Stations.alpha.songTitle), findsNothing,
           reason: 'no song from the API while it is in maintenance');
 
@@ -872,6 +874,25 @@ void main() {
       await app.expectPlayingFrom(Stations.beta, Origin.hls,
           since: switchedAt);
     }, timeout: const Timeout(Duration(minutes: 4)));
+
+    test('the notice, once closed, stays closed for the rest of the '
+        'maintenance and comes back with the next one', (app) async {
+      await enterMaintenance(app);
+      await app.tapKey('maintenance-close');
+      await app.waitFor(() => notice.evaluate().isEmpty,
+          reason: 'the notice to close');
+      await app.pullToRefresh();
+      expect(notice, findsNothing,
+          reason: 'still closed while the maintenance goes on');
+
+      server.conditions.restore();
+      await app.pullToRefresh();
+      await app.waitFor(() => !ApiMaintenance.instance.isActive,
+          reason: 'the maintenance to end at the normal answer');
+      await enterMaintenance(app);
+      expect(notice.hitTestable(), findsOneWidget,
+          reason: 'a new maintenance shows the notice again');
+    });
 
     test('a station playing HLS when the maintenance starts keeps playing',
         (app) async {
