@@ -14,7 +14,8 @@ LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'
 PASSWORD = 'Ceva-lung-si-greu-42'  # a test value only  gitleaks:allow
 OWNER = {
     'owner_type': 'organization', 'legal_name': 'Asociația Exemplu', 'tax_id': 'RO123456',
-    'registration_number': '', 'address': 'Str. Exemplu 1, Cluj-Napoca', 'country': 'România', 'rights_info': '',
+    'registration_number': '', 'address': 'Str. Exemplu 1, Cluj-Napoca', 'country': 'România',
+    'rights_info': 'upfr', 'rights_info-upfr': 'nr. 12/2024',  # the boxes ticked, and each licence's number
     'representative_phone': '0712 345 678',
 }
 REPRESENTATIVE = {'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte'}

@@ -94,7 +94,7 @@ class OnboardingTests(PortalTestCase):
         person = self.name_owner(owner_type='individual', legal_name='').content.decode()
         self.assertIn('>Full name</label>', person)
         self.assertIn('placeholder="e.g. Ion Popescu"', person)
-        self.assertIn('>Home address</label>', person)
+        self.assertIn('>Home address (optional)</label>', person)
         self.assertNotIn('Organization&#x27;s name</label>', person)
         # The page switches them as the radio changes (admin.js): every type's words, from the page itself.
         self.assertIn('data-owner-wording="{&quot;legal_name&quot;: {&quot;id&quot;: &quot;id_legal_name&quot;', person)
@@ -135,6 +135,52 @@ class OnboardingTests(PortalTestCase):
         answer = AgreementAnswer.objects.get()
         self.assertEqual(confirmation_email(answer).to, ['radio@exemplu.test'])
         self.assertIn('Ana Exemplu <radio@exemplu.test>', team_email(answer).body)
+
+    def test_a_persons_address_and_phone_are_optional_an_organizations_are_not(self):
+        organization = self.name_owner(address='', representative_phone='')
+        self.assertEqual(organization.status_code, 422)
+        self.assertContains(organization, 'id="id_address_error"', status_code=422)
+        self.assertContains(organization, 'id="id_representative_phone_error"', status_code=422)
+        self.assertContains(organization, '>Contact phone</label>', status_code=422)
+        person = self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='', address='',
+                                 representative_phone='')
+        self.redirects_to(person, 'admin:partners_start_terms')
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('>Home address (optional)</label>', page)
+        self.assertIn('>Contact phone (optional)</label>', page)
+        with patch(EMAILS):
+            self.accept_terms()
+        from superapp.apps.radio_crestin.models import Agreement
+
+        from ..services import answers
+
+        agreement = Agreement.objects.get(pk=self.agreement.pk)  # its latest answer read again
+        self.assertTrue(answers.ownership_complete(agreement))
+        self.assertEqual((agreement.owner.address, agreement.owner.representative_phone), ('', ''))
+
+    def test_rights_are_a_list_of_choices_kept_as_text(self):
+        both = self.name_owner(rights_info=['own_content', 'upfr'])
+        self.assertContains(both, 'leaves the licences out', status_code=422)
+        self.assertContains(both, 'value="upfr" id="id_rights_info_2" checked', status_code=422)
+        self.assertContains(both, 'name="rights_info-upfr" value="nr. 12/2024"', status_code=422)
+        self.assertContains(self.name_owner(rights_info=[]), 'Choose at least one option.', status_code=422)
+        self.assertContains(self.name_owner(rights_info=['other']), 'Write which other rights or licences.',
+                            status_code=422)
+        self.name_owner(rights_info=['ucmr_ada', 'upfr', 'other'], **{'rights_info-ucmr_ada': 'nr. 1/2025',
+                                                                       'rights_info-other': 'Contract cu artiștii'})
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.draft['owner']['rights_info'],
+                         'UCMR-ADA: nr. 1/2025\nUPFR: nr. 12/2024\nAltele: Contract cu artiștii')
+
+    def test_the_rights_given_before_are_ticked_again(self):
+        owner = self.agreement.owner
+        owner.rights_info = 'CREDIDAM: nr. 3/2021\nLicență veche, scrisă de mână'
+        owner.save(update_fields=['rights_info'])
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('value="credidam" id="id_rights_info_1" checked', page)
+        self.assertIn('name="rights_info-credidam" value="nr. 3/2021"', page)
+        self.assertIn('value="other" id="id_rights_info_4" checked', page)
+        self.assertIn('>Licență veche, scrisă de mână</textarea>', page)
 
     def test_an_individual_has_no_representative_step(self):
         self.redirects_to(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='',

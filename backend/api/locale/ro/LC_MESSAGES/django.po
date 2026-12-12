@@ -12990,8 +12990,25 @@ msgid "Registered office address"
 msgstr "Adresa sediului social"
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "Home address"
-msgstr "Adresa de domiciliu"
+msgid "Home address (optional)"
+msgstr "Adresa de domiciliu (opțional)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Contact phone"
+msgstr "Telefon de contact"
+
+#: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
+msgid "e.g. 0712 345 678"
+msgstr "ex. 0712 345 678"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "For us only: not published."
+msgstr "Folosim acest număr doar pentru a vă contacta. Nu îl publicăm."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Contact phone (optional)"
+msgstr "Telefon de contact (opțional)"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "The owner is"
@@ -13022,29 +13039,14 @@ msgid "e.g. Romania"
 msgstr "ex. România"
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "Contact phone"
-msgstr "Telefon de contact"
+#: superapp/apps/radio_crestin/models/agreements.py
+#: superapp/apps/radio_crestin/models/station_owners.py
+msgid "Rights and licences"
+msgstr "Drepturi și licențe"
 
 #: superapp/apps/partners/forms/__init__.py
-#: superapp/apps/radio_crestin/widgets/whatsapp.py
-msgid "e.g. 0712 345 678"
-msgstr "ex. 0712 345 678"
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "For us only: not published."
-msgstr "Folosim acest număr doar pentru a vă contacta. Nu îl publicăm."
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "Rights and licences (optional)"
-msgstr "Drepturi și licențe (opțional)"
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "e.g. UCMR-ADA licence no. 123/2020"
-msgstr "ex. licența UCMR-ADA nr. 123/2020"
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or \"we broadcast only our own content\". It helps us show that the owner holds the rights needed."
-msgstr "De exemplu: UCMR-ADA nr. …, CREDIDAM nr. …, UPFR nr. … sau „difuzăm doar conținut propriu”. Ne ajută să dovedim că titularul are drepturile necesare."
+msgid "What lets the owner broadcast its content: tick each licence and write its number. It helps us show that the owner holds the rights needed."
+msgstr "Ce îi permite titularului să difuzeze conținutul: bifați fiecare licență și scrieți numărul ei. Ne ajută să arătăm că titularul are drepturile necesare."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Representative's full name"
@@ -18007,11 +18009,6 @@ msgid "Registration number"
 msgstr "Număr de înregistrare"
 
 #: superapp/apps/radio_crestin/models/agreements.py
-#: superapp/apps/radio_crestin/models/station_owners.py
-msgid "Rights and licences"
-msgstr "Drepturi și licențe"
-
-#: superapp/apps/radio_crestin/models/agreements.py
 msgid "Licences or memberships of collective management organisations (UCMR-ADA, CREDIDAM, UPFR…)."
 msgstr "Licențe sau afilieri la organisme de gestiune colectivă (UCMR-ADA, CREDIDAM, UPFR…)."
 
@@ -21441,6 +21438,18 @@ msgstr "Verifică formularul"
 msgid "Stream addresses to try"
 msgstr "Adrese de flux de încercat"
 
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/rights.html
+msgid "e.g. no. 123/2025"
+msgstr "ex. nr. 123/2025"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/rights.html
+msgid "e.g. a contract with each artist we broadcast"
+msgstr "ex. contract cu fiecare artist pe care îl difuzăm"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/rights.html
+msgid "Other rights or licences"
+msgstr "Alte drepturi sau licențe"
+
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "No uptime data yet."
 msgstr "Încă nu există date despre disponibilitate."
@@ -21605,6 +21614,55 @@ msgstr "Imaginea depășește {mb} MB. Alegeți un fișier mai mic."
 msgid "Choose an image of at least {side} × {side} pixels."
 msgstr "Alegeți o imagine de cel puțin {side} × {side} pixeli."
 
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "The music's authors: composers and lyricists"
+msgstr "Autorii muzicii: compozitori și textieri"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "The performers: singers and musicians"
+msgstr "Artiștii interpreți: cântăreți și instrumentiști"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "The recordings' producers"
+msgstr "Producătorii înregistrărilor"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+#, python-format
+msgid "%(body)s licence or contract number"
+msgstr "Numărul licenței sau al contractului %(body)s"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "We broadcast only our own content"
+msgstr "Difuzăm doar conținut propriu"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "We hold the rights to everything we broadcast: no licence needed."
+msgstr "Deținem drepturile pentru tot ce difuzăm: nu avem nevoie de licențe."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgctxt "rights"
+msgid "Other"
+msgstr "Altele"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "Choose at least one option."
+msgstr "Alegeți cel puțin o variantă."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "Write which other rights or licences."
+msgstr "Scrieți care sunt celelalte drepturi sau licențe."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "“We broadcast only our own content” leaves the licences out: untick one or the other."
+msgstr "„Difuzăm doar conținut propriu” nu se poate alege împreună cu licențele: debifați una dintre variante."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+#: superapp/apps/radio_crestin/widgets/stream.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
+#, python-format
+msgid "Write at most %(limit_value)d characters."
+msgstr "Scrieți cel mult %(limit_value)d de caractere."
+
 #: superapp/apps/radio_crestin/widgets/stream.py
 msgid "Listen to the live stream"
 msgstr "Ascultă fluxul live"
@@ -21640,12 +21698,6 @@ msgstr "Se redă fluxul live."
 #: superapp/apps/radio_crestin/widgets/stream.py
 msgid "Check the live stream address. Example: https://stream.radio-exemplu.ro/live"
 msgstr "Verificați adresa fluxului live. Exemplu: https://stream.radio-exemplu.ro/live"
-
-#: superapp/apps/radio_crestin/widgets/stream.py
-#: superapp/apps/radio_crestin/widgets/whatsapp.py
-#, python-format
-msgid "Write at most %(limit_value)d characters."
-msgstr "Scrieți cel mult %(limit_value)d de caractere."
 
 #: superapp/apps/radio_crestin/widgets/whatsapp.py
 msgid "Same number as the phone"

@@ -245,6 +245,12 @@ class ApiTests(AgreementTestCase):
                                     legal_name='Ion Popescu'))
         self.assertEqual(response.status_code, 200, response.content)
 
+    def test_an_individuals_address_is_optional_an_organizations_is_not(self):
+        self.assertEqual(self.post(accept(address='')).json()['errors'], {'address': 'required'})
+        response = self.post(accept(owner_type='individual', tax_id='', representative_role='', address='',
+                                    legal_name='Ion Popescu'))
+        self.assertEqual(response.status_code, 200, response.content)
+
     def test_invalid_values(self):
         errors = self.post(accept(owner_type='king', representative_email='nope', website='http://',
                                   legal_name='x' * 201)).json()['errors']
@@ -418,6 +424,12 @@ class AdminTests(AgreementTestCase):
         csv = self.client.get(reverse('admin:radio_crestin_agreement_export_csv')).content.decode()
         self.assertIn('Asociația Speranța', csv)
         self.assertIn('waiting', csv)
+
+    def test_the_evidence_copes_with_a_person_without_an_address(self):
+        agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept(
+            owner_type='individual', tax_id='', representative_role='', address='', legal_name='Ion Popescu'))))
+        report = self.client.get(reverse('admin:radio_crestin_agreement_evidence_report'))
+        self.assertContains(report, '<tr><th>Address</th><td>România</td></tr>')
 
     def test_csv_cells_cannot_become_formulas(self):
         agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept(

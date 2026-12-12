@@ -10,7 +10,8 @@ from django.utils.datastructures import MultiValueDict
 from PIL import Image
 
 from ..services import agreement_artwork, agreements
-from ..widgets import LogoField, StreamUrlField, WhatsAppField
+from ..widgets import LogoField, RightsField, StreamUrlField, WhatsAppField
+from ..widgets import rights
 
 
 def picture(size=(1600, 900), fmt='PNG', mode='RGBA'):
@@ -279,3 +280,50 @@ class StreamCheckPolicyTests(SimpleTestCase):
         self.assertIn('https:', policy['connect-src'])
         self.assertIn('blob:', policy['media-src'])
         self.assertEqual(policy['script-src'], list(settings.SECURE_CSP['script-src']))
+
+
+class RightsForm(forms.Form):
+    rights_info = RightsField()
+
+
+def rights_posted(*ticked, **data):
+    query = QueryDict(mutable=True)
+    query.setlist('rights_info', list(ticked))
+    for key, value in data.items():
+        query[f'rights_info-{key}'] = value
+    return RightsForm(data=query)
+
+
+class RightsFieldTests(SimpleTestCase):
+    def test_the_choices_are_kept_as_text_that_reads_back_into_them(self):
+        form = rights_posted('ucmr_ada', 'upfr', 'other', ucmr_ada=' nr.  123/2025 ', upfr='',
+                             credidam='not ticked: dropped', other='Contract cu artiștii')
+        self.assertTrue(form.is_valid(), form.errors)
+        text = form.cleaned_data['rights_info']
+        self.assertEqual(text, 'UCMR-ADA: nr. 123/2025\nUPFR\nAltele: Contract cu artiștii')
+        back = rights.read(text)
+        self.assertEqual((back.ticked, back.numbers['ucmr_ada'], back.other),
+                         (('ucmr_ada', 'upfr', 'other'), 'nr. 123/2025', 'Contract cu artiștii'))
+        self.assertEqual(rights.read(rights.write(rights.read('Difuzăm doar conținut propriu'))).ticked,
+                         ('own_content',))
+
+    def test_an_older_free_text_reads_as_other(self):
+        old = rights.read('UCMR-ADA nr. 5/2019, CREDIDAM nr. 7')
+        self.assertEqual((old.ticked, old.other), (('other',), 'UCMR-ADA nr. 5/2019, CREDIDAM nr. 7'))
+
+    def test_what_it_refuses(self):
+        self.assertEqual(rights_posted().errors['rights_info'], ['Choose at least one option.'])
+        self.assertEqual(rights_posted('other', other=' ').errors['rights_info'],
+                         ['Write which other rights or licences.'])
+        self.assertIn('leaves the licences out', rights_posted('own_content', 'upfr').errors['rights_info'][0])
+        self.assertIn('at most 80 characters', rights_posted('upfr', upfr='1' * 81).errors['rights_info'][0])
+
+    def test_a_form_with_an_error_keeps_what_was_ticked_and_typed(self):
+        html = str(rights_posted('credidam', 'own_content', credidam='nr. 9/2024')['rights_info'])
+        self.assertIn('value="credidam" id="id_rights_info_1" checked', html)
+        self.assertIn('value="own_content" id="id_rights_info_3" checked', html)
+        self.assertIn('name="rights_info-credidam" value="nr. 9/2024"', html)
+        self.assertIn('x-data="rcRights"', html)
+        self.assertIn('<div class="rc-rights-detail" x-show="has(\'credidam\')">', html)
+        unbound = str(RightsForm(initial={'rights_info': 'CREDIDAM: nr. 1/2020'})['rights_info'])
+        self.assertIn('name="rights_info-credidam" value="nr. 1/2020"', unbound)
