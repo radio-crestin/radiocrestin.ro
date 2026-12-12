@@ -114,6 +114,7 @@ admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 | listener, listeners | ascultător, ascultători |
 | listening session | sesiune de ascultare |
 | listening hours | ore de ascultare |
+| Listening (a station's section: its stream, transcoding, gain, uptime check) | Stream audio |
 | peak (listeners) | vârf (short label), număr maxim de ascultători |
 | busiest hours | ore de vârf |
 | uptime | disponibilitate |

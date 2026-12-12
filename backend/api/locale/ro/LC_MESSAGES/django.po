@@ -14419,7 +14419,7 @@ msgstr "Date publice"
 #: superapp/apps/partners/views/stations.py
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Listening"
-msgstr "Ascultare"
+msgstr "Stream audio"
 
 #: superapp/apps/partners/views/stations.py
 msgid "You’ve already requested removal or this is your only station."
