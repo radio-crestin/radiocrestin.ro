@@ -13,6 +13,7 @@ import 'package:radio_crestin/widgets/share_sheet.dart';
 import 'package:radio_crestin/services/song_like_service.dart';
 import 'package:radio_crestin/widgets/review_modal.dart';
 import 'package:radio_crestin/widgets/song_history_modal.dart';
+import 'package:radio_crestin/widgets/station_reviews_modal.dart';
 import '../services/analytics_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -911,6 +912,15 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         label: 'istoric',
         onTap: () => _showSongHistory(context),
       ),
+      _buildActionButton(
+        context,
+        icon: Icons.star_rounded,
+        iconColor: (currentStation?.averageRating ?? 0) > 0
+            ? AppColors.rating
+            : null,
+        label: 'recenzii',
+        onTap: () => _showReviews(context),
+      ),
     ];
 
     // Keyed here: withClampedTextScaling drops the key it is given.
@@ -1169,11 +1179,14 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       };
 
   /// An icon over its label, for the action rows at the bottom.
+  /// One of the actions under the controls; [iconColor] defaults to the
+  /// text color.
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    Color? iconColor,
   }) {
     return InkWell(
       customBorder: const CircleBorder(),
@@ -1183,7 +1196,11 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 24, color: Theme.of(context).colorScheme.onSurface),
+            Icon(
+              icon,
+              size: 24,
+              color: iconColor ?? Theme.of(context).colorScheme.onSurface,
+            ),
             _ActionLabel(label),
           ],
         ),
@@ -1239,6 +1256,24 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       stationSlug: station.slug,
       stationThumbnailUrl: station.thumbnailUrl,
       playedCutoff: () => _stationDataService.playedCutoffFor(station.id),
+    );
+  }
+
+  /// Opens the station's reviews, with the station's replies under them.
+  void _showReviews(BuildContext context) {
+    final station = currentStation;
+    if (station == null) return;
+    AnalyticsService.instance.capture('button_clicked', {
+      'button_name': 'station_reviews',
+      'station_id': station.id,
+      'station_slug': station.slug,
+    });
+    StationReviewsModal.show(
+      context,
+      stationId: station.id,
+      stationTitle: station.displayTitle,
+      averageRating: station.averageRating,
+      reviewCount: station.reviewCount,
     );
   }
 

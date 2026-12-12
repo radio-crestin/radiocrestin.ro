@@ -77,6 +77,24 @@ class FakeRadioServer {
 
   /// The events the app reported to `POST /announcements/events/`.
   final List<Map<String, Object?>> announcementEvents = [];
+
+  /// The reviews the app sent to `POST /reviews/`, as their bodies.
+  final List<Map<String, Object?>> reviews = [];
+
+  /// Emails the API refuses with its 400 (`field: "email"`), as it refuses
+  /// an address that is not one.
+  final Set<String> refusedReviewEmails = {};
+
+  /// Each station's reviews, newest first, by station id, as
+  /// `GET /reviews` lists them a page at a time.
+  final Map<int, List<Map<String, Object?>>> stationReviews = {};
+
+  /// While set, `GET /reviews` answers `503`.
+  bool reviewListFails = false;
+
+  /// The API's message for a refused email.
+  static const refusedEmailMessage =
+      'Adresa de e-mail nu este validă. Verificați-o, vă rugăm.';
   final Map<String, LiveHlsStream> _hls = {
     for (final station in Stations.published) station.slug: LiveHlsStream(),
   };
@@ -119,6 +137,10 @@ class FakeRadioServer {
     conditions.restore();
     announcements.clear();
     announcementEvents.clear();
+    reviews.clear();
+    refusedReviewEmails.clear();
+    stationReviews.clear();
+    reviewListFails = false;
     announcementSettings = defaultAnnouncementSettings;
     announcementListDelay = Duration.zero;
     forms.clear();
@@ -219,6 +241,8 @@ class FakeRadioServer {
   Future<void> _api(Uri uri, _Connection connection) {
     final path = uri.path;
     if (path == '/api/v1/announcements/') return _announcementList(connection);
+    if (path == '/api/v1/reviews/') return _acceptReview(connection);
+    if (path == '/api/v1/reviews') return _reviewList(uri, connection);
     if (path.startsWith('/api/v1/forms/') && path.endsWith('/page/')) {
       return connection.send(
           utf8.encode(_formPage(uri.pathSegments[3],
@@ -249,6 +273,54 @@ class FakeRadioServer {
     if (body == null) return connection.status(HttpStatus.notFound);
     return connection.send(
         utf8.encode(jsonEncode(body)), 'application/json; charset=utf-8');
+  }
+
+  /// Saves a review, or refuses its email as the API does: a 400 whose JSON
+  /// names the field, sent without a charset as Django's `JsonResponse` is.
+  Future<void> _acceptReview(_Connection connection) {
+    final body = jsonDecode(connection.served.body ?? '{}') as Map;
+    final review = body.cast<String, Object?>();
+    reviews.add(review);
+    if (refusedReviewEmails.contains(review['email'])) {
+      return connection.send(
+        utf8.encode(jsonEncode(
+            {'error': refusedEmailMessage, 'field': 'email'})),
+        'application/json',
+        status: HttpStatus.badRequest,
+      );
+    }
+    return connection.send(
+      utf8.encode(jsonEncode({
+        'data': {
+          'submit_review': {
+            '__typename': 'SubmitReviewResponse',
+            'success': true,
+            'created': reviews.length == 1,
+            'message': 'Review saved successfully',
+          },
+        },
+      })),
+      'application/json',
+    );
+  }
+
+  /// A page of a station's reviews: `limit` of them after `offset`.
+  Future<void> _reviewList(Uri uri, _Connection connection) {
+    if (reviewListFails) {
+      return connection.status(HttpStatus.serviceUnavailable);
+    }
+    final query = uri.queryParameters;
+    final all = stationReviews[int.tryParse(query['station_id'] ?? '')] ??
+        const <Map<String, Object?>>[];
+    final offset = min(int.tryParse(query['offset'] ?? '') ?? 0, all.length);
+    final limit = int.tryParse(query['limit'] ?? '') ?? all.length;
+    final page = all.skip(offset).take(limit).toList();
+    return connection.send(
+      utf8.encode(jsonEncode({
+        'data': {'reviews': page},
+      })),
+      'application/json',
+    );
   }
 
   /// The list as the API caches it: no page markdown (it comes with the
@@ -407,8 +479,9 @@ class _Connection {
     List<int> body,
     String contentType, {
     Map<String, String> headers = const {},
+    int status = HttpStatus.ok,
   }) async {
-    head(HttpStatus.ok, {
+    head(status, {
       'Content-Type': contentType,
       'Content-Length': '${body.length}',
       'Cache-Control': 'no-store',
@@ -456,6 +529,7 @@ class _Connection {
     200: 'OK',
     204: 'No Content',
     304: 'Not Modified',
+    400: 'Bad Request',
     404: 'Not Found',
     503: 'Service Unavailable',
   };

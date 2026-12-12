@@ -180,12 +180,16 @@ class NowPlayingAbout extends StatelessWidget {
     required this.onOpenLink,
     required this.onCopyLink,
     this.onMenuClosed,
+    this.onOpenReviews,
   });
 
   final Station station;
   final StationAbout about;
   final ValueChanged<StationLink> onOpenLink;
   final ValueChanged<StationLink> onCopyLink;
+
+  /// Opens the station's reviews, from its rating.
+  final VoidCallback? onOpenReviews;
 
   /// Called once a link's menu closed, for the keyboard to go back.
   final VoidCallback? onMenuClosed;
@@ -213,7 +217,11 @@ class NowPlayingAbout extends StatelessWidget {
       children: [
         const NowPlayingSectionHeader(title: title),
         const SizedBox(height: 10),
-        _Identity(station: station, about: about),
+        _Identity(
+          station: station,
+          about: about,
+          onOpenReviews: onOpenReviews,
+        ),
         if (about.description case final description?) ...[
           const SizedBox(height: 14),
           _Description(text: description),
@@ -247,10 +255,15 @@ class NowPlayingAbout extends StatelessWidget {
 
 /// The station's logo, its name and its rating.
 class _Identity extends StatelessWidget {
-  const _Identity({required this.station, required this.about});
+  const _Identity({
+    required this.station,
+    required this.about,
+    this.onOpenReviews,
+  });
 
   final Station station;
   final StationAbout about;
+  final VoidCallback? onOpenReviews;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +290,11 @@ class _Identity extends StatelessWidget {
               ),
               if (about.rating > 0) ...[
                 const SizedBox(height: 3),
-                _Rating(rating: about.rating, reviews: about.reviewCount),
+                _Rating(
+                  rating: about.rating,
+                  reviews: about.reviewCount,
+                  onTap: onOpenReviews,
+                ),
               ],
             ],
           ),
@@ -287,9 +304,39 @@ class _Identity extends StatelessWidget {
   }
 }
 
-/// "★ 4.2 · 5 recenzii".
+/// "★ 4.2 · 5 recenzii"; a click opens the reviews, with [onTap].
 class _Rating extends StatelessWidget {
-  const _Rating({required this.rating, required this.reviews});
+  const _Rating({required this.rating, required this.reviews, this.onTap});
+
+  final double rating;
+  final int reviews;
+  final VoidCallback? onTap;
+
+  static const String tooltip = 'Vezi recenziile';
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = this.onTap;
+    final line = _RatingLine(rating: rating, reviews: reviews);
+    if (onTap == null) return line;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        hoverColor: Colors.white.withValues(alpha: 0.06),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: line,
+        ),
+      ),
+    );
+  }
+
+}
+
+class _RatingLine extends StatelessWidget {
+  const _RatingLine({required this.rating, required this.reviews});
 
   final double rating;
   final int reviews;
@@ -297,6 +344,7 @@ class _Rating extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         const Icon(Icons.star_rounded, size: 15, color: DesktopTokens.rating),
         const SizedBox(width: 3),

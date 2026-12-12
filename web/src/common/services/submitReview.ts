@@ -7,6 +7,8 @@ interface SubmitReviewInput {
   message: string;
   stars: number;
   user_identifier: string;
+  /** Optional: kept only to send the reviewer the station's reply. */
+  email?: string;
 }
 
 interface SubmitReviewSuccessResponse {
@@ -29,9 +31,31 @@ interface SubmitReviewErrorResponse {
 
 type SubmitReviewResponse = SubmitReviewSuccessResponse | SubmitReviewErrorResponse;
 
-export const submitReview = async (
-  input: SubmitReviewInput
-): Promise<{ success: boolean; data?: SubmitReviewResponse; error?: string }> => {
+const GENERIC_ERROR = "A apărut o eroare la trimiterea recenziei. Vă rugăm încercați din nou.";
+
+export interface SubmitReviewResult {
+  success: boolean;
+  data?: SubmitReviewResponse;
+  error?: string;
+  /** The form field the error belongs to; only "email" for now. */
+  field?: "email";
+}
+
+const requestBody = ({ email, ...review }: SubmitReviewInput) => {
+  const trimmedEmail = email?.trim();
+  // Left out when empty: an update without an email keeps the one given before.
+  return trimmedEmail ? { ...review, email: trimmedEmail } : review;
+};
+
+/** The API's 400 for a bad email: `{"error": "<Romanian message>", "field": "email"}`. */
+const emailRejection = async (response: Response): Promise<SubmitReviewResult | null> => {
+  if (response.status !== 400) return null;
+  const body = await response.json().catch(() => null);
+  if (body?.field !== "email" || typeof body.error !== "string") return null;
+  return { success: false, error: body.error, field: "email" };
+};
+
+export const submitReview = async (input: SubmitReviewInput): Promise<SubmitReviewResult> => {
   try {
     const response = await fetch(CONSTANTS.REVIEWS_API_URL, {
       method: "POST",
@@ -39,15 +63,12 @@ export const submitReview = async (
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({
-        station_id: input.station_id,
-        message: input.message,
-        stars: input.stars,
-        user_identifier: input.user_identifier,
-      }),
+      body: JSON.stringify(requestBody(input)),
     });
 
     if (!response.ok) {
+      const rejection = await emailRejection(response);
+      if (rejection) return rejection;
       throw new Error(`HTTP error! status: ${response.status}`);
     }
 
@@ -69,6 +90,11 @@ export const submitReview = async (
       };
     }
 
+    // Nothing was saved (rate limit, a too long message…); the API words these in English.
+    if (submitReviewData.success === false) {
+      return { success: false, error: GENERIC_ERROR };
+    }
+
     return {
       success: true,
       data: submitReviewData,
@@ -78,7 +104,7 @@ export const submitReview = async (
 
     return {
       success: false,
-      error: "A apărut o eroare la trimiterea recenziei. Vă rugăm încercați din nou.",
+      error: GENERIC_ERROR,
     };
   }
 };
