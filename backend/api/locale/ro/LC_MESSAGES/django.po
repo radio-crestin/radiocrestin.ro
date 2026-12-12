@@ -1199,6 +1199,8 @@ msgstr "Ne pare rău, momentan nu se pot crea conturi noi."
 #: superapp/apps/admin_portal/ui/timeline.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
 #: superapp/apps/radio_crestin/admin/session_recording.py
+#: superapp/apps/radio_crestin/admin/station_notes.py
+#: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/models/session_recording.py
 msgid "Note"
 msgstr "Notă"
@@ -2355,6 +2357,7 @@ msgstr "Data și ora de la care programarea începe să pornească sarcina"
 
 #: site-packages/django_celery_beat/models.py
 #: superapp/apps/radio_crestin/admin/daily_verses.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/models/background_images.py
 #: superapp/apps/radio_crestin/models/background_videos.py
@@ -6966,7 +6969,6 @@ msgstr "Se verifică"
 #: superapp/apps/radio_crestin/admin/daily_verses.py
 #: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/station_playlist_items.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/models/stations.py
@@ -7685,6 +7687,8 @@ msgid "Shortcut: %(key)s"
 msgstr "Scurtătură: %(key)s"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/activity.html
+#: superapp/apps/radio_crestin/admin/station_notes.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/header_note.html
 msgid "Add note"
 msgstr "Adaugă notă"
 
@@ -16253,6 +16257,32 @@ msgstr "Actualizat"
 #: superapp/apps/radio_crestin/admin/station_groups.py
 msgid "View stations"
 msgstr "Vezi stațiile"
+
+#: superapp/apps/radio_crestin/admin/station_notes.py
+msgid "Staff only: partners never see it. It shows under the station's name and in Recent activity."
+msgstr "Doar pentru echipă: partenerii nu o văd niciodată. Apare sub numele stației și în Activitate recentă."
+
+#: superapp/apps/radio_crestin/admin/station_notes.py
+#, python-format
+msgid "Note: %(note)s"
+msgstr "Notă: %(note)s"
+
+#: superapp/apps/radio_crestin/admin/station_notes.py
+msgid "Note saved"
+msgstr "Notă salvată"
+
+#: superapp/apps/radio_crestin/admin/station_notes.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/header_note.html
+msgid "Change note"
+msgstr "Modifică nota"
+
+#: superapp/apps/radio_crestin/admin/station_notes.py
+msgid "A new note shows in its place; the earlier ones stay in Recent activity."
+msgstr "Noua notă îi ia locul; cele de dinainte rămân în Activitate recentă."
+
+#: superapp/apps/radio_crestin/admin/station_notes.py
+msgid "Save note"
+msgstr "Salvează nota"
 
 #: superapp/apps/radio_crestin/admin/station_order.py
 msgid "Moved up."
