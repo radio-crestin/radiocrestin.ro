@@ -100,14 +100,14 @@ class StationReviewDialogTests(PortalTestCase):
         self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)  # once is enough
         self.assertEqual(StationReview.objects.filter(station=self.doi).count(), 1)
 
-    def test_what_changed_is_saved_for_staffs_review_and_the_station_is_reviewed(self):
+    def test_what_changed_is_saved_for_staffs_review_and_the_review_is_confirmed(self):
         values = {**self.standing(self.doi), 'name': 'Radio Doi FM', 'description': 'Muzică și cuvânt.',
                   'description_action_title': 'Sprijină-ne', 'rss_feed': 'exemplu.test/podcast'}
         with patch(EMAILS) as emails, self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(review(self.doi.pk), values, **DIALOG)
         self.assertEqual(response.status_code, 204)
         emails.assert_called_once()
-        self.assertEqual(StationReview.objects.get(station=self.doi).kind, StationReviewKind.SAVED)
+        self.assertEqual(StationReview.objects.get(station=self.doi).kind, StationReviewKind.CONFIRMED)
         self.agreement.refresh_from_db()
         self.assertTrue(self.agreement.to_review)
         answer = self.agreement.latest_answer

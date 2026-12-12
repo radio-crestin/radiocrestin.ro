@@ -253,15 +253,20 @@ class StationReviewTests(PortalTestCase):
                              f"{reverse('admin:partners_partnerstation_change', args=(self.doi.pk,))}?review=1",
                              fetch_redirect_response=False)
 
-    def test_saving_its_details_reviews_it_and_records_who_and_when(self):
+    def test_saving_a_section_reviews_it_and_records_who_and_when(self):
+        public = reverse('admin:partners_partnerstation_section', args=(self.unu.pk, 'public'))
         with patch(EMAILS):
-            self.client.post(edit(self.unu.pk), self.form(self.unu, name='Radio Unu FM'), **DRAWER)
+            self.client.post(public, self.form(self.unu, name='Radio Unu FM'), **DIALOG)
         review = StationReview.objects.get(station=self.unu)
         self.assertEqual((review.kind, review.agreement, review.email, review.ip),
                          (StationReviewKind.SAVED, self.agreement, 'radio@exemplu.test', '127.0.0.1'))
         self.assertEqual(self.pending(), {'radio-doi', 'radio-trei'})
+        # Its review, changed: saved and confirmed (the lead, 2026-12-12).
+        with patch(EMAILS):
+            self.client.post(edit(self.trei.pk), self.form(self.trei, name='Radio Trei FM'), **DIALOG)
+        self.assertEqual(StationReview.objects.get(station=self.trei).kind, StationReviewKind.CONFIRMED)
         # An invalid form reviews nothing.
-        self.client.post(edit(self.doi.pk), self.form(self.doi, name=''), **DRAWER)
+        self.client.post(edit(self.doi.pk), self.form(self.doi, name=''), **DIALOG)
         self.assertIn('radio-doi', self.pending())
 
     def test_the_station_page_asks_for_it_and_the_details_are_correct_reviews_it(self):
