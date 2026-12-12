@@ -223,7 +223,7 @@ void main() {
 
       // Taps 100 ms apart, as a quick finger: without drawing a frame in
       // between, which a busy device could make last longer than that.
-      final next = find.byTooltip('Stația următoare').hitTestable();
+      final next = find.byTooltip('Postul următor').hitTestable();
       final presses = QuickPresses();
       for (var press = 0; press < 5; press++) {
         final after = app.audio.stationDataService
@@ -419,7 +419,7 @@ void main() {
     /// Where the full player's song, the line under it, the transport and
     /// the actions are; [lastAction] is the label of the fourth action.
     Map<String, Rect> fullPlayerLayout(RadioApp app,
-        {String lastAction = 'istoric'}) {
+        {String lastAction = 'Istoric'}) {
       Rect at(Finder finder) => app.tester.getRect(finder);
       return {
         'song': rectOf(keyed<ShrinkToFitText>('song-')!),
@@ -427,7 +427,7 @@ void main() {
         'play': at(inFullPlayer(find.byType(AnimatedPlayButton))),
         'previous': at(inFullPlayer(find.byIcon(Icons.fast_rewind_rounded))),
         'next': at(inFullPlayer(find.byIcon(Icons.fast_forward_rounded))),
-        'first action': at(inFullPlayer(find.text('favorit'))),
+        'first action': at(inFullPlayer(find.text('Favorit'))),
         'last action': at(inFullPlayer(find.text(lastAction))),
       };
     }
@@ -541,7 +541,7 @@ void main() {
             reason: '${station.title} in the full player');
         await app.pumpFor(const Duration(seconds: 2));
         layouts[station] = fullPlayerLayout(app,
-            lastAction: station.isPlaylist ? 'listă' : 'istoric');
+            lastAction: station.isPlaylist ? 'Listă' : 'Istoric');
         if (station == Stations.audioPlaylist) {
           expect(inFullPlayer(find.byType(Slider)).hitTestable(),
               findsOneWidget,
@@ -556,7 +556,7 @@ void main() {
       }
     });
 
-    test('a playlist lists its items from "listă", and a tap plays one',
+    test('a playlist lists its items from "Listă", and a tap plays one',
         (app) async {
       const station = Stations.audioPlaylist;
       final playlist = GetIt.instance<PlaylistController>();

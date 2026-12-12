@@ -494,11 +494,11 @@ class RadioApp {
         reason: 'the full player to close');
   }
 
-  /// Opens a playlist's items from "listă" in the full player, where a
+  /// Opens a playlist's items from "Listă" in the full player, where a
   /// listener picks another one.
   Future<void> showPlaylistItems() async {
     await showFullPlayer();
-    await tapText('listă');
+    await tapText('Listă');
     await waitFor(() => find.byType(PlaylistItemsSheet).evaluate().isNotEmpty,
         reason: "the playlist's items to open");
   }
