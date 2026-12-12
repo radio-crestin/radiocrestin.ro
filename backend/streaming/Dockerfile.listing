@@ -1,5 +1,8 @@
 FROM mirror.gcr.io/library/python:3.14-alpine3.25
 
+# Alpine's fixes reach its package repository before the base image does.
+RUN apk upgrade --no-cache
+
 # Only requests, at the version requirements.txt pins (not the controller's
 # kubernetes client); then pip goes, as in Dockerfile.
 COPY requirements.txt /tmp/requirements.txt
