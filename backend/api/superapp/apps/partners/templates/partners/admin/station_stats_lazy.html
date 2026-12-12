@@ -1,0 +1,20 @@
+{% load i18n ui_charts %}{% comment %}
+The numbers at the top of a station owner's station page, while they load (PartnerStationAdmin's
+change_form_outer_before_template): the card of station_stats.html at its size, its numbers and chart as skeletons,
+loaded once the page is in (htmx: `<id>/stats/`, the period the page's ?days= names). Context: original (the station),
+ui_station_stats_url.
+{% endcomment %}{% if ui_record and ui_station_stats_url %}<section id="ui-station-stats" class="el-card mb-6" aria-labelledby="ui-station-stats-title" aria-busy="true" hx-get="{{ ui_station_stats_url }}" hx-trigger="load" hx-swap="outerHTML" data-ui-quiet>
+    <div class="el-card-head flex-wrap">
+        <h2 id="ui-station-stats-title">{% trans "Statistics" %}</h2>
+        <span class="el-skel el-skel-chip"></span>
+    </div>
+    <div class="el-metrics">{% for _ in "12345" %}<div class="el-metric">
+        <span class="el-metric-label">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-24"></span></span>
+        <span class="el-metric-value">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-16"></span></span>
+        <span class="el-metric-foot">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-28"></span></span>
+    </div>{% endfor %}</div>
+    <div class="grid gap-6 border-t border-border py-4 px-4 lg:grid-cols-3">
+        <div class="lg:col-span-2">{% chart_skeleton 200 %}</div>
+        <div class="flex flex-col gap-3">{% for _ in "1234" %}<span class="el-skel el-skel-line w-full"></span>{% endfor %}</div>
+    </div>
+</section>{% endif %}

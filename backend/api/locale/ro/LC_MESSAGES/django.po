@@ -5646,6 +5646,7 @@ msgid "Change from the previous period:"
 msgstr "Variația față de perioada anterioară:"
 
 #: superapp/apps/admin_portal/themes/base/templates/components/charts/metric_card.html
+#: superapp/apps/partners/views/station_stats.py
 #, python-format
 msgid "%(value)s previous period"
 msgstr "%(value)s în perioada anterioară"
@@ -5675,6 +5676,7 @@ msgstr "Culori sugerate"
 
 #: superapp/apps/admin_portal/themes/base/templates/components/inputs/date_range.html
 #: superapp/apps/admin_portal/ui/gallery_inputs.py
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/history.html
 msgid "Period"
 msgstr "Perioadă"
@@ -5788,6 +5790,7 @@ msgstr "Rezultatele <b>%(start)s–%(end)s</b> din <b>%(total)s</b>"
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/cards.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/notifications.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/record/events.html
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
 msgid "View all"
 msgstr "Vezi tot"
 
@@ -8116,6 +8119,7 @@ msgstr "Lunar"
 #: superapp/apps/admin_portal/ui/dashboard/filters.py
 #: superapp/apps/admin_portal/ui/gallery_charts.py
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "Previous period"
@@ -12211,6 +12215,7 @@ msgstr "Difuzări"
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/partners/templates/partners/widgets/stations.html
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_stations.html
 msgid "Average listeners"
 msgstr "Ascultători în medie"
@@ -12269,6 +12274,7 @@ msgstr "Scrisă"
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No reviews yet"
 msgstr "Nicio recenzie încă"
@@ -12293,6 +12299,7 @@ msgid "Station disabled"
 msgstr "Stație dezactivată"
 
 #: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/partners/admin/partner_stations.py
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Listeners now"
 msgstr "Ascultători acum"
@@ -12306,6 +12313,7 @@ msgid "No listeners"
 msgstr "Fără ascultători"
 
 #: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/admin/reviews.py
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Rating"
@@ -12365,6 +12373,7 @@ msgid "Uptime, 7 days"
 msgstr "Disponibilitate, 7 zile"
 
 #: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/admin/station_sections.py
 #, python-format
 msgid "%(count)d review"
@@ -12736,6 +12745,7 @@ msgid "Listeners now by source"
 msgstr "Ascultători în acest moment, după sursă"
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Listening now"
 msgstr "Ascultă acum"
@@ -12749,6 +12759,7 @@ msgid "The average number of people listening at the same time across all your s
 msgstr "Câți ascultători au în medie stațiile dumneavoastră la un moment dat. Adunăm valorile pentru toate stațiile. Fiecare stație raportează numărul de ascultători ori de câte ori acesta se schimbă. Folosim fiecare valoare până la următoarea actualizare, cel mult 30 de minute. "
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/views/station_stats.py
 msgid "Listening hours"
 msgstr "Ore de ascultare"
 
@@ -12788,6 +12799,7 @@ msgid "Listeners on average at each hour of the day (Romania time) over the chos
 msgstr "Numărul mediu de ascultători la fiecare oră din zi, în perioada aleasă (ora României). "
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
 msgid "Most played songs"
 msgstr "Cele mai difuzate melodii"
 
@@ -12808,6 +12820,7 @@ msgid "Our checks show what percentage of the time your stations were on air. Ea
 msgstr "Pe baza verificărilor noastre, calculăm în ce procent din timp s-au putut asculta stațiile dumneavoastră. Barele arată câte minute au durat întreruperile din fiecare interval. Înregistrăm întreruperile de la introducerea acestui grafic."
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Uptime"
 msgstr "Disponibilitate"
@@ -13849,6 +13862,21 @@ msgstr "Date de contact ale stației"
 msgid "Leave a field empty and we show the owner's public contacts (<a class=\"el-link\" href=\"%(contacts_url)s\">in My account</a>)."
 msgstr "Dacă lăsați un câmp necompletat, afișăm datele publice de contact ale titularului din <a class=\"el-link\" href=\"%(contacts_url)s\">„Contul meu”</a>."
 
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
+#: superapp/apps/partners/templates/partners/admin/station_stats_lazy.html
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Statistics"
+msgstr "Statistici"
+
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
+#: superapp/apps/partners/views/station_stats.py
+msgid "Average listeners each day"
+msgstr "Ascultători în medie pe zi"
+
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
+msgid "No songs counted on these days yet"
+msgstr "Încă nu am numărat melodii în aceste zile"
+
 #: superapp/apps/partners/templates/partners/admin/stations_guide.html
 msgctxt "verb, stations to review"
 msgid "Check"
@@ -14135,6 +14163,49 @@ msgstr "Vă mulțumim! Contul este gata."
 #: superapp/apps/partners/views/pages.py
 msgid "We’ve received your changes. We’ll review them before publishing them on the website and in the apps."
 msgstr "Am primit modificările. Le verificăm înainte de a le publica pe site și în aplicații."
+
+#: superapp/apps/partners/views/station_stats.py
+msgid "7 days"
+msgstr "7 zile"
+
+#: superapp/apps/partners/views/station_stats.py
+msgid "30 days"
+msgstr "30 de zile"
+
+#: superapp/apps/partners/views/station_stats.py
+msgid "No count from your server in the last hour"
+msgstr "Serverul stației nu a trimis un număr în ultima oră"
+
+#: superapp/apps/partners/views/station_stats.py
+#, python-format
+msgid "%(count)s through Radio Creștin"
+msgstr "%(count)s prin Radio Creștin"
+
+#: superapp/apps/partners/views/station_stats.py
+msgid "No outage recorded"
+msgstr "Nicio întrerupere înregistrată"
+
+#: superapp/apps/partners/views/station_stats.py
+msgid "Down now"
+msgstr "Oprită acum"
+
+#: superapp/apps/partners/views/station_stats.py
+#, python-brace-format
+msgid "since {}"
+msgstr "de la {}"
+
+#: superapp/apps/partners/views/station_stats.py
+#, python-brace-format
+msgid "Last outage: {} · {}"
+msgstr "Ultima întrerupere: {} · {}"
+
+#: superapp/apps/partners/views/station_stats.py
+#, python-format
+msgid "%(count)d unopened"
+msgid_plural "%(count)d unopened"
+msgstr[0] "%(count)d nedeschisă"
+msgstr[1] "%(count)d nedeschise"
+msgstr[2] "%(count)d de nedeschise"
 
 #: superapp/apps/partners/views/stations.py
 msgid "Update any details that are out of date. We review changes before publishing them on the website and in the apps."
@@ -16456,10 +16527,6 @@ msgstr "Platforme"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Technical"
 msgstr "Tehnic"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Statistics"
-msgstr "Statistici"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 #, python-format

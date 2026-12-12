@@ -1,0 +1,100 @@
+"""The numbers at the top of a station owner's station page (views/station_stats.py, services/station_summary.py):
+loaded after the page, its own station's only, the period switch, the five numbers and where each leads."""
+from datetime import timedelta
+
+from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from superapp.apps.radio_crestin.models import StationOutage
+
+from .test_partner_stats import TODAY, StatsTestCase, listening_day, played, review, rollups_from
+
+
+class StationStatsTests(StatsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.partner)
+
+    def page(self, station, **params):
+        return self.client.get(reverse('admin:partners_partnerstation_change', args=(station.pk,)), params)
+
+    def stats(self, station, **params):
+        return self.client.get(reverse('admin:partners_partnerstation_stats', args=(station.pk,)), params,
+                               HTTP_HX_REQUEST='true')
+
+    def test_the_page_opens_with_its_numbers_loading_and_no_statistics_section(self):
+        page = self.page(self.main)
+        url = reverse('admin:partners_partnerstation_stats', args=(self.main.pk,))
+        self.assertContains(page, f'hx-get="{url}?days=7"')  # the card loads after the page, a skeleton meanwhile
+        self.assertContains(page, 'aria-busy="true"')
+        self.assertNotIn('statistics', [section.key for section in page.context['ui_station_sections']])
+        self.assertNotIn('Listeners now', [str(fact.label) for fact in page.context['ui_key_facts']])
+        self.assertContains(self.page(self.main, days=30), f'hx-get="{url}?days=30"')
+
+    def test_the_five_numbers_most_important_first(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=1), average=30)
+        listening_day(self.main, TODAY - timedelta(days=8), average=20)
+        played(self.main, 'Cântec drag', day=TODAY - timedelta(days=1), plays=3)
+        review(self.main, None, 5, 'Frumos')
+        review(self.main, None, 4, ip='10.0.0.2')
+        now = timezone.now()
+        StationOutage.objects.create(station=self.main, started_at=now - timedelta(hours=3),
+                                     ended_at=now - timedelta(hours=2))
+
+        card = self.stats(self.main)
+        self.assertEqual(card.status_code, 200)
+        numbers = card.context['numbers']
+        self.assertEqual([str(stat.label) for stat in numbers],
+                         ['Listening now', 'Average listeners', 'Listening hours', 'Uptime', 'Rating'])
+        self.assertEqual(numbers[0].value, '0')
+        self.assertEqual(numbers[1].value, '30')  # its time-weighted average on the days it reported, against 20
+        self.assertIn('previous period', str(numbers[1].context))
+        self.assertIn('Last outage', str(numbers[3].context))
+        self.assertIn('2 reviews', str(numbers[4].context))
+        self.assertIn('1 unopened', str(numbers[4].context))  # only a review with a message waits to be opened
+        reviews = reverse('admin:partners_partnerreview_changelist')
+        self.assertEqual(numbers[4].href, f'{reviews}?station={self.main.pk}')
+        self.assertIn(f'station={self.main.pk}', numbers[1].href)  # the home, this station, these dates
+        self.assertContains(card, 'Cântec drag')
+        self.assertContains(card, 'aria-current="true"')
+        self.assertNotContains(card, 'el-chart-ph')
+
+    def test_the_period_switch(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=20), average=40)
+        self.assertEqual(self.stats(self.main).context['summary'].average.value, 0)  # nobody in the last 7 days
+        month = self.stats(self.main, days=30)
+        self.assertEqual(month.context['summary'].days, 30)
+        self.assertGreater(month.context['summary'].average.value, 0)
+        self.assertEqual(self.stats(self.main, days=99).context['summary'].days, 7)  # not a choice: the first
+        page = reverse('admin:partners_partnerstation_change', args=(self.main.pk,))
+        self.assertContains(month, f'hx-push-url="{page}?days=7"')
+
+    def test_another_partners_station_and_staff_are_refused(self):
+        self.assertEqual(self.stats(self.stranger).status_code, 404)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.stats(self.main).status_code, 403)
+        self.assertEqual(self.page(self.main).status_code, 403)
+
+    def test_a_station_without_numbers_yet(self):
+        card = self.stats(self.kids)
+        self.assertEqual([stat.value for stat in card.context['numbers']][:3], ['0', '—', '—'])
+        self.assertContains(card, 'No reviews yet')
+        self.assertContains(card, 'No songs counted on these days yet')
+
+    def test_queries_do_not_grow_with_days_songs_or_reviews(self):
+        rollups_from(self.stranger)
+        with CaptureQueriesContext(connection) as few:
+            self.stats(self.main, days=30)
+        for offset in range(2, 30):
+            listening_day(self.main, TODAY - timedelta(days=offset))
+            played(self.main, f'Cântec {offset}', day=TODAY - timedelta(days=offset))
+            review(self.main, None, 5, f'Mesaj {offset}', ip=f'10.0.1.{offset}')
+        cache.clear()  # the days and the reviews' count the first card kept
+        with CaptureQueriesContext(connection) as many:
+            self.stats(self.main, days=30)
+        self.assertLessEqual(len(many), len(few))
