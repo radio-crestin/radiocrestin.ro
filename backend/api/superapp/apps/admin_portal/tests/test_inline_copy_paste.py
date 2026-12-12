@@ -1,11 +1,16 @@
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth.models import Group
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from ..admin import SuperAppTabularInline
+from ..ui.exchange_formats import neutralise
 from .test_post_actions import _user
 
 URLS = "superapp.apps.admin_portal.tests.urls"
@@ -68,3 +73,37 @@ class InlineCopyPasteTests(TestCase):
         )]  # fmt: skip
         self.assertEqual(order, sorted(order))
         self.assertIn("django.jQuery(function($)", (STATIC_JS).read_text())
+
+
+FORMULAS = ["=SUM(A2:A3)*10", "+1+1", "-A1", "@SUM(1+1)", "\t=1", "\r=1", "=", "-"]
+PLAIN = ["", "plain", "-5", "+3.25", "-1,5", "1e5", ".5", "a=b", " =1"]
+
+
+@skipUnless(shutil.which("node"), "needs Node to run the inline's script")
+class CopiedCellsTests(SimpleTestCase):
+    """Copy as CSV hands a spreadsheet no formula (the rule of every export, ui/exchange_formats.py neutralise), keeps
+    a tab inside a value in its own cell, and paste takes back the ' that copy added."""
+
+    def _js(self, function, values):
+        script = (
+            "globalThis.django = {jQuery() {}};\n"  # the buttons' handlers: not needed here
+            + STATIC_JS.read_text()
+            + f"\nprocess.stdout.write(JSON.stringify({json.dumps(values)}.map(v => {function}(v))));"
+        )
+        run = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, check=True)
+        return json.loads(run.stdout)
+
+    def test_a_copied_cell_is_neutralised_as_an_export_cell_is(self):
+        values = FORMULAS + PLAIN
+        self.assertEqual(self._js("neutralise", values), [neutralise(value) for value in values])
+
+    def test_a_formula_is_copied_with_a_leading_quote_mark(self):
+        self.assertEqual(self._js("escapeCSV", ["=SUM(A2:A3)*10", "-5"]), ["'=SUM(A2:A3)*10", "-5"])
+
+    def test_a_tab_inside_a_value_stays_in_its_cell(self):
+        self.assertEqual(self._js("escapeCSV", ["plain\t@SUM(1+1)"]), ["plain @SUM(1+1)"])
+
+    def test_paste_gives_back_what_copy_neutralised(self):
+        values = FORMULAS + PLAIN + ["'=already quoted", "'plain"]
+        copied = self._js("neutralise", values)
+        self.assertEqual(self._js("restoreNeutralised", copied), values)

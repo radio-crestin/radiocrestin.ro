@@ -17,7 +17,7 @@ from django.utils.translation import ngettext
 
 from .formats import Format
 from .labels import XFormat, x_label
-from .scale import Scale, label_indexes, nice_ticks, pct
+from .scale import Scale, label_indexes, nice_ticks, pct, percent
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -59,11 +59,12 @@ class Chart:
 def y_axis(
     values: Sequence[float], fmt: Format, plot_h: int, *, top: int = PAD_TOP
 ) -> tuple[Scale, list[dict[str, Any]], int]:
-    """The scale over `values` (zero included), its ticks as {"y", "label"} and the axis' width in pixels. `top`: the
-    room above the highest tick (a label written above it needs more)."""
+    """The scale over `values` (zero included), its ticks as {"y", "pct", "label"} (y in pixels, and in percent of the
+    plot's height: a plot that stretches keeps its labels in place) and the axis' width in pixels. `top`: the room
+    above the highest tick (a label written above it needs more)."""
     ticks = nice_ticks(min(values, default=0.0), max(values, default=0.0), count=4 if plot_h >= 120 else 2)
     scale = Scale(ticks, top=top, bottom=plot_h - PAD_BOTTOM)
-    labelled = [{"y": scale.y(tick), "label": fmt.short(tick)} for tick in ticks]
+    labelled = [{"y": scale.y(tick), "pct": percent(scale.y(tick), plot_h), "label": fmt.short(tick)} for tick in ticks]
     width = max((len(t["label"]) for t in labelled), default=1) * CHAR_W + 10
     return scale, labelled, width
 

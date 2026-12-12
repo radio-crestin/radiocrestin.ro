@@ -3,9 +3,12 @@
  * ui/shell/*). Every measure is a theme token (--side-*, --nav-*, --top-*, --page-*), so the dashboard and the Unfold
  * theme draw the same markup their own way. */
 @layer components {
-  /* The frame: the sidebar's column, then the page. The rail switches the column at once, never animated: a width
-     in motion would reflow the page under it on every frame. */
-  .el-app { --side-now: var(--side-w); --rail-px: calc((var(--side-w-rail) - 40px) / 2); display: grid; grid-template-columns: var(--side-now) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+  /* The frame: the sidebar's column, then the page. Collapsing to the rail or expanding slides the column to its new
+     width (--dur-4; at once with reduced motion) and the page lays itself out again under it; meanwhile the page's
+     column clips sideways (.is-resizing, shell.js), so a chart still drawn at its old width never makes the window
+     scroll, and once it settles shell.js tells the charts to redraw (a window resize). */
+  .el-app { --side-now: var(--side-w); --rail-px: calc((var(--side-w-rail) - 40px) / 2); display: grid; grid-template-columns: var(--side-now) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; transition: grid-template-columns var(--dur-4) var(--ease-ui); }
+  .el-app.is-resizing > .el-main-col { overflow-x: clip; }
   .el-app-bare { grid-template-columns: minmax(0, 1fr); }
   /* The page's width (DESIGN_SYSTEM.md §7), as Stripe's: a list (a change list or history, or the table skeleton
      while one loads) is as wide as the window, --list-max; every other page is centred in a --page-max box. The top
@@ -91,8 +94,8 @@
   /* The rail's handle (Stripe's "Toggle navigation menu"; desktop only): a 40 x 56 target on the sidebar's right
      edge, in the page's gutter (never wider than it), vertically centred. Its mark is a 2 x 14 bar in --control-edge, 7 px off the edge,
      that bends into a chevron in --text-3 on hover or focus (100 ms): ‹ to collapse, and › moved 12 px out to
-     expand. Switching is instant: the column snaps. */
-  .el-rail-handle { position: fixed; top: calc(50% - 28px); left: var(--side-now); z-index: 41; width: min(40px, var(--page-px)); height: 56px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; cursor: pointer; }
+     expand. It follows the column's edge as it slides. */
+  .el-rail-handle { position: fixed; top: calc(50% - 28px); left: var(--side-now); z-index: 41; width: min(40px, var(--page-px)); height: 56px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; cursor: pointer; transition: left var(--dur-4) var(--ease-ui); }
   .el-rail-handle-bars { position: absolute; top: 16px; left: 0; width: 16px; height: 24px; transition: transform var(--dur-1) var(--ease-ui); }
   .el-rail-handle-bars > span { position: absolute; left: 7px; width: 2px; height: 8px; border-radius: 2px; background: var(--control-edge); transition: transform var(--dur-1) var(--ease-ui), background-color var(--dur-1) var(--ease-ui), height var(--dur-1) var(--ease-ui); }
   .el-rail-handle-bars > span:first-child { top: 5px; }

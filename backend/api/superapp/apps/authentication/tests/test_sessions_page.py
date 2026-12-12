@@ -19,8 +19,10 @@ TRACKED = apps.is_installed("allauth.usersessions")
 @unittest.skipIf(TRACKED, "allauth.usersessions is installed: allauth's own sessions page answers")
 @override_settings(SUPERAPP_SESSION_IDLE_SECONDS=3600, SUPERAPP_SESSION_ABSOLUTE_SECONDS=12 * 3600)
 class SessionsNotTrackedTests(TestCase):
+    """For accounts without the admin; staff find the same on Personal details (test_profile.py)."""
+
     def test_the_page_explains_instead_of_a_404(self):
-        user = make_user()
+        user = make_user(is_staff=False)
         add_totp(user)
         self.client.force_login(user)
         page = self.client.get(reverse("usersessions_list"))
@@ -34,7 +36,7 @@ class SessionsNotTrackedTests(TestCase):
 
     @override_settings(SUPERAPP_SESSION_IDLE_SECONDS=0, SUPERAPP_SESSION_ABSOLUTE_SECONDS=1800)
     def test_limits_that_are_off_are_not_promised(self):
-        user = make_user()
+        user = make_user(is_staff=False)
         add_totp(user)
         self.client.force_login(user)
         page = self.client.get(reverse("usersessions_list"))

@@ -1,0 +1,9 @@
+{% load i18n ui unfold %}{% comment %}
+"Remove 2 stations?" in a small dialog (ui/record_views.py related_remove; DESIGN_SYSTEM.md §9 "Dialog / drawer", the
+delete confirmation's kind): the rows by name, what stays ("the stations themselves stay"), Cancel focused and the red
+"Remove 2 stations". When other records stop it, why, and no button. Cancel keeps the boxes ticked.
+{% endcomment %}{% capture as foot silent %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel data-autofocus>{% translate "Cancel" %}</button>{% if not errors %}{% include "ui/containers/_primary.html" with label=submit danger=True name="remove" value="1" %}{% endif %}{% endcapture %}
+{% component "ui/containers/frame.html" with title=title size="sm" action=url guard=False foot=foot errors=errors css="el-c-confirm" %}
+    <p>{{ notice }}</p>
+    {% include "ui/record/related_remove.html" %}
+{% endcomponent %}

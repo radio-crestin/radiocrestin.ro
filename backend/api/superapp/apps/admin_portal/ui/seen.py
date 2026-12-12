@@ -104,19 +104,20 @@ def _record(instance: models.Model) -> list[str]:
     return [instance._meta.label_lower, str(instance.pk)]
 
 
-def lock_row(model: type[models.Model], pk: Any) -> None:
-    """Lock one row by its key until the transaction ends (inside one only):
-    the model's own table (`of=self`: a page's queryset may annotate counts,
-    which FOR UPDATE refuses), before anything reads it."""
+def lock_row(model: type[models.Model], pk: Any, field: str | None = None) -> None:
+    """Lock one row by its key (or by `field`, the unique field a request names the record by: the admin's checked
+    `_to_field`) until the transaction ends (inside one only): the model's own table (`of=self`: a page's queryset
+    may annotate counts, which FOR UPDATE refuses), before anything reads it."""
     using = router.db_for_write(model)
     if not transaction.get_connection(using).in_atomic_block:
         return
     try:
-        key = model._meta.pk.to_python(pk)
+        lookup = model._meta.pk if field is None else model._meta.get_field(field)
+        key = lookup.to_python(pk)
     except Exception:  # noqa: BLE001 - not a key of this table: nothing to lock
         return
     rows = model._base_manager.using(using).select_for_update(of=("self",))
-    list(rows.filter(pk=key).values_list("pk", flat=True))
+    list(rows.filter(**{lookup.name: key}).values_list("pk", flat=True))
 
 
 class SeenFormMixin:

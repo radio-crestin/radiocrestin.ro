@@ -9,6 +9,8 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
 
+from ..settings import DIRECTORY_SIGN_IN
+
 User = get_user_model()
 PASSWORD = "demo-password-for-tests"
 # For tests of the second factor required of staff: on by default, a project may turn it off.
@@ -74,3 +76,9 @@ def mark_reauthenticated(client, user, method="password", at=None):
 def confirm_second_factor(client, user):
     """A step-up confirmation with the second factor just now (step_up.py)."""
     mark_reauthenticated(client, user, method="mfa")
+
+
+def directory_sign_in_on():
+    """The settings of a project that turned directory sign-in on (SUPERAPP_DIRECTORY_SIGN_IN); its backend and
+    middleware are installed either way."""
+    return {DIRECTORY_SIGN_IN: True}

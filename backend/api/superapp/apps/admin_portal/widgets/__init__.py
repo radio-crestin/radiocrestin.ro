@@ -8,11 +8,13 @@ from .chained_select import ChainedAdminSelect
 from .markdown_editor import MarkdownEditorWidget
 from .secret import SecretInput, SecretTextarea
 from .password_toggle import PasswordToggleWidget
+from .rich_text import RichTextWidget
 
 __all__ = [
     "ChainedAdminSelect",
     "MarkdownEditorWidget",
     "PasswordToggleWidget",
+    "RichTextWidget",
     "SecretInput",
     "SecretTextarea",
 ]

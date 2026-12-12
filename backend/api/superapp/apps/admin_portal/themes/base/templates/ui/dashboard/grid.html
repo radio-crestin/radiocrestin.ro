@@ -1,14 +1,16 @@
 {% load i18n ui %}{% comment %}
-The dashboard's widgets (overview.html), each a cell spanning 2 or 3 of the 6 columns: its skeleton until the widget's
-fragment swaps in (the first ones with the page, the rest as they come into view), and, in edit mode, the card as a
-sortable handle and its ×. Loads again after the catalogue's Apply (containers.saved("dashboard-grid"): the page's
+The dashboard's widgets (overview.html), each a cell spanning 2, 3, 4 or 6 of the 6 columns and 1, 2 or 3 rows (the
+person's size for it, else the widget's): its skeleton until the widget's fragment swaps in (the first ones with the
+page, the rest as they come into view), and, in edit mode, the card as a sortable handle, its size menu (Width:
+Small, Medium, Large, Full width; Height: 1, 2 or 3 rows), the grips on its right and bottom edges that drag its
+width and height, and its ×. Loads again after the catalogue's Apply (containers.saved("dashboard-grid"): the page's
 partial of that name, else the page with hx-select) or once edit mode removed the last one (ui-dashboard-changed).
 No widgets: an empty well with "Add charts". Argument: dashboard (Board).
 {% endcomment %}<div id="dashboard-grid" class="el-dash-well" hx-get="{{ dashboard.here }}" hx-trigger="ui-dashboard-changed from:body" hx-select="#dashboard-grid" hx-target="this" hx-swap="outerHTML" hx-push-url="false">
     {% if dashboard.cells %}
         <ul class="el-dash-grid" x-ref="grid" aria-label="{{ dashboard.title|striptags }}">
             {% for cell in dashboard.cells %}
-                <li class="el-dash-cell el-span-{{ cell.widget.span }}" data-widget="{{ cell.widget.slug }}" data-title="{{ cell.widget.title }}">
+                <li class="el-dash-cell el-span-{{ cell.span }} el-rows-{{ cell.rows }}" data-widget="{{ cell.widget.slug }}" data-title="{{ cell.widget.title }}" data-span="{{ cell.span }}" data-rows="{{ cell.rows }}">
                     <div class="el-dash-body" x-bind:inert="editing">
                         <div class="el-dash-slot" hx-get="{{ cell.url }}" hx-trigger="{% if forloop.counter <= dashboard.first_loads %}load{% else %}intersect once{% endif %}" hx-target="this" hx-swap="outerHTML" hx-select="unset" hx-push-url="false">
                             {% include cell.widget.skeleton_template with widget=cell.widget %}
@@ -16,6 +18,23 @@ No widgets: an empty well with "Add charts". Argument: dashboard (Board).
                         </div>
                     </div>
                     <button type="button" class="el-dash-handle" x-cloak x-show="editing" aria-roledescription="{% trans 'sortable' %}" aria-describedby="ui-dash-help-{{ dashboard.page }}" aria-label="{{ cell.widget.title }}"></button>
+                    <div class="el-dash-size el-menu" x-data="elMenu" x-cloak x-show="editing">
+                        <button type="button" class="el-dash-tool" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" aria-label="{% blocktrans with title=cell.widget.title %}Size of {{ title }}{% endblocktrans %}" data-tip="{% trans 'Size' %}">{% icon "scaling" size=14 %}</button>
+                        <div class="el-pop el-menu-pop el-dash-size-pop" role="menu" aria-label="{% trans 'Size' %}" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-end.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+                            {% translate "Width" as width %}{% translate "Height" as height %}
+                            <div class="el-pop-head" aria-hidden="true">{{ width }}</div>
+                            <div class="el-pop-list" role="group" aria-label="{{ width }}">
+                                {% for span, name in dashboard.sizes %}<button type="button" role="menuitemradio" tabindex="-1" class="el-pop-opt" data-dash-span="{{ span }}" data-name="{{ name }}" aria-checked="{% if span == cell.span %}true{% else %}false{% endif %}" x-on:click="close(true)"><span class="el-opt-main">{{ name }}</span>{% icon "check" size=14 css="el-dash-size-on" %}</button>{% endfor %}
+                            </div>
+                            <div class="el-pop-sep" role="separator"></div>
+                            <div class="el-pop-head" aria-hidden="true">{{ height }}</div>
+                            <div class="el-pop-list" role="group" aria-label="{{ height }}">
+                                {% for rows, name in dashboard.heights %}<button type="button" role="menuitemradio" tabindex="-1" class="el-pop-opt" data-dash-rows="{{ rows }}" data-name="{{ name }}" aria-checked="{% if rows == cell.rows %}true{% else %}false{% endif %}" x-on:click="close(true)"><span class="el-opt-main">{{ name }}</span>{% icon "check" size=14 css="el-dash-size-on" %}</button>{% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="el-dash-grip" data-axis="x" x-cloak x-show="editing" aria-hidden="true" data-tip="{% trans 'Drag to resize' %}"></span>
+                    <span class="el-dash-grip" data-axis="y" x-cloak x-show="editing" aria-hidden="true" data-tip="{% trans 'Drag to resize' %}"></span>
                     <button type="button" class="el-dash-remove" x-cloak x-show="editing" x-on:click="remove($event)" aria-label="{% blocktrans with title=cell.widget.title %}Remove {{ title }}{% endblocktrans %}" data-tip="{% trans 'Remove' %}">{% icon "x" size=14 %}</button>
                 </li>
             {% endfor %}

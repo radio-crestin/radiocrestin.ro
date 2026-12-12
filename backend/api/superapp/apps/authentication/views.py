@@ -8,7 +8,6 @@ from django.contrib.auth.forms import SetPasswordForm
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render, resolve_url
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
@@ -90,15 +89,6 @@ def invite_set_password(request):
     return _no_token_leaks(render(request, "account/superapp_invite.html", {"invite": invite, "form": form}))
 
 
-def _duration(seconds):
-    """``seconds`` in words: whole hours when they divide evenly, else minutes."""
-    if seconds % 3600 == 0:
-        hours = seconds // 3600
-        return ngettext("%(count)d hour", "%(count)d hours", hours) % {"count": hours}
-    minutes = max(1, seconds // 60)
-    return ngettext("%(count)d minute", "%(count)d minutes", minutes) % {"count": minutes}
-
-
 @never_cache
 @login_required
 def sessions_not_tracked(request):
@@ -108,7 +98,10 @@ def sessions_not_tracked(request):
     instead of a 404 behind every link to "usersessions_list".
     """
     idle, absolute = sessions.idle_seconds(), sessions.absolute_seconds()
-    context = {"idle": _duration(idle) if idle else "", "absolute": _duration(absolute) if absolute else ""}
+    context = {
+        "idle": sessions.duration(idle) if idle else "",
+        "absolute": sessions.duration(absolute) if absolute else "",
+    }
     return render(request, "usersessions/superapp_sessions_not_tracked.html", context)
 
 

@@ -1,14 +1,17 @@
-"""The forms of the personal settings: what everyone signed in chooses for themselves (the pages: personal_pages.py).
+"""The forms of the personal settings: what everyone signed in chooses for themselves (the pages: personal_pages.py;
+the sections of Personal details: profile_sections.py).
 
-    Profile         ProfileForm: a ModelForm of the user model's first and last name, when it has them; a change is
-                    recorded in the audit trail (field names only). The sign-in name and the email address are only
-                    shown: either is how people sign in (or reset their password), so a stolen session must not
-                    change it here. "Change in account settings" leads to the first UNFOLD["ACCOUNT"]["navigation"]
-                    page (the authentication component's), which confirms who is asking.
-    Appearance      AppearanceForm: mode, density, motion and language (admin_portal.UserPreference, ui/preferences.py);
-                    the theme is the project's (SUPERAPP_THEME) and only shown
-    Notifications   NotificationsForm: per kind, in the app and by email (admin_portal.NotificationPreference); notify()
-                    skips who turned a kind off in the app; email is recorded for a mailer of the project's own
+    Personal details  ProfileForm: a ModelForm of the user model's first and last name, when it has them; a change is
+                      recorded in the audit trail (field names only). The sign-in name and the email address are only
+                      shown (identity_rows): either is how people sign in (or reset their password), so a stolen
+                      session must not change it here. "Change in account settings" leads to the first
+                      UNFOLD["ACCOUNT"]["navigation"] page (the authentication component's), which confirms who is
+                      asking. LanguageForm: the admin's language, "Auto-detect" naming what the browser asks for.
+    Appearance        AppearanceForm: mode, density, motion and page width (admin_portal.UserPreference,
+                      ui/preferences.py); the theme is the project's (SUPERAPP_THEME) and only shown
+    Notifications     NotificationsForm: per kind, in the app and by email (admin_portal.NotificationPreference);
+                      notify() skips who turned a kind off in the app; email is recorded for a mailer of the project's
+                      own
 
 Appearance and Notifications apply each choice at once: ``one_field_form`` binds their form to the one value a
 request sends.
@@ -22,7 +25,7 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.forms.models import modelform_factory
-from django.utils.translation import get_language_info, gettext_lazy
+from django.utils.translation import get_language_info, get_supported_language_variant, gettext_lazy
 from django.utils.translation import gettext as _
 from unfold.admin import ModelAdmin
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanWidget
@@ -101,14 +104,53 @@ def profile_form_class(request: HttpRequest) -> type[forms.ModelForm] | None:
     return modelform_factory(user_model, form=ProfileForm, fields=fields, formfield_callback=formfield)
 
 
-def language_choices() -> list[tuple[str, str]]:
-    found = [("", gettext_lazy("The browser's language"))]
-    for code, name in settings.LANGUAGES:
-        try:
-            found.append((code, get_language_info(code)["name_local"].capitalize()))
-        except KeyError:
-            found.append((code, str(name)))
+def language_name(code: str) -> str:
+    """The language's own name for itself ("Deutsch"), else the project's name for it."""
+    try:
+        return get_language_info(code)["name_local"].capitalize()
+    except KeyError:
+        return str(dict(settings.LANGUAGES).get(code, code))
+
+
+def language_choices(blank: Any = None) -> list[tuple[str, str]]:
+    found = [("", blank or gettext_lazy("The browser's language"))]
+    found += [(code, language_name(code)) for code, _name in settings.LANGUAGES]
     return found
+
+
+def browser_language(request: HttpRequest) -> str:
+    """The project's language the browser asks for first (Accept-Language), else the project's own (LANGUAGE_CODE):
+    what "Auto-detect" chooses."""
+    for part in request.headers.get("Accept-Language", "").split(","):
+        tag = part.split(";")[0].strip()
+        if not tag or tag == "*":
+            continue
+        try:
+            return get_supported_language_variant(tag)
+        except LookupError:
+            continue
+    return get_supported_language_variant(settings.LANGUAGE_CODE)
+
+
+class LanguageForm(forms.Form):
+    """The admin's language: one of the project's (settings.LANGUAGES), or "Auto-detect" (blank) for the browser's.
+    With one language there is nothing to choose: the field is left out, so a post can't set one."""
+
+    language = forms.ChoiceField(
+        label=gettext_lazy("Language"), choices=(), required=False, widget=UnfoldAdminSelectWidget
+    )
+
+    def __init__(self, *args: Any, detected: str = "", **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if not preferences.languages_to_choose():
+            del self.fields["language"]
+            return
+        field = self.fields["language"]
+        field.choices = language_choices(blank=_("Auto-detect"))
+        if detected:
+            field.help_text = _("Auto-detect chooses %(language)s, the language your browser asks for.") % {
+                "language": language_name(detected)
+            }
 
 
 # The radio buttons of the mode cards and the segmented controls: the label is what people see and click.
@@ -116,7 +158,8 @@ HIDDEN_RADIO = forms.RadioSelect(attrs={"class": "el-sr"})
 
 
 class AppearanceForm(forms.Form):
-    """Mode, density, motion, page width and language: the person's preferences (saved by ui/preferences.save)."""
+    """Mode, density, motion and page width: the person's preferences (saved by ui/preferences.save). The language is
+    on Personal details (LanguageForm)."""
 
     theme = forms.ChoiceField(label=gettext_lazy("Mode"), choices=Theme.choices, widget=HIDDEN_RADIO)
     density = forms.ChoiceField(label=gettext_lazy("Density"), choices=Density.choices, widget=HIDDEN_RADIO)
@@ -132,13 +175,6 @@ class AppearanceForm(forms.Form):
         widget=HIDDEN_RADIO,
         help_text=gettext_lazy("For records, the overview and settings. Lists always use the whole width."),
     )
-    language = forms.ChoiceField(
-        label=gettext_lazy("Language"), choices=(), required=False, widget=UnfoldAdminSelectWidget
-    )
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self.fields["language"].choices = language_choices()
 
     @staticmethod
     def initial_for(user: Any) -> dict[str, str]:
@@ -149,8 +185,11 @@ class AppearanceForm(forms.Form):
             "density": stored.get("density") or Density.COMFORTABLE,
             "motion": stored.get("motion") or Motion.SYSTEM,
             "page_width": stored.get("page_width") or PageWidth.CENTRED,
-            "language": stored.get("language", ""),
         }
+
+
+class InstantChoiceForm(AppearanceForm, LanguageForm):
+    """What the apply URL takes, one at a time: Appearance's choices and the language (account menus of projects)."""
 
 
 class NotificationsForm(forms.Form):

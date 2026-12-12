@@ -186,7 +186,10 @@ class GuardTests(PartnerAdminTestCase):
     def test_a_partner_opens_its_pages_and_the_admins_own_shell(self):
         for url in (reverse('admin:index'), reverse('admin:search') + '?s=statii', reverse('admin:ui_shortcuts'),
                     reverse('admin:settings_profile'), reverse('admin:notifications'),
-                    reverse('admin:jsi18n'), reverse('admin:partners_partnerstation_changelist')):
+                    reverse('admin:jsi18n'), reverse('admin:partners_partnerstation_changelist'),
+                    # Personal details' dialogs: the person's own name and two-step methods.
+                    reverse('admin:settings_profile_edit', args=('user',)),
+                    reverse('admin:authentication_profile_add_method')):
             self.assertEqual(self.status(url), 200, url)
 
     def test_every_other_admin_page_is_refused(self):
@@ -203,7 +206,7 @@ class GuardTests(PartnerAdminTestCase):
             reverse('admin:autocomplete'),
             reverse('admin:app_list', args=('radio_crestin',)),
             reverse('admin:ui_gallery'),
-            '/portal/radio_crestin/stations-masschange/1/',
+            reverse('admin:radio_crestin_stations_export'),  # admin_portal 0.15: no mass change page any more
         ):
             self.assertEqual(self.status(url), 403, url)
 

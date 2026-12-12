@@ -81,11 +81,11 @@ class ThemeAdminMixin(
         return form
 
     def get_object(self, request: HttpRequest, object_id: str, from_field: Any = None) -> Any:
-        """On a Save (a POST inside the change view's transaction) the row is locked before it is read: two Saves
-        of one record take turns, each sees the other's result. Only where the Save is the generic one
-        (`_saves_itself`)."""
-        if request.method == "POST" and from_field is None and self._ui_seen_on() and not self._saves_itself():
-            lock_row(self.model, object_id)
+        """On a Save (a POST inside the change view's transaction) the row is locked before it is read, however the
+        request names the record (its key, or the `_to_field` Django checked): two Saves of one record take turns,
+        each sees the other's result. Only where the Save is the generic one (`_saves_itself`)."""
+        if request.method == "POST" and self._ui_seen_on() and not self._saves_itself():
+            lock_row(self.model, object_id, from_field)
         return super().get_object(request, object_id, from_field)
 
     def _saves_itself(self) -> bool:

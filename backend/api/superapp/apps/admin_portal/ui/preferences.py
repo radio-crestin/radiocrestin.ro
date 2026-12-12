@@ -11,6 +11,8 @@
     save_view            POST theme=light|dark|system, language=<code> and/or shortcuts=on|off: the account menu's
                          buttons and the keyboard shortcuts drawer's switch (`admin:ui_preferences`,
                          <admin>/ui/preferences/, signed in); a value it doesn't know is a 400 and nothing is saved
+    languages_to_choose() whether there is a language to choose (more than one in LANGUAGES): with one, the account
+                         menu, Settings > Appearance and Unfold's switch (UNFOLD["SHOW_LANGUAGES"]) show none
 
 A language saved here is the person's language: LanguagePreferenceMiddleware activates it on every request (after
 Django's LocaleMiddleware, which it overrides only for a signed-in person who chose one). admin_portal's settings put
@@ -37,6 +39,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from django.http import HttpRequest
+
+def languages_to_choose(request: HttpRequest | None = None) -> bool:
+    """Whether people have a language to choose: the project offers more than one (settings.LANGUAGES). `request` is
+    unused: Unfold calls its SHOW_LANGUAGES setting with it."""
+    return len(settings.LANGUAGES) > 1
+
 
 # Our preference -> Unfold's adminTheme value.
 THEMES = {"light": "light", "dark": "dark", "system": "auto"}

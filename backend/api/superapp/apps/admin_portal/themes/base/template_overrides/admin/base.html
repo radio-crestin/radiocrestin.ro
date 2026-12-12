@@ -1,5 +1,5 @@
 {% extends 'unfold/layouts/skeleton.html' %}
-{% load admin_list i18n unfold %}
+{% load admin_list i18n ui_shell unfold %}
 {% comment %}
 Our copy of Unfold's admin/base.html (pinned, ui/lint/unfold_pins.py): the
 theme's shell (themes/dashboard/DESIGN_SYSTEM.md §7). A popup has no top bar (as Unfold 0.111). A skip link; the
@@ -8,7 +8,8 @@ blocks as Unfold's. Pages that draw their own header (ui_page, or an empty `page
 theme's title row there (ui/shell/page_title.html: crumbs, title, actions) and Unfold's tabs under it (a page
 that draws its own header gets them under that: ui/components/page_header.html).
 - The sidebar's width: the rail (64 px of icons) when the person collapsed it, read from their `ui_sidebar`
-  cookie (shell.js writes it), so the first paint already has it; elShell toggles it ("[" or the toggle).
+  cookie (shell.js writes it), so the first paint already has it; elShell toggles it ("[" or the toggle). Until
+  they choose, UNFOLD["SIDEBAR"]["rail"] decides (ui_rail).
 - Phone width: the sidebar is a drawer (sideOpen), opened from the top bar.
 - Boosted navigation keeps the sidebar and top bar it has: its response leaves them out. While the next page
   loads (over 120 ms) the content shows that page's skeleton (ui/shell/skeletons.html, motion.js).
@@ -17,9 +18,9 @@ Back fetches only the page's content again (#main-content is htmx's history
 element; skeleton.html: no history cache, so no page is kept in the
 browser's storage, and no full reload).
 {% endcomment %}
-{% block base %}
+{% block base %}{% ui_rail as sidebar_is_rail %}
     <a class="el-skip" href="#main-content">{% trans "Skip to content" %}</a>
-    <div id="page" class="el-app{% if is_popup or not is_nav_sidebar_enabled %} el-app-bare{% elif request.COOKIES.ui_sidebar == "rail" %} el-rail{% endif %} {% element_classes 'page' %}" x-data="elShell" x-on:keydown.escape.window="closeSide()">
+    <div id="page" class="el-app{% if is_popup or not is_nav_sidebar_enabled %} el-app-bare{% elif sidebar_is_rail %} el-rail{% endif %} {% element_classes 'page' %}" x-data="elShell" x-on:keydown.escape.window="closeSide()">
         {% if not is_popup and is_nav_sidebar_enabled and not request.htmx.boosted and not request.htmx.main_only %}
             {% block nav-sidebar %}
                 {% include "admin/nav_sidebar.html" %}

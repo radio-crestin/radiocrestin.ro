@@ -4,7 +4,8 @@ import time
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, logout
-from django.http import HttpResponseForbidden
+from django.contrib.auth.models import AnonymousUser
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext as _
@@ -22,24 +23,39 @@ def is_token_request(request) -> bool:
 
 
 class TokenAuthenticationMiddleware:
+    """``Authorization: Token ...``: the account a backend finds for the token (``authenticate(token=...)``) is the
+    request's user. A directory account's token answers to the directory as its sessions do (directory/live.py
+    ``token_refusal``): refused with 401, and its account isn't the request's, while the directory says no or
+    directory sign-in is off; 503 with ``Retry-After: 1`` while another request of the account asks the directory and
+    it hasn't answered about the account yet."""
+
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        # Get the token from the request header
+        from .directory import live
+
         token = request.headers.get("Authorization", "")
         if not token.startswith("Token "):
             return self.get_response(request)
-
-        # Perform authentication
         user = authenticate(request=request, token=token)
-
         if user is not None:
-            # Authentication successful, set the authenticated user in the request
+            refusal = live.token_refusal(request, user)
+            if refusal is not None:
+                request.user = AnonymousUser()
+                return token_refused(refusal)
             request.user = user
+        return self.get_response(request)
 
-        response = self.get_response(request)
+
+def token_refused(refusal) -> JsonResponse:
+    if refusal.retry:
+        response = JsonResponse({"detail": refusal.why}, status=503)
+        response["Retry-After"] = "1"
         return response
+    response = JsonResponse({"detail": refusal.why}, status=401)
+    response["WWW-Authenticate"] = "Token"
+    return response
 
 
 class SecondFactorSetupMiddleware:
@@ -152,8 +168,11 @@ class SessionLimitsMiddleware:
 
 class DirectoryCheckMiddleware:
     """Asks the directory again about a signed-in directory account every few minutes (directory/live.py): a "no"
-    signs it out. Nothing happens for local accounts, nor while directory sign-in is off and nobody has a directory
-    account. After the response, ends a session the directory refused during a confirmation (live.finish)."""
+    signs it out. After the response, ends a session the directory refused during a confirmation (live.finish).
+
+    Installed whether directory sign-in is on or off (settings.py): off, it signs out every directory account at its
+    next request, and one that signed in during a request once that request is done. Nothing happens for local
+    accounts."""
 
     def __init__(self, get_response):
         self.get_response = get_response

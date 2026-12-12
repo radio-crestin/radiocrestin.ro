@@ -65,7 +65,8 @@ Options and hooks:
     get_review_title(request, obj)              "Review €1,500.00 invoice for Orbit Labs"
     review_document(request, obj, mode, data)   do it (finalise, send), in one transaction on the record locked and
                                                 read again; a ValidationError is shown in the dialog
-    duplicate_object(request, obj)              the copy (default: the model's fields and the line items)
+    duplicate_object(request, obj)              the copy (default: what the person's add form and line items set,
+                                                no files)
 """
 
 from __future__ import annotations
@@ -77,7 +78,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from django.contrib.admin.utils import flatten_fieldsets, unquote
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import models, transaction
 from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect, JsonResponse
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
@@ -215,19 +216,21 @@ class UIEditorMixin:
         raise NotImplementedError(msg)
 
     def duplicate_object(self, request: HttpRequest, obj: Any) -> Any:
-        """A copy of the record (its editable fields that needn't be unique) and of its line items, saved."""
-        copy = self.model(**{
-            f.attname: getattr(obj, f.attname) for f in self.opts.concrete_fields
-            if f.editable and not f.primary_key and not f.unique
-        })  # fmt: skip
+        """A copy of the record as this person's add page would make it (as Django's "Save as new"), saved: the
+        fields their add form sets (never read-only or excluded ones: those take their defaults), then the line items
+        of each inline they may add to, with that inline form's fields. Override to set state of your own (a status,
+        an owner). Files stay with the original: a stored name in two rows would be deleted (django-cleanup) as soon
+        as either row's file changes, while the other still names it."""
+        copy = _copy_of(obj, self.get_form(request, None, change=False).base_fields)  # type: ignore[attr-defined]
         copy.save()
         for inline in self._ui_line_inlines(request, obj):
-            fk = inline.get_formset(request, obj).fk
+            if not inline.has_add_permission(request, None):
+                continue
+            formset = inline.get_formset(request, None)
             for row in self._inline_rows(request, inline, obj):
-                row.pk = None
-                row._state.adding = True
-                setattr(row, fk.name, copy)
-                row.save()
+                line = _copy_of(row, formset.form.base_fields)
+                setattr(line, formset.fk.name, copy)
+                line.save()
         return copy
 
     # ------------------------------------------------------------------------------------------------ actions
@@ -347,12 +350,12 @@ class UIEditorMixin:
             return HttpResponseRedirect(self.ui_editor_url("change", obj.pk))
 
     def get_object(self, request: HttpRequest, object_id: str, from_field: Any = None) -> Any:
-        """An editor's save (inside the change form's transaction) locks the record and asks again whether the
-        editor may change it: the first read decided the page, the locked record decides the save (a draft
-        finalised meanwhile isn't written)."""
-        saving = request.method == "POST" and is_editor(request) and from_field is None
+        """An editor's save (inside the change form's transaction) locks the record, however the request names it,
+        and asks again whether the editor may change it: the first read decided the page, the locked record decides
+        the save (a draft finalised meanwhile isn't written)."""
+        saving = request.method == "POST" and is_editor(request)
         if saving:
-            lock_row(self.model, object_id)  # type: ignore[attr-defined]
+            lock_row(self.model, object_id, from_field)  # type: ignore[attr-defined]
         obj = super().get_object(request, object_id, from_field)  # type: ignore[misc]
         if saving and obj is not None:
             reason = self.get_editor_disabled_reason(request, obj)
@@ -760,6 +763,15 @@ class UIEditorMixin:
             self.log_addition(request, copy, [{"added": {}}])  # type: ignore[attr-defined]
         target = self.editor_url(copy) if self.ui_editor else self.ui_editor_url("change", copy.pk)
         return go(target) if is_htmx(request) else HttpResponseRedirect(target)
+
+
+def _copy_of(source: Any, form_fields: Any) -> Any:
+    """A new row of the source's model with the source's values for the fields a form sets (`form_fields`), except
+    unique fields and files."""
+    return type(source)(**{
+        f.attname: getattr(source, f.attname) for f in source._meta.concrete_fields
+        if f.name in form_fields and not f.primary_key and not f.unique and not isinstance(f, models.FileField)
+    })  # fmt: skip
 
 
 class _Refused(Exception):

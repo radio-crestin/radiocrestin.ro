@@ -103,6 +103,7 @@ else
     # htmx and Alpine.js exactly as published (their license headers stay). Alpine's CSP build: no eval, so the
     # Content Security Policy needs no 'unsafe-eval'.
     cp node_modules/htmx.org/dist/htmx.min.js "$out/vendor/htmx.min.js"
+    cp node_modules/htmx.org/LICENSE "$out/vendor/htmx-LICENSE"
     cp node_modules/@alpinejs/csp/dist/cdn.min.js "$out/vendor/alpine.min.js"
     cp alpinejs-LICENSE.md "$out/vendor/alpine-LICENSE.md"
     # ... so every Alpine expression in the theme's templates, and in the unfold templates it renders, must be one
@@ -121,6 +122,7 @@ else
         done
     done
     cp node_modules/@fontsource/roboto/LICENSE "$out/fonts/LICENSE"
+    cp node_modules/@fontsource/roboto-mono/LICENSE "$out/fonts/roboto-mono-LICENSE"
 fi
 
 # Nothing may point at a source map that isn't shipped.

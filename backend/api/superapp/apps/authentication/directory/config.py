@@ -1,5 +1,10 @@
 """The directory connection's settings as one value (``Config``), and what keeps them from working (``problems``).
 
+Directory sign-in works only while the project turns it on (``SUPERAPP_DIRECTORY_SIGN_IN``, settings.py; off by
+default): off, ``enabled`` and ``load`` say off whatever the row holds, so nothing asks a directory, every directory
+account is refused and signed out (live.py), and the admin of the row is gone (admin_directory.py). The row keeps its
+data.
+
 The row is edited in the admin (``DirectoryConnection`` with its ``DirectoryGroup`` rows); the service account's
 password may come from the environment instead (``SUPERAPP_DIRECTORY_BIND_PASSWORD``, read in settings.py). Plain
 ``ldap://`` without StartTLS would send passwords in clear: refused unless ``SUPERAPP_DIRECTORY_ALLOW_PLAIN`` is True
@@ -49,14 +54,22 @@ def bind_password(row) -> str:
     return getattr(settings, "SUPERAPP_DIRECTORY_BIND_PASSWORD", "") or row.bind_password or ""
 
 
+def sign_in_on() -> bool:
+    """The project turned directory sign-in on (``SUPERAPP_DIRECTORY_SIGN_IN``)."""
+    return bool(getattr(settings, "SUPERAPP_DIRECTORY_SIGN_IN", False))
+
+
 def row():
-    """The connection row, or None (off). One query; never talks to the directory."""
+    """The connection row, or None. One query; never talks to the directory."""
     from ..models import DirectoryConnection
 
     return DirectoryConnection.objects.filter(pk=1).first() or DirectoryConnection.objects.order_by("pk").first()
 
 
 def enabled() -> bool:
+    """Directory sign-in is on in the project and its connection is enabled."""
+    if not sign_in_on():
+        return False
     found = row()
     return bool(found and found.enabled)
 
@@ -83,6 +96,8 @@ def config_of(found) -> Config:
 def load() -> tuple[Config | None, list[str]]:
     """``(config, [])`` when directory sign-in is on and usable; ``(None, problems)`` when it is on but not usable;
     ``(None, [])`` when it is off."""
+    if not sign_in_on():
+        return None, []
     found = row()
     if found is None or not found.enabled:
         return None, []

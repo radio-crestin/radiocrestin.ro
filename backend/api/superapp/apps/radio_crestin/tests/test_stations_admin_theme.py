@@ -379,21 +379,21 @@ class SectionDialogTests(StationsThemeTestCase):
         self.assertRedirects(response, change(Stations, self.private.pk), fetch_redirect_response=False)
 
     def test_platforms_and_every_section_open_in_their_dialog(self):
-        # Platforms' devices picker is Django's autocomplete: the dialog loads its scripts (data-ui-scripts).
+        # Platforms' devices picker is Django's autocomplete: the dialog loads its scripts (the frame's media).
         for name, _options in StationsAdmin.fieldsets:
             with self.subTest(section=str(name)):
                 response = self.client.get(change(Stations, 0, f'?_fieldset={section_slug(name)}'), **DIALOG)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'data-ui-frame')
         platforms = self.client.get(change(Stations, 0, f'?_fieldset={section_slug("Platforms")}'), **DIALOG)
-        self.assertContains(platforms, 'data-ui-scripts=')
+        self.assertContains(platforms, 'data-ui-media')
         self.assertContains(platforms, 'select2')
 
     def test_recent_activity_and_events_are_the_rails_end(self):
         html = self.client.get(change(Stations, 0)).content.decode()
-        main = html[html.index('class="el-record-main"'):html.index('class="el-record-rail"')]
+        main = html[html.index('class="el-record-main"'):html.index('class="el-record-side"')]
         self.assertNotIn('id="ui-activity"', main)
-        history = html[html.index('el-record-history'):]
+        history = html[html.index('class="el-record-activity"'):]
         self.assertIn('id="ui-activity"', history)
         self.assertIn('id="ui-events"', history)
 

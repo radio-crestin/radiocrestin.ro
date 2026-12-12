@@ -4,10 +4,11 @@ when this module is imported."""
 from django.contrib.admin import helpers
 from django.contrib.admin.utils import lookup_field
 from django.core.exceptions import ObjectDoesNotExist
-from unfold.fields import UnfoldAdminReadonlyField
+
+from ..admin.safe_url_readonly import SafeUrlReadonlyField
 
 
-class SuperAppAdminReadonlyField(UnfoldAdminReadonlyField):
+class SuperAppAdminReadonlyField(SafeUrlReadonlyField):
     def is_custom_html_field(self) -> bool:
         field, obj, model_admin = (
             self.field["field"],

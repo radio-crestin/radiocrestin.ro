@@ -83,9 +83,14 @@ def band(index: int, count: int) -> tuple[float, float]:
     return round(index * width, 2), round(width, 2)
 
 
+def percent(value: float, whole: float) -> str:
+    """`value` as a percentage of `whole`, for SVG attributes ("37.5")."""
+    return f"{value / whole * 100:.3f}".rstrip("0").rstrip(".")
+
+
 def pct(x: float) -> str:
     """A plot x as a percentage of the plot's width, for SVG attributes ("37.5")."""
-    return f"{x / VIEW_W * 100:.3f}".rstrip("0").rstrip(".")
+    return percent(x, VIEW_W)
 
 
 def segments(points: Iterable[Point]) -> list[list[tuple[float, float]]]:

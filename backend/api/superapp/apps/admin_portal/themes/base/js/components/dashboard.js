@@ -7,7 +7,11 @@
  * follows the pointer, a dashed place shows where it lands, the others make room). With the keys: Space picks the
  * focused card up, the arrows move it, Space drops it, Esc puts it back; each step is read out (the live region).
  * Every drop and removal is kept at once (LayoutView, mode "arrange"), so "Done" only leaves edit mode; Esc leaves it
- * too. Nothing animates with reduced motion. No library: pointer events and the DOM. Methods read the section kept
+ * too. Each card's size: its size menu (Width: Small, Medium, Large, Full width = 2, 3, 4 or 6 of the 6 columns;
+ * Height: 1, 2 or 3 rows), or the grips on its right and bottom edges, dragged (the card snaps to the nearest size as
+ * the pointer moves; Esc puts it back; the width on the 6-column grid only, the height not on a phone); kept at once
+ * (mode "resize"), then a window resize redraws the charts at their new size. Nothing animates with reduced motion.
+ * No library: pointer events and the DOM. Methods read the section kept
  * at init (`root`): Alpine's $root and $refs are found from the element the expression is on, so a card's × that
  * was just removed would find neither. */
 import { reducedMotion } from "./common.js";
@@ -16,6 +20,8 @@ const SAVE_DELAY_MS = 250;
 const DRAG_THRESHOLD = 4; // px the pointer moves before a press becomes a drag
 const SHIFT_MS = 160;
 const CELL = ".el-dash-grid > .el-dash-cell";
+const SPANS = [2, 3, 4, 6]; // ui/dashboard/registry.py SIZES
+const HEIGHTS = [1, 2, 3]; // ui/dashboard/registry.py HEIGHTS
 
 function format(template, values) {
   return (template || "").replace(/%\((\w+)\)s/g, (_match, name) => String(values[name] ?? ""));
@@ -42,6 +48,47 @@ function rects(cells) {
   return new Map(cells.map((cell) => [cell, cell.getBoundingClientRect()]));
 }
 
+function sizeOf(cell) {
+  return { span: Number(cell.dataset.span) || 2, rows: Number(cell.dataset.rows) || 1 };
+}
+
+function sameSize(a, b) {
+  return a.span === b.span && a.rows === b.rows;
+}
+
+function tick(cell, attribute, value) {
+  cell.querySelectorAll(`[${attribute}]`).forEach((item) => {
+    item.setAttribute("aria-checked", String(Number(item.getAttribute(attribute)) === value));
+  });
+}
+
+/* The card at another size: its classes, its size menu's ticks. */
+function setSize(cell, { span, rows }) {
+  cell.classList.remove(...SPANS.map((n) => `el-span-${n}`), ...HEIGHTS.map((n) => `el-rows-${n}`));
+  cell.classList.add(`el-span-${span}`, `el-rows-${rows}`);
+  Object.assign(cell.dataset, { span: String(span), rows: String(rows) });
+  tick(cell, "data-dash-span", span);
+  tick(cell, "data-dash-rows", rows);
+}
+
+/* The size of `sizes` nearest `amount` (columns or rows, fractional). */
+function nearest(sizes, amount) {
+  return sizes.reduce((best, size) => (Math.abs(size - amount) < Math.abs(best - amount) ? size : best));
+}
+
+/* How a grip measures its grid: the track the pointer counts in (a column, or a row's 300 px), the gap, the sizes. */
+function measure(grid, axis) {
+  const style = window.getComputedStyle(grid);
+  const columns = style.gridTemplateColumns.split(" ").length;
+  if (axis === "x") {
+    const gap = parseFloat(style.columnGap) || 0;
+    const track = (grid.clientWidth - gap * (columns - 1)) / columns;
+    return columns < SPANS[SPANS.length - 1] ? null : { key: "span", sizes: SPANS, track, gap };
+  }
+  const track = parseFloat(style.getPropertyValue("--dash-row")) || 300;
+  return columns < 2 ? null : { key: "rows", sizes: HEIGHTS, track, gap: parseFloat(style.rowGap) || 0 };
+}
+
 export function dashboard() {
   let root = null; // the section (overview.html), kept at init; its own refs are named dash* (nested components have theirs)
   const ref = (name) => root?.querySelector(`[x-ref="${name}"]`);
@@ -50,18 +97,22 @@ export function dashboard() {
     lifted: null, // the cell picked up with the keys
     liftedAt: -1,
     drag: null, // the pointer drag under way
+    resizing: null, // a card's grip dragged
     timer: 0,
     init() {
       this.listeners = {
         down: (event) => this.pointerDown(event),
         key: (event) => this.handleKey(event),
+        size: (event) => this.pickSize(event),
       };
       root = this.$root;
       root.addEventListener("pointerdown", this.listeners.down);
       root.addEventListener("keydown", this.listeners.key);
+      root.addEventListener("click", this.listeners.size);
     },
     destroy() {
       this.endDrag(false);
+      this.endResize(false);
     },
     cells() {
       return [...root.querySelectorAll(CELL)];
@@ -111,6 +162,94 @@ export function dashboard() {
       slide(this.cells(), before);
       (next?.querySelector(".el-dash-handle") || ref("dashAdd") || ref("dashDone"))?.focus({ preventScroll: true });
       this.save(this.cells().length === 0);
+    },
+
+    // --- A card's size: its size menu, or its grips dragged ----------------------------------------------------------
+    pickSize(event) {
+      const item = event.target.closest?.("[data-dash-span], [data-dash-rows]");
+      const cell = item?.closest(CELL);
+      if (!cell) return;
+      const before = sizeOf(cell);
+      const { dashSpan, dashRows } = item.dataset;
+      const size = dashSpan ? { ...before, span: Number(dashSpan) } : { ...before, rows: Number(dashRows) };
+      if (!sameSize(size, before)) this.resized(cell, size, before);
+    },
+    resized(cell, size, before) {
+      setSize(cell, size);
+      this.sayResized(cell, size, before);
+      window.dispatchEvent(new Event("resize")); // charts that size themselves from it (ApexCharts) redraw
+      window.htmx?.ajax("POST", root.dataset.layoutUrl, {
+        source: root,
+        swap: "none",
+        values: { mode: "resize", widget: cell.dataset.widget, ...size },
+      });
+    },
+    sayResized(cell, size, before) {
+      const live = ref("dashLive");
+      if (!live) return;
+      const wider = size.span !== before.span;
+      const item = cell.querySelector(wider ? `[data-dash-span="${size.span}"]` : `[data-dash-rows="${size.rows}"]`);
+      const label = wider ? root.dataset.labelResized : root.dataset.labelHeightened;
+      const text = format(label, { title: cell.dataset.title || "", size: item?.dataset.name || "" });
+      live.textContent = "";
+      window.setTimeout(() => {
+        live.textContent = text;
+      }, 30);
+    },
+    startResize(event, grip) {
+      const cell = grip.closest(CELL);
+      const scale = cell?.parentElement && measure(cell.parentElement, grip.dataset.axis);
+      if (!scale) return; // a narrow grid: the size menu only
+      event.preventDefault();
+      const box = cell.getBoundingClientRect();
+      const resize = { cell, grip, scale, from: sizeOf(cell), id: event.pointerId, x: grip.dataset.axis === "x" };
+      resize.start = resize.x ? box.left : box.top;
+      const move = (e) => this.resizeMove(e);
+      const up = (e) => {
+        if (e.pointerId === resize.id) this.endResize(true);
+      };
+      const cancel = () => this.endResize(false);
+      const key = (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.endResize(false);
+      };
+      resize.listeners = { move, up, cancel, key };
+      this.resizing = resize;
+      cell.classList.add("is-resizing");
+      grip.classList.add("is-active");
+      grip.setPointerCapture?.(event.pointerId);
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
+      window.addEventListener("keydown", key, true);
+    },
+    resizeMove(event) {
+      const resize = this.resizing;
+      if (!resize || event.pointerId !== resize.id) return;
+      event.preventDefault();
+      const { cell, scale } = resize;
+      const reach = (resize.x ? event.clientX : event.clientY) - resize.start;
+      const tracks = (reach + scale.gap) / (scale.track + scale.gap);
+      const size = { ...sizeOf(cell), [scale.key]: nearest(scale.sizes, tracks) };
+      if (!sameSize(size, sizeOf(cell))) setSize(cell, size);
+    },
+    endResize(keep) {
+      const resize = this.resizing;
+      if (!resize) return;
+      this.resizing = null;
+      const { move, up, cancel, key } = resize.listeners;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      const { cell, grip, from } = resize;
+      cell.classList.remove("is-resizing");
+      grip.classList.remove("is-active");
+      const size = sizeOf(cell);
+      setSize(cell, from);
+      if (keep && !sameSize(size, from)) this.resized(cell, size, from);
     },
 
     // --- Keeping the arrangement ----------------------------------------------------------------------------------
@@ -201,6 +340,11 @@ export function dashboard() {
 
     // --- The pointer: press, drag, drop ----------------------------------------------------------------------------
     pointerDown(event) {
+      const grip = event.target.closest?.(".el-dash-grip");
+      if (grip && this.editing && event.button === 0 && !this.drag && !this.resizing) {
+        this.startResize(event, grip);
+        return;
+      }
       const handle = event.target.closest?.(".el-dash-handle");
       if (!handle || !this.editing || event.button !== 0 || this.drag) return;
       const cell = handle.closest(".el-dash-cell");

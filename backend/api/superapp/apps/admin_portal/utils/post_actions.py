@@ -37,7 +37,7 @@ from unfold.enums import ActionVariant
 F = TypeVar("F")
 SAFE_METHODS = ("GET", "HEAD")
 ACTION_KINDS = ("list", "detail", "row")
-# Unfold's private API the guard relies on (unfold 0.111). Checked when the guard is on, see post_only_action_problems.
+# Unfold's private API the guard relies on (unfold 0.112). Checked when the guard is on, see post_only_action_problems.
 REQUIRED_UNFOLD_METHODS = (
     *(f"_get_base_actions_{kind}" for kind in ACTION_KINDS),
     "_filter_unfold_actions_by_permissions",
@@ -99,7 +99,7 @@ class PostOnlyActionsMixin:
         if missing:
             return urls, [
                 f"{label}: POST-only actions are on, but unfold has no {', '.join(missing)} (private API "
-                "the guard relies on; supported: django-unfold 0.111). The action URLs can't be guarded."
+                "the guard relies on; supported: django-unfold 0.112). The action URLs can't be guarded."
             ]
         actions = {
             action.action_name: action
@@ -128,7 +128,7 @@ class PostOnlyActionsMixin:
             return urls, [
                 f"{label}: POST-only actions are on, but no URL built by unfold was found for "
                 f"{', '.join(unguarded)} (expected a URL named after the action whose view wraps the action "
-                "method; supported: django-unfold 0.111). These actions can't be guarded."
+                "method; supported: django-unfold 0.112). These actions can't be guarded."
             ]
         return guarded, []
 

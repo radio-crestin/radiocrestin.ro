@@ -4,27 +4,48 @@ DESIGN_SYSTEM.md §8 Detail): a 20/28 title with "+" on the right (add one with 
 then at most five rows (12/16 600 headers, no outer border; each row a link to its record, its "…" on hover with the
 record's actions), "N results" under it (the related list filtered to this record); empty, an 84 px dashed box "No
 payments". Context: module.
-{% endcomment %}<section class="el-module el-table-module" id="ui-{{ module.key }}" aria-labelledby="ui-{{ module.key }}-title">
+
+An ordered list (`order_field`, ui/related_lists.py; js/components/related_list.js elRelatedList) shows every row in
+its order with its place number; for whoever may change them a handle per row drags it (or moves it with the arrow
+keys) and the dark bar at the bottom offers "Cancel" and "Save order" while the order differs; "Add <thing>" sits
+under the rows (a dialog; off while an order is unsaved). With `remove`: a box per row and one for all; the bar says
+"2 selected", "Remove" opens "Remove 2 stations?". Each row's "…" is filled when it opens (ui/list/row_menu_host.html,
+once on the page).
+{% endcomment %}{% with key=module.key interactive=module.ordered|default:module.remove %}<section class="el-module el-table-module{% if module.ordered %} el-ordered{% endif %}" id="ui-{{ key }}" aria-labelledby="ui-{{ key }}-title"{% if interactive %} x-data="elRelatedList" data-key="{{ key }}" data-thing="{{ module.thing }}"{% blocktrans asvar moved %}{name}: position {position} of {count}{% endblocktrans %} data-moved="{{ moved }}" data-selected="{% trans 'selected' %}" data-unsaved="{% trans 'Order not saved' %}" data-saved="{% trans 'Order saved' %}" data-failed="{% trans "The order wasn't saved. Reload the page and try again." %}" data-wait="{% trans 'Save or cancel the new order first' %}" x-on:keydown.escape.window="escape($event)"{% endif %}>
     <div class="el-module-head">
-        <h2 id="ui-{{ module.key }}-title">{{ module.title }}</h2>
-        {% if module.add %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch aria-label="{{ module.add_label|capfirst }}" data-tip="{{ module.add_label|capfirst }}">{% icon "plus" size=14 %}</a>{% endif %}
+        <h2 id="ui-{{ key }}-title"{% if interactive %} tabindex="-1"{% endif %}>{{ module.title }}{% if module.ordered and module.count %} <span class="el-module-count el-num">{{ module.count }}</span>{% endif %}</h2>
+        {% if module.add and not module.ordered %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch aria-label="{{ module.add_label|capfirst }}" data-tip="{{ module.add_label|capfirst }}">{% icon "plus" size=14 %}</a>{% endif %}
     </div>
     {% if module.rows %}
+        {% if module.reorder %}<form id="ui-{{ key }}-order" method="post" action="{{ module.reorder }}" hx-post="{{ module.reorder }}" hx-swap="none" data-ui-quiet data-dirty-guard x-ref="orderForm">{% csrf_token %}<input type="hidden" name="order" x-ref="order"></form>
+        <p class="el-sr" id="ui-{{ key }}-hint">{% trans "Drag the handle, or use the up and down arrow keys on it (Home and End: to the top or the bottom), then save the order." %}</p>{% endif %}
+        {% if module.remove %}<form id="ui-{{ key }}-remove" method="get" action="{{ module.remove }}"></form>{% endif %}
         <div class="el-dt-scroll" data-dt-scroll data-no-row-link>
-            <table class="el-dt el-dt-mini el-dt-related">
-                <thead><tr>{% for column, numeric in module.heads %}<th scope="col"{% if numeric %} class="el-dt-num"{% endif %}>{{ column }}</th>{% endfor %}{% if module.menus %}<th scope="col" class="el-dt-menu"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}</tr></thead>
-                <tbody>
+            <table class="el-dt el-dt-mini el-dt-related{% if module.reorder %} is-sortable{% endif %}">
+                <thead><tr>
+                    {% if module.remove %}<th scope="col" class="el-dt-check"><span class="el-dt-box"><input type="checkbox" x-ref="all" aria-label="{% blocktrans with things=module.things %}Select all {{ things }}{% endblocktrans %}" x-on:change="selectAll($event.target.checked)"></span></th>{% endif %}
+                    {% if module.ordered %}<th scope="col" class="el-dt-place"><span class="el-sr">{% trans "Position" %}</span></th>{% endif %}
+                    {% for column, numeric in module.heads %}<th scope="col"{% if numeric %} class="el-dt-num"{% endif %}>{{ column }}</th>{% endfor %}
+                    {% if module.menus %}<th scope="col" class="el-dt-menu"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}
+                </tr></thead>
+                <tbody{% if interactive %} x-ref="rows"{% endif %}>
                     {% for row, cells in module.body %}
-                        <tr{% if row.href %} class="has-link"{% endif %}>
-                            {% for cell, numeric in cells %}<td{% if numeric %} class="el-dt-num"{% endif %}>{% if forloop.first and row.href %}<a class="el-row-link" href="{{ row.href }}"{% if row.container %} data-ui-{{ row.container }} data-no-prefetch{% endif %}>{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
-                            {% if module.menus %}<td class="el-dt-menu">{% if row.obj %}{% object_actions_menu row.obj %}{% endif %}</td>{% endif %}
+                        <tr{% if row.href %} class="has-link"{% endif %}{% if interactive %} data-row="{{ row.obj.pk }}" data-name="{{ row.name }}"{% endif %}>
+                            {% if module.remove %}<td class="el-dt-check"><span class="el-dt-box"><input type="checkbox" name="rows" value="{{ row.obj.pk }}" form="ui-{{ key }}-remove" aria-label="{% blocktrans with name=row.name %}Select {{ name }}{% endblocktrans %}" x-on:change="update()"></span></td>{% endif %}
+                            {% if module.ordered %}<td class="el-dt-place">{% if module.reorder %}<button type="button" class="el-grip" data-grip aria-label="{% blocktrans with name=row.name %}Move {{ name }}{% endblocktrans %}" aria-describedby="ui-{{ key }}-hint" data-tip="{% trans 'Drag, or press ↑ ↓' %}">{% icon "grip" size=16 %}</button>{% endif %}<span class="el-place-no" aria-hidden="true"></span></td>{% endif %}
+                            {% for cell, numeric in cells %}<td{% if numeric or forloop.first and interactive %} class="{% if forloop.first and interactive %}el-dt-key{% endif %}{% if numeric %} el-dt-num{% endif %}"{% endif %}>{% if forloop.first and row.href %}<a class="el-row-link" href="{{ row.href }}"{% if row.container %} data-ui-{{ row.container }} data-no-prefetch{% endif %}>{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
+                            {% if module.menus %}<td class="el-dt-menu">{% if row.menu_url %}{% blocktrans asvar actions_title with name=row.name %}Actions for {{ name }}{% endblocktrans %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon" aria-haspopup="menu" aria-expanded="false" aria-controls="ui-row-menu" aria-label="{{ actions_title }}" data-tip="{{ actions_title }}" data-row-menu="{{ row.menu_url }}"><span class="el-ic-mask el-ic-dots" aria-hidden="true"></span></button>{% elif row.obj %}{% object_actions_menu row.obj %}{% endif %}</td>{% endif %}
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-        {% if module.more %}<a class="el-module-more" href="{{ module.more }}">{{ module.more_label }}</a>{% elif module.count > module.rows|length %}<p class="el-module-more el-muted">{{ module.more_label }}</p>{% endif %}
+        {% if module.more %}<a class="el-module-more" href="{{ module.more }}">{{ module.more_label }}</a>{% elif module.count > module.rows|length and not module.ordered %}<p class="el-module-more el-muted">{{ module.more_label }}</p>{% endif %}
     {% else %}
         <p class="el-module-empty">{{ module.empty|capfirst }}</p>
     {% endif %}
-</section>
+    {% if module.add and module.ordered %}
+        <div class="el-ordered-add"><a class="el-btn el-btn-sm" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch data-ui-title="{{ module.add_label|capfirst }}"{% if module.reorder %} x-bind:aria-disabled="$str(dirty)" x-bind:data-tip="waitTip"{% endif %}>{% icon "plus" size=14 %}<span>{{ module.add_label|capfirst }}</span></a></div>
+    {% endif %}
+    {% if interactive and module.rows %}{% include "ui/record/related_bar.html" %}{% endif %}
+</section>{% endwith %}

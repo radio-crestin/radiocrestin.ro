@@ -20,6 +20,7 @@ card for every group the user may see (after their own personal settings), and e
     versions.py                how ``load()`` keeps a group per process without a cache service
     changes.py                 how a change is saved and audited, and how to make changes wait for approval
     views.py                   the Settings index and a group's page; personal_pages.py: the person's own pages
+    profile.py                 Personal details' sections: the portal's (profile_sections.py) and other apps' own
     general.py, mail.py        what the built-in groups General and Mail change
 
 The project's settings, all optional (the defaults shown):

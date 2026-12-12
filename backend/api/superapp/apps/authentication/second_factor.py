@@ -11,6 +11,10 @@ calls ``login()``), are not held; only allauth's ``user_logged_in`` marks a sess
 
 Where the held sign-in was headed is remembered (``remember_next``): the setup and the recovery codes page end with
 a "Continue" that goes there (``continue_url``), or to the page after a sign-in when it is not a page of this site.
+
+The default method (``default_kind``) is the one the sign-in's second step offers first: the authenticator app, unless
+the account made its passkeys the default (Personal details, ``make_default``: a mark in the authenticators' data,
+next to totp_once's). A preference only: every method the account has still works.
 """
 
 import time
@@ -43,6 +47,50 @@ def has_second_factor(user) -> bool:
     if user is None or user.pk is None:
         return False
     return Authenticator.objects.filter(user_id=user.pk, type__in=SECOND_FACTOR_TYPES).exists()
+
+
+DEFAULT_MARK = "superapp_default"
+
+
+def kinds_of(user) -> set[str]:
+    """The second-factor kinds the account has ("totp", "webauthn")."""
+    from allauth.mfa.models import Authenticator
+
+    if user is None or user.pk is None:
+        return set()
+    found = Authenticator.objects.filter(user_id=user.pk, type__in=SECOND_FACTOR_TYPES)
+    return set(found.values_list("type", flat=True))
+
+
+def default_kind(user) -> str:
+    """The kind the second step offers first: the marked one while the account has it, else the authenticator app,
+    else passkeys ("" without a second factor)."""
+    from allauth.mfa.models import Authenticator
+
+    kinds = kinds_of(user)
+    marked = Authenticator.objects.filter(user_id=user.pk, type__in=kinds, **{f"data__{DEFAULT_MARK}": True})
+    found = marked.values_list("type", flat=True).first()
+    if found:
+        return found
+    return next((kind for kind in SECOND_FACTOR_TYPES if kind in kinds), "")
+
+
+def make_default(user, kind) -> bool:
+    """Mark ``kind`` as the account's default method; False when it has no authenticator of that kind."""
+    from allauth.mfa.models import Authenticator
+    from django.db import transaction
+
+    if kind not in kinds_of(user):
+        return False
+    with transaction.atomic():
+        for authenticator in Authenticator.objects.select_for_update().filter(
+            user_id=user.pk, type__in=SECOND_FACTOR_TYPES
+        ):
+            chosen = authenticator.type == kind
+            if bool(authenticator.data.get(DEFAULT_MARK)) != chosen:
+                authenticator.data = {**authenticator.data, DEFAULT_MARK: chosen}
+                authenticator.save(update_fields=["data"])
+    return True
 
 
 def mark_setup_needed(request, user) -> None:
@@ -84,8 +132,12 @@ def remember_next(request, url) -> None:
 
 def continue_url(request, pop=False) -> str:
     """Where "Continue" goes after the setup: the held sign-in's ``next`` when it is a page of this site, else the
-    page after a sign-in (allauth's adapter, ``LOGIN_REDIRECT_URL``; the admin index with admin-portal)."""
+    page after a sign-in (allauth's adapter, ``LOGIN_REDIRECT_URL``; the admin index with admin-portal). Outside a
+    held sign-in (codes viewed or made again from Personal details), back to Personal details for whoever may open
+    it."""
     from allauth.account.adapter import get_adapter
+
+    from .profile_links import profile_url
 
     session = getattr(request, "session", None)
     url = session.get(NEXT_SESSION_KEY) if session is not None else None
@@ -93,7 +145,7 @@ def continue_url(request, pop=False) -> str:
         session.pop(NEXT_SESSION_KEY, None)
     if is_safe_next(request, url):
         return url
-    return get_adapter(request).get_login_redirect_url(request)
+    return profile_url(request, "two-step") or get_adapter(request).get_login_redirect_url(request)
 
 
 def fresh_sign_in_for_setup(request) -> bool:

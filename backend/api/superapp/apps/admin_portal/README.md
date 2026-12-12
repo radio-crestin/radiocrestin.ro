@@ -6,7 +6,9 @@ audit trail. Every admin built on `SuperAppModelAdmin` gets all of it, with no c
 
 ![Payments list](docs/screenshots/theme-list.png)
 
-Python 3.13, Django 6.0, django-unfold 0.111 (exact pins in [requirements.txt](requirements.txt)).
+Python 3.13, Django 6.0, django-unfold 0.112 (exact pins in [requirements.txt](requirements.txt)).
+It needs the [email app](https://github.com/django-superapp/django-superapp-email) too: production mail goes through it.
+Settings › Mail is only a fallback: without a relay it prints mail to the log ([mail.py](settings_groups/mail.py)).
 What changed in each version: [Changelog](#changelog).
 
 ## Quick start
@@ -64,6 +66,8 @@ it is read.
 | `SUPERAPP_SIDEBAR_GROUPS` | `()` | The project's own sidebar groups and their order. ([sidebar.py](sidebar.py)) |
 | `SUPERAPP_MONEY_FORMAT` | `""` | The dotted path of a function that formats amounts on record pages. ([ui/record.py](ui/record.py)) |
 | `SUPERAPP_IMPORT_MAX_ROWS` | `5000` | The most rows an import file may have. ([ui/exchange_formats.py](ui/exchange_formats.py)) |
+| `SUPERAPP_IMPORT_MAX_COLUMNS` | `500` | The most columns an import file may have. |
+| `SUPERAPP_IMPORT_MAX_CHARS` | 10 M | The most characters of text in an import file, all its cells together. |
 | `SUPERAPP_IMPORT_MAX_BYTES` | 5 MB | The largest import upload. |
 | `SUPERAPP_IMPORT_MAX_UNPACKED_BYTES` | 50 MB | The most an Excel import (a zip) may unpack to. |
 | `SUPERAPP_IMPORT_UPLOAD_LIFETIME` | `86400` | How long, in seconds, an import upload waits for its confirmation. ([ui/upload_store.py](ui/upload_store.py)) |
@@ -88,15 +92,15 @@ Each feature's docstring explains how to use it.
 | Feature | Code |
 |---|---|
 | Lists: views as tabs, filters, search, columns, row actions | [ui/admin.py](ui/admin.py) (`UIChangeListMixin`), [ui/list_views.py](ui/list_views.py), [ui/filters/](ui/filters/), [ui/columns.py](ui/columns.py) |
-| Record pages: facts, modules, related tables, actions, timeline, notes | [ui/admin.py](ui/admin.py) (`UIDetailMixin`), [ui/record.py](ui/record.py), [ui/record_actions.py](ui/record_actions.py), [ui/timeline.py](ui/timeline.py) |
+| Record pages: facts, modules, related tables, ordered lists, actions, timeline, notes | [ui/admin.py](ui/admin.py) (`UIDetailMixin`), [ui/record.py](ui/record.py), [ui/related_lists.py](ui/related_lists.py), [ui/record_actions.py](ui/record_actions.py), [ui/timeline.py](ui/timeline.py) |
 | Add and edit in a drawer, a section in a dialog | [ui/containers.py](ui/containers.py) |
 | Document editor and step-by-step status changes | [ui/editor.py](ui/editor.py), [ui/wizard.py](ui/wizard.py) |
-| Import and export (CSV, Excel, JSON, YAML) with a preview | [ui/data_exchange.py](ui/data_exchange.py), [ui/exchange_formats.py](ui/exchange_formats.py) |
+| Import and export (CSV, Excel, JSON, YAML) with a preview, held to each person's access | [ui/data_exchange.py](ui/data_exchange.py), [ui/exchange_access.py](ui/exchange_access.py), [ui/exchange_formats.py](ui/exchange_formats.py) |
 | Dashboards of widgets, per person | [ui/dashboard/](ui/dashboard/) |
 | Pages of your own in the admin | [ui/views.py](ui/views.py) (`UIPage`, `ui_page`), [sites.py](sites.py) |
 | Sidebar, search palette (Cmd/Ctrl+K), keyboard shortcuts | [sidebar.py](sidebar.py), [ui/search.py](ui/search.py), [ui/shortcuts.py](ui/shortcuts.py) |
 | Notifications: `notify()`, the bell and its page | [notifications/](notifications/) |
-| Settings pages: per app, personal, audited | [settings_groups/](settings_groups/) |
+| Settings pages: per app, personal, audited; sections of other apps on Personal details | [settings_groups/](settings_groups/), [settings_groups/profile.py](settings_groups/profile.py) |
 | Inputs, widgets, structured input, diffs | [components/inputs/](components/inputs/), [widgets/](widgets/), [ui/structured_input.py](ui/structured_input.py), [ui/diffs.py](ui/diffs.py) |
 | Audit trail | [audit/](audit/) |
 | Admin actions only on POST | [utils/post_actions.py](utils/post_actions.py) |

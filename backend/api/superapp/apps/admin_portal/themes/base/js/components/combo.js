@@ -34,6 +34,8 @@ const SKIP = [
   ".select2-hidden-accessible",
   ".selector select",
   ".filtered",
+  ".selectfilter", // Django's two-box selector before SelectFilter2 builds it
+  ".selectfilterstacked",
 ].join(",");
 
 const ICON = {

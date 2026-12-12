@@ -17,14 +17,19 @@ from ..directory.standing import standing
 from ..directory.state import account_state, display_id, filetime, object_id
 from ..models import DirectoryConnection, User
 from .fake_directory import ADMINS, GROUPS, OTHERS, STAFF, USERS, FakeDirectory, connection_row, guid
-from .helpers import PASSWORD, add_passkey_row, confirm_second_factor, make_user, save_session
+from .helpers import PASSWORD, add_passkey_row, confirm_second_factor, directory_sign_in_on, make_user, save_session
 
 ROLES = [
     {"key": "member", "name": "Member", "permissions": [], "staff": False},
     {"key": "editor", "name": "Editor", "permissions": ["authentication.view_user"]},
     {"key": "admin", "name": "Administrator", "permissions": ["authentication.*"]},
 ]
-SETTINGS = {"SUPERAPP_ROLES": ROLES, "SUPERAPP_DIRECTORY_BIND_PASSWORD": "", "SUPERAPP_DIRECTORY_ALLOW_PLAIN": False}
+SETTINGS = {
+    "SUPERAPP_ROLES": ROLES,
+    "SUPERAPP_DIRECTORY_BIND_PASSWORD": "",
+    "SUPERAPP_DIRECTORY_ALLOW_PLAIN": False,
+    **directory_sign_in_on(),
+}
 
 
 class StateRuleTests(SimpleTestCase):

@@ -1,7 +1,10 @@
-"""The abstract model projects build on: it validates ChainedForeignKey choices against their filters."""
+"""The abstract model projects build on: it checks a ChainedForeignKey's chain even when a form leaves the field
+out."""
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
+from django.utils.text import capfirst
+from django.utils.translation import gettext as _
 
 from ..db_fields import ChainedForeignKey
 
@@ -10,25 +13,21 @@ class SuperAppBaseModel(models.Model):
     class Meta:
         abstract = True
 
-    def clean(self):
-        super().clean()
-        for field in self._meta.fields:
-            if isinstance(field, ChainedForeignKey):
-                value = getattr(self, field.attname)
-                if value is None:
-                    # Nothing selected: whether that is allowed is checked by clean_fields (blank/null).
-                    continue
-                # Same filters the chained widget sends to the autocomplete view: the static filters,
-                # plus each dynamic filter {remote lookup: local field name} with the local field's value.
-                computed_filters = dict(field.filters)
-                if isinstance(field.dynamic_filters, dict):
-                    for lookup, local_field_name in field.dynamic_filters.items():
-                        local_value = getattr(self, self._meta.get_field(local_field_name).attname)
-                        if local_value is not None:
-                            computed_filters[lookup] = local_value
-                if not field.remote_field.model.objects.filter(
-                    **{**computed_filters, field.target_field.attname: value}
-                ).exists():
-                    raise ValidationError(
-                        {field.name: ValidationError(f"Invalid config for {field.name}", code="invalid")}
-                    )
+    def clean_fields(self, exclude=None):
+        """Each ChainedForeignKey checks its own chain when it is validated (``ChainedForeignKey.validate``). One a form
+        leaves out is checked here: a dialog that edits only the field its chain depends on must not leave it pointing
+        at a row the chain no longer allows. That error is the form's own, as the field isn't on it."""
+        super().clean_fields(exclude=exclude)
+        left_out = [
+            field
+            for field in self._meta.fields
+            if isinstance(field, ChainedForeignKey) and field.name in (exclude or ())
+            and not field.allows(self, getattr(self, field.attname))
+        ]  # fmt: skip
+        if left_out:
+            raise ValidationError({NON_FIELD_ERRORS: [_not_chained(field) for field in left_out]})
+
+
+def _not_chained(field: ChainedForeignKey) -> ValidationError:
+    message = _("%(field)s isn't one of its available choices any more. Choose it again.")
+    return ValidationError(message, code="invalid_choice", params={"field": capfirst(field.verbose_name)})

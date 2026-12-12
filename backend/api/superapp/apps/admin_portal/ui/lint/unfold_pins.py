@@ -30,7 +30,7 @@ PINS: Final[dict[str, str]] = {
         "90c293bcd26f910f3839dc111e967c4468151c4ce9139c2ad249c7377705d8f0"
     ),
     "admin/base.html": ("12b3022f6cb7f353a5c59e1095db0979880934ed8749f3c9b0dd1251c5bb813d"),
-    "admin/nav_sidebar.html": ("9ded21d2f1036a58f72624a573643ddb66887280fa696621289d6cf959d4eb08"),
+    "admin/nav_sidebar.html": ("a299329fc615d9df92646b02ad834ecf61b6520a54228ecf023e7ba805e284c2"),
     "admin/change_form.html": (  # the form action through $here()
         "3fc6d1194eda5f6c154b7c56c33bbc4c8d7209f51830f017b307c90ed342bf04"
     ),
@@ -51,6 +51,7 @@ PINS: Final[dict[str, str]] = {
     ),
     "unfold/helpers/fieldset_row.html": ("3233905b7dc643a2049e436264b44252cc144e3239a5520fecc807e650035fb8"),
     "unfold/helpers/pagination_default.html": ("fad73d3c053476ef02975f5967f82c38835f73293cd92e2fec35968a07d659eb"),
+    "unfold/widgets/color.html": ("8af2e83379a32ce2838308cf99e21e30e32340cf330ad957c408e151f10448da"),
     "unfold/forms/array.html": (
         "10a37f4e4d582ab76165f39c0bd68c29930ac8888193d7eb174b580d65ea8830"
     ),  # unfold.contrib.forms

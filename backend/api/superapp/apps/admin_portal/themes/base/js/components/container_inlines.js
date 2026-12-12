@@ -9,9 +9,11 @@
  * row out, renumbering the new ones after it. Delete is unavailable at the inline's min_num (its reason in a
  * tooltip), "+ Add" at its max_num. Everything posts with the form as Django's formset (TOTAL_FORMS kept); Django
  * validates it on the final submit, and a row that comes back with errors opens (data-inline-open).
- * Editable tables (ui_inline_table): "+ Add" appends a row from the empty form, ✕ removes one as above. */
+ * Editable tables (ui_inline_table): "+ Add" appends a row from the empty form, ✕ removes one as above. A new row
+ * sends Django's "formset:added" (its own form, else the row), so the widget scripts set up its fields. */
 const CONTROLS = "input:not([type=hidden]), select, textarea";
-const RETAG = ["name", "id", "for", "aria-describedby", "data-inline-row", "data-inline-panel"];
+// "input": a rich-text editor names its hidden input (<trix-editor input="wysiwyg-prices-0-nickname">).
+const RETAG = ["name", "id", "for", "aria-describedby", "input", "data-inline-row", "data-inline-panel"];
 const editing = new WeakMap(); // form -> { row, values, fresh }
 
 function escape(text) {
@@ -94,8 +96,44 @@ function setValue(field, value) {
   field.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/* A rich-text field (widgets/rich_text.py) keeps its value in a hidden input its editor writes to: set both, the
+ * editor loading the HTML as Trix does (its own model, never innerHTML). */
+function setRichText(editor, value) {
+  if (!editor.inputElement) return;
+  editor.inputElement.value = value;
+  editor.value = value;
+}
+
+/* The copy's rich-text fields take the original's values. */
+function copyRichText(source, target) {
+  const fieldName = (editor) => editor.inputElement?.name.split("-").pop();
+  for (const editor of target.querySelectorAll("trix-editor")) {
+    const original = [...source.querySelectorAll("trix-editor")].find((e) => fieldName(e) === fieldName(editor));
+    if (original) setRichText(editor, original.value);
+  }
+}
+
+/* A row's values when its form opened, for Back: its controls' and its rich-text fields'. */
 function snapshot(panel) {
-  return [...panel.querySelectorAll(CONTROLS)].map((field) => [field, valueOf(field)]);
+  return {
+    fields: [...panel.querySelectorAll(CONTROLS)].map((field) => [field, valueOf(field)]),
+    richText: [...panel.querySelectorAll("trix-editor")].map((editor) => [editor, editor.value]),
+  };
+}
+
+function restore(values) {
+  values.fields.forEach(([field, value]) => { if (valueOf(field) !== value) setValue(field, value); });
+  values.richText.forEach(([editor, value]) => { if (editor.value !== value) setRichText(editor, value); });
+}
+
+/* A rich-text field in words: the text of its editor's document (Trix's model, not the stored HTML), cut like
+ * ui/containers.py cuts it on the server (RICH_TEXT_SUMMARY_CHARS). */
+const RICH_TEXT_SUMMARY_CHARS = 80;
+
+function richTextShown(editor) {
+  const text = (editor.editor?.getDocument().toString() ?? editor.textContent).replace(/\uFFFC/g, " ");
+  const words = text.split(/\s+/).filter(Boolean).join(" ");
+  return words.length > RICH_TEXT_SUMMARY_CHARS ? `${words.slice(0, RICH_TEXT_SUMMARY_CHARS - 1)}…` : words;
 }
 
 /* A field's value in words: a choice's label, a box's label when ticked, the text. */
@@ -106,6 +144,8 @@ function shown(panel, name) {
   if (field.tagName === "SELECT") return field.value === "" ? "" : field.selectedOptions[0]?.text.trim() || "";
   if (field.type === "checkbox") return field.checked ? field.labels?.[0]?.textContent.trim() || "" : "";
   if (field.type === "radio") return field.labels?.[0]?.textContent.trim() || field.value;
+  const editor = field.type === "hidden" && panel.querySelector(`trix-editor[input="${CSS.escape(field.id)}"]`);
+  if (editor) return richTextShown(editor);
   return field.value.trim();
 }
 
@@ -177,6 +217,8 @@ function append(section) {
   if (panel) rootOf(section).querySelector(`[data-inline-panels="${prefix}"]`)?.append(panel);
   count.value = String(index + 1);
   counted(section);
+  // Its widgets set themselves up, as in a row Django's admin adds (select2, a markdown editor, ...).
+  (panel || row).dispatchEvent(new CustomEvent("formset:added", { bubbles: true, detail: { formsetName: prefix } }));
   return `${prefix}-${index}`;
 }
 
@@ -253,6 +295,7 @@ const ACTS = {
       const twin = [...target.querySelectorAll(CONTROLS)].find((f) => f.name.split("-").pop() === name && (f.type !== "radio" || f.value === field.value));
       if (twin) setValue(twin, valueOf(field));
     }
+    copyRichText(source, target);
     summarize(section, rowOf(section, prefixed), target);
     markDirty(root);
   },
@@ -299,7 +342,7 @@ function onClick(event) {
     } else if (state.fresh) {
       drop(state.section, state.prefixed);
     } else {
-      state.values.forEach(([field, value]) => { if (valueOf(field) !== value) setValue(field, value); });
+      restore(state.values);
     }
     close(root, state);
     return;

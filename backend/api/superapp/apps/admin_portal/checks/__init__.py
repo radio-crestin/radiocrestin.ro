@@ -1,5 +1,6 @@
 """System checks of the admin portal: one module per check, registered when this package is imported
-(apps.py ready()). The admin theme's checks are in ui/checks.py."""
+(apps.py ready()). The admin theme's checks are in ui/checks.py; admin_portal.E005 (``rich_text_fields``) is an admin's
+own check, run with Django's admin checks (admin/rich_text.py)."""
 
 from .body_limits import body_limit_errors, check_body_limits
 from .moved_modules import check_moved_modules
