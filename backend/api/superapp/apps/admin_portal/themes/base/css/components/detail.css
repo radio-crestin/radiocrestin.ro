@@ -51,10 +51,17 @@
     .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
     .el-record-main { grid-column: span 9; }
     .el-record-rail { grid-column: span 3; }
+    /* "Recent activity" and "Events" under the rail, beside the main column (radiocrestin.ro, for upstream). */
+    .el-record-cols:has(> .el-record-history) { grid-template-rows: auto 1fr; }
+    .el-record-cols:has(> .el-record-history) > .el-record-main { grid-column: 1 / span 9; grid-row: 1 / span 2; }
+    .el-record-cols > .el-record-rail { grid-column: 10 / span 3; grid-row: 1; }
+    .el-record-cols > .el-record-history { grid-row: 2; }
+    .el-record-rail:empty + .el-record-history { grid-row: 1 / span 2; }
   }
-  /* A tablet puts the rail first; a phone reads the record first, its summary after. */
+  /* A tablet puts the rail first; a phone reads the record first, its summary after; the history always last. */
   @media (min-width: 640px) and (max-width: 1199.98px) {
     .el-record-rail { order: -1; }
+    .el-record-rail.el-record-history { order: 1; }
   }
 
   /* A module: its title 20/28 700 with a 28 px icon button (pencil, +) or a small button on the right; no frame,

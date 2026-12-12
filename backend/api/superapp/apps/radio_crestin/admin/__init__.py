@@ -19,7 +19,6 @@ from .share_links import ShareLinkAdmin, ShareLinkVisitAdmin
 from .songs import SongsAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
-from .station_metadata_fetch_categories import StationMetadataFetchCategoriesAdmin
 from .station_playlist_items import StationPlaylistItemsAdmin
 from .station_streams import StationStreamsAdmin
 from .station_to_station_group import StationToStationGroupAdmin
@@ -54,7 +53,6 @@ __all__ = [
     'SongsAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',
-    'StationMetadataFetchCategoriesAdmin',
     'StationPlaylistItemsAdmin',
     'StationStreamsAdmin',
     'StationToStationGroupAdmin',

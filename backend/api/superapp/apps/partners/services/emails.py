@@ -35,9 +35,9 @@ def _name(agreement: Agreement) -> str:
 
 
 def _link(agreement: Agreement) -> str:
-    """The partner's terms page in the admin for a partner with a login; the access link (to make one) for the
-    others."""
-    if PartnerAccount.objects.filter(agreement=agreement).exists():
+    """The partner's terms page in the admin for a partner that signs in; the access link (to set its password) for
+    the others."""
+    if accounts.has_login(agreement):
         return accounts.absolute('admin:partners_terms')
     return agreement_terms.page_url(agreement)
 

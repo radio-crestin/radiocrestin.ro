@@ -28,12 +28,13 @@ from superapp.apps.radio_crestin.widgets import allow_stream_checks
 from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
 
 from ..access import account_for, owner_for
+from ..forms import STATION_SECTIONS
 from ..models import PartnerStation
 from ..partner_admin import PartnerModelAdmin
 from ..services import answers, station_reviews
 from ..views.pages import terms_banner
 from ..views.stations import (
-    StationConfirmPage, StationEditPage, StationLogoPage, StationRemovePage, can_ask_to_remove,
+    StationConfirmPage, StationEditPage, StationLogoPage, StationRemovePage, StationSectionPage, can_ask_to_remove,
 )
 from .partner_station_list import PartnerStationList
 
@@ -69,6 +70,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
             page(StationRemovePage, '<path:object_id>/remove/', 'remove'),
             page(StationConfirmPage, '<path:object_id>/confirm/', 'confirm'),
             page(StationLogoPage, '<path:object_id>/new-logo/', 'logo'),
+            path('<path:object_id>/section/<str:section>/', self.admin_site.admin_view(self.section_view),
+                 name='partners_partnerstation_section'),
         ] + super().get_urls()
 
     @property
@@ -85,6 +88,10 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     def edit_view(self, request, object_id):
         return allow_stream_checks(StationEditPage.as_view(model_admin=self)(request, object_id=object_id))
+
+    def section_view(self, request, object_id, section):
+        return allow_stream_checks(StationSectionPage.as_view(model_admin=self)(request, object_id=object_id,
+                                                                                 section=section))
 
     def old_details_link(self, request, object_id):
         """Before 2026-12-11 the form was a page of its own: its address opens the list with the drawer open (a form
@@ -140,6 +147,12 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     def partner_edit_url(self, request, obj):
         return edit_url(obj.pk)  # the drawer, as "Change details"
+
+    def partner_section_url(self, request, obj, key):
+        """"Public details" and "Listening": their pencils open only their fields, in a dialog."""
+        if key not in STATION_SECTIONS:
+            return ''
+        return reverse('admin:partners_partnerstation_section', args=(obj.pk, key))
 
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"

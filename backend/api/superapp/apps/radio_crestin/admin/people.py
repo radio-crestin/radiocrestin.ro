@@ -1,9 +1,10 @@
 """Users, the one place for people in the admin.
 
 - A person's page shows, after their details and groups, their invitations, email addresses, second factors and
-  external accounts (tables that open those lists, which have left the sidebar), and a partner's owner.
-- The list tells the team from the partners: an "Access" badge (Admin, Staff, Partner, Producer) and the views
-  Staff, Partners and Invited.
+  external accounts (tables that open those lists, which have left the sidebar); a partner's owner and login are the
+  partners app's section (SUPERAPP_USER_SECTIONS).
+- The list tells the team from the partners: an "Access" badge (Administrator, Staff, Partner, Producer) and the
+  views Staff, Partners and Invited.
 - "Invite to the team" (on Users and on Invitations) makes a team member's account without a password and mails
   the invitation with which they choose it; "Send invitation" on a person's page mails a new one. Both count in the
   day's emails (mail/capped_backend.py) and say so when the day's emails are used up.
@@ -37,8 +38,7 @@ from unfold.widgets import (
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.containers import go
-from superapp.apps.admin_portal.ui.pages import Action, DetailRow, QuickFilter
-from superapp.apps.admin_portal.ui.record import DetailSection, time_html
+from superapp.apps.admin_portal.ui.pages import Action, QuickFilter
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.authentication import invites, privileged, roles, step_up
 from superapp.apps.authentication.admin import InviteAdmin as SharedInviteAdmin
@@ -57,14 +57,15 @@ PEOPLE_SECTION = (_('Users'), ('authentication.user', 'authentication.invite'))
 PARTNER_GROUP = 'Parteneri'  # partners.access: given with a partner's login, never by hand
 
 
-def _pending_invite():
+def _invited():
+    """A team member's invitation still waiting."""
     return Q(Exists(Invite.objects.pending().filter(user_id=OuterRef('pk'))))
 
 
 ACCESS_VIEWS = (
     QuickFilter('staff', _('Staff'), q=Q(is_superuser=True) | Q(is_staff=True, partner_account__isnull=True)),
     QuickFilter('partners', _('Partners'), q=Q(partner_account__isnull=False, is_superuser=False)),
-    QuickFilter('invited', _('Invited'), q=_pending_invite),
+    QuickFilter('invited', pgettext_lazy('people', 'Invited'), q=_invited),
 )
 
 INVITATION_VIEWS = (
@@ -189,6 +190,7 @@ class PeopleUserAdmin(SharedUserAdmin):
                                 icon='send', attrs=invite_admin.ui_add_attrs()))
         return found
 
+    # A partner's owner and login are its "Partner" section, the partners app's (SUPERAPP_USER_SECTIONS).
     def get_ui_detail_badges(self, request, obj):
         key, words = access(obj)
         badges = [(ACCESS_TONES[key] or 'neutral', words)]
@@ -197,23 +199,6 @@ class PeopleUserAdmin(SharedUserAdmin):
         elif invites.pending_invite(obj) is not None:
             badges.append(('warn', _('Invitation pending')))
         return badges
-
-    def get_ui_detail_sections(self, request, obj):
-        sections = list(super().get_ui_detail_sections(request, obj))
-        account = _partner_account(obj)
-        if account is None:
-            return sections
-        agreement = account.agreement
-        rows = []
-        if agreement.owner_id:
-            rows.append(DetailRow(_('Station owner'), str(agreement.owner),
-                                  href=_change_url('radio_crestin_stationowner', agreement.owner_id)))
-        rows += [
-            DetailRow(_('Agreement'), str(agreement), href=_change_url('radio_crestin_agreement', agreement.pk)),
-            DetailRow(_('Login made'), time_html(account.created_at)),
-        ]
-        title = _('Producer') if agreement.kind == AgreementKind.PRODUCER else _('Partner')
-        return [DetailSection(str(title), rows), *sections]
 
     # Sending an invitation from a person's page ---------------------------------------------------
 

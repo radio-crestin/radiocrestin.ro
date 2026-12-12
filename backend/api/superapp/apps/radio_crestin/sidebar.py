@@ -79,7 +79,6 @@ STAFF = (
         )),
         Page(_("Configuration"), icon="sliders", pages=(
             Page(_("Station platforms"), ("stationplatformsettings",)),
-            Page(_("Metadata categories"), ("stationmetadatafetchcategories",)),
             Page(_("Announcement settings"), ("announcementsettings",)),
             # Sidebar wording where the Romanian would not fit the sidebar's width ("Înregistrare sesiuni").
             Page(pgettext_lazy("sidebar", "Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),

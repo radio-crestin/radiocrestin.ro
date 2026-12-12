@@ -19488,7 +19488,181 @@ msgstr[0] "%(left)d din %(count)d stație așteaptă verificarea dumneavoastră:
 msgstr[1] "%(left)d din cele %(count)d stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
 msgstr[2] "%(left)d din cele %(count)d de stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
 
+#: superapp/apps/admin_portal/ui/containers.py
+msgid "Changes saved"
+msgstr "Modificări salvate"
+
+# t4 (portal-accounts): partner logins made at the invite (2026-12-12).
+msgid "Open the partner's login"
+msgstr "Deschideți contul partenerului"
+
+msgid "No address to send its link to"
+msgstr "Nicio adresă la care să-i trimitem linkul"
+
+msgid "Its address is another account's: change the address, then send the email again"
+msgstr "Adresa este a altui cont: schimbați adresa, apoi trimiteți din nou e-mailul"
+
+msgid "Invited"
+msgstr "Invitat"
+
+msgid "Not invited yet"
+msgstr "Neinvitat încă"
+
+msgid "Deactivated"
+msgstr "Dezactivat"
+
+msgid "No login"
+msgstr "Fără cont"
+
+msgid "The partner deleted its account. Send the request email again to invite it back."
+msgstr "Partenerul și-a șters contul. Trimiteți din nou e-mailul de solicitare ca să-l invitați înapoi."
+
+msgid "Made"
+msgstr "Creat"
+
+msgid "Never signed in"
+msgstr "Nu s-a autentificat niciodată"
+
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner hasn't chosen it yet: the link asks for it."
+msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul nu și-a ales-o încă: linkul i-o cere."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "Where a station shows while its owner hasn't accepted its agreement yet."
+msgstr "Unde apare o stație cât timp proprietarul ei nu a acceptat încă acordul."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "A station whose owner hasn't accepted its agreement yet stays off the platforms ticked here and shows on the others. Once its owner accepts, it shows on every platform its own page allows; if its owner declines, it shows nowhere."
+msgstr "O stație al cărei proprietar nu a acceptat încă acordul nu apare pe platformele bifate aici și apare pe celelalte. După ce proprietarul acceptă, apare pe toate platformele permise în pagina ei; dacă proprietarul refuză, nu apare nicăieri."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#, python-format
+msgid "Saved: %(count)d station changed where it shows."
+msgid_plural "Saved: %(count)d stations changed where they show."
+msgstr[0] "Salvat: %(count)d stație apare acum pe alte platforme."
+msgstr[1] "Salvat: %(count)d stații apar acum pe alte platforme."
+msgstr[2] "Salvat: %(count)d de stații apar acum pe alte platforme."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "No enabled station is waiting for its owner."
+msgstr "Nicio stație activată nu așteaptă răspunsul proprietarului."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#, python-format
+msgid "%(count)d enabled station is waiting for its owner; it shows everywhere its page allows."
+msgid_plural "%(count)d enabled stations are waiting for their owner; they show everywhere their page allows."
+msgstr[0] "%(count)d stație activată așteaptă răspunsul proprietarului; apare peste tot unde îi permite pagina ei."
+msgstr[1] "%(count)d stații activate așteaptă răspunsul proprietarilor; apar peste tot unde le permite pagina lor."
+msgstr[2] "%(count)d de stații activate așteaptă răspunsul proprietarilor; apar peste tot unde le permite pagina lor."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "every platform"
+msgstr "toate platformele"
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#, python-format
+msgid "%(count)d enabled station is waiting for its owner: it is off %(platforms)s until then."
+msgid_plural "%(count)d enabled stations are waiting for their owner: they are off %(platforms)s until then."
+msgstr[0] "%(count)d stație activată așteaptă răspunsul proprietarului: până atunci nu apare pe %(platforms)s."
+msgstr[1] "%(count)d stații activate așteaptă răspunsul proprietarilor: până atunci nu apar pe %(platforms)s."
+msgstr[2] "%(count)d de stații activate așteaptă răspunsul proprietarilor: până atunci nu apar pe %(platforms)s."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Waiting for its owner"
+msgstr "Așteaptă acordul proprietarului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "It shows there once its owner accepts (Configuration › Station platforms)."
+msgstr "Apare acolo după ce proprietarul acceptă (Configurare › Platformele stațiilor)."
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Where the station may show. A station that asked to be removed shows nowhere, and one whose owner hasn't accepted yet stays off the platforms chosen in Station platforms (Configuration)."
+msgstr "Unde poate apărea stația. O stație care a cerut să fie scoasă nu apare nicăieri, iar una al cărei proprietar nu a acceptat încă nu apare pe platformele alese în Platformele stațiilor (Configurare)."
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Keep the station off"
+msgstr "Nu apare pe"
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Ticked: the station shows there once its owner accepts. Unticked: it shows there already."
+msgstr "Bifată: stația apare acolo după ce proprietarul acceptă. Nebifată: apare acolo de pe acum."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stationplatformsettings/page.html
+msgid "Until the owner accepts"
+msgstr "Până acceptă proprietarul"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stationplatformsettings/page.html
+msgid "Waiting now"
+msgstr "Așteaptă acum"
+
+msgid "This listener's first review of your stations."
+msgstr "Prima recenzie a acestui ascultător la stațiile dumneavoastră."
+
+#, python-format
+msgid "Reply as <strong>%(station)s</strong>"
+msgstr "Răspundeți ca <strong>%(station)s</strong>"
+
+msgid "Public: under the review on the website and in the apps."
+msgstr "Public: sub recenzie, pe site și în aplicații."
+
+msgid "This listener's first review."
+msgstr "Prima recenzie a acestui ascultător."
+
+msgid "Other reviews"
+msgstr "Alte recenzii"
+
+msgid "Next unopened"
+msgstr "Următoarea nedeschisă"
+
+#, python-format
+msgid "One more unopened review"
+msgid_plural "%(count)s more unopened reviews"
+msgstr[0] "Încă o recenzie nedeschisă"
+msgstr[1] "Încă %(count)s recenzii nedeschise"
+msgstr[2] "Încă %(count)s de recenzii nedeschise"
+
+msgid "No unopened reviews left."
+msgstr "Nu mai aveți recenzii nedeschise."
+
+msgid "Newer review"
+msgstr "Recenzia mai nouă"
+
+msgid "Newer"
+msgstr "Mai nouă"
+
+msgid "Older review"
+msgstr "Recenzia mai veche"
+
+msgid "Older"
+msgstr "Mai veche"
+
+msgid "Back to reviews"
+msgstr "Înapoi la recenzii"
+
+msgid "average rating"
+msgstr "nota medie"
+
+#, python-format
+msgid "%(count)s review"
+msgid_plural "%(count)s reviews"
+msgstr[0] "%(count)s recenzie"
+msgstr[1] "%(count)s recenzii"
+msgstr[2] "%(count)s de recenzii"
+
+msgid "No public reviews yet."
+msgstr "Încă nu are recenzii publice."
+
+#, python-format
+msgid "One other review by this listener"
+msgid_plural "%(count)s other reviews by this listener"
+msgstr[0] "Încă o recenzie de la acest ascultător"
+msgstr[1] "Încă %(count)s recenzii de la acest ascultător"
+msgstr[2] "Încă %(count)s de recenzii de la acest ascultător"
+
+msgid "The listener also gets it by email if they left an address (you never see it)."
+msgstr "Ascultătorul îl primește și pe e-mail, dacă și-a lăsat adresa (nu o vedeți)."
+
 #: superapp/apps/radio_crestin/admin/people.py
+msgctxt "people"
 msgid "Invited"
 msgstr "Invitați"
 
@@ -19529,10 +19703,6 @@ msgstr "Invită în echipă"
 #: superapp/apps/radio_crestin/admin/people.py
 msgid "Invitation pending"
 msgstr "Invitație în așteptare"
-
-#: superapp/apps/radio_crestin/admin/people.py
-msgid "Login made"
-msgstr "Cont creat"
 
 #: superapp/apps/radio_crestin/admin/people.py
 msgid "No invitation for inactive accounts, accounts without an email address or directory accounts."

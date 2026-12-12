@@ -39,7 +39,7 @@ from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import edit_url
 
 from ..forms.platform_choices import platforms_in_words
-from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind
+from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind, StationPlatformSettings
 from ..services import station_health
 from . import station_display as show
 
@@ -78,7 +78,8 @@ class Section:
     key: str
     title: Any
     rows: list[Row] = field(default_factory=list)
-    edit: str = ''  # the pencil: this section's fields in the drawer
+    edit: str = ''  # the pencil: this section's fields, in a dialog (edit_container)
+    edit_container: str = 'dialog'  # 'drawer': the pencil opens the whole form there
     links: list[Link] = field(default_factory=list)
     empty: Any = ''  # said when there are no rows
     description: Any = ''  # a long text after the rows, folded after four lines
@@ -346,8 +347,31 @@ def platforms(model_admin, request, station):
     hidden = [str(label) for key, label in Platform.choices if key in set(station.hidden_platforms or ())]
     if hidden:
         rows.append(Row(_("Hidden on"), ', '.join(hidden)))
+    waiting = waiting_platforms(station)
+    if waiting:
+        rows.append(Row(_("Waiting for its owner"), waiting,
+                        hint=_("It shows there once its owner accepts (Configuration › Station platforms).")))
     rows.append(Row(_("Order"), show.order(station.station_order), hint=_("Lower comes first in the apps.")))
-    return Section('platforms', PLATFORMS, rows, edit=pencil(model_admin, request, station, PLATFORMS))
+    url = platform_settings_url(model_admin, request) if waiting else ''
+    links = [Link(_("Station platforms"), url)] if url else []
+    return Section('platforms', PLATFORMS, rows, edit=pencil(model_admin, request, station, PLATFORMS), links=links)
+
+
+def waiting_platforms(station) -> str:
+    """The platforms a showing station is off only because its owner hasn't accepted yet: the ones it may show on
+    (not hidden) but doesn't (services/station_platforms.py). No query: a station off everywhere is the "Shows on"
+    row's to explain."""
+    if not station.platforms:
+        return ''
+    hidden, shown = set(station.hidden_platforms or ()), set(station.platforms)
+    return ', '.join(str(label) for key, label in Platform.choices if key not in hidden and key not in shown)
+
+
+def platform_settings_url(model_admin, request) -> str:
+    settings_admin = model_admin.admin_site._registry.get(StationPlatformSettings)
+    if settings_admin is None or not settings_admin.has_view_permission(request):
+        return ''
+    return reverse(f'{model_admin.admin_site.name}:radio_crestin_stationplatformsettings_changelist')
 
 
 def reviews(model_admin, request, station):
@@ -378,7 +402,7 @@ def technical(model_admin, request, station):
         Row(_("Created"), time_html(station.created_at)),
         Row(_("Updated"), time_html(station.updated_at)),
     ]
-    return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL), folded=True)
+    return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL))
 
 
 # A partner's station page ---------------------------------------------------------------------------------------------
@@ -424,13 +448,18 @@ def partner_statistics(stats_url):
 class PartnerStationPage:
     """A partner's station record page in sections (for partners.PartnerStationAdmin, before its PartnerModelAdmin):
     the header strip (listeners, the song playing), then Public details, Listening, Reviews and Statistics. Their
-    pencils open `partner_edit_url` (the admin's own drawer); the rail keeps the notes only. The admin gives
-    `partner_reviews_url` and `partner_stats_url` too."""
+    pencils open that section's fields in a dialog (`partner_section_url(request, obj, key)`), else the whole form
+    in the drawer (`partner_edit_url`); the rail keeps the notes only. The admin gives `partner_reviews_url` and
+    `partner_stats_url` too."""
 
     change_form_before_template = SECTIONS_TEMPLATE
     player_base = 'https://live.radiocrestin.ro'
 
     def partner_edit_url(self, request, obj):
+        return ''
+
+    def partner_section_url(self, request, obj, key):
+        """One section's fields ('public', 'listening') as a dialog's form; '' while the admin has none."""
         return ''
 
     def partner_reviews_url(self, request, obj):
@@ -447,10 +476,14 @@ class PartnerStationPage:
 
     def ui_record_context(self, request, obj, context):
         found = super().ui_record_context(request, obj, context)
-        edit = self.partner_edit_url(request, obj)
+        whole = self.partner_edit_url(request, obj)
+        public = public_details(self, request, obj, edit=whole, partner=True)
+        listening = partner_listening(obj, self.player_base, edit=whole)
+        for section in (public, listening):
+            own = self.partner_section_url(request, obj, section.key)
+            section.edit, section.edit_container = (own, 'dialog') if own else (whole, 'drawer')
         found.update(title=tab_title(self), ui_station_sections=[
-            public_details(self, request, obj, edit=edit, partner=True),
-            partner_listening(obj, self.player_base, edit=edit),
+            public, listening,
             partner_reviews(obj, self.partner_reviews_url(request, obj)),
             partner_statistics(self.partner_stats_url(request, obj)),
         ], ui_main_modules=[], ui_rail_modules=[], ui_details_rows=[], ui_details_edit='', ui_table_modules=[])

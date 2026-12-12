@@ -15,7 +15,7 @@ from django.urls import reverse
 
 from superapp.apps.authentication.models import Invite
 from superapp.apps.authentication.tests.helpers import mark_reauthenticated
-from superapp.apps.partners.models import PartnerAccount
+from superapp.apps.partners.services import accounts as partner_accounts
 
 from ..mail import CAPPED_BACKEND, capped_backend
 from ..models import Agreement, AgreementKind, StationOwner
@@ -45,14 +45,20 @@ def staff(email='echipa@exemplu.test', *permissions):
     return user
 
 
-def partner(email, kind=AgreementKind.STATION):
-    """A partner's login: its user and the PartnerAccount tying it to an agreement (and the owner, for a station)."""
+def partner(email, kind=AgreementKind.STATION, login='active'):
+    """A partner's login: its user and the PartnerAccount tying it to an agreement (and the owner, for a station).
+    Made with the agreement, inactive and without a password ("new"); "invited" once the request email left;
+    "active" once its link was opened."""
     owner = StationOwner.objects.create(name='Radio Exemplu', email=email) if kind == AgreementKind.STATION else None
-    agreement = Agreement.objects.create(kind=kind, owner=owner, title='' if owner else 'Grupul Exemplu')
-    user = User.objects.create_user(email=email, password='x')
-    user.is_staff = True
-    user.save()
-    PartnerAccount.objects.create(user=user, agreement=agreement)
+    agreement = Agreement.objects.create(kind=kind, owner=owner, title='' if owner else 'Grupul Exemplu',
+                                         send_to='' if owner else email)
+    user = partner_accounts.invite(agreement).user  # made with the agreement, or here
+    if login != 'new':
+        Agreement.objects.filter(pk=agreement.pk).update(sent_count=1)
+    if login == 'active':  # its link opened: a password, active
+        user.set_password('x')
+        user.is_active = True
+        user.save()
     return user
 
 
@@ -189,19 +195,17 @@ class PersonPageTests(PeopleTestCase):
         self.assertFalse(Invite.objects.exists())
         self.assertContains(self.client.get(user_page(person)), 'Only a superuser can send an invite')
 
-    def test_a_partners_page_names_its_owner_and_agreement(self):
+    def test_a_partners_page_names_its_owner_once(self):
         owner_login = partner('radio@exemplu.test')
-        account = owner_login.partner_account
         page = self.client.get(user_page(owner_login))
-        self.assertContains(page, 'Partner')
-        owner = account.agreement.owner_id
-        self.assertContains(page, reverse('admin:radio_crestin_stationowner_change', args=(owner,)))
-        self.assertContains(page, reverse('admin:radio_crestin_agreement_change', args=(account.agreement.pk,)))
+        self.assertEqual(page.context['ui_page'].badges[0][1], 'Partner')
+        # The partners app's "Partner" section (SUPERAPP_USER_SECTIONS), not a second one of ours.
+        agreement = owner_login.partner_account.agreement
+        owner = reverse('admin:radio_crestin_stationowner_change', args=(agreement.owner_id,))
+        self.assertContains(page, f'href="{owner}"', count=1)
         producer = partner('producator@exemplu.test', AgreementKind.PRODUCER)
         page = self.client.get(user_page(producer))
-        self.assertContains(page, 'Producer')
-        self.assertContains(page, reverse('admin:radio_crestin_agreement_change',
-                                          args=(producer.partner_account.agreement.pk,)))
+        self.assertEqual(page.context['ui_page'].badges[0][1], 'Producer')
 
 
 class PeopleListTests(PeopleTestCase):

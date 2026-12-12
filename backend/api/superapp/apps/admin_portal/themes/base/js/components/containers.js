@@ -252,6 +252,7 @@ class Container {
   settled() {
     const frame = this.frame();
     if (!frame) return;
+    startAutocompletes(frame);
     if (frame.dataset.uiSize !== undefined) this.size(frame.dataset.uiSize);
     this.labelled();
     if (!isMac()) frame.querySelectorAll("[data-ui-mod-enter]").forEach((kbd) => { kbd.textContent = "Ctrl ↵"; });
@@ -358,21 +359,77 @@ class Container {
   }
 }
 
+/* Django's autocompletes in a container's form (radiocrestin.ro, for upstream; ui/containers.py is_autocomplete):
+ * the frame lists their scripts and stylesheets (data-ui-scripts: jQuery, select2, autocomplete.js); each loads once,
+ * in order, then the new selects start (autocomplete.js starts those present when it first runs). */
+const loaded = new Map(); // url -> Promise
+function loadOnce(url, css) {
+  if (!loaded.has(url)) {
+    loaded.set(url, new Promise((resolve, reject) => {
+      const node = css ? Object.assign(document.createElement("link"), { rel: "stylesheet", href: url })
+        : Object.assign(document.createElement("script"), { src: url, async: false });
+      node.onload = resolve;
+      node.onerror = reject;
+      document.head.append(node);
+    }));
+  }
+  return loaded.get(url);
+}
+async function startAutocompletes(frame) {
+  let wanted;
+  try {
+    wanted = JSON.parse(frame.dataset.uiScripts || "{}");
+  } catch (error) {
+    return;
+  }
+  if (!wanted.js?.length) return;
+  (wanted.css || []).forEach((url) => loadOnce(url, true));
+  if (!window.django?.jQuery?.fn?.djangoAdminSelect2) {
+    for (const url of wanted.js) await loadOnce(url, false); // in order: jQuery first
+  }
+  const $ = window.django?.jQuery;
+  if (!$?.fn?.djangoAdminSelect2) return;
+  $(frame).find(".admin-autocomplete").not("[name*=__prefix__]").not(".select2-hidden-accessible").djangoAdminSelect2();
+}
+
 /* What a saved change shows on: the regions named, else the page's [data-ui-refresh] ones, loaded again from the
- * page's own address (each region is a partial of the page: HX-Target picks it, ui/htmx.py); regions that listen
- * for ui:saved themselves need nothing; a page with neither loads again. */
+ * page's own address (each region is a partial of the page: HX-Target picks it, ui/htmx.py; a region without one
+ * picks itself out of the whole page: a record page's section after its dialog saved); regions that listen for
+ * ui:saved themselves need nothing; a page with neither loads again. */
 function refreshPage(ids) {
   const outside = (node) => node && !node.closest("[data-ui-host]");
   let regions = (ids || []).map((id) => document.getElementById(id)).filter(outside);
   if (!regions.length && !(ids || []).length) regions = [...document.querySelectorAll("[data-ui-refresh]")].filter(outside);
   if (!regions.length) {
-    if (!document.querySelector('[hx-trigger*="ui:saved"]')) window.location.reload();
+    if (!document.querySelector('[hx-trigger*="ui:saved"]')) reloadPage();
     return;
   }
   const base = baseUrl();
   for (const region of regions) {
-    window.htmx.ajax("GET", base.pathname + base.search, { source: region, target: region, swap: "outerHTML" });
+    const select = region.id ? `#${CSS.escape(region.id)}` : undefined;
+    window.htmx.ajax("GET", base.pathname + base.search, { source: region, target: region, swap: "outerHTML", select });
   }
+}
+
+/* The page loaded again, without the drawer. radiocrestin.ro, for upstream: a drawer that saved left its address
+ * entry with history.back(), which lands later (asynchronously); reloading at once loaded the address that still had
+ * ?drawer=, and the drawer opened again over the saved page. So: once that Back has landed (or at most RELOAD_WAIT_MS
+ * later), the address without the drawer. */
+const RELOAD_WAIT_MS = 400;
+function reloadPage() {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    const base = baseUrl();
+    if (base.href === window.location.href) window.location.reload();
+    else window.location.replace(base);
+  };
+  const drawer = containers.drawer;
+  if (drawer?.expectPop) {
+    drawer.afterPop = go;
+    setTimeout(go, RELOAD_WAIT_MS);
+  } else go();
 }
 
 function containerOf(node) {
@@ -441,7 +498,7 @@ function onKey(event) {
 function onFocusIn(event) {
   const current = top();
   if (!current || current.panel.contains(event.target)) return;
-  if (event.target.closest?.("dialog, #modal-content, .el-toasts, .el-tip")) return;
+  if (event.target.closest?.("dialog, #modal-content, .el-toasts, .el-tip, .select2-container")) return; // an autocomplete's list
   current.focusIn();
 }
 
@@ -451,6 +508,9 @@ function onPopState(event) {
   if (drawer.expectPop) {
     drawer.expectPop = false;
     event.stopImmediatePropagation(); // our own Back over the drawer's entry: nothing for htmx to restore
+    const after = drawer.afterPop;
+    drawer.afterPop = null;
+    after?.(); // a reload that waited for it (reloadPage)
     return;
   }
   const wanted = sameSitePath(new URL(window.location.href).searchParams.get(PARAM));

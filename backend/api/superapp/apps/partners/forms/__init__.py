@@ -98,7 +98,7 @@ class PartnerPasswordForm(SetPasswordForm):
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
 
-    def save(self, commit=True):  # the account is made by services/accounts.create
+    def save(self, commit=True):  # the password is set by services/accounts.activate
         raise NotImplementedError
 
 
@@ -215,6 +215,23 @@ class StationForm(RulesForm):
     public_email = text(_("Station's public email address"), kind='email', placeholder='contact@radio-exemplu.ro')
     phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
     whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
+
+
+# The station page's sections a partner changes on their own (views/stations.py StationSectionPage): the fields of
+# each, as its rows show them (radio_crestin/admin/station_sections.py: "Public details", "Listening").
+STATION_SECTIONS = {
+    'public': ('logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp'),
+    'listening': ('stream_url',),
+}
+
+
+def only_fields(form: RulesForm, names) -> RulesForm:
+    """The form with only these fields, its rules too (the others aren't asked, so they aren't required)."""
+    for name in [name for name in form.fields if name not in names]:
+        del form.fields[name]
+    form.specs = {name: spec for name, spec in form.specs.items() if name in names}
+    form.required = tuple(name for name in form.required if name in names)
+    return form
 
 
 class ContactsForm(RulesForm):

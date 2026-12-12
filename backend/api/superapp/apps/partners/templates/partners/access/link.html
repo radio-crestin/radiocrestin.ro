@@ -12,10 +12,10 @@ partner's login stands. An account page as the admin's sign-in (components/conta
             {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner deleted its account. Send the request email again to invite it back." as subheading %}
         {% elif left %}
             {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted." as subheading %}
-        {% elif account %}
+        {% elif signs_in %}
             {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The login exists: the link opens the sign-in page." as subheading %}
         {% else %}
-            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. There is no login yet: the link asks the partner to choose its password." as subheading %}
+            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner hasn't chosen it yet: the link asks for it." as subheading %}
         {% endif %}
     {% elif problem == "not_found" %}
         {% translate "The link isn't valid" as heading %}
