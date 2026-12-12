@@ -44,7 +44,7 @@
 ### 🎙️ Backend admin
 
 <p align="center">
-  <img src="backend/docs/screenshots/admin-stations-dark.jpg" alt="Admin portal: the stations list" width="760" />
+  <img src="backend/docs/screenshots/admin-overview-dark.jpg" alt="The admin's Overview: stations live, listeners now and over the week, songs played, the most played songs and the longest outages" width="760" />
 </p>
 
 ## 📦 What's in this repository
