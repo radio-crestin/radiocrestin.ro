@@ -35,9 +35,11 @@ What the catalogue holds: every text of our apps and the shared apps (`superapp/
 Celery beat and results, guardian and Turnstile (no Romanian of their own), and of allauth (its own
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
 dates); only the texts it leaves in English are added here, also those newer than its Romanian (read from its English
-catalogue). `djangojs.po` does the same for the admin's JavaScript that Django ships (the permission picker, the
-calendar), and keeps our overrides of Django's own wording there (an entry whose text Django still has, with a
-comment saying why: its "%s disponibil" for the plural lists); our JavaScript takes its words from the page. A text of ours that Django also has ("Save", "Cancel")
+catalogue), and our overrides of its wording where it reads wrong (an entry whose text Django's admin still has, with
+a comment saying why, kept by `make messages`: a record's "Events" read "Câmpuri modificate pentru stație în grup
+„…”: Ordinea în grup", not its "Ordinea în grup schimbat pentru …"). `djangojs.po` does the same for the admin's
+JavaScript that Django ships (the permission picker, the calendar), its overrides too ("%s disponibil" for the plural
+lists); our JavaScript takes its words from the page. A text of ours that Django also has ("Save", "Cancel")
 is translated here, by the glossary: the project catalogue wins. What other apps never pass through gettext (allauth's
 and Celery beat's field names, Django's permission names, stored in English) gets its words from
 `radio_crestin/foreign_labels.py`, at startup, without a migration. Error pages (400-500 and a refused form) are the

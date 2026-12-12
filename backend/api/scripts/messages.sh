@@ -10,10 +10,11 @@
 #   2. The texts that Django's and phonenumber_field's own Romanian catalogues leave untranslated (GAPS: they show in
 #      English) join them: their empty and fuzzy entries, and the texts of the package's English catalogue that the
 #      Romanian one doesn't have yet. Every other text of theirs keeps their translation.
-#   3. Merged into the .po: a changed text keeps its old translation, marked fuzzy for review; obsolete entries go.
-#      djangojs.po gets the same for the admin's JavaScript (the date shortcuts, the permission picker): the gaps of
-#      Django's own, and our overrides of its translations (an entry of ours whose text Django still has, such as its
-#      "%s disponibil" for "Available %s"); our JavaScript reads its words from the page.
+#   3. Merged into the .po: a changed text keeps its old translation, marked fuzzy for review; obsolete entries go,
+#      but not our overrides of Django's admin translations (an entry of ours whose text Django's admin still has,
+#      such as its change messages, "{fields} schimbat pentru …"). djangojs.po gets the same for the admin's
+#      JavaScript (the date shortcuts, the permission picker): the gaps of Django's own, and our overrides of its
+#      translations (its "%s disponibil" for "Available %s"); our JavaScript reads its words from the page.
 #   4. Prints the counts, then the untranslated and fuzzy entries: translate them, drop the fuzzy flags, then run
 #      make compilemessages and look at the pages.
 set -eu
@@ -71,8 +72,18 @@ update() {  # $1: the .po to update (from $2, its old self), $3: the template. W
         > "$1"
 }
 
+overrides() {  # $1: our old .po, $2: Django's English catalogue, $3: the template so far, $4: the output. Our entries
+    # whose text Django has and the template doesn't: our overrides of Django's Romanian, kept (without line numbers).
+    msgcomm --more-than=1 --no-location --no-wrap --force-po "$1" "$2" -o "$work/common.po"
+    msgcomm --less-than=2 --no-wrap --force-po "$3" "$work/common.po" -o "$work/either.po"
+    msgcomm --more-than=1 --no-location --no-wrap --force-po "$work/either.po" "$work/common.po" -o "$4"
+}
+
 gaps django "$GAPS"
-msgcat --use-first --no-wrap "$pot" "$work/gaps-django.po" -o "$work/all.pot"
+msgcat --use-first --no-wrap "$pot" "$work/gaps-django.po" -o "$work/ours.pot"
+overrides "$work/previous.po" "$site/django/contrib/admin/locale/en/LC_MESSAGES/django.po" "$work/ours.pot" \
+    "$work/overrides-django.po"
+msgcat --use-first --no-wrap "$work/ours.pot" "$work/overrides-django.po" -o "$work/all.pot"
 update "$po" "$work/previous.po" "$work/all.pot"
 
 gaps djangojs "django/contrib/admin/locale"

@@ -4954,6 +4954,7 @@ msgstr "Prin e-mail"
 #: superapp/apps/admin_portal/settings_groups/personal_pages.py
 #: superapp/apps/admin_portal/settings_groups/views.py
 #: superapp/apps/authentication/templates/components/container.html
+#: superapp/templates/components/container.html
 msgid "Personal details"
 msgstr "Date personale"
 
@@ -20281,3 +20282,24 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
+
+# Overrides Django's own Romanian, "{fields} schimbat pentru {name} …": a past participle that can't agree with every
+# field ("Ordinea în grup schimbat"); the admin's own "Changed %(fields)s." words, and „…” quotes.
+#, python-brace-format
+msgid "Changed {fields} for {name} “{object}”."
+msgstr "Câmpuri modificate pentru {name} „{object}”: {fields}."
+
+# Overrides Django's own Romanian, "S-au schimbat {fields}.": plural, also for one field.
+#, python-brace-format
+msgid "Changed {fields}."
+msgstr "Câmpuri modificate: {fields}."
+
+# Overrides Django's own Romanian, "Adăugat {name} …": masculine, also for a feminine record ("stație").
+#, python-brace-format
+msgid "Added {name} “{object}”."
+msgstr "Adăugare: {name} „{object}”."
+
+# Overrides Django's own Romanian, "Șters {name} …": masculine, also for a feminine record ("stație").
+#, python-brace-format
+msgid "Deleted {name} “{object}”."
+msgstr "Ștergere: {name} „{object}”."
