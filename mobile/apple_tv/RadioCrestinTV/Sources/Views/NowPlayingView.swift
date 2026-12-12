@@ -665,23 +665,17 @@ struct NowPlayingView: View {
     /// its place with an artist or none.
     private func songLines(title: String, artist: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            SkeletonLine(isBlank: artist.isEmpty, isLoading: player.isConnecting,
-                         bar: CGSize(width: 220, height: 18)) {
-                Text(artist.isEmpty ? " " : artist)
-                    .font(.system(size: 28))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .accessibilityHidden(artist.isEmpty)
-            }
+            Text(artist.isEmpty ? " " : artist)
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .accessibilityHidden(artist.isEmpty)
             // One line at one size: nothing under it or beside it moves
             // from song to song. A long one slides now and then.
-            SkeletonLine(isBlank: title.isEmpty, isLoading: player.isConnecting,
-                         bar: CGSize(width: 380, height: 34)) {
-                MarqueeText(text: title.isEmpty ? " " : title,
-                            font: .system(size: 56, weight: .heavy))
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityHidden(title.isEmpty)
-            }
+            MarqueeText(text: title.isEmpty ? " " : title,
+                        font: .system(size: 56, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityHidden(title.isEmpty)
         }
     }
 

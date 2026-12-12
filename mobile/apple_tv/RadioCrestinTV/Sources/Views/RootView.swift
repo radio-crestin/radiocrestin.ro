@@ -137,11 +137,8 @@ struct RootView: View {
         .task {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
-            ChannelButtonRecognizer.installOnAllWindows { step in
-                playback.step(by: step)
-                // The new station's page, not the resting screen, at once.
-                ActivityMonitor.shared.wakeAtOnce()
-            }
+            // The resting screen rests on, with the new station.
+            ChannelButtonRecognizer.installOnAllWindows { playback.step(by: $0) }
             playback.start(appState: appState, songRatings: songRatings)
             fireplace.follow(playback.player)
             topShelf.follow(appState)
@@ -166,7 +163,6 @@ struct RootView: View {
                 Task {
                     try? await Task.sleep(for: .seconds(delay))
                     playback.step(by: 1)
-                    ActivityMonitor.shared.wakeAtOnce()
                 }
             }
             if let delay = DebugLaunch.wakeAfter {

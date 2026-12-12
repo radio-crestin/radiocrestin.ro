@@ -269,49 +269,43 @@ struct AmbientNowPlaying: View {
 
     /// The song, largest, over its artist. One line each: too long, a line
     /// ends in "…" and now and then slides to its end; the artist's later,
-    /// so the two don't move together.
+    /// so the two don't move together. Shown as soon as the API names them,
+    /// also while the station's audio loads (the user: "display the
+    /// metadata things directly, even when the station audio was not
+    /// loaded").
     private func songLines(title: String, artist: String) -> some View {
         VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
-            // Without a song the line is the station's name: it never
-            // loads (the user: "i don't want you to flicker the station
-            // name, only the metadata").
-            SkeletonLine(isBlank: title.isEmpty, isLoading: isLoading && hasSong,
-                         bar: CGSize(width: 380, height: 34)) {
-                MarqueeText(text: title.isEmpty ? " " : title,
-                            font: .system(size: AmbientLayout.titleSize, weight: .heavy),
-                            truncatesAtRest: true)
-                    .foregroundStyle(.white)
-                    .accessibilityHidden(title.isEmpty)
-            }
-            .frame(height: AmbientLayout.titleHeight, alignment: .leading)
-            SkeletonLine(isBlank: artist.isEmpty, isLoading: isLoading,
-                         bar: CGSize(width: 220, height: 20)) {
-                MarqueeText(text: artist.isEmpty ? " " : artist,
-                            font: .system(size: AmbientLayout.artistSize),
-                            startDelay: .seconds(6), truncatesAtRest: true)
-                    .foregroundStyle(.white.opacity(0.8))
-                    .accessibilityHidden(artist.isEmpty)
-            }
-            .frame(height: AmbientLayout.artistHeight, alignment: .leading)
+            MarqueeText(text: title.isEmpty ? " " : title,
+                        font: .system(size: AmbientLayout.titleSize, weight: .heavy),
+                        truncatesAtRest: true)
+                .foregroundStyle(.white)
+                .accessibilityHidden(title.isEmpty)
+                .frame(height: AmbientLayout.titleHeight, alignment: .leading)
+            MarqueeText(text: artist.isEmpty ? " " : artist,
+                        font: .system(size: AmbientLayout.artistSize),
+                        startDelay: .seconds(6), truncatesAtRest: true)
+                .foregroundStyle(.white.opacity(0.8))
+                .accessibilityHidden(artist.isEmpty)
+                .frame(height: AmbientLayout.artistHeight, alignment: .leading)
         }
     }
 
     /// The station's name in small capitals, who listens, and whether it
-    /// is paused; without a song, the name stands on the song's line.
+    /// is paused. Also without a song, when the name stands on the song's
+    /// line too (the user: "radio micul samaritean should also display the
+    /// station name").
     ///
     /// One line, laid out once: `StationInfoLine` chooses among three
     /// (`ViewThatFits`), for rows narrower than the band, and choosing took
     /// 16 of a station change's 43 ms on the simulator.
     private var stationLine: some View {
         HStack(spacing: Theme.Spacing.md) {
-            if hasSong {
-                Text(station.title.uppercased())
-                    .font(.system(size: AmbientLayout.labelSize - 1, weight: .bold))
-                    .tracking(2)
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
+            Text(station.title.uppercased())
+                .font(.system(size: AmbientLayout.labelSize - 1, weight: .bold))
+                .tracking(2)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .layoutPriority(1)
             if let listeners = station.totalListeners, listeners > 0 {
                 ListenerCount(count: listeners, size: AmbientLayout.labelSize)
                     .animation(.easeInOut(duration: 0.25), value: listeners)
@@ -343,8 +337,6 @@ struct AmbientNowPlaying: View {
     private var artist: String {
         isStationPage && station.kind == .playlist ? "" : NowPlayingLines.artist(station)
     }
-
-    private var isLoading: Bool { PlaybackSign.Shown.of(station, player: player) == .loading }
 }
 
 /// The photographer's name, as the Unsplash License asks politely.
@@ -403,9 +395,6 @@ struct IdleOverlay<Content: View>: View {
     @State private var pendingWake: UUID?
     /// Shows sooner (`restSoonRequest`), until the next press.
     @State private var restsSoon = false
-    /// Woken at once (`ActivityMonitor.wakeAtOnce`): the content is gone,
-    /// its focus catcher stays until the focus is back.
-    @State private var contentIsCut = false
 
     /// - Parameter startsShowing: shown at once, then faded out: the
     ///   player opened from the screensaver goes on from the same picture
@@ -452,9 +441,7 @@ struct IdleOverlay<Content: View>: View {
     var body: some View {
         ZStack {
             if isShowing {
-                if !contentIsCut {
-                    content().transition(.opacity)
-                }
+                content().transition(.opacity)
                 WakeCatcher(backLeaves: backLeaves)
             }
         }
@@ -535,7 +522,6 @@ struct IdleOverlay<Content: View>: View {
     /// the press is up (`finishWaking`).
     private func wake() {
         onRest?(.waking)
-        if activity.wakesAtOnce { cutContent() }
         guard onWake != nil else {
             hide()
             return
@@ -573,12 +559,6 @@ struct IdleOverlay<Content: View>: View {
     /// Long enough for a focus request to go down to its card.
     private static var refocusTime: Duration { .milliseconds(150) }
 
-    /// The content gone in the next frame, without its fade: the screen
-    /// under it shows at once.
-    private func cutContent() {
-        withTransaction(StationChange.transaction) { contentIsCut = true }
-    }
-
     /// Gone without its fade, while nobody looks.
     private func hideAtOnce() {
         var still = Transaction()
@@ -595,7 +575,6 @@ struct IdleOverlay<Content: View>: View {
         isWaking = false
         pendingWake = nil
         isShowing = false
-        contentIsCut = false
         onRest?(.gone)
     }
 }

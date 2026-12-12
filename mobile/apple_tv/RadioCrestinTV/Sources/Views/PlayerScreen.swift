@@ -41,8 +41,7 @@ enum PlayerScreenState: Equatable {
 
 /// How the playing screen goes from one state to the next.
 enum PlayerScreenMotion: Equatable {
-    /// In the next frame: a channel change from a resting state, and the
-    /// List resting (the user: "the transition to screen saver should be a
+    /// In the next frame: the List resting (the user: "the transition to screen saver should be a
     /// cut").
     case cut
     /// The buttons, the glass and the clock fade; nothing moves (the user:
@@ -57,9 +56,8 @@ enum PlayerScreenMotion: Equatable {
     static func resting(onPage: Bool) -> Self { onPage ? .fade(0.6) : .cut }
 
     /// Back to the Banner at a press.
-    static func waking(from state: PlayerScreenState, atOnce: Bool) -> Self {
-        if atOnce { return .cut }
-        return state == .verse ? .morph(0.8) : .fade(0.3)
+    static func waking(from state: PlayerScreenState) -> Self {
+        state == .verse ? .morph(0.8) : .fade(0.3)
     }
 
     /// From Rest into the Verse, once nothing has played for its delay.
@@ -133,10 +131,7 @@ final class PlayerScreenModel: ObservableObject {
         case .waking:
             guard isResting else { return }
             wokeFrom = shown
-            let motion = PlayerScreenMotion.waking(
-                from: shown, atOnce: ActivityMonitor.shared.wakesAtOnce
-            )
-            motion.perform {
+            PlayerScreenMotion.waking(from: shown).perform {
                 isResting = false
                 showsVerse = false
             }
@@ -207,11 +202,13 @@ struct PlayerScreen: View {
             VerseTimer(player: player, delay: ambient.verseDelay, isResting: model.isResting)
         }
         .onChange(of: state, initial: true) { _, state in model.showing(state) }
-        // Another station while the remote rests brings the Banner, its
-        // buttons with it (the user: "when switching the stations, display
-        // that control"): the iPhone's remote, a Top Shelf link.
-        .onChange(of: appState.currentStation?.id) { old, new in
-            if model.isResting, old != nil, new != old { ActivityMonitor.shared.wakeAtOnce() }
+        // Previous / next while the remote rests keep it resting: the band
+        // shows the new station, without its buttons. A pause brings them
+        // (the user: "when the player controls are not displayed, don't
+        // display them when pressing next or previous.. only when moving
+        // from buttons or pause").
+        .onChange(of: appState.isPlaybackPaused) { _, paused in
+            if paused, model.isResting { ActivityMonitor.shared.wake() }
         }
         .onChange(of: player.isPlaying, initial: true) {
             if player.isPlaying, player.isVideoContent { playedVideo = currentVideo }
