@@ -86,9 +86,10 @@ class Widget:
     href: str | Callable[[WidgetQuery], str] = ""  # a URL name or path ("View more"), or a callable
     link_label: str | Promise = ""  # default: "View more" (a list of Rows: "3 of 12 results")
     empty: Callable[[Any], bool] | None = None
-    # The words when there is nothing to show ("No new messages"); default "No data". Added by
-    # radio-crestin (its Overview says what is missing): a candidate for upstream.
-    empty_text: str | Promise = ""
+    # The words when there is nothing to show ("No new messages"); default "No data". A callable reads them from
+    # the data, when the reason can differ ("Not counted yet" / "Not reported"). Added by radio-crestin (its
+    # Overview says what is missing): a candidate for upstream.
+    empty_text: str | Promise | Callable[[Any], str | Promise] = ""
     # The shaded chart under empty_text (components/charts/placeholder.py: line, area, bar, meter, donut, metric,
     # list); default the kind's: a metric's number and line, a chart's line, a list's rows. Added by radio-crestin.
     placeholder: str = ""
@@ -121,6 +122,9 @@ class Widget:
 
     def link_text(self) -> str | Promise:
         return self.link_label or _("View more")
+
+    def empty_words(self, data: Any) -> str | Promise:
+        return self.empty_text(data) if callable(self.empty_text) else self.empty_text
 
     def is_empty(self, data: Any) -> bool:
         if self.empty is not None:

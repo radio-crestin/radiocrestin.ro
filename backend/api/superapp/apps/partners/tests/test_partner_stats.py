@@ -21,7 +21,7 @@ from superapp.apps.radio_crestin.models import (
 from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
 from superapp.apps.radio_crestin.services import listening_days, overview_cache, uptime
 
-from ..dashboard_widgets import DEFAULTS, PAGE
+from ..dashboard_widgets import DEFAULTS, EMPTY_TEXTS, PAGE
 from ..services import stats
 from .helpers import producer_agreement, station_agreement
 from .test_partner_admin import PartnerAdminTestCase
@@ -209,6 +209,7 @@ class HomeTests(StatsTestCase):
 
     def test_a_quiet_owners_listener_cards_draw_their_zeros(self):
         rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=2), average=0)  # its server counted nobody
         dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
         for slug in ('listening_now', 'average_listeners', 'listening_hours', 'peak_listeners', 'busiest_hours'):
             with self.subTest(widget=slug):
@@ -218,6 +219,22 @@ class HomeTests(StatsTestCase):
                 if slug != 'busiest_hours':
                     self.assertContains(card, '<span class="el-mcard-value el-num">0</span>', html=True)
         self.assertContains(self.widget('top_songs', **dates), 'No song data yet for this period')  # a list: words
+
+    def test_stations_that_send_no_listener_count_say_so_not_zero(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=2), reported_hours=0)  # songs, never a listener count
+        dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
+        for slug in ('average_listeners', 'listening_hours', 'peak_listeners', 'busiest_hours'):
+            with self.subTest(widget=slug):
+                card = self.widget(slug, **dates)
+                self.assertContains(card, "Your stations don&#x27;t report their listener counts")
+                self.assertContains(card, 'el-chart-ph')
+                self.assertNotContains(card, 'el-mcard-value')
+        one = self.widget('average_listeners', station=self.main.pk, **dates)
+        self.assertContains(one, "The station doesn&#x27;t report its listener count")
+        self.assertContains(self.widget('listening_now'), '<span class="el-mcard-value el-num">0</span>', html=True)
+        today = {'start': TODAY.isoformat(), 'end': TODAY.isoformat()}  # nothing counted yet: that, not "not reported"
+        self.assertContains(self.widget('average_listeners', **today), EMPTY_TEXTS['average_listeners'])
 
     def test_staff_keep_their_overview_and_never_open_a_partners_widget(self):
         page = self.home(self.staff)
@@ -257,7 +274,7 @@ class HomeTests(StatsTestCase):
         listening_day(self.kids, TODAY - timedelta(days=1), average=5)
         dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
 
-        self.assertEqual(self.widget('average_listeners', **dates).context['data'].value, 35)
+        self.assertEqual(self.widget('average_listeners', **dates).context['data'].numbers.value, 35)
         page = self.home(station=self.kids.pk, **dates)
         self.assertIn('Radio Unu Copii', str(page.context['dashboard'].title))
         # Every card loads with it, the toolbar keeps it (its form, the interval and Compare chips).
@@ -265,11 +282,11 @@ class HomeTests(StatsTestCase):
         self.assertContains(page, f'<input type="hidden" name="station" value="{self.kids.pk}">', html=True)
         chips = page.context['dashboard'].chips
         self.assertTrue(all(f'station={self.kids.pk}' in option['query'] for option in chips[0]['options']))
-        self.assertEqual(self.widget('average_listeners', station=self.kids.pk, **dates).context['data'].value, 5)
+        self.assertEqual(self.widget('average_listeners', station=self.kids.pk, **dates).context['data'].numbers.value, 5)
         self.assertEqual(self.widget('listening_now', station=self.kids.pk).status_code, 200)
         # The next visit without it shows them all: nothing is remembered.
         self.assertEqual(str(self.home().context['dashboard'].title), 'All your stations (2)')
-        self.assertEqual(self.widget('average_listeners', **dates).context['data'].value, 35)
+        self.assertEqual(self.widget('average_listeners', **dates).context['data'].numbers.value, 35)
 
     def test_another_owners_station_is_not_found(self):
         self.assertEqual(self.home(station=self.stranger.pk).status_code, 404)

@@ -37,6 +37,7 @@ class Summary:
     now: stats.Now
     average: Metric
     hours: Metric
+    reported: bool  # its server sent a listener count on one of these days (else its listener numbers say so)
     uptime: uptime.Uptime
     last_outage: StationOutage | None
     rating: Rating
@@ -64,6 +65,7 @@ def summary(station, days: int, now: datetime | None = None) -> Summary:
         now=stats.total_now(stats.listening_now(shown)),
         average=stats.metric(shown, period, stats.AVERAGE),
         hours=stats.metric(shown, period, stats.HOURS),
+        reported=stats.reported(shown, period),
         uptime=uptime.uptime([station.pk], period, now),
         last_outage=StationOutage.objects.filter(station=station).order_by('-started_at').first(),
         rating=rating(station),

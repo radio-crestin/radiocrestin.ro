@@ -10,13 +10,14 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _, ngettext
 
-from superapp.apps.admin_portal.components.charts import Format, LineChart, Series
+from superapp.apps.admin_portal.components.charts import ChartPlaceholder, Format, LineChart, Series
 from superapp.apps.admin_portal.components.charts.metric_card import change, delta_text, delta_tone, from_nothing
 from superapp.apps.admin_portal.templatetags.ui import icon, pill
 from superapp.apps.admin_portal.ui.pages import Stat
 from superapp.apps.admin_portal.ui.table import short_date
 from superapp.apps.radio_crestin.services import uptime as uptime_service
 
+from ..dashboard_widgets import EMPTY_TEXTS, NOT_REPORTING
 from ..services import station_summary, stats
 
 TEMPLATE = 'partners/admin/station_stats.html'
@@ -47,7 +48,10 @@ def station_stats(request, station, days):
                      'page': page_url(station.pk, choice), 'current': choice == days}
                     for choice in station_summary.PERIODS],
         'numbers': numbers(station, found, home),
-        'chart': listeners_chart(found),
+        'chart': listeners_chart(found) if found.reported else None,
+        'chart_empty': NOT_REPORTING if found.average.value is not None else EMPTY_TEXTS['average_listeners'],
+        'songs_empty': EMPTY_TEXTS['top_songs'],
+        'placeholder': ChartPlaceholder('line'),
         'songs_url': f"{reverse('admin:partners_partnersong_changelist')}?{urlencode({'station': station.pk, 'period': days})}",
     })
 
@@ -63,12 +67,20 @@ def numbers(station, found, home) -> list[Stat]:
     reviews = f"{reverse('admin:partners_partnerreview_changelist')}?{urlencode({'station': station.pk})}"
     return [
         Stat(_('Listening now'), NUMBER(found.now.total or 0), context=now_words(found.now), href=home),
-        Stat(_('Average listeners'), number(found.average.value), context=compared(found.average), href=home),
-        Stat(_('Listening hours'), number(found.hours.value), context=compared(found.hours), href=home),
+        listeners(_('Average listeners'), found.average, found.reported, home),
+        listeners(_('Listening hours'), found.hours, found.reported, home),
         Stat(_('Uptime'), PERCENT(found.uptime.value) if found.uptime.value is not None else '—',
              context=outage_words(found.last_outage), href=home),
         Stat(_('Rating'), rating_value(found.rating), context=rating_words(found.rating), href=reviews),
     ]
+
+
+def listeners(label, metric, reported, home) -> Stat:
+    """A listener number; "—" and why when the station's server sent no count on these days (not 0: nobody may
+    have listened, or the server doesn't say)."""
+    if metric.value is not None and not reported:
+        return Stat(label, '—', context=NOT_REPORTING, href=home)
+    return Stat(label, number(metric.value), context=compared(metric), href=home)
 
 
 def number(value) -> str:
