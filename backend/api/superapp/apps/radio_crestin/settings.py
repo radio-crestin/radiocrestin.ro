@@ -70,6 +70,12 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.update_listening_days.update_listening_days',
                 'schedule': crontab(minute=40),  # Hourly: a day is filled once it is over (after 00:30 in Bucharest)
             },
+            # Radio Creștin's own listeners (HLS) each minute, for the listener numbers over time
+            # (services/hls_listeners.py): one aggregate query and one insert.
+            'record-hls-listeners': {
+                'task': 'superapp.apps.radio_crestin.tasks.record_hls_listeners.record_hls_listeners',
+                'schedule': crontab(minute='*'),
+            },
             # The outage log keeps a year (services/uptime.py).
             'forget-old-outages': {
                 'task': 'superapp.apps.radio_crestin.tasks.forget_old_outages.forget_old_outages',

@@ -173,7 +173,11 @@ class MyModelAdmin(SuperAppModelAdmin):
   `services/station_health.py`; cache versions moved on save: `services/overview_cache.py`, `signals/overview_cache.py`.
 - The now-playing history is kept 7 days (`NOW_PLAYING_HISTORY_RETENTION_DAYS`): widgets on it show older buckets as
   gaps. Longer listener and song numbers come from the daily roll-ups `station_listening_days` and
-  `station_song_days` (`services/listening_days.py`). Uptime keeps only each station's latest report, plus
+  `station_song_days` (`services/listening_days.py`). Listeners over time come from two sources, always shown apart
+  and together: the stations' servers' counts (the history) and our own HLS listeners, recorded each minute
+  (`hls_listener_minutes`, `services/hls_listeners.py`, kept as long as the history) and rolled up into the same days;
+  the design is in `services/listening_days.py`'s docstring. The public API and the apps' "listeners" add our live
+  sessions themselves and don't read these. Uptime keeps only each station's latest report, plus
   `status_since`, when its current state (up or down) began ("Down for 2 h · since 14:05"); an ordinary report is
   one UPDATE, a flip moves `status_since` and opens or closes the station's outage (`station_outages`, kept a year,
   recorded from its migration on). The Overview's and a partner's "Uptime" cards read it: `services/uptime.py`.
