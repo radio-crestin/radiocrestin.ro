@@ -1081,21 +1081,6 @@ struct NowPlayingView: View {
 
 }
 
-/// Where opening a clip in the YouTube app stands.
-enum YouTubeOpenStatus {
-    case opening
-    /// No form of the link opened it: YouTube is not installed, or took
-    /// none of them.
-    case failed
-
-    var message: String {
-        switch self {
-        case .opening: "Se deschide în YouTube…"
-        case .failed: "Nu am putut deschide YouTube. Instalează aplicația din App Store sau scanează codul QR."
-        }
-    }
-}
-
 /// The player's backdrop: the background picture, dimmed under the
 /// controls; until the pictures load, the station's blurred artwork.
 private struct PlayerBackdrop<Fallback: View>: View {

@@ -44,8 +44,9 @@ struct HomeChrome: View {
     var refocus: UUID? = nil
     /// Changed when a card tuned a station in: play takes the focus.
     var playFocus: UUID? = nil
-    /// Changed when a card opened a playlist: its items show at once.
-    var listRequest: UUID? = nil
+    /// Changed when a playlist's items should take the focus: its card was
+    /// pressed, or a playlist of YouTube clips' play.
+    var itemsFocus: UUID? = nil
     /// One of the controls here took the focus.
     var onTookFocus: () -> Void = {}
     /// The page's focus scope, where play holds the default focus.
@@ -55,7 +56,11 @@ struct HomeChrome: View {
 
     @State private var isSharing = false
     @State private var showsReviews = false
+    /// The station's recent songs, in a sheet.
     @State private var showsList = false
+    /// Gives the focus to the playlist's row (`PlaylistShelf.refocus`).
+    @State private var shelfFocus = 0
+    @State private var youTubeStatus: YouTubeOpenStatus?
     /// The song whose wrong lyrics the listener reports, from the menu.
     @State private var reportedSong: LyricsReportSong?
 
@@ -75,6 +80,12 @@ struct HomeChrome: View {
     var body: some View {
         let hero = appState.homeHero(in: shelves)
         ZStack(alignment: .topLeading) {
+            if let hero, hero.station.kind == .playlist, isActive {
+                shelf(for: hero.station)
+                    .padding(.leading, AmbientLayout.sideInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: HomeLayout.shelfBottom, alignment: .bottom)
+            }
             if let hero, hasScrubber(hero.station) {
                 // In the artist's line, a playlist item having none: the
                 // band stands as high as a radio's (the user: "make sure
@@ -156,14 +167,17 @@ struct HomeChrome: View {
         .onChange(of: playFocus) { _, _ in
             if hero != nil { focusPlayAfterTuneIn() }
         }
-        .onChange(of: showsList) { _, shown in
-            PlayerScreenModel.shared.listShown(shown)
+        // Another station: the songs were the last one's.
+        .onChange(of: hero?.station.id) { _, _ in
+            showsList = false
+            youTubeStatus = nil
         }
-        .onChange(of: listRequest) { _, _ in
+        .onChange(of: itemsFocus) { _, _ in
             Task { @MainActor in
-                // Over the station page, once it shows.
-                try? await Task.sleep(for: .milliseconds(150))
-                if appState.homeHero(in: shelves)?.station.kind == .playlist { showsList = true }
+                // Past the tune-in's own seating of play (`settling`).
+                try? await Task.sleep(for: .milliseconds(600))
+                seatsPlayUntil = nil
+                shelfFocus += 1
             }
         }
         // The new station's buttons replace the old ones (a playlist's item
@@ -213,7 +227,7 @@ struct HomeChrome: View {
             lastControl,
             hasButtons: station != nil,
             hasScrubber: station.map(hasScrubber) ?? false,
-            hasRatings: showsSongRatings
+            hasRatings: showsSongRatings(for: station)
         )
     }
 
@@ -303,16 +317,17 @@ struct HomeChrome: View {
         var rows: [Control] = []
         if let station {
             // The recent songs, the reviews and a lyrics report need the
-            // API: none under maintenance. A playlist's items come with the
-            // catalog.
+            // API: none under maintenance. A playlist's items stand over
+            // the band (`PlaylistShelf`).
             let hasAPI = appState.maintenance == nil
-            if station.kind == .playlist || hasAPI { rows.append(.list) }
+            if station.kind != .playlist, hasAPI { rows.append(.list) }
             rows.append(.share)
             if hasAPI { rows.append(.reviews) }
             // A video's subtitles, when it has some.
             if !player.subtitles.options.isEmpty { rows.append(.subtitles) }
-            // The words on the playing screen; a video rests into itself.
-            if station.kind != .tv { rows.append(.lyrics) }
+            // The words on the playing screen; a video rests into itself,
+            // and YouTube clips have none.
+            if station.kind != .tv, !station.hasOnlyUnplayableItems { rows.append(.lyrics) }
             // Its words are wrong: a report, when the song has some.
             if hasAPI, station.kind != .tv, LyricsToggle.shows(for: station) {
                 rows.append(.reportLyrics)
@@ -343,9 +358,7 @@ struct HomeChrome: View {
     private func menuRow(_ row: Control, station: Station?) -> some View {
         switch row {
         case .list:
-            let isPlaylist = station?.kind == .playlist
-            CornerMenuRow(icon: isPlaylist ? "list.bullet" : "music.note.list",
-                          title: isPlaylist ? "Listă de redare" : "Melodii recente") {
+            CornerMenuRow(icon: "music.note.list", title: "Melodii recente") {
                 showsList = true
             }
         case .share:
@@ -413,9 +426,9 @@ struct HomeChrome: View {
             isCurrent: appState.currentStation?.id == station.id,
             isPaused: appState.isPlaybackPaused
         )
-        let play = HomeHeroText.playButton(
-            kind: station.kind, playback: playback
-        )
+        let picksClip = station.hasOnlyUnplayableItems
+        let play = picksClip
+            ? "Alege un clip" : HomeHeroText.playButton(kind: station.kind, playback: playback)
         // Centred on one line: the play button is the larger one.
         return HStack(alignment: .center, spacing: CircleControl.gap) {
             slot(width: HomeLayout.heroButtonSide) {
@@ -427,7 +440,7 @@ struct HomeChrome: View {
                 CircleControl(
                     icon: "play.fill",
                     isPrimary: true,
-                    systemPause: HomeHeroText.playButtonPauses(
+                    systemPause: !picksClip && HomeHeroText.playButtonPauses(
                         kind: station.kind, playback: playback
                     ),
                     label: play,
@@ -448,7 +461,7 @@ struct HomeChrome: View {
             }
             // The song's, set apart from playback. Not under maintenance:
             // the API takes no review then.
-            if showsSongRatings {
+            if showsSongRatings(for: station) {
                 let rating = songRatings.rating(of: station)
                 control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                         "Îmi place", side: HomeLayout.heroSmallSide,
@@ -481,40 +494,71 @@ struct HomeChrome: View {
 
     // MARK: - Recent songs, a playlist's items
 
-    /// The station's last songs, or a playlist's items, in a sheet: the
-    /// page stays the station that plays. The list fills the sheet, with
-    /// no "Gata" under it: Back closes it.
-    @ViewBuilder
+    /// The station's last songs, in a sheet: the page stays the station
+    /// that plays. The list fills the sheet, with no "Gata" under it: Back
+    /// closes it.
     private func listSheet(for station: Station) -> some View {
-        if station.kind == .playlist {
-            let isCurrent = appState.currentStation?.id == station.id
-            PlaylistItemsList(
-                stationId: station.id,
-                items: isCurrent ? player.playlistItems : (station.playlistItems ?? []),
+        RecentSongsSheet(
+            station: station,
+            songHistory: appState.songHistory,
+            heardNow: appState.heardClock.heardNow(at:),
+            onAppear: {
+                Task { await appState.loadSongHistoryIfNeeded(for: station.slug) }
+            },
+            onNearEnd: {
+                Task { await appState.loadOlderSongHistory(for: station.slug) }
+            }
+        )
+    }
+
+    /// A playlist's items over the band: its own, played here, or a
+    /// playlist of YouTube clips, opened in the YouTube app.
+    @ViewBuilder
+    private func shelf(for station: Station) -> some View {
+        let isCurrent = appState.currentStation?.id == station.id
+        if station.hasOnlyUnplayableItems {
+            let clips = (station.playlistItems ?? []).filter(\.isYouTube)
+            PlaylistShelf(
+                heading: "Clipuri",
+                items: clips,
+                currentIndex: -1,
+                isPlaying: false,
+                isFocusable: takesFocus,
+                status: youTubeStatus,
+                refocus: shelfFocus,
+                onHoldsFocus: shelfHoldsFocus
+            ) { openInYouTube(clips[$0]) }
+        } else {
+            PlaylistShelf(
+                heading: "Playlist",
+                items: isCurrent ? player.playlistItems : station.playableItems,
                 currentIndex: isCurrent ? player.playlistIndex : -1,
                 isPlaying: isCurrent && player.wantsToPlay,
-                visibleRows: 8.5,
-                onPlay: { index in
-                    if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
-                    showsList = false
-                },
-                onPrevStation: {},
-                onNextStation: {}
-            )
-            .frame(width: 900)
-            .padding(Theme.Spacing.xxl)
-        } else {
-            RecentSongsSheet(
-                station: station,
-                songHistory: appState.songHistory,
-                heardNow: appState.heardClock.heardNow(at:),
-                onAppear: {
-                    Task { await appState.loadSongHistoryIfNeeded(for: station.slug) }
-                },
-                onNearEnd: {
-                    Task { await appState.loadOlderSongHistory(for: station.slug) }
-                }
-            )
+                isFocusable: takesFocus,
+                refocus: shelfFocus,
+                onHoldsFocus: shelfHoldsFocus
+            ) { index in
+                if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
+            }
+        }
+    }
+
+    /// The row holds the focus: the page does, and the screen rests after
+    /// the listener's own delay there, not `RestDelay.soon`, while they
+    /// pick.
+    private func shelfHoldsFocus(_ holds: Bool) {
+        guard holds else { return }
+        isMenuOpen = false
+        onTookFocus()
+        PlayerFocus.shared.set(false)
+        focus.controlsTookFocus()
+    }
+
+    private func openInYouTube(_ item: PlaylistItem) {
+        youTubeStatus = .opening
+        Task {
+            let opened = await YouTubeLink.open(item)
+            youTubeStatus = opened ? nil : .failed
         }
     }
 
@@ -571,8 +615,10 @@ struct HomeChrome: View {
     }
 
     /// The song's like and dislike: not while the API is under
-    /// maintenance.
-    private var showsSongRatings: Bool { appState.maintenance == nil }
+    /// maintenance, nor for YouTube clips, which have no song.
+    private func showsSongRatings(for station: Station?) -> Bool {
+        appState.maintenance == nil && station?.hasOnlyUnplayableItems != true
+    }
 }
 
 /// What takes focus at the top of the home screen (`HomeChrome`).

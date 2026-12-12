@@ -43,8 +43,10 @@ struct RootView: View {
     @State private var restSoon = 0
     /// Changed when a card tunes a station in: the player takes the focus.
     @State private var playFocus: UUID?
-    /// Changed when a card opened a playlist: its items show at once.
-    @State private var listRequest: UUID?
+    /// Changed when a playlist's items, over the station page's band, take
+    /// the focus: its card was pressed, or a playlist of YouTube clips'
+    /// play.
+    @State private var itemsFocus: UUID?
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -86,12 +88,16 @@ struct RootView: View {
                 // Now Playing has its own idle mode; Settings none. It rests
                 // into the home screen's playing screen: not over the
                 // loading or error screen, where nothing plays.
-                isEnabled: !isNowPlayingPresented && !isSettingsPresented && showsHome,
-                clipsStation: clipsStation,
+                // Never over a playlist of YouTube clips, which never plays
+                // here: its page stays, its clips over the band, to pick one
+                // (the user: "test bcev live still freeze the playback while
+                // in screen saver"; "display that playlist so i can pick the
+                // video").
+                isEnabled: !isNowPlayingPresented && !isSettingsPresented && showsHome
+                    && clipsStation == nil,
                 showRequest: restNow,
                 restSoonRequest: restSoon,
-                onWake: wakeFromScreensaver,
-                onOpenClips: { present(from: nil, $0) }
+                onWake: wakeFromScreensaver
             )
             NightCurtain(
                 modes: nightModes,
@@ -102,8 +108,9 @@ struct RootView: View {
         .onChange(of: nightModes.isAsleep) { _, asleep in
             if asleep { fallAsleep() }
         }
-        .onChange(of: appState.currentStation?.id) { _, _ in
+        .onChange(of: appState.currentStation?.id) { previous, _ in
             leaveFullScreenForStationPage()
+            showPageOfTunedClips(after: previous)
         }
         .onChange(of: nightModes.isNightTime, initial: true) { _, night in
             gallery.forceNight(night)
@@ -215,7 +222,7 @@ struct RootView: View {
                 focusRequest: focusRequest,
                 refocus: homeRefocus,
                 playFocus: playFocus,
-                listRequest: listRequest,
+                itemsFocus: itemsFocus,
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
@@ -228,7 +235,7 @@ struct RootView: View {
             // Siri Remote Play/Pause anywhere on the home screen toggles
             // the current station. Now Playing is modal, so it never
             // fires together with the handler there.
-            .onPlayPauseCommand(perform: playPauseOrOpenClips)
+            .onPlayPauseCommand(perform: playPauseOrPickClip)
         }
     }
 
@@ -246,8 +253,11 @@ struct RootView: View {
             // the one that will: its button starts that one.
             playPause {
                 let wasCurrent = tuneIn(station)
-                if station.showsFullScreen {
-                    present(from: nil, station)
+                if station.hasOnlyUnplayableItems {
+                    // Nothing plays here: the clips take the focus (the
+                    // user: "the play button should open the video
+                    // selector").
+                    itemsFocus = UUID()
                 } else if wasCurrent {
                     playback.togglePlayback()
                 }
@@ -262,9 +272,6 @@ struct RootView: View {
             } else {
                 toStation()
             }
-        case let .openPlayer(station):
-            tuneIn(station)
-            present(from: nil, station)
         }
     }
 
@@ -292,7 +299,6 @@ struct RootView: View {
             : appState.previousStation(before: station)
         guard let next else { return }
         tuneIn(next)
-        if next.showsFullScreen { present(from: nil, next) }
     }
 
     /// A press on the card of `station`, in `shelf`: previous / next walk
@@ -300,7 +306,6 @@ struct RootView: View {
     private func pressed(_ station: Station, in shelf: StationShelf) {
         let wasCurrent = tuneIn(station, order: appState.homeOrder)
         switch StationPress.action(
-            showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
             wantsToPlay: playback.wantsToPlay,
             showsVideo: playback.player.isVideoContent
@@ -311,7 +316,6 @@ struct RootView: View {
             settleOnPlayer(station)
         case .watch:
             if station.kind == .playlist { settleOnPlayer(station) } else { restNow += 1 }
-        case .openPlayer: present(from: shelf, station)
         }
     }
 
@@ -323,7 +327,7 @@ struct RootView: View {
     private func settleOnPlayer(_ station: Station) {
         playFocus = UUID()
         if station.kind == .playlist {
-            listRequest = UUID()
+            itemsFocus = UUID()
         } else {
             restSoon += 1
         }
@@ -386,31 +390,43 @@ struct RootView: View {
         return false
     }
 
-    /// Opens Now Playing. `shelf` is the row of the card that was
-    /// pressed, nil for one of the hero's buttons.
     /// Play/Pause on the home screen: the station tuned in plays or pauses;
-    /// a playlist of YouTube clips, which never plays here, opens its clips
-    /// to pick one (the user: "the play button should open the video
-    /// selector").
-    private func playPauseOrOpenClips() {
-        if let clipsStation {
-            present(from: nil, clipsStation)
+    /// a playlist of YouTube clips, which never plays here, shows its page
+    /// with the clips in focus, to pick one (the user: "the play button
+    /// should open the video selector").
+    private func playPauseOrPickClip() {
+        if clipsStation != nil {
+            playFocus = UUID()
+            itemsFocus = UUID()
         } else {
             playPause { playback.togglePlayback() }
         }
     }
 
     /// The station tuned in when it is a playlist of YouTube clips, which
-    /// never plays here: the home screen rests into its clips' page, not
-    /// onto its logo, which looked like a playback stuck (the user: "test
-    /// bcev live still freeze the playback while in screen saver";
-    /// "display that playlist so i can pick the video").
+    /// never plays here.
     private var clipsStation: Station? {
-        guard let station = appState.currentStation, station.showsFullScreen,
-              !playback.wantsToPlay else { return nil }
+        guard let station = appState.currentStation, station.hasOnlyUnplayableItems else { return nil }
         return station
     }
 
+    /// A playlist of YouTube clips reached by any way, the channel keys and
+    /// next or previous on the playing screen included: its page shows,
+    /// the clips over the band, whatever played or was paused before (the
+    /// user: "when i go on the channel test bcev live, that video selector
+    /// is not displayed"; "it shouldn't matter the play state"). Not at
+    /// launch, where the station played last comes back quietly, nor over
+    /// Settings; on the page already, the focus stays where it is, so the
+    /// channels walk on.
+    private func showPageOfTunedClips(after previous: Int?) {
+        let screen = PlayerScreenModel.shared
+        guard previous != nil, !isSettingsPresented, clipsStation != nil,
+              !screen.isPageShown || screen.isResting else { return }
+        playFocus = UUID()
+    }
+
+    /// Opens Now Playing. `shelf` is the row of the card that was
+    /// pressed, nil for one of the hero's buttons.
     private func present(from shelf: StationShelf?, _ station: Station) {
         openedCard = shelf.map { shelf in
             OpenedCard(
@@ -446,11 +462,11 @@ struct RootView: View {
 
     /// A click on the verse of the day: the station in its corner, the one
     /// the station page shows, starts, as its play button starts it; paused,
-    /// it plays on. A playlist of YouTube clips opens its own page.
+    /// it plays on. A playlist of YouTube clips gives its clips the focus.
     private func playFromVerse(_ station: Station) {
         let wasCurrent = tuneIn(station)
-        if station.showsFullScreen {
-            present(from: nil, station)
+        if station.hasOnlyUnplayableItems {
+            itemsFocus = UUID()
         } else if wasCurrent, !playback.wantsToPlay {
             playback.resume()
         }
@@ -650,32 +666,23 @@ private struct HomeScreensaver: View {
     /// Observed: playing or not decides what it rests into.
     @ObservedObject var player: AudioPlayer
     let isEnabled: Bool
-    /// A playlist of YouTube clips tuned in: the rest opens its page, which
-    /// lists them to pick one, and does not rest itself.
-    let clipsStation: Station?
     let showRequest: Int
     let restSoonRequest: Int
     let onWake: () -> Void
-    let onOpenClips: (Station) -> Void
-
-    @ObservedObject private var screen = PlayerScreenModel.shared
 
     var body: some View {
         let rest = HomeRest.plan(isPlaying: player.wantsToPlay, isPaused: player.isPaused,
                                  screensaverDelay: ambient.screensaverDelay,
-                                 verseDelay: ambient.verseDelay,
-                                 hasClips: clipsStation != nil)
+                                 verseDelay: ambient.verseDelay)
         IdleOverlay(
             delay: rest.delay,
-            isEnabled: isEnabled && !screen.showsList,
+            isEnabled: isEnabled,
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
             restsSoonOnPlayer: rest.soonOnPlayer,
-            condition: {
-                player.wantsToPlay || player.isPaused || clipsStation != nil || verses.verse != nil
-            },
+            condition: { player.wantsToPlay || player.isPaused || verses.verse != nil },
             onWake: onWake,
-            onRest: rested
+            onRest: { PlayerScreenModel.shared.rest($0) }
         ) {
             // The home screen's playing screen rests itself (`PlayerScreen`):
             // this one only counts down and catches the press that wakes it.
@@ -684,25 +691,8 @@ private struct HomeScreensaver: View {
         // Its focus catcher holds the focus, out of the home screen's
         // handler: Play/Pause plays or pauses and the screen rests on,
         // marked paused (the user: "when pressing the play/pause button
-        // from screen saver don't go into the station page"). A playlist
-        // of YouTube clips opens its clips instead, from the verse too
-        // (the user: "it's on Bible verse screen and on BCEV Live and
-        // nothing is happening").
-        .onPlayPauseCommand {
-            if let clipsStation {
-                onOpenClips(clipsStation)
-            } else {
-                playback.togglePlayback()
-            }
-        }
-    }
-
-    private func rested(_ phase: RestPhase) {
-        if phase == .resting, let clipsStation {
-            onOpenClips(clipsStation)
-        } else {
-            PlayerScreenModel.shared.rest(phase)
-        }
+        // from screen saver don't go into the station page").
+        .onPlayPauseCommand { playback.togglePlayback() }
     }
 }
 
@@ -713,14 +703,11 @@ enum HomeRest {
     /// (the user: "while being on pause, the screen saver is not
     /// displayed.. it should be displayed after 3s"), or sooner when the
     /// verse's delay is shorter; the verse takes its place after its own
-    /// delay. A playlist of YouTube clips: its clips' page, after the
-    /// screensaver delay. Nothing tuned in, or the screensaver off: the
-    /// verse, after its delay.
+    /// delay. Nothing tuned in, or the screensaver off: the verse, after
+    /// its delay.
     static func plan(isPlaying: Bool, isPaused: Bool, screensaverDelay: TimeInterval,
-                     verseDelay: TimeInterval,
-                     hasClips: Bool = false) -> (delay: TimeInterval, soonOnPlayer: Bool) {
+                     verseDelay: TimeInterval) -> (delay: TimeInterval, soonOnPlayer: Bool) {
         if isPlaying { return (screensaverDelay, true) }
-        if hasClips, screensaverDelay > 0 { return (screensaverDelay, false) }
         guard isPaused, screensaverDelay > 0 else { return (verseDelay, false) }
         let delay = verseDelay > 0 ? min(screensaverDelay, verseDelay) : screensaverDelay
         return (delay, true)

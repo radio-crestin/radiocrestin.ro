@@ -186,6 +186,13 @@ struct Station: Codable, Identifiable, Hashable {
     /// rather than render an empty line they get a typed descriptor: a
     /// playlist summary (playable-item count, or a plain label when there's
     /// nothing to count) or a live-TV label.
+    /// A playlist of YouTube clips, on its band: "25 de clipuri · se deschid
+    /// în YouTube".
+    var youTubeClipsLine: String {
+        let count = (playlistItems ?? []).filter(\.isYouTube).count
+        return RomanianCount.phrase(count, one: "clip", many: "clipuri") + " · se deschid în YouTube"
+    }
+
     var cardSubtitle: String {
         switch kind {
         case .radio:

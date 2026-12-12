@@ -23,6 +23,10 @@ enum HomeLayout {
     /// From the top of the screen to the artist's line, where a playlist
     /// item's scrubber stands (`HomeChrome`).
     static let heroSubtitleTop: CGFloat = AmbientLayout.artistTop
+    /// From the top of the screen to a playlist's row's lower edge
+    /// (`PlaylistShelf`): over the band's glass, as the lyrics stand.
+    static let shelfBottom: CGFloat = AmbientLayout.screenHeight - AmbientLayout.bottomInset
+        - AmbientLayout.artworkSide + BandGlass.overhang.top - 28
 
     /// The play button, larger than the buttons beside it. A little
     /// smaller than Now Playing's, in the measure of the station page's
@@ -158,8 +162,6 @@ enum HomeCommand {
     /// The hero's previous / next button: the station `by` places from
     /// the one it shows plays.
     case skip(from: Station, by: Int)
-    /// Opens the full-screen player: a video or TV station.
-    case openPlayer(Station)
 }
 
 /// The home screen: the list of all the stations, in rows that scroll
@@ -194,8 +196,8 @@ struct HomeView: View {
     /// Changed when a card tuned a station in, or Back woke the playing
     /// screen: the station page opens, its play button in focus.
     var playFocus: UUID? = nil
-    /// Changed when a card opened a playlist: its items show at once.
-    var listRequest: UUID? = nil
+    /// Changed when a playlist's items, over the band, take the focus.
+    var itemsFocus: UUID? = nil
 
     /// The current station's audio, for a playlist's items.
     let player: AudioPlayer
@@ -330,7 +332,7 @@ struct HomeView: View {
                 onCommand: onCommand,
                 refocus: showsStationPage ? refocus : nil,
                 playFocus: chromePlayFocus,
-                listRequest: listRequest,
+                itemsFocus: itemsFocus,
                 onTookFocus: { pageHoldsFocus = true },
                 focusScope: focusScope
             )

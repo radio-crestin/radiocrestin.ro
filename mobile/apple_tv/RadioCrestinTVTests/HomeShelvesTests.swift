@@ -440,15 +440,11 @@ final class HomeLayoutTests: XCTestCase {
 final class StationPressTests: XCTestCase {
 
     private func press(
-        showsFullScreen: Bool = false,
         isCurrent: Bool,
         wantsToPlay: Bool,
         showsVideo: Bool = false
     ) -> StationPress {
-        StationPress.action(
-            showsFullScreen: showsFullScreen, isCurrent: isCurrent,
-            wantsToPlay: wantsToPlay, showsVideo: showsVideo
-        )
+        StationPress.action(isCurrent: isCurrent, wantsToPlay: wantsToPlay, showsVideo: showsVideo)
     }
 
     func test_a_station_plays_in_place() {
@@ -480,16 +476,6 @@ final class StationPressTests: XCTestCase {
         XCTAssertEqual(press(isCurrent: true, wantsToPlay: true, showsVideo: true), .watch)
     }
 
-    /// YouTube clips open the full-screen player, which sends them to the
-    /// YouTube app.
-    func test_a_station_of_youtube_clips_opens_the_full_screen_player() {
-        for isCurrent in [false, true] {
-            XCTAssertEqual(
-                press(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
-                .openPlayer
-            )
-        }
-    }
 }
 
 /// What Back does on the home screen.
@@ -964,20 +950,11 @@ final class VideoRestTests: XCTestCase {
 /// When the home screen rests: soon after a pause on the player too.
 final class HomeRestTests: XCTestCase {
 
-    private func plan(playing: Bool = false, paused: Bool = false, clips: Bool = false,
+    private func plan(playing: Bool = false, paused: Bool = false,
                       screensaver: TimeInterval = 300, verse: TimeInterval = 60)
         -> (delay: TimeInterval, soonOnPlayer: Bool) {
         HomeRest.plan(isPlaying: playing, isPaused: paused,
-                      screensaverDelay: screensaver, verseDelay: verse, hasClips: clips)
-    }
-
-    /// A playlist of YouTube clips tuned in: its clips' page opens after
-    /// the screensaver delay, not the verse's.
-    func test_a_playlist_of_clips_opens_its_page_after_the_screensaver_delay() {
-        let rest = plan(clips: true)
-        XCTAssertEqual(rest.delay, 300)
-        XCTAssertFalse(rest.soonOnPlayer)
-        XCTAssertEqual(plan(clips: true, screensaver: 0).delay, 60, "the screensaver off: after the verse's delay")
+                      screensaverDelay: screensaver, verseDelay: verse)
     }
 
     func test_playing_rests_after_the_screensaver_delay_and_soon_on_the_player() {

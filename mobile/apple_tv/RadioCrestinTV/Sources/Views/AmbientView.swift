@@ -450,13 +450,19 @@ struct AmbientNowPlaying: View {
 
     /// The song; the station's name without one, and while the band leads
     /// with the station.
-    private var title: String { hasSong && !leadsWithStation ? songTitle : station.title }
+    /// A playlist of YouTube clips plays nothing here: its band asks for a
+    /// clip (`PlaylistShelf` over it), its name the line above.
+    private var title: String {
+        if station.hasOnlyUnplayableItems, !leadsWithStation { return "Alege un clip" }
+        return hasSong && !leadsWithStation ? songTitle : station.title
+    }
 
     /// The artist; while the band leads with the station, the song under
     /// its name. On the station page, a playlist item's progress stands
     /// in its place.
     private var artist: String {
         if showsItemProgress { return "" }
+        if station.hasOnlyUnplayableItems, !leadsWithStation { return station.youTubeClipsLine }
         return leadsWithStation ? playingLine : NowPlayingLines.artist(station)
     }
 
