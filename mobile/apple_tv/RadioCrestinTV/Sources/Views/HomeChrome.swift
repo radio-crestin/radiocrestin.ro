@@ -315,6 +315,9 @@ struct HomeChrome: View {
         if fire.showsButton { rows.append(.fireplace) }
         if station != nil { rows.append(.sleep) }
         rows.append(.allSettings)
+        // Last, as tvOS's own sheets end (the user: "in the settings, the
+        // last option should be to close it").
+        rows.append(.closeMenu)
         return rows
     }
 
@@ -326,10 +329,7 @@ struct HomeChrome: View {
                 .focused($focused, equals: row)
                 .onMoveCommand { menuMoved($0, from: row, rows: rows) }
                 // Back: the menu closes, the focus on Settings.
-                .onExitCommand {
-                    isMenuOpen = false
-                    focused = .settings
-                }
+                .onExitCommand(perform: closeMenu)
         }
     }
 
@@ -362,20 +362,33 @@ struct HomeChrome: View {
             FireplaceMenuRow(settings: fireplace)
         case .sleep:
             SleepMenuRow(nightModes: nightModes)
-        default:
+        case .allSettings:
             CornerMenuRow(icon: "gearshape", title: "Toate setările", action: onOpenSettings)
+        case .closeMenu:
+            CornerMenuRow(icon: "checkmark", title: "Gata", action: closeMenu)
+        default:
+            EmptyView()
         }
+    }
+
+    /// The menu closes, the focus back on Settings.
+    private func closeMenu() {
+        isMenuOpen = false
+        focused = .settings
     }
 
     /// Inside the menu, the remote moves along its rows, one at a time (left
     /// to the focus engine, a row over the page's lines went to them): Down
-    /// from the first row goes back to Settings, the menu still open, Up
-    /// goes on to the next row, Left leaves it for the favorite.
+    /// from the first row goes back to Settings and closes it (the user:
+    /// "when going out of it, close it automatically"), Up goes on to the
+    /// next row, Left leaves it for the favorite.
     private func menuMoved(_ direction: MoveCommandDirection, from row: Control, rows: [Control]) {
         guard let index = rows.firstIndex(of: row) else { return }
         switch direction {
+        case .down where index > 0:
+            focused = rows[index - 1]
         case .down:
-            focused = index > 0 ? rows[index - 1] : .settings
+            closeMenu()
         case .up where index < rows.count - 1:
             focused = rows[index + 1]
         case .left:
@@ -560,7 +573,7 @@ struct HomeChrome: View {
 enum HomeControl: Hashable {
     case favorite, settings
     /// The rows of the menu under Settings (`isInMenu`).
-    case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, sleep, allSettings
+    case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, sleep, allSettings, closeMenu
     case previous, play, next, like, dislike
     /// A playlist item's progress, over the buttons.
     case scrubber
@@ -569,7 +582,7 @@ enum HomeControl: Hashable {
     /// A row of the menu that opens above Settings.
     var isInMenu: Bool {
         [.list, .share, .reviews, .subtitles, .lyrics, .reportLyrics, .fireplace,
-         .sleep, .allSettings]
+         .sleep, .allSettings, .closeMenu]
             .contains(self)
     }
 

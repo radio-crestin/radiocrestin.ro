@@ -561,7 +561,7 @@ final class HomeControlRestoreTests: XCTestCase {
         }
         // A row of Settings' menu: Settings, the menu opening again.
         for row: HomeControl in [.list, .share, .subtitles, .lyrics, .fireplace,
-                                 .sleep, .allSettings] {
+                                 .sleep, .allSettings, .closeMenu] {
             XCTAssertEqual(restored(row), .settings)
         }
         XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
