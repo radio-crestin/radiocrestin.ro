@@ -1,5 +1,5 @@
 import { CONSTANTS } from "@/constants/constants";
-import type { IReview, IStation } from "@/models/Station";
+import type { IReview, IStation, IStationGroup } from "@/models/Station";
 import { captureException } from "@/utils/posthog";
 import {
   API_BASE,
@@ -8,6 +8,12 @@ import {
   parseJsonOrThrowTransient,
   timeoutSignal,
 } from "@/services/http";
+import {
+  maintenanceFromBody,
+  maintenanceFromResponse,
+  reportMaintenance,
+  type IMaintenance,
+} from "@/services/maintenance";
 
 export { isTransientHttpStatus };
 
@@ -30,15 +36,41 @@ const getFallbackStations = async () => {
       "@/data/fallback-stations.json"
     );
     return {
-      stations: fallbackData?.data?.stations || [],
-      station_groups: fallbackData?.data?.station_groups || [],
+      stations: (fallbackData?.data?.stations || []) as unknown as IStation[],
+      station_groups: (fallbackData?.data?.station_groups || []) as unknown as IStationGroup[],
     };
   } catch {
-    return { stations: [], station_groups: [] };
+    return { stations: [] as IStation[], station_groups: [] as IStationGroup[] };
   }
 };
 
-export const getStations = async () => {
+/** The maintenance an answer announces, reported to the listeners; null for any other answer. */
+const reported = (info: IMaintenance | null) => {
+  if (info) reportMaintenance(info);
+  return info;
+};
+
+const responseMaintenance = async (response: Response) =>
+  reported(await maintenanceFromResponse(response));
+
+const bodyMaintenance = (data: unknown) => reported(maintenanceFromBody(data));
+
+export interface IStationsResult {
+  stations: IStation[];
+  station_groups: IStationGroup[];
+  /** True when the API answered with its stations; false for the bundled fallback. */
+  fromApi: boolean;
+  /** Set when the API is in maintenance; the stations are then the fallback. */
+  maintenance: IMaintenance | null;
+}
+
+const fallbackResult = async (maintenance: IMaintenance | null = null): Promise<IStationsResult> => ({
+  ...(await getFallbackStations()),
+  fromApi: false,
+  maintenance,
+});
+
+export const getStations = async (): Promise<IStationsResult> => {
   const endpoint = `${CONSTANTS.API_ENDPOINT}?timestamp=${getTimestamp()}`;
   const isClient = typeof window !== "undefined";
   try {
@@ -51,29 +83,34 @@ export const getStations = async () => {
     });
 
     if (!response.ok) {
-      if (isTransientHttpStatus(response.status)) {
-        return getFallbackStations();
+      const maintenance = await responseMaintenance(response);
+      if (maintenance || isTransientHttpStatus(response.status)) {
+        return fallbackResult(maintenance);
       }
       const body = await response.text().catch(() => "(unreadable)");
       throw new Error(`HTTP ${response.status} from ${endpoint}: ${body}`);
     }
 
     const data = await parseJsonOrThrowTransient(response);
+    const maintenance = bodyMaintenance(data);
+    if (maintenance) return fallbackResult(maintenance);
 
     const stations = (data?.data?.stations || []).filter(isShownOnWeb);
     if (stations.length === 0) {
-      return getFallbackStations();
+      return fallbackResult();
     }
 
     return {
       stations,
       station_groups: data?.data?.station_groups || [],
+      fromApi: true,
+      maintenance: null,
     };
   } catch (error) {
     if (!isTransient(error)) {
       captureException(error, `getStations failed [${endpoint}]`);
     }
-    return getFallbackStations();
+    return fallbackResult();
   }
 };
 
@@ -95,6 +132,7 @@ export const getStationsMetadata = async (
     });
 
     if (!response.ok) {
+      if (await responseMaintenance(response)) return [];
       // 400 usually means client clock is skewed — skip silently
       if (response.status === 400) return [];
       if (isTransientHttpStatus(response.status)) return [];
@@ -103,6 +141,7 @@ export const getStationsMetadata = async (
     }
 
     const data = await parseJsonOrThrowTransient(response);
+    if (bodyMaintenance(data)) return [];
     return data?.data?.stations_metadata || [];
   } catch (error) {
     if (!isTransient(error)) {
@@ -156,12 +195,14 @@ export const getStationSongHistory = async (
     });
 
     if (!response.ok) {
+      if (await responseMaintenance(response)) return null;
       if (isTransientHttpStatus(response.status)) return null;
       const body = await response.text().catch(() => "(unreadable)");
       throw new Error(`HTTP ${response.status} from ${endpoint}: ${body}`);
     }
 
     const data = await parseJsonOrThrowTransient(response);
+    if (bodyMaintenance(data)) return null;
     return data?.data?.stations_metadata_history || null;
   } catch (error) {
     if (!isTransient(error)) {
@@ -188,12 +229,14 @@ export const getStationReviews = async (
     });
 
     if (!response.ok) {
+      if (await responseMaintenance(response)) return [];
       if (isTransientHttpStatus(response.status)) return [];
       const body = await response.text().catch(() => "(unreadable)");
       throw new Error(`HTTP ${response.status} from ${endpoint}: ${body}`);
     }
 
     const data = await parseJsonOrThrowTransient(response);
+    if (bodyMaintenance(data)) return [];
     return data?.data?.reviews || [];
   } catch (error) {
     if (!isTransient(error)) {
