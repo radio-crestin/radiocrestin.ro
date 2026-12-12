@@ -1,10 +1,12 @@
 """A station owner's "Reviews": the public (verified) reviews of its stations, newest first, with views for the
 written ones still waiting for a reply, and filters by station and song (`?station=<id>`, `?song=<id>`: the songs
-page links here). A review's page reads as an email thread (templates/partners/admin/review_thread.html): the
-listener's message first, the station's reply under it as a reply; without a reply (or while "Edit reply" is open)
-the reply box sits there, saved in place with htmx (the page then shows it: `ui:saved`); "Delete reply" asks in a
-dialog. The reply is public at once (services/reviews.py); a reply the team hid only shows, muted. The reviewer's
-address, IP and device, and the other technical fields, are never shown to partners.
+page links here; `?listener=<review id>`: that review's listener's, from its page). A review's page is one
+conversation, as staff's (radio_crestin admin/review_page.py): the listener's message in a card, the station's reply
+in a band under it; without a reply (or while "Edit reply" is open) the reply box sits there, a mail composer, saved
+in place with htmx (the page then shows it: `ui:saved`); "Delete reply" asks in a dialog. The rail beside it goes to
+the next unopened review, the newer and the older one, and back to the list, and gives the station's rating and the
+listener's other reviews. The reply is public at once (services/reviews.py); a reply the team hid only shows, muted.
+The reviewer's address, IP and device, and the other technical fields, are never shown to partners.
 
 Unopened: a review with a message the owner hasn't opened yet is marked in the list (an accent dot, its text bold)
 and counted on the sidebar's "Reviews" (partners/badges.py); "Unopened" is the list's first view while there are
@@ -24,6 +26,7 @@ from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
@@ -33,7 +36,8 @@ from superapp.apps.admin_portal.ui import record_views
 from superapp.apps.admin_portal.ui.htmx import is_speculation
 from superapp.apps.admin_portal.ui.list_views import VIEW_VAR
 from superapp.apps.admin_portal.ui.pages import QuickFilter
-from superapp.apps.radio_crestin.admin import confirm
+from superapp.apps.radio_crestin.admin import confirm, review_page
+from superapp.apps.radio_crestin.admin.review_page import reviewer_name
 from superapp.apps.radio_crestin.admin.reviews import review_tab_title, stars_text
 from superapp.apps.radio_crestin.models import Songs, Stations
 from superapp.apps.radio_crestin.models.reviews import MAX_STATION_REPLY_LENGTH
@@ -65,13 +69,6 @@ class ReplyForm(forms.Form):
         label=_('Your reply'), max_length=MAX_STATION_REPLY_LENGTH, strip=True,
         error_messages={'required': REFUSALS['empty'], 'max_length': REFUSALS['too_long']},
     )
-
-
-def reviewer_name(review) -> str:
-    """The listener's name as the website shows it: the app user's first name, else "Anonymous listener" (never an
-    address)."""
-    first_name = (getattr(review.user, 'first_name', '') or '').strip() if review.user_id else ''
-    return first_name or str(_('Anonymous listener'))
 
 
 def is_htmx(request) -> bool:
@@ -114,11 +111,38 @@ class SongFilter(admin.SimpleListFilter):
         return queryset.filter(song_id=int(value)) if value and value.isdigit() else queryset
 
 
+class ListenerFilter(admin.SimpleListFilter):
+    """The reviews written by the listener of one review (its page's "other reviews by this listener"): by its app
+    login or its device, which are never shown; only while one is chosen."""
+
+    title = _('Listener')
+    parameter_name = 'listener'
+
+    def lookups(self, request, model_admin):
+        # Never empty while one is chosen: Django applies only a filter that has choices (another owner's review:
+        # nothing listed).
+        if not self.value():
+            return []
+        review = self.chosen(model_admin.get_queryset(request))
+        return [(self.value(), reviewer_name(review) if review else _('Anonymous listener'))]
+
+    def queryset(self, request, queryset):
+        if not self.value():
+            return queryset
+        review = self.chosen(queryset)
+        same = review_page.same_listener(review) if review else None
+        return queryset.filter(same) if same is not None else queryset.none()
+
+    def chosen(self, reviews):
+        value = self.value()
+        return reviews.filter(pk=int(value)).first() if value and value.isdigit() else None
+
+
 @admin.register(PartnerReview, site=superapp_admin_site)
 class PartnerReviewAdmin(PartnerModelAdmin):
     # The song (when the review is about one) shows in the review's own cell, so the review keeps the room.
     list_display = ('review_cell', 'reply_status', 'station_name', 'created_at')
-    list_filter = (StationFilter, SongFilter)
+    list_filter = (StationFilter, SongFilter, ListenerFilter)
     list_select_related = ('station', 'song__artist')
     search_fields = ('message', 'station_reply', 'song__name')
     ordering = ('-created_at', '-pk')
@@ -134,12 +158,13 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     ui_empty_text = _('Reviews appear here when listeners rate your stations on the website or in the apps.')
     # The unopened ones first while there are any (changelist_view shows all once they're opened).
     ui_default_view = 'unopened'
-    # The list's review column and the review's thread: reviews.css; ⌘/Ctrl+Enter in the reply box: reviews.js. A page
-    # with its own stylesheet loads in full, not swapped in by boosted navigation (which keeps the previous page's head).
+    # The review's page: review_page.css (staff's too); the list's review column and the reply box: reviews.css; the
+    # box's keys, height and count: reviews.js. A page with its own stylesheet loads in full, not swapped in by boosted
+    # navigation (which keeps the previous page's head).
     ui_boost = False
 
     class Media:
-        css = {'all': ('partners/reviews.css',)}
+        css = {'all': (review_page.CSS, 'partners/reviews.css')}
         js = ('partners/reviews.js',)
 
     def partner_queryset(self, request, queryset):
@@ -214,22 +239,45 @@ class PartnerReviewAdmin(PartnerModelAdmin):
         return ((None, {'fields': ('message_text',)}),)
 
     def ui_record_context(self, request, obj, context):
-        """The theme's record page with the thread as its only content: no field rows, no "Details" rail (the ID,
-        dates and the technical fields are staff's); the tab says "Review of <station> | Reviews"."""
+        """The theme's record page with the conversation as its content (review_page.py): the card in the main
+        column, the rail beside it; no field rows, no "Details" (the ID, dates and the technical fields are staff's).
+        The tab says "Review of <station> | Reviews"."""
         found = super().ui_record_context(request, obj, context)
         editing = request.GET.get('reply') == 'edit'
         found.update(ui_main_modules=[], ui_rail_modules=[], ui_details_rows=[], ui_detail_sections=[],
                      ui_key_facts=[], ui_cards={'before': {}, 'end': [self.thread_html(request, obj, editing)],
-                                                'aside': []}, **review_tab_title(obj))
+                                                'aside': [self.rail_html(request, obj)]}, **review_tab_title(obj))
         return found
 
     def thread_html(self, request, review, editing=False):
-        return render_to_string('partners/admin/review_thread.html', {
-            **self.reply_context(request, review, editing),
-            'reviewer': reviewer_name(review),
-            'reviewer_initial': reviewer_name(review)[:1].upper(),
-            'stars': stars_text(review.stars),
-        }, request=request)
+        return review_page.card_html(request, review, 'partners/admin/review_reply.html',
+                                     self.reply_context(request, review, editing))
+
+    def rail_html(self, request, review):
+        """Where to go next (the next unopened review first), the station's rating and the listener's other reviews,
+        among the owner's public reviews."""
+        owned = self.get_queryset(request)
+        newer, older = review_page.neighbours(owned, review)
+        unopened = owned.filter(reviews.UNOPENED).exclude(pk=review.pk).order_by('-created_at', '-pk').only('pk')
+        unopened = unopened.first()
+        numbers = review_page.station_numbers(owned, review.station)
+        changelist = reverse('admin:partners_partnerreview_changelist')
+
+        def page(found):
+            return review_page.keeping_list(self._url('change', found), request) if found else ''
+
+        def listing(**params):
+            return f'{changelist}?{urlencode({**params, VIEW_VAR: "all"})}'
+
+        return review_page.rail_html(
+            request, newer_url=page(newer), older_url=page(older),
+            back_url=review_page.back_to_list(changelist, request),
+            unopened={'url': page(unopened), 'left': reviews.unopened_count(owner_for(request)) if unopened else 0},
+            station=review.station, station_count=numbers['count'], station_average=numbers['average'],
+            station_reviews_url=listing(station=review.station_id),
+            listener_count=review_page.listener_count(owned, review), listener_url=listing(listener=review.pk),
+            listener_first_text=_("This listener's first review of your stations."),
+        )
 
     def reply_context(self, request, review, editing=False, form=None):
         """The reply under the message: shown, or the box (no reply yet, or `editing`); never for a hidden one."""
@@ -243,7 +291,6 @@ class PartnerReviewAdmin(PartnerModelAdmin):
             'reply_url': self._url('reply', review),
             'remove_url': self._url('remove_reply', review),
             'change_url': self._url('change', review),
-            'station_initial': review.station.title[:1].upper(),
         }
 
     def get_ui_detail_title(self, request, obj):
