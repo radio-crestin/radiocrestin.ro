@@ -16,6 +16,7 @@ import {
   isShownOnWeb,
   isTransientHttpStatus,
 } from "@/services/getStations";
+import { onMaintenance, type IMaintenance } from "@/services/maintenance";
 
 // Minimal Response-like object. `text()` returns the raw body; `json()` is
 // intentionally NOT used by the code under test anymore (it parses text itself).
@@ -155,6 +156,70 @@ describe("getStationReviews", () => {
       makeResponse(200, JSON.stringify({ data: { reviews: [{ id: 1, stars: 5 }] } })),
     );
     expect(await getStationReviews(61)).toEqual([{ id: 1, stars: 5 }]);
+  });
+});
+
+describe("an API in maintenance (Cloudflare's 404 JSON)", () => {
+  const MAINTENANCE_BODY = JSON.stringify({
+    error: "maintenance",
+    message: "Serverele Radio Creștin sunt în mentenanță.",
+    messages: { ro: "Serverele Radio Creștin sunt în mentenanță.", en: "Under maintenance." },
+    retry_after_seconds: 300,
+    until: null,
+    data: null,
+    errors: [{ message: "…", extensions: { code: "SERVICE_UNAVAILABLE", maintenance: true } }],
+  });
+  const reported = vi.fn<(info: IMaintenance) => void>();
+  let stop: () => void;
+  beforeEach(() => {
+    reported.mockReset();
+    stop = onMaintenance(reported);
+  });
+  afterEach(() => stop());
+
+  it("getStations: the bundled stations, the maintenance, nothing sent to PostHog", async () => {
+    setFetch(async () => makeResponse(404, MAINTENANCE_BODY));
+    const result = await getStations();
+    expect(result.stations.length).toBeGreaterThan(0);
+    expect(result.fromApi).toBe(false);
+    expect(result.maintenance?.messages.en).toBe("Under maintenance.");
+    expect(reported).toHaveBeenCalledTimes(1);
+    expect(captureExceptionMock).not.toHaveBeenCalled();
+  });
+
+  it("getStations: a 200 with the maintenance body counts too", async () => {
+    setFetch(async () => makeResponse(200, MAINTENANCE_BODY));
+    const result = await getStations();
+    expect(result.maintenance).not.toBeNull();
+    expect(result.fromApi).toBe(false);
+  });
+
+  it("getStations: a 5xx, a timeout or another 404 is not maintenance", async () => {
+    setFetch(async () => makeResponse(503, "<html>503</html>"));
+    expect((await getStations()).maintenance).toBeNull();
+    setFetch(async () => makeResponse(404, '{"detail":"Not found."}'));
+    expect((await getStations()).maintenance).toBeNull();
+    setFetch(async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    const timedOut = await getStations();
+    expect(timedOut.maintenance).toBeNull();
+    expect(timedOut.fromApi).toBe(false);
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it("getStations: a normal answer is fromApi, without maintenance", async () => {
+    setFetch(async () => makeResponse(200, JSON.stringify({ data: { stations: [{ id: 1, slug: "a" }] } })));
+    expect(await getStations()).toMatchObject({ fromApi: true, maintenance: null });
+  });
+
+  it("metadata, song history and reviews: empty, reported, nothing sent to PostHog", async () => {
+    setFetch(async () => makeResponse(404, MAINTENANCE_BODY));
+    expect(await getStationsMetadata()).toEqual([]);
+    expect(await getStationSongHistory("radio-a")).toBeNull();
+    expect(await getStationReviews(61)).toEqual([]);
+    expect(reported).toHaveBeenCalledTimes(3);
+    expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 });
 

@@ -5,7 +5,7 @@ import { cleanStationsMetadata, stationsInGroup, toIslandStations } from "@/util
 import { SEO_RADIO_COPII } from "@/utils/seo";
 import type { IStation } from "@/models/Station";
 
-const { stations: rawStations, station_groups } = await getStations();
+const { stations: rawStations, station_groups, maintenance } = await getStations();
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
 const groupStations = stationsInGroup(stations, station_groups, "copii");
@@ -40,6 +40,7 @@ const faqs = [
   h1="Radio creștin pentru copii"
   lead="Ascultă gratuit cântece creștine, povestiri din Biblie și emisiuni pentru cei mici. Poți lăsa radioul pornit acasă, în mașină sau înainte de culcare."
   stations={toIslandStations(stations)}
+  maintenance={maintenance}
   groupStations={groupStations}
   stationsHeading="Posturi creștine pentru copii"
   variant="kids"

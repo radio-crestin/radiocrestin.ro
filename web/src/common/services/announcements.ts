@@ -11,6 +11,7 @@ import type {
 import { captureException, getUserId, trackAnnouncement } from "@/utils/posthog";
 import { placementOf } from "@/utils/announcements";
 import { SAFE_SLUG } from "@/utils/announcementsPrepaint";
+import { maintenanceFromText } from "@/services/maintenance";
 import {
   API_BASE,
   isTransient,
@@ -81,6 +82,12 @@ const readListForBuild = async (): Promise<IAnnouncementsResponse | string> => {
       signal: timeoutSignal(BUILD_TIMEOUT_MS),
     });
     const body = await response.text();
+    if (!response.ok && maintenanceFromText(body)) {
+      // The servers are in a planned maintenance: build without announcements instead of
+      // failing every deploy until they're back (the next deploy brings the cards back).
+      console.warn(`[announcements] ${LIST_URL} is in maintenance: building with no announcements`);
+      return EMPTY_ANNOUNCEMENTS;
+    }
     if (!response.ok) return `HTTP ${response.status}: ${body.slice(0, 200)}`;
     try {
       return toResponse(JSON.parse(body)) ?? `no announcements list in: ${body.slice(0, 200)}`;

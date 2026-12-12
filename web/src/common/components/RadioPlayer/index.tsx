@@ -40,16 +40,22 @@ import { HlsSongTimeline, parseSongBoundaries, songFromHint } from "@/utils/hlsS
 import { hlsStartVariantUrl, isHlsStartVariantUrl } from "@/utils/hlsStartVariant";
 import type { ISongBoundary } from "@/utils/hlsSongTimeline";
 import { getAdjacentStation } from "@/utils/stationQueue";
+import {
+  HLS_FREE_RECOVERY_BUFFER_S,
+  STREAM_TYPE,
+  firstStreamType,
+  hlsAnswerIsMaintenance,
+  hlsErrorAction,
+  nextStreamType,
+} from "@/utils/playerStreams";
+import MaintenanceNotice from "@/components/MaintenanceNotice";
 import SkipPreviousIcon from "@/icons/SkipPrevious";
 import SkipNextIcon from "@/icons/SkipNext";
 
-enum STREAM_TYPE {
-  HLS = "HLS",
-  PROXY = "proxied_stream",
-  ORIGINAL = "direct_stream",
-}
-
 const MAX_MEDIA_RETRIES = 20;
+
+const streamTypesOf = (station: { station_streams?: IStationStreams[] }) =>
+  (station.station_streams ?? []).map((stream) => stream.type);
 
 // No silent audio hack needed — we keep the HLS instance alive on pause
 // (with hls.stopLoad() to stop bandwidth) so the audio element stays
@@ -75,8 +81,22 @@ export default function RadioPlayer() {
   // 10s metadata poll between registrations never leaves them stale.
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
+  // The API says the servers are in maintenance: streams still play (HLS
+  // skipped), what only the API knows is hidden.
+  const inMaintenance = !!ctx.maintenance;
+  const isInMaintenance = () => !!ctxRef.current.maintenance;
   const retriesRef = useRef(MAX_MEDIA_RETRIES);
-  const [streamState, setStreamState] = useState<{ type: STREAM_TYPE; slug: string } | null>(null);
+  // `maintenance`: whether the API was in maintenance when this type was
+  // picked; a play after that changes starts from the best stream again.
+  const [streamState, setStreamState] = useState<{
+    type: STREAM_TYPE;
+    slug: string;
+    maintenance: boolean;
+  } | null>(null);
+  const selectStream = (type: STREAM_TYPE | null) => {
+    setStreamState(type ? { type, slug: station.slug, maintenance: isInMaintenance() } : null);
+    setHlsActive(type === STREAM_TYPE.HLS);
+  };
   const streamType = streamState?.slug === station.slug ? streamState?.type ?? null : null;
   const favouriteItems = useFavourite((s) => s.favouriteItems);
   const toggleFavourite = useFavourite((s) => s.toggleFavourite);
@@ -227,20 +247,8 @@ export default function RadioPlayer() {
     const audio = document.getElementById("audioPlayer") as HTMLAudioElement;
     if (audio) audio.volume = playerVolume / 100;
 
-    const preferredStreamOrder = [
-      STREAM_TYPE.HLS,
-      STREAM_TYPE.PROXY,
-      STREAM_TYPE.ORIGINAL,
-    ];
-
-    const availableStreamType = preferredStreamOrder.find((type) =>
-      station.station_streams.some(
-        (stream: IStationStreams) => stream.type === type,
-      ),
-    );
-
-    setStreamState(availableStreamType ? { type: availableStreamType, slug: station.slug } : null);
-    setHlsActive(availableStreamType === STREAM_TYPE.HLS);
+    // While the API is in maintenance the HLS origin is too: start from the next stream
+    selectStream(firstStreamType(streamTypesOf(station), isInMaintenance()));
 
     return () => {
       setStreamState(null);
@@ -380,7 +388,7 @@ export default function RadioPlayer() {
 
   // Load the recent-songs list for the expanded panel (category pages only)
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || inMaintenance) return;
     let cancelled = false;
     setHistoryLoading(true);
     setHistory(null);
@@ -405,7 +413,7 @@ export default function RadioPlayer() {
     return () => {
       cancelled = true;
     };
-  }, [expanded, station.slug]);
+  }, [expanded, station.slug, inMaintenance]);
 
   // While the menu/panel is open, a transparent backdrop shields the page:
   // an outside tap lands on it and only dismisses — it never activates the
@@ -502,11 +510,6 @@ export default function RadioPlayer() {
   // Maximum seconds without a new fragment loaded before we consider HLS stuck
   // (e.g. transcoder restart producing a broken m3u8). After this, fall back.
   const HLS_STUCK_TIMEOUT_MS = 15_000;
-
-  // Buffered audio above which an in-place network recovery is free (doesn't
-  // spend hlsRecoveryRef): more than one hls.js retry cycle (~18s), so the
-  // listener hears nothing while it runs.
-  const HLS_FREE_RECOVERY_BUFFER_S = 20;
 
   const HLS_CONFIG: Partial<HlsConfig> = {
     // Play 2 minutes behind the live edge so metadata (fetched with the
@@ -718,71 +721,51 @@ export default function RadioPlayer() {
     audio.addEventListener("timeupdate", syncHeardSong);
 
     let isRecovering = false;
+    // Set once this instance hands over to another stream: later events of
+    // the same failure must not hand over again (and skip a stream type).
+    let handedOver = false;
     hls.on(Hls.Events.ERROR, function (event, data) {
-      if (hls !== hlsInstanceRef.current) return;
-      if (!data.fatal || isRecovering) return;
-      isRecovering = true;
+      if (hls !== hlsInstanceRef.current || isRecovering || handedOver) return;
+      const httpStatus = data.response?.code;
+      const maintenance =
+        data.type === Hls.ErrorTypes.NETWORK_ERROR && hlsAnswerIsMaintenance(data.networkDetails);
+      const bufferedAhead = hls.mainForwardBufferInfo?.len ?? 0;
+      const action = hlsErrorAction({
+        type: data.type,
+        details: data.details,
+        fatal: data.fatal,
+        httpStatus,
+        manifestParsed,
+        startVariant: isHlsStartVariantUrl(hls_stream_url),
+        maintenance,
+        recoveries: hlsRecoveryRef.current,
+        bufferedAhead,
+      });
+      if (action === "ignore") return;
       clearHlsTimeout();
 
       const errorInfo = `HLS Fatal error - station: ${station.title}, type: ${data.type}, details: ${data.details}`;
 
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-        // Corrupt segment: recoverMediaError() would re-download the same bad bytes
-        if (data.details === Hls.ErrorDetails.FRAG_PARSING_ERROR) {
-          console.warn(`[HLS] Corrupt segment, switching stream:`, data.details);
-          isRecovering = false;
-          captureException(new Error(errorInfo));
-          retryMechanismRef.current();
+      switch (action) {
+        case "load-live-playlist":
+          // The origin doesn't publish the start variant for this station (yet):
+          // reload it from index.m3u8 instead of cycling to the next stream type
+          console.warn(`[HLS] Start variant missing (HTTP 404), loading index.m3u8`);
+          handedOver = true;
+          noStartVariantSlugsRef.current.add(station.slug);
+          setLoadKey((k) => k + 1);
           return;
-        }
-
-        // Other media errors (buffer issues): MediaSource reset helps
-        if (hlsRecoveryRef.current < 3) {
+        case "recover-media":
           hlsRecoveryRef.current++;
+          isRecovering = true;
           console.warn(`[HLS] Recovering media error (attempt ${hlsRecoveryRef.current}):`, data.details);
           hls.recoverMediaError();
           setTimeout(() => { isRecovering = false; }, 100);
           return;
-        }
-      }
-
-      // Network errors
-      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-        const httpStatus = data.response?.code;
-        // The origin doesn't publish the start variant for this station (yet):
-        // reload it from index.m3u8 instead of cycling to the next stream type
-        if (
-          data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR &&
-          httpStatus === 404 &&
-          isHlsStartVariantUrl(hls_stream_url)
-        ) {
-          console.warn(`[HLS] Start variant missing (HTTP 404), loading index.m3u8`);
-          isRecovering = false;
-          noStartVariantSlugsRef.current.add(station.slug);
-          setLoadKey((k) => k + 1);
-          return;
-        }
-
-        // Permanent HTTP errors — in-place retry cannot help
-        if (httpStatus === 403 || httpStatus === 410) {
-          console.warn(`[HLS] Permanent network error (HTTP ${httpStatus}, ${data.details}), switching stream`);
-          isRecovering = false;
-          captureException(new Error(errorInfo));
-          retryMechanismRef.current();
-          return;
-        }
-
-        // Transient errors (400, 404, timeouts, network hiccups) — recoverable.
-        // 400/404 often happen during transcoder restarts when a new m3u8 arrives
-        // referencing segments that don't exist yet. Restarting from live edge helps.
-        // With the 2-minute buffer playback rarely stalls, so onPlaying (which
-        // refills the budget) may not fire for hours: retries that run while
-        // plenty is buffered are free, or spaced-out origin hangs would add up
-        // to a needless switch to the MP3 stream.
-        const bufferedAhead = hls.mainForwardBufferInfo?.len ?? 0;
-        const freeRecovery = bufferedAhead > HLS_FREE_RECOVERY_BUFFER_S;
-        if (freeRecovery || hlsRecoveryRef.current < 3) {
+        case "recover-network": {
+          const freeRecovery = bufferedAhead > HLS_FREE_RECOVERY_BUFFER_S;
           if (!freeRecovery) hlsRecoveryRef.current++;
+          isRecovering = true;
           const attempt = freeRecovery
             ? `${Math.round(bufferedAhead)}s buffered`
             : `attempt ${hlsRecoveryRef.current}`;
@@ -792,12 +775,17 @@ export default function RadioPlayer() {
           setTimeout(() => { isRecovering = false; }, 100);
           return;
         }
+        default:
+          handedOver = true;
+          if (maintenance) {
+            // Planned, not a fault: nothing to report
+            console.warn(`[HLS] Origin in maintenance (HTTP ${httpStatus}, ${data.details}), switching stream`);
+          } else {
+            console.warn(`[HLS] ${data.details} (HTTP ${httpStatus}), switching stream`);
+            captureException(new Error(errorInfo));
+          }
+          retryMechanismRef.current();
       }
-
-      // Recovery exhausted or unknown error — fall back to stream cycling
-      isRecovering = false;
-      captureException(new Error(errorInfo));
-      retryMechanismRef.current();
     });
 
     return () => {
@@ -830,6 +818,11 @@ export default function RadioPlayer() {
         incrementPlayCount(station.slug);
         trackListeningStarted(station.slug, station.title, station.id);
         listeningStartRef.current = { time: Date.now(), slug: station.slug, title: station.title, id: station.id };
+        // Maintenance began or ended since the stream was picked: start from
+        // the best stream for now (no HLS during it, HLS again after it)
+        if (streamState && streamState.slug === station.slug && streamState.maintenance !== isInMaintenance()) {
+          selectStream(firstStreamType(streamTypesOf(station), isInMaintenance()));
+        }
         setLoadKey(k => k + 1);
         break;
       case PLAYBACK_STATE.STOPPED:
@@ -901,17 +894,7 @@ export default function RadioPlayer() {
         retriesRef.current = MAX_MEDIA_RETRIES;
         hlsRecoveryRef.current = 0;
         // Offline churn may have downgraded the stream — restart from the best one
-        const preferred = [
-          STREAM_TYPE.HLS,
-          STREAM_TYPE.PROXY,
-          STREAM_TYPE.ORIGINAL,
-        ].find((type) =>
-          station.station_streams.some(
-            (stream: IStationStreams) => stream.type === type,
-          ),
-        );
-        setStreamState(preferred ? { type: preferred, slug: station.slug } : null);
-        setHlsActive(preferred === STREAM_TYPE.HLS);
+        selectStream(firstStreamType(streamTypesOf(station), isInMaintenance()));
         setPlaybackState(PLAYBACK_STATE.BUFFERING);
         setLoadKey((k) => k + 1);
       }, 1000);
@@ -1024,33 +1007,12 @@ export default function RadioPlayer() {
     }
 
     retriesRef.current--;
-    if (retriesRef.current > 0) {
-      const availableStreamTypes = station.station_streams.map(
-        (s: IStationStreams) => s.type,
-      );
-      const streamOrder = [
-        STREAM_TYPE.HLS,
-        STREAM_TYPE.PROXY,
-        STREAM_TYPE.ORIGINAL,
-      ];
-
-      const currentIndex = streamType ? streamOrder.indexOf(streamType) : -1;
-      let nextIndex = currentIndex;
-
-      do {
-        nextIndex = (nextIndex + 1) % streamOrder.length;
-        if (availableStreamTypes.includes(streamOrder[nextIndex])) {
-          setStreamState({ type: streamOrder[nextIndex], slug: station.slug });
-          setHlsActive(streamOrder[nextIndex] === STREAM_TYPE.HLS);
-          break;
-        }
-      } while (nextIndex !== currentIndex);
-
-      if (nextIndex === currentIndex) {
-        setStreamState({ type: streamOrder[nextIndex], slug: station.slug });
-        setHlsActive(streamOrder[nextIndex] === STREAM_TYPE.HLS);
-      }
-
+    const skipHls = isInMaintenance();
+    const next = nextStreamType(streamTypesOf(station), streamType, skipHls);
+    // In maintenance a station with only an HLS stream has nothing left to try
+    const nothingLeft = skipHls && next === STREAM_TYPE.HLS && streamType === STREAM_TYPE.HLS;
+    if (retriesRef.current > 0 && next && !nothingLeft) {
+      selectStream(next);
       // Force a reload even when the chosen type equals the current one —
       // stations with a single stream type would otherwise never actually
       // retry (the loader effect only re-runs when its deps change).
@@ -1058,13 +1020,15 @@ export default function RadioPlayer() {
     } else {
       setPlaybackState(PLAYBACK_STATE.STOPPED);
       trackStationUnreachable(station.slug, station.title, streamType, station.id);
-      captureException(
-        new Error(
-          `Hasn't been able to connect to the station - ${station.title}. Tried 20 times :P.`,
-        ),
-      );
-      // Full refresh to pick up potentially updated stream URLs
-      refreshStations();
+      if (!nothingLeft) {
+        captureException(
+          new Error(
+            `Hasn't been able to connect to the station - ${station.title}. Tried 20 times :P.`,
+          ),
+        );
+        // Full refresh to pick up potentially updated stream URLs
+        refreshStations();
+      }
       toast.error(
         <div>
           Nu am putut porni postul{" "}
@@ -1214,6 +1178,7 @@ export default function RadioPlayer() {
         />
       )}
       <div className={styles.radio_player_container} ref={playerContainerRef} data-radio-player>
+        <MaintenanceNotice />
         <div
           className={`${styles.radio_player} ${expanded || menuOpen ? styles.radio_player_open : ""}`}
           onClick={onRowClick}
@@ -1296,29 +1261,32 @@ export default function RadioPlayer() {
                 </span>
               </a>
             )}
-            <button
-              className={styles.menu_item}
-              role="menuitem"
-              onClick={openRecentSongs}
-            >
-              <span className={styles.menu_item_icon}>
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-              </span>
-              <span className={styles.menu_item_label}>Melodii difuzate recent</span>
-            </button>
+            {/* The history comes from the API: none while it is in maintenance */}
+            {!inMaintenance && (
+              <button
+                className={styles.menu_item}
+                role="menuitem"
+                onClick={openRecentSongs}
+              >
+                <span className={styles.menu_item_icon}>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                </span>
+                <span className={styles.menu_item_label}>Melodii difuzate recent</span>
+              </button>
+            )}
             <button
               className={styles.menu_item}
               role="menuitem"
@@ -1395,6 +1363,7 @@ export default function RadioPlayer() {
                 </div>
               )}
 
+              {!inMaintenance && (
               <div>
                 <div className={styles.expanded_row_head}>
                   <p className={styles.expanded_label}>Difuzate recent</p>
@@ -1446,6 +1415,7 @@ export default function RadioPlayer() {
                   </p>
                 )}
               </div>
+              )}
             </div>
             </div>
           </div>

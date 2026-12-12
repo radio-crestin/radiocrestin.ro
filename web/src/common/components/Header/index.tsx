@@ -413,6 +413,8 @@ const ContentLeft = () => {
             </>
           )}
         </div>
+        {/* The history comes from the API: none while it is in maintenance */}
+        {!ctx.maintenance && (<>
         <a
           className={`${songHistoryStyles.history_button} ${styles.np_history_button}`}
           href={`/${selectedStation.slug}/recent-songs/`}
@@ -445,6 +447,7 @@ const ContentLeft = () => {
           isOpen={isHistoryOpen}
           onClose={handleCloseHistory}
         />
+        </>)}
       </div>
     </div>
   );
@@ -610,15 +613,18 @@ const ContentRight = () => {
             hairline rule. noopener without noreferrer — stations get to
             see the referral traffic. */}
         <div className={styles.rating_row}>
-          <StationRating
-            stationId={station.id}
-            stationTitle={station.title}
-            stationSlug={station.slug}
-            reviewsStats={station.reviews_stats}
-          />
+          {/* Reviews (the list and the form) come from the API: none in maintenance */}
+          {!ctx.maintenance && (
+            <StationRating
+              stationId={station.id}
+              stationTitle={station.title}
+              stationSlug={station.slug}
+              reviewsStats={station.reviews_stats}
+            />
+          )}
           {(station.website || station.facebook_page_id || phoneUrl(station.phone) || whatsappUrl(station.whatsapp)) && (
             <span className={styles.meta_links}>
-              <span className={styles.rating_divider} aria-hidden="true" />
+              {!ctx.maintenance && <span className={styles.rating_divider} aria-hidden="true" />}
               {station.website && (
                 <a
                   className={styles.meta_link}
