@@ -1,63 +1,55 @@
 {% extends "account/email.html" %}
 {% load i18n %}
 {% load allauth_ui %}
+{% load ui %}
+{% comment %}
+The account's email addresses: each a choice card with its badges (verified or not, primary), the three actions on
+the one chosen (plain, Remove in red), then the form that adds one (its button the page's primary). In admin_portal's theme classes, as the account pages' components draw
+their fields and buttons (radiocrestin.ro, for upstream: allauth-ui's daisyUI classes, btn, badge and radio, had no
+style in the sign-in card). The confirmations stay allauth's (Remove asks first, account.js).
+{% endcomment %}
 {% block content %}
     {% trans "Email Addresses" as heading %}
     {% #container heading=heading %}
+    {% url 'account_email' as action_url %}
     {% if emailaddresses %}
-        <div>
-            {% trans 'The following email addresses are associated with your account:' %}
-        </div>
-        {% url 'account_email' as action_url %}
-        {% #form url=action_url use_default_button="false" %}
-        {{ redirect_field }}
+        {% #form url=action_url render_fields="false" use_default_button="false" %}
         {% csrf_token %}
-        <div class="py-3">
-            {% for radio in emailaddress_radios %}
-                {% with emailaddress=radio.emailaddress %}
-                    <div class="form-control">
-                        <label class="cursor-pointer label border p-3 rounded">
-                            <span class="label-text">{{ emailaddress.email }}
-                                {% if emailaddress.verified %}
-                                    <div class="badge badge-primary badge-outline">{% trans "verified" %}</div>
-                                {% endif %}
-                                {% if emailaddress.primary %}
-                                    <div class="badge badge-secondary badge-outline">{% trans "primary" %}</div>
-                                {% endif %}
+        {{ redirect_field }}
+        <div class="el-stack-sm">
+            <p class="el-auth-text" id="email-addresses">{% trans 'The following email addresses are associated with your account:' %}</p>
+            <div class="el-stack-sm" role="radiogroup" aria-labelledby="email-addresses">
+                {% for radio in emailaddress_radios %}
+                    {% with emailaddress=radio.emailaddress %}
+                        <label class="el-choice-card" for="{{ radio.id }}">
+                            <span class="el-choice-text">
+                                <span class="el-choice-title">{{ emailaddress.email }}</span>
+                                <span class="el-choice-row">
+                                    {% if emailaddress.verified %}{% pill "ok" _("Verified") %}{% else %}{% pill "warn" _("Unverified") %}{% endif %}
+                                    {% if emailaddress.primary %}{% pill "neutral" _("Primary") %}{% endif %}
+                                </span>
                             </span>
-                            <input type="radio"
-                                   name="email"
-                                   value="{{ emailaddress.email }}"
-                                   id="{{ radio.id }}"
-                                   class="radio checked:bg-primary"
-                                   {% if radio.checked %}checked{% endif %} />
+                            <input type="radio" class="el-radio" name="email" value="{{ emailaddress.email }}" id="{{ radio.id }}"{% if radio.checked %} checked{% endif %}>
                         </label>
-                    </div>
-                {% endwith %}
-            {% endfor %}
+                    {% endwith %}
+                {% endfor %}
+            </div>
         </div>
-        <div class="flex flex-col mt-3 gap-1.5 ">
-            <button name="action_primary" type="submit" class="btn btn-primary">
-                {% trans "Make Primary" %}
-            </button>
-            <button name="action_send" type="submit" class="btn btn-secondary">
-                {% trans "Re-send verification" %}
-            </button>
-            <button name="action_remove" type="submit" class="btn btn-warning">
-                {% trans "Remove" %}
-            </button>
+        <div class="el-auth-actions">
+            <button type="submit" name="action_primary" class="el-btn el-auth-submit">{% trans "Make Primary" %}</button>
+            <button type="submit" name="action_send" class="el-btn el-auth-submit">{% trans "Re-send verification" %}</button>
+            <button type="submit" name="action_remove" class="el-btn el-btn-danger el-auth-submit">{% trans "Remove" %}</button>
         </div>
         {% /form %}
     {% else %}
         {% include "account/snippets/warn_no_email.html" %}
     {% endif %}
     {% if can_add_email %}
-        <div class="divider"></div>
-        <h2 class="py-3 text-lg">{% trans "Add Email Address" %}</h2>
+        <h2 class="el-auth-sub">{% trans "Add Email Address" %}</h2>
         {% trans "Add Email" as button_text %}
-        {% #form form=form url=action_url button_text=button_text use_default_button="false" %}
-            {% csrf_token %}
-            <button type="submit" name="action_add" class="my-3 btn">{{ button_text }}</button>
+        {% #form form=form url=action_url use_default_button="false" %}
+        {% csrf_token %}
+        <button type="submit" name="action_add" class="el-btn el-btn-primary el-auth-submit">{{ button_text }}</button>
         {% /form %}
     {% endif %}
     {% /container %}

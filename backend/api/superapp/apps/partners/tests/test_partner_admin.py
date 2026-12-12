@@ -210,6 +210,18 @@ class GuardTests(PartnerAdminTestCase):
         ):
             self.assertEqual(self.status(url), 403, url)
 
+    def test_a_partner_manages_its_email_addresses_in_the_sign_in_card(self):
+        # allauth's page, outside the guard, in the admin theme's card (authentication's account/email.html).
+        from allauth.account.models import EmailAddress
+
+        EmailAddress.objects.get_or_create(user=self.partner, email=self.partner.email,
+                                           defaults={'primary': True, 'verified': True})
+        self.client.force_login(self.partner)
+        page = self.client.get(reverse('account_email'))
+        self.assertContains(page, 'class="el-choice-card"')
+        self.assertContains(page, 'name="action_add" class="el-btn')
+        self.assertContains(page, 'id="profile_back"')  # back to Personal details
+
     def test_staff_are_not_guarded(self):
         self.assertEqual(self.status(reverse('admin:radio_crestin_agreement_changelist'), self.staff), 200)
 
