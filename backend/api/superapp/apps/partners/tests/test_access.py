@@ -162,7 +162,8 @@ class AccessLinkTests(PortalTestCase):
         html, kind = message.alternatives[0]
         self.assertEqual(kind, 'text/html')
         self.assertIn(f'<a href="{behind}">{shown}</a>', html)
-        self.assertIn('<li>Radio Exemplu Kids</li>', html)
+        self.assertIn('<br>\n- Radio Exemplu Kids', html)  # plain lines, as the text reads: no <ul> to indent
+        self.assertNotIn('<ul', html)
 
 
 class SignInTests(PortalTestCase):

@@ -3,7 +3,8 @@ choices (the user: "a list of options, for each one, and then an option others")
 
 - a licence from each Romanian collective management body a radio needs (ORDA's radio broadcasting methodologies:
   UCMR-ADA for the music's authors, CREDIDAM for its performers, UPFR for the recordings' producers), each with its
-  licence or contract number;
+  licence or contract number (optional);
+- "Am obținut aprobarea compozitorilor" (the user, 2026-12-12);
 - "Difuzăm doar conținut propriu", which leaves the others out;
 - "Altele", with its text.
 
@@ -45,7 +46,7 @@ class Choice:
 def _licence(key, body, covers):
     # detail_label is filled in with the body's name when drawn, in the page's language
     return Choice(key, body, body, covers, detail='short', detail_placeholder=_('e.g. no. 123/2025'),
-                  detail_label=_('%(body)s licence or contract number'))
+                  detail_label=_('%(body)s licence or contract number (optional)'))
 
 
 OTHER_KEY = 'other'
@@ -62,6 +63,7 @@ CHOICES = {
         _licence('ucmr_ada', 'UCMR-ADA', _("The music's authors: composers and lyricists")),
         _licence('credidam', 'CREDIDAM', _('The performers: singers and musicians')),
         _licence('upfr', 'UPFR', _("The recordings' producers")),
+        Choice('composers', 'Am obținut aprobarea compozitorilor', _("We obtained the composers' approval")),
         Choice('own_content', 'Difuzăm doar conținut propriu', _('We broadcast only our own content'),
                _('We hold the rights to everything we broadcast: no licence needed.'), alone=True),
         _other(_('e.g. a contract with each artist we broadcast')),

@@ -131,9 +131,9 @@ class TermsForm(forms.Form):
 OWNER_PART = ('owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country',
               'representative_phone', 'rights_info')
 REPRESENTATIVE_PART = ('representative_name', 'representative_role')
-# A person's address and phone are optional (the user, 2026-12-12); an organization's aren't.
-INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'country')
-ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id', 'address', 'representative_phone')
+# The rest is optional, for a person and for an organization alike: its CUI, address and phone too (the user,
+# 2026-12-12: "the organization CUI, adresa, telefon contact can be optional"). Each optional label says so.
+OWNER_REQUIRED = ('owner_type', 'legal_name', 'country')
 
 
 # What an owner field says for each owner type, and before one is chosen (''): its label, placeholder and hint. The
@@ -149,15 +149,15 @@ OWNER_WORDING = {
                                _('As in the identity card.')),
     },
     'address': {
-        '': (_('Address'), _('e.g. 1 Mare Street, Cluj-Napoca'), _('Registered office or home address')),
-        OwnerType.ORGANIZATION: (_('Registered office address'), _('e.g. 1 Mare Street, Cluj-Napoca'),
+        '': (_('Address (optional)'), _('e.g. 1 Mare Street, Cluj-Napoca'), _('Registered office or home address')),
+        OwnerType.ORGANIZATION: (_('Registered office address (optional)'), _('e.g. 1 Mare Street, Cluj-Napoca'),
                                  _("As in the organization's documents.")),
         OwnerType.INDIVIDUAL: (_('Home address (optional)'), _('e.g. 1 Mare Street, Cluj-Napoca'),
                                _('As in the identity card.')),
     },
     'representative_phone': {
-        '': (_('Contact phone'), _('e.g. 0712 345 678'), _('For us only: not published.')),
-        OwnerType.ORGANIZATION: (_('Contact phone'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+        '': (_('Contact phone (optional)'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+        OwnerType.ORGANIZATION: (_('Contact phone (optional)'), _('e.g. 0712 345 678'), _('For us only: not published.')),
         OwnerType.INDIVIDUAL: (_('Contact phone (optional)'), _('e.g. 0712 345 678'), _('For us only: not published.')),
     },
 }
@@ -187,13 +187,13 @@ class OwnerForm(RulesForm):
         widget=forms.RadioSelect(attrs={'class': 'el-radio'}),
         error_messages={'required': copy.error('required'), 'invalid_choice': copy.error('invalid_choice')})
     legal_name = text(_("Owner's name"))  # its words: OWNER_WORDING
-    tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder=_('e.g. RO12345678'))
+    tax_id = text(_('Tax identification code (CUI/CIF) (optional)'), placeholder=_('e.g. RO12345678'))
     registration_number = text(_('Registration number (optional)'), placeholder=_('e.g. J12/345/2010'),
                                hint=_('From the Trade Register or the register of associations.'))
     address = text(_('Address'), autocomplete='street-address')  # its words: OWNER_WORDING
     country = text(_('Country'), placeholder=_('e.g. Romania'), autocomplete='country-name')
     representative_phone = text(_('Contact phone'), kind='phone', autocomplete='tel')  # its words: OWNER_WORDING
-    rights_info = RightsField(label=_('Rights and licences'))  # its choices and hint: the agreement's kind's
+    rights_info = RightsField(label=_('Rights and licences'))  # required; its choices and hint: the kind's
 
     def __init__(self, *args, kind=AgreementKind.STATION, **kwargs):
         super().__init__(*args, **kwargs)
@@ -225,7 +225,7 @@ class OwnerForm(RulesForm):
         return values.get('owner_type') == OwnerType.INDIVIDUAL
 
     def required_names(self, values):
-        return INDIVIDUAL_REQUIRED if self.is_individual(values) else ORGANIZATION_REQUIRED
+        return OWNER_REQUIRED
 
     def clean(self):
         cleaned = super().clean()
@@ -252,7 +252,7 @@ class OwnershipForm(OwnerForm):
     representative_role = RepresentativeForm.base_fields['representative_role']
 
     def required_names(self, values):
-        return INDIVIDUAL_REQUIRED if self.is_individual(values) else (*ORGANIZATION_REQUIRED, *REPRESENTATIVE_PART)
+        return OWNER_REQUIRED if self.is_individual(values) else (*OWNER_REQUIRED, *REPRESENTATIVE_PART)
 
     def clean(self):
         cleaned = super().clean()
@@ -285,7 +285,9 @@ class StationForm(RulesForm):
                        placeholder=_('A few words about the station: what it broadcasts, who it is for.'))
     description_action_title = text(_("Button text"), placeholder=_('e.g. Donate'))
     description_link = text(_("Button link"), kind='url', placeholder=_('e.g. radio-exemplu.ro/doneaza'))
-    rss_feed = text(_('RSS feed'), kind='url', placeholder=_('e.g. radio-exemplu.ro/feed'))
+    rss_feed = text(_('RSS feed'), kind='url', placeholder=_('e.g. radio-exemplu.ro/blog/feed'),
+                    hint=_("Your blog's feed: the apps show your latest posts from it. On a WordPress site, it is "
+                           "the site's address followed by /feed."))
 
     def clean(self):
         cleaned = super().clean()
