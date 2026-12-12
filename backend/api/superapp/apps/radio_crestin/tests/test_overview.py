@@ -472,3 +472,31 @@ class OverviewPageTests(TestCase):
                                    HTTP_HX_REQUEST='true')
         self.assertContains(response, 'created_at__gte=2026-12-01&amp;created_at__lt=2026-12-04')
 
+
+
+class KeptNumbersShapeTests(TestCase):
+    """A release whose numbers change shape (DATA_SHAPE) never draws what an older one kept in the cache."""
+
+    def test_every_dashboard_widget_keys_its_kept_numbers_by_the_data_shape(self):
+        from superapp.apps.partners.dashboard_widgets import PAGE as PARTNER_PAGE
+
+        from ..services import overview_cache
+
+        for page in (PAGE, PARTNER_PAGE):
+            widgets = registered(page)
+            self.assertTrue(widgets)
+            for widget in widgets:
+                with self.subTest(page=page, widget=widget.slug):
+                    self.assertIsNotNone(widget.version)
+                    with patch.object(overview_cache, 'DATA_SHAPE', 'next'):
+                        moved = widget.version()
+                    self.assertNotEqual(moved, widget.version())
+
+    def test_kept_partner_numbers_are_left_behind_when_the_shape_moves(self):
+        from ..services import overview_cache
+
+        cache.clear()
+        self.assertEqual(overview_cache.kept('shape-test', 60, lambda: 'old'), 'old')
+        self.assertEqual(overview_cache.kept('shape-test', 60, lambda: 'new'), 'old')
+        with patch.object(overview_cache, 'DATA_SHAPE', 'next'):
+            self.assertEqual(overview_cache.kept('shape-test', 60, lambda: 'new'), 'new')

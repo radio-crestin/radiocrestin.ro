@@ -19,6 +19,7 @@ from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
 from superapp.apps.radio_crestin import listener_chart, uptime_card
 from superapp.apps.radio_crestin.services import uptime
+from superapp.apps.radio_crestin.services.overview_cache import shaped
 
 from . import access
 from .services import stats
@@ -92,6 +93,7 @@ def _has_days(numbers) -> bool:
 
 
 def _add(slug, title, **options):
+    options['version'] = shaped(options.get('version'))
     _specs[slug] = (title, {'page': PAGE, 'permission': owner_only, 'per_user': True, 'timeout': PERIOD,
                             'default': True, 'empty_text': EMPTY_TEXTS.get(slug, ''), **options})
 

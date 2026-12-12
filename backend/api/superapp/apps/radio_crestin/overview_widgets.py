@@ -13,7 +13,7 @@ from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 from .models.agreements import AgreementStatus
 from . import listener_chart, uptime_card
 from .services import overview, uptime
-from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, versioned
+from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, shaped, versioned
 
 PAGE = 'home'
 STATIONS_GROUP, LISTENERS, MUSIC, INBOX_GROUP, CONTENT, APPS = (
@@ -60,6 +60,7 @@ _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
+    options['version'] = shaped(options.get('version'))
     _specs[slug] = (title, {'empty_text': EMPTY_TEXTS.get(slug, ''), **options})
 
 
