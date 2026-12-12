@@ -107,6 +107,10 @@ it) becomes the console. Tests use Django's in-memory backend (`mail.outbox`) wh
 `RESEND_API_KEY=` counts as not set.
 
 ### Upgrading
+- Personal details as Stripe's page needs admin-portal 0.16 (`extend_profile_section`); with an older one this app
+  adds nothing there. The Sign-in section is gone: Password and Email are rows of the portal's User section, changed
+  from its "Edit" dialog; the passkeys are rows of Two-step authentication; each connected account is a section of its
+  own. A link of the project's to `#section-sign-in` goes to `#section-user` instead.
 - `ACCOUNT_REAUTHENTICATION_REQUIRED` is now `True` by default: changing the account's email addresses or connected
   accounts asks for the password again (Configuring login). A project that wants allauth's old default sets it to
   `False`.
@@ -166,27 +170,33 @@ it) becomes the console. Tests use Django's in-memory backend (`mail.outbox`) wh
   finish the setup. Every `MFA_*` setting of the project wins (`setdefault`).
 
 ### Personal details
-With admin-portal's **Settings › Personal details** (a portal with `settings_groups/profile.py`), everything about the
-account's own sign-in is there, in this app's sections (`profile_sections.py`), and every change goes through the flow
-that already guards it:
+With admin-portal's **Settings › Personal details** (admin-portal 0.16 or later: `settings_groups/profile.py` with
+`extend_profile_section`), everything about the account's own sign-in is there, laid out as Stripe's page: this app's
+rows in the portal's User section and its own sections (`profile_sections.py`). Every change goes through the flow that
+already guards it:
 
 | Section | Shows | Changes through |
 |---|---|---|
-| Sign-in | the email address (verified or not), the password; a directory account's are the directory's | allauth's email page, and password change or set (it asks for the password again) |
-| Connected accounts | with `allauth.socialaccount` on: each connected account, Connect for the other configured providers | allauth's connections (Disconnect: it keeps a way to sign in), the provider's sign-in |
-| Passkeys | name, type (passkey or security key), date added, last used | allauth's add (asks who you are first) and rename, this app's remove (the last second factor stays) |
-| Two-step authentication | the authenticator app and the passkeys as methods, the default one marked, the recovery codes left | allauth's activate and deactivate, add passkey, view and generate codes; Make default |
+| User (the portal's) | Name; this app's Password (an (i): changing it signs you out everywhere else) and Email (unverified marked) in the places of the portal's read-only rows; a directory account's are the directory's | "Edit": the name in the dialog, and under it "Change password" (or "Set password") and "Change email": allauth's pages, which ask for the password again |
+| Google account (one per provider) | with `allauth.socialaccount` on: a section per connected account, titled by its provider, with its picture (or initials), name and email; one per configured provider not connected yet | "Disconnect Google account" (filled red; allauth's connections, which keep a way to sign in), "Connect Google account" (the provider's sign-in) |
+| Passkeys | what they are, a line of help | "+ Add passkey" (allauth's add, which asks who you are first) |
+| Two-step authentication | a row per method: the authenticator app and each passkey or security key (Method, Device, Date added, which sorts), the default one marked, the recovery codes left | per row Rename (allauth's), Remove (this app's; the last second factor stays), Make default; Add authentication method; view and generate codes |
 | Sessions | each signed-in browser (`allauth.usersessions`), or the session limits (signed cookie sessions) | allauth's sign out of the other sessions, and ending one session (allauth's `end_sessions`) |
 
+- A connected account's picture is the provider's https one (`SocialAccount.get_avatar_url()`): Personal details'
+  Content Security Policy lets the browser load images from that origin on that page only, without a referrer; the
+  initials show when there is none or it can't load.
 - Confirmations (remove, disconnect, sign out) open in the portal's dialog. Their form posts as a page to the view that
   does the change, so a reauthentication on the way (allauth's) comes back and finishes the action.
 - The default method is the one the sign-in's second step offers first (the authenticator app unless the account
   chose its passkeys); every method still works. It is a mark in `mfa_authenticator.data`, next to `last_step`.
 - The account pages Personal details shows (`/accounts/2fa/`, `/accounts/2fa/webauthn/`, `/accounts/sessions/`,
-  `/accounts/3rdparty/`) send there whoever may open the admin, except a sign-in held on the second-factor setup;
+  `/accounts/3rdparty/`; the passkey list to Two-step authentication, where the passkeys are) send there whoever may
+  open the admin, except a sign-in held on the second-factor setup;
   everyone else keeps them, under the same URL names. The other account pages lead back ("← Personal details"), and a
   changed password and Continue after the recovery codes come back to it.
-- With an admin-portal without Personal details nothing of this is added and the account pages stay as they were.
+- With an admin-portal without Personal details (or before 0.16) nothing of this is added and the account pages stay
+  as they were.
 
 ### Account lockout
 Five failed sign-ins in a row (wrong password or wrong second-factor code) lock the account for 15 minutes; each
@@ -215,13 +225,19 @@ point `"authenticate"` to `superapp.apps.authentication.forms.LockAwareAuthentic
 | `SUPERAPP_SESSION_ABSOLUTE_SECONDS` | `43200` | A session is signed out this long after its sign-in, however active. |
 
 `None` or `0` turns a limit off. Both timestamps live in the session, so every session engine works; sessions from
-before count from their next request. Token-authenticated API requests are not touched.
+before count from their next request. Token-authenticated API requests (a token a backend knows) are not touched; a
+request whose `Authorization: Token` header no backend knows runs as nobody, never as the browser session's account,
+so the second-factor hold, these limits and the directory's checks still apply to that session.
 
 ### Admins and other admins' accounts
 For another staff or superuser account, only a superuser sets the password, resets the second factor (Users ›
-"Reset second factor"), removes a single factor, sends an invite or changes the email address. Nobody sets the
-password or resets the second factor of an account with a pending invite. `is_superuser` is read only for
-non-superusers. Your own second factor is changed on Settings › Personal details (below), not in the user admin.
+"Reset second factor"), removes a single factor, sends an invite or changes the email address, in the user admin and
+in the email address admin alike, and adds, changes or removes its connected social accounts: with only the model
+permissions, an editor gets a form error or 403 there, its bulk delete and "Mark as verified" too, and only
+superusers import those two models. The connected accounts' OAuth tokens are superusers' only (none added by hand),
+and their values never show, not even to them. Nobody sets the password or resets the second factor of an account
+with a pending invite. `is_superuser` is read only for non-superusers. Your own second factor is changed on Settings ›
+Personal details (below), not in the user admin.
 
 **Step-up:** setting a password, resetting or removing a second factor, sending an invite and unlocking ask for the
 second factor again when the last confirmation (or the sign-in) is older than `SUPERAPP_STEP_UP_SECONDS` (`300`;

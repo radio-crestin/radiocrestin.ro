@@ -78,7 +78,7 @@ class SuperAppAccountAdapter(DefaultAccountAdapter):
     def get_password_change_redirect_url(self, request):
         from .profile_links import profile_url
 
-        return profile_url(request, "sign-in") or super().get_password_change_redirect_url(request)
+        return profile_url(request, "user") or super().get_password_change_redirect_url(request)
 
     def is_reauthentication_required(self, *, app: str, **kwargs) -> bool:
         required = super().is_reauthentication_required(app=app, **kwargs)

@@ -8,7 +8,7 @@ from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -535,8 +535,9 @@ class GroupAdmin(NoImportExport, BaseGroupAdmin, SuperAppModelAdmin):  # the the
 
 
 class SuperusersChange:
-    """Email addresses and social sign-ins decide who gets into an account (a verified address resets its password, a
-    social account signs in as it): only superusers add or change them; other staff may still view them."""
+    """The sign-in providers (social applications): their client ID and secret decide who signs in through them, so
+    only superusers add or change them; other staff may still view them (radiocrestin.ro, for upstream). Email
+    addresses and connected accounts follow OwnedSignInAdmin's rule instead."""
 
     def has_add_permission(self, request, *args, **kwargs):
         return request.user.is_superuser and super().has_add_permission(request, *args, **kwargs)
@@ -545,16 +546,68 @@ class SuperusersChange:
         return request.user.is_superuser and super().has_change_permission(request, obj)
 
 
-class WrittenAtSignIn:
-    """Rows that sign-up and sign-in write (email addresses, social accounts and their tokens): staff don't add them,
-    and an added one would put a way to sign in on someone else's account."""
+class OwnedSignInAdmin(SuperAppModelAdmin):
+    """An admin of rows that are part of how their account (``row.user``) signs in: its email addresses, its connected
+    social accounts. As in the User admin (privileged.py), only a superuser adds, changes or removes another staff
+    account's: the row's owner is checked to open, change or delete it; the owner picked in the form (and the one it
+    had) when it is saved, as a form error and again on save; every row of a bulk delete or action. An import can't
+    be checked row by row before it writes, so only superusers import here."""
 
-    def has_add_permission(self, request):
-        return False
+    privileged_action = privileged.EMAIL
 
+    def owner_refusal(self, request, *owners):
+        """Why the request's account may not touch rows of these owners, or None."""
+        for owner in owners:
+            if owner is not None and (why := privileged.refusal(request.user, owner, self.privileged_action)):
+                return why
+        return None
 
-# What sign-up and sign-in write (email addresses, social accounts and tokens): added by nobody, changed by superusers.
-SIGN_IN_ROWS = (WrittenAtSignIn, SuperusersChange, NoImportExport)
+    def check_rows(self, request, queryset):
+        for row in queryset.select_related("user"):
+            if why := self.owner_refusal(request, row.user):
+                raise PermissionDenied(why)
+
+    def has_change_permission(self, request, obj=None):
+        allowed = super().has_change_permission(request, obj)
+        return allowed and (obj is None or self.owner_refusal(request, obj.user) is None)
+
+    def has_delete_permission(self, request, obj=None):
+        allowed = super().has_delete_permission(request, obj)
+        return allowed and (obj is None or self.owner_refusal(request, obj.user) is None)
+
+    def has_import_permission(self, request, *args, **kwargs):
+        return request.user.is_superuser and super().has_import_permission(request, *args, **kwargs)
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        owner_refusal = self.owner_refusal
+
+        class OwnerCheckedForm(form):
+            def clean(self):
+                cleaned = super().clean()
+                if (why := owner_refusal(request, cleaned.get("user"))) and "user" in self.fields:
+                    self.add_error("user", why)
+                elif why:
+                    raise ValidationError(why)
+                return cleaned
+
+        return OwnerCheckedForm
+
+    def save_model(self, request, obj, form, change):
+        before = type(obj)._default_manager.filter(pk=obj.pk).values_list("user", flat=True).first() if obj.pk else None
+        had = User._default_manager.filter(pk=before).first() if before is not None else None
+        if why := self.owner_refusal(request, obj.user, had):
+            raise PermissionDenied(why)
+        super().save_model(request, obj, form, change)
+
+    def delete_model(self, request, obj):
+        if why := self.owner_refusal(request, obj.user):
+            raise PermissionDenied(why)
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        self.check_rows(request, queryset)
+        super().delete_queryset(request, queryset)
 
 
 if apps.is_installed("allauth.account"):
@@ -562,10 +615,17 @@ if apps.is_installed("allauth.account"):
     from allauth.account.models import EmailAddress, EmailConfirmation
 
     if admin.site.is_registered(EmailAddress):
-        superapp_admin_site.register(
-            EmailAddress,
-            (lambda: type("EmailAddressAdmin", (*SIGN_IN_ROWS, EmailAddressAdmin, SuperAppModelAdmin), {}))(),
-        )
+
+        class OwnedEmailAddressAdmin(NoImportExport, EmailAddressAdmin, OwnedSignInAdmin):
+            """allauth's email address admin with the User admin's rule for another staff account's email."""
+
+            def make_verified(self, request, queryset):
+                self.check_rows(request, queryset)
+                return super().make_verified(request, queryset)
+
+            make_verified.short_description = EmailAddressAdmin.make_verified.short_description
+
+        superapp_admin_site.register(EmailAddress, OwnedEmailAddressAdmin)
 
     if admin.site.is_registered(EmailConfirmation):
         superapp_admin_site.register(
@@ -646,16 +706,42 @@ if apps.is_installed("allauth.socialaccount"):
         )
 
     if admin.site.is_registered(SocialToken):
-        superapp_admin_site.register(
-            SocialToken,
-            (lambda: type("SocialTokenAdmin", (*SIGN_IN_ROWS, SocialTokenAdmin, SuperAppModelAdmin), {}))(),
-        )
+
+        class GuardedSocialTokenAdmin(NoImportExport, SocialTokenAdmin, SuperAppModelAdmin):
+            """A connected account's OAuth tokens open that person's account at the provider (within the app's scopes):
+            only superusers see, change or remove them, nobody adds or imports one, and the token and its secret never
+            show, not even to them: read only and masked ("••••••••", secret_fields), and no column in the list."""
+
+            list_display = ("app", "account", "expires_at")
+            secret_fields = ("token", "token_secret")
+            readonly_fields = ("token", "token_secret")
+
+            def has_view_permission(self, request, obj=None):
+                return request.user.is_superuser and super().has_view_permission(request, obj)
+
+            def has_change_permission(self, request, obj=None):
+                return request.user.is_superuser and super().has_change_permission(request, obj)
+
+            def has_delete_permission(self, request, obj=None):
+                return request.user.is_superuser and super().has_delete_permission(request, obj)
+
+            def has_add_permission(self, request):
+                return False
+
+            def has_import_permission(self, request, *args, **kwargs):
+                return False
+
+        superapp_admin_site.register(SocialToken, GuardedSocialTokenAdmin)
 
     if admin.site.is_registered(SocialAccount):
-        superapp_admin_site.register(
-            SocialAccount,
-            (lambda: type("SocialAccountAdmin", (*SIGN_IN_ROWS, SocialAccountAdmin, SuperAppModelAdmin), {}))(),
-        )
+
+        class OwnedSocialAccountAdmin(NoImportExport, SocialAccountAdmin, OwnedSignInAdmin):
+            """allauth's connected-account admin: only a superuser connects, changes or removes another staff
+            account's (one's own Google account connected to it would sign in as that person)."""
+
+            privileged_action = privileged.SOCIAL_ACCOUNT
+
+        superapp_admin_site.register(SocialAccount, OwnedSocialAccountAdmin)
 
 
 if apps.is_installed("allauth.socialaccount.providers.openid"):
