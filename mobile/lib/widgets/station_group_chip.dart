@@ -63,7 +63,7 @@ class StationGroupChip extends StatelessWidget {
         onDeleted: onCleared,
         deleteIcon: const Icon(Icons.close_rounded, size: 18),
         deleteIconColor: accent,
-        deleteButtonTooltipMessage: 'Arată toate stațiile',
+        deleteButtonTooltipMessage: 'Arată toate posturile',
         backgroundColor:
             AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
         side: BorderSide(

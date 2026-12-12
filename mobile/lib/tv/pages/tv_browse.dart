@@ -321,7 +321,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: TvSpacing.sm),
           const Text(
-            'Radio Crestin',
+            'Radio Creștin',
             style: TextStyle(
               color: TvColors.textPrimary,
               fontWeight: FontWeight.w700,

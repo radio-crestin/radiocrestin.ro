@@ -817,7 +817,7 @@ Future<AppAudioHandler> initAudioService({required graphqlClient}) async {
       androidNotificationChannelId: isAndroidTv
           ? 'com.radiocrestin.radio_crestin.channel.tv'
           : 'com.radiocrestin.radio_crestin.channel',
-      androidNotificationChannelName: 'Radio Crestin',
+      androidNotificationChannelName: 'Radio Creștin',
       androidNotificationIcon: "drawable/ic_launcher_foreground",
       androidNotificationOngoing: true,
       notificationColor: const Color(0xffe91e63),
@@ -1404,7 +1404,9 @@ class AppAudioHandler extends BaseAudioHandler {
     final lastInfo = currentStreamInfo.valueOrNull;
     _recordStreamEvent(
       StreamEventKind.bufferingDrop,
-      'Rebuffer ${duration.inMilliseconds}ms — buf ${bufferedAheadAtStart?.inMilliseconds ?? '?'}ms ahead at start, end=${endState.name}',
+      'Reîncărcare de ${duration.inMilliseconds} ms. La început erau '
+      '${bufferedAheadAtStart?.inMilliseconds ?? '?'} ms în memoria tampon. '
+      'Stare finală: ${endState.name}',
     );
     AnalyticsService.instance.logWarning('stream buffering drop', {
       'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -1491,7 +1493,8 @@ class AppAudioHandler extends BaseAudioHandler {
     final lastInfo = currentStreamInfo.valueOrNull;
     _recordStreamEvent(
       StreamEventKind.playerError,
-      'Player error${code != null ? ' code=$code' : ''}${shortMsg.isNotEmpty ? ': $shortMsg' : ''}',
+      'Eroare de redare${code != null ? ' (cod $code)' : ''}'
+      '${shortMsg.isNotEmpty ? ': $shortMsg' : ''}',
     );
     final playerErrorProps = <String, Object?>{
       'station_slug':
@@ -1927,7 +1930,7 @@ class AppAudioHandler extends BaseAudioHandler {
             final thumbUrl = item.songThumbnailUrl ?? stationThumbUrl;
             return MediaItem(
               id: 'history_${station.slug}_${item.timestamp}',
-              title: item.displaySongName ?? 'Necunoscut',
+              title: item.displaySongName ?? 'Titlu necunoscut',
               artist: item.artistName != null
                   ? '$timeStr - ${item.displayArtistName}'
                   : timeStr,
@@ -2161,7 +2164,7 @@ class AppAudioHandler extends BaseAudioHandler {
             _trace("processingStateStream: HLS completed within debounce window — ignoring (likely PDT confusion, not real EOS)");
             _recordStreamEvent(
               StreamEventKind.hlsCompleted,
-              'HLS completed (debounced — recently loaded)',
+              'Sfârșit HLS ignorat după o încărcare recentă',
             );
             return;
           }
@@ -2169,7 +2172,7 @@ class AppAudioHandler extends BaseAudioHandler {
           final lastInfo = currentStreamInfo.valueOrNull;
           _recordStreamEvent(
             StreamEventKind.hlsCompleted,
-            'HLS completed unexpectedly — reconnecting',
+            'Fluxul HLS s-a oprit brusc. Se reia conexiunea…',
           );
           AnalyticsService.instance.logWarning('stream unexpected completion', {
             'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2200,7 +2203,7 @@ class AppAudioHandler extends BaseAudioHandler {
           final lastInfo = currentStreamInfo.valueOrNull;
           _recordStreamEvent(
             StreamEventKind.nonHlsCompleted,
-            'Non-HLS stream completed — reconnecting',
+            'Fluxul fără HLS s-a încheiat. Se reia conexiunea…',
           );
           final completionProps = <String, Object?>{
             'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2236,7 +2239,7 @@ class AppAudioHandler extends BaseAudioHandler {
           _trace("processingStateStream: idle-while-playing within debounce window — ignoring");
           _recordStreamEvent(
             StreamEventKind.lostIdle,
-            'Stream idle-while-playing (debounced — recently loaded)',
+            'Stare inactivă în timpul redării, ignorată după încărcare',
           );
           return;
         }
@@ -2244,7 +2247,7 @@ class AppAudioHandler extends BaseAudioHandler {
         final lastInfo = currentStreamInfo.valueOrNull;
         _recordStreamEvent(
           StreamEventKind.lostIdle,
-          'Stream lost (idle while playing) — reconnecting',
+          'Flux pierdut în timpul redării. Se reia conexiunea…',
         );
         AnalyticsService.instance.logWarning('stream lost idle', {
           'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2317,7 +2320,8 @@ class AppAudioHandler extends BaseAudioHandler {
         final lastInfo = currentStreamInfo.valueOrNull;
         _recordStreamEvent(
           StreamEventKind.bufferingStall,
-          'Buffering stalled ${_bufferingStallTimeout.inSeconds}s — reattempting',
+          'Încărcare blocată timp de ${_bufferingStallTimeout.inSeconds} s. '
+          'Se reîncearcă…',
         );
         final stallProps = <String, Object?>{
           'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2401,7 +2405,7 @@ class AppAudioHandler extends BaseAudioHandler {
         final type = event.type.name;
         _recordStreamEvent(
           StreamEventKind.audioInterruption,
-          'AudioSession interruption $phase ($type)',
+          'Întrerupere audio ($phase, $type)',
         );
         AnalyticsService.instance.log('audio session interruption', {
           'phase': phase,
@@ -2416,7 +2420,7 @@ class AppAudioHandler extends BaseAudioHandler {
       session.becomingNoisyEventStream.listen((_) {
         _recordStreamEvent(
           StreamEventKind.audioInterruption,
-          'AudioSession becoming noisy (route disconnect)',
+          'Dispozitivul audio s-a deconectat',
         );
         AnalyticsService.instance.log('audio session becoming noisy');
         _pauseForSystemEvent('becoming_noisy');
@@ -2502,7 +2506,7 @@ class AppAudioHandler extends BaseAudioHandler {
   void recordLifecycleTransition(String state) {
     _recordStreamEvent(
       StreamEventKind.lifecycle,
-      'App lifecycle: $state',
+      'Starea aplicației: $state',
     );
     AnalyticsService.instance.logDebug('app lifecycle', {'state': state});
   }
@@ -3315,7 +3319,7 @@ class AppAudioHandler extends BaseAudioHandler {
       _log("play: attempt $retry - $streamUrl (type: $streamType)");
       _recordStreamEvent(
         StreamEventKind.attempt,
-        'Attempt ${attemptIndex + 1}/$totalStreams ${streamType ?? '?'}',
+        'Încercarea ${attemptIndex + 1}/$totalStreams (${streamType ?? '?'})',
       );
       // Debug-only: high volume on healthy connections. Errors and switches
       // still ship in production via capture() below.
@@ -3381,7 +3385,7 @@ class AppAudioHandler extends BaseAudioHandler {
 
         _recordStreamEvent(
           StreamEventKind.loaded,
-          '${streamType ?? '?'} loaded in ${elapsedMs}ms',
+          '${streamType ?? '?'} încărcat în ${elapsedMs}ms',
         );
         // The stream that actually plays: `listening started` fires before
         // the load and can't say. For HLS, `variant_url` is the start
@@ -3419,7 +3423,7 @@ class AppAudioHandler extends BaseAudioHandler {
                       : 'reconnect_to_different'));
           _recordStreamEvent(
             StreamEventKind.switched,
-            'Switched to ${streamType ?? '?'} #${attemptIndex + 1} ($reason)',
+            'Trecere la ${streamType ?? '?'} nr. ${attemptIndex + 1} ($reason)',
           );
           final switchedProps = <String, Object?>{
             'station_slug': stationSlug,
@@ -3459,7 +3463,8 @@ class AppAudioHandler extends BaseAudioHandler {
         _log("play: attempt $retry failed - $e");
         _recordStreamEvent(
           StreamEventKind.failed,
-          'Attempt ${attemptIndex + 1}/$totalStreams failed (${elapsedMs}ms): ${_shortErr(e)}',
+          'Încercarea ${attemptIndex + 1}/$totalStreams a eșuat '
+          'după ${elapsedMs}ms: ${_shortErr(e)}',
         );
         final failedProps = <String, Object?>{
           'station_slug': stationSlug,
@@ -4377,7 +4382,7 @@ class AppAudioHandler extends BaseAudioHandler {
         'bufferedAhead=${s.bufferedAheadSeconds?.toStringAsFixed(1)}s)');
     _recordStreamEvent(
       StreamEventKind.hlsStalled,
-      'HLS silent (${stall.name}) — $verb',
+      'Flux HLS fără sunet (${stall.name}, $verb)',
     );
     final lastInfo = currentStreamInfo.valueOrNull;
     AnalyticsService.instance.logWarning('stream hls stalled', {
@@ -4502,7 +4507,8 @@ class AppAudioHandler extends BaseAudioHandler {
         'reloading at the listening offset (bufferedAhead=${ahead}s)');
     _recordStreamEvent(
       StreamEventKind.hlsStalled,
-      'HLS not loading after a ${outage.inSeconds}s outage — reloading',
+      'Fluxul HLS nu se încarcă după o întrerupere de ${outage.inSeconds} s. '
+      'Se reîncearcă…',
     );
     AnalyticsService.instance.logWarning('stream hls stuck after outage', props);
     _loadedStreamUrl = null;
@@ -5696,14 +5702,14 @@ class AppAudioHandler extends BaseAudioHandler {
     final like = MediaControl.custom(
       androidIcon:
           isLiked ? 'drawable/ic_thumb_up' : 'drawable/ic_thumb_up_outline',
-      label: isLiked ? 'Retrage like' : 'Îmi place',
+      label: isLiked ? 'Anulează „Îmi place”' : 'Îmi place',
       name: 'likeSong',
     );
     final dislike = MediaControl.custom(
       androidIcon: isDisliked
           ? 'drawable/ic_thumb_down'
           : 'drawable/ic_thumb_down_outline',
-      label: isDisliked ? 'Retrage dislike' : 'Nu îmi place',
+      label: isDisliked ? 'Anulează „Nu-mi place”' : 'Nu-mi place',
       name: 'dislikeSong',
     );
     final leading =

@@ -1,5 +1,6 @@
 import '../types/Station.dart';
 import '../types/playlist_item.dart';
+import 'romanian_count.dart';
 
 /// Localized subtitle line for a station wherever it is listed or shown in a
 /// player (station list rows, mini player, full player and the CarPlay /
@@ -31,16 +32,22 @@ String? computeStationSubtitle({
       if (itemTitle.isNotEmpty) return itemTitle;
       final base = isRomanian ? 'Listă de redare' : 'Playlist';
       if (playlistItemCount > 0) {
-        final noun = isRomanian
-            ? (playlistItemCount == 1 ? 'element' : 'elemente')
-            : (playlistItemCount == 1 ? 'item' : 'items');
+        if (isRomanian) {
+          final items = romanianCount(
+            playlistItemCount,
+            one: 'element',
+            many: 'elemente',
+          );
+          return '$base · $items';
+        }
+        final noun = playlistItemCount == 1 ? 'item' : 'items';
         return '$base · $playlistItemCount $noun';
       }
       return base;
     case StationMediaType.tv:
       if (songLine.isNotEmpty) return songLine;
       if (tvLiveFallback) {
-        return isRomanian ? 'Transmisiune live' : 'Live broadcast';
+        return isRomanian ? 'Transmisiune în direct' : 'Live broadcast';
       }
       return null;
     case StationMediaType.radio:

@@ -7,10 +7,11 @@ import 'package:radio_crestin/theme.dart';
 /// same as on radiocrestin.ro.
 abstract final class ReviewEmailCopy {
   static const label = 'E-mail (opțional)';
-  static const hint = 'Vă scriem doar dacă stația vă răspunde. Nu îl publicăm.';
+  static const hint =
+      'Îți scriem doar dacă postul îți răspunde. Nu îți publicăm adresa.';
   // The API's own words (`INVALID_EMAIL_MESSAGE`), so both say the same.
   static const invalid =
-      'Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.';
+      'Adresa de e-mail nu pare corectă. Verific-o sau lasă câmpul gol.';
 }
 
 /// Same limit as the API (`SubmitReviewInput.email`).

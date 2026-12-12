@@ -17,7 +17,7 @@ class ReAddStationButton extends StatelessWidget {
   /// The pill's color in the light theme, for a pill on a grey card.
   final Color? fill;
 
-  static const String label = 'Readaugă';
+  static const String label = 'Reafișează';
 
   @override
   Widget build(BuildContext context) {

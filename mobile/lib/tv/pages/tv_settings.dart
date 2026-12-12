@@ -21,7 +21,7 @@ class TvSettings extends StatelessWidget {
   String get _whatsappUrl {
     final info =
         '[RadioCrestin/Android TV/v${globals.appVersion}/${globals.deviceId}]';
-    final message = '$info\n\nBuna ziua,\n';
+    final message = '$info\n\nBună ziua,\n';
     return 'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent(message)}';
   }
 
@@ -175,8 +175,8 @@ class _ContactCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Scanează codul QR cu telefonul pentru a ne scrie direct pe '
-                  'WhatsApp. Mesajul include automat versiunea aplicației.',
+                  'Scanează codul QR cu telefonul ca să ne scrii pe '
+                  'WhatsApp. Mesajul include versiunea aplicației și ID-ul dispozitivului.',
                   style: TextStyle(
                     color: TvColors.textTertiary,
                     fontSize: 15,
@@ -229,7 +229,7 @@ class _InfoPanel extends StatelessWidget {
           _InfoRow(label: 'ID dispozitiv', value: globals.deviceId),
           const Spacer(),
           const Text(
-            'Radio Crestin · radiocrestin.ro',
+            'Radio Creștin · radiocrestin.ro',
             style: TextStyle(color: TvColors.textTertiary, fontSize: 14),
           ),
         ],

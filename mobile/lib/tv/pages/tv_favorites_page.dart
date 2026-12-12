@@ -7,6 +7,7 @@ import 'package:rxdart/rxdart.dart';
 import '../../appAudioHandler.dart';
 import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
+import '../../utils/romanian_count.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_station_card.dart';
 
@@ -94,7 +95,7 @@ class _TvFavoritesPageState extends State<TvFavoritesPage> {
             ),
             const SizedBox(height: TvSpacing.sm),
             Text(
-              'Adaugă posturi la favorite din pagina principală',
+              'Poți adăuga posturi la favorite de pe ecranul principal.',
               style: TvTypography.body,
             ),
           ],
@@ -107,10 +108,10 @@ class _TvFavoritesPageState extends State<TvFavoritesPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Posturi Favorite', style: TvTypography.displayMedium),
+          Text('Posturi favorite', style: TvTypography.displayMedium),
           const SizedBox(height: TvSpacing.sm),
           Text(
-            '${favorites.length} posturi',
+            romanianCount(favorites.length, one: 'post', many: 'posturi'),
             style: TvTypography.body,
           ),
           const SizedBox(height: TvSpacing.lg),

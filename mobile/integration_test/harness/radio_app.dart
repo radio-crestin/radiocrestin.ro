@@ -341,7 +341,7 @@ class RadioApp {
 
   /// Opens Settings from the home screen's app bar.
   Future<void> openSettings() async {
-    await tapTooltip('Setări aplicație');
+    await tapTooltip('Setări');
     await pumpFor(const Duration(seconds: 1));
   }
 

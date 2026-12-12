@@ -18,10 +18,10 @@ class HideFavoriteWording {
   /// screen the station also leaves ("CarPlay", "Android Auto"); a
   /// computer has none to mention.
   static String message({String? carScreen}) =>
-      'Stația este la Favorite. Dacă o ascunzi, va fi scoasă din Favorite '
-      'și nu va mai apărea în listele de stații'
-      '${carScreen == null ? '' : ', nici în $carScreen'}.\n\n'
-      'O poți readuce oricând din Setări → Stații ascunse.';
+      'Dacă ascunzi postul, îl scoți și din Favorite. '
+      'Postul nu va mai apărea în liste'
+      '${carScreen == null ? '' : ' sau în $carScreen'}.\n\n'
+      'Ca să îl vezi din nou, mergi la Setări → Posturi ascunse.';
 }
 
 /// Asks before hiding [station], a favorite: hiding it also takes it out of

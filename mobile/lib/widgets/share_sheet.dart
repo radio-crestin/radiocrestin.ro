@@ -117,7 +117,7 @@ class ShareSheet extends StatefulWidget {
     return show(
       context,
       shareUrl: shareUrl,
-      shareMessage: 'Instalează și tu aplicația Radio Creștin și ascultă peste 60 de stații de radio creștin:\n$shareUrl',
+      shareMessage: 'Instalează Radio Creștin și ascultă peste 60 de posturi de radio creștine.\n$shareUrl',
       stationName: station?.title,
       stationThumbnailUrl: station?.thumbnailUrl,
       songName: station?.songTitle,
@@ -286,7 +286,7 @@ class _ShareSheetState extends State<ShareSheet> {
               thumbnailUrl: widget.stationThumbnailUrl,
               subtitle: stationName != null
                   ? '$stationName · radio creștin, gratuit'
-                  : 'Radio Creștin · peste 60 de stații, gratuit',
+                  : 'Radio Creștin · peste 60 de posturi gratuite',
             ),
             const SizedBox(height: 28),
             _ShareActions(

@@ -27,9 +27,9 @@ class DesktopStationActions {
 
   /// What a hidden station's notice says, and its buttons.
   static const String hiddenNotice =
-      'Stație ascunsă. O poți readuce din Setări.';
+      'Post ascuns. Îl poți readuce din Setări.';
   static const String undoLabel = 'Anulează';
-  static const String okLabel = 'Ok';
+  static const String okLabel = 'OK';
 
   /// How long the hidden station's notice stays, as on the phone.
   static const Duration hiddenNoticeDuration = Duration(seconds: 6);

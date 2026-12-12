@@ -103,22 +103,22 @@ void main() {
           reason: 'the previous station stopped streaming');
     });
 
-    test('"Folosește MP3 cu prioritate" moves the station to MP3 and back',
+    test('"Preferă MP3" moves the station to MP3 and back',
         (app) async {
       await app.expectPlaying(Stations.alpha,
           since: await app.tapStation(Stations.alpha));
       await app.openSettings();
       await app.toggleSetting('Mod dezvoltator');
 
-      final mp3At = await app.toggleSetting('Folosește MP3 cu prioritate');
+      final mp3At = await app.toggleSetting('Preferă MP3');
       await app.expectPlayingFrom(Stations.alpha, Origin.mp3, since: mp3At);
 
-      final hlsAt = await app.toggleSetting('Folosește MP3 cu prioritate');
+      final hlsAt = await app.toggleSetting('Preferă MP3');
       await app.expectPlayingFrom(Stations.alpha, Origin.hls, since: hlsAt);
     });
 
     test('playing a search result ends the search', (app) async {
-      await app.tapTooltip('Caută stații sau melodii');
+      await app.tapTooltip('Caută posturi sau melodii');
       await app.pumpFor(const Duration(seconds: 1));
       await app.tester.enterText(find.byType(TextField), Stations.beta.title);
       await app.pumpFor(const Duration(seconds: 1));
@@ -126,7 +126,7 @@ void main() {
       final tappedAt = await app.tapStation(Stations.beta);
       await app.waitFor(() => find.byType(TextField).evaluate().isEmpty,
           reason: 'the search field to give the app bar back');
-      expect(find.byTooltip('Caută stații sau melodii').hitTestable(),
+      expect(find.byTooltip('Caută posturi sau melodii').hitTestable(),
           findsOneWidget,
           reason: 'the search button is back');
       await app.expectPlaying(Stations.beta, since: tappedAt);
@@ -143,13 +143,13 @@ void main() {
           since: await app.tapStation(Stations.alpha));
       await app.openFullPlayer();
 
-      final nextAt = await app.tapTooltip('Stația următoare');
+      final nextAt = await app.tapTooltip('Postul următor');
       await app.waitFor(() => app.currentStation != Stations.alpha,
           reason: 'next to change the station');
       await app.expectPlaying(app.currentStation, since: nextAt);
 
       await app.expectPlaying(Stations.alpha,
-          since: await app.tapTooltip('Stația anterioară'));
+          since: await app.tapTooltip('Postul anterior'));
     });
   });
 
@@ -2067,7 +2067,7 @@ void main() {
       await app.tester.enterText(email, 'ana@exemplu');
       await app.tester.pump();
       final sentBefore = app.server.reviews.length;
-      await app.tapText('Trimite mesajul');
+      await app.tapText('Trimite recenzia');
       expect(app.showsText(ReviewEmailCopy.invalid), isTrue);
       expect(app.server.reviews.length, sentBefore);
 
@@ -2077,7 +2077,7 @@ void main() {
       await app.tester.pump();
       expect(app.showsText(ReviewEmailCopy.invalid), isFalse,
           reason: 'typing clears the error');
-      await app.tapText('Trimite mesajul');
+      await app.tapText('Trimite recenzia');
       await app.waitFor(
           () => app.showsText(FakeRadioServer.refusedEmailMessage),
           reason: "the API's refusal under the email field");
@@ -2086,7 +2086,7 @@ void main() {
       // A good one goes with the review, trimmed, and the sheet closes.
       await app.tester.enterText(email, ' ana@exemplu.ro ');
       await app.tester.pump();
-      await app.tapText('Trimite mesajul');
+      await app.tapText('Trimite recenzia');
       await app.waitFor(() => !app.showsText(ReviewEmailCopy.label),
           reason: 'the sheet to close once the review is sent');
       final sent = app.server.reviews.last;
@@ -2114,7 +2114,7 @@ void main() {
       await app.expectPlaying(Stations.alpha,
           since: await app.tapStation(Stations.alpha));
       await app.openFullPlayer();
-      await app.tapText('recenzii');
+      await app.tapText('Recenzii');
       await app.waitFor(() => app.showsText('Recenzia 1'),
           reason: 'the first page of reviews');
       // The reply as the station wrote it: its line break kept, its
@@ -2144,7 +2144,7 @@ void main() {
 
       // No answer: a way to ask again, which then shows them.
       app.server.reviewListFails = true;
-      await app.tapText('recenzii');
+      await app.tapText('Recenzii');
       await app.waitFor(() => app.showsText(StationReviewsCopy.failed),
           reason: 'the error when the reviews do not load');
       app.server.reviewListFails = false;
@@ -2155,10 +2155,10 @@ void main() {
       await app.pumpFor(const Duration(seconds: 1));
 
       // A station without reviews says so.
-      await app.tapTooltip('Stația următoare');
+      await app.tapTooltip('Postul următor');
       await app.waitFor(() => app.currentStation != Stations.alpha,
           reason: 'next to change the station');
-      await app.tapText('recenzii');
+      await app.tapText('Recenzii');
       await app.waitFor(() => app.showsText(StationReviewsCopy.empty),
           reason: 'the empty list of a station without reviews');
       await app.tapTooltip('Închide');

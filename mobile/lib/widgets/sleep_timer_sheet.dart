@@ -555,14 +555,14 @@ class _CancelledHeader extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             const Text(
-              'Oprirea a fost anulată',
+              'Oprire automată anulată',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
           ],
         ),
         gap: 8,
         bottom: Text(
-          'Radioul merge mai departe',
+          'Poți asculta în continuare',
           style: TextStyle(fontSize: 14, color: palette.secondaryText),
         ),
       ),

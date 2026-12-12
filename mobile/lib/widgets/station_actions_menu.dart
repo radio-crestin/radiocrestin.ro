@@ -66,7 +66,7 @@ class StationActionsMenu extends StatefulWidget {
   static const String addFavoriteLabel = 'Adaugă la favorite';
   static const String removeFavoriteLabel = 'Elimină din favorite';
   static const String shareLabel = 'Distribuie';
-  static const String hideLabel = 'Ascunde stația';
+  static const String hideLabel = 'Ascunde postul';
   static const String moveUpLabel = 'Mută mai sus';
   static const String moveDownLabel = 'Mută mai jos';
 

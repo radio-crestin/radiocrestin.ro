@@ -44,8 +44,8 @@ class HiddenStationsPage extends StatefulWidget {
 
   /// "3 stații ascunse", for the settings row that opens this page.
   static String countText(int count) => count == 0
-      ? 'Nicio stație ascunsă'
-      : romanianCount(count, one: 'stație ascunsă', many: 'stații ascunse');
+      ? 'Niciun post ascuns'
+      : romanianCount(count, one: 'post ascuns', many: 'posturi ascunse');
 
   @override
   State<HiddenStationsPage> createState() => _HiddenStationsPageState();
@@ -125,7 +125,7 @@ class _HiddenStationsPageState extends State<HiddenStationsPage> {
     final page = CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        if (!isDesktop) const PinnedTitleSliverHeader(title: 'Stații ascunse'),
+        if (!isDesktop) const PinnedTitleSliverHeader(title: 'Posturi ascunse'),
         SliverSafeArea(
           top: false,
           sliver: SliverToBoxAdapter(
@@ -157,7 +157,7 @@ class _HiddenStationsPageState extends State<HiddenStationsPage> {
     if (!isDesktop) return Scaffold(body: page);
     return Scaffold(
       body: DesktopSettingsFrame(
-        title: 'Stații ascunse',
+        title: 'Posturi ascunse',
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -199,15 +199,15 @@ class _Grouped {
 /// A computer has no car to leave them out of.
 String _whereHidden(BuildContext context) {
   if (TvPlatform.isDesktop) {
-    return 'Stațiile ascunse nu apar în lista de stații, la Favorite și '
-        'nici în căutare.';
+    return 'Posturile ascunse nu apar în listă, la Favorite '
+        'sau în căutări.';
   }
   final car = switch (Theme.of(context).platform) {
     TargetPlatform.iOS || TargetPlatform.macOS => 'CarPlay',
     _ => 'Android Auto',
   };
-  return 'Stațiile ascunse nu apar în lista de stații, la Favorite, în '
-      'căutare și nici în $car.';
+  return 'Posturile ascunse nu apar în listă, la Favorite, în '
+      'căutări sau în $car.';
 }
 
 class _HiddenList extends StatelessWidget {
@@ -304,7 +304,7 @@ class _SearchField extends StatelessWidget {
         fillColor: colors.card,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 11),
-        hintText: 'Caută o stație',
+        hintText: 'Caută un post',
         hintStyle: TextStyle(fontSize: 16, color: colors.secondary),
         prefixIcon:
             Icon(Icons.search_rounded, size: 20, color: colors.secondary),
@@ -336,7 +336,7 @@ class _NoMatch extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
       child: Text(
-        'Nicio stație găsită.',
+        'Nu am găsit niciun post.',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 15, color: _Grouped.of(context).secondary),
       ),
@@ -459,9 +459,9 @@ class _HiddenStationRowState extends State<_HiddenStationRow>
 /// and that they come back from here.
 String _emptyExplanation(BuildContext context) {
   final howTo = TvPlatform.isDesktop
-      ? 'Fă clic dreapta pe o stație din listă și alege „Ascunde stația”. '
-      : 'Ține apăsat pe o stație din listă și alege „Ascunde stația”. ';
-  return '$howTo${_whereHidden(context)} Le poți readăuga oricând de aici.';
+      ? 'Fă clic dreapta pe un post din listă și alege „Ascunde postul”. '
+      : 'Ține apăsat pe un post din listă și alege „Ascunde postul”. ';
+  return '$howTo${_whereHidden(context)} De aici le poți afișa din nou oricând.';
 }
 
 /// Lights a row up under the pointer on desktop; elsewhere just [child].
@@ -521,7 +521,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            'Nicio stație ascunsă',
+            'Niciun post ascuns',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 18,

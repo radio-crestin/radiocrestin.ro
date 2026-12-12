@@ -150,7 +150,7 @@ class VideoPlaybackService {
       configuration: const PlayerConfiguration(
         bufferSize: _bufferSizeBytes,
         // 'video' matches the app's use — libmpv keeps video decoding warm.
-        title: 'Radio Crestin',
+        title: 'Radio Creștin',
       ),
     );
     _player = player;

@@ -159,7 +159,7 @@ class _Header extends StatelessWidget {
             ),
           ),
           Text(
-            romanianCount(count, one: 'stație', many: 'stații'),
+            romanianCount(count, one: 'post', many: 'posturi'),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -189,7 +189,7 @@ class _NoResults extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          'Nicio stație găsită pentru „$query”.',
+          'Nu am găsit niciun post pentru „$query”.',
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 16,
@@ -199,7 +199,7 @@ class _NoResults extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         const Text(
-          'Caută după numele stației, titlul melodiei sau artist.',
+          'Caută după numele postului, titlul melodiei sau numele artistului.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,
@@ -464,7 +464,7 @@ class _RowText extends StatelessWidget {
     const style = TextStyle(fontSize: 12.5, color: TvColors.textSecondary);
     if (station.isDown) {
       return Text(
-        'Stație posibil indisponibilă',
+        'Postul pare indisponibil',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: style.copyWith(color: DesktopTokens.warning),
@@ -478,7 +478,7 @@ class _RowText extends StatelessWidget {
           playlistItemCount: station.playlistItems.length,
           tvLiveFallback: true,
         ) ??
-        'Live';
+        'În direct';
     if (songLine.isEmpty) {
       return Text(
         subtitle,

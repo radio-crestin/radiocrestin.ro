@@ -75,7 +75,7 @@ class MainActivity : AudioServiceActivity() {
         if (nm.getNotificationChannel(channelId) != null) return
         val channel = NotificationChannel(
             channelId,
-            "Radio Crestin",
+            "Radio Creștin",
             NotificationManager.IMPORTANCE_MIN
         ).apply {
             setShowBadge(false)

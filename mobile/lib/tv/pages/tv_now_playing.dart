@@ -15,6 +15,7 @@ import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../tv_shell.dart';
+import '../../utils/romanian_count.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_auto_advance.dart';
 import '../widgets/tv_video_surface.dart';
@@ -399,7 +400,7 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
                                   child: Text(
                                     station.songTitle.isNotEmpty
                                         ? station.songTitle
-                                        : 'Live Radio',
+                                        : 'În direct',
                                     key: ValueKey('song-${station.songId}'),
                                     style: TvTypography.displayMedium,
                                     maxLines: 2,
@@ -431,7 +432,11 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
                                       size: 16, color: TvColors.textTertiary),
                                   const SizedBox(width: TvSpacing.xs),
                                   Text(
-                                      '${station.totalListeners ?? 0} ascultători',
+                                      romanianCount(
+                                        station.totalListeners ?? 0,
+                                        one: 'ascultător',
+                                        many: 'ascultători',
+                                      ),
                                       style: TvTypography.caption),
                                 ],
                               ),
@@ -805,12 +810,20 @@ class _SongTile extends StatelessWidget {
   String get _timeAgo {
     final diff = DateTime.now().difference(entry.timestamp);
     if (diff.inSeconds < 30) return 'acum';
-    if (diff.inSeconds < 60) return 'acum ${diff.inSeconds}s';
-    if (diff.inMinutes == 1) return 'acum 1 minut';
-    if (diff.inMinutes < 60) return 'acum ${diff.inMinutes} minute';
-    if (diff.inHours == 1) return 'acum 1 oră';
-    if (diff.inHours < 24) return 'acum ${diff.inHours} ore';
-    return 'acum ${diff.inDays} zile';
+    if (diff.inSeconds < 60) {
+      return "acum ${romanianCount(diff.inSeconds, one: 'secundă', many: 'secunde')}";
+    }
+    if (diff.inMinutes == 1) return 'acum un minut';
+    if (diff.inMinutes < 60) {
+      final minutes = romanianCount(diff.inMinutes, one: 'minut', many: 'minute');
+      return 'acum $minutes';
+    }
+    if (diff.inHours == 1) return 'acum o oră';
+    if (diff.inHours < 24) {
+      return "acum ${romanianCount(diff.inHours, one: 'oră', many: 'ore')}";
+    }
+    if (diff.inDays == 1) return 'acum o zi';
+    return "acum ${romanianCount(diff.inDays, one: 'zi', many: 'zile')}";
   }
 
   @override

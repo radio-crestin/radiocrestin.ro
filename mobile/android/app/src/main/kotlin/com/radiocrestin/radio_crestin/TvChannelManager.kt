@@ -154,8 +154,8 @@ class TvChannelManager(private val context: Context) {
             }
 
             val channel = PreviewChannel.Builder()
-                .setDisplayName("Radio Crestin")
-                .setDescription("Stații radio creștine favorite")
+                .setDisplayName("Radio Creștin")
+                .setDescription("Posturile tale preferate de radio creștin")
                 .setInternalProviderId(CHANNEL_INTERNAL_ID)
                 .setLogo(Uri.fromFile(logoFile))
                 // The TV provider rejects channels without an app-link intent

@@ -157,7 +157,7 @@ class _TvStationCardState extends State<TvStationCard> {
                             Icon(Icons.equalizer_rounded,
                                 color: Colors.white, size: 12),
                             SizedBox(width: 2),
-                            Text('LIVE',
+                            Text('În direct',
                                 style: TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
@@ -332,7 +332,7 @@ class _HeartButtonState extends State<_HeartButton> {
         onTap: widget.onTap,
         child: Tooltip(
           message: fav
-              ? 'Elimină de la favorite'
+              ? 'Elimină din favorite'
               : 'Adaugă la favorite',
           child: btn,
         ),

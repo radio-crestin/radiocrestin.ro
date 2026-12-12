@@ -56,7 +56,7 @@ class LivePill extends StatelessWidget {
           ),
           SizedBox(width: compact ? 5 : 6),
           Text(
-            'LIVE',
+            'În direct',
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,

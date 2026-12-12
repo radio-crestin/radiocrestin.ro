@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_airplay/flutter_airplay.dart' as flutter_airplay;
 import 'package:radio_crestin/services/share_service.dart';
+import 'package:radio_crestin/utils/romanian_count.dart';
 import 'package:radio_crestin/utils/share_utils.dart';
 import 'package:radio_crestin/widgets/share_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -220,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ShareSheet.show(
       context,
       shareUrl: _shareLinkData?.generateShareUrl() ?? fallbackUrl,
-      shareMessage: 'Instalează și tu aplicația Radio Creștin și ascultă peste 60 de stații de radio creștin:\n$fallbackUrl',
+      shareMessage: 'Instalează Radio Creștin și ascultă peste 60 de posturi de radio creștine.\n$fallbackUrl',
       initialData: _shareLinkData,
       loader: _shareLinkData == null ? _fetchShareLink : null,
     );
@@ -393,12 +394,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   String _formatDuration(Duration d) {
     if (d.inHours > 0) {
-      return '${d.inHours}h ${d.inMinutes.remainder(60)}m';
+      return '${d.inHours} h ${d.inMinutes.remainder(60)} min';
     }
     if (d.inMinutes > 0) {
-      return '${d.inMinutes}m ${d.inSeconds.remainder(60)}s';
+      return '${d.inMinutes} min ${d.inSeconds.remainder(60)} s';
     }
-    return '${d.inSeconds}s';
+    return '${d.inSeconds} s';
   }
 
   String _formatStreamType(String? type) {
@@ -407,7 +408,7 @@ class _SettingsPageState extends State<SettingsPage> {
       case 'HLS':
         return 'HLS';
       case 'PROXIED_STREAM':
-        return 'Stream direct (proxy)';
+        return 'Flux prin proxy';
       case 'DIRECT_STREAM':
       case 'DIRECT_MP3':
         return 'MP3 direct';
@@ -457,20 +458,20 @@ class _SettingsPageState extends State<SettingsPage> {
 
     if (_isCasting) {
       primaryLine = 'Cast activ';
-      secondaryLine = 'Redarea este pe dispozitivul Cast — streamul local nu rulează.';
+      secondaryLine = 'Asculți pe dispozitivul Cast. Redarea locală este oprită.';
     } else if (_isAirPlayActive) {
       primaryLine = 'AirPlay activ';
-      secondaryLine = 'Audio rutat prin AirPlay.';
+      secondaryLine = 'Sunetul se redă prin AirPlay.';
     } else if (info == null) {
-      primaryLine = 'Niciun stream încărcat';
-      secondaryLine = 'Pornește o stație pentru a vedea detaliile.';
+      primaryLine = 'Niciun flux încărcat';
+      secondaryLine = 'Pornește un post ca să vezi detaliile.';
     } else {
       final indexLabel = info.totalStreams > 0
-          ? 'Stream ${info.attemptIndex + 1}/${info.totalStreams}'
-          : 'Stream curent';
+          ? 'Flux ${info.attemptIndex + 1}/${info.totalStreams}'
+          : 'Flux curent';
       primaryLine = '${_formatStreamType(info.type)} • $indexLabel';
       final since = DateTime.now().difference(info.loadedAt);
-      secondaryLine = '${info.host} • redă de ${_formatDuration(since)}';
+      secondaryLine = '${info.host} • redare de ${_formatDuration(since)}';
     }
 
     final children = <Widget>[];
@@ -486,7 +487,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 size: 18,
                 color: isDark ? const Color(0xff8a8a8a) : const Color(0xff6b6b6b),
               ),
-              tooltip: 'Copiază URL',
+              tooltip: 'Copiază URL-ul',
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: info.url));
                 if (mounted) {
@@ -573,20 +574,20 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _copyDiagnosticReport(List<StreamEvent> events, StreamInfo? info) async {
     final buf = StringBuffer();
-    buf.writeln('Radio Crestin diagnostic — v$_version ($_buildNumber)');
-    buf.writeln('Device: $_deviceId');
-    buf.writeln('Time: ${DateTime.now().toIso8601String()}');
-    if (_isCasting) buf.writeln('Output: Cast');
-    if (_isAirPlayActive) buf.writeln('Output: AirPlay');
+    buf.writeln('Radio Creștin – raport de diagnosticare, v$_version ($_buildNumber)');
+    buf.writeln('Dispozitiv: $_deviceId');
+    buf.writeln('Ora: ${DateTime.now().toIso8601String()}');
+    if (_isCasting) buf.writeln('Ieșire: Cast');
+    if (_isAirPlayActive) buf.writeln('Ieșire: AirPlay');
     if (info != null) {
-      buf.writeln('Station: ${info.stationTitle} (${info.stationSlug})');
-      buf.writeln('Stream: ${info.type ?? '?'} ${info.attemptIndex + 1}/${info.totalStreams}');
+      buf.writeln('Post: ${info.stationTitle} (${info.stationSlug})');
+      buf.writeln('Flux: ${info.type ?? '?'} ${info.attemptIndex + 1}/${info.totalStreams}');
       buf.writeln('URL: ${info.url}');
-      buf.writeln('Loaded at: ${info.loadedAt.toIso8601String()}');
+      buf.writeln('Încărcat la: ${info.loadedAt.toIso8601String()}');
     } else {
-      buf.writeln('Stream: (none)');
+      buf.writeln('Flux: (niciunul)');
     }
-    buf.writeln('--- Events (most recent first) ---');
+    buf.writeln('--- Evenimente (de la cele mai recente) ---');
     for (final e in events) {
       buf.writeln(_streamEventLabel(e));
     }
@@ -594,7 +595,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Raport copiat în clipboard'),
+          content: const Text('Raport copiat'),
           duration: const Duration(seconds: 2),
           backgroundColor: AppColors.primaryDark,
           behavior: SnackBarBehavior.floating,
@@ -734,7 +735,7 @@ class _SettingsPageState extends State<SettingsPage> {
       await _renderer.restartApp();
     } catch (_) {
       _showDevSnack(
-          'Închide aplicația și redeschide-o pentru a aplica schimbarea.');
+          'Închide și redeschide aplicația ca să aplici schimbarea.');
     }
   }
 
@@ -743,11 +744,11 @@ class _SettingsPageState extends State<SettingsPage> {
         .capture('button_clicked', {'button_name': 'copy_logs'});
     final text = await LocalLogStore.instance.readRecent();
     if (text.isEmpty) {
-      _showDevSnack('Niciun log de copiat');
+      _showDevSnack('Nu există înregistrări de copiat');
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
-    _showDevSnack('Loguri copiate');
+    _showDevSnack('Jurnale copiate');
   }
 
   Future<void> _sendLogs() async {
@@ -759,8 +760,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() => _uploadingLogs = false);
     _showDevSnack(result.success
-        ? 'Loguri trimise (${result.parts} părți)'
-        : 'Trimiterea logurilor a eșuat. Încearcă din nou.');
+        ? 'Jurnale trimise '
+          '(${romanianCount(result.parts, one: 'parte', many: 'părți')})'
+        : 'Nu am putut trimite jurnalele. Încearcă din nou.');
   }
 
   void _showDevSnack(String message) {
@@ -794,7 +796,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 // Desktop is dark only, so there is no theme to pick.
                 if (!_isDesktop) _buildSettingsTile(
                   icon: Icons.brightness_6,
-                  title: 'Interfața temei',
+                  title: 'Tema aplicației',
                   trailing: DropdownButton<ThemeMode>(
                     value: _themeMode,
                     underline: const SizedBox(),
@@ -815,15 +817,15 @@ class _SettingsPageState extends State<SettingsPage> {
                     items: const [
                       DropdownMenuItem(
                         value: ThemeMode.system,
-                        child: Text('Sistem', style: TextStyle(fontSize: 14)),
+                        child: Text('Ca în sistem', style: TextStyle(fontSize: 14)),
                       ),
                       DropdownMenuItem(
                         value: ThemeMode.light,
-                        child: Text('Luminos', style: TextStyle(fontSize: 14)),
+                        child: Text('Deschisă', style: TextStyle(fontSize: 14)),
                       ),
                       DropdownMenuItem(
                         value: ThemeMode.dark,
-                        child: Text('Întunecat', style: TextStyle(fontSize: 14)),
+                        child: Text('Închisă', style: TextStyle(fontSize: 14)),
                       ),
                     ],
                   ),
@@ -834,8 +836,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       : Icons.signal_wifi_statusbar_connected_no_internet_4,
                   title: 'Conexiune instabilă',
                   subtitle: _carConnected
-                      ? 'În timpul condusului, economisirea de date este activă.'
-                      : 'Activează dacă viteza internetului este slabă și instabilă.',
+                      ? 'În mașină, aplicația economisește date.'
+                      : 'Activează dacă internetul e lent sau se întrerupe.',
                   trailing: IgnorePointer(
                     ignoring: _carConnected,
                     child: Opacity(
@@ -864,10 +866,12 @@ class _SettingsPageState extends State<SettingsPage> {
                             removeBottomToast(_activeToast);
                             _activeToast = showBottomToast(
                               context,
-                              title: value ? 'Mod conexiune instabilă activat' : 'Mod conexiune instabilă dezactivat',
+                              title: value
+                                  ? 'Modul „Conexiune instabilă” activat'
+                                  : 'Modul „Conexiune instabilă” dezactivat',
                               message: value
-                                  ? 'Încărcare în avans setată la 5 minute. Doar miniaturile melodiilor vor fi afișate.'
-                                  : 'Poți alege manual timpul de încărcare în avans.',
+                                  ? 'Aplicația încarcă 5 minute de emisie în avans. Vezi doar miniaturile melodiilor.'
+                                  : 'Poți alege din nou durata încărcării în avans.',
                               onDismissed: () { _activeToast = null; },
                             );
                           }
@@ -881,9 +885,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.network_check,
                   title: 'Încărcare în avans',
                   subtitle: _carConnected
-                      ? 'În timpul condusului stațiile radio sunt preîncărcate 5 minute.'
+                      ? 'În mașină, durata este de 5 minute.'
                       : _unstableConnection
-                          ? 'Blocat la 5 minute de modul conexiune instabilă.'
+                          ? 'Durata e fixă când activezi „Conexiune instabilă”.'
                           : null,
                   trailing: IgnorePointer(
                     ignoring: _carConnected || _unstableConnection,
@@ -913,12 +917,12 @@ class _SettingsPageState extends State<SettingsPage> {
                             getIt<AppAudioHandler>().refreshCurrentMetadata();
                             if (context.mounted) {
                               final message = newValue == SeekMode.instant
-                                  ? 'Acum asculți live cu un mic decalaj de câteva secunde.'
-                                  : 'Radioul va avea un decalaj de ${newValue == SeekMode.twoMinutes ? '2' : '5'} minute față de live.';
+                                  ? 'Asculți în direct, cu câteva secunde întârziere.'
+                                  : 'Asculți cu o întârziere de ${newValue == SeekMode.twoMinutes ? '2' : '5'} minute față de transmisia în direct.';
                               removeBottomToast(_activeToast);
                               _activeToast = showBottomToast(
                                 context,
-                                title: 'Gata!',
+                                title: 'Setare salvată',
                                 message: message,
                                 onDismissed: () { _activeToast = null; },
                               );
@@ -928,7 +932,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         items: const [
                           DropdownMenuItem(
                             value: SeekMode.instant,
-                            child: Text('Live', style: TextStyle(fontSize: 14)),
+                            child: Text('În direct', style: TextStyle(fontSize: 14)),
                           ),
                           DropdownMenuItem(
                             value: SeekMode.twoMinutes,
@@ -945,8 +949,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 _buildSettingsTile(
                   icon: Icons.radio,
-                  title: 'Pornește automat ultima stație',
-                  subtitle: 'La deschiderea aplicației',
+                  title: 'Pornește automat ultimul post',
+                  subtitle: 'Când deschizi aplicația',
                   trailing: Switch.adaptive(
                     activeColor: Colors.white,
                     activeTrackColor: isDark ? const Color(0xff48a868) : const Color(0xff34c759),
@@ -971,7 +975,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 if (!_isDesktop) _buildSettingsTile(
                   icon: Icons.notification_important_rounded,
                   title: 'Notificări personalizate',
-                  subtitle: 'Primiți notificări când începe o melodie/emisiune preferată.',
+                  subtitle: 'Primești o notificare când începe o melodie sau o emisiune preferată.',
                   trailing: Switch.adaptive(
                     activeColor: Colors.white,
                     activeTrackColor: isDark ? const Color(0xff48a868) : const Color(0xff34c759),
@@ -996,7 +1000,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 _buildSettingsTile(
                   icon: Icons.visibility_off_outlined,
-                  title: 'Stații ascunse',
+                  title: 'Posturi ascunse',
                   subtitle: HiddenStationsPage.countText(_hiddenCount),
                   onTap: () {
                     AnalyticsService.instance.capture('button_clicked',
@@ -1038,7 +1042,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 _buildSettingsTile(
                   icon: Icons.chat,
                   title: 'Contactează-ne',
-                  subtitle: 'Trimite-ne un mesaj, sugerează o idee sau scrie-ne pe WhatsApp.',
+                  subtitle: 'Trimite-ne un mesaj sau o sugestie. Ne poți scrie și pe WhatsApp.',
                   onTap: () {
                     AnalyticsService.instance.capture('button_clicked', {'button_name': 'contact_form'});
                     final platform = Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : Platform.operatingSystem;
@@ -1051,12 +1055,12 @@ class _SettingsPageState extends State<SettingsPage> {
               ]),
 
               if (!kReleaseMode) ...[
-                _buildSectionHeader('Diagnostic redare'),
+                _buildSectionHeader('Diagnosticarea redării'),
                 _buildDiagnosticCard(),
               ],
 
               if (kDebugMode) ...[
-                _buildSectionHeader('Debug'),
+                _buildSectionHeader('Depanare'),
                 _buildSettingsCard(children: [
                   if (!_isDesktop) _buildSettingsTile(
                     icon: Icons.directions_car,
@@ -1070,8 +1074,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   _buildSettingsTile(
                     icon: Icons.bug_report,
-                    title: 'Test crash (PostHog)',
-                    subtitle: 'Aruncă o excepție pentru a testa capturarea erorilor',
+                    title: 'Testează raportarea erorilor (PostHog)',
+                    subtitle: 'Declanșează o eroare de test',
                     trailing: const Icon(Icons.warning_amber_rounded, size: 20, color: Colors.orange),
                     onTap: () {
                       throw Exception('Test crash from Settings — verifying PostHog error tracking');
@@ -1080,15 +1084,15 @@ class _SettingsPageState extends State<SettingsPage> {
                   _buildSettingsTile(
                     icon: Icons.delete_sweep,
                     title: 'Șterge datele aplicației',
-                    subtitle: 'Șterge preferințele și cache-ul',
+                    subtitle: 'Șterge preferințele și memoria cache',
                     trailing: const Icon(Icons.chevron_right, size: 20, color: Colors.redAccent),
                     onTap: () async {
                       showDialog(
                         context: context,
                         builder: (BuildContext context) {
                           return AlertDialog(
-                            title: const Text('Confirmare ștergere'),
-                            content: const Text('Ești sigur că vrei să ștergi toate datele salvate și cache-ul aplicației?'),
+                            title: const Text('Ștergi datele aplicației?'),
+                            content: const Text('Vei șterge toate preferințele salvate și memoria cache a aplicației.'),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(context),
@@ -1106,7 +1110,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: const Text(
-                                        'Datele aplicației au fost șterse!',
+                                        'Datele aplicației au fost șterse',
                                         style: TextStyle(color: Colors.white),
                                       ),
                                       backgroundColor: AppColors.primaryDark,
@@ -1168,20 +1172,20 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () => _copyAppInfoValue(
                     buttonName: 'copy_device_id',
                     value: _deviceId,
-                    confirmation: 'ID dispozitiv copiat',
+                    confirmation: 'ID copiat',
                   ),
                 ),
               ]),
 
               KeyedSubtree(
                 key: _developerSectionKey,
-                child: _buildSectionHeader('Developer'),
+                child: _buildSectionHeader('Pentru dezvoltatori'),
               ),
               _buildSettingsCard(children: [
                 _buildSettingsTile(
                   icon: Icons.developer_mode,
                   title: 'Mod dezvoltator',
-                  subtitle: _developerMode ? 'Loguri detaliate activate' : null,
+                  subtitle: _developerMode ? 'Jurnale detaliate activate' : null,
                   trailing: Switch.adaptive(
                     activeThumbColor: Colors.white,
                     activeTrackColor: isDark
@@ -1228,9 +1232,9 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!PlaybackPreferences.platformPrefersDirectStreams)
           _buildSettingsTile(
             icon: Icons.audiotrack_rounded,
-            title: 'Folosește MP3 cu prioritate',
-            subtitle: 'Activează dacă radioul se oprește sau nu '
-                'pornește; ascultă live, fără preîncărcare.',
+            title: 'Preferă MP3',
+            subtitle: 'Încearcă dacă radioul se oprește sau nu pornește. '
+                'Asculți în direct, fără încărcare în avans.',
             trailing: _SettingsSwitch(
               value: _preferDirectStreams,
               onChanged: _changePreferDirectStreams,
@@ -1238,8 +1242,8 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         _buildSettingsTile(
           icon: Icons.article_outlined,
-          title: 'Vezi logurile',
-          subtitle: 'Logurile locale ale aplicației',
+          title: 'Vezi jurnalele',
+          subtitle: 'Jurnalele aplicației de pe acest dispozitiv',
           onTap: () {
             AnalyticsService.instance.capture('button_clicked',
                 {'button_name': 'view_logs'});
@@ -1248,14 +1252,14 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         _buildSettingsTile(
           icon: Icons.copy_all_outlined,
-          title: 'Copiază logurile',
-          subtitle: 'Cele mai recente (max. 200KB)',
+          title: 'Copiază jurnalele',
+          subtitle: 'Ultimele înregistrări (max. 200 KB)',
           onTap: _copyLogs,
         ),
         _buildSettingsTile(
           icon: Icons.cloud_upload_outlined,
-          title: 'Trimite logurile către noi',
-          subtitle: 'Încarcă logurile pentru diagnosticare',
+          title: 'Trimite-ne jurnalele',
+          subtitle: 'Ne ajută să identificăm problemele',
           trailing: _uploadingLogs
               ? const SizedBox(
                   width: 20,
@@ -1273,7 +1277,7 @@ class _SettingsPageState extends State<SettingsPage> {
           _buildSettingsTile(
             icon: Icons.layers_outlined,
             title: 'Motor grafic',
-            subtitle: 'Acum: ${_activeRendererName()}. '
+            subtitle: 'Acum folosești ${_activeRendererName()}. '
                 'Schimbarea se aplică la următoarea pornire '
                 'a aplicației',
             trailing: _RendererDropdown(
@@ -1351,8 +1355,8 @@ class _RestartForRendererDialog extends StatelessWidget {
     return AlertDialog(
       title: const Text('Repornești aplicația?'),
       content: const Text(
-        'Noul motor grafic va fi folosit de la următoarea pornire. '
-        'Aplicația se închide și se redeschide, iar radioul se oprește.',
+        'Noul motor grafic se activează la următoarea pornire. '
+        'Dacă repornești acum aplicația, radioul se va opri.',
       ),
       actions: [
         TextButton(

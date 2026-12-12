@@ -858,7 +858,7 @@ class RadioCrestinApp extends StatelessWidget {
       return MaterialApp(
         navigatorKey: globals.navigatorKey,
         navigatorObservers: [PosthogScreenObserver()],
-        title: 'Radio Crestin',
+        title: 'Radio Creștin',
         debugShowCheckedModeBanner: false,
         theme: TvPlatform.isDesktop ? desktopTheme : tvTheme,
         darkTheme: TvPlatform.isDesktop ? desktopTheme : tvTheme,
@@ -877,7 +877,7 @@ class RadioCrestinApp extends StatelessWidget {
         return MaterialApp(
           navigatorKey: globals.navigatorKey,
           navigatorObservers: [PosthogScreenObserver()],
-          title: 'Radio Crestin',
+          title: 'Radio Creștin',
           debugShowCheckedModeBanner: false,
           theme: lightTheme,
           darkTheme: darkTheme,

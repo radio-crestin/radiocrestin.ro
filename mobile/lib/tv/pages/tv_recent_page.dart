@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../appAudioHandler.dart';
 import '../../services/station_data_service.dart';
 import '../../types/Station.dart';
+import '../../utils/romanian_count.dart';
 import '../tv_theme.dart';
 import '../widgets/tv_station_card.dart';
 
@@ -116,14 +117,14 @@ class _TvRecentPageState extends State<TvRecentPage> {
             ),
             const SizedBox(height: TvSpacing.md),
             Text(
-              'Niciun post redat recent',
+              'Nu ai ascultat niciun post recent',
               style: TvTypography.headline.copyWith(
                 color: TvColors.textSecondary,
               ),
             ),
             const SizedBox(height: TvSpacing.sm),
             Text(
-              'Posturile redate vor apărea aici',
+              'Aici vei vedea ultimele posturi pe care le-ai ascultat.',
               style: TvTypography.body,
             ),
           ],
@@ -136,10 +137,10 @@ class _TvRecentPageState extends State<TvRecentPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Redate Recent', style: TvTypography.displayMedium),
+          Text('Ascultate recent', style: TvTypography.displayMedium),
           const SizedBox(height: TvSpacing.sm),
           Text(
-            '${recents.length} posturi',
+            romanianCount(recents.length, one: 'post', many: 'posturi'),
             style: TvTypography.body,
           ),
           const SizedBox(height: TvSpacing.lg),

@@ -101,7 +101,7 @@ class TvLivePill extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           const Text(
-            'LIVE',
+            'În direct',
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,
@@ -204,8 +204,8 @@ class TvYoutubeUpNextCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                                 item.type == PlaylistItemType.youtubePlaylist
-                                    ? 'Playlist YouTube'
-                                    : 'Element YouTube',
+                                    ? 'Listă de redare YouTube'
+                                    : 'Videoclip YouTube',
                                 style: TvTypography.caption.copyWith(
                                   color: TvColors.primary,
                                   fontWeight: FontWeight.w800,
@@ -286,7 +286,7 @@ class _UpNextCountdown extends StatelessWidget {
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           child: Text(
-            running ? 'Se redă următorul element…' : 'În pauză',
+            running ? 'Trecem la următorul element…' : 'În pauză',
             key: ValueKey(running),
             style: TvTypography.body.copyWith(color: TvColors.textSecondary),
           ),
