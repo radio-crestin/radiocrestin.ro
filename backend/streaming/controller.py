@@ -51,8 +51,8 @@ TRAEFIK_LISTING_MIDDLEWARES = os.environ.get("TRAEFIK_LISTING_MIDDLEWARES", "")
 TRAEFIK_MIDDLEWARES_ANNOTATION = "traefik.ingress.kubernetes.io/router.middlewares"
 
 # Egress proxy client Secret for the pods this controller creates. Each pod
-# gets a loopback Squid sidecar (EGRESS_PROXY_SIDECAR_IMAGE; bringes-infrastructure
-# components/egress_proxy/sidecar) whose whole config, login included, is the
+# gets a loopback Squid sidecar (EGRESS_PROXY_SIDECAR_IMAGE, built in the
+# infrastructure repository) whose whole config, login included, is the
 # Secret's squid-sidecar.conf: it forwards over TLS to the proxy, verifying its
 # CA. The app containers only see http://127.0.0.1:3128, which ffmpeg and
 # urllib understand. Empty secret = no proxy wiring.

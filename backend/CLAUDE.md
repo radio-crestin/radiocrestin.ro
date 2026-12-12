@@ -282,15 +282,12 @@ make run-all-scrapers
 
 ## Deployment
 
-Production deploys from the private `bringes-infrastructure` repo (env `radio_crestin_production`, Fleet on
-`prod-rke2`): build, CVE gate, tag bump, reconcile. Steps, and how to allow a new station's hosts through the
-egress proxy: [README.md#-deploying](README.md#-deploying).
+Production deploys from a private infrastructure repository (Kubernetes); the steps (build, CVE gate, tag bump,
+rollout) and how to allow a new station's hosts through the egress proxy are kept there, not here. What this
+repository needs to know: [README.md#-deploying](README.md#-deploying).
 
-- **Namespace**: `radio-crestin-production`
-- **Kubeconfig**: `bringes-infrastructure/environments/bringes_production/secrets/clusters/prod-rke2/kubeconfig.yaml`
-- **Streamer pods** are managed by the stream controller (not Helm). To force env var updates, delete them
-  (`kubectl delete deployments -n radio-crestin-production -l app=live-stream`); the controller recreates
-  them within 60 seconds.
+- **Streamer pods** are managed by the stream controller (not Helm). To force env var updates, delete their
+  Deployments (label `app=live-stream`); the controller recreates them within 60 seconds.
 
 ## Mobile Responsiveness
 
