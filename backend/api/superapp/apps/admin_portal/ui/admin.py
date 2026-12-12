@@ -751,8 +751,10 @@ class UIDetailMixin:
       activity" (notes, events and the creation: ui/timeline.py, with "+ Add note" when `ui_notes`) and "Events"
       (the admin's edits).
 
-    On narrower screens one column: the rail, the main column, then the activity. `ui_activity_aside = False` keeps
-    the activity at the end of the main column, where it used to be; `ui_activity_first = True` puts it first there.
+    On narrower screens one column: the rail, the main column, then the activity; on a phone too, so a record's own
+    numbers (a `ui-aside` fieldset, an `aside` card from get_ui_cards) sit right under the header there, with no
+    class to add. `ui_activity_aside = False` keeps the activity at the end of the main column, where it used to be;
+    `ui_activity_first = True` puts it first there.
 
     get_object_actions(request, obj)     [ObjectAction]: the header's buttons and menu, the list row's "…"
     get_ui_details(request, obj)         [DetailRow]: rows of the rail's "Details"; a row labelled "ID" (a public

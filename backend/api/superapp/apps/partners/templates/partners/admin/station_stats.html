@@ -4,10 +4,10 @@ the period switch, the five numbers one a row (label, value, the change or why t
 it comes from; two compact bar charts, the average listeners each day and at each hour of the day (the busiest four
 hours in words); the most played songs; at the bottom "All statistics", the home for this station and these dates
 in a new tab. A period's link loads this card again in place and puts ?days= in the page's address (the lazy card
-reads it). .el-rail-first brings the column under the header on a phone. Context: station, summary, numbers (Stat),
+reads it). On a phone the column comes under the header, as on every record page. Context: station, summary, numbers (Stat),
 periods, days_chart and hours_chart (none while there is nothing to draw: chart_empty over the placeholder),
 busiest, home_url, songs_url, songs_empty.
-{% endcomment %}<section id="ui-station-stats" class="el-module el-rail-first" aria-labelledby="ui-station-stats-title">
+{% endcomment %}<section id="ui-station-stats" class="el-module" aria-labelledby="ui-station-stats-title">
     <div class="el-module-head"><h2 id="ui-station-stats-title">{% trans "Statistics" %}</h2></div>
     <nav class="el-seg w-full" aria-label="{% trans 'Period' %}">{% for period in periods %}<a class="el-seg-opt" href="{{ period.page }}" hx-get="{{ period.url }}" hx-target="#ui-station-stats" hx-swap="outerHTML" hx-push-url="{{ period.page }}"{% if period.current %} aria-current="true"{% endif %}><span>{{ period.label }}</span></a>{% endfor %}</nav>
     <ul class="m-0 mt-2 p-0 list-none flex flex-col" role="list">{% for stat in numbers %}<li class="border-b border-border py-1">

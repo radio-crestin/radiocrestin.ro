@@ -48,7 +48,9 @@
   .el-record-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
   .el-record-main, .el-record-side, .el-record-rail, .el-record-activity { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
   .el-record-side, .el-record-rail, .el-record-activity { gap: 40px; }
-  .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> *)) { display: none; }
+  /* A rail with nothing to show takes no room, its note's empty slot alone included: below 1200 px it comes first, and
+     an empty one left a 40 px gap over the record (radiocrestin.ro, for upstream). */
+  .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> :not(#ui-rail-note:empty))) { display: none; }
   @media (min-width: 1200px) {
     .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
     .el-record-main { grid-column: span 9; }
@@ -56,15 +58,7 @@
   }
   @media (max-width: 1199.98px) {
     .el-record-side { display: contents; }
-  }
-  /* radiocrestin.ro, for upstream: a tablet puts the rail first; a phone reads the record first, its summary after. */
-  @media (min-width: 640px) and (max-width: 1199.98px) {
     .el-record-rail { order: -1; }
-  }
-  /* radiocrestin.ro, for upstream: a rail that holds a .el-rail-first module (a record's own numbers) comes first on a
-     phone too, under the header. */
-  @media (max-width: 639.98px) {
-    .el-record-cols:has(.el-rail-first) .el-record-rail { order: -1; }
   }
 
   /* A module: its title 20/28 700 with a 28 px icon button (pencil, +) or a small button on the right; no frame,

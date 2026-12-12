@@ -69,7 +69,8 @@ class UserPreference(models.Model):
     theme = models.CharField(_("theme"), max_length=10, choices=Theme.choices, blank=True)
     density = models.CharField(_("table density"), max_length=12, choices=Density.choices, blank=True)
     motion = models.CharField(_("motion"), max_length=10, choices=Motion.choices, blank=True)
-    # A record, the overview and settings: centred in a 1280 px box as Stripe's (blank), or as wide as a list.
+    # A record, the overview and settings: centred (blank: a record in a 1440 px box, the others 1280, as Stripe's),
+    # or as wide as a list.
     page_width = models.CharField(_("page width"), max_length=8, choices=PageWidth.choices, blank=True)
     language = models.CharField(
         _("language"),

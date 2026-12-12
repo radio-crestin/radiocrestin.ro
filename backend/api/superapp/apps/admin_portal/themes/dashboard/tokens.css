@@ -63,11 +63,11 @@
   --top-h: 60px; --top-bg: var(--bg); --top-border: transparent;
   --nav-h: 30px; --nav-fg: var(--text); --nav-icon: var(--text-2); --nav-weight: 400; --nav-hover-bg: var(--bg-sub);
   --nav-active-bg: transparent; --nav-active-fg: var(--primary-text); --nav-active-weight: 600; --nav-label-fg: var(--text-2); --nav-label-weight: 400;
-  /* The page (Stripe's): 40 px gutters; a list fills the window (--list-max), every other page is a 1280 px content
-     box centred beside the sidebar (--page-max counts the gutters). Lists start 16 px under the top bar, other
-     pages 24. */
-  --page-px: 40px; --page-max: 1360px; --page-pt: 24px; --list-max: none; --list-pt: 16px;
-  --record-max: 1520px; /* a record page: a 1440 px content box (radiocrestin.ro, for upstream) */
+  /* The page (Stripe's): 40 px gutters; a list fills the window (--list-max), a record is a 1440 px content box
+     (--record-max: its main column and its rail both need the room), every other page (the overview, settings) a
+     1280 px one (--page-max), each centred beside the sidebar and counting its gutters. Lists start 16 px under the
+     top bar, other pages 24. */
+  --page-px: 40px; --page-max: 1360px; --record-max: 1520px; --page-pt: 24px; --list-max: none; --list-pt: 16px;
   --tab-h: 36px; --tab-fw: 600; --tab-gap: 4px;
   --crumb-fw: 600; /* breadcrumb links: Stripe's 14/20 semibold */
   --row-h: 44px; --row-h-compact: 32px; --row-hover: #F6F8FA;

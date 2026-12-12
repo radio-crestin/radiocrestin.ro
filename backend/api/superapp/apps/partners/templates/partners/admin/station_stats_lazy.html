@@ -1,9 +1,9 @@
 {% load i18n ui_charts %}{% comment %}
 The numbers in a station owner's station page's right column, while they load (PartnerStationAdmin.get_ui_cards):
 station_stats.html at its size, its numbers, charts and songs as skeletons, loaded once the page is in (htmx: `url`,
-`<id>/stats/` with the period the page's ?days= names). .el-rail-first brings the column under the header on a phone.
+`<id>/stats/` with the period the page's ?days= names).
 Context: url.
-{% endcomment %}<section id="ui-station-stats" class="el-module el-rail-first" aria-labelledby="ui-station-stats-title" aria-busy="true" hx-get="{{ url }}" hx-trigger="load" hx-swap="outerHTML" data-ui-quiet>
+{% endcomment %}<section id="ui-station-stats" class="el-module" aria-labelledby="ui-station-stats-title" aria-busy="true" hx-get="{{ url }}" hx-trigger="load" hx-swap="outerHTML" data-ui-quiet>
     <div class="el-module-head"><h2 id="ui-station-stats-title">{% trans "Statistics" %}</h2></div>
     <span class="el-skel block h-7 w-full rounded-lg"></span>
     <div class="flex flex-col mt-2">{% for _ in "12345" %}<div class="flex flex-col gap-1 py-3 border-b border-border">

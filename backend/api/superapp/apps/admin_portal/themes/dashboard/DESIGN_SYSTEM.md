@@ -278,11 +278,13 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   chevron (`--text-3`, 100 ms) on hover and keyboard focus: ‹ to collapse, › (12 px out) to expand, with the
   tooltip "Collapse" / "Expand" to its right; `aria-expanded` is the full sidebar. Phones keep the sheet.
 - **Page width** (Stripe's, measured at 1920 px): 40 px gutters (16 on a phone). A **list** (a change list, a
-  history) fills the window, no cap (`--list-max: none`): 1,585 px of content beside the 240 px sidebar. **Every
-  other page** (the overview, settings) is a 1280 px content box (`--page-max: 1360px` counts the
-  gutters; a **record** a step wider, 1440 px, `--record-max: 1520px`, for its main column and its rail), **centred** in the space beside the sidebar (x 433–1713 at 1920, as Stripe's), so a record reads in the
-  middle of the screen instead of leaving a wide empty strip on the right; below 1600 px wide the box fills the
-  space and every page starts at the same edge. A person who prefers it picks Full width in Settings > Appearance
+  history) fills the window, no cap (`--list-max: none`): 1,585 px of content beside the 240 px sidebar. A
+  **record** is a 1440 px content box (`--record-max: 1520px` counts the gutters; its skeleton too), a step wider
+  than **every other page** (the overview, settings: 1280 px, `--page-max: 1360px`), because its main column and
+  its rail both need the room. Each is **centred** in the space beside the sidebar (a record x 353–1793 at 1920; the
+  overview x 433–1713, as Stripe's), so a page reads in the middle of the screen instead of leaving a wide empty
+  strip on the right; below 1760 px wide (1600 for the overview) the box fills the space and every page starts at
+  the same edge. The Unfold theme keeps one width, 1440 px with its gutters, for all three. A person who prefers it picks Full width in Settings > Appearance
   (§15): every page then as wide as a list. The settings index's cards stop at 1200. The scrollbar's gutter is
   always kept, so a short page and a long one sit on the same line. The title sits
   16 px under the top bar on a list (`--list-pt`), 24 elsewhere (`--page-pt`: the record's breadcrumbs, the overview's
@@ -309,7 +311,7 @@ item on a grey pill; CSS in `themes/base/css/components/shell.css`, behaviour in
 
 | Part | Template | Classes and behaviour |
 |---|---|---|
-| Frame | `themes/base/template_overrides/admin/base.html` | `#page.el-app` (grid: `--side-w`, or `--side-w-rail` with `.el-rail`), `.el-main-col` (`--page-cap`: `--list-max` when `#content` holds a list `.el-dt-page` or the table skeleton, else `--page-max`), `#main-content.el-main`, `#content.el-page` (`--page-cap`, `--page-px`, `--page-pt` / `--list-pt`); Alpine `elShell` (`sideOpen`, `openSide()`, `closeSide()`, `toggleRail()`) |
+| Frame | `themes/base/template_overrides/admin/base.html` | `#page.el-app` (grid: `--side-w`, or `--side-w-rail` with `.el-rail`), `.el-main-col` (`--page-cap`: `--list-max` when `#content` holds a list `.el-dt-page` or the table skeleton, `--record-max` a record `.el-record` or its skeleton `.el-skel-record`, else `--page-max`; Full width: `--list-max` everywhere), `#main-content.el-main`, `#content.el-page` (`--page-cap`, `--page-px`, `--page-pt` / `--list-pt`); Alpine `elShell` (`sideOpen`, `openSide()`, `closeSide()`, `toggleRail()`) |
 | Sidebar | `themes/base/template_overrides/admin/nav_sidebar.html` | `#nav-sidebar.el-side` (`--side-bg`, `--side-px`, `--side-border`: the right edge's hairline, `--border` here), `.el-side-nav` (`elSideNav`: own scroll, fading edges `.more-above` / `.more-below`), `.el-nav-group`, `.el-nav-label`, `a.el-nav-item` (`--nav-h`; current: `aria-current="page"`, `--nav-active-*`), `.el-nav-text`, `.el-nav-count`, `.el-nav-badge`, `.el-side-foot` |
 | Accordion | same | `.el-nav-tree[data-tree]` (`.open`, `.current`), `.el-nav-row`, `.el-nav-chev` / `button.el-nav-item[data-nav-toggle]`, `.el-nav-sub` > `.el-nav-sub-in` > `a.el-nav-subitem`; the groups open on screen in the `ui_nav_open` cookie (shell.js), which the server draws them from (`sites.py` `ui_open`, `ui_current`); the current page's group always open, opened at once in a page change |
 | Account switcher | `themes/base/templates/ui/shell/switcher.html` | `.el-switch`, `.el-switch-btn`, `.el-switch-mark` (24 px), `.el-switch-txt` (name; `ENVIRONMENT`, `SITE_SUBHEADER` or "Admin"), menu `.el-switch-pop`: Overview, `SITE_DROPDOWN`, View site (`SITE_URL`) |
@@ -374,8 +376,8 @@ parent shows the parent's trail, "Products › Pro plan"; `ui/crumbs.py`) → ti
 one line of key facts in 14/20 `--text-2` ("Charged to <customer> · pi_3N… ⧉", copy buttons on IDs and emails) →
 actions on the right (up to three 28 px buttons, the primary first, then "…" "More actions": the rest, grouped under
 headings, destructive last in red; no key chips on them: the shortcut is in the tooltip and in the menu) → an optional strip of 3-5 key facts
-(label 12/16 over value 14/20, divided) → a 12-column grid from 1200 px, **main** 9 / **right** 3, 48 px apart (948 /
-284 at 1280+); below 1200 px one column: the rail, main, then the activity; never sticky.
+(label 12/16 over value 14/20, divided) → a 12-column grid from 1200 px, **main** 9 / **right** 3, 48 px apart (1068 /
+324 in the 1440 px box); below 1200 px one column: the rail, main, then the activity; never sticky.
 Main: a module per fieldset (title 20/28 700, a pencil on the right that opens that fieldset in a dialog; label
 14/20 600 over value, two columns on a wide module, "—" for nothing), related records and inlines as compact tables
 (five rows, the first cell links, "…" on hover with the row's actions, "N results" to the list filtered by the
@@ -390,8 +392,11 @@ activity" (a timeline: notes, events, the creation; its "+" opens an inline comp
 there). A payment (Stripe's "Payment detail"): "Timeline" first
 (notes and every edit), then "Payment breakdown" (amount, processing fees with an info tooltip, the refunded
 amount opening to its refunds, the net amount bold under a rule); only "Refund" and "…" in the header.
-On a phone: the rail first, the activity last, the key facts as a grey `--bg-sub` band of rows (label left, value right, 600), and
-the actions in a bar stuck to the bottom above the safe area (the first action wide and filled, then "…").
+On a phone: the rail first (as below 1200 px), the activity last, the key facts as a grey `--bg-sub` band of rows
+(label left, value right, 600), and the actions in a bar stuck to the bottom above the safe area (the first action
+wide and filled, then "…"). So a record's own numbers (a station's listeners, an account's usage) go in the rail, a
+`ui-aside` fieldset or an `aside` card (`get_ui_cards`): on a phone they then sit right under the header, with no
+class to add.
 Built as `ui/admin/detail_form.html` (`#ui-detail`: re-renders itself on `ui:saved`; `.el-record-cols` >
 `.el-record-main` + `.el-record-side` > `aside.el-record-rail` + `.el-record-activity`) with `_detail_head.html` (`.el-record-head`, `.el-facts`),
 `ui/record/` (`module.html` `.el-module`, `table_module.html` `.el-dt-related`, `key_facts.html` `.el-keyfacts`,

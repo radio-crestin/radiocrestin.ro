@@ -121,13 +121,15 @@ class HeaderActions:
 
     @property
     def phone_primary(self) -> ObjectAction | None:
-        """The phone's bottom bar: the first button, wide."""
-        return self.buttons[0] if self.buttons else None
+        """The phone's bottom bar: the first button that can be done now, wide; a disabled one never leads (its
+        reason can't show on a tap). None when none can (radiocrestin.ro, for upstream)."""
+        return next((action for action in self.buttons if not action.disabled_reason), None)
 
     @property
     def phone_menu(self) -> list[MenuSection]:
-        """The phone's "…": the other buttons, then "More actions"."""
-        rest = self.buttons[1:]
+        """The phone's "…": the other buttons (one that can't be done now with its reason), then "More actions"."""
+        lead = self.phone_primary
+        rest = [action for action in self.buttons if action is not lead]
         return [MenuSection(None, rest), *self.menu] if rest else self.menu
 
 
