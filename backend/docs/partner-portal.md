@@ -105,13 +105,26 @@ guard sends the partner to the step it is on (`services/onboarding.py`, `views/p
 done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
 Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
-saves its details (the edit drawer) or presses "The details are correct" ("Datele sunt corecte") on its page (the user,
-2026-12-11: the stations guide, one station at a time, is gone; its old addresses lead to My stations or the
-station's page). Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and
-agreement, so a station given to another owner waits for that owner's. One definition, `services/station_reviews.py`,
-drives the station page's banner ("Check this station"), My stations' "To review" tab and column (`needs_review_q`,
-`annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
-station is reviewed, saved or deleted) and Home's "Complete your stations' details" (to the list's `?view=review`). After signing in a partner always lands on Home, unless the link was to one of its own
+saves its details (the edit drawer, or one section's dialog) or confirms them in its review (the user, 2026-12-11: the
+stations guide, one station at a time, is gone; its old addresses lead to My stations or the station's review).
+Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and agreement, so a
+station given to another owner waits for that owner's.
+
+The review (2026-12-12, `views/station_review.py`): while the station waits, its page starts with "Check this
+station" right under the header (`ui_next_step_first`), with how many of the owner's stations are checked when it has
+several ("2 din 5 stații verificate", `station_reviews.progress`). "Verifică datele" opens a dialog with every detail
+the owner answers for, as listeners see them: name, logo, site, public email, phone and WhatsApp (else the owner's,
+said under them), Facebook, the description, its button, the RSS feed and the stream address. Each has a pencil to its
+section's dialog (the name alone: `STATION_SECTIONS['name']`); the description, its button and the RSS feed we set,
+so theirs is an envelope to contact@radiocrestin.ro. At the bottom "Modific datele" opens the whole form in the drawer
+(in the dialog's place) and „Datele sunt corecte” records the review (confirmed, today) and loads the page again. A
+station that waits opens with its review at once from `?review=1` (containers.js `data-ui-open-now`, then the address
+drops it): My stations' rows and Home's card link there; a station already reviewed just opens its page.
+
+One definition, `services/station_reviews.py`, drives the station page's review, My stations' "To review" tab and
+column (`needs_review_q`, `annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
+station is reviewed, saved or deleted) and Home's "Complete your stations' details" (one station: its review; several: the list's `?view=to_check`).
+After signing in a partner always lands on Home, unless the link was to one of its own
 pages that isn't a list (`middleware.landing`, from the account adapter).
 
 ## The partner's pages

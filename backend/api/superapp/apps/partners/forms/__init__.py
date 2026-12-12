@@ -271,10 +271,12 @@ class StationForm(RulesForm):
 
 
 # The station page's sections a partner changes on their own (views/stations.py StationSectionPage): the fields of
-# each, as its rows show them (radio_crestin/admin/station_sections.py: "Public details", "Listening").
+# each, as its rows show them (radio_crestin/admin/station_sections.py: "Public details", "Listening"); and the name,
+# alone, from its row in the station's review (views/station_review.py: the page's header shows it, no section).
 STATION_SECTIONS = {
     'public': ('logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp'),
     'listening': ('stream_url',),
+    'name': ('name',),
 }
 
 

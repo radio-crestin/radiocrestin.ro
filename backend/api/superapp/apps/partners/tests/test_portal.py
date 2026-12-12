@@ -245,11 +245,11 @@ class StationReviewTests(PortalTestCase):
         self.assertEqual(Stations.objects.filter(owner=self.agreement.owner).filter(
             station_reviews.needs_review_q()).count(), 3)
 
-    def test_the_guides_old_addresses_go_to_my_stations_or_the_station(self):
+    def test_the_guides_old_addresses_go_to_my_stations_or_the_stations_review(self):
         self.assertRedirects(self.client.get('/portal/partener/incepe/statii/'),
                              reverse('admin:partners_partnerstation_changelist'), fetch_redirect_response=False)
         self.assertRedirects(self.client.get(f'/portal/partener/incepe/statii/{self.doi.pk}/'),
-                             reverse('admin:partners_partnerstation_change', args=(self.doi.pk,)),
+                             f"{reverse('admin:partners_partnerstation_change', args=(self.doi.pk,))}?review=1",
                              fetch_redirect_response=False)
 
     def test_saving_its_details_reviews_it_and_records_who_and_when(self):
@@ -295,7 +295,9 @@ class StationReviewTests(PortalTestCase):
         self.confirm(self.doi)
         home = self.client.get(reverse('admin:index'))
         self.assertContains(home, 'The station Radio Trei is waiting for your review: check what listeners see.')
-        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}"')
+        # Its page, its review open.
+        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}'
+                                  f'?review=1"')
         self.assertNotContains(home, f'href="{to_check}"')
         self.confirm(self.trei)
         self.assertNotContains(self.client.get(reverse('admin:index')), "Complete your stations")
