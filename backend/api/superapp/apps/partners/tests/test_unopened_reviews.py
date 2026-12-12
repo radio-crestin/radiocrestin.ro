@@ -165,9 +165,11 @@ class ReviewColumnTests(UnopenedTestCase):
 
         with open(finders.find('partners/reviews.css')) as stylesheet:
             css = stylesheet.read()
-        for rule in ('.field-review_cell', 'min-width: 28rem', '-webkit-line-clamp: 3', 'white-space: normal',
-                     '.field-station_name .el-dt-clip'):
+        for rule in ('.field-review_cell', '-webkit-line-clamp: 3', 'white-space: normal'):
             self.assertIn(rule, css)
+        # The room: the theme's primary column (admin_portal ui/table.py), the stars line and 3 lines of message.
+        self.assertIn('has-primary el-dt-lines-4', page)
+        self.assertRegex(page, r'<th[^>]*class="[^"]*column-review_cell[^"]*is-primary')
 
     def test_the_list_loads_in_full_for_its_stylesheet(self):
         from ..admin.partner_reviews import PartnerReviewAdmin

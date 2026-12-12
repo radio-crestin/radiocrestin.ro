@@ -3,7 +3,6 @@ what is coming (dated from today on), the verses without a date and the disabled
 editable in the list."""
 from django.contrib import admin
 from django.db.models import Q
-from django.template.defaultfilters import truncatechars
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
@@ -24,6 +23,7 @@ def upcoming_q():
 @admin.register(DailyVerse, site=superapp_admin_site)
 class DailyVerseAdmin(SuperAppModelAdmin):
     list_display = ['verse_cell', 'text_preview', 'date', 'enabled', 'updated_at']
+    ui_primary_column = 'text_preview'  # the verse's text takes the width, not its reference
     list_editable = ['date', 'enabled']
     list_filter = ['enabled', ('date', admin.EmptyFieldListFilter)]
     search_fields = ['reference', 'text']
@@ -50,7 +50,7 @@ class DailyVerseAdmin(SuperAppModelAdmin):
 
     @display(description=_('Text'))
     def text_preview(self, obj):
-        return truncatechars(obj.text, 90)
+        return obj.text  # whole: the table's primary column wraps it to 2 lines, the rest in the cell's title
 
     @display(description=_('Picture'))
     def large_preview(self, obj):

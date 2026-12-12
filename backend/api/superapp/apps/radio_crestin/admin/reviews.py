@@ -69,6 +69,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     ui_import = False  # export only: reviews are written by listeners, never imported
     list_display = ['stars_display', 'message_preview', 'verified_status', 'reply_state', 'station', 'song',
                     'user_identifier', 'created_at', 'ip_address']
+    ui_primary_column = 'message_preview'  # the message takes the width, not the stars
     default_hidden_columns = ('ip_address',)
     list_filter = [
         'stars',
@@ -130,7 +131,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     def message_preview(self, obj):
         if not obj.message:
             return format_html('<span class="text-text-3">{}</span>', _('No message'))
-        return obj.message[:100] + '…' if len(obj.message) > 100 else obj.message
+        return obj.message  # whole: the table's primary column wraps it to 2 lines, the rest in the cell's title
 
     @display(description=_('Status'), ordering='verified', label=VERIFIED_LABELS)
     def verified_status(self, obj):
