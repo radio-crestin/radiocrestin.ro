@@ -4,6 +4,7 @@ its cover, times as "5 min ago", and the two sections their lists form ("Live", 
 Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
 from django.db import models
 from django.db.models import Q
+from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import number_format
@@ -299,12 +300,10 @@ def ago(value):
 
 # Sections -----------------------------------------------------------------------------------------------------------
 
-LIVE_SECTION = (_('Live'), (
-    'radio_crestin.stationsnowplaying', 'radio_crestin.stationsuptime', 'radio_crestin.stationsnowplayinghistory',
-))
+# Now playing and the streams have no list of their own: each station's page shows its own (ListOnStationPage).
+LIVE_SECTION = (_('Live'), ('radio_crestin.stationsuptime', 'radio_crestin.stationsnowplayinghistory'))
 SETUP_SECTION = (_('Station setup'), (
-    'radio_crestin.stationstreams', 'radio_crestin.stationsmetadatafetch', 'radio_crestin.stationplaylistitems',
-    'radio_crestin.stationtostationgroup',
+    'radio_crestin.stationsmetadatafetch', 'radio_crestin.stationplaylistitems', 'radio_crestin.stationtostationgroup',
 ))
 # The section's tabs say what each list is; the models' plural names repeat "Station" and are in title case.
 SECTION_TABS = {
@@ -355,6 +354,18 @@ class SearchWords:
 
     def get_ui_search_hint(self, request):
         return str(self.ui_search_words) or super().get_ui_search_hint(request)
+
+
+class ListOnStationPage:
+    """Records shown only on their station's page (the user: "integrated in each station directly, no need for this
+    admin page"): the list redirects there (filtered to a station: that station's page; else Stations). The admin stays
+    for the forms the page opens, the record pages and the permissions."""
+
+    def changelist_view(self, request, extra_context=None):
+        station = request.GET.get('station__id__exact') or request.GET.get('station')
+        if station and station.isdigit():
+            return redirect('admin:radio_crestin_stations_change', int(station))
+        return redirect('admin:radio_crestin_stations_changelist')
 
 
 class SectionTabsMixin:

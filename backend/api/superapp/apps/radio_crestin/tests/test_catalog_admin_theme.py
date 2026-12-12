@@ -543,3 +543,28 @@ class PartnerPrimaryColumnTests(PortalTestCase):
                 page = self.client.get(reverse(f'admin:partners_{name}_changelist') + '?view=all')
                 self.assertEqual(page.status_code, 200)
                 self.assertIn('has-primary', page.content.decode())
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class OnStationPageTests(TestCase):
+    """The user: streams and now playing "integrated in each station directly, no need for this admin page"."""
+
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+        self.station = make_station('on-page')
+
+    def test_their_lists_lead_to_the_stations(self):
+        for model in ('stationstreams', 'stationsnowplaying'):
+            with self.subTest(model):
+                self.assertRedirects(self.client.get(admin_url(model)), admin_url('stations'),
+                                     fetch_redirect_response=False)
+                filtered = self.client.get(admin_url(model), {'station__id__exact': self.station.pk})
+                self.assertRedirects(filtered, admin_url('stations', 'change', self.station.pk),
+                                     fetch_redirect_response=False)
+
+    def test_the_sidebar_and_the_section_tabs_leave_them_out(self):
+        page = self.client.get(admin_url('stationsuptime')).content.decode()
+        for model in ('stationstreams', 'stationsnowplaying'):
+            self.assertNotIn(f'href="{admin_url(model)}"', page)
+        self.assertIn(f'href="{admin_url("stationsnowplayinghistory")}"', page)  # the Live section keeps History

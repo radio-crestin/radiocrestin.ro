@@ -421,17 +421,11 @@ class StationFormTests(StationsThemeTestCase):
 
 class LiveListsTests(StationsThemeTestCase):
     def test_now_playing(self):
+        """On each station's page (the user: "can be removed as it can be integrated directly in stations page"): the
+        list leads to the stations."""
         url = reverse('admin:radio_crestin_stationsnowplaying_changelist')
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '>Playing</span>')
-        self.assertContains(response, '>Stale</span>')
-        self.assertContains(response, '>No song</span>')
-        self.assertContains(response, 'src="https://example.com/cover.jpg"')
-        stale = self.client.get(f'{url}?view=stale')
-        stations = {row.station_id for row in stale.context['cl'].result_list}
-        self.assertEqual(stations, {self.stale.pk, self.silent.pk})
-        self.assertNotContains(response, reverse('admin:radio_crestin_stationsnowplaying_add'))
+        self.assertRedirects(self.client.get(url), LIST, fetch_redirect_response=False)
+        self.assertContains(self.client.get(change(Stations, 0)), 'src="https://example.com/cover.jpg"')
 
     def test_now_playing_page(self):
         now_playing = self.zero.latest_station_now_playing
@@ -488,7 +482,6 @@ class LiveListsTests(StationsThemeTestCase):
         titles = {
             'stations': ['Update email', 'Disabled', 'Public', 'Type', 'Live transcoding', 'Check uptime',
                          'Song changes come from', 'Feature the latest post', 'Groups', 'Created at'],
-            'stationsnowplaying': ['Station', 'Started', 'Last report'],
             'stationsuptime': ['Up', 'Station', 'Checked'],
             'stationsnowplayinghistory': ['Started', 'Station', 'Source'],
             'stationsmetadatafetch': ['Scraper', 'Dirty metadata', 'Station', 'Created at'],
@@ -497,14 +490,12 @@ class LiveListsTests(StationsThemeTestCase):
             with self.subTest(model=model):
                 response = self.client.get(reverse(f'admin:radio_crestin_{model}_changelist'))
                 self.assertEqual([str(spec.title) for spec in response.context['cl'].filter_specs], expected)
-        started = reverse('admin:radio_crestin_stationsnowplaying_changelist') + '?timestamp__date__gte=2000-01-01'
-        self.assertEqual(self.client.get(started).status_code, 200)
 
     def test_the_section_tabs_are_named(self):
         response = self.client.get(reverse('admin:radio_crestin_stationsuptime_changelist'))
         section = response.context['ui_section']
         self.assertEqual(section['title'], 'Live')
-        self.assertEqual([str(tab['label']) for tab in section['tabs']], ['Now playing', 'Uptime', 'History'])
+        self.assertEqual([str(tab['label']) for tab in section['tabs']], ['Uptime', 'History'])
 
 
 class SetupListsTests(StationsThemeTestCase):
@@ -532,13 +523,15 @@ class SetupListsTests(StationsThemeTestCase):
         for model, pk, words in records:
             with self.subTest(model=model.__name__):
                 listed = self.client.get(reverse(f'admin:radio_crestin_{model._meta.model_name}_changelist'))
+                if model is StationStreams:  # on its station's page: the list leads there
+                    self.assertRedirects(listed, LIST, fetch_redirect_response=False)
+                    listed = self.client.get(change(Stations, self.stream.station_id))
                 self.assertEqual(listed.status_code, 200)
                 self.assertContains(listed, words)
                 self.assertEqual(self.client.get(change(model, pk)).status_code, 200)
 
     def test_the_create_menu_says_what_each_is(self):
         html = self.client.get(LIST).content.decode()
-        self.assertIn('An address the apps play a station from: HLS, proxied or direct', html)
         self.assertIn('A group the apps and the website sort stations into', html)
 
     def test_groups_say_how_many_stations(self):
@@ -584,9 +577,9 @@ class SetupListsTests(StationsThemeTestCase):
         self.assertIn('name="latest_station_uptime"', self.client.get(change(Stations, 0, '?_edit=1')).content.decode())
 
     def test_setup_section(self):
-        response = self.client.get(reverse('admin:radio_crestin_stationstreams_changelist'))
+        response = self.client.get(reverse('admin:radio_crestin_stationsmetadatafetch_changelist'))
         self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],
-                         ['Streams', 'Metadata scrapers', 'Playlist items', 'Group memberships'])
+                         ['Metadata scrapers', 'Playlist items', 'Group memberships'])
 
     def test_a_stream_is_added_from_the_station_in_the_drawer(self):
         url = reverse('admin:radio_crestin_stationstreams_add') + '?station=0'

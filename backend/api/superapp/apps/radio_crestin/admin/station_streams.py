@@ -1,6 +1,6 @@
-"""A station's extra streams (HLS, proxied, direct), in the "Station setup" section and as a table on the station's
-page. Each opens under its station ("Stations › Aripi Spre Cer"); one is added from the station's "+" with the
-station filled in."""
+"""A station's extra streams (HLS, proxied, direct), a table on the station's page (Listening); the list redirects to
+the station's page (ListOnStationPage). Each opens under its station ("Stations › Aripi Spre Cer"); one is added from
+the station's "+" with the station filled in."""
 from django.contrib import admin
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -21,10 +21,9 @@ def enabled_words(enabled):
 
 
 @admin.register(StationStreams, site=superapp_admin_site)
-class StationStreamsAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
+class StationStreamsAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
     ui_create_description = _("An address the apps play a station from: HLS, proxied or direct")
-    ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add stream")
     ui_empty_text = _("A station's streams appear here once added from its page.")

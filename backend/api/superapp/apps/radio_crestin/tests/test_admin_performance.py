@@ -309,8 +309,9 @@ class SidebarLinkTests(TestCase):
             members = [apps.get_model(label) for label in (getattr(model_admin, 'ui_section', None) or ('', ()))[1]]
             if any(changelist(member) in links for member in members):
                 reachable |= {changelist(member) for member in members}
-        # From each station agreement's answers.
-        linked_elsewhere = {'radio_crestin_agreementanswer'}
+        # From each station agreement's answers; a station's streams and now playing from its own page.
+        linked_elsewhere = {'radio_crestin_agreementanswer', 'radio_crestin_stationstreams',
+                            'radio_crestin_stationsnowplaying'}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry
