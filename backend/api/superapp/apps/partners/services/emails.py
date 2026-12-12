@@ -83,14 +83,14 @@ def account_deleted(agreement: Agreement, version: TermsVersion, email: str, sta
 
 def team_account_deleted(agreement: Agreement, version: TermsVersion, email: str, station_titles: list[str]):
     lines = [
-        f'{agreement.get_kind_display()} {_name(agreement)}: și-a ȘTERS contul din portal (cont {email}).',
+        f'{agreement.get_kind_display()} {_name(agreement)}și-a șters contul din portal ({email}).',
         '',
     ]
     if station_titles:
         lines += ['Stații dezactivate și scoase din aplicații:'] + [f'- {title}' for title in station_titles] + ['']
-    lines += ['Contul de autentificare a fost șters; acordul, răspunsurile și deciziile rămân ca dovadă.', '',
-              f'Deschide în admin: {agreement_emails.admin_url(agreement)}']
-    return EmailMessage(subject=_one_line(f'[Radio Crestin] {_name(agreement)} și-a șters contul'),
+    lines += ['Păstrăm acordul, răspunsurile și deciziile ca dovadă.', '',
+              f'Deschideți acordul în panoul de administrare: {agreement_emails.admin_url(agreement)}']
+    return EmailMessage(subject=_one_line(f'[Radio Creștin] {_name(agreement)} și-a șters contul'),
                         body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[email] if email else None)
 
 

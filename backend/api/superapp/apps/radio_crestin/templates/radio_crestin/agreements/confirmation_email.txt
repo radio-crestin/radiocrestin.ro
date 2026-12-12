@@ -1,6 +1,6 @@
 {% autoescape off %}Bună ziua,
 
-{% if accepted %}Vă mulțumim! Am salvat datele pentru {{ title }}. Verificăm modificările înainte să apară pe site și în aplicații.{% elif is_station %}Am primit cererea dumneavoastră. Scoatem {% if station_count > 1 %}stațiile {{ title }}{% else %}stația {{ title }}{% endif %} de pe site și din aplicații în cel mult 7 zile.{% else %}Am primit răspunsul dumneavoastră. Nu vom include melodiile {{ title }} în Radio Creștin, iar pe cele disponibile deja le scoatem în cel mult 7 zile.{% endif %}
+{% if accepted %}Vă mulțumim! Am salvat datele pentru {{ title }}. Verificăm modificările înainte să apară pe site și în aplicații.{% elif is_station %}Am primit cererea dumneavoastră. Scoatem {% if station_count > 1 %}stațiile {{ title }}{% else %}stația {{ title }}{% endif %} de pe site și din aplicații în cel mult 7 zile.{% else %}Am primit răspunsul dumneavoastră. Nu vom include melodiile oferite de {{ title }} în Radio Creștin. Pe cele deja disponibile le vom retrage în cel mult 7 zile.{% endif %}
 
 Mai jos găsiți o copie a datelor trimise pe {{ answered_at }}:
 
@@ -13,7 +13,7 @@ Confirmări:
 {% for text in consents %}- {{ text }}
 {% endfor %}
 Termenii: {{ terms_url }}
-Trimis de {{ answer.representative_name }}, din adresa IP {{ answer.ip|default:"-" }}.
+Răspuns trimis de {{ answer.representative_name }} de la adresa IP {{ answer.ip|default:"-" }}.
 {% endif %}
 Puteți actualiza datele oricând din contul dumneavoastră de partener:
 {{ page_url }}

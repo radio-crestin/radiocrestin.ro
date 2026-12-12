@@ -1,14 +1,14 @@
 {% autoescape off %}Bună ziua,
 
-{{ station }} are o recenzie nouă pe Radio Creștin{% if song %}, despre „{{ song }}”{% endif %}:
+{{ station }} a primit o recenzie nouă pe Radio Creștin{% if song %}, despre „{{ song }}”{% endif %}:
 
 {{ stars }} ({{ review.stars }} din 5), {{ written_on }}
 „{{ review.message }}”
 
-Răspunsul dumneavoastră va apărea public sub recenzie, pe site și în aplicații. Puteți răspunde aici:
+Răspunsul dumneavoastră va fi public și va apărea sub recenzie, pe site și în aplicații. Puteți răspunde aici:
 {{ reply_url }}
 
-Vă trimitem câte un e-mail pentru fiecare recenzie nouă care conține un mesaj, în limita a {{ max_per_day }} pe zi. Găsiți toate recenziile în secțiunea „Recenzii” din portal. Puteți opri aceste e-mailuri din „Contul meu”: {{ account_url }}
+Vă trimitem câte un e-mail pentru fiecare recenzie nouă cu mesaj, dar nu mai mult de {{ max_per_day }} pe zi. Găsiți toate recenziile în secțiunea „Recenzii” din portal. Puteți opri aceste e-mailuri din „Contul meu”: {{ account_url }}
 
 Mulțumesc,
 {{ sender_name }}

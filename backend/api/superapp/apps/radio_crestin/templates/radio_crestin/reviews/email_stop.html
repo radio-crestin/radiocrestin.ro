@@ -9,7 +9,7 @@ States: confirm (the button), done, gone (an old or broken link).
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{% if state == "done" %}Am șters adresa{% elif state == "gone" %}Linkul nu mai este valabil{% else %}Doriți să opriți e-mailurile despre această recenzie?{% endif %} · Radio Creștin</title>
+<title>{% if state == "done" %}Am șters adresa{% elif state == "gone" %}Linkul nu mai este valabil{% else %}Vrei să oprești e-mailurile despre această recenzie?{% endif %} · Radio Creștin</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#1a1d21;--muted:#5b616b;--accent:#d32f2f;--line:#e3e5e8}
 @media (prefers-color-scheme:dark){:root{--bg:#111113;--card:#1c1c1f;--text:#ededef;--muted:#a1a3a8;--line:#2c2c30}}
@@ -28,16 +28,16 @@ a{color:var(--text)}
 <p class="brand">Radio Creștin</p>
 {% if state == "done" %}
 <h1>Am șters adresa</h1>
-<p>Nu vă mai scriem despre recenzia pentru {{ station }}. Recenzia rămâne pe site.</p>
+<p>Nu îți vom mai scrie despre recenzia pentru {{ station }}. Recenzia rămâne pe site.</p>
 {% elif state == "gone" %}
 <h1>Linkul nu mai este valabil</h1>
 <p>Adresa a fost deja ștearsă sau linkul este incomplet.</p>
-<p>Pentru întrebări: <a href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a>.</p>
+<p>Dacă ai întrebări, scrie-ne la <a href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a>.</p>
 {% else %}
-<h1>Doriți să opriți e-mailurile despre această recenzie?</h1>
-<p>Trimitem la această adresă de e-mail răspunsurile stației {{ station }} la recenzie. Dacă ștergeți adresa, nu veți mai primi aceste mesaje. Recenzia rămâne pe site.</p>
+<h1>Vrei să oprești e-mailurile despre această recenzie?</h1>
+<p>Îți trimitem prin e-mail răspunsurile postului {{ station }} la recenzie. Dacă ștergi adresa, nu vei mai primi aceste mesaje. Recenzia rămâne pe site.</p>
 <form method="post">
-<button type="submit">Ștergeți adresa de e-mail</button>
+<button type="submit">Șterge adresa de e-mail</button>
 </form>
 {% endif %}
 </main>
