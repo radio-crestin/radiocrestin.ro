@@ -252,7 +252,7 @@ const Navigation = () => (
           src={"/images/radiocrestin_logo.png"}
           width={40}
           height={40}
-          alt={"Logo Radio Creștin"}
+          alt={"Sigla Radio Creștin"}
         />
         <span>Radio Creștin</span>
       </a>
@@ -333,7 +333,7 @@ const ContentLeft = () => {
       <div className={styles.np_card}>
         <div className={styles.np_header}>
           <span className={styles.live_dot} />
-          <span>Se redă acum</span>
+          <span>În difuzare acum</span>
         </div>
         {songThumb ? (
           <div className={styles.container_img_plus_thumb}>
@@ -344,7 +344,7 @@ const ContentLeft = () => {
               loading={"lazy"}
               fetchPriority="high"
               src={songThumb}
-              alt={selectedStation.title}
+              alt={song?.name || selectedStation.title}
               width={224}
               height={224}
               onError={(e) =>
@@ -390,7 +390,7 @@ const ContentLeft = () => {
               target="_blank"
               rel="noopener noreferrer"
               className={styles.youtube_link}
-              title="Deschide pe YouTube"
+              title="Caută melodia pe YouTube"
             >
               {/* Icon outside the clamp box: long titles ellipsize but the
                   YouTube glyph stays pinned to the right, always visible */}
@@ -409,7 +409,7 @@ const ContentLeft = () => {
           ) : (
             <>
               <h2>{shownInfo.name}</h2>
-              <p>Transmisiune live</p>
+              <p>În direct</p>
             </>
           )}
         </div>
@@ -420,7 +420,7 @@ const ContentLeft = () => {
             e.preventDefault();
             handleOpenHistory();
           }}
-          title="Melodii redate recent"
+          title="Melodii difuzate recent"
         >
           <svg
             width={16}
@@ -436,7 +436,7 @@ const ContentLeft = () => {
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
-          Melodii redate recent
+          Melodii difuzate recent
         </a>
         <SongHistory
           stationSlug={selectedStation.slug}
@@ -526,7 +526,7 @@ const ContentRight = () => {
       {isUp ? (
         <>
           <span className={styles.live_dot} />
-          <strong>LIVE</strong>
+          <strong>În direct</strong>
           {listeners > 0 && (
             <span className={styles.listeners_text}>
               · <strong>{roPlural(listeners, "persoană", "persoane")}</strong> ascultă
@@ -549,7 +549,7 @@ const ContentRight = () => {
         <>
           <span className={styles.pill_live}>
             <span className={styles.live_dot} />
-            <strong>LIVE</strong>
+            <strong>În direct</strong>
           </span>
           {/* Always mounted: when the first fetch delivers a count, the
               open class wipes the pill open (0fr→1fr) over the fully-drawn
@@ -597,7 +597,7 @@ const ContentRight = () => {
           <img
             src={getValidImageUrl(station.thumbnail_url)}
             {...stationThumbImgProps(station.thumbnail_url, 100)}
-            alt="Radio Crestin"
+            alt={station.title}
             height={100}
             width={100}
             fetchPriority="high"
@@ -658,7 +658,7 @@ const ContentRight = () => {
                   href={whatsappUrl(station.whatsapp)!}
                   target="_blank"
                   rel="noopener"
-                  title={`Scrie-i lui ${station.title} pe WhatsApp: ${station.whatsapp}`}
+                  title={`Scrie la ${station.title} pe WhatsApp (${station.whatsapp})`}
                 >
                   <WhatsAppIcon />
                   WhatsApp
@@ -674,7 +674,7 @@ const ContentRight = () => {
             ref={descRef}
             className={`${styles.station_description} ${descExpanded ? styles.desc_expanded : ""} ${descOpening ? styles.desc_opening : ""} ${descClosing ? styles.desc_closing : ""}`}
           >
-            {station.description || `Ascultă ${station.title} live online pe Radio Creștin`}
+            {station.description || `Ascultă ${station.title} în direct pe Radio Creștin.`}
           </p>
           {/* Fixed-height slot: overflow is only measurable after hydration,
               so the toggle fades in without pushing the actions row down */}
@@ -695,7 +695,7 @@ const ContentRight = () => {
           <button
             className={styles.play_cta}
             onClick={togglePlay}
-            aria-label={isActive ? `Oprește ${station.title}` : `Ascultă ${station.title}`}
+            aria-label={isActive ? `Pune pe pauză ${station.title}` : `Ascultă ${station.title}`}
           >
             {/* Fixed icon slot: every state renders in the same 18px stage so
                 label/icon swaps never nudge the layout */}

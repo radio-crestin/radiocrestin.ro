@@ -6,7 +6,7 @@ export default function InstallMobileAppButton() {
   return (
       <div className={`${styles.mobileAppButtonContainer}`}>
         <p className={`${styles.mobileAppDescription}`}>
-          Te invităm să instalezi aplicația mobilă Radio Creștin.
+          Instalează aplicația Radio Creștin pe telefon.
         </p>
         <div className={`${styles.mobileAppLinkApps}`}>
           <a
@@ -15,7 +15,7 @@ export default function InstallMobileAppButton() {
               rel="noopener noreferrer"
               className={`${styles.mobileAppButton}`}
           >
-            <img src="./images/google-play-badge.svg" alt="Instaleaza aplicatia RadioCrestin pe Android." className={`${styles.mobileAppButtonGooglePlay}`} />
+            <img src="./images/google-play-badge.svg" alt="Instalează Radio Creștin pe Android" className={`${styles.mobileAppButtonGooglePlay}`} />
           </a>
 
           <a
@@ -24,7 +24,7 @@ export default function InstallMobileAppButton() {
               rel="noopener noreferrer"
               className={`${styles.mobileAppButton}`}
           >
-            <img src="./images/app-store-badge.svg" alt="Instaleaza aplicatia RadioCrestin pe iOS." className={`${styles.mobileAppButtonGooglePlay}`} />
+            <img src="./images/app-store-badge.svg" alt="Instalează Radio Creștin pe iOS" className={`${styles.mobileAppButtonGooglePlay}`} />
           </a>
         </div>
 

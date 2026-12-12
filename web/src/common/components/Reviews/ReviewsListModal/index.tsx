@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import styles from "./styles.module.scss";
 import Star from "@/icons/Star";
 import type { IReview, IReviewsStats } from "@/models/Station";
-import { formatReviewDate } from "@/utils";
+import { formatReviewDate, roPlural } from "@/utils";
 import StationReply from "@/components/Reviews/StationReply";
 
 // Panel content only — the portal, backdrop, scroll lock and Escape/backdrop
@@ -57,7 +57,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
       <div className={styles.modal_body}>
         <div className={styles.summary}>
           <div className={styles.average_block}>
-            <span className={styles.rating_number}>{averageRating.toFixed(1)}</span>
+            <span className={styles.rating_number}>{averageRating.toFixed(1).replace(".", ",")}</span>
             <div className={styles.stars_row}>
               {[1, 2, 3, 4, 5].map((i) => (
                 <Star
@@ -68,7 +68,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
               ))}
             </div>
             <span className={styles.total_reviews}>
-              {totalReviews === 1 ? "o recenzie" : `${totalReviews} recenzii`}
+              {roPlural(totalReviews, "recenzie", "recenzii")}
             </span>
           </div>
           <div className={styles.distribution} aria-hidden="true">
@@ -110,8 +110,8 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
               <span className={styles.no_reviews_icon}>
                 <Star fillWidth={0} height={26} />
               </span>
-              <p className={styles.no_reviews_title}>Nu există recenzii încă</p>
-              <p className={styles.no_reviews_hint}>Fii primul care lasă o recenzie despre acest radio.</p>
+              <p className={styles.no_reviews_title}>Încă nu sunt recenzii</p>
+              <p className={styles.no_reviews_hint}>Scrie prima recenzie pentru acest post.</p>
             </div>
           ) : (
             reviews.map((review) => (
@@ -142,7 +142,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
           </svg>
-          Scrie o recenzie
+          Adaugă o recenzie
         </button>
       </div>
     </div>

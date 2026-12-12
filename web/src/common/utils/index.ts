@@ -1,8 +1,12 @@
 import type { IStation, IStationGroup } from "@/models/Station";
 
 // Romanian numeral agreement: 1 persoană / 8 persoane / 66 de persoane
-export const roPlural = (n: number, singular: string, plural: string) =>
-  n === 1 ? `1 ${singular}` : n < 20 ? `${n} ${plural}` : `${n} de ${plural}`;
+export const roPlural = (n: number, singular: string, plural: string) => {
+  if (n === 1) return `1 ${singular}`;
+  const lastTwo = n % 100;
+  const needsDe = n !== 0 && (lastTwo === 0 || lastTwo >= 20);
+  return `${n.toLocaleString("ro-RO")}${needsDe ? " de" : ""} ${plural}`;
+};
 
 // One shared formatter for review dates: toLocaleDateString(locale, options)
 // builds a fresh ICU formatter on every call (~0.1ms each with a timeZone) —

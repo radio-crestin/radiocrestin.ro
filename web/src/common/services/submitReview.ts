@@ -31,7 +31,7 @@ interface SubmitReviewErrorResponse {
 
 type SubmitReviewResponse = SubmitReviewSuccessResponse | SubmitReviewErrorResponse;
 
-const GENERIC_ERROR = "A apărut o eroare la trimiterea recenziei. Vă rugăm încercați din nou.";
+const GENERIC_ERROR = "Nu am putut trimite recenzia. Încearcă din nou.";
 
 export interface SubmitReviewResult {
   success: boolean;
@@ -79,14 +79,14 @@ export const submitReview = async (input: SubmitReviewInput): Promise<SubmitRevi
     if (!submitReviewData) {
       return {
         success: false,
-        error: "A apărut o eroare la trimiterea recenziei",
+        error: GENERIC_ERROR,
       };
     }
 
     if (submitReviewData.__typename === "OperationInfo") {
       return {
         success: false,
-        error: submitReviewData.messages[0]?.message || "A apărut o eroare la trimiterea recenziei",
+        error: submitReviewData.messages[0]?.message || GENERIC_ERROR,
       };
     }
 

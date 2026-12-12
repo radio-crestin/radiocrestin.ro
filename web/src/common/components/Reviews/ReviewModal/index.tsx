@@ -80,7 +80,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
       return false;
     } else {
       setIsSubmitting(false);
-      toast.error(result.error || "A apărut o eroare. Te rugăm să încerci din nou.");
+      toast.error(result.error || "Nu am putut trimite recenzia. Încearcă din nou.");
       return false;
     }
   };
@@ -99,7 +99,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
     const success = await sendReview(selectedStars, message.trim());
     if (success) {
       trackReviewSubmitted(stationSlug || "", stationTitle, selectedStars, stationId);
-      toast.success("Mulțumim pentru recenzia ta!");
+      toast.success("Recenzie trimisă");
       setMessage("");
       setSelectedStars(0);
       onClose();
@@ -151,7 +151,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
           }}
           onClick={() => handleStarSelect(i)}
           disabled={isSubmitting}
-          aria-label={`${i} stele`}
+          aria-label={i === 1 ? "1 stea" : `${i} stele`}
         >
           <Star fillWidth={i <= displayStars ? 1 : 0} height={32} />
         </button>
@@ -182,14 +182,14 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
       {/* noValidate: the email's error is ours, under the field, not the browser's bubble */}
       <form onSubmit={handleSubmit} className={styles.form} noValidate>
         <div className={styles.stars_section}>
-          <label className={styles.label}>Evaluarea ta</label>
+          <label className={styles.label}>Nota ta</label>
           <div className={styles.stars_container}>
             {renderStarSelector()}
           </div>
           <span className={styles.stars_text}>
             {selectedStars > 0
               ? `${selectedStars} din 5 stele`
-              : "Selectează o evaluare"}
+              : "Alege de la 1 la 5 stele"}
           </span>
         </div>
 
@@ -204,7 +204,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
               className={styles.textarea}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Spune-ne părerea ta despre acest radio..."
+              placeholder="Ce părere ai despre acest post?"
               rows={4}
               maxLength={500}
             />
@@ -228,8 +228,8 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
             type="button"
             className={`${styles.share_button} ${linkCopied ? styles.share_copied : ""}`}
             onClick={handleShareLink}
-            aria-label="Copiază link recenzie"
-            title="Copiază link recenzie"
+            aria-label="Copiază linkul către formularul de recenzie"
+            title="Copiază linkul către formularul de recenzie"
           >
             {linkCopied ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -242,7 +242,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
             )}
           </button>
           {linkCopied && (
-            <span className={styles.copied_text}>Link copiat!</span>
+            <span className={styles.copied_text}>Link copiat</span>
           )}
 
           <button
