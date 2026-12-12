@@ -19,7 +19,7 @@ from .station_platform_settings import StationPlatformSettings
 from .station_streams import StationStreams
 from .station_playlist_items import StationPlaylistItems, PlaylistItemType
 from .stations_metadata_fetch import StationsMetadataFetch
-from .posts import Posts
+from .posts import PostSource, Posts
 from .stations_now_playing import StationsNowPlaying
 from .stations_now_playing_history import StationsNowPlayingHistory
 from .stations_uptime import StationsUptime
@@ -83,6 +83,7 @@ __all__ = [
     'StationPlaylistItems',
     'PlaylistItemType',
     'StationsMetadataFetch',
+    'PostSource',
     'Posts',
     'StationsNowPlaying',
     'StationsNowPlayingHistory',

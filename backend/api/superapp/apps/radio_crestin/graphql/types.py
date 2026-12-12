@@ -112,7 +112,8 @@ class StationPlaylistItemType:
         return proxy_image_url(copy_of(self.resolved_thumbnail_url))
 
 
-@strawberry_django.type(model=Posts, fields="__all__")
+# Every field but the owner's own: where it came from and whether it is hidden (hidden ones are never served).
+@strawberry_django.type(model=Posts, exclude=["source", "hidden", "owner_edited_at"])
 class PostType:
     id: int = strawberry_django.field()
     station_id: int = strawberry_django.field()
@@ -287,7 +288,7 @@ class StationType:
             return posts
         else:
             # Fallback to individual query if not prefetched
-            queryset = Posts.objects.filter(station=self)
+            queryset = Posts.objects.filter(station=self, hidden=False)
 
             # Apply ordering
             if order_by and order_by.published:

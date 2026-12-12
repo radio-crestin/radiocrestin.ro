@@ -1,0 +1,16 @@
+{% autoescape off %}Bună ziua,
+
+Nu am aprobat {{ what }} „{{ title }}” pentru {{ stations }}.{% if reason %}
+
+Motivul:
+{{ reason }}{% endif %}
+
+{% if is_new %}Ascultătorii nu îl văd.{% else %}Ascultătorii văd în continuare versiunea aprobată anterior.{% endif %} Îl puteți modifica și trimite din nou din portal:
+{{ link }}
+
+Pentru întrebări, ne puteți scrie la {{ contact_email }}.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

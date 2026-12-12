@@ -62,6 +62,9 @@ STAFF = (
         # second tab (STATIONS_SECTION), as Announcements' categories.
         Page(_("Stations"), ("stations", "stationgroups"), "wave", "s", "stations_needing_attention"),
         Page(_("Partners"), ("agreement", "stationowner"), "building", "p", "changes_to_review", pages=(
+            # Station owners' articles and announcements, live only once approved (partners services/content_changes).
+            Page(pgettext_lazy("sidebar", "Content to approve"), ("partners.contentchange",),
+                 count="content_to_approve"),
             Page(_("Terms"), ("partners.termsversion", "partners.termsdecision")),
         )),
         Page(_("Reviews"), ("reviews",), "star", "r"),
@@ -134,7 +137,7 @@ ALSO_CURRENT_ON = {
 # PartnerModelAdmin, its view permission needed) or a page's URL name ("admin:..."); who: "all", "station" (station
 # owners) or "producer" (music producers). Home (their dashboard) opens the sidebar without a heading (add_partner_pages),
 # a producer's details beside it; a station owner's daily work is grouped under "Stations" (its stations, what they
-# played, what listeners say), and My account, which holds the rest (public contacts, terms, password), under
+# played, what listeners say, what they publish: articles and announcements), and My account, which holds the rest (public contacts, terms, password), under
 # "Settings" (the user: "group the sidebar things, add one for stations").
 PARTNER_GROUPS = (
     ("partner", "", 1),
@@ -146,6 +149,8 @@ PARTNER_PAGES = (
     ("partner_stations", _("My stations"), "wave", "partners.partnerstation", "station", "s"),
     ("partner_stations", _("Songs"), "disc", "partners.partnersong", "station", "m"),
     ("partner_stations", _("Reviews"), "star", "partners.partnerreview", "station", "r"),
+    ("partner_stations", _("Articles"), "file", "partners.partnerpost", "station", ""),
+    ("partner_stations", _("Announcements"), "send", "partners.partnerannouncement", "station", ""),
     ("partner_settings", _("My account"), "usercircle", "admin:partners_account", "all", "a"),
 )
 # What waits on a partner page, by its link: the import path of a callable(request) -> int, kept cached by the app
@@ -424,6 +429,15 @@ def unread_emails(request) -> int:
     from superapp.apps.email.services import folders  # noqa: PLC0415
 
     return cache.get_or_set("radio_crestin:sidebar:unread_emails", folders.unread_count, 30)
+
+
+def content_to_approve(request) -> int:
+    """Station owners' articles and announcements waiting for staff's approval."""
+    from django.core.cache import cache  # noqa: PLC0415
+
+    from superapp.apps.partners.services import content_changes  # noqa: PLC0415
+
+    return cache.get_or_set(content_changes.WAITING_COUNT_KEY, content_changes.waiting_count, 60)
 
 
 def changes_to_review(request) -> int:
