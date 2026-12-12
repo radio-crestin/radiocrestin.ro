@@ -968,12 +968,22 @@ final class VideoRestTests: XCTestCase {
 /// When the home screen rests: soon after a pause on the player too.
 final class HomeRestTests: XCTestCase {
 
-    private func plan(playing: Bool = false, paused: Bool = false,
+    private func plan(playing: Bool = false, paused: Bool = false, clips: Bool = false,
                       screensaver: TimeInterval = 300, verse: TimeInterval = 60)
         -> (delay: TimeInterval, soonOnPlayer: Bool) {
         HomeRest.plan(isPlaying: playing, isPaused: paused,
-                      screensaverDelay: screensaver, verseDelay: verse)
+                      screensaverDelay: screensaver, verseDelay: verse, hasClips: clips)
     }
+
+    /// A playlist of YouTube clips tuned in: its clips' page opens after
+    /// the screensaver delay, not the verse's.
+    func test_a_playlist_of_clips_opens_its_page_after_the_screensaver_delay() {
+        let rest = plan(clips: true)
+        XCTAssertEqual(rest.delay, 300)
+        XCTAssertFalse(rest.soonOnPlayer)
+        XCTAssertEqual(plan(clips: true, screensaver: 0).delay, 60, "the screensaver off: after the verse's delay")
+    }
+
 
     func test_playing_rests_after_the_screensaver_delay_and_soon_on_the_player() {
         let rest = plan(playing: true)
