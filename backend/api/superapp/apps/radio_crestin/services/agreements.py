@@ -88,8 +88,9 @@ OWNER_CONTACT_FIELDS = {'public_email': (254, 'email'), 'phone': (40, 'phone'), 
 # No representative's email any more (the user, 2026-12-11); the old page may still send one: kept in the answer.
 OWNER_ACCEPT_REQUIRED = ('owner_type', 'legal_name', 'country', 'representative_name')
 ACCEPT_REQUIRED = ('name', *OWNER_ACCEPT_REQUIRED)
-# Required unless the owner is an individual (a person's address is optional: the user, 2026-12-12).
-ENTITY_REQUIRED = ('tax_id', 'representative_role', 'address')
+# Required unless the owner is an individual: who represents it. Its CUI, address and phone are optional (the user,
+# 2026-12-12), as a person's.
+ENTITY_REQUIRED = ('representative_role',)
 DECLINE_REQUIRED = ('representative_name',)
 # What the apps show of a station or producer: the only answers the page gets back (see prefill).
 PUBLIC_FIELDS = ('name', 'website', 'public_email', 'phone', 'whatsapp', 'facebook', 'stream_url', 'catalogue')

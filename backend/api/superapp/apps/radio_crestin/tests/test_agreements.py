@@ -238,15 +238,15 @@ class ApiTests(AgreementTestCase):
         self.post(accept(session_id='<script>'))
         self.assertEqual(AgreementAnswer.objects.get().session_id, '')
 
-    def test_entities_need_a_tax_id_and_role_individuals_do_not(self):
+    def test_entities_need_a_representatives_role_individuals_do_not(self):
         errors = self.post(accept(tax_id='', representative_role='')).json()['errors']
-        self.assertEqual(errors, {'tax_id': 'required', 'representative_role': 'required'})
+        self.assertEqual(errors, {'representative_role': 'required'})  # a CUI is optional (the user, 2026-12-12)
         response = self.post(accept(owner_type='individual', tax_id='', representative_role='',
                                     legal_name='Ion Popescu'))
         self.assertEqual(response.status_code, 200, response.content)
 
-    def test_an_individuals_address_is_optional_an_organizations_is_not(self):
-        self.assertEqual(self.post(accept(address='')).json()['errors'], {'address': 'required'})
+    def test_an_address_is_optional_for_an_organization_and_a_person(self):
+        self.assertEqual(self.post(accept(address='', tax_id='')).status_code, 200)
         response = self.post(accept(owner_type='individual', tax_id='', representative_role='', address='',
                                     legal_name='Ion Popescu'))
         self.assertEqual(response.status_code, 200, response.content)

@@ -12,7 +12,7 @@ answers this release, deprecated.
   - Its legal details: `owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
     `rights_info`, and its representative (`representative_name`, `_role`, `_phone`). Private: never sent back by any
     API. `rights_info` is a line per licence or choice ("UCMR-ADA: nr. 123/2025", "Difuzăm doar conținut propriu",
-    "Altele: …"; radio_crestin `widgets/rights.py`). An individual's address and phone are optional. No representative's email since 2026-12-11 (migration 0096): the partner's login is the address; an
+    "Altele: …"; radio_crestin `widgets/rights.py`). The CUI, address and phone are optional, an organization's as a person's (2026-12-12); an organization names its representative and role. No representative's email since 2026-12-11 (migration 0096): the partner's login is the address; an
     answer keeps the email the old page asked for (evidence). `owner_type` is `organization` (a company, an association, a church: any legal entity,
     which names a representative) or `individual` (its own representative). Until 2026-12-11 it could also be
     `company`: owners were moved to `organization` (migration 0094); answers keep `company` as signed, shown as
