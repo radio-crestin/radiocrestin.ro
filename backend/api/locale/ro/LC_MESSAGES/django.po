@@ -21558,7 +21558,7 @@ msgstr "Contacte de e-mail"
 #: superapp/apps/radio_crestin/sidebar.py
 msgctxt "sidebar"
 msgid "Content to approve"
-msgstr "Conținut de aprobat"
+msgstr "De aprobat"
 
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Daily verses"

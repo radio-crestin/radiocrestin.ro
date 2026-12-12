@@ -260,6 +260,11 @@ def extend_superapp_settings(main_settings):
   switch in "My account"). A review's page is one conversation, the same for staff and the owner (card, reply band,
   rail: `radio_crestin/admin/review_page.py`). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
+- A station owner's articles (`Posts`, from its RSS feeds or its own) and announcements (`Announcement.owner`, inside
+  its stations only) are its "Articles" and "Announcements" in the admin: saving sends a version (`ContentChange`)
+  that listeners see only once staff approve it in Partners › "De aprobat"; the team gets an email per version
+  waiting, the owner one per decision; an approved article is never overwritten by the feed. How it works:
+  [docs/partner-portal.md#articles-and-announcements-live-once-approved](docs/partner-portal.md#articles-and-announcements-live-once-approved).
 - A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
   hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and
   reviews (`admin/partner_songs.py`); aggregates only, from the daily roll-ups. How they count:

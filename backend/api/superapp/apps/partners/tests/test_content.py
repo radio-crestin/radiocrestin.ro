@@ -298,6 +298,14 @@ class PartnerAdminTests(ContentTestCase):
         self.assertContains(page, post.title)
         self.assertContains(page, reverse('admin:partners_partnerpost_add') + f'?station={self.station.pk}')
 
+    def test_a_rejected_version_says_why_and_listeners_keep_the_old_one(self):
+        post = feed_post(self.station)
+        change = content_changes.submit(self.owner, self.partner, post, self.post_values(post, title='Altul'))
+        content_changes.reject(change, self.staff, 'Titlul nu se potrivește.')
+        page = self.client.get(reverse('admin:partners_partnerpost_change', args=(post.pk,)))
+        self.assertContains(page, 'Titlul nu se potrivește.')
+        self.assertContains(page, 'Listeners still see the version approved before.')
+
     def test_partners_never_open_staffs_approvals(self):
         self.assertEqual(self.client.get(reverse('admin:partners_contentchange_changelist')).status_code, 403)
 

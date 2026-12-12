@@ -8,6 +8,7 @@ from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join, linebreaks
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext, gettext_lazy as _
 from unfold.decorators import display
 
@@ -75,6 +76,13 @@ class ContentChangeAdmin(SuperAppModelAdmin):
     def get_ui_detail_title(self, request, obj):
         return self.title_cell(obj)
 
+    def ui_record_context(self, request, obj, context):
+        """No module of the raw fields (with a pencil): a version is never edited; the changes' table and the rail say
+        it all."""
+        found = super().ui_record_context(request, obj, context)
+        found.update(ui_main_modules=[])
+        return found
+
     def get_ui_detail_facts(self, request, obj):
         return [DetailRow(_('Station owner'), self._link('radio_crestin_stationowner', obj.owner_id, obj.owner.name)),
                 DetailRow(_('Sent'), time_html(obj.created_at))]
@@ -117,7 +125,7 @@ class ContentChangeAdmin(SuperAppModelAdmin):
         if hasattr(value, 'tzinfo'):
             return time_html(value)
         if name in LONG_TEXT and value:
-            return linebreaks(value)
+            return mark_safe(linebreaks(value, autoescape=True))  # the text escaped, its paragraphs kept
         return value or '—'
 
     @staticmethod
@@ -140,7 +148,8 @@ class ContentChangeAdmin(SuperAppModelAdmin):
             actions += [
                 ObjectAction(_('Approve'), self._url('approve', obj), kind='primary', container='dialog', size='sm',
                              icon='check'),
-                ObjectAction(_('Reject'), self._url('reject', obj), kind='danger', container='dialog', icon='close'),
+                # A header button beside Approve (a danger one would go to the menu): the two answers side by side.
+                ObjectAction(_('Reject'), self._url('reject', obj), container='dialog', icon='close'),
             ]
         return actions + super().get_object_actions(request, obj)
 

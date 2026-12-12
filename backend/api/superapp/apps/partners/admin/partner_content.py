@@ -146,6 +146,15 @@ class SentForApprovalAdmin(PartnerModelAdmin):
 
     # The record page --------------------------------------------------------------------------------------------
 
+    def get_ui_detail_title(self, request, obj):
+        return obj.title
+
+    def ui_record_context(self, request, obj, context):
+        """No "Details" rail: its ID and dates are staff's (as on the partner's other pages)."""
+        found = super().ui_record_context(request, obj, context)
+        found.update(ui_details_rows=[], ui_details_edit='')
+        return found
+
     def get_ui_next_step(self, request, obj):
         """Waiting: what happens next; not approved: why (the version listeners see stays)."""
         change = content_changes.latest_for(obj)
@@ -254,12 +263,15 @@ class PartnerPostAdmin(SentForApprovalAdmin):
                 field.help_text = _("The article's address on your website (https://…).")
         return form
 
+    def get_fields(self, request, obj=None):
+        """A saved article's station stays (the page's header names it; its staff page isn't the partner's)."""
+        fields = super().get_fields(request, obj)
+        return [name for name in fields if name != 'station'] if obj is not None else fields
+
     def get_readonly_fields(self, request, obj=None):
         readonly = list(super().get_readonly_fields(request, obj))
-        if obj is not None:
-            readonly.append('station')
-            if obj.source != PostSource.OWNER:
-                readonly.append('link')  # the feed's key for it
+        if obj is not None and obj.source != PostSource.OWNER:
+            readonly.append('link')  # the feed's key for it
         return readonly
 
     def get_changeform_initial_data(self, request):

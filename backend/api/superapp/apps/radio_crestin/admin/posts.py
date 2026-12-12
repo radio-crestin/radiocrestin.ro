@@ -46,9 +46,9 @@ class PostsAdmin(SuperAppModelAdmin):
     ui_empty_text = _('Posts appear here when a station’s feed is read.')
 
     def save_model(self, request, obj, form, change):
-        """Hidden here, it stays hidden: its owner can't show it again (partners services/content_changes.py)."""
-        if 'hidden' in form.changed_data:
-            obj.hidden_by = HiddenBy.STAFF if obj.hidden else ''
+        """Saved hidden here, it is the team's to show again, never its owner's (partners services/content_changes.py),
+        even if the owner hid it first."""
+        obj.hidden_by = HiddenBy.STAFF if obj.hidden else ''
         super().save_model(request, obj, form, change)
 
     def get_ui_search_placeholder(self, request):
