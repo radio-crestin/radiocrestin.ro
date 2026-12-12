@@ -1,0 +1,6 @@
+{% load i18n allauth_ui %}{% comment %}
+The second step's code form (mfa/authenticate.html): a code from the authenticator app, or a recovery code.
+{% endcomment %}{% url 'mfa_authenticate' as action_url %}{% trans "Sign In" as button_text %}
+{% #form form=form url=action_url button_text=button_text %}
+{% csrf_token %}
+{% /form %}

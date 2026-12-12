@@ -6,8 +6,8 @@ meets a mistake on their own stack, not on a deployment.
 - superapp_settings.E002: a value field has no default and isn't nullable: the row made after migrate can't be
   written.
 - superapp_settings.E003: two groups share one ``settings_key``.
-- superapp_settings.E004: ``secret_fields``, ``audit_values``, ``settings_fields`` or ``settings_fieldsets`` name a
-  field the group hasn't, or ``audit_values`` names a secret.
+- superapp_settings.E004: ``secret_fields``, ``secret_destinations``, ``audit_values``, ``settings_fields`` or
+  ``settings_fieldsets`` name a field the group hasn't, or ``audit_values`` names a secret.
 - superapp_settings.E005: the group's key is the name of another Settings page ("personal"): its page would be out
   of reach.
 """
@@ -77,6 +77,7 @@ def problems(models: Iterable[Any]) -> list[checks.CheckMessage]:
         fields = set(model.value_fields())
         named = {
             "secret_fields": model.secret_fields,
+            "secret_destinations": [name for secret, to in model.secret_destinations.items() for name in (secret, *to)],
             "audit_values": model.audit_values,
             "settings_fields": model.settings_fields or (),
             "settings_fieldsets": [

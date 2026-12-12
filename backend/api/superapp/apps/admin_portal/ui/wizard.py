@@ -54,7 +54,7 @@ from django.urls import NoReverseMatch, path, reverse
 from django.utils.http import urlencode
 from django.utils.translation import gettext, gettext_lazy
 
-from superapp.apps.admin_portal.ui.containers import container_of, invalid, saved
+from superapp.apps.admin_portal.ui.containers import container_of, invalid, saved, widget_media
 from superapp.apps.admin_portal.ui.seen import lock_row
 
 if TYPE_CHECKING:
@@ -297,6 +297,7 @@ class _Run:
                 "number": index + 1,
                 "count": len(path_now),
                 "form": form,
+                "media": widget_media(form),
                 "kept": kept,
                 "summary": summary,
                 "size": "md" if summary else "sm",

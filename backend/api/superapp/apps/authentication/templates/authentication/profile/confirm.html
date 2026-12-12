@@ -1,0 +1,7 @@
+{% load i18n unfold %}{% comment %}
+A confirmation of Personal details (profile_views.py confirm) in admin-portal's small dialog: what happens, then Cancel
+and the red primary. Its form posts as a page (leaves=True) to the view that does the change, so a reauthentication
+on the way comes back and finishes it. Context: title, notice, url, submit, hidden ([(name, value)]).
+{% endcomment %}{% component "ui/containers/frame.html" with title=title size="sm" action=url submit=submit danger=True leaves=True guard=False %}
+    <div class="el-rdialog-body"><p class="el-rdialog-notice">{{ notice }}</p>{% include "authentication/profile/_hidden.html" %}</div>
+{% endcomponent %}

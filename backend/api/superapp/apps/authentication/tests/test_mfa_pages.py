@@ -69,6 +69,12 @@ class PasskeyPageTests(TestCase):
 
     def test_list_edit_and_remove_pages(self):
         key = add_passkey_row(self.user, name="Laptop passkey")
+        # Staff find their passkeys on Personal details (profile_links.folded); the list is for everyone else.
+        listing = self.client.get(reverse("mfa_list_webauthn"))
+        self.assertRedirects(
+            listing, reverse("admin:settings_profile") + "#section-passkeys", fetch_redirect_response=False
+        )
+        type(self.user).objects.filter(pk=self.user.pk).update(is_staff=False)
         listing = self.client.get(reverse("mfa_list_webauthn"))
         self.assertContains(listing, "Laptop passkey")
         self.assertContains(listing, reverse("mfa_edit_webauthn", kwargs={"pk": key.pk}))

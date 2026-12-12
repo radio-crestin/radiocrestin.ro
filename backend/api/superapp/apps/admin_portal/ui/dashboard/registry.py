@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -31,7 +32,12 @@ if TYPE_CHECKING:
     from .periods import Window
 
 type Kind = Literal["metric", "chart", "list"]
-SPANS = (2, 3)  # of the grid's 6 columns: a third or a half
+# A card's width in the grid's 6 columns (a third, a half, two thirds, the whole row) and its name in the card's size
+# menu; a widget's `span` is its default, and each person can give a card another (layouts.resize).
+SIZES = {2: _("Small"), 3: _("Medium"), 4: _("Large"), 6: _("Full width")}
+SPANS = tuple(SIZES)
+# A card's height in the grid's rows (300 px each); a widget's `rows` is its default, each person can give another.
+HEIGHTS = (1, 2, 3)
 KINDS = ("metric", "chart", "list")
 SKELETONS = {
     "metric": "ui/dashboard/skeletons/metric.html",
@@ -69,6 +75,7 @@ class Widget:
     compute: Callable[[WidgetQuery], Any]
     page: str = "home"
     span: int = 2
+    rows: int = 1
     kind: Kind = "metric"
     render: Callable[[Any, WidgetQuery], Any] | None = None
     template: str = ""
@@ -149,6 +156,9 @@ def register_widget(slug: str, title: str | Promise, **options: Any) -> Widget:
     if widget.span not in SPANS:
         msg = f"Widget {slug!r}: span must be one of {SPANS}, not {widget.span!r}."
         raise ValueError(msg)
+    if widget.rows not in HEIGHTS:
+        msg = f"Widget {slug!r}: rows must be one of {HEIGHTS}, not {widget.rows!r}."
+        raise ValueError(msg)
     if widget.kind not in KINDS:
         msg = f"Widget {slug!r}: kind must be one of {KINDS}, not {widget.kind!r}."
         raise ValueError(msg)
@@ -192,3 +202,8 @@ def defaults(widgets: dict[str, Widget]) -> list[str]:
     """The default arrangement: the widgets marked ``default`` (all of them when none is)."""
     chosen = [slug for slug, widget in widgets.items() if widget.default]
     return chosen or list(widgets)
+
+
+def height_name(rows: int) -> str:
+    """A height's name in a card's size menu ("2 rows")."""
+    return ngettext("%(count)d row", "%(count)d rows", rows) % {"count": rows}

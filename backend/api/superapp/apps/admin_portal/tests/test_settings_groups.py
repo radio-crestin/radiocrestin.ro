@@ -146,6 +146,7 @@ class ChecksTests(SimpleTestCase):
     @isolate_apps("superapp.apps.admin_portal.settings_groups")
     def test_mistakes_are_named(self):
         class LostMeta(SettingsGroup):
+            secret_destinations = {"value": ("missing",)}
             value = models.CharField(max_length=5, default="")
 
             class Meta:
@@ -173,6 +174,7 @@ class ChecksTests(SimpleTestCase):
             ids,
             [
                 "superapp_settings.E001",
+                "superapp_settings.E004",
                 "superapp_settings.E002",
                 "superapp_settings.E003",
                 "superapp_settings.E004",
@@ -336,6 +338,61 @@ class SettingsPageTests(TestCase):
         page = self.client.get(group_page("general"))
         self.assertContains(page, "Sent for approval.")
         self.assertContains(page, "Waiting for approval")
+
+
+@override_settings(EMAIL_BACKEND=MAIL_BACKEND, SUPERAPP_SETTINGS_MAIL_FALLBACK_BACKEND=LOCMEM)
+class MailChangeTests(TestCase):
+    """Only a superuser changes Settings > Mail: whoever sets the relay receives every mail of the project."""
+
+    RELAY = {"enabled": "on", "host": "smtp.attacker.example", "port": "25", "security": "none"}
+
+    def setUp(self):
+        versions.forget_all()
+        MailSettings(host="smtp.example.com").save()
+        # The authentication component's Editor role: "*.view_*" and "*.change_*", without auth.*.
+        self.editor = _user("editor", "view_mailsettings", "change_mailsettings", is_staff=True)
+
+    def save_as(self, user):
+        self.client.force_login(user)
+        return self.client.post(group_page("mail"), {f"mail-{name}": value for name, value in self.RELAY.items()})
+
+    def relay(self):
+        saved = MailSettings.load()
+        return saved.enabled, saved.host
+
+    def test_an_editor_sees_it_locked(self):
+        self.client.force_login(self.editor)
+        page = self.client.get(group_page("mail"))
+        self.assertContains(page, "You can view these settings. Ask an administrator to change them.")
+        self.assertContains(page, "Read only")
+        self.assertRegex(page.content.decode(), r'<input[^>]*name="mail-host"[^>]*disabled')
+        self.assertNotContains(page, "Send a test mail")
+
+    def test_an_editors_save_and_test_mail_are_refused(self):
+        self.assertEqual(self.save_as(self.editor).status_code, 403)
+        self.assertEqual(self.relay(), (False, "smtp.example.com"))
+        self.assertEqual(self.client.post(reverse("admin:settings_mail_test")).status_code, 403)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(SUPERAPP_SETTINGS_CHANGES=f"{__name__}.NeverApplied")
+    def test_an_approval_handler_never_gets_an_editors_change(self):
+        self.assertEqual(self.save_as(self.editor).status_code, 403)
+        self.assertNotContains(self.client.get(group_page("mail")), "Sent for approval.")
+
+    def test_the_change_permission_alone_shows_it_read_only(self):
+        self.client.force_login(_user("changer", "change_mailsettings", is_staff=True))
+        self.assertContains(self.client.get(group_page("mail")), "Read only")
+
+    def test_staff_without_its_permissions_dont_find_it(self):
+        self.client.force_login(_user("reader", "view_generalsettings", is_staff=True))
+        self.assertEqual(self.client.get(group_page("mail")).status_code, 404)
+        self.assertEqual(self.save_as(_user("other", "view_generalsettings", is_staff=True)).status_code, 404)
+        self.assertEqual(self.relay(), (False, "smtp.example.com"))
+
+    def test_a_superuser_changes_it(self):
+        superuser = _user("root", is_staff=True, is_superuser=True)
+        self.assertEqual(self.save_as(superuser).status_code, 302)
+        self.assertEqual(self.relay(), (True, "smtp.attacker.example"))
 
 
 def _request(user):

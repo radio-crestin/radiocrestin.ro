@@ -1,0 +1,5 @@
+{% comment %}
+The rows "Remove 2 stations?" names (related_remove_dialog.html, and record/dialog_page.html without JavaScript): their
+names (the list's first column), "and 4 more", and their keys, posted with the form. Context: names, more, chosen.
+{% endcomment %}<ul class="el-remove-names">{% for name in names %}<li>{{ name }}</li>{% endfor %}{% if more %}<li class="el-remove-more">{{ more }}</li>{% endif %}</ul>
+{% for key in chosen %}<input type="hidden" name="rows" value="{{ key }}">{% endfor %}

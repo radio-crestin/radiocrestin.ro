@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db.models import Q
 from django.urls import path
+from import_export import resources
 from unfold.decorators import display
 from unfold.sites import UnfoldAdminSite
 
@@ -71,10 +72,19 @@ class AsideLogEntryAdmin(RailLogEntryAdmin):
     )
 
 
+class LogEntryResource(resources.ModelResource):
+    class Meta:
+        model = LogEntry
+        fields = (
+            "id", "action_time", "user", "content_type", "object_id", "object_repr", "action_flag", "change_message",
+        )  # fmt: skip
+
+
 class FilterLogEntryAdmin(SuperAppModelAdmin):
     """Admin log entries with the theme's filters of each kind (date, number, choices, related, text), views and an
     export by date (test_ui_list_views)."""
 
+    resource_classes = [LogEntryResource]
     list_display = ("object_repr", "action_flag", "user", "action_time")
     list_filter = ("action_time", "id", "action_flag", "user", "object_repr")
     search_fields = ("object_repr",)

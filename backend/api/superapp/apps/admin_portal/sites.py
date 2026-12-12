@@ -78,6 +78,13 @@ class SuperAppAdminSite(UnfoldAdminSite):
             context["site_favicons"] = default_favicons()
         return context
 
+    def autocomplete_view(self, request: HttpRequest) -> Any:
+        """The admin's autocomplete (`admin:autocomplete`, behind admin_view like every admin page: signed-in staff),
+        with a ChainedForeignKey's declared filters (autocomplete/views.py)."""
+        from .autocomplete import SmartSelectAutocompleteJsonView
+
+        return SmartSelectAutocompleteJsonView.as_view(admin_site=self)(request)
+
     def get_urls(self):
         """The admin's URLs, after every mini app's ``extend_superapp_admin_urlpatterns(main_admin_urlpatterns)``
         (its urls.py). An app adds either ready-made ``URLPattern`` objects, used as they are (``ui_page`` in

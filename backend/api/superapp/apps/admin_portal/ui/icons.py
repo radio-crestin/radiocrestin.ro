@@ -85,6 +85,8 @@ PATHS: Final[dict[str, str]] = {
     "check": '<path d="M20 6 9 17l-5-5"/>',  # check
     "x": '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',  # x
     "dock": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',  # panel-right
+    "panelclose": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',  # panel-left-close
+    "panelopen": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',  # panel-left-open
     "undock": '<path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/>',  # picture-in-picture-2
     "alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',  # triangle-alert
     "error": '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',  # circle-alert
@@ -94,6 +96,8 @@ PATHS: Final[dict[str, str]] = {
     "arrow": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',  # arrow-right
     "back": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',  # arrow-left
     "external": '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',  # arrow-up-right
+    "maximize": '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',  # maximize-2
+    "scaling": '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M14 15H9v-5"/><path d="M16 3h5v5"/><path d="M21 3 9 15"/>',  # scaling
     "chevron": '<path d="m9 18 6-6-6-6"/>',  # chevron-right
     "chevdown": '<path d="m6 9 6 6 6-6"/>',  # chevron-down
     "chevleft": '<path d="m15 18-6-6 6-6"/>',  # chevron-left
@@ -305,6 +309,8 @@ MATERIAL: Final[dict[str, str]] = {
     "delete_sweep": "trash",
     "description": "file",
     "dock_to_right": "dock",
+    "left_panel_close": "panelclose",
+    "left_panel_open": "panelopen",
     "download": "download",
     "drag_indicator": "grip",
     "edit": "edit",

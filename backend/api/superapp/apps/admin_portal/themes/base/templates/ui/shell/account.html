@@ -1,7 +1,7 @@
 {% load i18n ui %}{% comment %}
 The account at the bottom of the sidebar and its menu: the
 theme (Light / Dark / System: Unfold's switchTheme at once, and saved as the
-person's preference) and the language (saved as the preference: ui/preferences.py),
+person's preference) and the language (saved as the preference: ui/preferences.py; none to choose from with one language),
 the person's own settings (admin:settings_profile, when there is such a page), the account pages
 (UNFOLD["ACCOUNT"]["navigation"]) and Sign out. In the rail only the avatar shows. A held
 account (ui_held: it may open only its own account pages for now) gets what
@@ -13,8 +13,9 @@ both are saved as the person's preferences, on a page that is not open to it
 yet.
 The second line under the name is the email, or the account's role: the project's word for it (SUPERAPP_ROLE_LABEL,
 e.g. "Partner" for an outside user who is staff too), else "Administrator" or "Staff".
+Its id (ui-account) lets Personal details load it again after the name changes (settings_groups/profile.py).
 {% endcomment %}{% ui_held as held %}{% ui_role_label as role_label %}{% url_or_empty "account_logout" as own_sign_out %}{% url_or_empty "admin:ui_preferences" as prefs_url %}{% url_or_empty "set_language" as set_language_url %}{% url_or_empty "admin:settings_profile" as personal_url %}{% get_current_language as LANGUAGE_CODE %}{% get_available_languages as LANGUAGES %}{% get_language_info_list for LANGUAGES as languages %}
-<div class="el-acct" x-data="elMenu">
+<div class="el-acct" id="ui-account" x-data="elMenu">
     <button type="button" class="el-acct-btn" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-up.prevent="openAndFocus()" data-tip="{{ request.user.get_full_name|default:request.user.get_username }}" data-tip-rail>
         {% with full_name=request.user.get_full_name username=request.user.get_username %}
         <span class="el-acct-av" aria-hidden="true">{{ full_name|default:username|slice:":1"|upper }}</span>
@@ -38,7 +39,7 @@ e.g. "Partner" for an outside user who is staff too), else "Administrator" or "S
             <div class="el-pop-sep" role="separator"></div>
         {% endif %}
         <div class="el-pop-list">
-            {% if not held and prefs_url|default:set_language_url %}{% for language in languages %}
+            {% if not held and prefs_url|default:set_language_url and languages|length > 1 %}{% for language in languages %}
                 <form method="post" action="{{ prefs_url|default:set_language_url }}">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">

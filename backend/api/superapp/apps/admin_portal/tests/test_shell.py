@@ -3,6 +3,7 @@ header's crumbs, the boosted page change's skeletons, the setup guide and the ke
 
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.template import Context, Template
@@ -157,6 +158,21 @@ class ShellPageTests(TestCase):
         self.assertNotIn("el-rail", self._body().split('id="page"')[1][:80])
         self.client.cookies["ui_sidebar"] = "rail"
         self.assertIn('class="el-app el-rail', self._body())
+
+    def test_unfolds_rail_setting_starts_the_rail_until_the_person_chooses(self):
+        def page_and_handle():
+            body = self._body()
+            return body.split('id="page"')[1][:80], body.split('class="el-rail-handle"')[1].split(">")[0]
+
+        unfold = {**settings.UNFOLD, "SIDEBAR": {**settings.UNFOLD.get("SIDEBAR", {}), "rail": True}}
+        with override_settings(UNFOLD=unfold):
+            page, handle = page_and_handle()
+            self.assertIn("el-rail", page)
+            self.assertIn('aria-expanded="false"', handle)
+            self.client.cookies["ui_sidebar"] = "full"  # expanded with the handle: that choice wins
+            page, handle = page_and_handle()
+            self.assertNotIn("el-rail", page)
+            self.assertIn('aria-expanded="true"', handle)
 
     def test_stripes_handle_switches_the_rail(self):
         # On the sidebar's edge instead of a "Collapse [" row: a button naming what it does, its state in

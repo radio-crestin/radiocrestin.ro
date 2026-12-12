@@ -11,12 +11,14 @@ every change starts from a button that opens a container (ui/record_actions.py).
   only related records their admin lets this person view: nothing else is named;
 - `inline_modules`, `related_modules`: each inline, and each reverse relation the admin names in `ui_related`, as a
   compact table (five rows, each a link with its "…"), "N results" to the related list filtered to this record and
-  "+" to add one with this record filled in;
+  "+" to add one with this record filled in; a `ui_related` entry with `order_field` is an ordered list instead
+  (every row, in its order, to drag into another; "Add <thing>" under it) and with `remove` rows can be ticked and
+  removed (ui/related_lists.py);
 - `metadata_rows`: a JSON field of keys and values the admin names (`ui_metadata_field`), when the page shows it;
 - `time_html`: a date with a dotted underline and a popover of it in other time zones (`{% ui_time value %}`).
 
 All of it reads the record the change view fetched (its foreign keys once each): nothing per row but what a table
-of five rows asks.
+of five rows asks (an ordered list's rows: one query, whatever their number).
 """
 
 from __future__ import annotations
@@ -37,10 +39,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from unfold.utils import display_for_label
 
-from superapp.apps.admin_portal.ui import status
+from superapp.apps.admin_portal.ui import related_lists, status
 from superapp.apps.admin_portal.ui.pages import DetailRow
 from superapp.apps.admin_portal.ui.record_actions import edit_url
 from superapp.apps.admin_portal.ui.table import short_date
+from superapp.apps.admin_portal.widgets.rich_text import plain_text, shows_rich_text
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -342,10 +345,14 @@ def _copy_icon() -> SafeString:
 
 
 def field_value(model_admin: Any, request: HttpRequest, obj: Any, admin_field: Any) -> Any:
-    """A fieldset field's value as the record page shows it: dates with their time popover, related records as
-    links (when this person may view them), emails with a copy button, choices by their label, "—" for none."""
+    """A fieldset field's value as the record page shows it: a secret masked (`secret_fields`), dates with their time
+    popover, related records as links (when this person may view them), emails with a copy button, choices by their
+    label, "—" for none."""
     from superapp.apps.admin_portal.templatetags.ui import ui_value  # noqa: PLC0415
+    from superapp.apps.admin_portal.widgets.secret import masked  # noqa: PLC0415
 
+    if _name(admin_field) in (getattr(model_admin, "secret_fields", None) or ()):
+        return masked(getattr(obj, _name(admin_field), None))
     found = _model_field(obj, _name(admin_field))
     raw = getattr(obj, found.attname, None) if found is not None and found.concrete else None
     if isinstance(found, models.DateTimeField):
@@ -526,6 +533,8 @@ class TableRow:
     cells: list[Any]
     href: str = ""
     obj: Any = None  # its "…" menu ({% object_actions_menu %}) when its admin is on the site
+    name: str = ""  # its first cell in words: "Move Rock FM", "Select Rock FM"
+    menu_url: str = ""  # an ordered list's "…": filled when it opens (ui/list/row_menu_host.html)
     container: str = ""  # "drawer": its link opens its edit form there (ui_related's "open": "edit")
 
 
@@ -545,6 +554,13 @@ class TableModule:
     add_container: str = "drawer"  # "page": a document editor (ui_editor), not a container
     empty: Any = ""
     menus: bool = False
+    # An ordered list (ui/related_lists.py): every row, in its order; where its order and removal go (POST), for
+    # whoever may change / delete those records; what a row is called ("station", "stations").
+    ordered: bool = False
+    reorder: str = ""
+    remove: str = ""
+    thing: str = ""
+    things: str = ""
 
     @property
     def heads(self) -> list[tuple[Any, bool]]:
@@ -673,13 +689,6 @@ def inline_modules(model_admin: Any, request: HttpRequest, obj: Any, inline_admi
     return modules
 
 
-def _reverse_relation(obj: Any, accessor: str) -> Any:
-    for relation in obj._meta.related_objects:
-        if relation.get_accessor_name() == accessor:
-            return relation
-    raise FieldDoesNotExist(f"{type(obj).__name__} has no reverse relation named {accessor!r} (ui_related).")
-
-
 def _related_columns(related_admin: Any, request: HttpRequest, fk: Any, wanted: Any) -> list[Any]:
     names = list(wanted) if wanted else list(related_admin.get_list_display(request))
     names = [n for n in names if n not in ("action_checkbox", fk.name, "ui_look")]
@@ -703,6 +712,8 @@ def _cell(related_admin: Any, name: Any, row: Any) -> tuple[Any, bool]:
             return money_text(value, currency), True
         if isinstance(found, models.DecimalField | models.IntegerField | models.FloatField):
             numeric = True
+        if shows_rich_text(related_admin, found):
+            return _or_empty(plain_text(str(value), lines=True)), False
         return _or_empty(display_for_field(value, found, EMPTY)), numeric
     boolean = getattr(attr, "boolean", False)
     return _or_empty(display_for_value(value, EMPTY, boolean)), numeric
@@ -717,60 +728,123 @@ def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[Ta
     """The admin's `ui_related` as tables: each entry a reverse relation's accessor ("payments"), or (accessor,
     {"columns": [...], "title": ..., "add": False (no "+": records that never start from here), "rows": how many
     (TABLE_ROWS), "more": False (no "N results" link: a relation shown only here), "open": "edit" (a row opens its edit
-    form in the drawer, for whoever may change it; else its page)}). The rows and their count come
-    from the related admin's own queryset
-    (`get_queryset(request)`: its scoping, soft deletes, per-person filters) filtered to this record, never from the
-    relation's manager; a row its admin doesn't let this person view (object permissions) is left out. One with no
-    admin on the site, or whose admin doesn't let this person view its records, isn't shown."""
+    form in the drawer, for whoever may change it; else its page)}); with
+    "order_field" and "remove" an ordered list whose rows move and go (ui/related_lists.py). The rows and their count
+    come from the related admin's own queryset (`get_queryset(request)`: its scoping, soft deletes, per-person
+    filters) filtered to this record, never from the relation's manager; a row its admin doesn't let this person view
+    (object permissions) is left out. One with no admin on the site, or whose admin doesn't let this person view its
+    records, isn't shown."""
     site = model_admin.admin_site
     modules = []
-    for index, entry in enumerate(getattr(model_admin, "ui_related", ()) or (), start=1):
-        accessor, options = (entry, {}) if isinstance(entry, str) else entry
-        relation = _reverse_relation(obj, accessor)
-        model, fk = relation.related_model, relation.field
-        related_admin = site._registry.get(model)
+    for entry in related_lists.related_lists(model_admin):
+        related_admin = site._registry.get(entry.model)
         if related_admin is None or not related_admin.has_view_permission(request):
             continue
-        names = _related_columns(related_admin, request, fk, options.get("columns"))
-        queryset = _joined(related_admin, model, names, related_admin.get_queryset(request).filter(**{fk.name: obj}))
+        modules.append(_related_module(model_admin, related_admin, request, obj, entry))
+    return modules
+
+
+def _related_module(
+    model_admin: Any, related_admin: Any, request: HttpRequest, obj: Any, entry: related_lists.RelatedList
+) -> TableModule:
+    model, fk, options = entry.model, entry.fk, entry.options
+    names = _related_columns(related_admin, request, fk, options.get("columns"))
+    queryset = related_lists.rows(related_admin, request, entry, obj)
+    # A link row of an ordered list opens the record it links (the station), when this person may view it.
+    far = entry.far if entry.order_field or entry.removable else None
+    if far is not None:
+        queryset = queryset.select_related(far.name)
+    queryset = _joined(related_admin, model, names, queryset)
+    if entry.order_field:
+        found = list(queryset)  # every row: an ordered list is never cut
+        count = len(found)
+    else:
         # An admin may show more rows of one relation (a station's last 20 songs) than the compact default.
         limit = options.get("rows") or TABLE_ROWS
         found = list(queryset[:limit])
         count = len(found) if len(found) < limit else queryset.count()
-        # The related admin's own scoping made the queryset; its object rules decide each row.
-        found = [row for row in found if related_admin.has_view_permission(request, row)]
-        rows, numeric = [], [False] * len(names)
-        for row in found:
-            cells = []
-            for at, name in enumerate(names):
-                value, is_number = _cell(related_admin, name, row)
-                cells.append(value)
-                numeric[at] = numeric[at] or is_number
-            href, container = related_link(model_admin, request, row), ""
-            # A record edited only from here (a station's stream) opens its form, not a page of its own.
-            if options.get("open") == "edit" and related_admin.has_change_permission(request, row):
-                edited = edit_url(related_admin, row)
-                href, container = (edited, "drawer") if edited else (href, "")
-            rows.append(TableRow(cells, href=href, obj=row, container=container))
-        plural = model._meta.verbose_name_plural
-        modules.append(
-            TableModule(
-                key=f"related-{index}",
-                title=options.get("title") or capfirst(str(plural)),
-                columns=[capfirst(str(label_for_field(n, model, related_admin))) for n in names],
-                numeric=numeric,
-                rows=rows,
-                count=count,
-                # No "N results" for a relation whose own list the project leaves out (it redirects).
-                more=_filtered_list(model_admin, model, fk, obj) if options.get("more", True) else "",
-                add=_add_with(model_admin, request, model, fk, obj) if options.get("add", True) else "",
-                add_label=_("Add %(name)s") % {"name": model._meta.verbose_name},
-                add_container="page" if getattr(related_admin, "ui_editor", "") == "document" else "drawer",
-                empty=_("No %(names)s") % {"names": plural},
-                menus=True,
-            )
-        )
-    return modules
+    # The related admin's own scoping made the queryset; its object rules decide each row.
+    found = [row for row in found if related_admin.has_view_permission(request, row)]
+    rows, numeric = [], [False] * len(names)
+    for row in found:
+        cells = []
+        for at, name in enumerate(names):
+            value, is_number = _cell(related_admin, name, row)
+            cells.append(value)
+            numeric[at] = numeric[at] or is_number
+        linked = getattr(row, far.name) if far is not None else None
+        href = (related_link(model_admin, request, linked) if linked is not None else "") or related_link(
+            model_admin, request, row)  # fmt: skip
+        container = ""
+        # A record edited only from here (a station's stream) opens its form, not a page of its own.
+        if options.get("open") == "edit" and far is None and related_admin.has_change_permission(request, row):
+            edited = edit_url(related_admin, row)
+            href, container = (edited, "drawer") if edited else (href, "")
+        name = _words(cells[0]) if cells else str(row)
+        rows.append(TableRow(cells, href=href, obj=row, name=name, container=container))
+    module = TableModule(
+        key=entry.key,
+        title=options.get("title") or capfirst(str(model._meta.verbose_name_plural)),
+        columns=[capfirst(str(label_for_field(n, model, related_admin))) for n in names],
+        numeric=numeric,
+        rows=rows,
+        count=count,
+        # No "N results" for a relation whose own list the project leaves out (it redirects).
+        more=_filtered_list(model_admin, model, fk, obj) if options.get("more", True) else "",
+        add=_add_with(model_admin, request, model, fk, obj) if options.get("add", True) else "",
+        add_label=_("Add %(name)s") % {"name": model._meta.verbose_name},
+        add_container="page" if getattr(related_admin, "ui_editor", "") == "document" else "drawer",
+        empty=_("No %(names)s") % {"names": model._meta.verbose_name_plural},
+        menus=True,
+        thing=entry.things(1),
+        things=entry.things(2),
+    )
+    if entry.order_field or entry.removable:
+        _list_controls(module, model_admin, related_admin, request, obj, entry)
+    return module
+
+
+def _list_controls(  # noqa: PLR0913 - the module and what it needs
+    module: TableModule, model_admin: Any, related_admin: Any, request: HttpRequest, obj: Any,
+    entry: related_lists.RelatedList,
+) -> None:
+    """An ordered list's (and a list with `remove`'s) controls, for whoever may use them: the handles and "Save order"
+    (change permission), the boxes and "Remove" (delete permission), "Add <thing>" in a dialog under the rows (add
+    permission); each row's "…" is filled when it opens, so hundreds of rows stay light."""
+    from superapp.apps.admin_portal.ui.record_actions import admin_url  # noqa: PLC0415
+
+    from django.utils.http import urlencode  # noqa: PLC0415
+
+    module.ordered = bool(entry.order_field)
+    if module.ordered:
+        module.more = ""
+        module.empty = _("No %(things)s yet.") % {"things": module.things}
+        module.add_label = _("Add %(thing)s") % {"thing": module.thing}
+        module.add_container = "page" if module.add_container == "page" else "dialog"
+        if module.add:  # a form that opens as a page (widgets with scripts) comes back here
+            module.add += "&" + urlencode({"back": admin_url(model_admin, "change", obj.pk)})
+        if len(module.rows) > 1 and related_admin.has_change_permission(request):
+            module.reorder = admin_url(model_admin, "related_order", obj.pk, entry.accessor)
+    if entry.removable and module.rows and related_admin.has_delete_permission(request):
+        module.remove = admin_url(model_admin, "related_remove", obj.pk, entry.accessor)
+    site_name = model_admin.admin_site.name
+    for row in module.rows:
+        row.menu_url = _admin_url(site_name, entry.model._meta, "row_menu", row.obj.pk)
+
+
+def related_row_names(
+    related_admin: Any, request: HttpRequest, entry: related_lists.RelatedList, chosen: list[Any]
+) -> list[str]:
+    """The chosen rows as the list names them: each one's first column, in words ("Rock FM")."""
+    names = _related_columns(related_admin, request, entry.fk, entry.options.get("columns"))
+    if not names:
+        return [str(row) for row in chosen]
+    return [_words(_cell(related_admin, names[0], row)[0]) or str(row) for row in chosen]
+
+
+def _words(cell: Any) -> str:
+    """A cell's text without its markup ("Rock FM")."""
+    return " ".join(strip_tags(str(cell)).split())
 
 
 def _joined(related_admin: Any, model: Any, names: list[Any], queryset: Any) -> Any:

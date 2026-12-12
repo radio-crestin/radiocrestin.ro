@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _
 from .base import AXIS_ROW, ENDS_TOP, PAD_TOP, Chart, new_id, summary, table, tooltip_data, x_axis, x_names, y_axis
 from .formats import Format
 from .labels import XFormat
-from .scale import VIEW_W, area_path, line_path, pct, point_x
+from .scale import VIEW_W, area_path, line_path, pct, percent, point_x
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -93,18 +93,20 @@ class LineChart(Chart):
             # Comparison lines under the others.
             "drawn": sorted(drawn, key=lambda d: not d["dashed"]),
             "dots": [{"index": k, "color": s.color} for k, s in enumerate(series)],
-            "live_dot": self._live(series, positions, rows),
+            "live_dot": self._live(series, positions, rows, plot_h),
             "legend": _legend(series) if (self.legend is None and len(series) > 1) or self.legend else [],
             "data_json": tooltip_data("line", headers, series, self.y_format, rows),
             "summary": str(self.label or summary(self.kind(), series, headers, self.y_format)),
             "table": table(_("Date") if self.x_format else _("Label"), series, headers, self.y_format),
         }
 
-    def _live(self, series: list[Series], positions: list[float], rows: list[list[float | None]]) -> dict[str, Any] | None:
+    def _live(
+        self, series: list[Series], positions: list[float], rows: list[list[float | None]], plot_h: int
+    ) -> dict[str, Any] | None:
         if not self.live:
             return None
         last = next(((x, y) for x, y in zip(reversed(positions[: len(rows[0])]), reversed(rows[0])) if y is not None), None)
-        return {"pct": pct(last[0]), "y": last[1], "color": series[0].color} if last else None
+        return {"pct": pct(last[0]), "y_pct": percent(last[1], plot_h), "color": series[0].color} if last else None
 
 
 def _legend(series: Sequence[Series]) -> list[dict[str, Any]]:

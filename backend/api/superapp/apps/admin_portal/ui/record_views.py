@@ -16,6 +16,9 @@ Every view is the admin's (`admin_site.admin_view`: signed in, staff, CSRF), rea
 - metadata: `<id>/metadata/` shows the keys and values in a dialog and saves them through the admin's own
   `save_model` and `log_change` (the audit trail and history see it as any edit); the answer is 204 with `HX-Trigger:
   ui:saved` (the dialog closes, the page re-renders its content), or back to the record page without JavaScript.
+- an ordered related list (`ui_related` with `order_field` / `remove`, ui/related_lists.py):
+  `<id>/related/<accessor>/order/` saves its new order, `<id>/related/<accessor>/remove/` asks "Remove 2 stations?"
+  and deletes the ticked rows.
 """
 
 from __future__ import annotations
@@ -43,6 +46,8 @@ SHOWN = 10
 METADATA_MAX_PAIRS = 50
 METADATA_KEY_MAX = 40
 METADATA_VALUE_MAX = 500
+# The rows "Remove 12 stations?" names before "and 4 more".
+REMOVE_NAMES_SHOWN = 8
 
 
 def post_only(view: Any) -> Any:
@@ -113,11 +118,13 @@ def dialog_response(request: HttpRequest, context: dict[str, Any]) -> TemplateRe
     """A small dialog's form (ui/record/dialog.html, in ui/containers/frame.html): only its body inside a container
     (`X-UI-Container`) or an htmx request, else a page of the admin with it; a POST that comes back has errors
     (containers.invalid: 422). Context: title, form, url (where it posts), submit (the primary's words), notice (what
-    it will do), danger, cancel (the record page), template (the form's own rows), size ("sm" by default)."""
+    it will do), danger, cancel (the record page), template (the form's own rows), size ("sm" by default). The
+    form's widget media come with it (containers.widget_media), loaded before the dialog shows."""
     form = context.get("form")
     formset = context.get("formset")
     context = {
         "size": "sm",
+        "media": containers.widget_media(form, [formset] if formset is not None else []),
         **context,
         "errors": [
             *context.get("errors", ()),
@@ -161,6 +168,9 @@ def activity_context(model_admin: Any, request: HttpRequest, obj: Any) -> dict[s
         "ui_activity_more": len(shown) > SHOWN,
         "ui_edits": timeline.edits(entries)[:SHOWN],
         "ui_events_on": events_apart,
+        # In the right column (ui/admin.py UIDetailMixin), unless the admin keeps it in the main one.
+        "ui_activity_aside": getattr(model_admin, "ui_activity_aside", True)
+        and not getattr(model_admin, "ui_activity_first", False),
         "ui_history_url": admin_url(model_admin, "history", obj.pk),
         "ui_notes_on": notes_on,
         "ui_note_url": admin_url(model_admin, "note_add", obj.pk) if writer else "",
@@ -334,6 +344,8 @@ def field_edit(model_admin: Any, request: HttpRequest, object_id: str, field_nam
         if request.method == "POST":
             raise PermissionDenied
         raise Http404
+    if getattr(model_admin, "ui_edit_in_page", False) and containers.container_of(request) and request.method == "GET":
+        return containers.go(request.get_full_path())  # the admin edits as pages (ui/containers.py)
     form = model_admin.get_form(request, obj, change=True, fields=[name])(instance=obj)
     if request.method == "POST":
         with transaction.atomic():
@@ -359,4 +371,100 @@ def field_edit(model_admin: Any, request: HttpRequest, object_id: str, field_nam
         "opts": model_admin.model._meta,
         "original": obj,
     }
+    return dialog_response(request, context)
+
+
+# --- An ordered related list: its order, removing rows (ui/related_lists.py) -----------------------------------------
+
+
+@post_only
+def related_order(model_admin: Any, request: HttpRequest, object_id: str, accessor: str) -> HttpResponse:
+    """An ordered list's new order (`ui_related` with `order_field`): its rows' keys from top to bottom, for whoever
+    may change the related records; numbered again in one transaction, the record's rows locked. A key that isn't one
+    of this record's rows the person sees (another record's row, one gone meanwhile): 400, nothing saved. The
+    record's history and audit trail say which rows moved; the answer is containers.saved() (the page re-renders)."""
+    from django.db import transaction  # noqa: PLC0415
+    from django.http import HttpResponseBadRequest  # noqa: PLC0415
+
+    from superapp.apps.admin_portal.ui import related_lists  # noqa: PLC0415
+
+    parent = record_or_404(model_admin, request, object_id)
+    entry, related_admin = related_lists.resolve(model_admin, request, accessor)
+    if not entry.order_field:
+        raise Http404
+    if not related_admin.has_change_permission(request):
+        raise PermissionDenied
+    with transaction.atomic():
+        locked = related_lists.lock(entry, parent)
+        keys = related_lists.shown_keys(related_admin, request, entry, parent)
+        form = related_lists.OrderForm(request.POST, keys=keys)
+        if not form.is_valid():
+            return HttpResponseBadRequest(" ".join(form.errors["order"]), content_type="text/plain; charset=utf-8")
+        moved = related_lists.reorder(related_admin, request, entry, parent, locked, form.cleaned_data["order"])
+        if moved:
+            model_admin.log_change(request, parent, related_lists.moved_message(entry, moved))
+    return saved_response(model_admin, request, parent)
+
+
+def related_remove(model_admin: Any, request: HttpRequest, object_id: str, accessor: str) -> HttpResponse:
+    """"Remove 2 stations?" for the ticked rows of a related list with `remove` (`?rows=<key>&rows=<key>`): their
+    names, what stays, Cancel focused; its POST deletes them through the related admin, as its "Delete selected" does.
+    Only this record's rows its queryset shows (else 400), for whoever may delete them (else 404 for a GET, 403 for a
+    POST); when other records stop it, the dialog says so instead of offering the button."""
+    from django.db import transaction  # noqa: PLC0415
+    from django.http import HttpResponseBadRequest  # noqa: PLC0415
+    from django.utils.translation import ngettext  # noqa: PLC0415
+
+    from superapp.apps.admin_portal.ui import related_lists  # noqa: PLC0415
+    from superapp.apps.admin_portal.ui.record import related_row_names  # noqa: PLC0415
+
+    parent = record_or_404(model_admin, request, object_id)
+    entry, related_admin = related_lists.resolve(model_admin, request, accessor)
+    if not entry.removable or not related_admin.has_delete_permission(request):
+        if request.method == "POST":
+            raise PermissionDenied
+        raise Http404
+    shown = related_lists.rows(related_admin, request, entry, parent)
+    form = related_lists.RemoveForm(request.POST if request.method == "POST" else request.GET, queryset=shown)
+    if not form.is_valid():
+        return HttpResponseBadRequest(" ".join(form.errors.get("rows", [])), content_type="text/plain; charset=utf-8")
+    chosen = list(form.cleaned_data["rows"])
+    if any(not related_admin.has_delete_permission(request, row) for row in chosen):
+        raise PermissionDenied
+    errors = related_lists.blockers(related_admin, request, chosen)
+    if request.method == "POST" and not errors:
+        with transaction.atomic():
+            related_lists.remove(related_admin, request, entry, parent, chosen)
+        return saved_response(model_admin, request, parent)
+    count, names = len(chosen), related_row_names(related_admin, request, entry, chosen)
+    things = entry.things(count)
+    far = entry.far
+    if far is not None:
+        notice = _("This takes them out of this %(record)s; the %(things)s themselves stay.") % {
+            "record": model_admin.model._meta.verbose_name, "things": entry.things(2)}  # fmt: skip
+    else:
+        notice = _("This deletes them. It can't be undone.")
+    title = _("Remove %(name)s?") % {"name": names[0]} if count == 1 else _("Remove %(count)d %(things)s?") % {
+        "count": count, "things": things}  # fmt: skip
+    context = {
+        **model_admin.admin_site.each_context(request),
+        "title": title,
+        "notice": notice,
+        "names": names[:REMOVE_NAMES_SHOWN],
+        "more": ngettext("and %(count)d more", "and %(count)d more", count - REMOVE_NAMES_SHOWN)
+        % {"count": count - REMOVE_NAMES_SHOWN} if count > REMOVE_NAMES_SHOWN else "",
+        "chosen": [row.pk for row in chosen],
+        "url": admin_url(model_admin, "related_remove", parent.pk, accessor),
+        "cancel": admin_url(model_admin, "change", parent.pk),
+        "submit": _("Remove %(thing)s") % {"thing": things} if count == 1 else _("Remove %(count)d %(things)s") % {
+            "count": count, "things": things},  # fmt: skip
+        "errors": errors,
+        "danger": True,
+        "template": "ui/record/related_remove.html",
+        "opts": model_admin.model._meta,
+        "original": parent,
+    }
+    if containers.container_of(request) or is_htmx(request):
+        response = TemplateResponse(request, "ui/record/related_remove_dialog.html", context)
+        return containers.invalid(response) if request.method == "POST" else response
     return dialog_response(request, context)

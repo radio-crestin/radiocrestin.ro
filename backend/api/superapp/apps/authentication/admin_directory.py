@@ -1,11 +1,18 @@
-"""Admin of directory sign-in: the one connection row with its group mappings, and the connection test."""
+"""Admin of directory sign-in: the one connection row with its group mappings, and the connection test.
+
+Only while the project turns directory sign-in on (SUPERAPP_DIRECTORY_SIGN_IN, directory/config.py sign_in_on): off,
+the admin lists no such model, its pages answer 404 and nobody may view or change the row, whose data stays.
+"""
+
+from functools import wraps
 
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
+from django.http import Http404
 from django.template.response import TemplateResponse
-from django.urls import path
+from django.urls import URLPattern, path
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import TabularInline
 from unfold.decorators import display
@@ -16,8 +23,20 @@ from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from . import roles
 from .admin_exchange import NoImportExport
-from .directory.config import urls_of
+from .directory.config import sign_in_on, urls_of
 from .models import DirectoryConnection, DirectoryGroup
+
+
+def only_while_on(view):
+    """``view``, answering 404 while directory sign-in is off in the project."""
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not sign_in_on():
+            raise Http404
+        return view(request, *args, **kwargs)
+
+    return wrapper
 
 
 class DirectoryGroupForm(forms.ModelForm):
@@ -83,8 +102,17 @@ class DirectoryConnectionAdmin(NoImportExport, SuperAppModelAdmin):
             kwargs["widget"] = UnfoldAdminTextInputWidget(attrs={"class": "font-mono"})
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
+    def has_module_permission(self, request):
+        return sign_in_on() and super().has_module_permission(request)
+
+    def has_view_permission(self, request, obj=None):
+        return sign_in_on() and super().has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return sign_in_on() and super().has_change_permission(request, obj)
+
     def has_add_permission(self, request):
-        return super().has_add_permission(request) and not DirectoryConnection.objects.exists()
+        return sign_in_on() and super().has_add_permission(request) and not DirectoryConnection.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False  # turned off with "directory sign-in on", never deleted
@@ -103,7 +131,11 @@ class DirectoryConnectionAdmin(NoImportExport, SuperAppModelAdmin):
 
     def get_urls(self):
         test = self.admin_site.admin_view(self.test_view)
-        return [path("<int:pk>/test/", test, name="authentication_directoryconnection_test"), *super().get_urls()]
+        found = [path("<int:pk>/test/", test, name="authentication_directoryconnection_test"), *super().get_urls()]
+        for pattern in found:
+            if isinstance(pattern, URLPattern):
+                pattern.callback = only_while_on(pattern.callback)
+        return found
 
     def test_view(self, request, pk):
         """Tests the saved connection step by step, optionally for one email (who it finds and what it would allow)."""

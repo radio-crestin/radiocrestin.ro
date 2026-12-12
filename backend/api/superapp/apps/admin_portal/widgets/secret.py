@@ -1,10 +1,21 @@
 import json
+from typing import Any
 
 from django import forms
 from django.conf import settings
 from django.contrib.admin.widgets import AutocompleteSelect
 from django.forms import Textarea, TextInput
+from django.utils.html import format_html, strip_tags
 from unfold.widgets import INPUT_CLASSES, TEXTAREA_CLASSES
+
+SECRET_MASK = "••••••••"
+
+
+def masked(value: Any) -> str:
+    """A secret as every read-only display shows it: whether one is set ("••••••••", else "-"), never its value.
+    `value` is the value or its rendered display (unfold's readonly_preprocess_fields hand over the display)."""
+    is_set = strip_tags(str(value if value is not None else "")).strip() not in ("", "-")
+    return format_html('<span class="el-muted">{}</span>', SECRET_MASK if is_set else "-")
 
 
 class SecretInput(TextInput):

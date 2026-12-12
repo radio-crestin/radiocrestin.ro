@@ -1,6 +1,8 @@
 {% extends "admin/base_site.html" %}
 {% load i18n unfold ui %}
 {% comment %}A record dialog's form as a page (no JavaScript, a new tab): the same form in a card, Cancel back to the record.{% endcomment %}
+{% comment %}The form's widget media (record_views.dialog_response: admin:jsi18n first when it has scripts).{% endcomment %}
+{% block extrahead %}{{ block.super }}{% if media %}{{ media }}{% endif %}{% endblock %}
 {% block page_title %}{% endblock %}
 {% block content %}
     <div class="el-page-body">

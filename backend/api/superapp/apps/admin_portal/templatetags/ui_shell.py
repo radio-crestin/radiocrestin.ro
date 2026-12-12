@@ -5,6 +5,7 @@
 - `{% ui_go_shortcuts as entries %}`: the "g" chords to the sidebar's pages (the shortcuts drawer).
 - `{{ request.path|ui_within:settings_url }}`: whether a path is that page or under it (the settings gear).
 - `{% ui_help_url as help_url %}`: where the top bar's help button goes ("" hides it).
+- `{% ui_rail as rail %}`: whether the sidebar is drawn as the rail (64 px of icons).
 - `{{ link|ui_skeleton_for }}`: the skeleton a boosted page change shows while that page loads.
 - `{% ui_guide guide as state %}`: a setup guide's progress (ui/components/setup_guide.html).
 - `{{ form.field|ui_widget:"el-input" }}`: a form field drawn with the theme's input classes.
@@ -170,6 +171,20 @@ def ui_within(path: object, prefix: object) -> bool:
     """Whether ``path`` is the page ``prefix`` or one under it ("/portal/settings/mail/" within "/portal/settings/")."""
     path, prefix = str(path or ""), str(prefix or "")
     return bool(prefix) and path.startswith(prefix)
+
+
+RAIL_COOKIE = "ui_sidebar"  # the person's choice from the sidebar's handle: "rail" or "full" (shell.js)
+
+
+@register.simple_tag(takes_context=True)
+def ui_rail(context: template.Context) -> bool:
+    """Whether the sidebar is the rail: the person's choice from the handle (their `ui_sidebar` cookie), else, until
+    they choose, `UNFOLD["SIDEBAR"]["rail"]` (True, or a callable given the request; Unfold's `sidebar_rail`)."""
+    request = context.get("request")
+    choice = request.COOKIES.get(RAIL_COOKIE) if request is not None else None
+    if choice in {"rail", "full"}:
+        return choice == "rail"
+    return bool(context.get("sidebar_rail"))
 
 
 @register.simple_tag

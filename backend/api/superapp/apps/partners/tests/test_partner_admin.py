@@ -203,7 +203,7 @@ class GuardTests(PartnerAdminTestCase):
             reverse('admin:autocomplete'),
             reverse('admin:app_list', args=('radio_crestin',)),
             reverse('admin:ui_gallery'),
-            '/portal/radio_crestin/stations-masschange/1/',
+            reverse('admin:radio_crestin_stations_export'),  # admin_portal 0.15: no mass change page any more
         ):
             self.assertEqual(self.status(url), 403, url)
 

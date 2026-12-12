@@ -6,4 +6,4 @@ for a destructive one). It posts back into the container: errors come back in pl
 containers.saved() (the container closes, the record page re-renders). Without JavaScript it is a page
 (dialog_page.html). Context: title, summary, url, submit, cancel, notice, quote (a note's text being deleted), errors,
 errors_shown, form, formset, template (the form's own rows), danger, cautious (can't be undone: Cancel focused), size.
-{% endcomment %}{% component "ui/containers/frame.html" with title=title summary=summary size=size action=url submit=submit danger=danger cautious=cautious errors=errors errors_shown=errors_shown css="el-rdialog" %}{% include "ui/record/dialog_body.html" %}{% endcomponent %}
+{% endcomment %}{% component "ui/containers/frame.html" with title=title summary=summary size=size action=url submit=submit danger=danger cautious=cautious errors=errors errors_shown=errors_shown media=media css="el-rdialog" %}{% include "ui/record/dialog_body.html" %}{% endcomponent %}

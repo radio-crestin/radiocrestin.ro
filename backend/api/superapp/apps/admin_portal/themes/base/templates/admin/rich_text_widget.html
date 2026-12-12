@@ -1,0 +1,6 @@
+{% comment %}
+RichTextWidget (widgets/rich_text.py): unfold's rich-text editor (its toolbar, the hidden input and the trix-editor) in
+a box Alpine and htmx skip. Trix draws the stored HTML inside it, so nothing a writer stored may be read as an Alpine
+directive (x-init, x-on, ...) or an htmx attribute. unfold's toolbar uses neither, so the whole editor is in the box.
+data-rich-text: admin_portal/js/rich_text.js renews the editor of an inline row added in the browser.
+{% endcomment %}<div x-ignore hx-disable data-rich-text>{% include "unfold/forms/wysiwyg.html" %}</div>

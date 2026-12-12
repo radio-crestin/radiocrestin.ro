@@ -14,8 +14,10 @@ Each entry has a `kind`:
 
 The record page shows notes, events and the creation under "Recent activity" and the edits under "Events"; the
 history page shows them all. Names are shown to whoever may read the audit trail (`admin_portal.view_auditevent`),
-"A person" to everyone else; a note always names its author (a note is signed). An admin adds entries of its own
-(derived from the record, e.g. "Payment started") with `get_ui_timeline`.
+"A person" to everyone else; a note always names its author (a note is signed). A refused or failed attempt ("Tried
+“Capture payment” on payment") shows only to those readers: anyone signed in can try an action on any ID, so it says
+nothing about the record. Nothing the audit trail wrote on the record's ID before the record was created shows. An
+admin adds entries of its own (derived from the record, e.g. "Payment started") with `get_ui_timeline`.
 """
 
 from __future__ import annotations
@@ -89,8 +91,10 @@ def _audit(request: HttpRequest, obj: Any, limit: int) -> list[tuple[TimelineEnt
     names = _names_shown(request)
     name = capfirst(str(obj._meta.verbose_name))
     found = []
-    events = AuditEvent.objects.filter(object_type=obj._meta.label_lower, object_id=str(obj.pk)).order_by("-at")
-    for event in events[:limit]:
+    events = AuditEvent.objects.filter(object_type=obj._meta.label_lower, object_id=str(obj.pk))
+    if not names:  # a refused or failed attempt is the audit trail's, not what happened to the record
+        events = events.filter(result=Result.SUCCESS)
+    for event in events.order_by("-at")[:limit]:
         verb = event.action.rsplit(".", 1)[-1]
         changed = event.category == Category.CHANGE
         kind: Kind = "created" if changed and verb == "create" else "change" if changed else "event"
@@ -181,15 +185,28 @@ def _created_from_field(obj: Any) -> TimelineEntry | None:
     return None
 
 
+def _creation(
+    audit: list[tuple[TimelineEntry, Any]], log: list[tuple[TimelineEntry, Any]], obj: Any
+) -> TimelineEntry | None:
+    """The record's creation: the newest one the audit trail or the admin's log wrote (an ID can be used again),
+    else its own timestamp."""
+    written = [entry for entry, _who in audit + log if entry.kind == "created"]
+    return max(written, key=lambda entry: entry.at) if written else _created_from_field(obj)
+
+
 def timeline(request: HttpRequest, obj: Any, limit: int = LIMIT) -> list[TimelineEntry]:
     """The record's notes, audit events and admin edits, newest first (one entry per save)."""
     audit = _audit(request, obj, limit)
     log = _log(request, obj, limit)
     # A save the audit trail and the admin's log both wrote: the log's words ("Changed amount.") stay.
     audit = [item for item in audit if item[0].kind == "event" or not any(_same_save(item, other) for other in log)]
+    creation = _creation(audit, log, obj)
+    if creation is not None:  # an event written on its ID before the record existed is not about it
+        born = creation.at - dt.timedelta(seconds=SAME_SAVE_SECONDS)  # what the creating save itself recorded stays
+        audit = [item for item in audit if item[0].at >= born]
     entries = _notes(obj, limit) + [entry for entry, _actor in audit] + [entry for entry, _user in log]
-    if not any(entry.kind == "created" for entry in entries) and (created := _created_from_field(obj)) is not None:
-        entries.append(created)
+    if not any(entry.kind == "created" for entry in entries) and creation is not None:
+        entries.append(creation)
     entries.sort(key=lambda entry: entry.at, reverse=True)
     return entries[:limit]
 

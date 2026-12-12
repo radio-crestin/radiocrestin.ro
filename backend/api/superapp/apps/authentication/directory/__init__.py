@@ -1,7 +1,8 @@
 """Directory sign-in: Active Directory or another LDAP directory checks the password of a directory account.
 
-Off until a ``DirectoryConnection`` row is enabled in the admin; nothing talks to a directory before. See the README,
-"Directory sign-in". The modules:
+Off unless the project turns it on (``SUPERAPP_DIRECTORY_SIGN_IN``, settings.py), then off until a
+``DirectoryConnection`` row is enabled in the admin; nothing talks to a directory before. See the README, "Directory
+sign-in". The modules:
 
 - ``state``: plain rules over a user entry (account state, object ID), no Django and no network;
 - ``config``: the connection's settings as one value, and what keeps them from working;

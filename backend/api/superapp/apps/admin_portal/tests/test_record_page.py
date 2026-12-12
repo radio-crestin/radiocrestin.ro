@@ -5,9 +5,10 @@ import datetime as dt
 import json
 from unittest import mock
 
-from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.template import Context, Template
 from django.db import connection
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -353,6 +354,32 @@ class TimelineTests(TestCase):
         hidden = next(e for e in timeline(_request(viewer), self.group) if e.kind == "event")
         self.assertEqual((hidden.by, hidden.href), ("A person", ""))
 
+    def _refused_approval(self, object_id):
+        """Someone with no access to groups tries the admin's "Approve group" on a group ID: 403, audited as denied."""
+        self.client.force_login(_user("mallory"))
+        response = self.client.post(reverse("record_actions_test:auth_group_approve", args=[object_id]))
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.boss)
+
+    def test_a_refused_attempt_is_not_the_records_activity(self):
+        self._refused_approval(self.group.pk)
+        viewer = _user("viewer", "view_group")
+        self.assertEqual([e.title for e in timeline(_request(viewer), self.group) if e.kind == "event"], [])
+        page = self.client.get(reverse("record_actions_test:auth_group_history", args=[self.group.pk]))
+        self.assertContains(page, "Tried “Approve group” on group")  # the audit trail's readers see the attempt
+        (attempt,) = [e for e in timeline(_request(self.boss), self.group) if e.kind == "event"]
+        self.assertEqual((attempt.title, attempt.tone), ("Tried “Approve group” on group", "bad"))
+        self.assertIn("mallory", attempt.by)
+
+    def test_nothing_from_before_the_record_existed(self):
+        self._refused_approval(4242)  # no group 4242 yet
+        later = Group.objects.create(pk=4242, name="Later")
+        LogEntry.objects.create(  # added in the admin a minute later
+            user=self.boss, content_type=ContentType.objects.get_for_model(Group), object_id="4242",
+            object_repr="Later", action_flag=ADDITION, action_time=timezone.now() + dt.timedelta(minutes=1),
+        )  # fmt: skip
+        self.assertEqual([e.kind for e in timeline(_request(self.boss), later)], ["created"])
+
     def test_notes_are_signed_and_newest_first(self):
         Note.objects.create(record=self.group, author=self.boss, body="First")
         Note.objects.create(record=self.group, author=self.boss, body="**Second**")
@@ -520,6 +547,32 @@ class StripeHeaderTests(TestCase):
         admin = actions_site._registry[Group]
         with mock.patch.object(type(admin), "ui_activity_title", "Timeline", create=True):
             self.assertContains(self.client.get(self.url), '<h2 id="ui-activity-title">Timeline</h2>')
+
+    def _columns(self):
+        """Where "Recent activity" and "Events" are: (in the main column, in the right column after the rail)."""
+        html = self.client.get(self.url).content.decode()
+        main, side = html.split('<div class="el-record-side">')
+        rail_end = side.index("</aside>")
+        return (
+            ("ui-activity" in main, "ui-events" in main),
+            ('id="ui-activity"' in side[rail_end:], 'id="ui-events"' in side[rail_end:]),
+        )
+
+    def test_the_activity_sits_on_the_right_by_default(self):
+        self.assertEqual(self._columns(), ((False, False), (True, True)))
+        html = self.client.get(self.url).content.decode()
+        activity = html.split('<div class="el-record-activity">')[1]
+        self.assertIn('aria-label="Add note" data-tip="Add note"', activity.split("</h2>")[1].split("</div>")[0])
+
+    def test_an_admin_keeps_the_activity_in_the_main_column(self):
+        admin = actions_site._registry[Group]
+        with mock.patch.object(type(admin), "ui_activity_aside", False):
+            self.assertEqual(self._columns(), ((True, True), (False, False)))
+            self.assertNotContains(self.client.get(self.url), 'class="el-record-activity"')
+        with mock.patch.object(type(admin), "ui_activity_first", True):  # first in the main column, as a payment
+            self.assertEqual(self._columns(), ((True, True), (False, False)))
+            main = self.client.get(self.url).content.decode().split('<div class="el-record-main">')[1]
+            self.assertEqual(main.index('<section class="el-module el-activity"'), main.index('<section class="el-module'))
 
 
 @override_settings(ROOT_URLCONF=URLS)

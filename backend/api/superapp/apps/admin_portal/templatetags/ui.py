@@ -487,6 +487,8 @@ def ui_value(bound: Any) -> object:
     initial value."""
     from django import forms  # noqa: PLC0415
     from django.contrib.auth.forms import ReadOnlyPasswordHashWidget  # noqa: PLC0415
+
+    from superapp.apps.admin_portal.widgets.rich_text import RichTextWidget, rich_text_html  # noqa: PLC0415
     from django.utils.translation import gettext  # noqa: PLC0415
 
     form = getattr(bound, "form", None)
@@ -499,7 +501,9 @@ def ui_value(bound: Any) -> object:
         return bound.as_widget()
     if isinstance(widget, forms.PasswordInput) or "secret" in type(widget).__name__.lower():
         # Credentials (admin_portal's secret_fields, password inputs) stay masked in read mode.
-        return format_html('<span class="el-muted">{}</span>', "••••••••" if initial else "-")
+        from superapp.apps.admin_portal.widgets.secret import masked  # noqa: PLC0415
+
+        return masked(initial)
     if instance is not None and getattr(instance, "pk", None) is not None:
         display = getattr(instance, f"get_{name}_display", None)
         value = display() if callable(display) else getattr(instance, name, initial)
@@ -514,6 +518,8 @@ def ui_value(bound: Any) -> object:
         return gettext("Yes") if value else gettext("No")
     if isinstance(value, dict | list):
         return ngettext("%(count)d value", "%(count)d values", len(value)) % {"count": len(value)}
+    if isinstance(widget, RichTextWidget):
+        return rich_text_html(str(value))
     if isinstance(widget, forms.Textarea) or "markdown" in type(widget).__name__.lower():
         # Text written in lines (notes, Markdown) keeps its lines.
         return format_html('<span class="whitespace-pre-line">{}</span>', value)

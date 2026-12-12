@@ -46,7 +46,7 @@ class PersonalPageTests(TestCase):
         self.client.force_login(_user("ada"))
 
     def test_each_personal_page_has_the_crumb_settings_and_no_crumb_of_its_own(self):
-        for name, title in (("admin:settings_profile", "Profile"), ("admin:settings_appearance", "Appearance"),
+        for name, title in (("admin:settings_profile", "Personal details"), ("admin:settings_appearance", "Appearance"),
                             ("admin:settings_notifications", "Notifications")):  # fmt: skip
             with self.subTest(name):
                 page = self.client.get(reverse(name))
@@ -78,16 +78,33 @@ class PersonalPageTests(TestCase):
         self.assertContains(page, "Leave settings")
         self.assertContains(page, "Leave without saving changes?")
 
-    def test_a_profile_save_by_htmx_gets_its_section_back(self):
+    def test_a_name_saved_in_the_dialog_re_renders_its_section(self):
         profile = reverse("admin:settings_profile")
-        saved = self.client.post(profile, {"first_name": "Ada", "last_name": ""}, **htmx_to("section-name", profile))
-        location = json.loads(saved["HX-Location"])
-        self.assertEqual((location["path"], location["target"]), (profile, "#section-name"))
-        again = self.client.get(profile, **htmx_to("section-name", profile))
-        self.assertContains(again, 'id="section-name"')
+        edit = reverse("admin:settings_profile_edit", args=["user"])
+        dialog = self.client.get(edit, HTTP_X_UI_CONTAINER="dialog")
+        self.assertContains(dialog, "data-ui-frame")
+        self.assertContains(dialog, "Edit name")
+        saved = self.client.post(edit, {"first_name": "Ada", "last_name": ""}, HTTP_X_UI_CONTAINER="dialog", **HTMX)
+        self.assertEqual(saved.status_code, 204)
+        self.assertEqual(json.loads(saved["HX-Trigger"]), {"ui:saved": {"refresh": ["section-user", "ui-account"]}})
+        again = self.client.get(profile, **htmx_to("section-user", profile))
+        self.assertContains(again, 'id="section-user"')
+        self.assertContains(again, "Ada")
         self.assertNotContains(again, "el-page-header")  # only the section
         self.assertContains(again, 'hx-swap-oob="beforeend"')  # and its toast, out of band
         self.assertContains(again, "Profile saved")
+
+    def test_the_sidebars_account_shows_the_new_name_at_once(self):
+        profile = reverse("admin:settings_profile")
+        self.assertContains(self.client.get(profile), '<div class="el-acct" id="ui-account" x-data="elMenu">')
+        self.client.post(reverse("admin:settings_profile_edit", args=["user"]), {"first_name": "Ada", "last_name": "L"},
+                         HTTP_X_UI_CONTAINER="dialog", **HTMX)  # fmt: skip
+        account = self.client.get(profile, **htmx_to("ui-account", profile))
+        self.assertContains(account, '<div class="el-acct" id="ui-account" x-data="elMenu">')
+        self.assertContains(account, "<b>Ada L</b>")
+        self.assertNotContains(account, 'id="section-user"')  # the account alone
+        self.assertNotContains(account, "el-page-header")
+        self.assertNotContains(account, "Profile saved")  # the section's answer brings the toast, once
 
 
 class InstantApplyTests(TestCase):
@@ -150,7 +167,7 @@ class InstantApplyTests(TestCase):
     def test_the_pages_post_each_choice_alone(self):
         appearance = self.client.get(reverse("admin:settings_appearance"))
         apply = reverse("admin:settings_appearance_apply")
-        for name in ("theme", "density", "motion", "page_width", "language"):
+        for name in ("theme", "density", "motion", "page_width"):
             self.assertContains(appearance, f'hx-post="{apply}" hx-trigger="change" hx-params="{name}"')
         notifications = self.client.get(reverse("admin:settings_notifications"))
         self.assertContains(notifications, 'hx-params="update_email"')
@@ -226,6 +243,32 @@ class GroupSectionTests(TestCase):
         self.save(2, username="relay2", password="")
         self.assertEqual((MailSettings.load().username, MailSettings.load().password), ("relay2", "s3cret"))
 
+    def test_a_new_server_port_or_encryption_removes_the_password(self):
+        relay = {"host": "smtp.example.com", "port": "587", "security": "starttls"}
+        for changed in ({"host": "smtp.elsewhere.example"}, {"port": "2525"}, {"security": "none"}):
+            with self.subTest(changed):
+                self.save(1, **relay)
+                self.save(2, username="relay", password="s3cret")
+                self.save(1, **{**relay, **changed})
+                self.assertEqual(MailSettings.load().password, "")
+                event = AuditEvent.objects.filter(action="settings.changed").last()
+                self.assertIn("Password", event.details["fields"])
+                self.assertNotIn("s3cret", str(event.details))
+
+    def test_the_password_stays_while_the_relay_stays(self):
+        self.save(2, username="relay", password="s3cret")
+        self.save(1, enabled="on", host="smtp.example.com", port="587", security="starttls")
+        self.assertEqual((MailSettings.load().enabled, MailSettings.load().password), (True, "s3cret"))
+
+    def test_a_save_that_moves_the_relay_keeps_a_password_it_types(self):
+        self.save(2, username="relay", password="s3cret")
+        whole_page = {"mail-host": "smtp.new.example", "mail-port": "465", "mail-security": "tls",
+                      "mail-username": "relay", "mail-from_address": "from@example.com"}  # fmt: skip
+        self.client.post(group_page("mail"), {**whole_page, "mail-password": "n3w"})
+        self.assertEqual((MailSettings.load().host, MailSettings.load().password), ("smtp.new.example", "n3w"))
+        self.client.post(group_page("mail"), {**whole_page, "mail-host": "smtp.other.example", "mail-password": ""})
+        self.assertEqual((MailSettings.load().host, MailSettings.load().password), ("smtp.other.example", ""))
+
 
 class ReadOnlyGroupTests(TestCase):
     def setUp(self):
@@ -268,7 +311,7 @@ class SearchPaletteTests(TestCase):
         reader = _user("reader", "view_generalsettings")
         found = self.results(reader, "settings")
         self.assertIn("Settings › General", found)
-        self.assertIn("Settings › Profile", found)
+        self.assertIn("Settings › Personal details", found)
         self.assertNotIn("Settings › Mail", found)
         nobody = _user("staff")
         found = self.results(nobody, "settings")

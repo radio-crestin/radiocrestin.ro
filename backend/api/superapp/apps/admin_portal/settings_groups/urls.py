@@ -2,7 +2,8 @@
 
 ``admin:settings_save`` is the group's page under its older name (the URL a group's form posted to before groups had
 pages of their own): both names reverse to settings/<key>/. ``admin:settings_personal`` (settings/personal/, the
-older one-page personal settings) goes to the Profile page.
+older one-page personal settings) goes to Personal details (``admin:settings_profile``), whose sections' forms post to
+``admin:settings_profile_edit`` (profile.py).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ def admin_urlpatterns(admin_site: Any) -> list[URLPattern]:
     from .personal_pages import (  # noqa: PLC0415
         AppearanceSettingsPage,
         NotificationsSettingsPage,
+        ProfileSectionEditView,
         ProfileSettingsPage,
         apply_appearance,
         apply_notification,
@@ -30,6 +32,11 @@ def admin_urlpatterns(admin_site: Any) -> list[URLPattern]:
         ui_page(SettingsIndexPage, "settings/", "settings"),
         path("settings/personal/", personal, name="settings_personal"),
         ui_page(ProfileSettingsPage, "settings/personal/profile/", "settings_profile"),
+        path(
+            "settings/personal/profile/<slug:key>/edit/",
+            admin_site.admin_view(ProfileSectionEditView.as_view()),
+            name="settings_profile_edit",
+        ),
         ui_page(AppearanceSettingsPage, "settings/personal/appearance/", "settings_appearance"),
         ui_page(NotificationsSettingsPage, "settings/personal/notifications/", "settings_notifications"),
         path(

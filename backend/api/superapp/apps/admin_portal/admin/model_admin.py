@@ -1,7 +1,6 @@
 from functools import update_wrapper
 from typing import Any
 
-from admin_confirm import AdminConfirmMixin
 from django.db import models
 from django.db.models import ForeignKey
 from django.forms import ModelChoiceField
@@ -10,7 +9,6 @@ from django.urls import URLPattern, path, reverse
 from django_svelte_jsoneditor.widgets import SvelteJSONEditorWidget
 from import_export.admin import ImportExportModelAdmin
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
-from unfold.contrib.forms.widgets import WysiwygWidget
 from unfold.dataclasses import UnfoldAction
 from unfold.widgets import UnfoldAdminFileFieldWidget, UnfoldBooleanSwitchWidget
 
@@ -21,14 +19,16 @@ from ..ui.data_exchange import DataExchangeAdminMixin
 from ..ui.model_admin import ThemeAdminMixin
 from ..utils.post_actions import PostOnlyActionsMixin, runs_on_post
 from ..widgets import ChainedAdminSelect, SecretInput, SecretTextarea
+from ..widgets.secret import masked
+from .rich_text import RichTextFieldsMixin
 
 
 class SuperAppModelAdmin(
+    RichTextFieldsMixin,
     PostOnlyActionsMixin,
     AuditAdminMixin,
     ThemeAdminMixin,
     DataExchangeAdminMixin,
-    AdminConfirmMixin,
     ModelAdmin,
     ImportExportModelAdmin,
 ):
@@ -37,20 +37,19 @@ class SuperAppModelAdmin(
     # the admin needs Unfold's own page (ui/policy.py) or says so itself (ui_list, ui_detail, ui_add_dialog = False).
     # DataExchangeAdminMixin: django-import-export's import and export with bounded formats, the upload kept in the
     # database, plain Django permissions and the audit trail (ui/data_exchange.py).
-    # Rendering a list row costs ~2.5 ms on the production CPUs: 100 rows (Django's
+    # RichTextFieldsMixin: a TextField is unfold's plain textarea; rich_text_fields names those that edit in the
+    # rich-text editor (admin/rich_text.py).
+    # radiocrestin.ro: rendering a list row costs ~2.5 ms on the production CPUs: 100 rows (Django's
     # default) made plain list pages take 200-400 ms. An admin can still set its own.
     list_per_page = 20
     actions_hidden = ()
     # Field names whose values are credentials (API keys, tokens, service
     # account JSON). They render masked by default with reveal/copy buttons.
     # Masked, not withheld: the form's HTML holds the value for whoever may
-    # open the form. The record page shows "••••••••" (templatetags/ui.py).
+    # change it. Every read-only display (the record page, a view-only
+    # person's form, readonly_fields) shows "••••••••" (widgets/secret.py).
     secret_fields = ()
     formfield_overrides = {
-        # Radio Creștin's text fields hold plain text (descriptions, lyrics, messages), not HTML: no WYSIWYG.
-        # models.TextField: {
-        #     "widget": WysiwygWidget,
-        # },
         models.JSONField: {
             "widget": SvelteJSONEditorWidget,
         },
@@ -66,6 +65,11 @@ class SuperAppModelAdmin(
         self.formfield_overrides = {
             **self.formfield_overrides,
             models.BooleanField: {"widget": UnfoldBooleanSwitchWidget},
+        }
+        # A read-only secret is masked too: unfold runs these in every read-only field's contents().
+        self.readonly_preprocess_fields = {
+            **(getattr(self, "readonly_preprocess_fields", None) or {}),
+            **dict.fromkeys(self.secret_fields or (), masked),
         }
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):

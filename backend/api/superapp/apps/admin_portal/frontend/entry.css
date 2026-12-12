@@ -10,8 +10,9 @@
  * (sources.generated.css: this component, or a project's whole superapp/). */
 @import "./unfold-source.css";
 @import "./sources.generated.css";
-/* The one class unfold's own build has and a scan of its package misses. */
-@source inline("shadow");
+/* The classes unfold's own build has and a scan of its package misses (its templates write left-1.5 and right-1.5
+ * only behind a group-hover variant). */
+@source inline("shadow left-1.5 right-1.5");
 
 /* Unfold's scrollbar-default utilities @apply the tailwind-scrollbar plugin's
  * classes; these few lines stand in for the plugin (no extra dependency). */
@@ -77,6 +78,7 @@
 @import "../themes/base/css/components/list.css";
 @import "../themes/base/css/components/filters.css";
 @import "../themes/base/css/components/detail.css";
+@import "../themes/base/css/components/related-list.css";
 @import "../themes/base/css/components/motion.css";
 @import "../themes/base/css/components/skeleton.css";
 @import "../themes/base/css/components/setup-guide.css";
