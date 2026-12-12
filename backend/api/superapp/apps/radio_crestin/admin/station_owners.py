@@ -75,8 +75,8 @@ class StationOwnerAdmin(SuperAppModelAdmin):
     ui_add_label = _("Add station owner")
     ui_create_description = _("A person or organisation that owns stations")
     ui_empty_text = _("Owners appear here once made: \"Create for every station\", or from a station's \"Update email\".")
-    list_display = ['name', 'email', 'stations_display', 'legal_name', 'update_display', 'review_display',
-                    'updated_at']
+    list_display = ['name', 'email', 'login_display', 'stations_display', 'legal_name', 'update_display',
+                    'review_display', 'updated_at']
     list_select_related = ['agreement']
     list_filter = [UpdateFilter, 'owner_type']
     list_per_page = 100
@@ -122,7 +122,8 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('agreement').annotate(
-            station_count=Count('stations', filter=Q(stations__disabled=False)))
+            station_count=Count('stations', filter=Q(stations__disabled=False)),
+            **partner_staff.login_annotations('agreement'))
 
     # The owner's legal details and representative come from its answers: like them, seeing them needs "view
     # agreement" and changing them (or where we write to it) "change agreement". A station editor may still pick
@@ -156,7 +157,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     def get_list_display(self, request):
         shown = super().get_list_display(request)
-        hidden = {'update_display', 'review_display', 'legal_name', 'email'}
+        hidden = {'update_display', 'review_display', 'legal_name', 'email', 'login_display'}
         return shown if update_emails.can_view(request) else [f for f in shown if f not in hidden]
 
     def has_send_update_email_permission(self, request, obj=None):
@@ -171,6 +172,11 @@ class StationOwnerAdmin(SuperAppModelAdmin):
             (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title)
             for station in stations
         )) or '-'
+
+    @admin.display(description=_('Partner login'))
+    def login_display(self, obj):
+        """Its user, where it stands (invited, active, …), a link to the user's page (partners services/staff.py)."""
+        return partner_staff.login_cell(obj)
 
     @display(description=_('Update email'), label=STATUS_LABELS)
     def update_display(self, obj):
@@ -200,6 +206,8 @@ class StationOwnerAdmin(SuperAppModelAdmin):
         facts = [DetailRow(_('Stations'), ngettext('%(count)d station', '%(count)d stations', count) % {'count': count})]
         if obj.email and update_emails.can_view(request):
             facts.append(DetailRow(_('Email'), obj.email, copy=True))
+            login = partner_staff.login_of(self._agreement(obj))
+            facts.append(DetailRow(_('Partner login'), login.words, href=login.url))
         return facts
 
     def get_ui_detail_badges(self, request, obj):

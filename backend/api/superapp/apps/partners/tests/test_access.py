@@ -73,10 +73,11 @@ class AccessLinkTests(PortalTestCase):
     def test_weak_or_different_passwords_are_refused(self):
         response = self.set_password(password='parola')
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(PartnerAccount.objects.exists())
         self.assertContains(response, 'el-err')  # Django's validators, under the field
         response = self.set_password(again='Altceva-lung-99')
-        self.assertFalse(PartnerAccount.objects.exists())
+        user = PartnerAccount.objects.get(agreement=self.agreement).user
+        self.assertFalse(user.has_usable_password())  # still invited
+        self.assertFalse(user.is_active)
 
     def test_once_the_account_exists_the_link_only_opens_the_sign_in_page(self):
         self.set_password()
@@ -106,16 +107,18 @@ class AccessLinkTests(PortalTestCase):
         self.assertEqual(self.client.get(access(self.agreement.code)).status_code, 429)
 
     def test_an_address_of_another_account_makes_no_account(self):
-        get_user_model().objects.create_user('radio@exemplu.test', 'Ceva-staff-55')
-        response = self.client.get(access(self.agreement.code))
+        get_user_model().objects.create_user('altul@exemplu.test', 'Ceva-staff-55')
+        other = station_agreement('radio-altul', email='altul@exemplu.test')
+        self.assertFalse(PartnerAccount.objects.filter(agreement=other).exists())
+        response = self.client.get(access(other.code))
         self.assertContains(response, 'The address already has an account')
-        self.set_password()
-        self.assertFalse(PartnerAccount.objects.exists())
+        self.set_password(code=other.code)
+        self.assertFalse(PartnerAccount.objects.filter(agreement=other).exists())
 
     def test_a_producer_signs_up_with_its_send_to_address(self):
         producer = producer_agreement()
         self.set_password(code=producer.code)
-        self.assertEqual(PartnerAccount.objects.get().user.email, 'producator@exemplu.test')
+        self.assertEqual(PartnerAccount.objects.get(agreement=producer).user.email, 'producator@exemplu.test')
 
     def test_the_request_email_links_to_the_portal_and_mentions_the_password(self):
         from superapp.apps.radio_crestin.services import agreement_emails
@@ -214,3 +217,87 @@ class SignInTests(PortalTestCase):
         self.assertEqual(done.status_code, 302)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('Parola-noua-2027'))
+
+
+class InvitedLoginTests(PortalTestCase):
+    """The user: "create users for the owners which are invited", "so the station owner will be a link to a user".
+    The login is made with the agreement (services/accounts.py invite); the link sets its password."""
+
+    def setUp(self):
+        super().setUp()
+        self.agreement = station_agreement('radio-exemplu')
+
+    def login(self, agreement=None):
+        return PartnerAccount.objects.select_related('user').get(agreement=agreement or self.agreement).user
+
+    def test_the_agreement_comes_with_an_inactive_login_without_a_password(self):
+        user = self.login()
+        self.assertEqual(user.email, 'radio@exemplu.test')
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(list(user.groups.values_list('name', flat=True)), ['Parteneri'])
+        self.assertFalse(EmailAddress.objects.get(user=user).verified)
+        # Not a partner yet: it can't sign in, and its address isn't verified until the link is used.
+        self.assertFalse(self.client.login(email='radio@exemplu.test', password=''))
+
+    def test_the_link_sets_its_password_and_activates_the_same_login(self):
+        invited = self.login()
+        response = self.client.post(access(self.agreement.code),
+                                    {'new_password1': PASSWORD, 'new_password2': PASSWORD})
+        self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
+        user = self.login()
+        self.assertEqual(user.pk, invited.pk)
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password(PASSWORD))
+        self.assertIsNotNone(user.email_verified)
+        self.assertTrue(EmailAddress.objects.get(user=user).verified)
+
+    def test_inviting_again_reuses_the_login_and_follows_a_new_address(self):
+        from superapp.apps.radio_crestin.services import agreement_emails
+
+        invited = self.login()
+        agreements.address_to([self.agreement], 'nou@exemplu.test')
+        agreement_emails.send_request(self.agreement)
+        user = self.login()
+        self.assertEqual((user.pk, user.email), (invited.pk, 'nou@exemplu.test'))
+        self.assertEqual(list(EmailAddress.objects.filter(user=user).values_list('email', flat=True)),
+                         ['nou@exemplu.test'])
+        self.assertEqual(PartnerAccount.objects.filter(agreement=self.agreement).count(), 1)
+        # Its owner's address changed on its page: the same.
+        owner = self.agreement.owner
+        owner.email = 'altul@exemplu.test'
+        owner.save()
+        self.assertEqual(self.login().email, 'altul@exemplu.test')
+
+    def test_a_login_in_use_keeps_its_address(self):
+        self.account(self.agreement)
+        agreements.address_to([self.agreement], 'nou@exemplu.test')
+        agreements.mark_sent(self.agreement)
+        self.assertEqual(self.login().email, 'radio@exemplu.test')
+
+    def test_a_partner_that_deleted_its_account_gets_a_login_again_only_when_invited_again(self):
+        from ..services import evidence, leaving
+
+        account = self.account(self.agreement)
+        leaving.delete_account(account, evidence.Evidence())
+        self.assertFalse(PartnerAccount.objects.filter(agreement=self.agreement).exists())
+        self.agreement.refresh_from_db()
+        self.agreement.save()  # any save: no new login
+        self.assertFalse(PartnerAccount.objects.filter(agreement=self.agreement).exists())
+        agreements.mark_sent(self.agreement)  # the team invites it again
+        self.assertFalse(self.login().has_usable_password())
+
+    def test_existing_agreements_get_their_logins_from_the_migration(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module('superapp.apps.partners.migrations.0011_logins_for_invited_partners')
+        get_user_model().objects.filter(partner_account__agreement=self.agreement).delete()
+        producer = producer_agreement()
+        get_user_model().objects.filter(partner_account__agreement=producer).delete()
+        migration.make_logins(apps, None)
+        self.assertFalse(self.login().has_usable_password())
+        self.assertEqual(self.login(producer).email, 'producator@exemplu.test')
+        self.assertFalse(self.login(producer).is_active)
+

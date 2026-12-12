@@ -19487,3 +19487,41 @@ msgid_plural "%(left)d of your %(count)d stations are waiting for your review: c
 msgstr[0] "%(left)d din %(count)d stație așteaptă verificarea dumneavoastră: verificați ce văd ascultătorii."
 msgstr[1] "%(left)d din cele %(count)d stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
 msgstr[2] "%(left)d din cele %(count)d de stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
+
+#: superapp/apps/admin_portal/ui/containers.py
+msgid "Changes saved"
+msgstr "Modificări salvate"
+
+# t4 (portal-accounts): partner logins made at the invite (2026-12-12).
+msgid "Open the partner's login"
+msgstr "Deschideți contul partenerului"
+
+msgid "No address to send its link to"
+msgstr "Nicio adresă la care să-i trimitem linkul"
+
+msgid "Its address is another account's: change the address, then send the email again"
+msgstr "Adresa este a altui cont: schimbați adresa, apoi trimiteți din nou e-mailul"
+
+msgid "Invited"
+msgstr "Invitat"
+
+msgid "Not invited yet"
+msgstr "Neinvitat încă"
+
+msgid "Deactivated"
+msgstr "Dezactivat"
+
+msgid "No login"
+msgstr "Fără cont"
+
+msgid "The partner deleted its account. Send the request email again to invite it back."
+msgstr "Partenerul și-a șters contul. Trimiteți din nou e-mailul de solicitare ca să-l invitați înapoi."
+
+msgid "Made"
+msgstr "Creat"
+
+msgid "Never signed in"
+msgstr "Nu s-a autentificat niciodată"
+
+msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner hasn't chosen it yet: the link asks for it."
+msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul nu și-a ales-o încă: linkul i-o cere."

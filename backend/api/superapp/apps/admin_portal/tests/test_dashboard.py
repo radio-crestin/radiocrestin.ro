@@ -337,7 +337,8 @@ class PageTests(_Dashboard):
         self.client.force_login(user)
         response = self.client.get("/test-dashboard/")
         self.assertContains(response, "No charts on your overview.")
-        self.assertContains(response, "data-ui-dialog", count=2)  # "+ Add" and "Add charts" open the catalogue
+        main = response.content.decode().split('id="main-content"', 1)[1]  # the page, not the account menu's links
+        self.assertEqual(main.count("data-ui-dialog"), 2)  # "+ Add" and "Add charts" open the catalogue
 
     def test_the_grid_alone_for_the_catalogues_apply(self):
         self.client.force_login(_user("boss", is_superuser=True))

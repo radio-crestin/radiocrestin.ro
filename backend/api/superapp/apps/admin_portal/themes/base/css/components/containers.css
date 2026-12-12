@@ -1,5 +1,6 @@
 /* The containers (ui/containers/host.html, frame.html; js/components/containers.js; DESIGN_SYSTEM.md §9 "Drawer and
- * dialog"): the right drawer (673 px, full height; sm 385, md 730, lg 1119) and the centred dialog (496 px, at most
+ * dialog"): the drawer, a centred modal since radiocrestin.ro's change below (720 px; sm 496, md 800, lg 896), and the
+ * centred dialog (496 px, at most
  * 80 % of the height; sm 368, md 648, lg 944), each over a light slate scrim, the dialog above the drawer. The drawer
  * slides in 240 ms ease-out while the scrim fades, out in 200 ms; the dialog fades and scales .95 → 1 in 120 ms, out
  * in 200 ms. On a phone the drawer is a full-screen sheet and the dialog a sheet from the bottom. Nothing moves with
@@ -24,17 +25,22 @@
     background: var(--raised); color: var(--text-body); box-shadow: var(--modal); outline: none;
   }
 
-  /* The drawer */
+  /* The drawer, as a centred modal. radiocrestin.ro, for upstream (the user: "you can replace all the drawers with
+   * modals"): every add and edit form opens in the middle of the screen, the dialog's look, wider (720 px; sm 496,
+   * md 800, lg 896: 56rem at most) and as tall as the screen allows; its address (?drawer=), Back and everything
+   * else stay the drawer's. On a phone it is still the full-screen sheet. */
+  .el-chost-drawer { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; }
   .el-cdrawer {
-    position: absolute; top: 0; right: 0; bottom: 0; width: min(673px, calc(100vw - 48px));
-    border-radius: var(--r-card) 0 0 var(--r-card); transform: translateX(100%);
-    transition: transform var(--dur-4) var(--ease-out);
+    width: min(720px, 100%); max-height: calc(100dvh - 48px); border-radius: 12px; opacity: 0; transform: scale(0.95);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
   }
-  .el-cdrawer[data-size="sm"] { width: min(385px, calc(100vw - 48px)); }
-  .el-cdrawer[data-size="md"] { width: min(730px, calc(100vw - 48px)); }
-  .el-cdrawer[data-size="lg"] { width: min(1119px, calc(100vw - 48px)); }
-  .el-chost[data-state="open"] .el-cdrawer { transform: none; }
-  .el-chost[data-state="closing"] .el-cdrawer { transition: transform 200ms cubic-bezier(0.4, 0, 1, 1); }
+  .el-cdrawer[data-size="sm"] { width: min(496px, 100%); }
+  .el-cdrawer[data-size="md"] { width: min(800px, 100%); }
+  .el-cdrawer[data-size="lg"] { width: min(896px, 100%); }
+  .el-chost[data-state="open"] .el-cdrawer { opacity: 1; transform: none; }
+  .el-chost[data-state="closing"] .el-cdrawer {
+    transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1), transform 200ms cubic-bezier(0.4, 0, 1, 1);
+  }
   .el-cdrawer[inert] { filter: saturate(0.9); }
 
   /* The dialog */
@@ -52,23 +58,23 @@
 
   /* A container's body (frame.html) */
   .el-cslot, .el-c, .el-c > .el-c-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-  .el-cdialog .el-cslot, .el-cdialog .el-c, .el-cdialog .el-c > .el-c-form { flex: 0 1 auto; }
+  :is(.el-cdialog, .el-cdrawer) :is(.el-cslot, .el-c, .el-c > .el-c-form) { flex: 0 1 auto; }
   .el-c-head {
     display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 64px; padding: 18px 20px 14px;
     border-bottom: 1px solid var(--divider);
   }
-  .el-cdialog .el-c-head { min-height: 0; align-items: center; padding: 14px 14px 14px 20px; }
-  .el-cdialog .el-c[data-body="plain"] .el-c-head { padding-bottom: 4px; border-bottom: 0; }
+  :is(.el-cdialog, .el-cdrawer) .el-c-head { min-height: 0; align-items: center; padding: 14px 14px 14px 20px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="plain"] .el-c-head { padding-bottom: 4px; border-bottom: 0; }
   .el-c-heading { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
   .el-c-eyebrow { color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 500; }
   .el-c-title { color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; overflow-wrap: anywhere; }
-  .el-cdialog .el-c-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+  :is(.el-cdialog, .el-cdrawer) .el-c-title { font-size: 16px; line-height: 24px; font-weight: 600; }
   .el-c-summary { color: var(--text-3); font-size: 14px; line-height: 20px; }
   .el-c-x { flex: none; margin: 0 -6px 0 0; }
   .el-c-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
-  .el-cdialog .el-c-body { padding: 20px; }
-  .el-cdialog .el-c[data-body="sub"] .el-c-body { background: var(--bg-inset); }
-  .el-cdialog .el-c[data-body="plain"] .el-c-body { padding: 12px 20px 16px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c-body { padding: 20px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="sub"] .el-c-body { background: var(--bg-inset); }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="plain"] .el-c-body { padding: 12px 20px 16px; }
   .el-c[data-body="plain"] .el-c-fields { gap: 12px; }
   .el-c-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 24px; }
   .el-c-fields:disabled { opacity: 0.6; }
@@ -81,8 +87,8 @@
     padding: 12px 20px; border-top: 1px solid transparent; background: var(--raised);
     border-radius: 0 0 0 var(--r-card); transition: border-color var(--dur-2) var(--ease-ui);
   }
-  .el-cdialog .el-c-foot { border-radius: 0 0 12px 12px; }
-  .el-cdialog .el-c[data-body="sub"] .el-c-foot { border-top-color: var(--divider); }
+  :is(.el-cdialog, .el-cdrawer) .el-c-foot { border-radius: 0 0 12px 12px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="sub"] .el-c-foot { border-top-color: var(--divider); }
   .el-c[data-overflow] .el-c-foot { border-top-color: var(--divider); }
   .el-c-foot-start { margin-right: auto; display: flex; align-items: center; gap: 8px; color: var(--text-3); }
   .el-c-foot [hidden] { display: none; }
@@ -104,10 +110,13 @@
 
   @media (max-width: 639.98px) {
     .el-drawer, .el-drawer.wide { inset: 0; width: 100%; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+    .el-chost-drawer { place-items: stretch; padding: 0; }
     .el-cdrawer, .el-cdrawer[data-size] {
-      inset: 0; width: 100%; border-radius: 0; transform: translateY(100%);
+      width: 100%; height: 100dvh; max-height: none; border-radius: 0; opacity: 1; transform: translateY(100%);
       padding-top: env(safe-area-inset-top, 0px);
+      transition: transform var(--dur-4) var(--ease-out);
     }
+    .el-chost[data-state="closing"] .el-cdrawer { transition: transform 200ms cubic-bezier(0.4, 0, 1, 1); }
     .el-chost-dialog { place-items: end stretch; padding: 0; }
     .el-cdialog, .el-cdialog[data-size] {
       width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));

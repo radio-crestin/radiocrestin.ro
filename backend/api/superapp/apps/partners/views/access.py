@@ -1,6 +1,6 @@
-"""The mailed link, /portal/acces/<code>/ (admin:partners_access): the first time it makes the partner's login (its
-password, twice) and opens the admin, where the first steps wait; once the login exists it only opens the admin's
-sign-in page, so a forwarded link can't take the account over. Unknown codes answer 404 and count toward a per-IP
+"""The mailed link, /portal/acces/<code>/ (admin:partners_access): the first time it sets the password of the
+partner's login (made at the invite: services/accounts.py) and opens the admin, where the first steps wait; once the
+password is set it only opens the admin's sign-in page, so a forwarded link can't take the account over. Unknown codes answer 404 and count toward a per-IP
 limit, like the agreements' API. Its pages are the admin's account pages (the sign-in card: templates/partners/access/),
 for a visitor who isn't signed in yet. The old address, /parteneri/acces/<code>/, sends here (`old_link`)."""
 from allauth.account.internal.flows.login import record_authentication
@@ -104,7 +104,7 @@ class AccessView(View):
         if not form.is_valid():
             return self.answer(request, form)
         try:
-            account = accounts.create(self.agreement, form.cleaned_data['new_password1'])
+            account = accounts.activate(self.agreement, form.cleaned_data['new_password1'])
         except accounts.AccountRefused:
             return self.answer(request, form)
         if request.user.is_authenticated:
@@ -117,28 +117,24 @@ class AccessView(View):
     def staff_notice(self, request):
         """Someone of the team opened it (the admin's "Open its link"): only the partner sets its password, so the
         page says where the login stands instead, and the link doesn't count as opened."""
-        account = PartnerAccount.objects.filter(agreement=self.agreement).first()
         return render(request, LINK, {
-            'problem': 'staff', 'agreement': self.agreement, 'account': account,
+            'problem': 'staff', 'agreement': self.agreement, 'signs_in': accounts.has_login(self.agreement),
             'left': terms.left_since_invited(self.agreement),
         })
 
     def form(self, data=None):
-        email = accounts.email_for(self.agreement)
+        email = accounts.link_email(self.agreement)
         return PartnerPasswordForm(get_user_model()(email=email), data, initial={'email': email})
 
     def answer(self, request, form):
-        """The password form, or why there is none: the login exists (sign in), the partner deleted its account (or
+        """The password form, or why there is none: its password is set (sign in), the partner deleted its account (or
         rejected the terms, before 2026-12-11), no address, or the address belongs to another account."""
-        refused = accounts.refusal(self.agreement)
-        if refused in ('deleted', 'rejected'):
-            return render(request, LINK, {'problem': refused, 'agreement': self.agreement})
-        account = PartnerAccount.objects.select_related('user').filter(agreement=self.agreement).first()
-        if account is not None:
-            if request.user.is_authenticated and request.user.pk == account.user_id:
+        problem = accounts.refusal(self.agreement)
+        if problem == 'exists':
+            account = PartnerAccount.objects.filter(agreement=self.agreement).first()
+            if request.user.is_authenticated and account is not None and request.user.pk == account.user_id:
                 return signed_in_to_admin()
             return redirect(sign_in_url())
-        problem = accounts.refusal(self.agreement)
         if problem:
             return render(request, LINK, {'problem': problem, 'agreement': self.agreement})
         from .onboarding import stepper

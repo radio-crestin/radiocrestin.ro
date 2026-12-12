@@ -11,6 +11,8 @@ def extend_superapp_settings(main_settings):
 
     # A partner's role in the account menu and under the site's name: not "Staff" (access.role_label).
     main_settings.setdefault('SUPERAPP_ROLE_LABEL', 'superapp.apps.partners.access.role_label')
+    # A partner's login on the Users page names the station owner (or producer) it is (services/staff.py).
+    main_settings.setdefault('SUPERAPP_USER_SECTIONS', []).append('superapp.apps.partners.services.staff.user_sections')
 
     # The partners' absolute links in emails: the admin's address (/portal/, and its /portal/acces/<code>/).
     main_settings.setdefault(

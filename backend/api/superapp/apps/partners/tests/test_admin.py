@@ -89,10 +89,39 @@ class PartnerOnStaffPagesTests(StaffTestCase):
         self.assertIn('Radio Exemplu Kids', page)
         self.assertIn('Done', page)  # the onboarding
 
-    def test_an_owner_without_a_login_says_so(self):
+    def test_an_invited_owners_login_links_its_user(self):
+        # The user: "so the station owner will be a link to a user".
         other = station_agreement('radio-nou', email='nou@exemplu.test')
-        page = self.get('admin:radio_crestin_agreement_change', other.pk)
-        self.assertIn('None yet', page)
+        user = PartnerAccount.objects.get(agreement=other).user
+        user_url = reverse('admin:authentication_user_change', args=(user.pk,))
+        for page in (self.get('admin:radio_crestin_agreement_change', other.pk),
+                     self.get('admin:radio_crestin_stationowner_change', other.owner_id)):
+            self.assertIn(f'href="{user_url}"', page)
+            self.assertIn('Not invited yet', page)  # no request email yet
+            self.assertIn('Never signed in', page)
+        from superapp.apps.radio_crestin.services import agreements
+
+        agreements.mark_sent(other)
+        self.assertIn('Invited', self.get('admin:radio_crestin_stationowner_change', other.owner_id))
+        # The list: each owner's login, one query for all of them.
+        page = self.get('admin:radio_crestin_stationowner_changelist')
+        self.assertIn(f'href="{user_url}"', page)
+        self.assertIn('>Invited</span>', page)
+        self.assertIn('>Active</span>', page)  # this class's partner, signed in
+        # The user's page names its owner, a link back.
+        page = self.get('admin:authentication_user_change', user.pk)
+        self.assertIn(f'href="{reverse("admin:radio_crestin_stationowner_change", args=(other.owner_id,))}"', page)
+        self.assertIn('Radio Nou', page)
+
+    def test_an_owner_without_an_address_has_no_login(self):
+        owner = StationOwner.objects.create(name='Fără adresă', email='')
+        from superapp.apps.radio_crestin.services import agreements
+
+        agreement = agreements.for_owner(owner)
+        self.assertFalse(PartnerAccount.objects.filter(agreement=agreement).exists())
+        page = self.get('admin:radio_crestin_stationowner_change', owner.pk)
+        self.assertIn('No login', page)
+        self.assertIn('No address to send its link to', page)
 
     def test_the_lists_render_with_their_tabs(self):
         page = self.get('admin:radio_crestin_agreement_changelist')
@@ -114,7 +143,7 @@ class PartnerOnStaffPagesTests(StaffTestCase):
         self.assertIn('only the partner chooses its password', page)
         self.assertNotIn('new_password1', page)
         self.client.post(url, {'new_password1': PASSWORD, 'new_password2': PASSWORD})
-        self.assertFalse(PartnerAccount.objects.filter(agreement=other).exists())
+        self.assertFalse(PartnerAccount.objects.get(agreement=other).user.has_usable_password())
         other.refresh_from_db()
         self.assertIsNone(other.first_opened_at)
 
