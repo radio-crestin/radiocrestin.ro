@@ -158,6 +158,7 @@ class AccessLinkTests(PortalTestCase):
         self.assertEqual(message.subject, 'Actualizare stații radio')
         self.assertIn('vă crea un cont', message.body)
         self.assertIn(behind, message.body)  # plain text can't hide it
+        self.assertNotIn(':\n\n', message.body)  # a line ending in ":" leads straight into what it announces
         html, kind = message.alternatives[0]
         self.assertEqual(kind, 'text/html')
         self.assertIn(f'<a href="{behind}">{shown}</a>', html)

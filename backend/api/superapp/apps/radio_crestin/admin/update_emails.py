@@ -153,7 +153,10 @@ def send_requests(model_admin, request, chosen: list[Agreement], *, action_name:
         })
     for agreement in with_address:
         send_agreement_request.delay(agreement.pk)
-    if with_address:
+    if len(with_address) == 1:
+        messages.success(request, _('The email to %(email)s is on its way.') %
+                         {'email': agreements.recipient(with_address[0])})
+    elif with_address:
         messages.success(request, _('%(count)d emails are on their way (about 30 a minute).') %
                          {'count': len(with_address)})
     if without_address:

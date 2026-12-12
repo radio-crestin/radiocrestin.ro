@@ -22728,3 +22728,8 @@ msgstr "Creați contul și continuați"
 #: superapp/apps/partners/views/access.py
 msgid "This address already has an account: sign in with it, or use another."
 msgstr "Această adresă are deja un cont: autentificați-vă cu ea sau folosiți alta."
+
+#: superapp/apps/radio_crestin/admin/update_emails.py
+#, python-format
+msgid "The email to %(email)s is on its way."
+msgstr "E-mailul către %(email)s este în curs de trimitere."
