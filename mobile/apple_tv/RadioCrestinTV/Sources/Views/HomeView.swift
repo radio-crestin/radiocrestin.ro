@@ -187,9 +187,6 @@ enum HomeCommand {
 struct HomeView: View {
     @ObservedObject var appState: AppState
 
-    /// Moves focus to one card, e.g. the card Now Playing was opened from
-    /// once it closes.
-    let focusRequest: CardFocusRequest?
     /// Changed when the screensaver ends: the card or the button that held
     /// the focus before takes it back, the page scrolled as it was.
     var refocus: UUID? = nil
@@ -222,9 +219,9 @@ struct HomeView: View {
     /// crosses the first row's lower edge.
     @State private var top = HomeTop()
 
-    /// The latest request to move focus: `focusRequest`, or the screen's
-    /// own (the first card under a row that emptied under the focus, the
-    /// card focus comes back to from the station page).
+    /// The latest request to move focus: the first card under a row that
+    /// emptied under the focus, the card focus comes back to from the
+    /// station page.
     @State private var cardFocus: CardFocusRequest?
 
     /// The favorite being moved along its row, if any (`FavoriteMove`).
@@ -294,9 +291,6 @@ struct HomeView: View {
         }
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
-        }
-        .onChange(of: focusRequest) { _, request in
-            cardFocus = request
         }
         .onChange(of: refocus) { _, _ in
             guard !showsStationPage else { return }

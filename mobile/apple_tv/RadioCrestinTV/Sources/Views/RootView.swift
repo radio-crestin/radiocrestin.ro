@@ -1,30 +1,27 @@
 import SwiftUI
 
-/// Top-level app surface: the home screen (`HomeView`), with Now Playing
-/// and Settings presented over it.
+/// Top-level app surface: the home screen (`HomeView`), whose station page
+/// plays every station, a playlist of YouTube clips too, with Settings
+/// presented over it.
 ///
 /// The home screen took the place of a top tab bar ("Posturi", "Favorite",
 /// "Recente", "Setări"): the favorites are a row on it now, the station
 /// played last shows at its top, and Settings is a button there too.
 ///
-/// A press on a radio plays it where the listener is; a press on the
-/// station that plays, or the last of the hero's buttons, opens Now
-/// Playing (see `StationPress`). Now Playing is a full-screen cover over
-/// the home screen, which stays alive underneath, so Menu returns to the
-/// same rows, scrolled where they were, with focus on the card or the
-/// button that opened it.
-/// Swapping the whole root lost both; an overlay left the screen under it
-/// in the focus hierarchy, so Menu there exited the app before Now
-/// Playing's `onExitCommand` could fire. A modal takes the screen under
-/// it out of the focus hierarchy while it is up.
+/// A press on a station plays it where the listener is (see
+/// `StationPress`). Settings is a full-screen cover over the home screen,
+/// which stays alive underneath, so Menu returns to the same rows,
+/// scrolled where they were. A modal takes the screen under it out of the
+/// focus hierarchy while it is up: an overlay left it there, and Menu
+/// exited the app.
 ///
-/// It does not observe the audio engine (`playback.player`, which only
-/// Now Playing observes): the home screen stays mounted under the cover,
-/// and every change of the engine would otherwise rebuild all its rows.
+/// It does not observe the audio engine (`playback.player`): the home
+/// screen stays mounted, and every change of the engine would otherwise
+/// rebuild all its rows.
 struct RootView: View {
     @StateObject private var appState = AppState()
     @StateObject private var playback = PlaybackCoordinator()
-    /// Kept, not observed: only Now Playing shows the ratings.
+    /// Kept, not observed: only the station page shows the ratings.
     @State private var songRatings = SongRatings()
     /// The idle mode's settings and the background pictures; only the
     /// views that show them observe them.
@@ -51,20 +48,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
 
-    @State private var isNowPlayingPresented = false
-    /// The full-screen page closes onto the station page of what plays:
-    /// next or previous led to a station that page plays.
-    @State private var opensStationPageOnClose = false
-    /// Now Playing was opened from the screensaver: it shows the idle
-    /// screen first, then fades its controls in (no slide).
-    @State private var opensFromScreensaver = false
     @State private var isSettingsPresented = false
-
-    /// The card Now Playing was opened from, to give focus back to it.
-    /// Nil when one of the hero's buttons opened it: tvOS gives focus
-    /// back to the button by itself.
-    @State private var openedCard: OpenedCard?
-    @State private var focusRequest: CardFocusRequest?
     @State private var homeRefocus: UUID?
 
     /// Set when the scene goes to the background, so a return to the
@@ -85,15 +69,15 @@ struct RootView: View {
                 ambient: ambient,
                 verses: verses,
                 player: playback.player,
-                // Now Playing has its own idle mode; Settings none. It rests
-                // into the home screen's playing screen: not over the
-                // loading or error screen, where nothing plays.
+                // Not over Settings. It rests into the home screen's
+                // playing screen: not over the loading or error screen,
+                // where nothing plays.
                 // Never over a playlist of YouTube clips, which never plays
                 // here: its page stays, its clips over the band, to pick one
                 // (the user: "test bcev live still freeze the playback while
                 // in screen saver"; "display that playlist so i can pick the
                 // video").
-                isEnabled: !isNowPlayingPresented && !isSettingsPresented && showsHome
+                isEnabled: !isSettingsPresented && showsHome
                     && clipsStation == nil,
                 showRequest: restNow,
                 restSoonRequest: restSoon,
@@ -101,7 +85,7 @@ struct RootView: View {
             )
             NightCurtain(
                 modes: nightModes,
-                isEnabled: !isNowPlayingPresented && !isSettingsPresented
+                isEnabled: !isSettingsPresented
             )
         }
         .preferredColorScheme(.dark)
@@ -109,27 +93,10 @@ struct RootView: View {
             if asleep { fallAsleep() }
         }
         .onChange(of: appState.currentStation?.id) { previous, _ in
-            leaveFullScreenForStationPage()
             showPageOfTunedClips(after: previous)
         }
         .onChange(of: nightModes.isNightTime, initial: true) { _, night in
             gallery.forceNight(night)
-        }
-        .fullScreenCover(
-            isPresented: $isNowPlayingPresented,
-            onDismiss: nowPlayingClosed
-        ) {
-            NowPlayingScreen(
-                appState: appState,
-                player: playback.player,
-                playback: playback,
-                songRatings: songRatings,
-                ambient: ambient,
-                gallery: gallery,
-                opensResting: opensFromScreensaver,
-                nightModes: nightModes,
-                onBack: { isNowPlayingPresented = false }
-            )
         }
         .fullScreenCover(isPresented: $isSettingsPresented) {
             SettingsScreen(
@@ -219,7 +186,6 @@ struct RootView: View {
         } else {
             HomeView(
                 appState: appState,
-                focusRequest: focusRequest,
                 refocus: homeRefocus,
                 playFocus: playFocus,
                 itemsFocus: itemsFocus,
@@ -233,8 +199,8 @@ struct RootView: View {
                 onOpenSettings: { isSettingsPresented = true }
             )
             // Siri Remote Play/Pause anywhere on the home screen toggles
-            // the current station. Now Playing is modal, so it never
-            // fires together with the handler there.
+            // the current station. Settings is modal, so it never fires
+            // together with the handler there.
             .onPlayPauseCommand(perform: playPauseOrPickClip)
         }
     }
@@ -425,19 +391,6 @@ struct RootView: View {
         playFocus = UUID()
     }
 
-    /// Opens Now Playing. `shelf` is the row of the card that was
-    /// pressed, nil for one of the hero's buttons.
-    private func present(from shelf: StationShelf?, _ station: Station) {
-        openedCard = shelf.map { shelf in
-            OpenedCard(
-                shelf: shelf.id,
-                stationId: station.id,
-                index: shelf.stations.firstIndex { $0.id == station.id } ?? 0
-            )
-        }
-        isNowPlayingPresented = true
-    }
-
     /// The screensaver ends on the station page of what plays, from where
     /// Back goes to the list. The press that woke it does nothing else, so
     /// what plays goes on; over a paused station a click plays it again
@@ -470,43 +423,6 @@ struct RootView: View {
         } else if wasCurrent, !playback.wantsToPlay {
             playback.resume()
         }
-    }
-
-    /// Now Playing closed: the card it was opened from takes focus back.
-    /// Next or previous from the full-screen page (its button, the channel
-    /// keys, the iPhone's remote) to a station the station page plays: that
-    /// page shows it, play in focus, as when going through the channels
-    /// from it (the user: "i want the UX so that the user feel in the same
-    /// flow while going through the channels"). A YouTube station stays on
-    /// the full-screen page.
-    private func leaveFullScreenForStationPage() {
-        guard isNowPlayingPresented,
-              let station = appState.currentStation, !station.showsFullScreen
-        else { return }
-        openedCard = nil
-        opensStationPageOnClose = true
-        isNowPlayingPresented = false
-    }
-
-    private func nowPlayingClosed() {
-        opensFromScreensaver = false
-        if opensStationPageOnClose {
-            opensStationPageOnClose = false
-            playFocus = UUID()
-            return
-        }
-        let opened = openedCard
-        openedCard = nil
-        guard let opened else { return }
-        let ids = appState.homeShelves
-            .first { $0.id == opened.shelf }?
-            .stations.map(\.id) ?? []
-        guard let target = StationOrder.focusTarget(
-            openedId: opened.stationId,
-            openedIndex: opened.index,
-            in: ids
-        ) else { return }
-        focusRequest = CardFocusRequest(shelf: opened.shelf, stationId: target)
     }
 
     /// The sleep timer ran out: the audio pauses and the screen turns
@@ -542,16 +458,6 @@ struct RootView: View {
             break
         }
     }
-}
-
-// MARK: - Focus bookkeeping
-
-private struct OpenedCard {
-    let shelf: StationShelf.ID
-    let stationId: Int
-    /// Position in the row when opened: the card now in that place takes
-    /// focus if the opened one left the row.
-    let index: Int
 }
 
 // MARK: - Settings cover
@@ -593,62 +499,6 @@ private struct SettingsScreen: View {
         .onExitCommand(perform: onBack)
         // The home screen's handler does not reach into a cover.
         .onPlayPauseCommand { playback.togglePlayback() }
-    }
-}
-
-// MARK: - Now Playing cover
-
-/// Now Playing for the current station, inside the full-screen cover. It
-/// follows `AppState.currentStation`, so previous / next — on screen or
-/// from the remote — move it to the new station without presenting again.
-private struct NowPlayingScreen: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var player: AudioPlayer
-    let playback: PlaybackCoordinator
-    let songRatings: SongRatings
-    let ambient: AmbientSettings
-    let gallery: BackgroundGallery
-    let opensResting: Bool
-    @ObservedObject var nightModes: NightModes
-    let onBack: () -> Void
-
-    var body: some View {
-        Group {
-            if let station = appState.currentStation {
-                NowPlayingView(
-                    station: station,
-                    isFavorite: appState.isFavorite(station),
-                    heardClock: appState.heardClock,
-                    player: player,
-                    songHistory: appState.songHistory,
-                    songRatings: songRatings,
-                    ambient: ambient,
-                    gallery: gallery,
-                    opensResting: opensResting,
-                    nightModes: nightModes,
-                    onBack: onBack,
-                    onToggleFavorite: { appState.toggleFavorite(station) },
-                    nextStation: appState.nextStation(after: station),
-                    onPrev: { playback.skip(by: -1) },
-                    onNext: { playback.skip(by: 1) }
-                )
-                // The video layout handles Play/Pause itself (it also
-                // brings its controls back); a handler here as well would
-                // toggle twice.
-                .onPlayPauseCommand(
-                    perform: player.isVideoContent
-                        ? nil
-                        : { playback.togglePlayback() }
-                )
-            } else {
-                Theme.background
-                    .ignoresSafeArea()
-                    .onExitCommand(perform: onBack)
-            }
-        }
-        // Over the player, which the root's curtain cannot reach.
-        .overlay { NightCurtain(modes: nightModes) }
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -898,11 +748,4 @@ private struct NightDim: ViewModifier {
                 .animation(.easeInOut(duration: 0.4), value: modes.nightDim)
         }
     }
-}
-
-private extension Station {
-    /// A playlist of YouTube clips, which Apple TV cannot play: its own
-    /// screen opens them in the YouTube app. Everything else, videos and
-    /// TV included, plays on the main screen.
-    var showsFullScreen: Bool { hasOnlyUnplayableItems }
 }

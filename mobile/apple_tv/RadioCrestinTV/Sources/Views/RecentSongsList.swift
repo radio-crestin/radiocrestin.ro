@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Melodii recente": the station's last songs, listed as a playlist's
-/// items are (`PlaylistItemsList`). Up and down move among them; a press
+/// "Melodii recente": the station's last songs, one per row. Up and down
+/// move among them; a press
 /// on one opens a code that finds it on YouTube from the phone. With
 /// `onNearEnd`, older songs come in under the last ones as the focus
 /// nears them.
@@ -22,6 +22,7 @@ struct RecentSongsList: View {
     var onNearEnd: (() -> Void)?
 
     static let nearEndRows = 3
+    static let rowHeight: CGFloat = 76
     private static let rowSpacing: CGFloat = 8
     /// Room around the rows for the focused one's lift.
     private static let focusRoom: CGFloat = 18
@@ -71,7 +72,7 @@ struct RecentSongsList: View {
     private var listHeight: CGFloat {
         let rowCount = entries.count + (isLoadingMore ? 1 : 0)
         let rows = min(CGFloat(rowCount), visibleRows)
-        return rows * (PlaylistItemsList.rowHeight + Self.rowSpacing)
+        return rows * (Self.rowHeight + Self.rowSpacing)
             - Self.rowSpacing + 2 * Self.focusRoom
     }
 
@@ -89,7 +90,7 @@ private struct LoadingMoreRow: View {
     var body: some View {
         ProgressView()
             .frame(maxWidth: .infinity)
-            .frame(height: PlaylistItemsList.rowHeight)
+            .frame(height: RecentSongsList.rowHeight)
             .accessibilityLabel("Se încarcă melodii mai vechi")
     }
 }
@@ -108,7 +109,7 @@ private struct QuietRowStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .padding(.horizontal, 16)
-                .frame(height: PlaylistItemsList.rowHeight)
+                .frame(height: RecentSongsList.rowHeight)
                 .foregroundStyle(isFocused ? Color.black : Color.white)
                 .opacity(isFocused ? 1 : 0.6)
                 .background(

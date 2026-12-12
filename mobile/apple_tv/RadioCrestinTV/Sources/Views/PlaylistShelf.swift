@@ -174,3 +174,40 @@ enum YouTubeOpenStatus {
         }
     }
 }
+
+extension PlaylistItem {
+    /// "Video · 0:52", "Audio · 6:12", or the kind alone while the
+    /// length is unknown.
+    var kindAndLength: String {
+        guard let seconds = durationSeconds, seconds > 0 else { return kindName }
+        return "\(kindName) · \(PlaybackTime.format(Double(seconds)))"
+    }
+
+    private var kindName: String {
+        switch type.lowercased() {
+        case "video": "Video"
+        case "audio": "Audio"
+        case "youtube": "Se deschide în YouTube"
+        case "youtube_playlist": "Playlist · se deschide în YouTube"
+        default: "Clip"
+        }
+    }
+
+    /// Its placeholder picture's symbol, until or unless it has one.
+    var symbolName: String {
+        if isYouTube { return "play.rectangle.fill" }
+        return isVideo ? "film" : "music.note"
+    }
+}
+
+/// The name over a playlist's items.
+struct PlaylistHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 22, weight: .bold))
+            .foregroundStyle(Theme.textSecondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

@@ -5,7 +5,7 @@ import UIKit
 /// A bare video surface backed by an `AVPlayerLayer` bound to the shared
 /// `AVPlayer`. We deliberately avoid `AVKit`'s `VideoPlayer` /
 /// `AVPlayerViewController` so tvOS doesn't draw its own transport controls
-/// on top — `NowPlayingView` renders a custom, brand-styled overlay instead.
+/// on top: the station page's band is the app's own.
 ///
 /// `videoGravity` is `.resizeAspect` so 16:9 (or any) content is letter-/
 /// pillar-boxed rather than cropped — nothing important gets cut off on a

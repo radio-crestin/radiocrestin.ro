@@ -74,7 +74,7 @@ final class StationRepository {
     // MARK: - Per-station song history
 
     /// Fetches the recent song history for one station — used to seed
-    /// the "Melodii recente" list in NowPlayingView so the section is
+    /// the "Melodii recente" list in Settings' menu so the section is
     /// populated instantly on entry instead of growing as new songs
     /// trickle in via the metadata poll.
     func fetchSongHistory(stationSlug: String) async throws -> [SongHistoryItem] {

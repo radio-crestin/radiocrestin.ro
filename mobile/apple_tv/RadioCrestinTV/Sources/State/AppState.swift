@@ -1368,7 +1368,7 @@ final class AppState: ObservableObject {
     /// What a tune-in to `station` fetches.
     private func fetchAfterTuningIn(to station: Station) {
         // Eagerly seed song history for this station so the
-        // "Melodii recente" list in NowPlayingView is already
+        // "Melodii recente" list in Settings' menu is already
         // populated by the time the user lands on it. No-op while
         // the API's history of the station is current (an open in
         // the last 10 minutes). Then those of the stations before

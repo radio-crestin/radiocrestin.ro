@@ -82,6 +82,9 @@ struct HomeChrome: View {
         ZStack(alignment: .topLeading) {
             if let hero, hero.station.kind == .playlist, isActive {
                 shelf(for: hero.station)
+                    // Its items kept in step with the server while they show.
+                    .onAppear { player.playlistPageOpened() }
+                    .onDisappear { player.playlistPageClosed() }
                     .padding(.leading, AmbientLayout.sideInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: HomeLayout.shelfBottom, alignment: .bottom)

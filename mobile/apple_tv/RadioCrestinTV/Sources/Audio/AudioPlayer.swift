@@ -57,7 +57,7 @@ final class AudioPlayer: ObservableObject {
 
     /// True when the current source renders picture, not just audio:
     /// a TV station (always), or a playlist item of type `video`.
-    /// Drives the full-bleed video layout in `NowPlayingView`.
+    /// Puts the video behind the station page (`PlayerBackdrop`).
     @Published private(set) var isVideoContent: Bool = false
 
     /// The playlist entry currently playing, or nil for radio/TV stations.
@@ -310,8 +310,8 @@ final class AudioPlayer: ObservableObject {
     /// Cadence of the running playlist sync; nil while none runs.
     private(set) var playlistSyncInterval: TimeInterval?
 
-    /// Whether the current station's page shows: `NowPlayingView` while it
-    /// is on screen and the scene is active.
+    /// Whether the current station's playlist shows: its row over the
+    /// station page's band (`PlaylistShelf`) is on screen.
     private var playlistPageIsOpen = false
 
     /// Periodic time observer feeding `vodPosition` for playlist VOD items.
@@ -684,8 +684,8 @@ final class AudioPlayer: ObservableObject {
 
     // MARK: - Live playlist sync
 
-    /// The current station's page came on screen. Driven by
-    /// `NowPlayingView` on appear / scene-active.
+    /// The current station's playlist came on screen: its row over the
+    /// station page's band (`HomeChrome`).
     func playlistPageOpened() {
         playlistPageIsOpen = true
         updatePlaylistSync()
