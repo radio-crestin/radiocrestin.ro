@@ -4,6 +4,7 @@ The header says what the station is doing now: its state and since when (the bad
 that doesn't say it), its type, its listeners and the song playing (a disabled station plays nothing: no strip). Then one section per question, each a module with a list of labels and values and its own pencil (that
 section's fields in the drawer), its tables right under it:
 
+    Station          its name, its type and how often the apps refresh a playlist
     Listening        the stream, live transcoding, the HLS playlists and the player, the volume, the uptime check's
                      latency and problem; the streams (type, URL, order, health: edited, moved and added here) and a
                      playlist station's API and items
@@ -15,7 +16,9 @@ section's fields in the drawer), its tables right under it:
     Reviews          the rating, how many, the newest
     Technical        IDs and versions, folded
 
-Nothing is said twice: the header's state, song and listeners aren't rows below. StationsAdmin.ui_record_context
+Every field of the edit form is a row of its fieldset's section ("—" when empty), so a section's pencil edits all of
+it and nothing needs the whole form ("Edit station", in the header's "…"). Nothing is said twice: the header's state,
+song and listeners aren't rows below. StationsAdmin.ui_record_context
 (stations.py) builds them; `stations/sections.html` draws them.
 
 A partner's station page (PartnerStationPage, for partners.PartnerStationAdmin) has the same header strip and
@@ -229,6 +232,18 @@ def pencil(model_admin, request, station, fieldset):
     return edit_url(model_admin, station, record.fieldset_slug(fieldset))
 
 
+def station_section(model_admin, request, station):
+    """The form's first fieldset read: its name, its type and how often the apps refresh a playlist."""
+    refresh = station.playlist_refresh_seconds
+    rows = [
+        Row(_("Title"), station.title),
+        Row(_("Type"), station.get_station_type_display()),
+        Row(_("Apps refresh it every"), seconds(refresh) if refresh else None,
+            hint='' if refresh else _("The apps' default: only while its page is open.")),
+    ]
+    return Section('station', STATION, rows, edit=pencil(model_admin, request, station, STATION))
+
+
 def listening(model_admin, request, station, streaming_base, player_base, playlist_api, curl):
     rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url)]
     if station.transcode_enabled:
@@ -262,9 +277,6 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
         if uptime.raw_data:  # the whole check here: its list and page are no longer staff's way in
             rows.append(Row(_("Check report"), folded_json(uptime.raw_data, _("What the check found"))))
     if station.station_type == StationKind.PLAYLIST:
-        refresh = station.playlist_refresh_seconds
-        rows.append(Row(_("Apps refresh it every"), seconds(refresh) if refresh else None,
-                        hint='' if refresh else _("The apps' default: only while its page is open.")))
         rows += playlist_rows(station, playlist_api, curl)
     return Section('listening', LISTENING, rows, edit=pencil(model_admin, request, station, LISTENING))
 
@@ -295,6 +307,31 @@ def public_details(model_admin, request, station, edit=None, partner=False):
         rows.append(Row(label, value, hint=hint, copy=value or ''))
     page = station.facebook_page_id
     rows.append(Row(_("Facebook page"), external(f'https://www.facebook.com/{page}', page) if page else None))
+    rows += staff_public_rows(station) if not partner else partner_public_rows(station)
+    edit = pencil(model_admin, request, station, PUBLIC_DETAILS) if edit is None else edit
+    return Section('public', PUBLIC_DETAILS, rows, edit=edit, description=station.description or '')
+
+
+def staff_public_rows(station):
+    """The rest of Public details' fieldset, each field a row ("—" when empty); the description, when it has one,
+    is the section's folded text after them."""
+    uploaded = station.thumbnail.url if station.thumbnail else ''
+    rows = [
+        Row(_("Description button"), station.description_action_title or None),
+        Row(_("Description link"), external(station.description_link)),
+        Row(_("RSS feed"), external(station.rss_feed)),
+        Row(_("Feature the latest post"), yes_no(station.feature_latest_post)),
+        Row(_("Logo"), external(uploaded, _("View the logo")) if uploaded else None, hint=_("Uploaded") if uploaded else ''),
+        Row(_("Logo URL"), external(station.thumbnail_url)),
+    ]
+    if not station.description:
+        rows.append(Row(_("Description"), None))
+    return rows
+
+
+def partner_public_rows(station):
+    """A partner's page: the description button, the RSS feed and the logo when set (partner_stations, t9's)."""
+    rows = []
     if station.description_link:
         rows.append(Row(_("Description button"), external(station.description_link,
                                                           station.description_action_title or station.description_link)))
@@ -304,8 +341,7 @@ def public_details(model_admin, request, station, edit=None, partner=False):
     logo = station.thumbnail.url if station.thumbnail else station.thumbnail_url
     rows.append(Row(_("Logo"), external(logo, _("View the logo")) if logo else None,
                     hint=_("Uploaded") if station.thumbnail else ''))
-    edit = pencil(model_admin, request, station, PUBLIC_DETAILS) if edit is None else edit
-    return Section('public', PUBLIC_DETAILS, rows, edit=edit, description=station.description or '')
+    return rows
 
 
 def owner(model_admin, request, station, can_view_agreements, update_page):
@@ -343,8 +379,9 @@ def metadata(model_admin, request, station):
     and everything it sent (folded). The song, its listeners and when it started are the header's; the songs before
     it are the History table under it."""
     rows = [Row(_("Song changes detected by"), station.get_metadata_timestamp_source_display())]
-    if station.metadata_timestamp_source == MetadataTimestampSource.SCRAPER:
-        rows.append(Row(_("Scraped every"), seconds(station.metadata_scrape_interval)))
+    by_scrapers = station.metadata_timestamp_source == MetadataTimestampSource.SCRAPER
+    rows.append(Row(_("Scraped every"), seconds(station.metadata_scrape_interval),
+                    hint='' if by_scrapers else _("Used when song changes are detected by the scrapers.")))
     rows.append(Row(_("Title offset"), seconds(station.id3_metadata_delay_offset),
                     hint=title_offset_hint(station)))
     now_playing = now_playing_of(station)
@@ -463,10 +500,19 @@ def technical(model_admin, request, station):
         Row(_("Config version"), station.config_version,
             hint=_("Increases whenever the stream or metadata settings change, prompting the streaming pod to "
                    "reload them.")),
+        Row(_("Latest uptime check"), latest_row(station.latest_station_uptime, 'timestamp')),
+        Row(_("Latest now playing"), latest_row(station.latest_station_now_playing, 'timestamp')),
         Row(_("Created"), time_html(station.created_at)),
         Row(_("Updated"), time_html(station.updated_at)),
     ]
     return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL))
+
+
+def latest_row(row, stamp):
+    """The latest uptime check or now playing a station points to: "#123 · 5 min ago"; None without one."""
+    if row is None:
+        return None
+    return format_html('<span class="el-mono">#{}</span> · {}', row.pk, show.ago(getattr(row, stamp)))
 
 
 # A partner's station page ---------------------------------------------------------------------------------------------

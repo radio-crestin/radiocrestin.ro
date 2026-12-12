@@ -2401,6 +2401,7 @@ msgstr "Data și ora ultimei modificări a acestei sarcini periodice"
 #: superapp/apps/admin_portal/templatetags/ui_table.py
 #: superapp/apps/partners/views/station_review.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/models/announcements.py
 #: superapp/apps/radio_crestin/models/background_images.py
 #: superapp/apps/radio_crestin/models/content_categories.py
@@ -7356,6 +7357,7 @@ msgstr "Culoare"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/foundations.html
 #: superapp/apps/radio_crestin/admin/app_users.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/foreign_labels.py
@@ -13554,6 +13556,7 @@ msgstr "Data versiunii, ca pe pagina cu termenii de pe site (2027-03-01)."
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
 #: superapp/apps/radio_crestin/admin/posts.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/models/announcements.py
 #: superapp/apps/radio_crestin/models/background_videos.py
 #: superapp/apps/radio_crestin/models/forms.py
@@ -16883,6 +16886,14 @@ msgid "No song information"
 msgstr "Nicio informație despre melodie"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Apps refresh it every"
+msgstr "Aplicațiile o reîncarcă la fiecare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "The apps' default: only while its page is open."
+msgstr "Implicit în aplicații: doar cât timp pagina ei este deschisă."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "AAC+"
 msgstr "AAC+"
 
@@ -16950,14 +16961,6 @@ msgid "What the check found"
 msgstr "Ce a găsit verificarea"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Apps refresh it every"
-msgstr "Aplicațiile o reîncarcă la fiecare"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "The apps' default: only while its page is open."
-msgstr "Implicit în aplicații: doar cât timp pagina ei este deschisă."
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "API key"
 msgstr "Cheie API"
 
@@ -16982,8 +16985,14 @@ msgid "The owner's: the station has none of its own"
 msgstr "Din datele proprietarului, deoarece stația nu are date de contact proprii"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Its latest post is featured."
-msgstr "Ultimul articol este evidențiat."
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Description link"
+msgstr "Linkul din descriere"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Feature the latest post"
+msgstr "Evidențiază ultimul articol"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -16998,6 +17007,15 @@ msgstr "Vezi sigla"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Uploaded"
 msgstr "Încărcată ca fișier"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Logo URL"
+msgstr "URL-ul siglei"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its latest post is featured."
+msgstr "Ultimul articol este evidențiat."
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Update link"
@@ -17026,6 +17044,10 @@ msgstr "Melodiile noi sunt detectate prin"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Scraped every"
 msgstr "Colectare la fiecare"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Used when song changes are detected by the scrapers."
+msgstr "Se folosește când melodiile noi sunt detectate prin colectori."
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Title offset"
@@ -17128,6 +17150,16 @@ msgstr "Versiunea configurației"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Increases whenever the stream or metadata settings change, prompting the streaming pod to reload them."
 msgstr "Versiunea crește la fiecare modificare a setărilor fluxului sau ale metadatelor. Podul de streaming reîncarcă setările."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Latest uptime check"
+msgstr "Ultima verificare a disponibilității"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Latest now playing"
+msgstr "Ultimul raport „în difuzare acum”"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Works"
@@ -17308,32 +17340,12 @@ msgid "Title delay (seconds)"
 msgstr "Întârzierea titlului (secunde)"
 
 #: superapp/apps/radio_crestin/admin/stations.py
-msgid "Logo URL"
-msgstr "URL-ul siglei"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Description link"
-msgstr "Linkul din descriere"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Feature the latest post"
-msgstr "Evidențiază ultimul articol"
-
-#: superapp/apps/radio_crestin/admin/stations.py
 msgid "Facebook page ID"
 msgstr "ID-ul paginii de Facebook"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Check uptime"
 msgstr "Verifică disponibilitatea"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Latest uptime check"
-msgstr "Ultima verificare a disponibilității"
-
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Latest now playing"
-msgstr "Ultimul raport „în difuzare acum”"
 
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Add station"
