@@ -526,6 +526,10 @@ class PrimaryColumnTests(TestCase):
     def test_the_widest_lists_hide_columns_until_chosen(self):
         """The lead: no list scrolls sideways at 1440 px. The primary asks for 10rem at most (list.css), and the four
         widest lists show fewer columns by default, so they fit from 1280 px (checked in the browser)."""
+        station = make_station('wide-lists')
+        Reviews.objects.create(station=station, stars=5, message='Synthetic review', ip_address='192.0.2.3')
+        AppUsers.objects.create(anonymous_id='synthetic-device', device_platform='android')
+        self.assertTrue(Announcement.objects.exists())  # the data migration's
         hidden = {
             'stations': ('groups_cell',),
             'reviews': ('user_identifier', 'song'),
