@@ -52,6 +52,7 @@ import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
 import 'harness/quick_presses.dart';
 import 'harness/recording_launcher.dart';
+import 'harness/start_timing.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
 
@@ -711,6 +712,41 @@ void main() {
         origins: [Origin.api, Origin.images],
       );
       await app.expectAudioAdvances(const Duration(seconds: 30));
+    });
+  });
+
+  group('Maintenance', () {
+    /// Prints [timing], each request it made, and returns it.
+    StartTiming report(StartTiming timing) {
+      debugPrint(timing.summary);
+      timing.trace.forEach(debugPrint);
+      return timing;
+    }
+
+    test('a station whose HLS answers the maintenance page plays its MP3 '
+        'stream at once', (app) async {
+      // A station playing first, as when the listener switches.
+      await app.expectPlaying(Stations.gamma,
+          since: await app.tapStation(Stations.gamma));
+      server.conditions.set(
+        const Link(outage: Outage.maintenance),
+        origins: [Origin.hls],
+      );
+      final tappedAt = await app.tapStation(Stations.alpha);
+      final timing = report(await app.timeStart(
+          'HLS in maintenance', Stations.alpha,
+          since: tappedAt));
+      expect(app.audio.loadedStreamType, isNot('HLS'),
+          reason: 'the audio comes from the MP3 stream');
+      expect(
+        timing.requests.where((r) => r.path.endsWith('/index.m3u8')).length,
+        1,
+        reason: 'index.m3u8 is asked for by the app alone: a refused start '
+            'variant is not loaded again from it',
+      );
+      expect(timing.playing, lessThan(const Duration(seconds: 2)),
+          reason: 'no retry or timer waits on a playlist the origin '
+              'answered with its maintenance page');
     });
   });
 
