@@ -1,47 +1,7 @@
 import Foundation
 
-/// How loud the fireplace's crackle plays under the radio: a share of the
-/// radio's level. The crackle is mastered as loud as the stations
-/// (-16 LUFS), so "Încet" plays about 12 dB under the radio: heard across
-/// a room without clouding the music (the user: "make sure that the sound
-/// is low enough to not make the audio sound bad"). At a tenth (-18 dB)
-/// the user did not hear it at all ("i don't hear that cracking sound").
-enum FireplaceSoundLevel: String, CaseIterable, Identifiable {
-    case off, quiet, medium, loud
-
-    var id: String { rawValue }
-
-    /// The crackle's volume as a share of the radio's.
-    var share: Float {
-        switch self {
-        case .off: 0
-        case .quiet: 0.25
-        case .medium: 0.4
-        case .loud: 0.6
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .off: "Oprit"
-        case .quiet: "Încet"
-        case .medium: "Mediu"
-        case .loud: "Tare"
-        }
-    }
-
-    var explanation: String {
-        switch self {
-        case .off: "Doar imaginea focului, fără sunet."
-        case .quiet: "Trosnetul focului, încet, sub radio."
-        case .medium: "Focul se aude clar, radioul rămâne în față."
-        case .loud: "Focul se aude aproape cât radioul."
-        }
-    }
-}
-
-/// The fireplace (a looping video of a fire behind the screens, with its
-/// crackle under the radio), kept across launches.
+/// The fireplace (a looping video of a fire behind the screens, without a
+/// sound), kept across launches.
 ///
 /// A two-state button in the top right corner of the list and of the
 /// station page lights the fire or puts it out (`isOn`): shown from the
@@ -57,15 +17,8 @@ final class FireplaceSettings: ObservableObject {
     @Published private(set) var isOn: Bool {
         didSet { defaults.set(isOn, forKey: Keys.isOn) }
     }
-    /// Settings' "Sunet șemineu".
-    @Published var soundLevel: FireplaceSoundLevel {
-        didSet { defaults.set(soundLevel.rawValue, forKey: Keys.soundLevel) }
-    }
-
-    /// The fire shows (and, with the radio playing, crackles).
+    /// The fire shows.
     var burns: Bool { isAvailable && isOn }
-
-    static let defaultSoundLevel: FireplaceSoundLevel = .quiet
 
     private let defaults: UserDefaults
 
@@ -73,8 +26,8 @@ final class FireplaceSettings: ObservableObject {
         self.defaults = defaults
         isAvailable = defaults.object(forKey: Keys.isAvailable) as? Bool ?? true
         isOn = defaults.object(forKey: Keys.isOn) as? Bool ?? false
-        soundLevel = defaults.string(forKey: Keys.soundLevel)
-            .flatMap(FireplaceSoundLevel.init(rawValue:)) ?? Self.defaultSoundLevel
+        // The crackle's level, kept by versions that had one.
+        defaults.removeObject(forKey: Keys.soundLevel)
     }
 
     /// Settings' "Buton șemineu": shown or hidden. The fire stays as the
@@ -92,13 +45,13 @@ final class FireplaceSettings: ObservableObject {
     func resetToDefaults() {
         isAvailable = true
         isOn = false
-        soundLevel = Self.defaultSoundLevel
     }
 
     /// Also cleared by `SettingsDefaults.reset`.
     enum Keys {
         static let isAvailable = "tv.fireplace"
         static let isOn = "tv.fireplaceOn"
+        /// The crackle's level, gone with the crackle.
         static let soundLevel = "tv.fireplaceSound"
         static let all = [isAvailable, isOn, soundLevel]
     }

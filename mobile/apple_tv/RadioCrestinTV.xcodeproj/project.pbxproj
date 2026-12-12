@@ -51,7 +51,6 @@
 		36E14FEE5A16C5FD5AFBBC9C /* BackButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8192FA0F7D1921D9E2A4E595 /* BackButton.swift */; };
 		383FE3F7B1D8E7829B21C92D /* HomeShelves.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB5CC991B4DCE703B60E937 /* HomeShelves.swift */; };
 		3879B8C7D1CAD5216ED5262D /* StationOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED66D32816507315E7ADE993 /* StationOrderTests.swift */; };
-		39AC72F8F8966954D3F10FAD /* FireplaceMixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F06B0C5B6DE3F121B901C4B /* FireplaceMixer.swift */; };
 		3AA0D444003F67F3EA3903C9 /* SolarClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 285FE865EC46EDDBAB99DD57 /* SolarClock.swift */; };
 		3B911064B99E70185D85932B /* NowPlayingAccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14122D55FCF37492F7AA7C5A /* NowPlayingAccessibilityTests.swift */; };
 		3BA3DC49430B5DBD172403D7 /* FavoriteMove.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5AA93D58683993C10477D0 /* FavoriteMove.swift */; };
@@ -311,7 +310,6 @@
 		4A774498060232AC5A6340B1 /* StationReviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationReviews.swift; sourceTree = "<group>"; };
 		4BF66FEFB2092155C8A3FFCB /* NetworkPathWatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPathWatcherTests.swift; sourceTree = "<group>"; };
 		4E2984CF6FAE2D0F5FC03489 /* SongLyrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongLyrics.swift; sourceTree = "<group>"; };
-		4F06B0C5B6DE3F121B901C4B /* FireplaceMixer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireplaceMixer.swift; sourceTree = "<group>"; };
 		4F7A6A97B8B9C2A4B4A27F23 /* Station.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Station.swift; sourceTree = "<group>"; };
 		50CAA6BAA356FC15DF790BA2 /* CardAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardAccessibilityTests.swift; sourceTree = "<group>"; };
 		5153E9A5E2DA7D0D2E9DAB3F /* HlsHoldProxyURLs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxyURLs.swift; sourceTree = "<group>"; };
@@ -658,7 +656,6 @@
 			children = (
 				C9D2628C7F33A9A1C03F2F07 /* AudioPlayer.swift */,
 				E42B586BC93A538ADA43E5D9 /* BackgroundAudioKeeper.swift */,
-				4F06B0C5B6DE3F121B901C4B /* FireplaceMixer.swift */,
 				2AD560E7E6D6C8284CA44870 /* HlsHoldProxy.swift */,
 				54ED3FFB9CCECA89D9275263 /* HlsHoldProxyExchange.swift */,
 				BD6BCD3DBAFB6590AE4F0EA2 /* HlsHoldProxyHTTP.swift */,
@@ -914,7 +911,6 @@
 				2AE2A4413E86EC3DF8943181 /* FavoriteList.swift in Sources */,
 				3BA3DC49430B5DBD172403D7 /* FavoriteMove.swift in Sources */,
 				AD5C96DE5F314087B9C1C892 /* Fireplace.swift in Sources */,
-				39AC72F8F8966954D3F10FAD /* FireplaceMixer.swift in Sources */,
 				B9BE244E1D955D72891E8E95 /* FireplaceSettings.swift in Sources */,
 				AE27B3D95DD1299CB91DE8F5 /* FireplaceViews.swift in Sources */,
 				FE115CCE7C0A0F164C401DBE /* GraphQLClient.swift in Sources */,

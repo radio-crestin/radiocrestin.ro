@@ -81,7 +81,7 @@ struct SettingsView: View {
         case seekMode, stationFilter, layout, categories, screensaver, pictures, verseDelay, verseBackground
         case restingLyrics
         case nightHours, nightStart, nightEnd, nightDim
-        case fireplace, fireplaceSound
+        case fireplace
         var id: String { rawValue }
     }
 
@@ -310,10 +310,6 @@ struct SettingsView: View {
                              value: fireplace.isAvailable ? "Afișat" : "Ascuns") {
                         openChoice = .fireplace
                     }
-                    if fireplace.isAvailable {
-                        valueRow("Sunet șemineu", icon: "speaker.wave.1",
-                                 value: fireplace.soundLevel.label) { openChoice = .fireplaceSound }
-                    }
                 }
             case .legal:
                 group("Legal") {
@@ -445,13 +441,13 @@ struct SettingsView: View {
             : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
     }
 
-    /// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
+    /// "Pornit", "Oprit", "Ascuns", "Se descarcă · 40%".
     private var fireplaceLabel: String {
         if let state = Self.fireplaceState(isShown: fireplace.isAvailable, isOn: fireplace.isOn,
                                            files: fireplaceFiles.files) {
             return state
         }
-        return fireplace.soundLevel == .off ? "Pornit" : "Pornit · \(fireplace.soundLevel.label)"
+        return "Pornit"
     }
 
     /// The fireplace's value when it is not simply burning: its button
@@ -594,22 +590,12 @@ struct SettingsView: View {
         case .fireplace:
             ChoiceSheet(
                 title: "Șemineu în meniu",
-                explanation: "„Pornește șemineul”, în meniul care se deschide sub Setări în colțul de sus al listei și al paginii postului, aprinde un foc de șemineu în spatele lor, în locul imaginilor de fundal; „Oprește șemineul” îl stinge.",
+                explanation: "„Pornește șemineul”, în meniul care se deschide din Setări pe pagina postului, aprinde un foc de șemineu în spatele ecranelor, în locul imaginilor de fundal; „Oprește șemineul” îl stinge.",
                 choices: [
                     .init(value: true, label: "Afișat"),
                     .init(value: false, label: "Ascuns"),
                 ],
                 selection: Binding(get: { fireplace.isAvailable }, set: fireplace.setAvailable),
-                onClose: { openChoice = nil }
-            )
-        case .fireplaceSound:
-            ChoiceSheet(
-                title: "Sunet șemineu",
-                explanation: "Cât de tare trosnește focul sub radio. Se aude doar cât cântă radioul.",
-                choices: FireplaceSoundLevel.allCases.map {
-                    .init(value: $0, label: $0.label, detail: $0.explanation)
-                },
-                selection: $fireplace.soundLevel,
                 onClose: { openChoice = nil }
             )
         case .restingLyrics:

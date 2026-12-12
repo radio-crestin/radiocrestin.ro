@@ -3,16 +3,18 @@ import UIKit
 import VideoToolbox
 
 /// The looping background videos (`/api/v1/background-videos/`): the
-/// fireplace, the list's first video of kind "fireplace", with its sound.
+/// fireplace, the list's first video of kind "fireplace". It has no sound:
+/// its crackle was taken away (the user, 2026-12-12: "stop it's audio,
+/// remove it from the app and from the video").
 ///
-/// The list is kept for the next launch. The fireplace's video and sound
-/// are kept on this Apple TV, in the caches folder (`MediaFileCache`), and
-/// the fire plays from there: a loop played from the network downloads its
-/// whole video again at every turn. The first time, the fire shows at once
-/// from its stream (`videoStream`) while its sound, then the quality of its
-/// video this Apple TV keeps (`Quality.kept`), download; `Fireplace` moves
-/// to the copy at the end of a turn. From an API without the stream, the
-/// fire shows once both files are here. A download that fails leaves the
+/// The list is kept for the next launch. The fireplace's video is kept on
+/// this Apple TV, in the caches folder (`MediaFileCache`), and the fire
+/// plays from there: a loop played from the network downloads its whole
+/// video again at every turn. The first time, the fire shows at once from
+/// its stream (`videoStream`) while the quality of its video this Apple TV
+/// keeps (`Quality.kept`) downloads; `Fireplace` moves to the copy at the
+/// end of a turn. From an API without the stream, the fire shows once its
+/// file is here. A download that fails leaves the
 /// fire out (or on its stream), says so (`files`), and is tried again later.
 @MainActor
 final class BackgroundVideoStore: ObservableObject {
@@ -30,7 +32,6 @@ final class BackgroundVideoStore: ObservableObject {
         /// Best first.
         let qualities: [Quality]?
         let posterURL: String?
-        let soundURL: String?
         let author: String?
         let sourceURL: String?
 
@@ -39,13 +40,11 @@ final class BackgroundVideoStore: ObservableObject {
             case videoURL = "video_url"
             case hlsURL = "hls_url"
             case posterURL = "poster_url"
-            case soundURL = "sound_url"
             case sourceURL = "source_url"
         }
 
-        /// The API sends "" for a video without a poster or a sound.
+        /// The API sends "" for a video without a poster.
         var poster: URL? { Self.url(posterURL) }
-        var sound: URL? { Self.url(soundURL) }
         var video: URL? { Self.url(videoURL) }
         var stream: URL? { Self.url(hlsURL) }
 
@@ -147,8 +146,6 @@ final class BackgroundVideoStore: ObservableObject {
     /// The fire's stream while no copy of its video is here: the fire shows
     /// from it at once, until its copy is here.
     @Published private(set) var videoStream: URL?
-    /// The shown fire's sound on this Apple TV; nil for one without.
-    @Published private(set) var soundFile: URL?
     @Published private(set) var files: FilesState = .idle
 
     private let defaults: UserDefaults
@@ -243,13 +240,12 @@ final class BackgroundVideoStore: ObservableObject {
         files = preparing == nil ? .failed : .downloading(progress)
     }
 
-    /// Without a copy here, no fire plays once its stream ends: neither
-    /// its credit nor its crackle stays.
+    /// Without a copy here, no fire plays once its stream ends: its credit
+    /// does not stay.
     private func endStream() {
         videoStream = nil
         guard videoFile == nil else { return }
         shown = nil
-        soundFile = nil
     }
 
     /// The list's first fireplace: the editor's order.
@@ -260,9 +256,9 @@ final class BackgroundVideoStore: ObservableObject {
     // MARK: - Files
 
     /// The files of `video` this Apple TV keeps: its video in the quality
-    /// it plays best, then its sound if it has one.
+    /// it plays best.
     private func keptFiles(of video: Video) -> [URL] {
-        [video.keptVideo(for: ability()), video.sound].compactMap { $0 }
+        [video.keptVideo(for: ability())].compactMap { $0 }
     }
 
     /// The fire plays the list's fireplace from the copy it keeps.
@@ -291,7 +287,7 @@ final class BackgroundVideoStore: ObservableObject {
             files = videoStream == nil ? .downloading(0) : .streaming(0)
         }
         do {
-            let local = try await download(remotes, soundFirst: videoStream != nil)
+            let local = try await download(remotes)
             guard self.fireplace == fireplace else { return }
             show(fireplace, files: local, from: remotes.first)
             // An older copy may finish its turn on screen: a file removed
@@ -304,27 +300,17 @@ final class BackgroundVideoStore: ObservableObject {
         }
     }
 
-    /// Brings `remotes` (the video, then the sound) into the cache. While
-    /// the stream shows, the sound comes first and crackles under it at
-    /// once; it is a fiftieth of the video, whose share alone is then the
-    /// progress. Otherwise each file is an equal share.
-    private func download(_ remotes: [URL], soundFirst: Bool) async throws -> [URL] {
-        guard soundFirst, remotes.count == 2 else {
-            var local: [URL] = []
-            for (index, remote) in remotes.enumerated() {
-                local.append(try await cache.file(for: remote) { fraction in
-                    let total = (Double(index) + fraction) / Double(remotes.count)
-                    Task { @MainActor [weak self] in self?.reportProgress(total) }
-                })
-            }
-            return local
+    /// Brings `remotes` into the cache, each file an equal share of the
+    /// progress.
+    private func download(_ remotes: [URL]) async throws -> [URL] {
+        var local: [URL] = []
+        for (index, remote) in remotes.enumerated() {
+            local.append(try await cache.file(for: remote) { fraction in
+                let total = (Double(index) + fraction) / Double(remotes.count)
+                Task { @MainActor [weak self] in self?.reportProgress(total) }
+            })
         }
-        let sound = try await cache.file(for: remotes[1])
-        if videoStream != nil { soundFile = sound }
-        let video = try await cache.file(for: remotes[0]) { fraction in
-            Task { @MainActor [weak self] in self?.reportProgress(fraction) }
-        }
-        return [video, sound]
+        return local
     }
 
     private func reportProgress(_ total: Double) {
@@ -347,16 +333,14 @@ final class BackgroundVideoStore: ObservableObject {
         }
     }
 
-    /// Shows the fireplace's files kept from before, if a copy of its video
-    /// and its sound are here: the quality it keeps first, else another
+    /// Shows the fireplace's video kept from before, if a copy of it is
+    /// here: the quality it keeps first, else another
     /// (the app before this one kept `video_url`; a TV whose output
     /// changed keeps the other quality until the new one is here).
     @discardableResult
     private func showCachedFiles() -> Bool {
         guard let fireplace, let video = cachedVideo(of: fireplace) else { return false }
-        let sound = fireplace.sound.flatMap(cache.cachedFile(for:))
-        guard fireplace.sound == nil || sound != nil else { return false }
-        show(fireplace, files: [video.file] + [sound].compactMap { $0 }, from: video.remote)
+        show(fireplace, files: [video.file], from: video.remote)
         return true
     }
 
@@ -374,7 +358,6 @@ final class BackgroundVideoStore: ObservableObject {
         videoFile = video == nil ? nil : local.first
         // After the copy: the fire never goes out between the two.
         videoStream = nil
-        soundFile = video?.sound == nil ? nil : local.last
         files = video == nil ? .idle : .ready
     }
 

@@ -313,8 +313,6 @@ struct HomeChrome: View {
             }
         }
         if fire.showsButton { rows.append(.fireplace) }
-        // Its sound, while it burns.
-        if fire.showsButton, fireplace.isOn { rows.append(.fireplaceSound) }
         if station != nil { rows.append(.sleep) }
         rows.append(.allSettings)
         return rows
@@ -362,8 +360,6 @@ struct HomeChrome: View {
             }
         case .fireplace:
             FireplaceMenuRow(settings: fireplace)
-        case .fireplaceSound:
-            FireplaceSoundMenuRow(settings: fireplace)
         case .sleep:
             SleepMenuRow(nightModes: nightModes)
         default:
@@ -564,7 +560,7 @@ struct HomeChrome: View {
 enum HomeControl: Hashable {
     case favorite, settings
     /// The rows of the menu under Settings (`isInMenu`).
-    case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, fireplaceSound, sleep, allSettings
+    case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, sleep, allSettings
     case previous, play, next, like, dislike
     /// A playlist item's progress, over the buttons.
     case scrubber
@@ -572,7 +568,7 @@ enum HomeControl: Hashable {
     case playlist
     /// A row of the menu that opens above Settings.
     var isInMenu: Bool {
-        [.list, .share, .reviews, .subtitles, .lyrics, .reportLyrics, .fireplace, .fireplaceSound,
+        [.list, .share, .reviews, .subtitles, .lyrics, .reportLyrics, .fireplace,
          .sleep, .allSettings]
             .contains(self)
     }

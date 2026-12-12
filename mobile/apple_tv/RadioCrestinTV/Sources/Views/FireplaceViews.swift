@@ -18,6 +18,7 @@ struct FireplaceBackdrop: View {
         ZStack {
             if fireplace.isShowing, let player = fireplace.videoPlayer {
                 LoopingVideoSurface(player: player)
+                    .fireFramed()
                     .overlay(Color.black.opacity(dim))
                     .transition(fadesIn ? .opacity : .identity)
             }
@@ -26,6 +27,26 @@ struct FireplaceBackdrop: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The fire in the middle of the screen: its flames and embers stand a
+/// little high in the video, so it comes down by a twentieth of the
+/// screen's height, and grows just enough that its top edge stays out of
+/// sight (the user: "align semineu video to be a bit lower.. so that it's
+/// perfectly aligned in the center").
+enum FireFraming {
+    /// How far down, as a share of the screen's height.
+    static let drop: CGFloat = 0.05
+    /// Twice the drop more: the top stays covered.
+    static let scale: CGFloat = 1 + 2 * drop
+}
+
+private extension View {
+    func fireFramed() -> some View {
+        scaleEffect(FireFraming.scale)
+            .offset(y: FireFraming.drop * AmbientLayout.screenHeight)
+            .clipped()
     }
 }
 

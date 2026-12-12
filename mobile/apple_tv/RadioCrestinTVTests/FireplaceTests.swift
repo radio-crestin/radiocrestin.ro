@@ -1,20 +1,28 @@
 import XCTest
 @testable import RadioCrestinTV
 
-/// The fireplace: its settings, its crackle that follows the radio, and
-/// the videos' list from the API.
+/// The fireplace: its settings and the videos' list from the API.
 @MainActor
 final class FireplaceSettingsTests: XCTestCase {
     private func suite() -> UserDefaults {
         UserDefaults(suiteName: UUID().uuidString)!
     }
 
-    func test_a_fresh_install_shows_the_button_with_the_fire_out_and_quiet() {
+    func test_a_fresh_install_shows_the_button_with_the_fire_out() {
         let settings = FireplaceSettings(defaults: suite())
         XCTAssertTrue(settings.isAvailable, "the corner button shows by default")
         XCTAssertFalse(settings.isOn, "the fire stays out until it is pressed")
         XCTAssertFalse(settings.burns)
-        XCTAssertEqual(settings.soundLevel, .quiet)
+    }
+
+    /// The crackle is gone: the level an older version kept is forgotten.
+    func test_the_crackles_level_kept_before_is_forgotten() {
+        let defaults = suite()
+        defaults.set("loud", forKey: FireplaceSettings.Keys.soundLevel)
+
+        _ = FireplaceSettings(defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: FireplaceSettings.Keys.soundLevel))
     }
 
     func test_the_corner_button_lights_and_puts_out_the_fire() {
@@ -45,21 +53,18 @@ final class FireplaceSettingsTests: XCTestCase {
         let settings = FireplaceSettings(defaults: defaults)
         settings.toggle()
         settings.setAvailable(false)
-        settings.soundLevel = .loud
 
         let next = FireplaceSettings(defaults: defaults)
 
         XCTAssertFalse(next.isAvailable)
         XCTAssertTrue(next.isOn)
-        XCTAssertEqual(next.soundLevel, .loud)
     }
 
-    func test_default_values_show_the_button_again_with_the_fire_out_and_quiet() {
+    func test_default_values_show_the_button_again_with_the_fire_out() {
         let defaults = suite()
         let settings = FireplaceSettings(defaults: defaults)
         settings.setAvailable(false)
         settings.toggle()
-        settings.soundLevel = .medium
 
         SettingsDefaults.reset(defaults)
         let next = FireplaceSettings(defaults: defaults)
@@ -68,28 +73,14 @@ final class FireplaceSettingsTests: XCTestCase {
         for reset in [next, settings] {
             XCTAssertTrue(reset.isAvailable)
             XCTAssertFalse(reset.isOn)
-            XCTAssertEqual(reset.soundLevel, .quiet)
         }
     }
 
-    /// The menu's "Sunet șemineu" row: a crossed speaker while off, more
-    /// waves as it gets louder.
-    func test_the_sound_row_shows_the_level_in_its_icon() {
-        XCTAssertEqual(FireplaceSoundMenuRow.icon(.off), "speaker.slash")
-        XCTAssertEqual(FireplaceSoundMenuRow.icon(.quiet), "speaker.wave.1")
-        XCTAssertEqual(FireplaceSoundMenuRow.icon(.loud), "speaker.wave.3")
-        XCTAssertTrue(HomeControl.fireplaceSound.isInMenu)
-    }
-
-    func test_quiet_is_heard_under_the_radio_and_each_level_louder() {
-        XCTAssertEqual(FireplaceSoundLevel.off.share, 0)
-        // About 12 dB under the radio: heard (a tenth, -18 dB, was not),
-        // without clouding the music.
-        XCTAssertGreaterThanOrEqual(FireplaceSoundLevel.quiet.share, 0.2)
-        XCTAssertLessThanOrEqual(FireplaceSoundLevel.quiet.share, 0.3)
-        XCTAssertLessThan(FireplaceSoundLevel.quiet.share, FireplaceSoundLevel.medium.share)
-        XCTAssertLessThan(FireplaceSoundLevel.medium.share, FireplaceSoundLevel.loud.share)
-        XCTAssertLessThan(FireplaceSoundLevel.loud.share, 1)
+    /// The fire comes down a little and grows just enough to keep its top
+    /// edge out of sight.
+    func test_the_fire_comes_down_with_its_top_covered() {
+        XCTAssertGreaterThan(FireFraming.drop, 0)
+        XCTAssertEqual(FireFraming.scale, 1 + 2 * FireFraming.drop, accuracy: 0.0001)
     }
 
     /// "make sure the label is like porneste semineul, opreste semineul".
@@ -107,145 +98,6 @@ final class FireplaceSettingsTests: XCTestCase {
                        .settings)
         XCTAssertTrue(HomeControl.fireplace.isInMenu)
         XCTAssertTrue(HomeControl.fireplace.isInMenu)
-    }
-}
-
-/// A player that only records what it is told.
-@MainActor
-private final class FakeSoundOutput: FireplaceSoundOutput {
-    var volume: Float = 0
-    private(set) var isPlaying = false
-    private(set) var plays = 0
-
-    func play() {
-        isPlaying = true
-        plays += 1
-    }
-
-    func pause() { isPlaying = false }
-}
-
-/// The crackle plays while the fire burns and the app is in front, the
-/// radio playing or not.
-@MainActor
-final class FireplaceMixerTests: XCTestCase {
-    private var output: FakeSoundOutput!
-    private var mixer: FireplaceMixer!
-
-    override func setUp() async throws {
-        output = FakeSoundOutput()
-        mixer = FireplaceMixer(output: output, fadeDuration: 0)
-        // The fire burns and its sound is here.
-        mixer.update {
-            $0.fireBurns = true
-            $0.hasSound = true
-        }
-    }
-
-    private func assertSilent(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertFalse(output.isPlaying, file: file, line: line)
-        XCTAssertEqual(output.volume, 0, file: file, line: line)
-    }
-
-    /// "when the station is paused, continue playing that sound effect
-    /// while the app is in focus": nothing about the radio stops it.
-    func test_crackles_quietly_whether_the_radio_plays_or_not() {
-        XCTAssertTrue(output.isPlaying)
-        XCTAssertEqual(output.volume, FireplaceSoundLevel.quiet.share)
-        XCTAssertEqual(output.plays, 1)
-    }
-
-    func test_stays_silent_until_its_sound_is_here() {
-        let quiet = FakeSoundOutput()
-        let mixer = FireplaceMixer(output: quiet, fadeDuration: 0)
-        mixer.update { $0.fireBurns = true }
-        XCTAssertFalse(quiet.isPlaying)
-        XCTAssertEqual(quiet.plays, 0)
-    }
-
-    func test_goes_out_with_the_fire() {
-        mixer.update { $0.fireBurns = false }
-        assertSilent()
-    }
-
-    func test_the_level_oprit_keeps_only_the_picture() {
-        mixer.update { $0.level = .off }
-        assertSilent()
-    }
-
-    func test_a_new_level_is_heard_at_once_without_a_restart() {
-        mixer.update { $0.level = .loud }
-        XCTAssertTrue(output.isPlaying)
-        XCTAssertEqual(output.plays, 1)
-        XCTAssertEqual(output.volume, FireplaceSoundLevel.loud.share)
-    }
-
-    func test_stops_when_the_app_leaves_the_screen_and_comes_back_with_it() {
-        mixer.update { $0.isAppActive = false }
-        assertSilent()
-
-        mixer.update { $0.isAppActive = true }
-
-        XCTAssertTrue(output.isPlaying)
-    }
-
-    func test_waits_for_its_sound_to_download() {
-        let waiting = FakeSoundOutput()
-        let mixer = FireplaceMixer(output: waiting, fadeDuration: 0)
-        mixer.update { $0.fireBurns = true }
-        XCTAssertFalse(waiting.isPlaying)
-
-        mixer.update { $0.hasSound = true }
-
-        XCTAssertTrue(waiting.isPlaying)
-    }
-
-    func test_fades_in_over_half_a_second_and_out_before_pausing() async throws {
-        let output = FakeSoundOutput()
-        let mixer = FireplaceMixer(output: output, fadeDuration: 0.2)
-        mixer.update {
-            $0.fireBurns = true
-            $0.hasSound = true
-        }
-        XCTAssertTrue(output.isPlaying)
-        XCTAssertLessThan(output.volume, FireplaceSoundLevel.quiet.share)
-        try await waitUntil { output.volume == FireplaceSoundLevel.quiet.share }
-
-        mixer.update { $0.fireBurns = false }
-        XCTAssertTrue(output.isPlaying, "still fading out")
-        try await waitUntil { !output.isPlaying }
-        XCTAssertEqual(output.volume, 0)
-    }
-
-    func test_leaving_the_app_mid_fade_stops_at_once() {
-        let output = FakeSoundOutput()
-        let mixer = FireplaceMixer(output: output, fadeDuration: 0.5)
-        mixer.update {
-            $0.fireBurns = true
-            $0.hasSound = true
-        }
-        mixer.update { $0.isAppActive = false }
-        XCTAssertFalse(output.isPlaying)
-        XCTAssertEqual(output.volume, 0)
-    }
-
-    func test_the_fade_curve_starts_and_ends_where_it_should() {
-        XCTAssertEqual(FireplaceMixer.volume(from: 0, to: 0.2, progress: 0), 0)
-        XCTAssertEqual(FireplaceMixer.volume(from: 0, to: 0.2, progress: 1), 0.2, accuracy: 0.0001)
-        XCTAssertEqual(FireplaceMixer.volume(from: 0.2, to: 0, progress: 1), 0, accuracy: 0.0001)
-        // Equal power: past the straight line halfway.
-        XCTAssertGreaterThan(FireplaceMixer.volume(from: 0, to: 1, progress: 0.5), 0.5)
-    }
-
-    private func waitUntil(
-        timeout: TimeInterval = 2,
-        _ condition: () -> Bool
-    ) async throws {
-        let end = Date().addingTimeInterval(timeout)
-        while !condition() {
-            if Date() > end { return XCTFail("timed out") }
-            try await Task.sleep(for: .milliseconds(20))
-        }
     }
 }
 
@@ -283,14 +135,12 @@ final class BackgroundVideoStoreTests: XCTestCase {
         let hearth = list[1]
         XCTAssertEqual(hearth.title, "Șemineu cu lemne")
         XCTAssertEqual(hearth.video?.absoluteString, "https://cdn.example.com/hearth.mp4")
-        XCTAssertEqual(hearth.sound?.absoluteString, "https://cdn.example.com/fire-crackle.m4a")
         XCTAssertEqual(hearth.poster?.absoluteString, "https://cdn.example.com/hearth.jpg")
         XCTAssertEqual(hearth.sourceName, "Pexels")
     }
 
-    func test_an_empty_sound_or_poster_is_none() throws {
+    func test_an_empty_poster_is_none() throws {
         let flames = try videos()[2]
-        XCTAssertNil(flames.sound)
         XCTAssertNil(flames.poster)
         XCTAssertNil(flames.sourceName)
     }
