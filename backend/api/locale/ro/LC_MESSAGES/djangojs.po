@@ -14,7 +14,7 @@ msgstr ""
 #: contrib/admin/static/admin/js/SelectFilter2.js:49
 #, javascript-format
 msgid "Choose %s by selecting them and then select the \"Choose\" arrow button."
-msgstr "Alegeți %s selectându-le, apoi apăsați săgeata „Alege”."
+msgstr "Selectați din listă (%s), apoi apăsați săgeata „Alege”."
 
 #: contrib/admin/static/admin/js/SelectFilter2.js:73
 #, javascript-format
@@ -34,12 +34,12 @@ msgstr "Elimină selecția (%s)"
 #: contrib/admin/static/admin/js/SelectFilter2.js:106
 #, javascript-format
 msgid "Remove %s by selecting them and then select the \"Remove\" arrow button."
-msgstr "Eliminați %s selectându-le, apoi apăsați săgeata „Elimină”."
+msgstr "Selectați din listă (%s), apoi apăsați săgeata „Elimină”."
 
 #: contrib/admin/static/admin/js/SelectFilter2.js:118
 #, javascript-format
 msgid "Type into this box to filter down the list of selected %s."
-msgstr "Scrieți aici ca să filtrați lista aleasă (%s)."
+msgstr "Scrieți aici pentru a filtra opțiunile selectate (%s)."
 
 #: contrib/admin/static/admin/js/SelectFilter2.js:139
 msgid "(click to clear)"
@@ -195,7 +195,7 @@ msgstr "%s disponibile"
 #: contrib/admin/static/admin/js/SelectFilter2.js:61
 #, javascript-format
 msgid "Type into this box to filter down the list of available %s."
-msgstr "Scrieți aici ca să filtrați lista disponibilă (%s)."
+msgstr "Scrieți aici pentru a filtra opțiunile disponibile (%s)."
 
 # Overrides Django's own Romanian (familiar "Ai selectat…", "Te rugăm apasa"), as the other actions message says it.
 #: contrib/admin/static/admin/js/actions.js:174

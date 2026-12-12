@@ -68,8 +68,8 @@ class NewStationPage(StationOwnerPageMixin, UIFormPage):
     """A station to add: it becomes a "New station" contact message for staff, linked to the owner."""
 
     title = _('Add a station')
-    summary = _("Do you have other stations that aren't in Radio Creștin yet? Send us their details and we add "
-                "them once we check them.")
+    summary = _("Have more stations to add to Radio Creștin? Send us their details and we’ll add them after "
+                "reviewing them.")
     template_name = 'partners/admin/new_station.html'
     form_class = NewStationForm
 
@@ -79,7 +79,7 @@ class NewStationPage(StationOwnerPageMixin, UIFormPage):
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs), 'open_requests': list(answers.open_new_stations(self.agreement)),
                 'can_add': answers.can_ask_to_add(self.agreement), 'max_new': answers.MAX_OPEN_NEW_STATIONS,
-                'submit': _('Send the station')}
+                'submit': _("Submit station request")}
 
     def post(self, request, *args, **kwargs):
         if not answers.can_ask_to_add(self.agreement):
@@ -90,7 +90,8 @@ class NewStationPage(StationOwnerPageMixin, UIFormPage):
 
     def form_valid(self, form):
         answers.ask_to_add(self.agreement, form.result, evidence.from_request(self.request))
-        messages.success(self.request, gettext('We have the request for %(name)s. We write to you once we check it.') % {
+        messages.success(self.request, gettext("We’ve received your request for %(name)s. We’ll email you after we "
+                                               "review it.") % {
             'name': form.result.data.get('station_name')})
         return redirect(MY_STATIONS)
 
@@ -101,7 +102,7 @@ class ProducerPage(PartnerPageMixin, UIFormPage):
 
     kind = AgreementKind.PRODUCER
     title = _('My details')
-    summary = _('What listeners see of you in the apps. We check changes before they show.')
+    summary = _("This is how your profile appears in the apps. We review changes before publishing them.")
     template_name = 'partners/admin/form.html'
     form_class = ProducerForm
 

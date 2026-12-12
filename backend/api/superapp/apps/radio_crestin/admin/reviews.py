@@ -259,8 +259,8 @@ class ReviewsAdmin(SuperAppModelAdmin):
             return confirm.refused(self, request, review, _('This review has no reply to hide.'))
         if request.method == 'GET' or (request.method == 'POST' and request.POST.get('confirm') != 'yes'):
             return confirm.confirm(self, request, review, title=_('Hide reply?'), submit=_('Hide reply'), lines=[
-                _('The reply stops showing under the review on the website and in the apps within seconds. '
-                  'The station still sees it in the partner portal, marked hidden, and can no longer change it.'),
+                _("Within seconds, the reply will disappear from the website and apps. The station can still see it "
+                  "in the partner portal, marked as hidden, but can no longer edit it."),
             ])
         if request.method != 'POST':
             return HttpResponseNotAllowed(['GET', 'POST'])
@@ -276,7 +276,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
             return confirm.refused(self, request, review, _('This reply is not hidden.'))
         if request.method == 'GET' or (request.method == 'POST' and request.POST.get('confirm') != 'yes'):
             return confirm.confirm(self, request, review, title=_('Show reply?'), submit=_('Show reply'), lines=[
-                _('The reply shows under the review on the website and in the apps again. Nobody is emailed.'),
+                _("The reply will reappear below the review on the website and in the apps. No email will be sent."),
             ])
         if request.method != 'POST':
             return HttpResponseNotAllowed(['GET', 'POST'])

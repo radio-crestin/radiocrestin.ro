@@ -140,7 +140,7 @@ class PartnerOnStaffPagesTests(StaffTestCase):
         other = station_agreement('radio-nou', email='nou@exemplu.test')
         url = reverse('admin:partners_access', args=(other.code,))
         page = self.client.get(url).content.decode()
-        self.assertIn('only the partner chooses its password', page)
+        self.assertIn('Staff can’t set a partner’s password', page)
         self.assertNotIn('new_password1', page)
         self.client.post(url, {'new_password1': PASSWORD, 'new_password2': PASSWORD})
         self.assertFalse(PartnerAccount.objects.get(agreement=other).user.has_usable_password())

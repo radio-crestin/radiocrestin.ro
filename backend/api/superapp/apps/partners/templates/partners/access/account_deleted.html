@@ -9,7 +9,7 @@ happened. An account page as the admin's sign-in (components/container.html).
     {% translate "Your account was deleted" as heading %}
     {% #container heading=heading %}
     {% if station_titles %}
-        <p class="el-auth-text">{% blocktranslate with titles=station_titles|join:", " %}We took off the Radio Creștin website and apps: {{ titles }}.{% endblocktranslate %}</p>
+        <p class="el-auth-text">{% blocktranslate with titles=station_titles|join:", " %}We removed the following stations from the Radio Creștin website and apps: {{ titles }}.{% endblocktranslate %}</p>
     {% elif not is_station %}
         <p class="el-auth-text">{% translate "We no longer include your songs in Radio Creștin." %}</p>
     {% endif %}

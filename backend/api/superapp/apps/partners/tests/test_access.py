@@ -111,7 +111,7 @@ class AccessLinkTests(PortalTestCase):
         other = station_agreement('radio-altul', email='altul@exemplu.test')
         self.assertFalse(PartnerAccount.objects.filter(agreement=other).exists())
         response = self.client.get(access(other.code))
-        self.assertContains(response, 'The address already has an account')
+        self.assertContains(response, 'This email address is already in use')
         self.set_password(code=other.code)
         self.assertFalse(PartnerAccount.objects.filter(agreement=other).exists())
 

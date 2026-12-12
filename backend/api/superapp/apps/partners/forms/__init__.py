@@ -144,7 +144,7 @@ class OwnerForm(RulesForm):
     tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder='RO12345678')
     registration_number = text(_('Registration number (optional)'),
                                hint=_('From the Trade Register or the register of associations.'))
-    address = text(_('Address'), hint=_("The registered office, or a person's home."), autocomplete='street-address')
+    address = text(_('Address'), hint=_("Registered office or home address"), autocomplete='street-address')
     country = text(_('Country'), placeholder='România', autocomplete='country-name')
     representative_phone = text(_('Contact phone'), kind='phone', placeholder='0712 345 678', autocomplete='tel',
                                 hint=_('For us only: not published.'))
@@ -176,7 +176,7 @@ class RepresentativeForm(RulesForm):
     specs = {name: rc.OWNER_FIELDS[name] for name in REPRESENTATIVE_PART}
     required = REPRESENTATIVE_PART
     representative_name = text(_("Representative's full name"), autocomplete='name')
-    representative_role = text(_('Position'), placeholder=_('Director, president or administrator'))
+    representative_role = text(_('Job title'), placeholder=_('Director, president or administrator'))
 
 
 class OwnershipForm(OwnerForm):
@@ -208,8 +208,8 @@ class StationForm(RulesForm):
     logo = LogoField(label=_("Station's logo"), required=False)
     # Played and checked in the browser (its page answers with StreamCheckPolicyMixin's policy).
     stream_url = StreamUrlField(label=_('Live stream address'), required=False, widget=StreamUrlInput(),
-                                help_text=_('The address the station is listened from. If you change it, we check '
-                                            'it and change it ourselves.'))
+                                help_text=_("Enter the link listeners use to hear your station live. If you send a "
+                                            "new link, we’ll check it before updating it for you."))
     website = text(_('Website'), kind='url', placeholder='radio-exemplu.ro')
     facebook = text('Facebook', kind='url', placeholder='facebook.com/radio-exemplu')
     public_email = text(_("Station's public email address"), kind='email', placeholder='contact@radio-exemplu.ro')

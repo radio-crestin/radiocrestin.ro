@@ -318,7 +318,7 @@ class UserAdmin(NoImportExport, BaseUserAdmin, SuperAppModelAdmin):
     def has_forget_directory_object_permission(self, request):
         return request.user.is_superuser
 
-    @admin.action(description=_("Forget directory object"), permissions=["forget_directory_object"])
+    @admin.action(description=_("Unlink directory object"), permissions=["forget_directory_object"])
     def forget_directory_object(self, request, queryset):
         """The way back when a directory account was deleted and made again for the same person (a rehire, a domain
         migration): the next directory password sign-in pins the account to the object that signs in then. Its

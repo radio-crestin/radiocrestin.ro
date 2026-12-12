@@ -22,7 +22,7 @@ MB = 1024 * 1024
 COPY = {
     'station': {
         'rule': _('Square, at least 512 pixels.'),
-        'pending': _('We have the new logo. We check it before it shows.'),
+        'pending': _("We’ve received your new logo and will review it before publishing it."),
         'new': _('The new logo is sent with the form.'),
         'change': _('Change the logo'),
         'choose': _('Choose the logo'),
@@ -34,7 +34,7 @@ COPY = {
     },
     'producer': {
         'rule': _('Square, at least 512 pixels.'),
-        'pending': _('We have the new picture. We check it before it shows.'),
+        'pending': _("We’ve received your new picture and will review it before publishing it."),
         'new': _('The new picture is sent with the form.'),
         'change': _('Change the picture'),
         'choose': _('Choose the picture'),

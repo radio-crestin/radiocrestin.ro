@@ -149,7 +149,7 @@ class ReplyTests(ReviewsTestCase):
         page = self.client.get(change(review)).content.decode()
         self.assertIn('data-partner-reply', page)
         self.assertIn(f'hx-post="{reply_url(review)}"', page)
-        self.assertIn('you never see it', page)
+        self.assertIn('Their address stays private', page)
         self.assertIn('partners/reviews.js', page)
         self.assertIn('radio_crestin/admin/review_page.css', page)
         self.assertLess(page.index('Frumos'), page.index('data-partner-reply'))  # the box right after the message
@@ -334,7 +334,7 @@ class ReplyEmailTests(ReviewsTestCase):
         link = reviewer_email.stop_url(review).split('radiocrestin.ro', 1)[1]
         self.client.logout()
         page = self.client.get(link)
-        self.assertContains(page, 'Ștergeți adresa mea')
+        self.assertContains(page, 'Șterge adresa de e-mail')
         self.assertNotContains(page, LISTENER)
         self.assertEqual(page['Cache-Control'], 'private, no-store')
         self.assertContains(self.client.post(link), 'Am șters adresa')

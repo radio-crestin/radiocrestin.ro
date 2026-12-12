@@ -191,7 +191,7 @@ class HomeTests(StatsTestCase):
         self.assertEqual(str(page.context['dashboard'].title), 'All your stations (2)')
         # Nobody listening now: 0, drawn; no day counted yet: the card says so.
         self.assertContains(self.widget('listening_now'), '<span class="el-mcard-value el-num">0</span>', html=True)
-        self.assertContains(self.widget('average_listeners'), 'No listener counts on these days yet')
+        self.assertContains(self.widget('average_listeners'), 'No listener data yet for this period')
         self.assertNotContains(page, reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live')))
 
     def test_a_quiet_owners_listener_cards_draw_their_zeros(self):
@@ -204,7 +204,7 @@ class HomeTests(StatsTestCase):
                 self.assertNotContains(card, 'No listener')
                 if slug != 'busiest_hours':
                     self.assertContains(card, '<span class="el-mcard-value el-num">0</span>', html=True)
-        self.assertContains(self.widget('top_songs', **dates), 'No songs counted on these days yet')  # a list: words
+        self.assertContains(self.widget('top_songs', **dates), 'No song data yet for this period')  # a list: words
 
     def test_staff_keep_their_overview_and_never_open_a_partners_widget(self):
         page = self.home(self.staff)
@@ -324,7 +324,7 @@ class HomeTests(StatsTestCase):
             self.assertContains(self.widget('stations', **week), '% up')
             one = {**week, 'station': self.main.pk}  # one station: its own uptime
             self.assertEqual(self.widget('uptime', **one).context['data'].value, 100.0)
-            self.assertContains(self.widget('outages', **one), 'Your stations were not down on these dates')
+            self.assertContains(self.widget('outages', **one), 'No outages during this period')
         self.assertEqual(self.widget('uptime', self.staff).status_code, 403)
 
     def test_a_producer_has_no_numbers(self):
