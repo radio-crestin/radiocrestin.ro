@@ -39,7 +39,7 @@ from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import edit_url
 
 from ..forms.platform_choices import platforms_in_words
-from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind
+from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind, StationPlatformSettings
 from ..services import station_health
 from . import station_display as show
 
@@ -346,8 +346,31 @@ def platforms(model_admin, request, station):
     hidden = [str(label) for key, label in Platform.choices if key in set(station.hidden_platforms or ())]
     if hidden:
         rows.append(Row(_("Hidden on"), ', '.join(hidden)))
+    waiting = waiting_platforms(station)
+    if waiting:
+        rows.append(Row(_("Waiting for its owner"), waiting,
+                        hint=_("It shows there once its owner accepts (Configuration › Station platforms).")))
     rows.append(Row(_("Order"), show.order(station.station_order), hint=_("Lower comes first in the apps.")))
-    return Section('platforms', PLATFORMS, rows, edit=pencil(model_admin, request, station, PLATFORMS))
+    url = platform_settings_url(model_admin, request) if waiting else ''
+    links = [Link(_("Station platforms"), url)] if url else []
+    return Section('platforms', PLATFORMS, rows, edit=pencil(model_admin, request, station, PLATFORMS), links=links)
+
+
+def waiting_platforms(station) -> str:
+    """The platforms a showing station is off only because its owner hasn't accepted yet: the ones it may show on
+    (not hidden) but doesn't (services/station_platforms.py). No query: a station off everywhere is the "Shows on"
+    row's to explain."""
+    if not station.platforms:
+        return ''
+    hidden, shown = set(station.hidden_platforms or ()), set(station.platforms)
+    return ', '.join(str(label) for key, label in Platform.choices if key not in hidden and key not in shown)
+
+
+def platform_settings_url(model_admin, request) -> str:
+    settings_admin = model_admin.admin_site._registry.get(StationPlatformSettings)
+    if settings_admin is None or not settings_admin.has_view_permission(request):
+        return ''
+    return reverse(f'{model_admin.admin_site.name}:radio_crestin_stationplatformsettings_changelist')
 
 
 def reviews(model_admin, request, station):

@@ -20,6 +20,12 @@ def compute(station: Stations, agreement: Agreement | None, required: set[str]) 
     return [key for key in Platform.values if key not in hidden and (accepted or key not in required)]
 
 
+def waiting_for_owner():
+    """Enabled stations whose owner hasn't answered yet (or that have no owner): kept off the platforms that need
+    the station's permission (the settings page counts them)."""
+    return Stations.objects.filter(disabled=False, owner__agreement__latest_answer__isnull=True)
+
+
 def _required() -> set[str]:
     return set(StationPlatformSettings.load().permission_required_platforms or [])
 
