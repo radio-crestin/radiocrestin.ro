@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/default_settings.dart';
 import 'tv_fireplace.dart';
 
 /// The picture behind the verse of the day.
@@ -41,6 +42,7 @@ class TvAmbientSettings extends ChangeNotifier {
   TvAmbientSettings._() {
     _turnLyricsOnOnce();
     _load();
+    Listenable.merge(flagDefaults).addListener(reload);
   }
 
   static final instance = TvAmbientSettings._();
@@ -48,6 +50,52 @@ class TvAmbientSettings extends ChangeNotifier {
   static const screensaverChoices = [0, 30, 60, 120, 300, 600, 900];
   static const pictureChoices = [30, 60, 120, 300];
   static const verseChoices = [0, 30, 60, 180, 300, 600, 900];
+
+  // Each setting's default until the listener picks: its PostHog flag's,
+  // else the app's own. Apple TV reads the same flags.
+
+  /// "Pornește după": 5 min.
+  static final screensaverDefault = FlagDefault(
+    flagKey: 'default-screensaver-delay',
+    builtInDefault: 300,
+    fromVariant: FlagVariants.delay(screensaverChoices),
+  );
+
+  /// "Schimbă imaginea de fundal": every minute.
+  static final pictureDefault = FlagDefault(
+    flagKey: 'default-picture-interval',
+    builtInDefault: 60,
+    fromVariant: FlagVariants.delay(pictureChoices),
+  );
+
+  /// "Arată versetul": after 1 min.
+  static final verseDelayDefault = FlagDefault(
+    flagKey: 'default-verse-delay',
+    builtInDefault: 60,
+    fromVariant: FlagVariants.delay(verseChoices),
+  );
+
+  /// The verse's "Fundal": the pictures of the hour.
+  static final verseBackgroundDefault = FlagDefault(
+    flagKey: 'default-verse-background',
+    builtInDefault: TvVerseBackground.dayAndNight,
+    fromVariant: FlagVariants.named(TvVerseBackground.values),
+  );
+
+  /// "Versuri pe ecranul de redare": on.
+  static final restingLyricsDefault = FlagDefault(
+    flagKey: 'default-resting-lyrics',
+    builtInDefault: true,
+    fromVariant: FlagVariants.onOff,
+  );
+
+  static final List<FlagDefault> flagDefaults = [
+    screensaverDefault,
+    pictureDefault,
+    verseDelayDefault,
+    verseBackgroundDefault,
+    restingLyricsDefault,
+  ];
 
   static const _screensaverKey = 'tv.screensaverDelay';
   static const _pictureKey = 'tv.backgroundPictureInterval';
@@ -82,17 +130,19 @@ class TvAmbientSettings extends ChangeNotifier {
     unawaited(_prefs.remove(_restingLyricsKey));
   }
 
+  /// The listener's choices, and the defaults where they made none.
   void _load() {
-    Duration secs(String key, int fallback) =>
-        Duration(seconds: _prefs.getInt(key) ?? fallback);
-    screensaverDelay = secs(_screensaverKey, 300);
-    pictureInterval = secs(_pictureKey, 60);
-    verseDelay = secs(_verseDelayKey, 60);
+    Duration secs(String key, FlagDefault<int> fallback) =>
+        Duration(seconds: _prefs.getInt(key) ?? fallback.value);
+    screensaverDelay = secs(_screensaverKey, screensaverDefault);
+    pictureInterval = secs(_pictureKey, pictureDefault);
+    verseDelay = secs(_verseDelayKey, verseDelayDefault);
     verseBackground = TvVerseBackground.values.firstWhere(
       (v) => v.name == _prefs.getString(_verseBackgroundKey),
-      orElse: () => TvVerseBackground.dayAndNight,
+      orElse: () => verseBackgroundDefault.value,
     );
-    showsRestingLyrics = _prefs.getBool(_restingLyricsKey) ?? true;
+    showsRestingLyrics =
+        _prefs.getBool(_restingLyricsKey) ?? restingLyricsDefault.value;
   }
 
   void setScreensaverDelay(int seconds) =>
@@ -122,7 +172,8 @@ class TvAmbientSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Back to the defaults, after [TvSettingsDefaults.reset].
+  /// Back to the defaults, after [TvSettingsDefaults.reset], or to new
+  /// ones where the listener chose nothing.
   void reload() {
     _load();
     notifyListeners();
@@ -137,6 +188,7 @@ class TvNightModes extends ChangeNotifier {
   TvNightModes._() {
     _load();
     _clock = Timer.periodic(const Duration(minutes: 1), (_) => _updateNight());
+    Listenable.merge(flagDefaults).addListener(reload);
   }
 
   static final instance = TvNightModes._();
@@ -144,7 +196,54 @@ class TvNightModes extends ChangeNotifier {
   static const sleepChoices = [0, 15, 30, 45, 60, 90, 120];
   static const startChoices = [19, 20, 21, 22, 23];
   static const endChoices = [5, 6, 7, 8];
-  static const dimLevels = [0.25, 0.4, 0.55, 0.7];
+
+  /// The darkness levels by their flag variant, in Settings' order:
+  /// "Ușoară", "Medie", "Puternică", "Foarte puternică".
+  static const dimByVariant = {
+    'light': 0.25,
+    'medium': 0.4,
+    'strong': 0.55,
+    'veryStrong': 0.7,
+  };
+  static final dimLevels = dimByVariant.values.toList();
+
+  // Each setting's default until the listener picks: its PostHog flag's,
+  // else the app's own. Apple TV reads the same flags.
+
+  /// "Orele de noapte": on.
+  static final nightHoursDefault = FlagDefault(
+    flagKey: 'default-night-hours',
+    builtInDefault: true,
+    fromVariant: FlagVariants.onOff,
+  );
+
+  /// "Începe la": 21:00.
+  static final nightStartDefault = FlagDefault(
+    flagKey: 'default-night-start',
+    builtInDefault: 21,
+    fromVariant: FlagVariants.hour(startChoices),
+  );
+
+  /// "Se termină la": 06:00.
+  static final nightEndDefault = FlagDefault(
+    flagKey: 'default-night-end',
+    builtInDefault: 6,
+    fromVariant: FlagVariants.hour(endChoices),
+  );
+
+  /// "Întunecare": medium.
+  static final nightDimDefault = FlagDefault(
+    flagKey: 'default-night-dim',
+    builtInDefault: 0.4,
+    fromVariant: FlagVariants.among(dimByVariant),
+  );
+
+  static final List<FlagDefault> flagDefaults = [
+    nightHoursDefault,
+    nightStartDefault,
+    nightEndDefault,
+    nightDimDefault,
+  ];
 
   static const _hasNightHoursKey = 'tv.hasNightHours';
   static const _nightStartKey = 'tv.nightStart';
@@ -173,11 +272,13 @@ class TvNightModes extends ChangeNotifier {
   /// Pauses the audio when the sleep timer runs out; set by the shell.
   VoidCallback? onFallAsleep;
 
+  /// The listener's choices, and the defaults where they made none.
   void _load() {
-    hasNightHours = _prefs.getBool(_hasNightHoursKey) ?? true;
-    nightStart = _prefs.getInt(_nightStartKey) ?? 21;
-    nightEnd = _prefs.getInt(_nightEndKey) ?? 6;
-    nightDim = _prefs.getDouble(_nightDimKey) ?? 0.4;
+    hasNightHours =
+        _prefs.getBool(_hasNightHoursKey) ?? nightHoursDefault.value;
+    nightStart = _prefs.getInt(_nightStartKey) ?? nightStartDefault.value;
+    nightEnd = _prefs.getInt(_nightEndKey) ?? nightEndDefault.value;
+    nightDim = _prefs.getDouble(_nightDimKey) ?? nightDimDefault.value;
     _updateNight(notify: false);
   }
 
@@ -250,7 +351,8 @@ class TvNightModes extends ChangeNotifier {
   /// Whether the sleep timer runs: the Settings button turns pink.
   bool get sleepTimerRuns => sleepsAt != null;
 
-  /// Back to the defaults, after [TvSettingsDefaults.reset].
+  /// Back to the defaults, after [TvSettingsDefaults.reset], or to new
+  /// ones where the listener chose nothing.
   void reload() {
     _load();
     notifyListeners();
@@ -290,6 +392,14 @@ abstract final class TvSettingsDefaults {
     'tv.nightDim',
     ...TvFireplaceSettings.keys,
   ];
+
+  /// The defaults of the settings "Valori implicite" puts back, each from
+  /// its PostHog flag (see [FlagDefault]).
+  static List<FlagDefault> get flagDefaults => [
+        ...TvAmbientSettings.flagDefaults,
+        ...TvNightModes.flagDefaults,
+        ...TvFireplaceSettings.flagDefaults,
+      ];
 
   /// Puts the settings back once for a new [version]; call before the
   /// settings are first read.

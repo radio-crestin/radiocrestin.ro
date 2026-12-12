@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../appAudioHandler.dart';
 import '../../constants.dart';
+import '../../services/default_settings.dart';
 import 'tv_fireplace_video.dart';
 import 'tv_media_file_cache.dart';
 import 'tv_video_quality.dart';
@@ -48,16 +49,36 @@ enum TvFireplaceSoundLevel {
 class TvFireplaceSettings extends ChangeNotifier {
   TvFireplaceSettings._() {
     _load();
+    Listenable.merge(flagDefaults).addListener(reload);
   }
 
   static final instance = TvFireplaceSettings._();
+
+  // Each setting's default until the listener picks: its PostHog flag's,
+  // else the app's own. Apple TV reads the same flags.
+
+  /// "Șemineu în meniu": shown.
+  static final shownDefault = FlagDefault(
+    flagKey: 'default-fireplace-shown',
+    builtInDefault: true,
+    fromVariant: FlagVariants.onOff,
+  );
+
+  /// "Sunet șemineu": "Încet".
+  static final soundDefault = FlagDefault(
+    flagKey: 'default-fireplace-sound',
+    builtInDefault: TvFireplaceSoundLevel.quiet,
+    fromVariant: FlagVariants.named(TvFireplaceSoundLevel.values),
+  );
+
+  static final List<FlagDefault> flagDefaults = [shownDefault, soundDefault];
 
   static const availableKey = 'tv.fireplace';
   static const onKey = 'tv.fireplaceOn';
   static const soundKey = 'tv.fireplaceSound';
   static const keys = [availableKey, onKey, soundKey];
 
-  /// Settings' "Șemineu în meniu": the menu's row shows. On by default.
+  /// Settings' "Șemineu în meniu": the menu's row shows.
   late bool isAvailable;
 
   /// The menu's row: the fire burns. Out until it is pressed.
@@ -70,11 +91,11 @@ class TvFireplaceSettings extends ChangeNotifier {
   bool get burns => isAvailable && isOn;
 
   void _load() {
-    isAvailable = _prefs.getBool(availableKey) ?? true;
+    isAvailable = _prefs.getBool(availableKey) ?? shownDefault.value;
     isOn = _prefs.getBool(onKey) ?? false;
     soundLevel = TvFireplaceSoundLevel.values.firstWhere(
       (level) => level.name == _prefs.getString(soundKey),
-      orElse: () => TvFireplaceSoundLevel.quiet,
+      orElse: () => soundDefault.value,
     );
   }
 
@@ -99,7 +120,8 @@ class TvFireplaceSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Back to the defaults, after [TvSettingsDefaults.reset].
+  /// Back to the defaults, after [TvSettingsDefaults.reset], or to new
+  /// ones where the listener chose nothing.
   void reload() {
     _load();
     notifyListeners();

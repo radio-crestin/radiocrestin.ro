@@ -1304,6 +1304,48 @@ void main() {
       await app.waitFor(() => app.focusedLabel == 'Ecran de redare, 30 s',
           reason: '"Gata" to close the section, back on its row');
     });
+
+    test(
+        'a setting follows its PostHog default until the listener chooses; '
+        '"Valori implicite" gives back PostHog\'s default, not the app\'s '
+        'own', (app) async {
+      final ambient = TvAmbientSettings.instance;
+      final screensaver = TvAmbientSettings.screensaverDefault;
+      addTearDown(() async {
+        screensaver.adopt(null);
+        await TvSettingsDefaults.reset();
+      });
+      // No choice left by an earlier test (the section's 30 s).
+      await TvSettingsDefaults.reset();
+      // As when PostHog's flags load.
+      screensaver.adopt('15min');
+      expect(ambient.screensaverDelay, const Duration(minutes: 15));
+
+      await openSettingsPage(app);
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel == 'Ecran de redare, 15 min',
+          reason: 'the row to show PostHog\'s default', presses: 6);
+
+      ambient.setScreensaverDelay(30);
+      screensaver.adopt('10min');
+      await app.pumpFor(const Duration(milliseconds: 500));
+      expect(app.focusedLabel, 'Ecran de redare, 30 s',
+          reason: 'the listener\'s choice wins over a new default');
+
+      await app.pressRemoteUntil(LogicalKeyboardKey.arrowDown,
+          () => app.focusedLabel?.startsWith('Valori implicite') ?? false,
+          reason: 'the focus to reach "Valori implicite"', presses: 8);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(() => app.focusedLabel == 'Anulează',
+          reason: 'the question to open on "Anulează"');
+      await app.pressRemote(LogicalKeyboardKey.arrowRight);
+      await app.pressRemote(LogicalKeyboardKey.select);
+      await app.waitFor(
+          () => ambient.screensaverDelay == const Duration(minutes: 10),
+          reason: '"Revino" to give back PostHog\'s 10 min');
+      expect(find.text('10 min'), findsOneWidget,
+          reason: '"Ecran de redare" shows it');
+    });
   });
 
   group('Posturi afișate', () {

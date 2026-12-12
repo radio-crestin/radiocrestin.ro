@@ -732,6 +732,8 @@ class StationDataService {
 
   /// Final teardown: the service is never used again.
   void dispose() {
+    _displayDefaults.removeListener(_followDisplayDefaults);
+    StationSortService.orderDefault.removeListener(_followOrderDefault);
     _periodicTimer?.cancel();
     _periodicTimer = null;
     for (final subscription in _networkSubscriptions) {
@@ -1489,16 +1491,37 @@ class StationDataService {
         .setString(_homeDisplayKey, json.encode(display.toJson()));
   }
 
+  /// The listener's layout and categories, or PostHog's defaults until
+  /// they pick any, followed as they change.
   void _initHomeDisplay() {
+    _displayDefaults.addListener(_followDisplayDefaults);
+    StationSortService.orderDefault.addListener(_followOrderDefault);
     final stored =
         GetIt.instance<SharedPreferences>().getString(_homeDisplayKey);
-    if (stored == null) return;
+    if (stored == null) return homeDisplay.add(HomeDisplay.byDefault);
     try {
       homeDisplay.add(HomeDisplay.fromJson(
           Map<String, dynamic>.from(json.decode(stored) as Map)));
     } catch (e) {
       _log("Error loading $_homeDisplayKey: $e");
     }
+  }
+
+  final Listenable _displayDefaults = Listenable.merge(
+      [HomeDisplay.layoutDefault, HomeDisplay.categoriesDefault]);
+
+  /// A new default layout or categories, unless the listener chose theirs.
+  void _followDisplayDefaults() {
+    final prefs = GetIt.instance<SharedPreferences>();
+    if (prefs.containsKey(_homeDisplayKey)) return;
+    final display = HomeDisplay.byDefault;
+    if (display != homeDisplay.value) homeDisplay.add(display);
+  }
+
+  /// A new default order, unless the listener chose theirs: the lists are
+  /// sorted again (`sortOrderChanged`).
+  void _followOrderDefault() {
+    if (!StationSortService.hasSavedSort) invalidateSortCache();
   }
 
   List<String> get _catalogSlugs =>
