@@ -139,6 +139,14 @@ class AdminPagesInRomanianTests(TestCase):
         self.assertContains(response, 'Răspunsul stației')
         self.assertNotContains(response, '<dd>None</dd>')
 
+    def test_our_wording_wins_over_djangos_own_romanian(self):
+        from django.contrib.auth import password_validation
+
+        with translation.override('ro'):
+            hints = ' '.join(str(hint) for hint in password_validation.password_validators_help_texts())
+        self.assertIn('Parola nu trebuie să semene cu celelalte date personale.', hints)
+        self.assertNotIn('parola sa fie', hints)  # Django's own, without its ă
+
     def test_the_admins_javascript_is_romanian(self):
         response = self.client.get(reverse('admin:jsi18n'), **ENGLISH_BROWSER)
 

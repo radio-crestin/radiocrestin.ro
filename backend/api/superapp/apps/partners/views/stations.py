@@ -1,15 +1,11 @@
 """The pages of one of "My stations" beside its record page (admin/partner_stations.py adds them to its URLs):
-changing its details, asking to remove it, and the new logo waiting for review. Each records an answer for staff's
-review; nothing changes the station itself."""
+changing a section of its details, asking to remove it, and the new logo waiting for review (its review:
+views/station_review.py). Each records an answer for staff's review; nothing changes the station itself."""
 from django import forms
-from urllib.parse import urlsplit
 
 from django.contrib import messages
-from django.contrib.messages import SUCCESS
-from django.contrib.messages.storage.base import Message
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -54,10 +50,11 @@ class OneStationMixin(PartnerPageMixin):
 
 @partner_view
 class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
-    """Its details as listeners see them; the stream address is played and checked in the browser (hence the page's
-    policy). In the right drawer (admin/partner_stations.py: `<change url>?_edit=1` from a link with data-ui-drawer)
-    it answers the drawer's body and, saved, closes it (the page loads again, with the toast); without JavaScript it is
-    a page."""
+    """Its details as listeners see them, the base of a section's dialog (StationSectionPage) and of its review
+    (StationReviewPage); the stream address is played and checked in the browser (hence the page's policy). In a
+    container it answers the container's body and, saved, closes it (the page's sections load again, with the toast);
+    without JavaScript it is a page. The whole form on its own is gone (the user, 2026-12-12: each section's pencil
+    changes it): only the old `<id>/details/` page's form (2026-12-11), posted, still saves."""
 
     title = _('Change details')
     summary = _("Update any details that are out of date. We review changes before publishing them on the website "
@@ -94,21 +91,20 @@ class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
         """Every field of the station's answer: the form's, and what stands for the fields it doesn't ask."""
         standing = self.get_initial()
         return {name: form.cleaned_data.get(name, '') if name in form.fields else standing.get(name, '')
-                for name in rc.STATION_FIELDS}
+                for name in rc.PORTAL_STATION_FIELDS}
+
+    def save(self, form, kind=StationReviewKind.SAVED):
+        """An answer for staff's review, and the station counts as reviewed (it leaves My stations' "To review" tab
+        and count): saved, or, from its review, confirmed."""
+        proof = evidence.from_request(self.request)
+        answers.save_station(self.agreement, self.station, self.values(form), proof,
+                             artwork=form.cleaned_data.get('logo'))
+        station_reviews.record(self.account, self.station, kind, proof)
 
     def form_valid(self, form):
-        answers.save_station(self.agreement, self.station, self.values(form), evidence.from_request(self.request),
-                             artwork=form.cleaned_data.get('logo'))
-        # Reviewed: it leaves My stations' "To review" tab and count.
-        station_reviews.record(self.account, self.station, StationReviewKind.SAVED, evidence.from_request(self.request))
-        if self.in_drawer() and self.over_the_list():
-            return saved_over_the_list(self.request)
+        self.save(form)
         messages.success(self.request, str(SAVED))
         return containers.saved() if self.in_drawer() else redirect(self.record_url())
-
-    def over_the_list(self) -> bool:
-        current = urlsplit(self.request.headers.get('HX-Current-URL', '')).path
-        return current == reverse('admin:partners_partnerstation_changelist')
 
 
 @partner_view
@@ -134,15 +130,6 @@ class StationSectionPage(StationEditPage):
 
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs), 'dialog_size': 'md'}
-
-
-def saved_over_the_list(request) -> HttpResponse:
-    """The drawer closes and only the list's rows load again (its ui-results partial), with the toast: a whole page
-    loaded again would open the drawer again from the address it is still in (admin_portal's containers.js reloads
-    before the drawer leaves the history)."""
-    toast = render_to_string('ui/shell/toasts_oob.html', {'messages': [Message(SUCCESS, str(SAVED))]}, request=request)
-    return HttpResponse(toast, headers={'HX-Trigger': containers.saved('ui-results')['HX-Trigger'],
-                                        'HX-Reswap': 'none'})
 
 
 @partner_view
@@ -175,24 +162,6 @@ class StationRemovePage(OneStationMixin, UIPage):
             'form': form, 'url': self.request.get_full_path(), 'cancel': self.record_url(),
             'submit': gettext("Request removal"), 'danger': True, 'opts': self.model_admin.opts, 'original': self.station,
         })
-
-
-@partner_view
-class StationConfirmPage(OneStationMixin, UIPage):
-    """"The details are correct" (the station page's banner while the station waits for the owner's review): the
-    owner checked them and changes nothing. Recorded (services/station_reviews.py), then back to the page."""
-
-    title = _('The details are correct')
-
-    def get(self, request, *args, **kwargs):
-        return redirect(self.record_url())
-
-    def post(self, request, *args, **kwargs):
-        if station_reviews.is_pending(self.station):
-            station_reviews.confirm(self.account, self.station, evidence.from_request(request))
-        messages.success(request, gettext("Thank you for checking the details for %(title)s.") % {
-            'title': self.station.title})
-        return redirect(self.record_url())
 
 
 def can_ask_to_remove(agreement, station) -> bool:

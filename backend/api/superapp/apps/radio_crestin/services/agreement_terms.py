@@ -3,7 +3,7 @@
 TERMS are the first versions (2026-12-09): the website's old update pages and their API still use them. Since the
 partner portal (superapp/apps/partners) the versions are `partners.TermsVersion` rows, published from the admin;
 its data migration copied these. The full terms are the website's pages (/termeni-statii/, /termeni-producatori/):
-a new version gets its own page, and the old text stays published. The party's page is now the portal's access
+a new version gets its own page, and the old text stays published, as these first ones do (/termeni-statii/2026-12-09/). The party's page is now the portal's access
 link (page_url): /portal/acces/<code>/ on the admin's address.
 """
 import os
@@ -51,7 +51,7 @@ TERMS = {
     AgreementKind.STATION: Terms(
         version='2026-12-09',
         page_prefix='/actualizare-radio/',
-        terms_path='/termeni-statii/',
+        terms_path='/termeni-statii/2026-12-09/',
         consents=(
             Consent(
                 'rights',
@@ -74,7 +74,7 @@ TERMS = {
     AgreementKind.PRODUCER: Terms(
         version='2026-12-09',
         page_prefix='/actualizare-producator/',
-        terms_path='/termeni-producatori/',
+        terms_path='/termeni-producatori/2026-12-09/',
         consents=(
             Consent(
                 'rights',

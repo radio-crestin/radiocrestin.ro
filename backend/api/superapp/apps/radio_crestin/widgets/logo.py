@@ -86,6 +86,7 @@ class LogoInput(forms.FileInput):
 
     template_name = 'radio_crestin/widgets/logo.html'
     media = WIDGET_MEDIA
+    skeleton_px = (66, 118)  # its row while a dialog's form loads (admin_portal containers.field_height); stacked on a phone
 
     def __init__(self, attrs=None, kind='station'):
         super().__init__(with_class({'accept': ACCEPT, **(attrs or {})}, 'rc-logo-file'))

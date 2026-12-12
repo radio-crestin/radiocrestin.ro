@@ -15,7 +15,7 @@ from .test_themes import css_tokens
 ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "static" / "admin_portal" / "theme"
 OVERRIDES = ROOT / "themes" / "base" / "template_overrides"
-LAYOUT_TOKENS = ("page-px", "page-max", "page-pt", "list-max", "list-pt", "tab-h", "tab-fw", "tab-gap")
+LAYOUT_TOKENS = ("page-px", "page-max", "record-max", "page-pt", "list-max", "list-pt", "tab-h", "tab-fw", "tab-gap")
 
 
 def rules(css: str, selector: str) -> list[str]:
@@ -48,7 +48,17 @@ class PageWidthTests(SimpleTestCase):
         tokens = css_tokens("dashboard")["light"]
         self.assertEqual(tokens["list-max"], "none")
         self.assertEqual(tokens["page-max"], "1360px")  # a 1280 px content box between 40 px gutters
+        self.assertEqual(tokens["record-max"], "1520px")  # a record: 1440 px, its main column and its rail
         self.assertEqual((tokens["page-px"], tokens["list-pt"], tokens["page-pt"]), ("40px", "16px", "24px"))
+
+    def test_a_record_is_a_step_wider_unless_every_page_is_full_width(self):
+        # A record page and the skeleton that stands for it while it loads; the person's Full width still wins.
+        record = 'html:not([data-page-width=full]) .el-main-col:has(.el-record,.el-skel-record)'
+        self.assertEqual(rules(self.css, record), ["--page-cap:var(--record-max,var(--page-max))"])
+        self.assertEqual(rules(self.css, "html[data-page-width=full] .el-main-col"), ["--page-cap:var(--list-max)"])
+        skeletons = (ROOT / "themes/base/templates/ui/shell/skeletons.html").read_text(encoding="utf-8")
+        self.assertIn('<template id="ui-skel-detail"><div class="el-page el-skel-page el-skel-record"', skeletons)
+        self.assertEqual(css_tokens("unfold")["light"]["record-max"], css_tokens("unfold")["light"]["page-max"])
 
     def test_both_themes_set_the_layout_tokens(self):
         for theme in ("dashboard", "unfold"):

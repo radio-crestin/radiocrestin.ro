@@ -1,11 +1,11 @@
 {% load i18n ui %}{% comment %}
 "Stations needing attention" (overview_widgets.py): each station's logo and name (a link to it), what is wrong, for how
 long and since when ("Down for 2 h · since 14:05"; a down one also says why), and its issue as a badge.
-Context: data (services/overview.py Rows of StationIssue).
-{% endcomment %}<ul class="el-wlist">{% for station in data %}<li>
+Context: data (services/overview.py Rows of StationIssue; none: services/all_clear.py AllClear, a check).
+{% endcomment %}{% if data.all_clear %}{% include "radio_crestin/overview/_all_clear.html" %}{% else %}<ul class="el-wlist">{% for station in data %}<li>
     <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
         <a href="{% url 'admin:radio_crestin_stations_change' station.pk %}">{{ station.title }}</a>
         <span class="el-wlist-sub">{% if station.issue == 1 %}{% blocktrans with lasted=station.lasted when=station.since|ui_short_date %}Down for {{ lasted }} · since {{ when }}{% endblocktrans %}{% if station.reason %} · {{ station.reason }}{% endif %}{% elif station.issue == 2 %}{% if station.since %}{% blocktrans with lasted=station.lasted when=station.since|ui_short_date %}No report for {{ lasted }} · since {{ when }}{% endblocktrans %}{% else %}{% trans "Never reported" %}{% endif %}{% elif station.since %}{% blocktrans with lasted=station.lasted when=station.since|ui_short_date %}No new song for {{ lasted }} · since {{ when }}{% endblocktrans %}{% else %}{% trans "No song info yet" %}{% endif %}</span>
     </span></span>
     <span class="el-wlist-end">{% pill station.tone station.label %}</span>
-</li>{% endfor %}</ul>
+</li>{% endfor %}</ul>{% endif %}

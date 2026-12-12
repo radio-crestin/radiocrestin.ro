@@ -22,6 +22,7 @@ from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from superapp.apps.partners.services import staff as partner_staff
 from ..models import LEGAL_FIELDS, Agreement, AgreementStatus, StationOwner
 from ..services import station_owners
+from ..widgets import RightsField
 from . import update_emails
 from .agreements import PARTNERS_SECTION, STATUS_LABELS, STATUS_TONES
 
@@ -144,6 +145,11 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     def get_search_fields(self, request):
         return super().get_search_fields(request) if update_emails.can_view(request) else self.PUBLIC_SEARCH
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'rights_info':  # the partner's list of choices; staff may leave it empty
+            return RightsField(label=db_field.verbose_name, required=False)
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def get_list_filter(self, request):
         return super().get_list_filter(request) if update_emails.can_view(request) else []

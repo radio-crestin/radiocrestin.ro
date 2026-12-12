@@ -21,7 +21,7 @@ from superapp.apps.radio_crestin.models import (
 from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
 from superapp.apps.radio_crestin.services import listening_days, overview_cache, uptime
 
-from ..dashboard_widgets import DEFAULTS, PAGE
+from ..dashboard_widgets import DEFAULTS, EMPTY_TEXTS, PAGE
 from ..services import stats
 from .helpers import producer_agreement, station_agreement
 from .test_partner_admin import PartnerAdminTestCase
@@ -42,6 +42,12 @@ def listening_day(station, day, *, average=10, reported_hours=24, peak=None, pla
         peak_listeners=peak if peak is not None else (average * 2 if reported else None), plays=plays, songs=plays // 2,
         listener_seconds_by_hour=[value * average for value in by_hour], reported_seconds_by_hour=by_hour,
     )
+
+
+def rollups_from(station, days_ago=30):
+    """The roll-ups' first and last days (another station's): every day between them is filled."""
+    listening_day(station, TODAY - timedelta(days=days_ago), average=9)
+    listening_day(station, TODAY - timedelta(days=1), average=9)
 
 
 def played(station, name, *, day, plays=1, average=None, artist='Corul Exemplu'):
@@ -85,6 +91,7 @@ class NumbersTests(StatsTestCase):
             listening_day(self.kids, TODAY - timedelta(days=1 + offset), average=kids, reported_hours=12, plays=50)
         listening_day(self.main, TODAY - timedelta(days=8), average=20, plays=300)  # the week before, the same weekday
         listening_day(self.main, TODAY - timedelta(days=7), average=4, plays=10)  # the week before, today's weekday
+        listening_day(self.stranger, TODAY - timedelta(days=13), average=0)  # the roll-ups hold the week before
 
         average = stats.metric([self.main, self.kids], week(), stats.AVERAGE)
         # Each station's time-weighted average, added: (30 + 10) / 2 for one, 5 for the other.
@@ -105,24 +112,45 @@ class NumbersTests(StatsTestCase):
         self.assertTrue(all(hour is None for hour in stats.by_hour([self.main], week())))
 
     def test_a_quiet_station_on_filled_days_is_zeros(self):
-        listening_day(self.stranger, TODAY - timedelta(days=1), average=9)  # the roll-ups filled yesterday
-        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK, stats.PLAYS):
+        rollups_from(self.stranger)
+        metric = stats.metric([self.main], week(), stats.PLAYS)
+        self.assertEqual((metric.value, metric.previous), (0, 0))
+        self.assertEqual([y for _x, y in metric.points], [0] * 6 + [None])  # today: still a gap
+        self.assertEqual({y for _x, y in metric.compare_points}, {0})
+        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK):
             with self.subTest(kind=kind):
                 metric = stats.metric([self.main], week(), kind)
                 self.assertEqual((metric.value, metric.previous), (0, 0))
-                self.assertEqual([y for _x, y in metric.points], [0] * 6 + [None])  # today: still a gap
-                self.assertEqual({y for _x, y in metric.compare_points}, {0})
-        self.assertEqual(set(stats.by_hour([self.main], week())), {0})
+                self.assertTrue(all(y is None for _x, y in metric.points))  # no count sent: gaps, not zeros
+        listening_day(self.main, TODAY - timedelta(days=2), average=0, hour=9)  # its server counted nobody, at 9
+        cache.clear()  # the days kept (a fill moves their version)
+        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK):
+            with self.subTest(kind=kind, counted=True):
+                metric = stats.metric([self.main], week(), kind)
+                self.assertEqual([y for _x, y in metric.points], [None] * 4 + [0, None, None])
+        hours = stats.by_hour([self.main], week())
+        self.assertEqual((hours[9], hours[10]), (0, None))  # an hour without a count: a gap
         today = window_between(TODAY, TODAY, HOUR, NO_COMPARISON, now=NOW)
         self.assertIsNone(stats.metric([self.main], today, stats.AVERAGE).value)  # not counted until tomorrow
+
+    def test_days_before_the_rollups_are_gaps_and_not_compared(self):
+        rollups_from(self.stranger, days_ago=3)
+        for kind in (stats.PLAYS, stats.AVERAGE):
+            with self.subTest(kind=kind):
+                metric = stats.metric([self.main], week(), kind)
+                self.assertEqual((metric.value, metric.previous, metric.compare_points), (0, None, []))
+        plays = stats.metric([self.main], week(), stats.PLAYS)
+        self.assertEqual([y for _x, y in plays.points], [None] * 3 + [0] * 3 + [None])
 
     def test_hours_of_the_day_and_hourly_buckets(self):
         listening_day(self.main, TODAY - timedelta(days=1), average=30, hour=8)
         listening_day(self.kids, TODAY - timedelta(days=1), average=5, hour=20)
 
         hours = stats.by_hour([self.main, self.kids], week())
-        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, 0))  # filled days: a quiet hour is 0
+        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, None))  # no count at 3: a gap
         self.assertEqual(stats.busiest(hours), [8, 20])
+        self.assertEqual(stats.busiest_span(hours), (7, 11))  # the four hours in a row with the most, 8 inside
+        self.assertIsNone(stats.busiest_span([0] * HOURS))
         hourly = window_between(TODAY - timedelta(days=1), TODAY - timedelta(days=1), HOUR, NO_COMPARISON, now=NOW)
         points = dict(stats.metric([self.main, self.kids], hourly, stats.AVERAGE).points)
         eight = datetime.combine(TODAY - timedelta(days=1), time(8), listening_days.DAY_TIME_ZONE)
@@ -195,7 +223,8 @@ class HomeTests(StatsTestCase):
         self.assertNotContains(page, reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live')))
 
     def test_a_quiet_owners_listener_cards_draw_their_zeros(self):
-        listening_day(self.stranger, TODAY - timedelta(days=1), average=9)  # the roll-ups filled yesterday
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=2), average=0)  # its server counted nobody
         dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
         for slug in ('listening_now', 'average_listeners', 'listening_hours', 'peak_listeners', 'busiest_hours'):
             with self.subTest(widget=slug):
@@ -205,6 +234,22 @@ class HomeTests(StatsTestCase):
                 if slug != 'busiest_hours':
                     self.assertContains(card, '<span class="el-mcard-value el-num">0</span>', html=True)
         self.assertContains(self.widget('top_songs', **dates), 'No song data yet for this period')  # a list: words
+
+    def test_stations_that_send_no_listener_count_say_so_not_zero(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=2), reported_hours=0)  # songs, never a listener count
+        dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
+        for slug in ('average_listeners', 'listening_hours', 'peak_listeners', 'busiest_hours'):
+            with self.subTest(widget=slug):
+                card = self.widget(slug, **dates)
+                self.assertContains(card, "Your stations don&#x27;t report their listener counts")
+                self.assertContains(card, 'el-chart-ph')
+                self.assertNotContains(card, 'el-mcard-value')
+        one = self.widget('average_listeners', station=self.main.pk, **dates)
+        self.assertContains(one, "The station doesn&#x27;t report its listener count")
+        self.assertContains(self.widget('listening_now'), '<span class="el-mcard-value el-num">0</span>', html=True)
+        today = {'start': TODAY.isoformat(), 'end': TODAY.isoformat()}  # nothing counted yet: that, not "not reported"
+        self.assertContains(self.widget('average_listeners', **today), EMPTY_TEXTS['average_listeners'])
 
     def test_staff_keep_their_overview_and_never_open_a_partners_widget(self):
         page = self.home(self.staff)
@@ -244,7 +289,7 @@ class HomeTests(StatsTestCase):
         listening_day(self.kids, TODAY - timedelta(days=1), average=5)
         dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
 
-        self.assertEqual(self.widget('average_listeners', **dates).context['data'].value, 35)
+        self.assertEqual(self.widget('average_listeners', **dates).context['data'].numbers.value, 35)
         page = self.home(station=self.kids.pk, **dates)
         self.assertIn('Radio Unu Copii', str(page.context['dashboard'].title))
         # Every card loads with it, the toolbar keeps it (its form, the interval and Compare chips).
@@ -252,11 +297,11 @@ class HomeTests(StatsTestCase):
         self.assertContains(page, f'<input type="hidden" name="station" value="{self.kids.pk}">', html=True)
         chips = page.context['dashboard'].chips
         self.assertTrue(all(f'station={self.kids.pk}' in option['query'] for option in chips[0]['options']))
-        self.assertEqual(self.widget('average_listeners', station=self.kids.pk, **dates).context['data'].value, 5)
+        self.assertEqual(self.widget('average_listeners', station=self.kids.pk, **dates).context['data'].numbers.value, 5)
         self.assertEqual(self.widget('listening_now', station=self.kids.pk).status_code, 200)
         # The next visit without it shows them all: nothing is remembered.
         self.assertEqual(str(self.home().context['dashboard'].title), 'All your stations (2)')
-        self.assertEqual(self.widget('average_listeners', **dates).context['data'].value, 35)
+        self.assertEqual(self.widget('average_listeners', **dates).context['data'].numbers.value, 35)
 
     def test_another_owners_station_is_not_found(self):
         self.assertEqual(self.home(station=self.stranger.pk).status_code, 404)
@@ -324,7 +369,9 @@ class HomeTests(StatsTestCase):
             self.assertContains(self.widget('stations', **week), '% up')
             one = {**week, 'station': self.main.pk}  # one station: its own uptime
             self.assertEqual(self.widget('uptime', **one).context['data'].value, 100.0)
-            self.assertContains(self.widget('outages', **one), 'No outages during this period')
+            quiet = self.widget('outages', **one)  # its stream stayed on air: good news, not an empty card
+            self.assertContains(quiet, 'data-all-clear')
+            self.assertContains(quiet, 'No outages in this period')
         self.assertEqual(self.widget('uptime', self.staff).status_code, 403)
 
     def test_a_producer_has_no_numbers(self):

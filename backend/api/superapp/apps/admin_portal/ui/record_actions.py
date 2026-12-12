@@ -121,13 +121,15 @@ class HeaderActions:
 
     @property
     def phone_primary(self) -> ObjectAction | None:
-        """The phone's bottom bar: the first button, wide."""
-        return self.buttons[0] if self.buttons else None
+        """The phone's bottom bar: the first button that can be done now, wide; a disabled one never leads (its
+        reason can't show on a tap). None when none can (radiocrestin.ro, for upstream)."""
+        return next((action for action in self.buttons if not action.disabled_reason), None)
 
     @property
     def phone_menu(self) -> list[MenuSection]:
-        """The phone's "…": the other buttons, then "More actions"."""
-        rest = self.buttons[1:]
+        """The phone's "…": the other buttons (one that can't be done now with its reason), then "More actions"."""
+        lead = self.phone_primary
+        rest = [action for action in self.buttons if action is not lead]
         return [MenuSection(None, rest), *self.menu] if rest else self.menu
 
 
@@ -219,8 +221,10 @@ def default_object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> 
     actions = _unfold_actions(model_admin, request, obj)
     placed = getattr(model_admin, "ui_edit_action", True)
     if placed and model_admin.has_change_permission(request, obj) and (url := edit_url(model_admin, obj)):
+        rows = containers.form_rows(model_admin, request, obj)  # its skeleton while it loads
         actions.append(ObjectAction(capfirst(_("Edit %(name)s") % {"name": name}), url, container="drawer",
-                                    icon="edit", shortcut="E", group=record_group if placed == "menu" else None))  # fmt: skip
+                                    icon="edit", shortcut="E", group=record_group if placed == "menu" else None,
+                                    attrs={"data-ui-rows": str(rows)} if rows else {}))  # fmt: skip
     if getattr(model_admin, "ui_duplicate", False) and model_admin.has_add_permission(request):
         if url := admin_url(model_admin, "duplicate", obj.pk):
             actions.append(ObjectAction(capfirst(_("Duplicate %(name)s") % {"name": name}), url, container="post",
@@ -228,17 +232,32 @@ def default_object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> 
     archive = containers.archive_field(model_admin)
     if archive and model_admin.has_change_permission(request, obj):
         if url := admin_url(model_admin, "archive", obj.pk):
-            verb = _("Unarchive %(name)s") if containers.is_archived(obj, archive) else _("Archive %(name)s")
+            archived = containers.is_archived(obj, archive)
+            verb = _("Unarchive %(name)s") if archived else _("Archive %(name)s")
+            question = _("Unarchive %(kind)s %(name)s?") if archived else _("Archive %(kind)s %(name)s?")
+            says = _("It can be used again, as before it was archived.") if archived else (
+                getattr(model_admin, "ui_archive_text", None)
+                or _("It stays in your records, marked as no longer in use. You can unarchive it at any time."))
             actions.append(ObjectAction(capfirst(verb % {"name": name}), url, container="dialog", size="sm",
-                                        icon="box", group=record_group))  # fmt: skip
+                                        icon="box", group=record_group, attrs=_asks(question, says, name, obj)))  # fmt: skip
     if url := admin_url(model_admin, "history", obj.pk):
         label = getattr(model_admin, "ui_history_label", None) or _("View history")
         actions.append(ObjectAction(str(label), url, icon="history", group=record_group))
     if model_admin.has_delete_permission(request, obj) and (url := admin_url(model_admin, "delete", obj.pk)):
         blocked = "" if _IN_ROW_MENU.get() else containers.delete_blocked(model_admin, request, obj)
+        confirm = _asks(_("Delete %(kind)s %(name)s?"), _("This can't be undone."), name, obj)
         actions.append(ObjectAction(capfirst(_("Delete %(name)s") % {"name": name}), url, kind="danger",
-                                    container="dialog", size="sm", icon="trash", disabled_reason=blocked or None))  # fmt: skip
+                                    container="dialog", size="sm", icon="trash", disabled_reason=blocked or None,
+                                    attrs=confirm))  # fmt: skip
     return actions
+
+
+def _asks(question: Text, text: Text, kind: str, obj: Any) -> dict[str, str]:
+    """A confirmation's title and text while it loads (containers.js), as its dialog says them: the record named and
+    the text's lines, so its skeleton is as tall as the dialog will be."""
+    from .containers import text_rows  # noqa: PLC0415
+
+    return {"data-ui-title": str(question % {"kind": kind, "name": obj}), "data-ui-rows": text_rows(text)}
 
 
 def object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> list[ObjectAction]:

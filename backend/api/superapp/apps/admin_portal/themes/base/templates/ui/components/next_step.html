@@ -1,11 +1,13 @@
 {% load ui %}{% comment %}
 The one next step (ui.pages.NextStep: title, text, action, tone), at the top
-of a page or card: the step in words and the button that does it.
+of a page or card: the step in words and the button that does it; one of
+several, how far along they are under the words (progress, its bar at percent).
 {% endcomment %}<div class="el-next-step el-next-{{ step.tone|default:"brand" }}">
     <span class="el-next-ic">{% if step.tone == "warn" or step.tone == "bad" %}{% icon "alert" size=16 %}{% else %}{% icon "arrow" size=16 %}{% endif %}</span>
     <div class="el-next-text">
         <b>{{ step.title }}</b>
         {% if step.text %}<span>{{ step.text }}</span>{% endif %}
+        {% if step.progress %}<span class="el-next-progress">{% include "ui/components/bar.html" with percent=step.percent css="el-next-bar" track="el-next-track" %}<span>{{ step.progress }}</span></span>{% endif %}
     </div>
     {% if step.action %}{% include "ui/components/action.html" with action=step.action %}{% endif %}
 </div>

@@ -9,7 +9,8 @@ Reading, over a window [start, end) of the dashboard, one query (the stations jo
   uptime row has no stream check).
 - Its downtime is the part of its outages inside that; an outage still open runs until now.
 - Uptime = 1 − downtime / watched time, over every station together (a station down 1 h of 100 station-hours: 99 %).
-- Per bucket: the minutes down; a bucket nobody was watched in (before the log began, after now) is a gap.
+- Per bucket: the percent up (and the minutes down); a bucket nobody was watched in (before the log began, after
+  now) is a gap, and the card says from when it is measured (measured_since) instead of drawing 100 % or 0 %.
 - The period compared with is clipped to the same length as the current one so far (this week until now against
   last week until the same moment), and compared only once the log covers all of it (a few hours of it would read
   as 100 %).
@@ -30,6 +31,7 @@ from superapp.apps.admin_portal.ui.dashboard.periods import next_bucket
 
 from ..models import Stations, StationOutage
 from . import overview_cache, station_health
+from .all_clear import AllClear, no_outages
 
 LOG_KEPT = timedelta(days=365)
 LOG_MIGRATION = ('radio_crestin', '0096_station_outages')
@@ -72,10 +74,24 @@ def forget_old(now: datetime | None = None) -> int:
 
 
 @cache
-def log_started() -> datetime | None:
-    """When outages began to be recorded: when their table was made (its migration's time), once per process."""
+def _log_started() -> datetime:
     app, name = LOG_MIGRATION
-    return MigrationRecorder.Migration.objects.filter(app=app, name=name).values_list('applied', flat=True).first()
+    found = MigrationRecorder.Migration.objects.filter(app=app, name=name).values_list('applied', flat=True).first()
+    if found is None:
+        raise LookupError(name)  # not kept: a process that asks before the migration ran asks again
+    return found
+
+
+def log_started() -> datetime | None:
+    """When outages began to be recorded: when their table was made (its migration's time), read once per process
+    once it is known."""
+    try:
+        return _log_started()
+    except LookupError:
+        return None
+
+
+log_started.cache_clear = _log_started.cache_clear
 
 
 @dataclass(frozen=True)
@@ -149,23 +165,23 @@ def _percent(down: float, watched: float) -> float | None:
 class Uptime:
     value: float | None  # percent up over the window (None: nobody watched in it)
     previous: float | None
-    points: list  # [(bucket, minutes down | None)]
+    points: list  # [(bucket, percent up | None)]
     compare_points: list
     outages: int  # how many outages overlap the window
+    measured_since: datetime | None = None  # when the log began, if inside the window: the buckets before are gaps
 
     @property
     def empty(self) -> bool:
         return self.value is None and self.previous is None
 
 
-def _bucket_minutes(buckets, interval, outages, watched, limit_start, limit_end, now) -> list[tuple]:
+def _bucket_percent(buckets, interval, outages, watched, limit_start, limit_end, now) -> list[tuple]:
+    """Each bucket's percent up; None for a bucket nobody was watched in."""
     points = []
     for bucket in buckets:
         start, end = max(bucket, limit_start), min(next_bucket(bucket, interval), limit_end)
-        if _watched_seconds(watched, start, end, now) <= 0:
-            points.append((bucket, None))
-            continue
-        points.append((bucket, round(_down_seconds(outages, watched, start, end, now) / 60)))
+        seconds = _watched_seconds(watched, start, end, now)
+        points.append((bucket, _percent(_down_seconds(outages, watched, start, end, now), seconds)))
     return points
 
 
@@ -183,19 +199,20 @@ def _uptime(station_ids, window, now) -> Uptime:
     current = [outage for outage in outages if outage.overlap(window.start, window.end, now) > 0]
     value = _percent(_down_seconds(outages, watched, window.start, window.end, now),
                      _watched_seconds(watched, window.start, window.end, now))
-    points = _bucket_minutes(window.buckets(), window.interval, outages, watched, window.start, window.end, now)
+    points = _bucket_percent(window.buckets(), window.interval, outages, watched, window.start, window.end, now)
     began = log_started()
+    since = _measured_since(window)
     if not window.compared or began is None or began > window.compare_start:
-        return Uptime(value, None, points, [], len(current))
+        return Uptime(value, None, points, [], len(current), since)
     then = window.compare_start + (now - window.start)  # the same moment of the period compared with
     previous = _percent(_down_seconds(outages, watched, window.compare_start, window.compare_end, then),
                         _watched_seconds(watched, window.compare_start, window.compare_end, then))
-    earlier = _bucket_minutes(window.compare_buckets(), window.interval, outages, watched, window.compare_start,
+    earlier = _bucket_percent(window.compare_buckets(), window.interval, outages, watched, window.compare_start,
                               window.compare_end, then)
-    compare_points = [(bucket, minutes) for (bucket, _now), (_then, minutes) in zip(points, earlier, strict=False)]
-    if not any(minutes is not None for _bucket, minutes in compare_points):
-        return Uptime(value, None, points, [], len(current))
-    return Uptime(value, previous, points, compare_points, len(current))
+    compare_points = [(bucket, percent) for (bucket, _now), (_then, percent) in zip(points, earlier, strict=False)]
+    if not any(percent is not None for _bucket, percent in compare_points):
+        return Uptime(value, None, points, [], len(current), since)
+    return Uptime(value, previous, points, compare_points, len(current), since)
 
 
 @dataclass(frozen=True)
@@ -230,12 +247,21 @@ def per_station(station_ids, start: datetime, end: datetime, now: datetime | Non
     return sorted(rows, key=lambda row: (-row.down_seconds, row.title))
 
 
-def most_down(station_ids, window, now: datetime | None = None, shown: int = LISTED) -> Rows:
-    """The stations down longest in the window (those down at all), kept a minute."""
+def _measured_since(window) -> datetime | None:
+    began = log_started()
+    return began if began is not None and began > window.start else None
+
+
+def most_down(station_ids, window, now: datetime | None = None, shown: int = LISTED) -> Rows | AllClear:
+    """The stations down longest in the window (those down at all); none down: that they all stayed on air. Kept a
+    minute."""
     now = now or timezone.now()
 
     def compute():
-        down = [row for row in per_station(station_ids, window.start, window.end, now) if row.down_seconds > 0]
+        stations = per_station(station_ids, window.start, window.end, now)
+        down = [row for row in stations if row.down_seconds > 0]
+        if stations and not down:
+            return no_outages(len(stations), _measured_since(window))
         return Rows(down[:shown], len(down))
 
     key = f'uptime:most:{_ids(station_ids)}:{window.key()}'
@@ -254,10 +280,13 @@ class OutageRow:
         return duration(self.seconds)
 
 
-def latest_outages(station_ids, window, now: datetime | None = None, shown: int = LISTED) -> Rows:
-    """The latest outages that overlap the window, the newest first: station, when, how long (one query)."""
+def latest_outages(station_ids, window, now: datetime | None = None, shown: int = LISTED) -> Rows | AllClear:
+    """The latest outages that overlap the window, the newest first: station, when, how long; none: that the stations
+    stayed on air (one query)."""
     now = now or timezone.now()
     watched, outages = _load(station_ids, window.start, window.end)
+    if watched and not outages:
+        return no_outages(len(watched), _measured_since(window))
     titles = {station.pk: station.title for station in watched}
     outages.sort(key=lambda outage: outage.started_at, reverse=True)
     rows = [OutageRow(titles[outage.station_id], outage.started_at, outage.ended_at,

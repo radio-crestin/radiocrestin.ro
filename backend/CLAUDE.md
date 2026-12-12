@@ -189,7 +189,9 @@ class MyModelAdmin(SuperAppModelAdmin):
   `ListOnStationPage`); Station groups is the Stations section's second tab (`STATIONS_SECTION`), as
   Announcements' categories. A title must fit in Romanian (about 145 px of text, ~22 letters; check in the
   browser): one that doesn't gets the sidebar's own wording,
-  `pgettext_lazy("sidebar", ...)` (sidebar.py's `SHORT_TITLES` for the shared apps' pages).
+  `pgettext_lazy("sidebar", ...)` (sidebar.py's `SHORT_TITLES` for the shared apps' pages). A station's note for
+  staff ("Disabled: plays AI-generated music") is its newest pinned record note (admin_portal's notes), in its page's
+  header and the list's tip (`admin/station_notes.py`); never a station field, so it can't reach partners or the API.
 - Users is the one place for people (`radio_crestin/admin/people.py`, which replaces the authentication app's user and
   invitation admins): an "Access" badge (Administrator, Staff, Partner or Producer, and a partner's login not invited
   yet or invited, as the owner's page says) and the views Staff, Partners and Invited; a person's page shows their
@@ -228,7 +230,8 @@ def extend_superapp_settings(main_settings):
   its stations.
 - The agreements' API (`views/agreements_api.py`, the website's old page) still answers this release, deprecated:
   it sends back only public details, never the owner's legal details or the representative's.
-- An answer never changes a station by itself. Changes to a station's name, site, contacts, Facebook page or logo,
+- An answer never changes a station by itself. Changes to a station's name, site, contacts, Facebook page, logo,
+  description, its button or RSS feed (the last three from the partner portal only),
   or to the owner's public contacts, flag the agreement "Changes to review"; "Review changes" applies the ticked
   ones (`services/agreement_changes.py`; a station's stream address, required, is only shown: changed by hand). The
   owner's legal details and representative go into the owner at once. A station to add becomes a "New station"

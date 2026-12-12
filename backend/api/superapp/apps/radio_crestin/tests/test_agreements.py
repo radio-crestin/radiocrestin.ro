@@ -245,6 +245,12 @@ class ApiTests(AgreementTestCase):
                                     legal_name='Ion Popescu'))
         self.assertEqual(response.status_code, 200, response.content)
 
+    def test_an_individuals_address_is_optional_an_organizations_is_not(self):
+        self.assertEqual(self.post(accept(address='')).json()['errors'], {'address': 'required'})
+        response = self.post(accept(owner_type='individual', tax_id='', representative_role='', address='',
+                                    legal_name='Ion Popescu'))
+        self.assertEqual(response.status_code, 200, response.content)
+
     def test_invalid_values(self):
         errors = self.post(accept(owner_type='king', representative_email='nope', website='http://',
                                   legal_name='x' * 201)).json()['errors']
@@ -419,6 +425,12 @@ class AdminTests(AgreementTestCase):
         self.assertIn('Asociația Speranța', csv)
         self.assertIn('waiting', csv)
 
+    def test_the_evidence_copes_with_a_person_without_an_address(self):
+        agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept(
+            owner_type='individual', tax_id='', representative_role='', address='', legal_name='Ion Popescu'))))
+        report = self.client.get(reverse('admin:radio_crestin_agreement_evidence_report'))
+        self.assertContains(report, '<tr><th>Address</th><td>România</td></tr>')
+
     def test_csv_cells_cannot_become_formulas(self):
         agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept(
             legal_name='=HYPERLINK("http://evil")', address='+40 Str. Mare'))))
@@ -530,7 +542,7 @@ class ProducerTests(TestCase):
         self.assertIn('catalogue', body['values'])
         self.assertNotIn('stream_url', body['values'])
         self.assertEqual([c['text'] for c in body['consents']], [c.ro for c in PRODUCER.consents])
-        self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/'))
+        self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/2026-12-09/'))  # the text it accepted
 
     def test_it_must_say_where_the_songs_are_and_tick_its_own_confirmations(self):
         errors = self.client.post(url(self.agreement.code), produce(catalogue='', consents=['terms'])).json()['errors']

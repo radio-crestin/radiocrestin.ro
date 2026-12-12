@@ -627,6 +627,8 @@ class UIChangeListMixin:
             return None
         label = self.ui_add_label or _("Add %(name)s") % {"name": self.opts.verbose_name}
         attrs = dict(getattr(self, "ui_add_attrs", dict)())  # the add dialog
+        if "data-ui-drawer" in attrs or "data-ui-dialog" in attrs:
+            attrs["data-ui-rows"] = containers.form_rows(self, request)  # its skeleton while it loads
         attrs["data-ui-primary"] = ""
         attrs["data-hotkey"] = "n"
         return Action(label, href=self._ui_url("add"), icon="plus", variant="primary", kbd="N", attrs=attrs)
@@ -749,8 +751,10 @@ class UIDetailMixin:
       activity" (notes, events and the creation: ui/timeline.py, with "+ Add note" when `ui_notes`) and "Events"
       (the admin's edits).
 
-    On narrower screens one column: the rail, the main column, then the activity. `ui_activity_aside = False` keeps
-    the activity at the end of the main column, where it used to be; `ui_activity_first = True` puts it first there.
+    On narrower screens one column: the rail, the main column, then the activity; on a phone too, so a record's own
+    numbers (a `ui-aside` fieldset, an `aside` card from get_ui_cards) sit right under the header there, with no
+    class to add. `ui_activity_aside = False` keeps the activity at the end of the main column, where it used to be;
+    `ui_activity_first = True` puts it first there.
 
     get_object_actions(request, obj)     [ObjectAction]: the header's buttons and menu, the list row's "…"
     get_ui_details(request, obj)         [DetailRow]: rows of the rail's "Details"; a row labelled "ID" (a public
@@ -763,7 +767,10 @@ class UIDetailMixin:
     get_ui_detail_sections(request, obj) [DetailSection]: rail sections after "Details" ("Customer")
     ui_field_edit_url(request, obj, name) a DetailRow's `edit`: that field alone in a dialog ("Edit ✎")
     get_ui_timeline(request, obj)        [TimelineEntry]: what happened (default ui/timeline.py timeline())
-    get_ui_next_step(request, obj)       NextStep: the one thing to do, on top
+    get_ui_next_step(request, obj)       NextStep: the one thing to do, on top of the main column
+    ui_next_step_first                   True: the next step right under the header, across the page, before the
+                                         key facts (a step to take before anything else: a review; radiocrestin.ro,
+                                         for upstream)
     get_ui_detail_title(request, obj)    the record's name (default str(obj))
     get_ui_detail_summary(request, obj)  one plain sentence under the facts
     get_ui_detail_badges(request, obj)   [(tone, text)]: the header's badges (none: the list's status column)
@@ -820,6 +827,7 @@ class UIDetailMixin:
     ui_activity: ClassVar[bool] = True
     ui_activity_aside: ClassVar[bool] = True
     ui_activity_first: ClassVar[bool] = False
+    ui_next_step_first: ClassVar[bool] = False
     ui_metadata_field: ClassVar[str | None] = None
     ui_activity_title: ClassVar[Any] = None
     ui_events: ClassVar[bool] = True
@@ -1008,6 +1016,11 @@ class UIDetailMixin:
             *record.inline_modules(self, request, obj, context.get("inline_admin_formsets")),
             *record.related_modules(self, request, obj),
         ]
+        details_edit = (
+            record_actions.edit_url(self, obj)
+            if can_change and self.ui_edit_action is True and any(m.edit for m in modules)
+            else ""
+        )
         found = {
             "ui_record": obj,
             "ui_page": PageHeader(
@@ -1025,11 +1038,8 @@ class UIDetailMixin:
             "ui_rail_modules": [module for module in modules if module.aside],
             "ui_details_rows": details,
             "ui_details_shown": self.ui_details_shown,
-            "ui_details_edit": (
-                record_actions.edit_url(self, obj)
-                if can_change and self.ui_edit_action is True and any(m.edit for m in modules)
-                else ""
-            ),
+            "ui_details_edit": details_edit,
+            "ui_details_edit_rows": containers.adminform_rows(adminform) if details_edit else "",
             "ui_eyebrow": record.eyebrow(self, context) if self.ui_eyebrow else None,
             "ui_detail_badge": status_badge,
             "ui_table_modules": table_modules,
@@ -1044,6 +1054,7 @@ class UIDetailMixin:
                 else ""
             ),
             "ui_next_step": self.get_ui_next_step(request, obj),
+            "ui_next_step_first": self.ui_next_step_first,
             "ui_header_actions": record_actions.header_actions(record_actions.object_actions(self, request, obj)),
             "ui_detail_status": self.get_ui_detail_status(request, obj),
             "ui_activity_on": self.ui_activity,

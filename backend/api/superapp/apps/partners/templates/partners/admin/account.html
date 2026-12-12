@@ -20,7 +20,7 @@ views/pages.py SectionDialogMixin), which, saved, loads only its section again: 
     </section>
     {% partialdef account-owner inline %}
     <section class="el-card" id="account-owner">
-        <div class="el-card-head"><h2>{% translate "Owner" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_owner' %}" data-ui-dialog data-no-prefetch>{% translate "Change" %}</a></div>
+        <div class="el-card-head"><h2>{% translate "Owner" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_owner' %}" data-ui-dialog data-ui-title="{% translate "Owner" %}" data-ui-size="md" data-ui-rows="{{ dialog_rows.owner }}" data-no-prefetch>{% translate "Change" %}</a></div>
         <div class="el-card-body">
             <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
                 <div><dt class="el-hint">{% translate "Name" %}</dt><dd class="m-0 text-text">{{ legal.legal_name|default:"—" }}</dd></div>
@@ -32,7 +32,7 @@ views/pages.py SectionDialogMixin), which, saved, loads only its section again: 
     {% if contacts is not None %}
     {% partialdef contacts inline %}
     <section class="el-card" id="contacts">
-        <div class="el-card-head"><h2>{% translate "Public contacts" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_contacts' %}" data-ui-dialog data-no-prefetch>{% translate "Change" %}</a></div>
+        <div class="el-card-head"><h2>{% translate "Public contacts" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_contacts' %}" data-ui-dialog data-ui-title="{% translate "Public contacts" %}" data-ui-rows="{{ dialog_rows.contacts }}" data-no-prefetch>{% translate "Change" %}</a></div>
         <div class="el-card-body el-stack">
             <p class="m-0 text-text-2">{% translate "Shown for your stations that have no contact details of their own." %}</p>
             <dl class="grid grid-cols-1 md:grid-cols-3 gap-4 m-0">
@@ -51,7 +51,7 @@ views/pages.py SectionDialogMixin), which, saved, loads only its section again: 
     {% if review_emails is not None %}
     {% partialdef account-emails inline %}
     <section class="el-card" id="account-emails">
-        <div class="el-card-head"><h2>{% translate "Emails" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_emails' %}" data-ui-dialog data-no-prefetch>{% translate "Change" %}</a></div>
+        <div class="el-card-head"><h2>{% translate "Emails" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_emails' %}" data-ui-dialog data-ui-title="{% translate "Emails" %}" data-ui-rows="{{ dialog_rows.emails }}" data-no-prefetch>{% translate "Change" %}</a></div>
         <div class="el-card-body">
             <dl class="m-0"><div><dt class="el-hint">{% translate "An email for each new review with a message" %}</dt><dd class="m-0 text-text">{% if review_emails %}{% translate "On" %}{% else %}{% translate "Off" %}{% endif %}</dd></div></dl>
         </div>

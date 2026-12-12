@@ -11,7 +11,8 @@ answers this release, deprecated.
   - `name`: what we call it (the main station's name at first); `email`: where we write to it (the update emails).
   - Its legal details: `owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
     `rights_info`, and its representative (`representative_name`, `_role`, `_phone`). Private: never sent back by any
-    API. No representative's email since 2026-12-11 (migration 0096): the partner's login is the address; an
+    API. `rights_info` is a line per licence or choice ("UCMR-ADA: nr. 123/2025", "Difuzăm doar conținut propriu",
+    "Altele: …"; radio_crestin `widgets/rights.py`). An individual's address and phone are optional. No representative's email since 2026-12-11 (migration 0096): the partner's login is the address; an
     answer keeps the email the old page asked for (evidence). `owner_type` is `organization` (a company, an association, a church: any legal entity,
     which names a representative) or `individual` (its own representative). Until 2026-12-11 it could also be
     `company`: owners were moved to `organization` (migration 0094); answers keep `company` as signed, shown as
@@ -110,6 +111,8 @@ Retired with the website's update page: [retired-website-update-page.md](retired
 
 - **Accept**: the owner's legal details and representative go into the owner record at once (they are never
   shown). The public details, the owner's public contacts and each station's, wait for an admin's review
-  ("Review changes" on the owner). Each new station becomes a "New station" contact message linked to the
+  ("Review changes" on the owner). The partner portal also sends a station's description, its button's text and
+  link and its RSS feed (`agreements.STATION_DESCRIPTION_FIELDS`, `AgreementAnswerStation` since 2026-12-12; the
+  website's page never did): reviewed the same way, and, as the site, an empty one changes nothing. Each new station becomes a "New station" contact message linked to the
   owner, which an admin turns into a station.
 - **Decline**: every station of the owner is removed from every app and the website (`Stations.platforms`).

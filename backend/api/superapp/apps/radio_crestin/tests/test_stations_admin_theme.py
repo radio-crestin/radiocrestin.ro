@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from superapp.apps.admin_portal.ui.containers import section_slug
+from superapp.apps.admin_portal.ui.notes import Note
 
 from ..admin import station_display as show
 from ..admin.stations import StationsAdmin
@@ -171,7 +172,7 @@ class StationPageTests(StationsThemeTestCase):
 
     def test_the_sections_come_in_the_order_staff_look_for_things(self):
         html = self.client.get(change(Stations, 0)).content.decode()
-        titles = ('Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Reviews', 'Technical',
+        titles = ('Station', 'Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Reviews', 'Technical',
                   'Recent activity')
         places = [html.index(f'>{title}</h2>') for title in titles]
         self.assertEqual(places, sorted(places))
@@ -180,9 +181,16 @@ class StationPageTests(StationsThemeTestCase):
 
     def test_the_header_shows_the_logo_and_the_tab_names_the_list(self):
         html = self.client.get(change(Stations, 0)).content.decode()
-        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-listening"')]
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-station"')]
         self.assertIn('src="https://example.com/logo.png"', head)
         self.assertRegex(html, r'<title>\s*Aripi Spre Cer \| Stations \| ')
+
+    def test_the_header_repeats_no_section_row(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-station"')]
+        self.assertNotIn('class="el-facts"', head)  # the type is the Station section's, the ID the Technical's
+        station = html[html.index('id="ui-station"'):html.index('id="ui-listening"')]
+        self.assertRegex(station, r'Type</dt>\s*<dd>Radio')
 
     def test_the_header_says_since_when_and_nothing_is_said_twice(self):
         Stations.objects.filter(pk=0).update(title='Aripi Spre Cer')
@@ -193,9 +201,83 @@ class StationPageTests(StationsThemeTestCase):
         self.assertEqual(html.count('Listeners now'), 1)
         self.assertNotIn('>Now playing</h2>', html)  # the header's, not a section's
 
+    def test_a_disabled_private_station_says_both_in_the_header_and_nothing_plays(self):
+        Stations.objects.filter(pk=self.off.pk).update(is_public=False)
+        html = self.client.get(change(Stations, self.off.pk)).content.decode()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-station"')]
+        self.assertIn('>Disabled</span>', head)
+        self.assertIn('>Private</span>', head)
+        self.assertNotIn('Listeners now', head)  # its last report is old: Metadata has it
+        private = self.client.get(change(Stations, self.private.pk)).content.decode()
+        self.assertEqual(private[:private.index('id="ui-station"')].count('>Private</span>'), 1)  # the state
+
+    def test_the_sections_say_every_setting_both_ways(self):
+        html = self.client.get(change(Stations, self.off.pk)).content.decode()
+        listening = html[html.index('id="ui-listening"'):html.index('id="ui-public"')]
+        self.assertRegex(listening, r'Uptime checks</dt>\s*<dd[^>]*>\s*On')
+        platforms = html[html.index('id="ui-platforms"'):html.index('id="ui-reviews"')]
+        self.assertRegex(platforms, r'Enabled</dt>\s*<dd[^>]*>\s*No')
+        self.assertIn('The apps and the website leave it out.', platforms)
+        live = self.client.get(change(Stations, 0)).content.decode()
+        self.assertRegex(live[live.index('id="ui-platforms"'):], r'Enabled</dt>\s*<dd[^>]*>\s*Yes')
+
+    # Each fieldset's fields as its section's row labels (the page's words), and which rows the page reads them in.
+    FIELD_ROWS = {
+        'Station': ('Title', 'Type', 'Apps refresh it every'),
+        'Listening': ('Stream URL', 'Live transcoding', 'Audio gain', 'Uptime checks'),
+        'Public details': ('Website', 'Email', 'Public phone', 'WhatsApp', 'Facebook page', 'Description button',
+                           'Description link', 'RSS feed', 'Feature the latest post', 'Logo', 'Logo URL',
+                           'Description'),
+        'Owner': ('Owner',),
+        'Metadata': ('Song changes detected by', 'Scraped every', 'Title offset'),
+        'Platforms': ('Enabled', 'Visibility', 'Shows on', 'Order'),
+        'Technical': ('Slug', 'Latest uptime check', 'Latest now playing'),
+    }
+
+    def test_every_field_of_the_form_is_a_row_of_its_section_even_empty(self):
+        """Nothing is visible or editable only through "Edit station": each fieldset's section reads all its fields
+        (an empty one "—"), so its pencil edits what it shows."""
+        Stations.objects.filter(pk=self.playlist.pk).update(website='', description='', rss_feed='', thumbnail_url='',
+                                                            description_link='', description_action_title='')
+        html = self.client.get(change(Stations, self.playlist.pk)).content.decode()
+        keys = {'Station': 'station', 'Listening': 'listening', 'Public details': 'public', 'Owner': 'owner',
+                'Metadata': 'metadata', 'Platforms': 'platforms', 'Technical': 'technical'}
+        for title, labels in self.FIELD_ROWS.items():
+            start = html.index(f'id="ui-{keys[title]}"')
+            section = html[start:html.index('</section>', start)]
+            for label in labels:
+                with self.subTest(section=title, label=label):
+                    self.assertIn(f'<dt>{label}</dt>', section)
+        public = html[html.index('id="ui-public"'):]
+        self.assertRegex(public, r'RSS feed</dt>\s*<dd><span class="el-muted">—</span>')
+        fieldsets = {str(name): options['fields'] for name, options in StationsAdmin.fieldsets}
+        read_in_hints = {'id3_metadata_delay_offset_auto', 'id3_metadata_delay_offset_measured_at',  # Title offset's
+                         'visible_to_devices', 'allowed_platforms', 'platforms_display',  # Visibility, Shows on
+                         'update_page_display'}  # Owner's link, for who sees agreements
+        for title, fields in fieldsets.items():
+            with self.subTest(fieldset=title):
+                self.assertIn(title, self.FIELD_ROWS)
+                self.assertGreaterEqual(len(self.FIELD_ROWS[title]), len(set(fields) - read_in_hints))
+
+    def test_the_whole_form_is_in_the_menu_with_its_key_not_a_header_button(self):
+        header = self.client.get(change(Stations, 0)).context['ui_header_actions']
+        self.assertNotIn('Edit station', [str(action.label) for action in header.buttons])
+        edits = [action for section in header.menu for action in section.actions if str(action.label) == 'Edit station']
+        self.assertEqual(len(edits), 1)
+        edit = edits[0]
+        self.assertEqual(edit.shortcut, 'E')
+        self.assertTrue(edit.url.endswith('?_edit=1'))
+
+    def test_a_disabled_stations_phone_bar_leads_with_the_player(self):
+        Stations.objects.filter(pk=self.off.pk).update(transcode_enabled=True)
+        header = self.client.get(change(Stations, self.off.pk)).context['ui_header_actions']
+        self.assertEqual(str(header.buttons[0].label), 'Scrape now')  # the header keeps it, disabled with its reason
+        self.assertEqual(str(header.phone_primary.label), 'Open player')
+        self.assertIn('Scrape now', [str(action.label) for action in header.phone_menu[0].actions])
+
     def test_each_section_edits_its_own_fields_in_a_dialog(self):
         html = self.client.get(change(Stations, 0)).content.decode()
-        for name in ('Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Technical'):
+        for name in ('Station', 'Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Technical'):
             with self.subTest(name=name):
                 url = change(Stations, 0, f'?_fieldset={section_slug(name)}')
                 self.assertIn(f'href="{url}" data-ui-dialog', html)
@@ -337,7 +419,7 @@ class SectionDialogTests(StationsThemeTestCase):
         html = self.client.get(change(Stations, self.private.pk)).content.decode()
         self.assertIn(f'href="{self.listening()}" data-ui-dialog data-ui-size="md"', html)
         self.assertNotIn(f'href="{self.listening()}" data-ui-drawer', html)
-        self.assertIn(change(Stations, self.private.pk, '?_edit=1'), html)  # all of it: the header's "Edit station"
+        self.assertIn(change(Stations, self.private.pk, '?_edit=1'), html)  # all of it: "Edit station" in "…"
 
     def test_the_dialog_holds_only_that_sections_fields(self):
         response = self.client.get(self.listening(), **DIALOG)
@@ -876,7 +958,7 @@ class NowPlayingOnTheStationPageTests(StationsThemeTestCase):
 
     def test_the_header_links_the_song_to_its_page(self):
         html = self.client.get(change(Stations, 0)).content.decode()
-        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-listening"')]
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-station"')]
         self.assertIn(change(Songs, self.zero.latest_station_now_playing.song_id), head)
         self.assertNotIn(change(StationsNowPlaying, self.zero.latest_station_now_playing_id), html)
 
@@ -910,3 +992,81 @@ class NowPlayingOnTheStationPageTests(StationsThemeTestCase):
         self.assertIn('Played at', history)
         self.assertIn('<time class="tabular-nums"', history)
         self.assertNotIn('25 results', history)  # its list leads back here: no "N results"
+
+
+class StationNoteTests(StationsThemeTestCase):
+    """A station's note for staff (admin/station_notes.py): the newest pinned record note, in the header, the
+    dialog that adds one, Recent activity's composer redrawing the header, and the list's mark and column."""
+    NOTE = 'Oprită: difuzează muzică generată de AI.'
+    DIALOG = {'HTTP_X_UI_CONTAINER': 'dialog', 'HTTP_HX_REQUEST': 'true'}
+
+    def note_url(self, station):
+        return reverse('admin:radio_crestin_stations_note', args=(station.pk,))
+
+    def head(self, station):
+        html = self.client.get(change(Stations, station.pk)).content.decode()
+        return html, html[html.index('id="ui-detail-head"'):html.index('id="ui-station"')]
+
+    def test_a_station_without_a_note_offers_add_note_in_its_header(self):
+        html, head = self.head(self.off)
+        self.assertIn(f'href="{self.note_url(self.off)}" data-ui-dialog', head)
+        self.assertIn('Add note', head)
+
+    def test_the_dialog_adds_a_pinned_note_that_the_header_shows_with_who_and_when(self):
+        dialog = self.client.get(self.note_url(self.off), **self.DIALOG)
+        self.assertEqual(dialog.status_code, 200)
+        self.assertContains(dialog, 'name="body"')
+        self.assertContains(dialog, 'partners never see it')
+        saved = self.client.post(self.note_url(self.off), {'body': self.NOTE}, **self.DIALOG)
+        self.assertEqual(saved.status_code, 204)
+        self.assertIn('ui:saved', saved['HX-Trigger'])
+        note = Note.objects.on(self.off).get()
+        self.assertTrue(note.pinned)
+        self.assertEqual(note.author, self.admin)
+        html, head = self.head(self.off)
+        self.assertIn(self.NOTE, head)
+        self.assertIn(note.author_name, head)
+        self.assertIn('Change note', head)
+        self.assertNotIn('el-note-card', html)  # the header says it: no yellow card in the rail
+
+    def test_the_pencil_starts_from_the_note_and_unchanged_text_adds_nothing(self):
+        Note.objects.create(record=self.off, author=self.admin, body=self.NOTE)
+        self.assertContains(self.client.get(self.note_url(self.off), **self.DIALOG), self.NOTE)
+        self.client.post(self.note_url(self.off), {'body': self.NOTE}, **self.DIALOG)
+        self.assertEqual(Note.objects.on(self.off).count(), 1)
+        self.client.post(self.note_url(self.off), {'body': 'Repornită după verificare.'}, **self.DIALOG)
+        self.assertEqual(Note.objects.on(self.off).count(), 2)  # the earlier one stays in Recent activity
+        _html, head = self.head(self.off)
+        self.assertIn('Repornită după verificare.', head)
+        self.assertNotIn(self.NOTE, head)
+
+    def test_an_empty_note_comes_back_with_its_error(self):
+        response = self.client.post(self.note_url(self.off), {'body': '  '}, **self.DIALOG)
+        self.assertEqual(response.status_code, 422)
+        self.assertFalse(Note.objects.on(self.off).exists())
+
+    def test_recent_activity_redraws_the_header_line(self):
+        url = reverse('admin:radio_crestin_stations_note_add', args=(self.off.pk,))
+        response = self.client.post(url, {'body': self.NOTE}, HTTP_HX_REQUEST='true')
+        html = response.content.decode()
+        self.assertIn('id="station-note" class="inline-flex flex-wrap items-center gap-x-2 gap-y-1" hx-swap-oob="true"',
+                      html)
+        self.assertIn(self.NOTE, html[html.index('id="station-note"'):])
+        self.assertTrue(html.rstrip().endswith('<div id="ui-rail-note" hx-swap-oob="true"></div>'))
+        note = Note.objects.on(self.off).get()
+        unpin = reverse('admin:radio_crestin_stations_note_pin', args=(self.off.pk, note.pk))
+        html = self.client.post(unpin, HTTP_HX_REQUEST='true').content.decode()
+        self.assertNotIn(self.NOTE, html[html.index('id="station-note"'):])  # unpinned: "Add note" again
+        self.assertIn('Add note', html[html.index('id="station-note"'):])
+
+    def test_the_list_marks_a_station_with_a_note_and_has_its_column_to_choose(self):
+        Note.objects.create(record=self.off, author=self.admin, body=self.NOTE)
+        Note.objects.create(record=self.down, author=self.admin, body='Doar în istoric.', pinned=False)
+        html = self.client.get(LIST).content.decode()
+        self.assertIn(f'data-tip="{self.NOTE}"', html)
+        self.assertNotIn('Doar în istoric.', html)  # an unpinned note isn't the station's note
+        self.assertIn('note_cell', StationsAdmin.default_hidden_columns)
+        cells = {row.pk: StationsAdmin.note_cell(None, row)
+                 for row in self.client.get(LIST).context['cl'].result_list}
+        self.assertEqual(cells[self.off.pk], self.NOTE)
+        self.assertIsNone(cells[self.down.pk])

@@ -1,5 +1,4 @@
 import json
-from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -13,7 +12,7 @@ from superapp.apps.radio_crestin.models import (
 from superapp.apps.radio_crestin.services import agreement_changes, agreements as rc
 
 from ..models import StationReview, StationReviewKind, TermsDecision, TermsDecisionMethod
-from ..services import station_reviews
+from ..services import answers, station_reviews
 from .helpers import ORGANIZATION, PortalTestCase, first_version, make_station, producer_agreement, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
@@ -86,6 +85,20 @@ class OnboardingTests(PortalTestCase):
         self.assertContains(self.name_owner(owner_type='company'), 'Choose one of the options.', status_code=422)
         self.assertContains(self.name_owner(tax_id=''), 'Fill in this field.', status_code=422)
 
+    def test_the_name_and_address_read_as_the_chosen_owner_types(self):
+        organization = self.name_owner(tax_id='').content.decode()  # an error: the page comes back with the choice
+        self.assertIn('>Organization&#x27;s name</label>', organization)
+        self.assertIn('placeholder="e.g. Elim Christian Association"', organization)
+        self.assertIn('>Registered office address</label>', organization)
+        person = self.name_owner(owner_type='individual', legal_name='').content.decode()
+        self.assertIn('>Full name</label>', person)
+        self.assertIn('placeholder="e.g. Ion Popescu"', person)
+        self.assertIn('>Home address (optional)</label>', person)
+        self.assertNotIn('Organization&#x27;s name</label>', person)
+        # The page switches them as the radio changes (admin.js): every type's words, from the page itself.
+        self.assertIn('data-owner-wording="{&quot;legal_name&quot;: {&quot;id&quot;: &quot;id_legal_name&quot;', person)
+        self.assertIn('&quot;organization&quot;: [&quot;Organization&#x27;s name&quot;', person)
+
     def test_an_organization_names_its_representative_without_an_email(self):
         self.name_owner()
         page = self.client.get(reverse('admin:partners_start_representative')).content.decode()
@@ -121,6 +134,52 @@ class OnboardingTests(PortalTestCase):
         answer = AgreementAnswer.objects.get()
         self.assertEqual(confirmation_email(answer).to, ['radio@exemplu.test'])
         self.assertIn('Ana Exemplu <radio@exemplu.test>', team_email(answer).body)
+
+    def test_a_persons_address_and_phone_are_optional_an_organizations_are_not(self):
+        organization = self.name_owner(address='', representative_phone='')
+        self.assertEqual(organization.status_code, 422)
+        self.assertContains(organization, 'id="id_address_error"', status_code=422)
+        self.assertContains(organization, 'id="id_representative_phone_error"', status_code=422)
+        self.assertContains(organization, '>Contact phone</label>', status_code=422)
+        person = self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='', address='',
+                                 representative_phone='')
+        self.redirects_to(person, 'admin:partners_start_terms')
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('>Home address (optional)</label>', page)
+        self.assertIn('>Contact phone (optional)</label>', page)
+        with patch(EMAILS):
+            self.accept_terms()
+        from superapp.apps.radio_crestin.models import Agreement
+
+        from ..services import answers
+
+        agreement = Agreement.objects.get(pk=self.agreement.pk)  # its latest answer read again
+        self.assertTrue(answers.ownership_complete(agreement))
+        self.assertEqual((agreement.owner.address, agreement.owner.representative_phone), ('', ''))
+
+    def test_rights_are_a_list_of_choices_kept_as_text(self):
+        both = self.name_owner(rights_info=['own_content', 'upfr'])
+        self.assertContains(both, 'leaves the other options out', status_code=422)
+        self.assertContains(both, 'value="upfr" id="id_rights_info_2" checked', status_code=422)
+        self.assertContains(both, 'name="rights_info-upfr" value="nr. 12/2024"', status_code=422)
+        self.assertContains(self.name_owner(rights_info=[]), 'Choose at least one option.', status_code=422)
+        self.assertContains(self.name_owner(rights_info=['other']), 'Write which other rights or licences.',
+                            status_code=422)
+        self.name_owner(rights_info=['ucmr_ada', 'upfr', 'other'], **{'rights_info-ucmr_ada': 'nr. 1/2025',
+                                                                       'rights_info-other': 'Contract cu artiștii'})
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.draft['owner']['rights_info'],
+                         'UCMR-ADA: nr. 1/2025\nUPFR: nr. 12/2024\nAltele: Contract cu artiștii')
+
+    def test_the_rights_given_before_are_ticked_again(self):
+        owner = self.agreement.owner
+        owner.rights_info = 'CREDIDAM: nr. 3/2021\nLicență veche, scrisă de mână'
+        owner.save(update_fields=['rights_info'])
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('value="credidam" id="id_rights_info_1" checked', page)
+        self.assertIn('name="rights_info-credidam" value="nr. 3/2021"', page)
+        self.assertIn('value="other" id="id_rights_info_4" checked', page)
+        self.assertIn('>Licență veche, scrisă de mână</textarea>', page)
 
     def test_an_individual_has_no_representative_step(self):
         self.redirects_to(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='',
@@ -173,7 +232,9 @@ class StationReviewTests(PortalTestCase):
                 'public_email': '', 'phone': '', 'whatsapp': '', **overrides}
 
     def confirm(self, station):
-        return self.client.post(reverse('admin:partners_partnerstation_confirm', args=(station.pk,)))
+        """Its review sent back unchanged: the details are confirmed."""
+        return self.client.post(reverse('admin:partners_partnerstation_confirm', args=(station.pk,)),
+                                answers.station_values(self.agreement, station))
 
     def pending(self):
         return {station.slug for station in station_reviews.pending(self.agreement.owner)}
@@ -185,22 +246,27 @@ class StationReviewTests(PortalTestCase):
         self.assertEqual(Stations.objects.filter(owner=self.agreement.owner).filter(
             station_reviews.needs_review_q()).count(), 3)
 
-    def test_the_guides_old_addresses_go_to_my_stations_or_the_station(self):
+    def test_the_guides_old_addresses_go_to_my_stations_or_the_stations_review(self):
         self.assertRedirects(self.client.get('/portal/partener/incepe/statii/'),
                              reverse('admin:partners_partnerstation_changelist'), fetch_redirect_response=False)
         self.assertRedirects(self.client.get(f'/portal/partener/incepe/statii/{self.doi.pk}/'),
-                             reverse('admin:partners_partnerstation_change', args=(self.doi.pk,)),
+                             f"{reverse('admin:partners_partnerstation_change', args=(self.doi.pk,))}?review=1",
                              fetch_redirect_response=False)
 
-    def test_saving_its_details_reviews_it_and_records_who_and_when(self):
+    def test_saving_a_section_reviews_it_and_records_who_and_when(self):
+        public = reverse('admin:partners_partnerstation_section', args=(self.unu.pk, 'public'))
         with patch(EMAILS):
-            self.client.post(edit(self.unu.pk), self.form(self.unu, name='Radio Unu FM'), **DRAWER)
+            self.client.post(public, self.form(self.unu, name='Radio Unu FM'), **DIALOG)
         review = StationReview.objects.get(station=self.unu)
         self.assertEqual((review.kind, review.agreement, review.email, review.ip),
                          (StationReviewKind.SAVED, self.agreement, 'radio@exemplu.test', '127.0.0.1'))
         self.assertEqual(self.pending(), {'radio-doi', 'radio-trei'})
+        # Its review, changed: saved and confirmed (the lead, 2026-12-12).
+        with patch(EMAILS):
+            self.client.post(edit(self.trei.pk), self.form(self.trei, name='Radio Trei FM'), **DIALOG)
+        self.assertEqual(StationReview.objects.get(station=self.trei).kind, StationReviewKind.CONFIRMED)
         # An invalid form reviews nothing.
-        self.client.post(edit(self.doi.pk), self.form(self.doi, name=''), **DRAWER)
+        self.client.post(edit(self.doi.pk), self.form(self.doi, name=''), **DIALOG)
         self.assertIn('radio-doi', self.pending())
 
     def test_the_station_page_asks_for_it_and_the_details_are_correct_reviews_it(self):
@@ -235,7 +301,9 @@ class StationReviewTests(PortalTestCase):
         self.confirm(self.doi)
         home = self.client.get(reverse('admin:index'))
         self.assertContains(home, 'The station Radio Trei is waiting for your review: check what listeners see.')
-        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}"')
+        # Its page, its review open.
+        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}'
+                                  f'?review=1"')
         self.assertNotContains(home, f'href="{to_check}"')
         self.confirm(self.trei)
         self.assertNotContains(self.client.get(reverse('admin:index')), "Complete your stations")
@@ -302,7 +370,13 @@ DETAILS = 'admin:partners_partnerstation_details'  # the old page; a form posted
 
 
 def edit(station_id) -> str:
-    """The station's edit form: the drawer's address (a page without JavaScript)."""
+    """The station's whole form: its review (views/station_review.py; a page without JavaScript). The drawer of
+    2026-12-11 is gone (the user, 2026-12-12: each section's pencil changes it)."""
+    return reverse('admin:partners_partnerstation_confirm', args=(station_id,))
+
+
+def old_edit(station_id) -> str:
+    """The whole form's old drawer address (2026-12-11)."""
     return f"{reverse('admin:partners_partnerstation_change', args=(station_id,))}?_edit=1"
 
 
@@ -332,7 +406,7 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertContains(page, self.record(self.kids))
         self.assertContains(page, reverse('admin:partners_new_station'))
         record = self.client.get(self.record(self.kids))
-        self.assertContains(record, edit(self.kids.pk))
+        self.assertContains(record, reverse('admin:partners_partnerstation_section', args=(self.kids.pk, 'public')))
         self.assertContains(record, reverse('admin:partners_partnerstation_remove', args=(self.kids.pk,)))
         self.assertContains(record, 'In the apps' if self.kids.platforms else 'Not shown yet')
 
@@ -467,16 +541,17 @@ class StationOwnerPortalTests(PortalTestCase):
                 self.assertIn('el-input', html)
                 self.assertNotIn('el-input-lg', html)
 
-    def test_a_station_opens_its_page_and_edits_in_the_drawer(self):
-        # The user: "you will open the station from …/partnerstation/<id>/change/": a row opens the station's page,
-        # whose "Change details" opens the edit form in the right drawer.
+    def test_a_station_opens_its_page_with_no_whole_form(self):
+        # The user: "you will open the station from …/partnerstation/<id>/change/": a row opens the station's page;
+        # "remove the button modifica datele": each section's pencil changes its fields.
         page = self.client.get(reverse('admin:partners_partnerstation_changelist'))
         self.assertContains(page, reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
         self.assertNotContains(page, 'data-row-link data-ui-drawer')
         record = self.client.get(reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
         html = record.content.decode()
-        change = html[html.index(f'href="{edit(self.kids.pk)}"'.replace('&', '&amp;')):][:200]
-        self.assertIn('data-ui-drawer', change)  # "Change details"; the sections' pencils open their own dialogs
+        self.assertNotIn('Change details', html)
+        self.assertNotIn('_edit=1', html)
+        self.assertNotIn('data-ui-shortcut="e"', html)
         # The widgets' script is on the list before Alpine starts (a full load, never a boosted swap), with the
         # stream check's policy.
         from django.urls import resolve
@@ -486,53 +561,41 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertFalse(is_boost_safe(resolve(reverse('admin:partners_partnerstation_changelist'))))
         self.assertContains(page, 'radio_crestin/widgets/widgets.js')
         self.assertIn('blob:', page['Content-Security-Policy'])
-        # In the drawer: the frame, the station's fields at the admin's size, posting back into it.
-        drawer = self.client.get(edit(self.kids.pk), **DRAWER)
-        self.assertContains(drawer, 'data-ui-frame')
-        self.assertContains(drawer, 'Radio Exemplu Kids')
-        self.assertContains(drawer, 'hx-post="' + edit(self.kids.pk).replace('&', '&amp;') + '"')
-        self.assertNotContains(drawer, '<html')
-        self.assertNotContains(drawer, 'el-input-lg')
-        self.assertIn('blob:', drawer['Content-Security-Policy'])
+        # Its review, in the dialog: the frame, the station's fields at the admin's size, posting back into it.
+        dialog = self.client.get(edit(self.kids.pk), **DIALOG)
+        self.assertContains(dialog, 'data-ui-frame')
+        self.assertContains(dialog, 'Radio Exemplu Kids')
+        self.assertContains(dialog, 'hx-post="' + edit(self.kids.pk) + '"')
+        self.assertNotContains(dialog, '<html')
+        self.assertNotContains(dialog, 'el-input-lg')
+        self.assertIn('blob:', dialog['Content-Security-Policy'])
 
-    def test_saving_in_the_drawer_closes_it_and_an_invalid_form_stays(self):
+    def test_saving_in_the_review_loads_the_page_again_and_an_invalid_form_stays(self):
         invalid = self.client.post(edit(self.kids.pk), self.station_form(name='', stream_url=self.kids.stream_url),
-                                   **DRAWER)
+                                   **DIALOG)
         self.assertEqual(invalid.status_code, 422)
         self.assertContains(invalid, 'data-ui-frame', status_code=422)
         with patch(EMAILS):
             saved = self.client.post(edit(self.kids.pk), self.station_form(name='Kids FM',
-                                                                           stream_url=self.kids.stream_url), **DRAWER)
-        self.assertEqual(saved.status_code, 204)  # over the record page: it shows the change
-        self.assertIn('ui:saved', saved['HX-Trigger'])
-        # Over the list: the drawer closes, only the rows load again, and the toast says what happens next.
-        list_url = 'http://testserver' + reverse('admin:partners_partnerstation_changelist')
-        with patch(EMAILS):
-            saved = self.client.post(edit(self.kids.pk), self.station_form(name='Kids FM 2',
-                                                                           stream_url=self.kids.stream_url),
-                                     HTTP_HX_CURRENT_URL=list_url, HTTP_HX_REQUEST='true', **DRAWER)
-        self.assertEqual(json.loads(saved['HX-Trigger']), {'ui:saved': {'refresh': ['ui-results']}})
-        self.assertContains(saved, 'We’ll review them before publishing them')
-        rows = self.client.get(reverse('admin:partners_partnerstation_changelist'), HTTP_HX_REQUEST='true',
-                               HTTP_HX_TARGET='ui-results')
-        self.assertContains(rows, 'Radio Exemplu Kids')
+                                                                           stream_url=self.kids.stream_url), **DIALOG)
+        self.assertEqual((saved.status_code, saved['HX-Redirect']), (204, self.record(self.kids)))
         self.agreement.refresh_from_db()
-        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids FM 2')
+        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids FM')
+        self.assertContains(self.client.get(self.record(self.kids)), 'We’ll review them before publishing them')
 
-    def test_the_old_details_address_opens_the_list_with_the_drawer(self):
-        with patch(EMAILS):  # a form posted from the old page still saves
+    def test_the_whole_forms_old_addresses_open_the_station_page(self):
+        with patch(EMAILS):  # a form posted from the old page, or the old drawer, still saves
             self.client.post(reverse(DETAILS, args=(self.kids.pk,)),
                              self.station_form(name='Kids Vechi', stream_url=self.kids.stream_url))
+            self.client.post(old_edit(self.station.pk), self.station_form(name='Exemplu Vechi'))
         self.agreement.refresh_from_db()
-        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids Vechi')
+        rows = {row.station_id: row.name for row in self.agreement.latest_answer.stations.all()}
+        self.assertEqual((rows[self.kids.pk], rows[self.station.pk]), ('Kids Vechi', 'Exemplu Vechi'))
         self.assertEqual(self.client.get(reverse(DETAILS, args=(make_station('radio-strain').pk,))).status_code, 404)
-        response = self.client.get(reverse(DETAILS, args=(self.kids.pk,)))
-        self.assertEqual(urlsplit(response['Location']).path, reverse('admin:partners_partnerstation_changelist'))
-        self.assertEqual(parse_qs(urlsplit(response['Location']).query)['drawer'], [edit(self.kids.pk)])
-        # The record page's "Change details" opens the same drawer.
-        record = self.client.get(self.record(self.kids))
-        self.assertContains(record, edit(self.kids.pk))
-        self.assertContains(record, 'radio_crestin/widgets/widgets.js')
+        for url in (reverse(DETAILS, args=(self.kids.pk,)), old_edit(self.kids.pk)):
+            with self.subTest(url):
+                self.assertRedirects(self.client.get(url), self.record(self.kids), fetch_redirect_response=False)
+        self.assertContains(self.client.get(self.record(self.kids)), 'radio_crestin/widgets/widgets.js')
 
     def test_another_partners_station_is_a_404_in_the_drawer_too(self):
         other = make_station('radio-altul', 'Radio Altul')
@@ -623,6 +686,12 @@ class ProducerOnboardingTests(PortalTestCase):
         self.sign_in(self.agreement)
         steps = self.client.get(reverse('admin:partners_start_owner')).content.decode()
         self.assertNotIn('Stations', steps.split('aria-label="Steps"', 1)[1].split('</ol>', 1)[0])
+        # A producer's rights: its own choices, not a radio's licences.
+        self.assertIn('I hold the rights to the songs I send', steps)
+        self.assertNotIn('UCMR-ADA', steps)
+        self.assertContains(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id='',
+                                            rights_info=['label']),
+                            'Write the record label&#x27;s or distributor&#x27;s name.', status_code=422)
         self.assertRedirects(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id=''),
                              reverse('admin:partners_start_terms'), fetch_redirect_response=False)
         with patch(EMAILS):
@@ -630,6 +699,7 @@ class ProducerOnboardingTests(PortalTestCase):
         answer = self.agreement.answers.latest('created_at')
         self.assertEqual((answer.legal_name, answer.representative_name, answer.representative_email),
                          ('Ana Cântăreața', 'Ana Cântăreața', ''))
+        self.assertEqual(answer.rights_info, 'Dețin drepturile asupra melodiilor trimise')
 
 
 class NoRepresentativeEmailTests(PortalTestCase):
@@ -672,6 +742,15 @@ class ProducerPortalTests(PortalTestCase):
             self.assertEqual(self.client.get(reverse(name)).status_code, 404, name)
         self.assertEqual(self.client.get(reverse('admin:partners_partnerstation_changelist')).status_code, 403)
 
+    def test_a_producer_changes_its_rights_in_my_account(self):
+        page = self.client.get(reverse('admin:partners_account_owner')).content.decode()
+        self.assertIn('value="own_rights" id="id_rights_info_0" checked', page)
+        with patch(EMAILS):
+            self.client.post(reverse('admin:partners_account_owner'), {
+                **ORGANIZATION, 'rights_info': ['label'], 'rights_info-label': 'Casa Exemplu'})
+        self.agreement.refresh_from_db()
+        self.assertEqual(self.agreement.latest_answer.rights_info, 'Prin casa de discuri sau distribuitor: Casa Exemplu')
+
     def test_no_review_emails_switch_for_a_producer(self):
         self.assertNotContains(self.client.get(reverse('admin:partners_account')), 'name="review_emails"')
 
@@ -703,17 +782,19 @@ class StationSectionDialogTests(PortalTestCase):
     def test_each_dialog_asks_only_its_fields(self):
         public = self.client.get(self.url('public'), **self.DIALOG).content.decode()
         self.assertIn('data-ui-frame', public)
-        for name in ('website', 'facebook', 'public_email', 'phone', 'whatsapp', 'logo'):
+        # Every field the page's "Public details" shows (the user, 2026-12-12: no whole form any more).
+        for name in ('name', 'website', 'facebook', 'public_email', 'phone', 'whatsapp', 'logo', 'description',
+                     'description_action_title', 'description_link', 'rss_feed'):
             self.assertIn(f'name="{name}"', public)
-        for name in ('stream_url', 'name'):
-            self.assertNotIn(f'name="{name}"', public)
+        self.assertNotIn('name="stream_url"', public)
         listening = self.client.get(self.url('listening'), **self.DIALOG).content.decode()
         self.assertIn('name="stream_url"', listening)
         self.assertNotIn('name="website"', listening)
 
     def test_saving_a_section_keeps_the_other_fields_and_reviews_the_station(self):
         with patch(EMAILS):
-            response = self.client.post(self.url('public'), {'website': 'https://nou.exemplu.test',
+            response = self.client.post(self.url('public'), {'name': self.station.title,
+                                                             'website': 'https://nou.exemplu.test',
                                                              'facebook': '', 'public_email': '', 'phone': '',
                                                              'whatsapp': ''}, **self.DIALOG)
         self.assertEqual(response.status_code, 204)
