@@ -85,13 +85,13 @@ class StationStatsTests(StatsTestCase):
         self.assertNotContains(card, 'el-chart-xmid')
         self.assertEqual(len(self.stats(self.main, days=30).context['days_chart'].categories), 30)
 
-    def test_all_statistics_open_the_home_for_this_station_and_period_in_a_new_tab(self):
+    def test_all_statistics_open_the_home_for_this_station_and_period(self):
         for days in (7, 30):
             with self.subTest(days=days):
                 card = self.stats(self.main, days=days)
                 url = card.context['home_url']
-                self.assertContains(card, f'href="{escape(url)}" target="_blank" rel="noopener"', count=1)
-                self.assertContains(card, 'All statistics<span class="sr-only"> (opens in a new tab)</span>')
+                self.assertContains(card, f'<a class="el-btn w-full justify-center mt-5" href="{escape(url)}">All statistics</a>', count=1)
+                self.assertNotContains(card, 'target="_blank"')
                 self.assertContains(card, '<div class="el-module-head"><h2 id="ui-station-stats-title">Statistics</h2></div>')
                 board = self.client.get(url).context['dashboard']  # one of the owner's two stations, these days
                 self.assertIn('Radio Unu', str(board.title))

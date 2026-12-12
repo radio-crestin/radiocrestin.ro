@@ -3,7 +3,7 @@ The numbers in a station owner's station page's right column (views/station_stat
 the period switch, the five numbers one a row (label, value, the change or why there is none), each a link to where
 it comes from; two compact bar charts, the average listeners each day and at each hour of the day (the busiest four
 hours in words); the most played songs; at the bottom "All statistics", the home for this station and these dates
-in a new tab. A period's link loads this card again in place and puts ?days= in the page's address (the lazy card
+(the same tab). A period's link loads this card again in place and puts ?days= in the page's address (the lazy card
 reads it). On a phone the column comes under the header, as on every record page. Context: station, summary, numbers (Stat),
 periods, days_chart and hours_chart (none while there is nothing to draw: chart_empty over the placeholder),
 busiest, home_url, songs_url, songs_empty.
@@ -31,5 +31,5 @@ busiest, home_url, songs_url, songs_empty.
             <span class="flex-none text-[12px] leading-4 text-text-3 el-num">{% blocktrans count plays=song.plays %}{{ plays }} play{% plural %}{{ plays }} plays{% endblocktrans %}</span>
         </li>{% endfor %}</ol>{% else %}<p class="m-0 text-[13px] leading-5 text-text-3">{{ songs_empty }}</p>{% endif %}
     </div>
-    <a class="el-btn w-full justify-center mt-5" href="{{ home_url }}" target="_blank" rel="noopener" title="{% trans 'Open in a new tab' %}">{% trans "All statistics" %}<span class="sr-only"> ({% trans "opens in a new tab" %})</span>{% icon "external" size=16 css="el-btn-ic-end" %}</a>
+    <a class="el-btn w-full justify-center mt-5" href="{{ home_url }}">{% trans "All statistics" %}</a>
 </section>

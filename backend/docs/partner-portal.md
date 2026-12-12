@@ -150,7 +150,7 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   10:00–14:00", `stats.busiest_span`; asked 2026-12-12: per-day bars "like the Home's Ore de vârf", and the hours
   "integrated nicely": in the column, as the main column is longer than it at 1440 and 1920, and on a phone both read
   at full width; no previous period, two bars a day don't fit), then the most played songs, and last "All
-  statistics" (a full-width button): the home for this station and these dates in a new tab
+  statistics" (a full-width button): the home for this station and these dates, in the same tab (asked 2026-12-12)
   (`?start=&end=&station=`). So the strip under the header keeps only the song playing. Record pages are a step wider than the overview (a 1440 px
   content box, the theme's `--record-max`; Full width in Appearance still wins). The main column shows what listeners see,
   every field the partner changes in its section ("—" for none; the site there, not under the name), and "Ask to

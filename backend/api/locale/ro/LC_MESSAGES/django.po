@@ -7901,7 +7901,6 @@ msgid "Move"
 msgstr "Mută"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/_shortcuts_list.html
-#: superapp/apps/partners/templates/partners/admin/station_stats.html
 msgid "Open in a new tab"
 msgstr "Deschide într-o filă nouă"
 
@@ -14154,10 +14153,6 @@ msgstr[2] "%(plays)s de difuzări"
 #: superapp/apps/partners/templates/partners/admin/station_stats.html
 msgid "All statistics"
 msgstr "Toate statisticile"
-
-#: superapp/apps/partners/templates/partners/admin/station_stats.html
-msgid "opens in a new tab"
-msgstr "se deschide într-o filă nouă"
 
 #: superapp/apps/partners/templates/partners/admin/stations_guide.html
 msgctxt "verb, stations to review"
