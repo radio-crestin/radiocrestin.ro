@@ -1,4 +1,7 @@
-FROM mirror.gcr.io/library/python:3.12-alpine
+FROM mirror.gcr.io/library/python:3.12-alpine3.25
+
+# Alpine's fixes reach its package repository before the base image does.
+RUN apk upgrade --no-cache
 
 RUN pip install --no-cache-dir requests
 
