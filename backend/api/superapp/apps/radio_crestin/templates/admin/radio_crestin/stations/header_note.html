@@ -1,0 +1,7 @@
+{% load i18n ui ui_record %}{% comment %}
+A station's note under its name and state (admin/station_notes.py header_html): the newest pinned note, who wrote it
+and when, its pencil ("Change note": the theme's dialog); "Add note" when there is none. A span, inside the header's
+sentence (<p class="el-ph-desc">); redrawn out of band (oob) after a note is added, pinned or deleted in Recent
+activity. Context: note, text (its first characters, as HTML: **bold** and _italic_), url (the dialog; '' for who
+can't write one), oob.
+{% endcomment %}<span id="station-note" class="inline-flex flex-wrap items-center gap-x-2 gap-y-1"{% if oob %} hx-swap-oob="true"{% endif %}>{% if note %}<span class="inline-flex items-center gap-1.5 font-medium">{% icon "message" size=14 %}<span>{{ text }}</span></span><span class="el-muted">{{ note.author_name }} · {% ui_time note.created %}</span>{% if url %}{% translate "Change note" as change %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ url }}" data-ui-dialog data-ui-size="md" data-no-prefetch aria-label="{{ change }}" data-tip="{{ change }}">{% icon "edit" size=14 %}</a>{% endif %}{% elif url %}<a class="el-btn el-btn-sm" href="{{ url }}" data-ui-dialog data-ui-size="md" data-no-prefetch><span class="el-btn-ic">{% icon "plus" size=14 %}</span>{% translate "Add note" %}</a>{% endif %}</span>

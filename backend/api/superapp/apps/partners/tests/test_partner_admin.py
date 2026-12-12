@@ -131,6 +131,36 @@ class ScopingTests(PartnerAdminTestCase):
         for staffs in ('cheie-de-test-ascunsa', 'Playlist API Key', 'Metadata Scrape Interval', 'Audio Gain'):
             self.assertNotIn(staffs, page)
 
+    def test_a_stations_note_for_staff_never_reaches_its_partner(self):
+        """Staff's note on a station (radio_crestin admin/station_notes.py: a record note, in the staff header and
+        list) shows on none of the partner's pages, and its URLs are the guard's 403."""
+        from superapp.apps.admin_portal.ui.notes import Note
+
+        own = self.station('radio-unu')
+        note = Note.objects.create(record=own, author=self.staff, body='Notă internă: muzică generată de AI')
+        self.client.force_login(self.partner)
+        dialog = {'HTTP_X_UI_CONTAINER': 'dialog', 'HTTP_HX_REQUEST': 'true'}
+        pages = [
+            self.client.get(reverse('admin:partners_partnerstation_changelist')),
+            self.client.get(reverse('admin:partners_partnerstation_change', args=(own.pk,))),
+            self.client.get(reverse('admin:partners_partnerstation_change', args=(own.pk,)) + '?_edit=1',
+                            HTTP_X_UI_CONTAINER='drawer', HTTP_HX_REQUEST='true'),
+            *(self.client.get(reverse('admin:partners_partnerstation_section', args=(own.pk, key)), **dialog)
+              for key in ('public', 'listening')),
+        ]
+        for page in pages:
+            with self.subTest(page=page.wsgi_request.get_full_path()):
+                self.assertEqual(page.status_code, 200)
+                self.assertNotContains(page, 'Notă internă')
+                self.assertNotContains(page, 'Add note')
+        for url in (reverse('admin:radio_crestin_stations_note', args=(own.pk,)),
+                    reverse('admin:radio_crestin_stations_note_add', args=(own.pk,)),
+                    reverse('admin:radio_crestin_stations_note_pin', args=(own.pk, note.pk))):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.post(url, {'body': 'x'}).status_code, 403)
+        self.assertTrue(Note.objects.on(own).get().pinned)  # the pin's POST changed nothing
+
     def test_another_partners_station_is_not_found(self):
         theirs = self.station('radio-doi')
         self.assertEqual(self.status(reverse('admin:partners_partnerstation_change', args=(theirs.pk,))), 404)

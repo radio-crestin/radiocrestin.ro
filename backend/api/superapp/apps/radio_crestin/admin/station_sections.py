@@ -1,7 +1,7 @@
 """A station's page read at a glance: its sections, in the order staff look for things, and the header's facts.
 
-The header says what the station is doing now: its state and since when (the badge), its type, its listeners and the
-song playing. Then one section per question, each a module with a list of labels and values and its own pencil (that
+The header says what the station is doing now: its state and since when (the badge, and "Private" beside a state
+that doesn't say it), its type, its listeners and the song playing (a disabled station plays nothing: no strip). Then one section per question, each a module with a list of labels and values and its own pencil (that
 section's fields in the drawer), its tables right under it:
 
     Listening        the stream, live transcoding, the HLS playlists and the player, the volume, the uptime check's
@@ -154,6 +154,15 @@ def status_badge(station):
     return show.STATION_STATUS_LABELS[key], words
 
 
+def badges(station):
+    """The header's badges: the station's state (the list's badge), and "Private" when that state is another one (a
+    disabled or a down station may be private too)."""
+    found = [status_badge(station)]
+    if not station.is_public and show.station_status(station)[0] != show.PRIVATE:
+        found.append((show.STATION_STATUS_LABELS[show.PRIVATE], show.STATION_STATUS_WORDS[show.PRIVATE]))
+    return found
+
+
 def title(station):
     """The header's name, after the station's logo when it has one."""
     return show.named(show.station_logo(station), station.title, size=32) if show.station_logo(station) else station.title
@@ -173,7 +182,9 @@ def now_playing_of(station):
 
 def key_facts(model_admin, request, station):
     """The strip under the header: who listens now and what plays (with how fresh it is); Metadata says what reported
-    it and what it sent."""
+    it and what it sent. None for a disabled station: nothing plays, and its last report is old (Metadata has it)."""
+    if station.disabled:
+        return []
     now_playing = now_playing_of(station)
     song = now_playing.song if now_playing is not None else None
     listeners = now_playing.listeners if now_playing is not None else None
@@ -234,9 +245,8 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
         rows.append(Row(_("Live transcoding"), _("Off"), hint=_("No HLS playlists and no player.")))
     rows.append(Row(_("Audio gain"), f'{station.audio_gain_db:+g} dB'.replace('-', '−') if station.audio_gain_db
                     else '0 dB'))
+    rows.append(Row(_("Uptime checks"), _("On") if station.check_uptime else _("Off: no stream checks are running")))
     uptime = station.latest_station_uptime
-    if not station.check_uptime:
-        rows.append(Row(_("Uptime checks"), _("Off: no stream checks are running")))
     if uptime is not None:
         uptime.station = station  # no query
         since = show.state_since(uptime) if show.station_status(station)[0] in (show.LIVE, show.DOWN) else None
@@ -390,10 +400,9 @@ def platforms(model_admin, request, station):
     devices = station.visible_to_devices.count() if not station.is_public else 0
     visibility = _("Public") if station.is_public else ngettext(
         'Private: %(count)d device sees it', 'Private: %(count)d devices see it', devices) % {'count': devices}
-    rows = []
-    if station.disabled:
-        rows.append(Row(_("Disabled"), _("Yes"), hint=_("The apps and the website leave it out.")))
-    rows += [
+    rows = [
+        Row(_("Enabled"), yes_no(not station.disabled),
+            hint=_("The apps and the website leave it out.") if station.disabled else ''),
         Row(_("Visibility"), visibility),
         Row(_("Shows on"), platforms_in_words(station.platforms) if station.platforms else
             _("The API excludes this station because it’s hidden on all platforms or its owner requested removal.")),
