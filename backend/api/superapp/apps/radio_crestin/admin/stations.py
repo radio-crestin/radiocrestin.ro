@@ -12,8 +12,8 @@ stream (HLS and the player), its metadata timing, its scrapers, streams, playlis
 their API key), the songs it played and its groups as tables with "+"; the details, visibility, owner, uptime and
 logo in the rail. Its actions follow its state: scrape now (an enabled station), open the player and the HLS
 playlist (live transcoding on), the update email (StationUpdateEmailsMixin) and, for a playlist station, a new API
-key. Editing opens the whole form as a page: its owner and allowed devices are searched as you type, which needs the
-page's scripts.
+key. Each section's pencil edits its fields in a dialog; the whole form, "Edit station" in "…" (key E), opens as a page:
+its owner and allowed devices are searched as you type, which needs the page's scripts.
 """
 import os
 import secrets
@@ -468,6 +468,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         if playlist is not None and obj.station_type not in PLAYLIST_KINDS and not playlist.rows:
             by_relation.pop('playlist_items')
         station_sections = [
+            sections.station_section(self, request, obj),
             sections.listening(self, request, obj, STREAMING_BASE_URL, PLAYER_BASE_URL, PLAYLIST_API_URL,
                                self._playlist_curl(obj)),
             sections.public_details(self, request, obj),
@@ -503,19 +504,21 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         return reverse(f'{self.admin_site.name}:radio_crestin_stations_{name}', args=(obj.pk,))
 
     def get_object_actions(self, request, obj):
-        """Edit, "Scrape now" (an enabled station) and "Open player" (live transcoding on) as buttons; the update
-        email, a scrape in the background, the HLS playlist, a new playlist API key, history and delete in the
-        menu."""
+        """"Scrape now" (an enabled station) and "Open player" (live transcoding on) as buttons; the whole form
+        ("Edit station", key E: the sections' pencils edit the rest), the update email, a scrape in the background,
+        the HLS playlist, a new playlist API key, history and delete in the menu."""
         found = super().get_object_actions(request, obj)
         by_url = {action.url.split('?')[0].rstrip('/').rsplit('/', 1)[-1]: action for action in found if action.url}
         scrape = by_url.pop('scrape_single_station_sync', None)
         background = by_url.pop('scrape_single_station_async', None)
         new_key = by_url.pop('new_playlist_api_key', None)
         kept = [self._sentence_case(action) for action in found if action not in (scrape, background, new_key)]
-        edit = [action for action in kept if action.shortcut == 'E']
-        rest = [action for action in kept if action not in edit]
+        # The whole form is in "…" (E still opens it): each section's pencil edits that section (the user: "remove
+        # the button modifica datele because the user should be able to click on the edit button from each section").
+        whole_form = [action for action in kept if action.shortcut == 'E']
+        rest = [action for action in kept if action not in whole_form]
 
-        actions = list(edit)
+        actions = [replace(action, group='') for action in whole_form]
         if scrape is not None:
             reason = _("The station is disabled.") if obj.disabled else None
             actions.append(ObjectAction(_("Scrape now"), scrape.url, container='post', icon='refresh',
