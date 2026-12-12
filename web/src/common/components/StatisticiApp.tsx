@@ -5,6 +5,7 @@ import { ContextProvider, Context } from "@/context/ContextProvider";
 import { ToastContainer } from "react-toastify";
 import NoInternetConnection from "@/components/NoInternetConnection";
 import useUpdateContextMetadata from "@/hooks/useUpdateStationsMetadata";
+import { roPlural } from "@/utils";
 import useFavouriteStations from "@/hooks/useFavouriteStations";
 import type { IStation } from "@/models/Station";
 import { initPostHog } from "@/utils/posthog";
@@ -68,7 +69,7 @@ function StatisticiContent() {
             <span>Radio Creștin</span>
           </a>
           <h1 className={styles.page_title}>
-            Statistici Ascultători Radiouri Creștine
+            Câți oameni ascultă acum?
           </h1>
         </div>
 
@@ -81,15 +82,15 @@ function StatisticiContent() {
         ) : (
           <div className={styles.all_stations}>
             <div className={styles.total_listeners}>
-              🎧 Total Ascultători: {hasLiveData ? formatNumber(totalListeners) : "…"}
+              🎧 Total ascultători: {hasLiveData ? formatNumber(totalListeners) : "…"}
               {hasLiveData && totalListeners !== radioCrestinTotal && (
                 <div className={styles.total_detail}>
-                  ({formatNumber(radioCrestinTotal)} în RadioCrestin*)
+                  ({formatNumber(radioCrestinTotal)} prin Radio Creștin*)
                 </div>
               )}
             </div>
             <p className={styles.info_text}>
-              RadioCrestin* ➔ radiocrestin.ro + Radio Crestin Android/iOS
+              * Radio Creștin include site-ul radiocrestin.ro și aplicația pentru Android și iOS.
             </p>
 
             <div className={styles.stations_list}>
@@ -112,7 +113,7 @@ function StatisticiContent() {
                     <div className={styles.listeners_info}>
                       <span className={styles.listeners_count}>
                         {hasLiveData
-                          ? `${formatNumber(displayListeners)} ascultători`
+                          ? roPlural(displayListeners, "ascultător", "ascultători")
                           : "…"}
                       </span>
                       {hasLiveData &&
@@ -120,8 +121,8 @@ function StatisticiContent() {
                         radioCrestinListeners > 0 &&
                         totalListeners !== radioCrestinListeners && (
                           <span className={styles.listeners_detail}>
-                            ({formatNumber(radioCrestinListeners)} în
-                            RadioCrestin*)
+                            ({formatNumber(radioCrestinListeners)} prin
+                            Radio Creștin*)
                           </span>
                         )}
                     </div>

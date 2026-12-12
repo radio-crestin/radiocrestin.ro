@@ -13,6 +13,7 @@ import useSwapTransition, { songSwapEqual } from "@/hooks/useSwapTransition";
 import useContentHeight from "@/hooks/useContentHeight";
 import {
   dropPointerFocus,
+  roPlural,
   getValidImageUrl,
   stationThumbSmallImgProps,
   stepImageFallback,
@@ -30,10 +31,10 @@ interface StationItemProps {
 
 const BADGE_CONFIG: Record<string, { tooltip: string; styleClass?: string }> = {
   station_of_day: {
-    tooltip: "Stația zilei — în fiecare zi îți recomandăm o stație nouă de descoperit.",
+    tooltip: "Postul zilei. În fiecare zi îți recomandăm un alt post.",
   },
   most_played: {
-    tooltip: "Una dintre stațiile pe care le asculți cel mai des.",
+    tooltip: "Unul dintre posturile pe care le asculți cel mai des.",
     styleClass: "most_played_badge",
   },
 };
@@ -221,9 +222,9 @@ const StationCard = memo(function StationCard({
         {data.reviews_stats?.average_rating > 0 && (
           <div className={styles.average_rating}>
             <Star fillWidth={1} height={11} />
-            {data.reviews_stats.average_rating.toFixed(1)}
+            {data.reviews_stats.average_rating.toFixed(1).replace(".", ",")}
             <span className={styles.review_count}>
-              ({data.reviews_stats.number_of_reviews} {data.reviews_stats.number_of_reviews === 1 ? 'recenzie' : 'recenzii'})
+              ({roPlural(data.reviews_stats.number_of_reviews, "recenzie", "recenzii")})
             </span>
           </div>
         )}

@@ -2,10 +2,10 @@
 // (backend reviews contract) fixes them, so the website and the app say the same.
 export const REVIEW_COPY = {
   emailLabel: "E-mail (opțional)",
-  emailHint: "Vă scriem doar dacă stația vă răspunde. Nu îl publicăm.",
+  emailHint: "Îți scriem doar dacă postul îți răspunde. Nu publicăm adresa ta.",
   // The API's own words (`INVALID_EMAIL_MESSAGE`), so the form and the API say the same.
-  emailInvalid: "Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.",
-  replyHeading: "Răspunsul stației",
+  emailInvalid: "Adresa de e-mail nu pare corectă. Verific-o sau lasă câmpul gol.",
+  replyHeading: "Răspunsul postului",
 } as const;
 
 /** Same limit as the API (`SubmitReviewInput.email`). */
