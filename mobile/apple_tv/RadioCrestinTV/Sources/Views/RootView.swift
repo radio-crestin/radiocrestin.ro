@@ -166,6 +166,8 @@ struct RootView: View {
         .onChange(of: ambient.pictureInterval) { _, interval in
             gallery.rotate(every: interval)
         }
+        // Outermost, so the full-screen covers get it too.
+        .environment(\.maintenanceNotice, appState.maintenance)
     }
 
     @ViewBuilder
@@ -778,13 +780,34 @@ extension View {
 
     /// The brand in the top left corner, where the main screen shows it:
     /// the resting screens keep it in its place, so they read as the app's.
+    /// The maintenance notice follows it while there is one.
     func brandInCorner() -> some View {
         overlay(alignment: .topLeading) {
-            BrandMark()
+            BrandLine()
                 .padding(.leading, HomeLayout.margin)
                 .padding(.top, HomeLayout.topBarTop + 10)
-                .accessibilityHidden(true)
         }
+    }
+}
+
+/// The brand, then the maintenance notice while the API is under
+/// maintenance (`MaintenanceBanner`).
+private struct BrandLine: View {
+    @Environment(\.maintenanceNotice) private var notice
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.xl) {
+            BrandMark()
+                .accessibilityHidden(true)
+            if let notice {
+                MaintenanceBanner(notice: notice)
+                    .transition(.opacity)
+            }
+        }
+        // The brand's height: a notice of two lines stands around its
+        // middle, and the brand stays where it is.
+        .frame(height: 60)
+        .animation(.easeInOut(duration: 0.25), value: notice)
     }
 }
 

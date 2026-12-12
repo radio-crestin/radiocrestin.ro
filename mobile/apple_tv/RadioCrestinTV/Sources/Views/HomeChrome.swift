@@ -167,7 +167,8 @@ struct HomeChrome: View {
             hasScrubber: station.map(hasScrubber) ?? false,
             hasPlaylist: station?.kind == .playlist,
             hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
-            hasSubtitles: !player.subtitles.options.isEmpty
+            hasSubtitles: !player.subtitles.options.isEmpty,
+            hasRatings: showsSongRatings
         )
     }
 
@@ -249,7 +250,12 @@ struct HomeChrome: View {
     /// the fireplace when it can show, the sleep timer, all the settings.
     private func menuRows(for station: Station?) -> [Control] {
         var rows: [Control] = []
-        if station != nil { rows += [.list, .share] }
+        // The recent songs come from the API: none under maintenance. A
+        // playlist's items come with the catalog.
+        if let station, station.kind == .playlist || appState.maintenance == nil {
+            rows.append(.list)
+        }
+        if station != nil { rows.append(.share) }
         if fire.showsButton { rows.append(.fireplace) }
         if station != nil { rows.append(.sleep) }
         rows.append(.allSettings)
@@ -397,18 +403,21 @@ struct HomeChrome: View {
                     onCommand(.skip(from: station, by: 1))
                 }
             }
-            // The song's, set apart from playback.
-            let rating = songRatings.rating(of: station)
-            control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
-                    "Îmi place", side: HomeLayout.heroSmallSide,
-                    tint: rating == .liked ? Theme.primary : Theme.textPrimary) {
-                songRatings.press(.liked, for: station)
-            }
-            .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
-            control(.dislike, rating == .disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
-                    "Nu-mi place", side: HomeLayout.heroSmallSide,
-                    tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
-                songRatings.press(.disliked, for: station)
+            // The song's, set apart from playback. Not under maintenance:
+            // the API takes no review then.
+            if showsSongRatings {
+                let rating = songRatings.rating(of: station)
+                control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                        "Îmi place", side: HomeLayout.heroSmallSide,
+                        tint: rating == .liked ? Theme.primary : Theme.textPrimary) {
+                    songRatings.press(.liked, for: station)
+                }
+                .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
+                control(.dislike, rating == .disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
+                        "Nu-mi place", side: HomeLayout.heroSmallSide,
+                        tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
+                    songRatings.press(.disliked, for: station)
+                }
             }
             // The playing screen at once, after the song's buttons (the
             // user: "move ascunde butoanele after the dislike button"); it
@@ -417,6 +426,8 @@ struct HomeChrome: View {
                     side: HomeLayout.heroSmallSide) {
                 onCommand(.restNow)
             }
+            // Set apart from playback by itself when the song's are gone.
+            .padding(.leading, showsSongRatings ? 0 : HomeLayout.heroGroupGap - CircleControl.gap)
             // The words on the playing screen, on or off. Its place stays
             // when the song has none: nothing moves.
             LyricsButton(
@@ -560,6 +571,10 @@ struct HomeChrome: View {
         }
     }
 
+    /// The song's like and dislike: not while the API is under
+    /// maintenance.
+    private var showsSongRatings: Bool { appState.maintenance == nil }
+
     /// The corner's button before Settings, where the focus goes leaving
     /// the menu sideways or with Back.
     private var beforeSettings: Control {
@@ -604,11 +619,13 @@ enum HomeControl: Hashable {
         hasScrubber: Bool,
         hasPlaylist: Bool = false,
         hasLyrics: Bool,
-        hasSubtitles: Bool = false
+        hasSubtitles: Bool = false,
+        hasRatings: Bool = true
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
         case nil: return .play
+        case .like? where !hasRatings, .dislike? where !hasRatings: return .play
         case .scrubber? where !hasScrubber: return .play
         case .playlist? where !hasPlaylist: return .play
         case .lyrics? where !hasLyrics: return .play
