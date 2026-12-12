@@ -15,6 +15,7 @@ from django.urls import reverse
 
 from .. import settings as admin_portal_settings
 from .. import themes
+from ..package import here
 from ..themes import loaders
 from ..themes.checks import check_theme_settings
 
@@ -89,7 +90,7 @@ class SettingsTests(SimpleTestCase):
         return main_settings
 
     def test_the_settings_name_the_theme_by_its_import_path(self):
-        self.assertEqual(self._settings()["SUPERAPP_THEME"], "superapp.apps.admin_portal.themes.dashboard.THEME")
+        self.assertEqual(self._settings()["SUPERAPP_THEME"], here(".themes.dashboard.THEME"))
 
     def test_a_projects_own_choice_stays(self):
         self.assertEqual(self._settings(SUPERAPP_THEME=f"{HERE}.ACME")["SUPERAPP_THEME"], f"{HERE}.ACME")

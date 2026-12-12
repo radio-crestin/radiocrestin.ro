@@ -83,7 +83,7 @@ class PersonalPageTests(TestCase):
         edit = reverse("admin:settings_profile_edit", args=["user"])
         dialog = self.client.get(edit, HTTP_X_UI_CONTAINER="dialog")
         self.assertContains(dialog, "data-ui-frame")
-        self.assertContains(dialog, "Edit name")
+        self.assertContains(dialog, "Edit user")
         saved = self.client.post(edit, {"first_name": "Ada", "last_name": ""}, HTTP_X_UI_CONTAINER="dialog", **HTMX)
         self.assertEqual(saved.status_code, 204)
         self.assertEqual(json.loads(saved["HX-Trigger"]), {"ui:saved": {"refresh": ["section-user", "ui-account"]}})

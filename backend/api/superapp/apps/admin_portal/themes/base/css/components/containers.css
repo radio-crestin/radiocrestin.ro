@@ -71,8 +71,9 @@
   :is(.el-cdialog, .el-cdrawer) .el-c-title { font-size: 16px; line-height: 24px; font-weight: 600; }
   .el-c-summary { color: var(--text-3); font-size: 14px; line-height: 20px; }
   .el-c-x { flex: none; margin: 0 -6px 0 0; }
-  /* "Open as page" (an admin's form): a ghost icon just before ×; none on a phone, where the sheet is the screen. */
-  .el-c-page { flex: none; margin: 0 -8px 0 0; }
+  /* "Open as page" (an admin's form): a ghost icon just before ×; none on a phone, where the sheet is the screen. Not
+     .el-c-page: that is the card of the form as a page (ui/containers/admin_page.html), which a phone must show. */
+  .el-c-open-page { flex: none; margin: 0 -8px 0 0; }
   .el-c-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
   :is(.el-cdialog, .el-cdrawer) .el-c-body { padding: 20px; }
   :is(.el-cdialog, .el-cdrawer) .el-c[data-body="sub"] .el-c-body { background: var(--bg-inset); }
@@ -133,7 +134,7 @@
     .el-cdrawer .el-c-heading { align-items: center; text-align: center; }
     .el-cdrawer .el-c-title { font-size: 17px; line-height: 24px; font-weight: 600; }
     .el-cdrawer .el-c-x { position: absolute; top: 12px; right: 12px; margin: 0; width: 32px; height: 32px; }
-    .el-c-page { display: none; }
+    .el-c-open-page { display: none; }
     .el-cdrawer .el-c-body { padding: 8px 16px 16px; }
     .el-cdrawer .el-c-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-top-color: transparent; }
     .el-cdrawer .el-c-foot [data-ui-cancel] { display: none; }

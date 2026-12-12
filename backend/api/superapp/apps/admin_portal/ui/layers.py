@@ -55,7 +55,7 @@ def for_request(request: HttpRequest) -> list[dict[str, Any]]:
     none for a held account."""
     from django.urls import NoReverseMatch, reverse  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
+    from . import shell  # noqa: PLC0415
 
     if shell.held(request):
         return []
@@ -72,7 +72,7 @@ def for_request(request: HttpRequest) -> list[dict[str, Any]]:
 def html_classes(request: HttpRequest) -> str:
     """The classes the layers put on <html> for this request ("" for none,
     and for a held account)."""
-    from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
+    from . import shell  # noqa: PLC0415
 
     if shell.held(request):
         return ""

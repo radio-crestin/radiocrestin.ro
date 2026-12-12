@@ -21,15 +21,15 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from superapp.apps.admin_portal.components.inputs import RadioCards
-from superapp.apps.admin_portal.ui import diffs, gallery_exchange
-from superapp.apps.admin_portal.ui.gallery_charts import chart_samples
-from superapp.apps.admin_portal.ui.gallery_foundations import foundations
-from superapp.apps.admin_portal.ui.gallery_inputs import WIDE, inputs_form
-from superapp.apps.admin_portal.ui.admin import confirm_dialog
-from superapp.apps.admin_portal.ui.columns import COLUMNS_FIELD
-from superapp.apps.admin_portal.ui.icons import PATHS, stroke_for
-from superapp.apps.admin_portal.ui.pages import (
+from ..components.inputs import RadioCards
+from . import diffs, gallery_exchange
+from .gallery_charts import chart_samples
+from .gallery_foundations import foundations
+from .gallery_inputs import WIDE, inputs_form
+from .admin import confirm_dialog
+from .columns import COLUMNS_FIELD
+from .icons import PATHS, stroke_for
+from .pages import (
     Action,
     Choice,
     Crumb,
@@ -38,14 +38,14 @@ from superapp.apps.admin_portal.ui.pages import (
     NextStep,
     Stat,
 )
-from superapp.apps.admin_portal.ui.structured_input import StructuredInput
-from superapp.apps.admin_portal.ui.views import UIEditCardsMixin, UIPage
-from superapp.apps.admin_portal.ui.widgets import Combo, ComboMultiple
+from .structured_input import StructuredInput
+from .views import UIEditCardsMixin, UIPage
+from .widgets import Combo, ComboMultiple
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
 
-    from superapp.apps.admin_portal.ui.pickers import RecordPicker
+    from .pickers import RecordPicker
 
 
 # The gallery's sections in page order: (anchor, name in the left nav). A section of your own: its template in
@@ -122,7 +122,7 @@ CONTAINER_PARTS = {"c-drawer": "drawer", "c-dialog": "dialog", "c-confirm": "dia
 
 def _container(request: HttpRequest, part: str) -> HttpResponse:
     """A sample container: the form in the drawer or a dialog (saved: closes), or a confirmation."""
-    from superapp.apps.admin_portal.ui import containers  # noqa: PLC0415
+    from . import containers  # noqa: PLC0415
 
     if part == "c-confirm":
         if request.method == "POST":
@@ -304,7 +304,7 @@ class GalleryPage(UIEditCardsMixin, UIPage):
 
     def picker(self, request: HttpRequest) -> RecordPicker | None:
         """The record picker an app offers as its sample (pickers.provide_sample), if any."""
-        from superapp.apps.admin_portal.ui.pickers import sample  # noqa: PLC0415
+        from .pickers import sample  # noqa: PLC0415
 
         return sample(request, reverse("admin:ui_gallery"), "g-pick")
 

@@ -9,9 +9,10 @@ from django.core.files.storage import default_storage
 from django.test import override_settings
 from django.urls import reverse
 
+from ..package import here
 from .file_models import Expense, ExpenseLine, FileModelsTestCase, staff
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 
 
 @override_settings(ROOT_URLCONF=URLS)

@@ -91,8 +91,8 @@ def ui_create_entries(context: template.Context) -> list[dict[str, str]]:
     The models the sidebar links to come first, in its order: they are what the project puts forward. Nothing for
     a held account (shell.held) or without a request. Worked out once per request (the top bar and the shortcuts
     drawer both list them)."""
-    from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.search import _site, creatable  # noqa: PLC0415
+    from ..ui import shell  # noqa: PLC0415
+    from ..ui.search import _site, creatable  # noqa: PLC0415
 
     request = context.get("request")
     if request is None or shell.held(request) or not getattr(request.user, "is_staff", False):
@@ -124,7 +124,7 @@ def ui_create_entries(context: template.Context) -> list[dict[str, str]]:
 def _go_links(groups: Iterable[Mapping[str, Any]] | None) -> list[tuple[str, str, str]]:
     """The sidebar's pages as (title, link, the key it names: "shortcut"), sub-items too, each link once, in the order
     shown."""
-    from superapp.apps.admin_portal.ui.search import _text  # noqa: PLC0415
+    from ..ui.search import _text  # noqa: PLC0415
 
     found: dict[str, tuple[str, str]] = {}
 
@@ -145,7 +145,7 @@ def _go_links(groups: Iterable[Mapping[str, Any]] | None) -> list[tuple[str, str
 def ui_go_shortcuts(context: template.Context) -> list[dict[str, str]]:
     """The "g" chords (the shortcuts drawer; shell.js): `g h` the start page, `g ,` Settings, then a key for each of
     the sidebar's pages in its order (a sidebar item may name its own: "shortcut": "p"), at most one per key."""
-    from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
+    from ..ui import shell  # noqa: PLC0415
 
     request = context.get("request")
     if request is None or shell.held(request) or not getattr(request.user, "is_staff", False):
@@ -233,7 +233,7 @@ def _heading_parts(context: template.Context) -> list[dict[str, Any]]:
     model_admin = _model_admin(context)
     if model_admin is None or request is None:
         return [{"title": title}]
-    from superapp.apps.admin_portal.ui import crumbs as trails  # noqa: PLC0415
+    from ..ui import crumbs as trails  # noqa: PLC0415
 
     name = getattr(getattr(request, "resolver_match", None), "url_name", "") or ""
     if record is not None and not isinstance(record, str):

@@ -17,11 +17,11 @@ from django.utils.translation import gettext_lazy
 from import_export import fields, resources
 from import_export.forms import ConfirmImportForm
 
-from superapp.apps.admin_portal.ui import list_export
-from superapp.apps.admin_portal.ui.containers import container_of
-from superapp.apps.admin_portal.ui.data_exchange import ImportColumn, LabelledExportForm, LimitedImportForm
-from superapp.apps.admin_portal.ui.exchange_formats import FORMATS, CsvFormat, max_bytes, max_rows, megabytes
-from superapp.apps.admin_portal.ui.pages import PageHeader
+from . import list_export
+from .containers import container_of
+from .data_exchange import ImportColumn, LabelledExportForm, LimitedImportForm
+from .exchange_formats import FORMATS, CsvFormat, max_bytes, max_rows, megabytes
+from .pages import PageHeader
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -100,7 +100,7 @@ def respond(request: HttpRequest, part: str) -> HttpResponse:
     if part == "import-confirm":
         messages.success(request, _("Sample only: nothing was imported."))
         if container_of(request):
-            from superapp.apps.admin_portal.ui.containers import go  # noqa: PLC0415
+            from .containers import go  # noqa: PLC0415
 
             return go(f"{here}#g-exchange")
         return HttpResponseRedirect(f"{here}#g-exchange")

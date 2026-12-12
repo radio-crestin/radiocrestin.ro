@@ -20,13 +20,14 @@ from unfold.sites import UnfoldAdminSite
 
 from .. import settings as admin_portal_settings
 from ..admin import SuperAppModelAdmin
+from ..package import here
 from ..ui import assets, policy, shell
 from ..ui.checks import check_theme_middleware
 from ..ui.material_icons import MaterialIconsMiddleware, inline_icons
 
-URLS = "superapp.apps.admin_portal.tests.urls"
-HTMX = "superapp.apps.admin_portal.ui.htmx.HtmxMiddleware"
-ICONS = "superapp.apps.admin_portal.ui.material_icons.MaterialIconsMiddleware"
+URLS = here(".tests.urls")
+HTMX = here(".ui.htmx.HtmxMiddleware")
+ICONS = here(".ui.material_icons.MaterialIconsMiddleware")
 MESSAGES = "django.contrib.messages.middleware.MessageMiddleware"
 CSP = "django.middleware.csp.ContentSecurityPolicyMiddleware"
 
@@ -291,7 +292,7 @@ class SettingsTests(SimpleTestCase):
         self.assertIn(ICONS, middleware)
         self.assertEqual(main_settings["TEMPLATES"][0]["DIRS"], [Path("/app/superapp/templates")])
         loaders = main_settings["TEMPLATES"][0]["OPTIONS"]["loaders"]
-        self.assertIn("superapp.apps.admin_portal.themes.loaders.Loader", loaders[0][1])  # tests/test_theme_folders.py
+        self.assertIn(here(".themes.loaders.Loader"), loaders[0][1])  # tests/test_theme_folders.py
         processors = main_settings["TEMPLATES"][0]["OPTIONS"]["context_processors"]
         self.assertIn("django.template.context_processors.csp", processors)
         self.assertNotIn("unsafe-eval", str(main_settings["SECURE_CSP"]))

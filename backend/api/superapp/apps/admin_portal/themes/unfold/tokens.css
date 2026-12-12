@@ -17,6 +17,7 @@
   --border: #E5E7EB; --border-strong: #D1D5DB; --border-hover: #9CA3AF;
   --divider: var(--border); --bg-inset: var(--bg-sub); /* lines and the grey body inside a raised surface (a dialog) */
   --control-edge: var(--border-strong); --control-edge-hover: var(--border-hover); /* a checkbox or radio's edge */
+  --tag-bg: var(--bg-sub); --tag-hover: var(--border); /* a tag's fill (a tags input's, an autocomplete's chips), its ×'s hover */
   --primary: #9333EA; --primary-hover: #7E22CE; --primary-pressed: #6B21A8; --primary-text: #9333EA;
   --primary-soft: #FAF5FF; --on-primary: #FFFFFF;
   --danger: #DC2626; --danger-hover: #B91C1C; --danger-text: #B91C1C;
@@ -71,6 +72,7 @@
   --border: #1F2937; --border-strong: #374151; --border-hover: #4B5563;
   --divider: var(--border-strong); --bg-inset: var(--offset); /* --border and --bg-sub are the raised surface itself */
   --control-edge: var(--border-strong); --control-edge-hover: var(--border-hover);
+  --tag-bg: #374151; --tag-hover: #4B5563; /* a step above --raised (gray 800), so a tag shows on the field it sits in */
   --primary: #9333EA; --primary-hover: #A855F7; --primary-pressed: #7E22CE; --primary-text: #C084FC;
   --primary-soft: #2E1065; --on-primary: #FFFFFF;
   --danger: #DC2626; --danger-hover: #EF4444; --danger-text: #F87171;

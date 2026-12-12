@@ -10,6 +10,7 @@ from django.utils import translation
 
 from ..components.inputs import DateRangePickerField, DateRangePickerWidget, date_range_picker, read_range
 from ..components.inputs.date_range_picker import periods, range_label
+from ..package import here
 
 TODAY = dt.date(2026, 12, 11)
 
@@ -50,7 +51,7 @@ class Form(forms.Form):
     period = DateRangePickerField(required=False, names=("after", "before"), presets=("last_7_days",))
 
 
-@override_settings(FORMAT_MODULE_PATH="superapp.apps.admin_portal.ui.formats")
+@override_settings(FORMAT_MODULE_PATH=here(".ui.formats"))
 class FieldTests(SimpleTestCase):
     def test_it_posts_two_named_fields_and_cleans_to_a_pair(self):
         form = Form({"period_after": "2026-12-01", "period_before": "2026-12-08"})
@@ -72,7 +73,7 @@ class FieldTests(SimpleTestCase):
         self.assertIn('name="field_0"', DateRangePickerWidget().render("field", None))
 
 
-@override_settings(FORMAT_MODULE_PATH="superapp.apps.admin_portal.ui.formats")
+@override_settings(FORMAT_MODULE_PATH=here(".ui.formats"))
 class ChipTests(SimpleTestCase):
     def test_the_chip_names_the_period_else_the_dates_else_all_time(self):
         with translation.override("en"):

@@ -17,8 +17,7 @@ from django.contrib.admin.views.main import PAGE_VAR
 from django.urls import NoReverseMatch, reverse
 from django.utils.text import capfirst
 
-from superapp.apps.admin_portal.components.inputs.date_range_picker import date_range_picker
-
+from ...components.inputs.date_range_picker import date_range_picker
 from .fields import OPERATORS, UIFieldFilter
 
 LOOK_VAR = "look"
@@ -131,7 +130,7 @@ def fields(cl: Any) -> list[FilterField]:
 
 def pills(cl: Any, filter_fields: list[FilterField]) -> list[FilterField]:
     """What is applied, as pills: the lookups no filter covers first (only their ⊗), then the filters."""
-    from superapp.apps.admin_portal.ui import lookup_chips  # noqa: PLC0415
+    from .. import lookup_chips  # noqa: PLC0415
 
     fixed = [
         FilterField(key=f"x{index}", title=chip["title"], kind="fixed", active=True, value=chip["value"],

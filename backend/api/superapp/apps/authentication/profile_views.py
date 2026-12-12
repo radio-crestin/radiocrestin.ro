@@ -42,7 +42,7 @@ from superapp.apps.admin_portal.ui.containers import container_of
 from superapp.apps.admin_portal.ui.htmx import is_htmx
 
 from . import second_factor
-from .profile_sections import TwoStepSection, authenticators, may_remove, supported
+from .profile_sections import TwoStepSection, authenticators, may_remove, social_section_of, supported
 
 CONFIRM = "authentication/profile/confirm.html"
 HIDDEN = "authentication/profile/_hidden.html"
@@ -90,9 +90,9 @@ def remove_passkey(request, pk):
         % {"name": name},
         url=reverse("mfa_remove_webauthn", args=[passkey.pk]),
         submit=_("Remove passkey"),
-        section="passkeys",
+        section="two-step",
         # In the form, not the address: allauth finishes a POST held for a reauthentication only at its own path.
-        hidden=[("next", section_url("passkeys"))],
+        hidden=[("next", section_url("two-step"))],
     )
 
 
@@ -142,12 +142,12 @@ def disconnect(request, pk):
     provider = account.get_provider().name
     return confirm(
         request,
-        title=_("Disconnect %(provider)s") % {"provider": provider},
+        title=_("Disconnect %(provider)s account") % {"provider": provider},
         notice=_("You can no longer sign in with %(account)s. You can connect it again later.")
         % {"account": account.get_provider_account().to_str()},
         url=reverse("socialaccount_connections"),
         submit=_("Disconnect"),
-        section="connected-accounts",
+        section=social_section_of(request, account),
         hidden=[("account", account.pk)],
     )
 

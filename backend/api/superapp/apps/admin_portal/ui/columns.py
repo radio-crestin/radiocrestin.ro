@@ -25,7 +25,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from superapp.apps.admin_portal.ui import policy
+from . import policy
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
@@ -93,7 +93,7 @@ class UIColumnsMixin:
 
     def _choice(self, request: HttpRequest) -> tuple[set[str], list[str], bool]:
         """The person's hidden columns, column order and wrapped cells for this list (one query a request)."""
-        from superapp.apps.admin_portal.ui.models import ColumnChoice  # noqa: PLC0415
+        from .models import ColumnChoice  # noqa: PLC0415
 
         user = getattr(request, "user", None)
         if not self.ui_columns or user is None or not user.is_authenticated:
@@ -147,7 +147,7 @@ class UIColumnsMixin:
         it answers 204 and the page fetches its results again."""
         from django.http import HttpResponse as Response  # noqa: PLC0415
 
-        from superapp.apps.admin_portal.ui.models import ColumnChoice  # noqa: PLC0415
+        from .models import ColumnChoice  # noqa: PLC0415
 
         if not self.ui_columns or not self.has_view_permission(request) or not request.user.is_authenticated:  # type: ignore[attr-defined]
             raise PermissionDenied

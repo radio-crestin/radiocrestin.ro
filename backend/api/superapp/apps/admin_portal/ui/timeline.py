@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
     from django.utils.safestring import SafeString
 
-    from superapp.apps.admin_portal.ui.notes import Note
+    from .notes import Note
 
 Kind = Literal["note", "event", "created", "change"]
 # Entries read per source; the page shows fewer.
@@ -74,7 +74,7 @@ def _names_shown(request: HttpRequest) -> bool:
 
 
 def _notes(obj: Any, limit: int) -> list[TimelineEntry]:
-    from superapp.apps.admin_portal.ui.notes import Note  # noqa: PLC0415
+    from .notes import Note  # noqa: PLC0415
 
     return [
         TimelineEntry(note.created, _("Note"), "note", by=note.author_name, body=note.html, tone="brand", note=note)
@@ -84,9 +84,9 @@ def _notes(obj: Any, limit: int) -> list[TimelineEntry]:
 
 def _audit(request: HttpRequest, obj: Any, limit: int) -> list[tuple[TimelineEntry, Any]]:
     """Its audit events, each with the actor's ID (to match a LogEntry of the same save)."""
-    from superapp.apps.admin_portal.audit.admin import describe  # noqa: PLC0415
-    from superapp.apps.admin_portal.audit.models import AuditEvent, Category, Result  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.admin import _admin_url  # noqa: PLC0415
+    from ..audit.admin import describe  # noqa: PLC0415
+    from ..audit.models import AuditEvent, Category, Result  # noqa: PLC0415
+    from .admin import _admin_url  # noqa: PLC0415
 
     names = _names_shown(request)
     name = capfirst(str(obj._meta.verbose_name))
@@ -116,7 +116,7 @@ def _audit(request: HttpRequest, obj: Any, limit: int) -> list[tuple[TimelineEnt
 
 def _changed(fields: list[Any]) -> str:
     """"Changed amount and description." (as Django's log says it)."""
-    from superapp.apps.admin_portal.ui.containers import lower_first  # noqa: PLC0415
+    from .containers import lower_first  # noqa: PLC0415
 
     return _("Changed %(fields)s.") % {"fields": get_text_list([lower_first(name) for name in fields], _("and"))}
 
@@ -172,7 +172,7 @@ def _created_from_field(obj: Any) -> TimelineEntry | None:
     """Its creation from its own timestamp (a created / auto_now_add field), for records added outside the admin."""
     from django.db import models  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.record import TIMESTAMPS  # noqa: PLC0415
+    from .record import TIMESTAMPS  # noqa: PLC0415
 
     for found in obj._meta.concrete_fields:
         if not isinstance(found, models.DateTimeField):

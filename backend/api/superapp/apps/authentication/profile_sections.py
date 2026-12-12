@@ -1,15 +1,20 @@
-"""The account's security on admin-portal's Settings › Personal details (its settings_groups/profile.py API): this app's
-sections, registered from ``apps.py`` when the portal has that API.
+"""The account's security on admin-portal's Settings › Personal details (its settings_groups/profile.py API), as
+Stripe's page: this app's rows in the portal's User section and its own sections, registered from ``apps.py`` when the
+portal has that API.
 
-    Sign-in                 the email address (Manage: allauth's email page) and the password (Change, or Set when
-                            the account has none; a directory account's are the directory's); replaces the portal's
-                            read-only Sign-in
-    Connected accounts      with allauth.socialaccount on: each connected account (Disconnect), each configured
-                            provider not connected yet (Connect)
-    Passkeys                the passkeys (WebAuthn), with Add passkey, Rename and Remove
-    Two-step authentication the authenticator app and the passkeys as methods, the default one marked (Make default,
-                            second_factor.py), Add authentication method, Remove the app; the recovery codes' line
-                            (View codes, Generate new codes)
+    User (the portal's)     this app's Password (Change password, or Set password when the account has none) and
+                            Email (Change email: allauth's email page) rows in the places of the portal's read-only
+                            ones (extend_profile_section); their changes are buttons in User's "Edit" dialog. A
+                            directory account's are the directory's.
+    <Provider> account      with allauth.socialaccount on: a section per connected account ("Google account": its
+                            picture or initials, name and email; "Disconnect Google account", filled red), and one per
+                            configured provider not connected yet ("Connect Google account")
+    Passkeys                what they are, "+ Add passkey" and a line of help; the passkeys themselves are rows of
+                            Two-step authentication
+    Two-step authentication a row per method: the authenticator app and each passkey or security key (Method, Device,
+                            Date added, which sorts), the default marked; per row Rename, Remove and Make default
+                            (second_factor.py); Add authentication method; the recovery codes' line (View codes,
+                            Generate new codes)
     Sessions                with allauth.usersessions: where the account is signed in (Sign out one, Sign out all
                             other sessions); without it (signed cookie sessions): the session limits and Sign out
 
@@ -31,13 +36,14 @@ from django.utils.translation import gettext_lazy, ngettext
 
 from superapp.apps.admin_portal.settings_groups.profile import (
     ORDER,
+    ProfileColumn,
     ProfileNote,
     ProfileRow,
     ProfileSection,
     ProfileTable,
     ProfileTableRow,
+    extend_profile_section,
     register_profile_section,
-    section_url,
 )
 from superapp.apps.admin_portal.ui.containers import opens
 from superapp.apps.admin_portal.ui.pages import Action, MenuItem
@@ -69,48 +75,102 @@ def may_remove(authenticator) -> bool:
     return get_adapter().can_delete_authenticator(authenticator)
 
 
-class SignInSection(ProfileSection):
-    key = "sign-in"
-    title = gettext_lazy("Sign-in")
-    description = gettext_lazy("What you sign in with.")
+PASSWORD_INFO = gettext_lazy("Changing it signs you out everywhere else.")
+SOCIAL_KEY = "connected-accounts"  # the first account's section; the next ones "-2", "-3"...
+
+
+def user_rows(request):
+    """This app's rows of the portal's User section, in the places of its read-only "password" and "email"."""
+    user = request.user
+    if user.is_directory_account:
+        return [
+            ProfileRow(_("Password"), _("Your directory's password"), muted=True, key="password",
+                       info=_("Change it where your organisation manages its accounts.")),
+            ProfileRow(_("Email"), user.email or "-", hint=_("Your directory's address."), key="email"),
+        ]  # fmt: skip
+    return [password_row(user), email_row(user)]
+
+
+def password_row(user):
+    if user.has_usable_password():
+        change = Action(_("Change password"), href=reverse("account_change_password"), icon="lock")
+        return ProfileRow(_("Password"), DOTS, info=PASSWORD_INFO, key="password", action=change)
+    set_one = Action(_("Set password"), href=reverse("account_set_password"), icon="lock")
+    return ProfileRow(_("Password"), _("Not set"), muted=True, key="password", action=set_one)
+
+
+def email_row(user):
+    from allauth.account.models import EmailAddress
+
+    address = EmailAddress.objects.filter(user_id=user.pk, primary=True).first()
+    email = address.email if address else user.email
+    badge = ("warn", _("Unverified")) if address is not None and not address.verified else None
+    change = Action(_("Change email"), href=reverse("account_email"), icon="mail")
+    return ProfileRow(_("Email"), email or _("Not set"), muted=not email, badge=badge, key="email", action=change)
+
+
+def initials(name):
+    letters = [part[0] for part in str(name).replace("@", " ").replace(".", " ").split() if part]
+    return "".join(letters[:2]).upper() or "?"
+
+
+class SocialAccountSection(ProfileSection):
+    """One connected account ("Google account"), or one provider not connected yet; made per request by
+    ConnectedAccountsSection.expand."""
+
     order = ORDER["sign-in"]
+    template_name = "authentication/profile/_social_account.html"
 
-    def rows(self, request):
-        user = request.user
-        if user.is_directory_account:
-            return [
-                ProfileRow(_("Email"), user.email or "-", hint=_("Your directory's address.")),
-                ProfileRow(_("Password"), _("Your directory's password"), muted=True,
-                           hint=_("Change it where your organisation manages its accounts.")),
-            ]  # fmt: skip
-        return [self.email_row(user), self.password_row(user)]
+    def __init__(self, key, provider, account=None):
+        self.key = key
+        self.provider = provider
+        self.account = account
+        self.title = _("%(provider)s account") % {"provider": provider.name}
+        self.description = _("Sign in to %(project)s using your %(provider)s account.") % {
+            "project": project_name(), "provider": provider.name
+        }
 
-    @staticmethod
-    def email_row(user):
-        from allauth.account.models import EmailAddress
+    def actions(self, request):
+        name = self.provider.name
+        if self.account is None:
+            url = self.provider.get_login_url(request, process="connect")
+            return [Action(_("Connect %(provider)s account") % {"provider": name}, href=url)]
+        url = reverse("admin:authentication_profile_disconnect", args=[self.account.pk])
+        label = _("Disconnect %(provider)s account") % {"provider": name}
+        return [Action(label, href=url, variant="danger", attrs=opens("dialog", "sm"))]
 
-        address = EmailAddress.objects.filter(user_id=user.pk, primary=True).first()
-        email = address.email if address else user.email
-        badge = None
-        if address is not None:
-            badge = ("ok", _("Verified")) if address.verified else ("warn", _("Unverified"))
-        manage = Action(_("Manage"), href=reverse("account_email"))
-        return ProfileRow(_("Email"), email or _("Not set"), muted=not email, badge=badge, action=manage)
+    def picture(self):
+        try:
+            url = self.account.get_avatar_url() or ""
+        except Exception:  # noqa: BLE001 - a provider's account data we can't read: initials instead
+            url = ""
+        return url if url.startswith("https://") else ""
 
-    @staticmethod
-    def password_row(user):
-        if user.has_usable_password():
-            change = Action(_("Change password"), href=reverse("account_change_password"))
-            return ProfileRow(_("Password"), DOTS, action=change)
-        set_one = Action(_("Set password"), href=reverse("account_set_password"))
-        return ProfileRow(_("Password"), _("Not set"), muted=True, action=set_one)
+    def image_sources(self, request):
+        return [self.picture()] if self.account is not None and self.picture() else []
+
+    def context(self, request):
+        if self.account is None:
+            return {}
+        data = self.account.extra_data or {}
+        email = data.get("email") or ""
+        name = data.get("name") or self.account.get_provider_account().to_str()
+        return {"social": {"name": name, "email": email if email != name else "", "picture": self.picture(),
+                           "initials": initials(name or email)}}  # fmt: skip
+
+
+def project_name():
+    from superapp.apps.admin_portal.ui import project
+
+    return project.name()
 
 
 class ConnectedAccountsSection(ProfileSection):
-    key = "connected-accounts"
+    """Stands for a section per connected account and per configured provider not connected yet (expand)."""
+
+    key = SOCIAL_KEY
     title = gettext_lazy("Connected accounts")
-    description = gettext_lazy("Accounts of other services you can sign in with.")
-    order = ORDER["sign-in"] + 50
+    order = ORDER["sign-in"]
 
     def is_visible(self, request):
         if not apps.is_installed("allauth.socialaccount") or not getattr(settings, "SOCIALACCOUNT_ENABLED", True):
@@ -129,30 +189,34 @@ class ConnectedAccountsSection(ProfileSection):
 
         return get_adapter().list_providers(request)
 
-    def rows(self, request):
+    def expand(self, request):
         found = []
         connected = set()
         for account in self.accounts(request):
             connected.add(account.provider)
-            provider = account.get_provider()
-            disconnect = Action(
-                _("Disconnect"),
-                href=reverse("admin:authentication_profile_disconnect", args=[account.pk]),
-                css="el-btn-dangerous",
-                attrs=opens("dialog", "sm"),
-            )
-            found.append(ProfileRow(provider.name, account.get_provider_account().to_str(), action=disconnect))
+            found.append((account.get_provider(), account))
         for provider in self.providers(request):
             if provider.id not in connected:
-                connect = Action(_("Connect"), href=provider.get_login_url(request, process="connect"))
-                found.append(ProfileRow(provider.name, _("Not connected"), muted=True, action=connect))
-        return found
+                found.append((provider, None))
+        return [SocialAccountSection(social_key(n), provider, account) for n, (provider, account) in enumerate(found)]
+
+
+def social_key(n):
+    return SOCIAL_KEY if n == 0 else f"{SOCIAL_KEY}-{n + 1}"
+
+
+def social_section_of(request, account):
+    """The key of the section that shows ``account``, for a confirmation's Cancel."""
+    for section in ConnectedAccountsSection().expand(request):
+        if section.account is not None and section.account.pk == account.pk:
+            return section.key
+    return SOCIAL_KEY
 
 
 class PasskeysSection(ProfileSection):
     key = "passkeys"
     title = gettext_lazy("Passkeys")
-    description = gettext_lazy("Confirm it's you with your fingerprint, face, screen lock or a security key.")
+    description = gettext_lazy("Sign in securely with your fingerprint, face, screen lock or a security key.")
     order = ORDER["passkeys"]
 
     def is_visible(self, request):
@@ -161,36 +225,19 @@ class PasskeysSection(ProfileSection):
     def actions(self, request):
         return [Action(_("Add passkey"), href=reverse("mfa_add_webauthn"), icon="plus")]
 
-    def table(self, request):
-        rows = [self.row(passkey) for passkey in authenticators(request.user, "webauthn")]
-        columns = [_("Name"), _("Type"), _("Date added"), _("Last used")]
-        return ProfileTable(columns, rows, empty=_("No passkeys yet."))
-
-    @staticmethod
-    def row(passkey):
-        from django.utils import formats, timezone
-
-        def day(moment):
-            return formats.date_format(timezone.localtime(moment), "DATE_FORMAT") if moment else _("Never")
-
-        wrapped = passkey.wrap()
-        kind = _("Passkey") if wrapped.is_passwordless else _("Security key")
-        menu = [MenuItem(_("Rename"), href=reverse("mfa_edit_webauthn", args=[passkey.pk]), icon="edit")]
-        if may_remove(passkey):
-            remove = reverse("admin:authentication_profile_remove_passkey", args=[passkey.pk])
-            menu.append(dialog(_("Remove"), remove, icon="trash", danger=True))
-        return ProfileTableRow([wrapped.name, kind, day(passkey.created_at), day(passkey.last_used_at)],
-                               label=wrapped.name, menu=menu)  # fmt: skip
-
     def note(self, request):
-        return ProfileNote(_("A passkey stays on your device or security key; this site never sees your fingerprint "
-                             "or face."))  # fmt: skip
+        return ProfileNote(
+            _(
+                "Passkeys are easy to set up and can also be used for two-step authentication. A passkey stays on "
+                "your device or security key; this site never sees your fingerprint or face."
+            )
+        )
 
 
 class TwoStepSection(ProfileSection):
     key = "two-step"
     title = gettext_lazy("Two-step authentication")
-    description = gettext_lazy("A second step after your password: a code from an authenticator app, or a passkey.")
+    description = gettext_lazy("Increase your account's security by using more than one way to confirm it's you.")
     order = ORDER["two-step"]
 
     def is_visible(self, request):
@@ -209,35 +256,48 @@ class TwoStepSection(ProfileSection):
     def table(self, request):
         user = request.user
         default = second_factor.default_kind(user)
+        others = second_factor.kinds_of(user)
         token = get_token(request)
         rows = []
         for app in authenticators(user, "totp")[:1]:
-            rows.append(self.method_row(user, "totp", _("Authenticator app"), "-", app.created_at, default, token,
-                                        remove=app))  # fmt: skip
-        passkeys = authenticators(user, "webauthn")
-        if passkeys:
-            names = ", ".join(passkey.wrap().name for passkey in passkeys)
-            rows.append(self.method_row(user, "webauthn", _("Passkey"), names, passkeys[0].created_at, default, token))
-        columns = [_("Method"), _("Device"), _("Date added")]
-        return ProfileTable(columns, rows, empty=_("No two-step methods yet."))
+            rows.append(self.app_row(app, default, others, token))
+        for passkey in authenticators(user, "webauthn"):
+            rows.append(self.passkey_row(passkey, default, others, token))
+        columns = [_("Method"), _("Device"), ProfileColumn(_("Date added"), sort="added")]
+        return ProfileTable(columns, rows, empty=_("No two-step methods yet."), sorted_by="added")
 
     @staticmethod
-    def method_row(user, kind, method, device, added, default, token, remove=None):
+    def make_default(kind, default, others, token):
+        if kind == default or not others - {kind}:
+            return []
+        url = reverse("admin:authentication_profile_default_method", args=[kind])
+        return [MenuItem(_("Make default"), href=url, icon="check", post=True, token=token)]
+
+    def app_row(self, app, default, others, token):
+        menu = self.make_default("totp", default, others, token)
+        if may_remove(app):
+            menu.append(dialog(_("Remove"), reverse("admin:authentication_profile_remove_app"), icon="trash",
+                               danger=True))  # fmt: skip
+        return self.row(_("Authenticator app"), "", app, "totp", default, menu)
+
+    def passkey_row(self, passkey, default, others, token):
+        wrapped = passkey.wrap()
+        menu = [MenuItem(_("Rename"), href=reverse("mfa_edit_webauthn", args=[passkey.pk]), icon="edit")]
+        menu += self.make_default("webauthn", default, others, token)
+        if may_remove(passkey):
+            remove = reverse("admin:authentication_profile_remove_passkey", args=[passkey.pk])
+            menu.append(dialog(_("Remove"), remove, icon="trash", danger=True))
+        method = _("Passkey") if wrapped.is_passwordless else _("Security key")
+        return self.row(method, wrapped.name, passkey, "webauthn", default, menu)
+
+    @staticmethod
+    def row(method, device, authenticator, kind, default, menu):
         from django.utils import formats, timezone
 
-        menu = []
-        others = second_factor.kinds_of(user) - {kind}
-        if kind != default and others:
-            make_default = reverse("admin:authentication_profile_default_method", args=[kind])
-            menu.append(MenuItem(_("Make default"), href=make_default, icon="check", post=True, token=token))
-        if kind == "webauthn":
-            menu.append(MenuItem(_("Manage passkeys"), href=section_url("passkeys"), icon="key"))
-        if remove is not None and may_remove(remove):
-            remove_app = reverse("admin:authentication_profile_remove_app")
-            menu.append(dialog(_("Remove"), remove_app, icon="trash", danger=True))
+        added = timezone.localtime(authenticator.created_at)
         badges = [("neutral", _("Default"))] if kind == default else []
-        added = formats.date_format(timezone.localtime(added), "DATE_FORMAT")
-        return ProfileTableRow([method, device, added], label=method, badges=badges, menu=menu)
+        return ProfileTableRow([method, device, formats.date_format(added, "DATE_FORMAT")], label=device or method,
+                               badges=badges, menu=menu, sort_values={"added": added})  # fmt: skip
 
     def note(self, request):
         if not supported("recovery_codes") or not second_factor.kinds_of(request.user):
@@ -328,9 +388,10 @@ class SessionsSection(ProfileSection):
                              "of them."), links=[Action(_("Change password"), href=reverse("account_change_password"))])
 
 
-SECTIONS = (SignInSection(), ConnectedAccountsSection(), PasskeysSection(), TwoStepSection(), SessionsSection())
+SECTIONS = (ConnectedAccountsSection(), PasskeysSection(), TwoStepSection(), SessionsSection())
 
 
 def register() -> None:
     for section in SECTIONS:
         register_profile_section(section)
+    extend_profile_section("user", rows=user_rows)

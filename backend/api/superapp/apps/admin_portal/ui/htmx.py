@@ -193,7 +193,7 @@ def is_speculation(request: HttpRequest) -> bool:
 def is_plain_page(func: Any) -> bool:
     """A view whose GET only shows a page: our UIPages, Django's index,
     lists, record pages and history, and views marked ui_boost_safe."""
-    from superapp.apps.admin_portal.ui.views import UIPageMixin  # noqa: PLC0415
+    from .views import UIPageMixin  # noqa: PLC0415
 
     view_class = getattr(func, "view_class", None)
     if view_class is not None:

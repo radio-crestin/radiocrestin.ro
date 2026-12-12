@@ -20,7 +20,7 @@ ICONS_BY_TONE = {"ok": "check", "bad": "x", "neutral": "clock", "warn": "alert",
 
 def _parts(value: Any, label: Any) -> tuple[str, Any, str]:
     """(key, words, tone) of a status value: Unfold's (key, words) tuple or a plain key, its tone from the label map."""
-    from superapp.apps.admin_portal.templatetags.ui import tone  # noqa: PLC0415
+    from ..templatetags.ui import tone  # noqa: PLC0415
 
     key, words = (value[0], value[1]) if isinstance(value, tuple) and len(value) == 2 else (value, value)  # noqa: PLR2004
     kind = label.get(key, "") if isinstance(label, dict) else ""

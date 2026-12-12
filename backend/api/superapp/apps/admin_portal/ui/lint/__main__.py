@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sys
 
-from superapp.apps.admin_portal.ui.lint import css_coverage, material_names, unfold_glyphs, unfold_pins
+from . import css_coverage, material_names, unfold_glyphs, unfold_pins
 
 
 def main() -> int:

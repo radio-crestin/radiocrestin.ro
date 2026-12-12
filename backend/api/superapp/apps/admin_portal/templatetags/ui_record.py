@@ -18,7 +18,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
-from superapp.apps.admin_portal.ui.record_actions import row_menu
+from ..ui.record_actions import row_menu
 
 if TYPE_CHECKING:
     from django.utils.safestring import SafeString
@@ -28,7 +28,7 @@ register = template.Library()
 
 def model_admin_for(obj: Any, request: Any) -> Any:
     """The admin of the record's model on the site of the page being drawn (else the project's admin site)."""
-    from superapp.apps.admin_portal.sites import superapp_admin_site  # noqa: PLC0415
+    from ..sites import superapp_admin_site  # noqa: PLC0415
 
     match = getattr(request, "resolver_match", None)
     namespace = getattr(match, "namespace", "") or ""
@@ -56,15 +56,15 @@ def object_actions_menu(context: Any, obj: Any, size: str = "sm") -> SafeString 
 
 @register.simple_tag
 def ui_time(value: Any) -> SafeString | str:
-    from superapp.apps.admin_portal.ui.record import time_html  # noqa: PLC0415
+    from ..ui.record import time_html  # noqa: PLC0415
 
     return time_html(value)
 
 
 @register.simple_tag(takes_context=True)
 def note_menu(context: Any, note: Any) -> SafeString | str:
-    from superapp.apps.admin_portal.ui.record_actions import admin_url  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.record_views import can_delete_note  # noqa: PLC0415
+    from ..ui.record_actions import admin_url  # noqa: PLC0415
+    from ..ui.record_views import can_delete_note  # noqa: PLC0415
 
     request, model_admin, obj = context.get("request"), context.get("ui_note_admin"), context.get("ui_record")
     if request is None or model_admin is None or obj is None:

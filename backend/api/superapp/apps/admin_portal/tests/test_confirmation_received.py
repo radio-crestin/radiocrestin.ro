@@ -8,6 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 
+from ..package import here
 from .file_models import Expense, FileModelsTestCase, staff
 
 SITE = "confirmed_files_test"
@@ -17,7 +18,7 @@ def _url(name, *args):
     return reverse(f"{SITE}:admin_portal_expense_{name}", args=args)
 
 
-@override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls")
+@override_settings(ROOT_URLCONF=here(".tests.urls"))
 class ConfirmationReceivedTests(FileModelsTestCase):
     def setUp(self):
         super().setUp()

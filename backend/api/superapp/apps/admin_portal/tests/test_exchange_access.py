@@ -14,13 +14,14 @@ from import_export import resources
 from unfold.sites import UnfoldAdminSite
 
 from ..admin import SuperAppModelAdmin
+from ..package import here
 from ..settings_groups.models.mail_settings import MailSettings
 from ..ui.data_exchange import validating
 from ..ui.exchange_access import _clean_through
 from .file_models import Expense, ExpenseResource, FileModelsTestCase, LockedWhenApprovedForm, staff
 
-URLS = "superapp.apps.admin_portal.tests.urls"
-LIST_URLS = "superapp.apps.admin_portal.tests.urls_list"  # rail_test: users on a plain SuperAppModelAdmin
+URLS = here(".tests.urls")
+LIST_URLS = here(".tests.urls_list")  # rail_test: users on a plain SuperAppModelAdmin
 SITE = "expense_exchange_test"  # ExpenseAdmin: no resource of its own, status read-only, approval excluded
 
 

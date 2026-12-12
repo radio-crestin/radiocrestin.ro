@@ -14,7 +14,7 @@ from typing import Final
 
 import unfold
 
-from superapp.apps.admin_portal.ui.material_icons import svg_for
+from ..material_icons import svg_for
 
 UNFOLD_TEMPLATES: Final = Path(unfold.__file__).resolve().parent / "templates"
 # Not resolved: in a checkout where admin_portal is a link (example/), resolving would leave the project.

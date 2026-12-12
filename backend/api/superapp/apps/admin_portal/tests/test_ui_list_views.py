@@ -17,13 +17,14 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from ..package import here
 from ..ui import list_export, table
 from ..ui.columns import COLUMNS_FIELD
 from ..ui.filters import fields as filter_fields
 from ..ui.models import ColumnChoice, SavedView
 from .urls_list import filter_site
 
-URLS = "superapp.apps.admin_portal.tests.urls_list"
+URLS = here(".tests.urls_list")
 CONTAINER = {"HX-Request": "true", "X-UI-Container": "dialog"}
 
 
@@ -250,7 +251,7 @@ class SavedViewTests(LogRows, TestCase):
         self.assertFalse(SavedView.objects.exists())
 
 
-@override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls")
+@override_settings(ROOT_URLCONF=here(".tests.urls"))
 class TableSettingsTests(TestCase):
     def setUp(self):
         self.user = _user("settings", is_staff=True, is_superuser=True)

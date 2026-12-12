@@ -4,7 +4,10 @@ Setting a password or resetting the second factor of someone else takes their ac
 then sign in as that person (review finding M1). So, for another staff or superuser account:
 
 - only a superuser sets its password, resets its second factor, removes one of its second factors, sends it an
-  invite or changes its email address (a new address plus a password reset is a takeover too);
+  invite or changes its email address (a new address plus a password reset is a takeover too), in the User admin
+  and in the email address admin alike;
+- only a superuser adds, changes or removes one of its connected social accounts (a Google account of one's own
+  connected to it signs in as that person);
 - nobody sets the password or resets the second factor of an account with a pending invite, superusers included:
   the invite is how that person chooses their password, and an admin who set one first would hold a second account.
 
@@ -21,6 +24,7 @@ PASSWORD = "password"
 SECOND_FACTOR = "second_factor"
 INVITE = "invite"
 EMAIL = "email"
+SOCIAL_ACCOUNT = "social_account"
 
 
 def is_privileged(user) -> bool:
@@ -39,6 +43,9 @@ def refusal(actor, target, action: str) -> str | None:
             SECOND_FACTOR: _("Only a superuser can reset the second factor of another staff account (%(user)s)."),
             INVITE: _("Only a superuser can send an invite to another staff account (%(user)s)."),
             EMAIL: _("Only a superuser can change the email address of another staff account (%(user)s)."),
+            SOCIAL_ACCOUNT: _(
+                "Only a superuser can change the connected accounts of another staff account (%(user)s)."
+            ),
         }[action] % {"user": target}
     return None
 

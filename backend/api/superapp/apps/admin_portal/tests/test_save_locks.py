@@ -11,6 +11,7 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from ..package import here
 from ..ui import editor, model_admin
 from ..ui.seen import lock_row
 from .test_editor import EDITOR
@@ -27,7 +28,7 @@ class LockRowTests(TestCase):
         self.assertIn('WHERE "auth_group"."name" = \'Editors\'', queries[-1]["sql"])
 
 
-@override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls_record")
+@override_settings(ROOT_URLCONF=here(".tests.urls_record"))
 class ChangeFormSaveTests(TestCase):
     def test_a_to_field_still_locks(self):
         self.client.force_login(_user("boss", is_superuser=True))
@@ -53,7 +54,7 @@ def stale_until_named(stale):
         yield
 
 
-@override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls_editor")
+@override_settings(ROOT_URLCONF=here(".tests.urls_editor"))
 class EditorSaveTests(TestCase):
     def test_a_to_field_still_locks_and_asks_again(self):
         self.client.force_login(_user("boss", is_superuser=True))

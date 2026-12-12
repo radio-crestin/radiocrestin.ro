@@ -54,8 +54,8 @@ from django.urls import NoReverseMatch, path, reverse
 from django.utils.http import urlencode
 from django.utils.translation import gettext, gettext_lazy
 
-from superapp.apps.admin_portal.ui.containers import container_of, invalid, saved, widget_media
-from superapp.apps.admin_portal.ui.seen import lock_row
+from .containers import container_of, invalid, saved, widget_media
+from .seen import lock_row
 
 if TYPE_CHECKING:
     from django import forms
@@ -144,7 +144,7 @@ class UIWizardMixin:
     def wizard_action(self, request: HttpRequest, obj: Any, name: str, label: Text, **options: Any) -> Any:
         """The wizard as an ObjectAction for get_object_actions (container "drawer"), disabled with its reason when
         it can't run; `answers` (a dict) answers steps in advance, the rest are ObjectAction's own arguments."""
-        from superapp.apps.admin_portal.ui.record_actions import ObjectAction  # noqa: PLC0415
+        from .record_actions import ObjectAction  # noqa: PLC0415
 
         answers = options.pop("answers", {})
         wizard = self.ui_wizards[name](self, request, obj)
@@ -269,8 +269,8 @@ class _Run:
         self, path_now: list[Step], answers: dict[str, dict[str, Any]], index: int, *, current_form: Any = None,
         show_errors: bool = True, problem: str = "", blocked: bool = False,
     ) -> HttpResponse:  # fmt: skip
-        from superapp.apps.admin_portal.ui import crumbs  # noqa: PLC0415
-        from superapp.apps.admin_portal.ui.pages import PageHeader  # noqa: PLC0415
+        from . import crumbs  # noqa: PLC0415
+        from .pages import PageHeader  # noqa: PLC0415
 
         step = path_now[index]
         form = current_form if current_form is not None else self.shown_form(step, answers, show_errors=show_errors)

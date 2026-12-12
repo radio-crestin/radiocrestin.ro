@@ -10,10 +10,11 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from ..admin import SuperAppTabularInline
+from ..package import here
 from ..ui.exchange_formats import neutralise
 from .test_post_actions import _user
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 STATIC_JS = Path(__file__).resolve().parents[1] / "static/admin_portal/js/tabular_inline_import_export.js"
 
 

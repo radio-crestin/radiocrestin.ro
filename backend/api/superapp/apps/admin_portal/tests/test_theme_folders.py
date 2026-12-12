@@ -12,13 +12,14 @@ from django.test import SimpleTestCase, override_settings
 
 from .. import settings as admin_portal_settings
 from .. import themes
+from ..package import here
 from ..themes import loaders
 from ..themes.checks import check_theme_loader
 
 CACHED = "django.template.loaders.cached.Loader"
 FILESYSTEM = "django.template.loaders.filesystem.Loader"
 APP_DIRECTORIES = "django.template.loaders.app_directories.Loader"
-THEME = "superapp.apps.admin_portal.themes.loaders.Loader"
+THEME = here(".themes.loaders.Loader")
 
 
 def _write(root: Path, files: dict[str, str]) -> None:

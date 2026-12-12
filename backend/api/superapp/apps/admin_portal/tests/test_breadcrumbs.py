@@ -9,12 +9,13 @@ from django.contrib.auth.models import Group, Permission
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from ..package import here
 from ..templatetags import ui_shell
 from ..ui import crumbs
 from ..ui.pages import Crumb
 from .urls import theme_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 NAV = re.compile(r'<nav class="el-crumbs" aria-label="Breadcrumbs">(.*?)</nav>', re.S)
 HEADER = re.compile(r'<header class="el-page-header[^"]*"')
 

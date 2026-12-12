@@ -8,6 +8,7 @@ from django.db import connection, models
 from django.test import TestCase, override_settings
 
 from ..admin import SuperAppModelAdmin
+from ..package import here
 
 
 class Shelf(models.Model):
@@ -89,4 +90,4 @@ class RelatedListTestCase(TestCase):
 
 
 def with_urls(cls):
-    return override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls_related_lists")(cls)
+    return override_settings(ROOT_URLCONF=here(".tests.urls_related_lists"))(cls)

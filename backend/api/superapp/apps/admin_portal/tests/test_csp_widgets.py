@@ -13,8 +13,9 @@ from django.urls import reverse
 from django_svelte_jsoneditor.widgets import SvelteJSONEditorWidget
 
 from .. import settings as admin_portal_settings
+from ..package import here
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 UPSTREAM = (
     Path(django_svelte_jsoneditor.__file__).resolve().parent
     / "templates"

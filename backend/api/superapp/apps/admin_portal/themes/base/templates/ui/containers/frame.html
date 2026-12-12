@@ -31,7 +31,7 @@ The body's fields sit in one fieldset (data-ui-fields) that is disabled while th
             <h2 class="el-c-title" data-ui-title>{{ title }}</h2>
             {% if summary %}<p class="el-c-summary">{{ summary }}</p>{% endif %}
         </div>
-        {% if page %}{% translate "Open as page" as open_page %}<a class="el-btn el-btn-ghost el-btn-icon el-btn-sm el-c-page" href="{{ page }}" data-ui-page aria-label="{{ open_page }}" data-tip="{{ open_page }}">{% icon "maximize" size=16 %}</a>{% endif %}
+        {% if page %}{% translate "Open as page" as open_page %}<a class="el-btn el-btn-ghost el-btn-icon el-btn-sm el-c-open-page" href="{{ page }}" data-ui-page aria-label="{{ open_page }}" data-tip="{{ open_page }}">{% icon "maximize" size=16 %}</a>{% endif %}
         <button type="button" class="el-btn el-btn-ghost el-btn-icon el-btn-sm el-c-x" data-ui-dismiss title="{% translate 'Close' %}" aria-label="{% translate 'Close' %}">{% icon "x" size=16 %}</button>
     </header>
     <div class="el-c-body">
