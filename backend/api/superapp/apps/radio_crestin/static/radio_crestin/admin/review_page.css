@@ -340,9 +340,12 @@
   .el-record-cols:has(.review-card) {
     grid-template-columns: minmax(0, 46rem) minmax(16rem, 20rem);
   }
-  .el-record-cols:has(.review-card) > .el-record-main,
+  .el-record-cols:has(.review-card) > .el-record-main {
+    grid-column: 1;
+  }
+  /* The rail, and under it staff's "Recent activity" and "Events" (the theme's .el-record-history). */
   .el-record-cols:has(.review-card) > .el-record-rail {
-    grid-column: auto;
+    grid-column: 2;
   }
 }
 @media (max-width: 1199.98px) {

@@ -98,7 +98,7 @@ class PartnerPasswordForm(SetPasswordForm):
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
 
-    def save(self, commit=True):  # the account is made by services/accounts.create
+    def save(self, commit=True):  # the password is set by services/accounts.activate
         raise NotImplementedError
 
 

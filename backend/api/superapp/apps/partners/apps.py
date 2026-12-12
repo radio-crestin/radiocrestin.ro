@@ -12,6 +12,7 @@ class PartnersConfig(AppConfig):
     def ready(self):
         from . import dashboard_widgets
         from .access import sync_after_migrate
+        from .signals import agreements  # noqa: F401  (each agreement's login, made at the invite)
         from .signals import reviews  # noqa: F401  (connects the owner's email about a new review)
         from .signals import stations  # noqa: F401  (the "My stations" count, forgotten when a station changes)
 

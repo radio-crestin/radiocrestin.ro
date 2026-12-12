@@ -1,0 +1,29 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+Station platforms (admin/station_platform_settings.py): one setting as a settings section (admin_portal's settings
+pages, DESIGN_SYSTEM.md §15): what it does in a sentence, the platforms to tick, how many stations wait for their owner
+now, then Cancel and Save. Who may only view it sees the boxes disabled and no buttons.
+{% endcomment %}
+{% block page %}
+    <div class="el-set-page">
+        <form class="el-set-section" method="post" novalidate aria-labelledby="platforms-title"{% if may_change %} data-dirty-guard x-data="elDirtyForm"{% if failed %} data-dirty-start{% endif %}{% endif %}>
+            {% csrf_token %}
+            <div class="el-set-head">
+                <h2 id="platforms-title" class="el-set-heading">{% translate "Until the owner accepts" %}</h2>
+                <p class="el-set-desc">{{ explanation }}</p>
+            </div>
+            <div class="el-set-rows">
+                {% component "admin_portal/settings_groups/_row.html" with label=field.label label_id="platforms-label" errors=field.errors hint=field.help_text %}
+                    <div role="group" aria-labelledby="platforms-label" data-platforms>{{ field }}</div>
+                {% endcomponent %}
+                {% component "admin_portal/settings_groups/_row.html" with label=_("Waiting now") %}
+                    <span class="el-set-value" data-waiting>{{ waiting }}</span>
+                {% endcomponent %}
+            </div>
+            {% if may_change %}{% include "admin_portal/settings_groups/_section_actions.html" %}{% endif %}
+        </form>
+        {% if updated_at %}<p class="el-set-saved-at">{% translate "Last saved" %} {% when updated_at %}</p>{% endif %}
+    </div>
+    {% if may_change %}{% include "ui/components/leave_guard.html" with leave=_("Leave settings") %}{% endif %}
+{% endblock %}

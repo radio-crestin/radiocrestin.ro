@@ -9,7 +9,7 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.pages import DetailRow
 
-from ..models import StationsMetadataFetch
+from ..models import StationMetadataFetchCategories, StationsMetadataFetch
 from . import station_display as show
 
 
@@ -24,6 +24,19 @@ FORM_LABELS = {
 }
 
 
+class ScraperFilter(admin.SimpleListFilter):
+    """The kind of scraper, by name: the categories are code only and have no admin, so the theme's record filter
+    (it searches through the related admin) can't offer them."""
+    title = _("Scraper")
+    parameter_name = 'station_metadata_fetch_category__id__exact'
+
+    def lookups(self, request, model_admin):
+        return list(StationMetadataFetchCategories.objects.order_by('slug').values_list('pk', 'slug'))
+
+    def queryset(self, request, queryset):
+        return queryset.filter(station_metadata_fetch_category_id=self.value()) if self.value() else queryset
+
+
 @admin.register(StationsMetadataFetch, site=superapp_admin_site)
 class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
@@ -33,7 +46,7 @@ class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperA
     ui_empty_text = _("A station's scrapers appear here once added from its page.")
     list_display = ['category_cell', 'station_cell', 'url_cell', 'priority', 'dirty_metadata', 'created_at']
     default_hidden_columns = ('created_at',)
-    list_filter = [show.titled(StationsMetadataFetch, 'station_metadata_fetch_category', _("Scraper")),
+    list_filter = [ScraperFilter,
                    show.titled(StationsMetadataFetch, 'dirty_metadata', _("Dirty metadata")), 'station', 'created_at']
     search_fields = ['station__title', 'url', 'station_metadata_fetch_category__slug']
     list_select_related = ['station', 'station_metadata_fetch_category']

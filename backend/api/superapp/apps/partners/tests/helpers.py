@@ -47,7 +47,7 @@ class PortalTestCase(TestCase):
         cache.clear()
 
     def account(self, agreement: Agreement):
-        return accounts.create(agreement, PASSWORD)
+        return accounts.activate(agreement, PASSWORD)
 
     def ready_account(self, agreement: Agreement):
         """A partner's account past the first steps (marked done; the steps themselves are tested apart)."""

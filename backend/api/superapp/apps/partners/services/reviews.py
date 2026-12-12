@@ -163,7 +163,7 @@ def owner_account(station: Stations) -> PartnerAccount | None:
         return None
     return (PartnerAccount.objects.select_related('user', 'agreement__owner')
             .filter(agreement__owner_id=station.owner_id, agreement__kind=AgreementKind.STATION,
-                    onboarded_at__isnull=False).first())
+                    onboarded_at__isnull=False, user__is_active=True).first())
 
 
 def _count_today(account: PartnerAccount) -> int:
