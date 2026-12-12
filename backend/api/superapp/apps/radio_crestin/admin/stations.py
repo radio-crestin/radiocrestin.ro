@@ -5,7 +5,9 @@ The list: the logo and name first, one status badge in words (Live, Down, Privat
 groups, the song playing and the order; tabs for the questions asked of it (which are down, disabled, private,
 playlists, which have stale metadata); the rest behind Filter.
 
-The page: the station's logo, name and status, its slug, type, visibility, owner and order; what it plays now, its
+The page: the station's logo, name and status ("Private" beside another state), its note for staff (the newest pinned
+record note, station_notes.py: who wrote it and when, "Add note" / "Change note" in a dialog), its slug, type,
+visibility, owner and order; what it plays now, its
 stream (HLS and the player), its metadata timing, its scrapers, streams, playlist items (playlist stations, with
 their API key), the songs it played and its groups as tables with "+"; the details, visibility, owner, uptime and
 logo in the rail. Its actions follow its state: scrape now (an enabled station), open the player and the HLS
@@ -25,6 +27,7 @@ from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse, reverse_lazy
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from import_export import resources
@@ -32,7 +35,7 @@ from unfold.widgets import UnfoldAdminTextInputWidget
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppStackedInline, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from superapp.apps.admin_portal.ui import record
+from superapp.apps.admin_portal.ui import record, record_views
 from superapp.apps.admin_portal.ui.pages import DetailRow, MenuItem, QuickFilter
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.admin_portal.utils.post_actions import shows_own_page
@@ -42,7 +45,7 @@ from ..models import (
     StationKind, StationPlaylistItems, Stations, StationsMetadataFetch, StationStreams, StationToStationGroup,
 )
 from ..services import station_health
-from . import station_display as show, station_sections as sections
+from . import station_display as show, station_notes as notes, station_sections as sections
 from .station_update_emails import StationUpdateEmailsMixin, UpdateEmailFilter
 from .update_emails import can_view as update_emails_can_view
 from .stations_metadata_fetch import FORM_LABELS as METADATA_LABELS
@@ -193,9 +196,10 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     # The uptime check's latency, when it ran and what failed are here too (the Live list is gone: the user, "everything
     # like this should have been moved in stations"), hidden until chosen.
     list_display = ['station_cell', 'status_badge', 'type_cell', 'groups_cell', 'now_playing_cell',
-                    'order_cell', 'latency_cell', 'checked_cell', 'problem_cell', 'website', 'updated_at']
+                    'order_cell', 'latency_cell', 'checked_cell', 'problem_cell', 'note_cell', 'website', 'updated_at']
     # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
-    default_hidden_columns = ('website', 'updated_at', 'groups_cell', 'latency_cell', 'checked_cell', 'problem_cell')
+    default_hidden_columns = ('website', 'updated_at', 'groups_cell', 'latency_cell', 'checked_cell', 'problem_cell',
+                              'note_cell')
     ui_status_column = 'status_badge'
     list_filter = [
         UpdateEmailFilter, 'disabled', 'is_public',
@@ -313,8 +317,27 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     ]
     actions_list = ['rebuild_website']
 
+    def get_urls(self):
+        """The header's note dialog (station_notes.py), and Recent activity's note views, which redraw it too."""
+        from django.urls import path
+
+        name = 'radio_crestin_stations'
+        own = [
+            path('<path:object_id>/note/', self.admin_site.admin_view(self.note_dialog), name=f'{name}_note'),
+            path('<path:object_id>/notes/', notes.refreshes_header(self, record_views.note_add),
+                 name=f'{name}_note_add'),
+            path('<path:object_id>/notes/<int:note_id>/pin/', notes.refreshes_header(self, record_views.note_pin),
+                 name=f'{name}_note_pin'),
+            path('<path:object_id>/notes/<int:note_id>/delete/',
+                 notes.refreshes_header(self, record_views.note_delete), name=f'{name}_note_delete'),
+        ]
+        return own + super().get_urls()
+
+    def note_dialog(self, request, object_id):
+        return notes.note_dialog(self, request, object_id)
+
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related(
+        return notes.with_pinned_note(super().get_queryset(request)).select_related(
             'latest_station_uptime',
             'latest_station_now_playing',
             'latest_station_now_playing__song',
@@ -357,7 +380,14 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
 
     @unfold.decorators.display(description=_("Station"), ordering='title')
     def station_cell(self, obj):
-        return show.station_named(obj)
+        mark = notes.list_mark(obj)  # its note as the tip, beside the status badge
+        if not mark:
+            return show.station_named(obj)
+        return format_html('<span class="inline-flex items-center gap-1.5">{}{}</span>', show.station_named(obj), mark)
+
+    @unfold.decorators.display(description=_("Note"))
+    def note_cell(self, obj):
+        return notes.column_text(obj)
 
     @unfold.decorators.display(description=_("Status"), label=show.STATION_STATUS_LABELS)
     def status_badge(self, obj):
@@ -409,7 +439,11 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         return sections.title(obj)
 
     def get_ui_detail_badges(self, request, obj):
-        return [sections.status_badge(obj)]
+        return sections.badges(obj)
+
+    def get_ui_detail_summary(self, request, obj):
+        """Under its name and state: its note for staff (station_notes.py), or "Add note"."""
+        return notes.header_html(self, request, obj) or None
 
     def get_ui_detail_facts(self, request, obj):
         return [DetailRow(_("Type"), obj.get_station_type_display())]
@@ -446,8 +480,9 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         sections.with_rows(station_sections, context['adminform'])
         for section in station_sections:
             section.tables = [by_relation[name] for name in self.SECTION_TABLES.get(section.key, ()) if name in by_relation]
+        # The header shows the pinned note: no yellow card in the rail to say it again.
         found.update(title=sections.tab_title(self), ui_station_sections=station_sections, ui_table_modules=[], ui_details_rows=[],
-                     ui_details_edit='', ui_rail_modules=[], ui_main_modules=[])
+                     ui_details_edit='', ui_rail_modules=[], ui_main_modules=[], ui_pinned_note=None)
         return found
 
     @staticmethod

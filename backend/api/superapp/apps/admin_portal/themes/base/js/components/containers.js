@@ -7,6 +7,8 @@
  *                                              730, 1119 px)
  *   <a href="<url>" data-ui-dialog>            into the dialog (496 px; data-ui-size="sm|md|lg": 368, 648, 944 px)
  *   <button data-ui-drawer="<url>">            the same from a button (the attribute holds the URL)
+ *   data-ui-open-now="<param>" on such a link  opens it as the page loads (the address's <param> asked for it and
+ *                                              leaves the address)
  * A click with a modifier key or the middle button opens the link as a page (new tab); without JavaScript the link
  * is a page. data-ui-title names the container while its content loads (else the link's aria-label or text).
  *
@@ -39,7 +41,7 @@
  * Closing: Esc, ×, the scrim and Back ask first while the form has changes ("Your progress will be lost": the
  * leave guard of dirty_form.js in the containers' own dialog, Cancel focused, Exit red); the footer's Cancel
  * ([data-ui-cancel]) discards at once. A dialog sits over the drawer (a quick-create from a picker inside it); the
- * drawer is inert meanwhile. Focus stays inside the top one (Tab goes round), moves in on open (the first field with
+ * drawer is inert meanwhile. A drawer opened from inside the dialog takes the dialog's place. Focus stays inside the top one (Tab goes round), moves in on open (the first field with
  * an error, [data-autofocus], the first field, the primary button) and back to what opened it on close. ⌘↵ / Ctrl+↵
  * presses the footer's primary button ([data-ui-submit]). While a form posts, its fields are disabled and the
  * primary button spins (button.css). A field's error goes as soon as it is edited.
@@ -821,6 +823,9 @@ export function openContainer(kind, url, options = {}) {
   }
   if (kind === "drawer") {
     closeModal(); // Unfold's modal (a quick look) gives way
+    // radiocrestin.ro, for upstream: a drawer opened from the dialog takes its place (a review's "Change details").
+    const dialog = containers.dialog;
+    if (dialog?.open && options.opener && dialog.slot.contains(options.opener)) dialog.close({ refocus: false });
     const path = sameSitePath(url);
     if (!path) return;
     container.enterHistory(path, options.push !== false);
@@ -1053,5 +1058,23 @@ export function initContainers() {
     const reopen = () => containers.drawer.load(deep, {});
     if (document.readyState === "complete") reopen();
     else document.addEventListener("DOMContentLoaded", reopen, { once: true });
+  } else {
+    openNow();
   }
+}
+
+/* radiocrestin.ro, for upstream: a link marked data-ui-open-now="<param>" opens its container as the page loads (the
+ * address asked for it: a station's review, ?review=1); the param leaves the address, so a reload doesn't open it
+ * again. */
+function openNow() {
+  const open = () => {
+    const link = document.querySelector("[data-ui-open-now]");
+    if (!link) return;
+    const address = new URL(window.location.href);
+    if (link.dataset.uiOpenNow) address.searchParams.delete(link.dataset.uiOpenNow);
+    window.history.replaceState(window.history.state, "", address);
+    link.click();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", open, { once: true });
+  else open();
 }

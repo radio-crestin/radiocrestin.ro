@@ -4,8 +4,8 @@ are correct ("Datele sunt corecte" on the station page). Each is a StationReview
 station given to another owner needs that owner's review.
 
 One definition for: My stations' "To review" tab and column (`needs_review_q`, `annotate`), the station page's
-banner and action (`is_pending`), Home's card and the sidebar's count by "My stations" (`count`, cached per owner,
-forgotten when a station is reviewed, saved or deleted)."""
+review and its progress (`is_pending`, `progress`), Home's card and the sidebar's count by "My stations" (`count`,
+cached per owner, forgotten when a station is reviewed, saved or deleted)."""
 from django.core.cache import cache
 from django.db.models import Exists, OuterRef, Q
 
@@ -44,6 +44,14 @@ def pending(owner) -> list:
         return []
     return list(Stations.objects.filter(owner=owner, disabled=False).filter(needs_review_q())
                 .order_by('station_order', 'title'))
+
+
+def progress(owner) -> tuple[int, int]:
+    """(how many of the owner's active stations it reviewed, how many it has): "2 of 5 stations checked"."""
+    if owner is None:
+        return 0, 0
+    total = Stations.objects.filter(owner=owner, disabled=False).count()
+    return max(total - count(owner), 0), total
 
 
 def count_key(owner_id: int) -> str:

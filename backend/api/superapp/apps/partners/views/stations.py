@@ -118,7 +118,7 @@ class StationSectionPage(StationEditPage):
     the others kept as they stand. Saved like the whole form: an answer for staff's review, and the station counts as
     reviewed; the dialog closes and the page's sections load again. Without JavaScript it is a page."""
 
-    TITLES = {'public': _('Public details'), 'listening': _('Listening')}
+    TITLES = {'public': _('Public details'), 'listening': _('Listening'), 'name': _("Station's name")}
 
     def dispatch(self, request, *args, **kwargs):
         self.section = kwargs.get('section', '')
@@ -175,24 +175,6 @@ class StationRemovePage(OneStationMixin, UIPage):
             'form': form, 'url': self.request.get_full_path(), 'cancel': self.record_url(),
             'submit': gettext("Request removal"), 'danger': True, 'opts': self.model_admin.opts, 'original': self.station,
         })
-
-
-@partner_view
-class StationConfirmPage(OneStationMixin, UIPage):
-    """"The details are correct" (the station page's banner while the station waits for the owner's review): the
-    owner checked them and changes nothing. Recorded (services/station_reviews.py), then back to the page."""
-
-    title = _('The details are correct')
-
-    def get(self, request, *args, **kwargs):
-        return redirect(self.record_url())
-
-    def post(self, request, *args, **kwargs):
-        if station_reviews.is_pending(self.station):
-            station_reviews.confirm(self.account, self.station, evidence.from_request(request))
-        messages.success(request, gettext("Thank you for checking the details for %(title)s.") % {
-            'title': self.station.title})
-        return redirect(self.record_url())
 
 
 def can_ask_to_remove(agreement, station) -> bool:
