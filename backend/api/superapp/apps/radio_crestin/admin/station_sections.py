@@ -295,7 +295,7 @@ def playlist_rows(station, endpoint, curl):
     ]
 
 
-def public_details(model_admin, request, station, edit=None, partner=False):
+def public_details(model_admin, request, station, edit=None):
     owner = station.owner
     rows = [Row(_("Website"), external(station.website))]
     for label, own, owners in (
@@ -303,12 +303,11 @@ def public_details(model_admin, request, station, edit=None, partner=False):
         (_("Public phone"), station.phone, getattr(owner, 'phone', '')),
         (_("WhatsApp"), station.whatsapp, getattr(owner, 'whatsapp', '')),
     ):
-        value, hint = with_owners(own, owners, _("From your public contacts: the station has none of its own")
-                                  if partner else _("The owner's: the station has none of its own"))
+        value, hint = with_owners(own, owners, _("The owner's: the station has none of its own"))
         rows.append(Row(label, value, hint=hint, copy=value or ''))
     page = station.facebook_page_id
     rows.append(Row(_("Facebook page"), external(f'https://www.facebook.com/{page}', page) if page else None))
-    rows += staff_public_rows(station) if not partner else partner_public_rows(station)
+    rows += staff_public_rows(station)
     edit = pencil(model_admin, request, station, PUBLIC_DETAILS) if edit is None else edit
     return Section('public', PUBLIC_DETAILS, rows, edit=edit, description=station.description or '')
 
@@ -327,21 +326,6 @@ def staff_public_rows(station):
     ]
     if not station.description:
         rows.append(Row(_("Description"), None))
-    return rows
-
-
-def partner_public_rows(station):
-    """A partner's page: the description button, the RSS feed and the logo when set (partner_stations, t9's)."""
-    rows = []
-    if station.description_link:
-        rows.append(Row(_("Description button"), external(station.description_link,
-                                                          station.description_action_title or station.description_link)))
-    if station.rss_feed:
-        rows.append(Row(_("RSS feed"), external(station.rss_feed),
-                        hint=_("Its latest post is featured.") if station.feature_latest_post else ''))
-    logo = station.thumbnail.url if station.thumbnail else station.thumbnail_url
-    rows.append(Row(_("Logo"), external(logo, _("View the logo")) if logo else None,
-                    hint=_("Uploaded") if station.thumbnail else ''))
     return rows
 
 

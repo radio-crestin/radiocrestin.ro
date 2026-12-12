@@ -16966,10 +16966,6 @@ msgid "Public phone"
 msgstr "Telefon public"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "From your public contacts: the station has none of its own"
-msgstr "Din datele dumneavoastră publice de contact, deoarece stația nu are date de contact proprii"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "The owner's: the station has none of its own"
 msgstr "Din datele proprietarului, deoarece stația nu are date de contact proprii"
 
@@ -17012,10 +17008,6 @@ msgstr "Încărcată ca fișier"
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Logo URL"
 msgstr "URL-ul siglei"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Its latest post is featured."
-msgstr "Ultimul articol este evidențiat."
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Update link"
@@ -17172,6 +17164,10 @@ msgstr "Nu funcționează"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Stream check"
 msgstr "Verificarea fluxului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "From your public contacts: the station has none of its own"
+msgstr "Din datele dumneavoastră publice de contact, deoarece stația nu are date de contact proprii"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Reviews appear here when listeners rate the station."
