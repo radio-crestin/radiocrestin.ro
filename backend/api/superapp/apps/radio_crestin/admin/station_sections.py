@@ -1,7 +1,8 @@
 """A station's page read at a glance: its sections, in the order staff look for things, and the header's facts.
 
-The header says what the station is doing now: its state and since when (the badge, and "Private" beside a state
-that doesn't say it), its type, its listeners and the song playing (a disabled station plays nothing: no strip). Then one section per question, each a module with a list of labels and values and its own pencil (that
+The header says what the station is doing now and nothing a section says: its state and since when (the badge, and
+"Private" beside a state that doesn't say it), its note for staff, its listeners and the song playing (a disabled
+station plays nothing: no strip). Its type is the Station section's. Then one section per question, each a module with a list of labels and values and its own pencil (that
 section's fields in the drawer), its tables right under it:
 
     Station          its name, its type and how often the apps refresh a playlist

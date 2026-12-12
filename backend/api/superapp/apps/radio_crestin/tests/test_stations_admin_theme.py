@@ -185,6 +185,13 @@ class StationPageTests(StationsThemeTestCase):
         self.assertIn('src="https://example.com/logo.png"', head)
         self.assertRegex(html, r'<title>\s*Aripi Spre Cer \| Stations \| ')
 
+    def test_the_header_repeats_no_section_row(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        head = html[html.index('id="ui-detail-head"'):html.index('id="ui-station"')]
+        self.assertNotIn('class="el-facts"', head)  # the type is the Station section's, the ID the Technical's
+        station = html[html.index('id="ui-station"'):html.index('id="ui-listening"')]
+        self.assertRegex(station, r'Type</dt>\s*<dd>Radio')
+
     def test_the_header_says_since_when_and_nothing_is_said_twice(self):
         Stations.objects.filter(pk=0).update(title='Aripi Spre Cer')
         StationsUptime.objects.filter(pk=self.zero.latest_station_uptime_id).update(
