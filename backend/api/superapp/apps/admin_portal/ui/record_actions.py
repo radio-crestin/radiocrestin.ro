@@ -219,7 +219,7 @@ def default_object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> 
     actions = _unfold_actions(model_admin, request, obj)
     placed = getattr(model_admin, "ui_edit_action", True)
     if placed and model_admin.has_change_permission(request, obj) and (url := edit_url(model_admin, obj)):
-        rows = containers.form_rows(model_admin, request, obj)  # the skeleton while it loads
+        rows = containers.form_rows(model_admin, request, obj)  # its skeleton while it loads
         actions.append(ObjectAction(capfirst(_("Edit %(name)s") % {"name": name}), url, container="drawer",
                                     icon="edit", shortcut="E", group=record_group if placed == "menu" else None,
                                     attrs={"data-ui-rows": str(rows)} if rows else {}))  # fmt: skip
@@ -230,17 +230,32 @@ def default_object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> 
     archive = containers.archive_field(model_admin)
     if archive and model_admin.has_change_permission(request, obj):
         if url := admin_url(model_admin, "archive", obj.pk):
-            verb = _("Unarchive %(name)s") if containers.is_archived(obj, archive) else _("Archive %(name)s")
+            archived = containers.is_archived(obj, archive)
+            verb = _("Unarchive %(name)s") if archived else _("Archive %(name)s")
+            question = _("Unarchive %(kind)s %(name)s?") if archived else _("Archive %(kind)s %(name)s?")
+            says = _("It can be used again, as before it was archived.") if archived else (
+                getattr(model_admin, "ui_archive_text", None)
+                or _("It stays in your records, marked as no longer in use. You can unarchive it at any time."))
             actions.append(ObjectAction(capfirst(verb % {"name": name}), url, container="dialog", size="sm",
-                                        icon="box", group=record_group))  # fmt: skip
+                                        icon="box", group=record_group, attrs=_asks(question, says, name, obj)))  # fmt: skip
     if url := admin_url(model_admin, "history", obj.pk):
         label = getattr(model_admin, "ui_history_label", None) or _("View history")
         actions.append(ObjectAction(str(label), url, icon="history", group=record_group))
     if model_admin.has_delete_permission(request, obj) and (url := admin_url(model_admin, "delete", obj.pk)):
         blocked = "" if _IN_ROW_MENU.get() else containers.delete_blocked(model_admin, request, obj)
+        confirm = _asks(_("Delete %(kind)s %(name)s?"), _("This can't be undone."), name, obj)
         actions.append(ObjectAction(capfirst(_("Delete %(name)s") % {"name": name}), url, kind="danger",
-                                    container="dialog", size="sm", icon="trash", disabled_reason=blocked or None))  # fmt: skip
+                                    container="dialog", size="sm", icon="trash", disabled_reason=blocked or None,
+                                    attrs=confirm))  # fmt: skip
     return actions
+
+
+def _asks(question: Text, text: Text, kind: str, obj: Any) -> dict[str, str]:
+    """A confirmation's title and text while it loads (containers.js), as its dialog says them: the record named and
+    the text's lines, so its skeleton is as tall as the dialog will be."""
+    from .containers import text_rows  # noqa: PLC0415
+
+    return {"data-ui-title": str(question % {"kind": kind, "name": obj}), "data-ui-rows": text_rows(text)}
 
 
 def object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> list[ObjectAction]:

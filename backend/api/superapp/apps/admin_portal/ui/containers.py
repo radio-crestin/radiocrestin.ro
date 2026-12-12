@@ -4,7 +4,9 @@
 The contract, for every view:
 
 - A link opens its URL in a container: `<a href="<url>" data-ui-drawer>` (673 px; `data-ui-size="sm|md|lg"`) or
-  `data-ui-dialog` (496 px; `data-ui-size="sm"` for a 368 px confirmation). `opens(kind, size)` gives the attributes.
+  `data-ui-dialog` (496 px; `data-ui-size="sm"` for a 368 px confirmation). `opens(kind, size, rows)` gives the
+  attributes; `rows` (`form_rows`: its form's parts and their heights, `skeleton`) shapes the skeleton the container
+  shows while the form loads the first time; later it opens at the size that form last took (containers.js).
   Without JavaScript the link is a page.
 - The request carries `X-UI-Container: drawer|dialog` (`container_of(request)`); the view answers the container's body:
   `ui/containers/frame.html` (header, body, sticky footer; a form inside posts back into the same container).
@@ -60,14 +62,16 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from django import forms
 from django.contrib.admin.options import TO_FIELD_VAR
+from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.contrib.admin.utils import NestedObjects, quote, unquote
 from django.contrib.admin.views.main import ChangeList
-from django.core.exceptions import FieldDoesNotExist, PermissionDenied
+from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured, PermissionDenied
 from django.db import models, router, transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, path, reverse
 from django.utils import timezone
+from django.utils.html import strip_tags
 from django.utils.text import Truncator, capfirst, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -97,34 +101,169 @@ def container_of(request: HttpRequest) -> str:
     return kind if kind in KINDS else ""
 
 
-def opens(kind: str = "drawer", size: str = "", rows: int = 0) -> dict[str, str]:
+def opens(kind: str = "drawer", size: str = "", rows: int | str = 0) -> dict[str, str]:
     """A link's attributes that open its href in a container (the href stays a page for a new tab and no JS). `rows`:
-    how many fields its form has, for the skeleton shown while it loads (containers.js; form_rows)."""
+    the skeleton it shows while its form loads the first time (later the form's own last shape, containers.js): a
+    skeleton of `form_rows`, or a number of plain rows of fields."""
     if kind not in KINDS:
         raise ValueError(f"A container is one of {KINDS}, not {kind!r}.")
     attrs = {f"data-ui-{kind}": "", "data-no-prefetch": ""}
     if size in SIZES:
         attrs["data-ui-size"] = size
+    if isinstance(rows, int):
+        rows = " ".join(["1"] * rows)
     if rows:
-        attrs["data-ui-rows"] = str(rows)
+        attrs["data-ui-rows"] = rows
     return attrs
 
 
-def fieldset_rows(fields: Any) -> int:
-    """A fieldset's field rows (its `fields`, lines of several fields counted each)."""
-    from django.contrib.admin.utils import flatten  # noqa: PLC0415
+# --- The skeleton of a form while it loads (containers.js shell) ---------------------------------------------------
+# What the form shows from the top, as words: "l<n>" the locked strip of n values, "s" a section after another, "h" a
+# section's heading, "d" a closed section, and each row of fields its height in rows of a plain field ("1": a 20 px
+# label line, 4 px, a 32 px box and 16 px to the next), "<wide>/<phone>" when a phone draws it taller.
+# The heights in px, as forms.css and unfold-skin.css draw a form in a dialog (a drawer is full height anyway):
+SKELETON_PX: dict[str, Any] = {
+    "row": 72,  # a row of plain fields, with its 16 px to the next
+    "gap": 16,
+    "label": 24,  # the label line over a widget, and its 4 px
+    "box": 32,  # a text box, a select, an autocomplete, a date
+    "help_line": 20,  # a line of help text under it (12/16 and its 4 px)
+    "checkbox": 20,  # a checkbox, beside its label: no label line over it
+    "file": 36,  # Unfold's file box
+    "date_time": 34,  # a date and a time side by side
+    "rich_text": 166,  # Trix: its toolbar (two rows in a dialog) and the editor's 3 lines
+    "two_box": (330, 659),  # Django's two-box selector: side by side; stacked on a phone
+    "text_line": 20,  # a line of a text area's text, or of Trix's beyond its 3
+    "text_padding": 12,
+    "text_least": 52,  # a text area grows with its text (field-sizing: content), from 52 to 240 px
+    "text_most": 240,
+    "stacked_gap": 12,  # fields side by side, one under the other on a phone
+}
+HELP_CHARS = (69, 53)  # a help text's characters a line, in a dialog wide and on a phone
+TEXT_CHARS = (58, 44)  # a text area's
+CONFIRM_CHARS = (46, 48)  # a confirmation's (a small dialog, 14/20 text)
 
-    return len(flatten(fields or ()))
+
+def _lines(text: Any, per_line: int) -> int:
+    return sum(max(1, -(-len(line) // per_line)) for line in str(text or "").splitlines())
 
 
-def form_rows(model_admin: Any, request: HttpRequest, obj: Any = None) -> int:
-    """How many fields the admin's whole form has (its fieldsets'), for the skeleton of the form loading in a
-    container (`opens(rows=...)`: it opens at about its final height; radiocrestin.ro, for upstream)."""
+def _texts(formfield: Any) -> bool:
+    """Whether its height follows its text (a text area, a rich-text editor)."""
+    return isinstance(getattr(formfield.widget, "widget", formfield.widget), RichTextWidget | forms.Textarea)
+
+
+def field_height(formfield: Any, value: Any = None) -> tuple[int, int]:
+    """A form field's height in px as a container's form draws it (`SKELETON_PX`), wide and on a phone: its label line,
+    its widget (by its kind; a text area and a rich-text editor by their text, `value`) and its help text."""
+    px = SKELETON_PX
+    widget = getattr(formfield.widget, "widget", formfield.widget)  # inside Django's related-field wrapper
+    help_lines = [_lines(strip_tags(str(formfield.help_text or "")), chars) for chars in HELP_CHARS]
+    if isinstance(widget, forms.CheckboxInput):
+        boxes, label = [px["checkbox"]] * 2, 0
+    else:
+        label = px["label"]
+        if isinstance(widget, RichTextWidget):
+            text = plain_text(value or "")
+            boxes = [px["rich_text"] + max(0, _lines(text, chars) - 3) * px["text_line"] for chars in TEXT_CHARS]
+        elif isinstance(widget, FilteredSelectMultiple):
+            boxes = list(px["two_box"])
+        elif isinstance(widget, forms.Textarea):
+            boxes = [min(max(_lines(value, chars) * px["text_line"] + px["text_padding"], px["text_least"]),
+                         px["text_most"]) for chars in TEXT_CHARS]  # fmt: skip
+        elif isinstance(widget, forms.FileInput):
+            boxes = [px["file"]] * 2
+        elif isinstance(widget, forms.SplitDateTimeWidget):
+            boxes = [px["date_time"]] * 2
+        else:
+            boxes = [px["box"]] * 2
+    return (label + boxes[0] + help_lines[0] * px["help_line"], label + boxes[1] + help_lines[1] * px["help_line"])
+
+
+def _word(wide: int, phone: int) -> str:
+    """A part `wide` px tall (`phone` on a phone) as a skeleton's word: its height in rows of a plain field."""
+    px = SKELETON_PX
+    words = [f"{(height + px['gap']) / px['row']:.2f}".rstrip("0").rstrip(".") for height in (wide, phone)]
+    return words[0] if words[0] == words[1] else "/".join(words)
+
+
+def _row_word(heights: list[tuple[int, int]]) -> str:
+    """A row of fields as a skeleton's word: side by side as tall as the tallest, stacked on a phone."""
+    phone = sum(height[1] for height in heights) + SKELETON_PX["stacked_gap"] * (len(heights) - 1)
+    return _word(max(height[0] for height in heights), phone)
+
+
+def text_rows(*paragraphs: Any) -> str:
+    """The skeleton of a confirmation's paragraphs: each its lines of text (for `opens(rows=)`)."""
+    line = SKELETON_PX["text_line"]
+    return " ".join(_word(*(_lines(text, chars) * line for chars in CONFIRM_CHARS)) for text in paragraphs)
+
+
+def skeleton(  # noqa: PLR0913 - the form's parts
+    fieldsets: Any,
+    fields: Any,
+    *,
+    readonly: Any = (),
+    add: bool = False,
+    titled: bool = True,
+    locked: Any = (),
+    value: Any = None,
+) -> str:
+    """The skeleton of an admin form as `form_sections` draws it (`fieldsets` over its form's `fields`): a saved
+    record's read-only fields, the disabled ones and `locked` in the strip on top; a section's heading when `titled`
+    (a section's own dialog has none: its title says it); a collapsed section closed; `value(name)` a field's value,
+    for a text area's height."""
+    words: list[str] = []
+    held = 0
+    for name, options in fieldsets:
+        rows = []
+        for line in options.get("fields") or ():
+            heights = []
+            for each in line if isinstance(line, list | tuple) else (line,):
+                formfield = fields.get(each)
+                if each in readonly or each in locked or (formfield is not None and formfield.disabled):
+                    held += not (add and each in readonly)  # a new record's read-only fields don't show
+                elif formfield is not None and not formfield.widget.is_hidden:
+                    text = value(each) if value is not None and _texts(formfield) else None
+                    heights.append(field_height(formfield, text))
+            if heights:
+                rows.append(_row_word(heights))
+        if not rows:
+            continue
+        words += ["s"] if words else []
+        classes = options.get("classes") or ()
+        if "collapse" in (classes.split() if isinstance(classes, str) else classes):
+            words.append("d")
+        else:
+            words += (["h"] if name and titled else []) + rows
+    return " ".join(([f"l{held}"] if held else []) + words)
+
+
+def form_rows(model_admin: Any, request: HttpRequest, obj: Any = None, *, without: Any = (), locked: Any = ()) -> str:
+    """The skeleton of the admin's whole form for `obj` (its add form without one): for `opens(rows=)`, the record
+    page's Edit and a related list's add (`without` the fields it doesn't ask, `locked` the ones it fills in)."""
+    from django.contrib.admin.utils import flatten_fieldsets  # noqa: PLC0415
+
+    from .related_lists import without_field  # noqa: PLC0415
+
     try:
         fieldsets = model_admin.get_fieldsets(request, obj)
-    except Exception:  # noqa: BLE001 - a hint only: the skeleton's own number then
-        return 0
-    return sum(fieldset_rows(options.get("fields")) for _name, options in fieldsets)
+        for name in without:
+            fieldsets = without_field(fieldsets, name)
+        form = model_admin.get_form(request, obj, change=obj is not None, fields=flatten_fieldsets(fieldsets))
+    except (FieldError, FieldDoesNotExist, ImproperlyConfigured):
+        return ""  # a form this page doesn't build (a list's add) and nobody could open: the plain skeleton then
+    return skeleton(fieldsets, form.base_fields, readonly=model_admin.get_readonly_fields(request, obj),
+                    add=obj is None, locked=locked, value=lambda name: getattr(obj, name, None) if obj else None)  # fmt: skip
+
+
+def adminform_rows(adminform: Any, fieldset: Any = None) -> str:
+    """The skeleton of a page's admin form (a record page's: Edit's drawer), or of one of its fieldsets (its dialog:
+    no heading)."""
+    fieldsets = adminform.fieldsets if fieldset is None else [(fieldset.name, {"fields": fieldset.fields})]
+    form = adminform.form
+    return skeleton(fieldsets, form.fields, readonly=adminform.readonly_fields, add=form.instance.pk is None,
+                    titled=fieldset is None, value=lambda name: form[name].value())  # fmt: skip
 
 
 def _triggered(event: str, detail: dict[str, Any]) -> HttpResponse:

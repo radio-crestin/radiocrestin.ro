@@ -14,7 +14,7 @@ once on the page).
 {% endcomment %}{% with key=module.key interactive=module.ordered|default:module.remove %}<section class="el-module el-table-module{% if module.ordered %} el-ordered{% endif %}" id="ui-{{ key }}" aria-labelledby="ui-{{ key }}-title"{% if interactive %} x-data="elRelatedList" data-key="{{ key }}" data-thing="{{ module.thing }}"{% blocktrans asvar moved %}{name}: position {position} of {count}{% endblocktrans %} data-moved="{{ moved }}" data-selected="{% trans 'selected' %}" data-unsaved="{% trans 'Order not saved' %}" data-saved="{% trans 'Order saved' %}" data-failed="{% trans "The order wasn't saved. Reload the page and try again." %}" data-wait="{% trans 'Save or cancel the new order first' %}" x-on:keydown.escape.window="escape($event)"{% endif %}>
     <div class="el-module-head">
         <h2 id="ui-{{ key }}-title"{% if interactive %} tabindex="-1"{% endif %}>{{ module.title }}{% if module.ordered and module.count %} <span class="el-module-count el-num">{{ module.count }}</span>{% endif %}</h2>
-        {% if module.add and not module.ordered %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch aria-label="{{ module.add_label|capfirst }}" data-tip="{{ module.add_label|capfirst }}">{% icon "plus" size=14 %}</a>{% endif %}
+        {% if module.add and not module.ordered %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% if module.add_rows %} data-ui-rows="{{ module.add_rows }}"{% endif %}{% endif %} data-no-prefetch aria-label="{{ module.add_label|capfirst }}" data-tip="{{ module.add_label|capfirst }}">{% icon "plus" size=14 %}</a>{% endif %}
     </div>
     {% if module.rows %}
         {% if module.reorder %}<form id="ui-{{ key }}-order" method="post" action="{{ module.reorder }}" hx-post="{{ module.reorder }}" hx-swap="none" data-ui-quiet data-dirty-guard x-ref="orderForm">{% csrf_token %}<input type="hidden" name="order" x-ref="order"></form>
@@ -45,7 +45,7 @@ once on the page).
         <p class="el-module-empty">{{ module.empty|capfirst }}</p>
     {% endif %}
     {% if module.add and module.ordered %}
-        <div class="el-ordered-add"><a class="el-btn el-btn-sm" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch data-ui-title="{{ module.add_label|capfirst }}"{% if module.reorder %} x-bind:aria-disabled="$str(dirty)" x-bind:data-tip="waitTip"{% endif %}>{% icon "plus" size=14 %}<span>{{ module.add_label|capfirst }}</span></a></div>
+        <div class="el-ordered-add"><a class="el-btn el-btn-sm" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% if module.add_rows %} data-ui-rows="{{ module.add_rows }}"{% endif %}{% endif %} data-no-prefetch data-ui-title="{{ module.add_label|capfirst }}"{% if module.reorder %} x-bind:aria-disabled="$str(dirty)" x-bind:data-tip="waitTip"{% endif %}>{% icon "plus" size=14 %}<span>{{ module.add_label|capfirst }}</span></a></div>
     {% endif %}
     {% if interactive and module.rows %}{% include "ui/record/related_bar.html" %}{% endif %}
 </section>{% endwith %}
