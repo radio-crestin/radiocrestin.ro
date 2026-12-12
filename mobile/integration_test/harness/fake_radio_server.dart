@@ -85,6 +85,13 @@ class FakeRadioServer {
   /// an address that is not one.
   final Set<String> refusedReviewEmails = {};
 
+  /// Each station's reviews, newest first, by station id, as
+  /// `GET /reviews` lists them a page at a time.
+  final Map<int, List<Map<String, Object?>>> stationReviews = {};
+
+  /// While set, `GET /reviews` answers `503`.
+  bool reviewListFails = false;
+
   /// The API's message for a refused email.
   static const refusedEmailMessage =
       'Adresa de e-mail nu este validă. Verificați-o, vă rugăm.';
@@ -132,6 +139,8 @@ class FakeRadioServer {
     announcementEvents.clear();
     reviews.clear();
     refusedReviewEmails.clear();
+    stationReviews.clear();
+    reviewListFails = false;
     announcementSettings = defaultAnnouncementSettings;
     announcementListDelay = Duration.zero;
     forms.clear();
@@ -233,6 +242,7 @@ class FakeRadioServer {
     final path = uri.path;
     if (path == '/api/v1/announcements/') return _announcementList(connection);
     if (path == '/api/v1/reviews/') return _acceptReview(connection);
+    if (path == '/api/v1/reviews') return _reviewList(uri, connection);
     if (path.startsWith('/api/v1/forms/') && path.endsWith('/page/')) {
       return connection.send(
           utf8.encode(_formPage(uri.pathSegments[3],
@@ -289,6 +299,25 @@ class FakeRadioServer {
             'message': 'Review saved successfully',
           },
         },
+      })),
+      'application/json',
+    );
+  }
+
+  /// A page of a station's reviews: `limit` of them after `offset`.
+  Future<void> _reviewList(Uri uri, _Connection connection) {
+    if (reviewListFails) {
+      return connection.status(HttpStatus.serviceUnavailable);
+    }
+    final query = uri.queryParameters;
+    final all = stationReviews[int.tryParse(query['station_id'] ?? '')] ??
+        const <Map<String, Object?>>[];
+    final offset = min(int.tryParse(query['offset'] ?? '') ?? 0, all.length);
+    final limit = int.tryParse(query['limit'] ?? '') ?? all.length;
+    final page = all.skip(offset).take(limit).toList();
+    return connection.send(
+      utf8.encode(jsonEncode({
+        'data': {'reviews': page},
       })),
       'application/json',
     );
