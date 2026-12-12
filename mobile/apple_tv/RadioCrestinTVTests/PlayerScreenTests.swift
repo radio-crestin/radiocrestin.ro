@@ -59,16 +59,11 @@ final class PlayerScreenMotionTests: XCTestCase {
     }
 
     func test_a_press_on_rest_brings_the_buttons_back_softly() {
-        XCTAssertEqual(PlayerScreenMotion.waking(from: .rest, atOnce: false), .fade(0.3))
+        XCTAssertEqual(PlayerScreenMotion.waking(from: .rest), .fade(0.3))
     }
 
     func test_a_press_on_the_verse_grows_its_pane_into_the_band() {
-        XCTAssertEqual(PlayerScreenMotion.waking(from: .verse, atOnce: false), .morph(0.8))
-    }
-
-    func test_a_channel_change_wakes_as_a_cut() {
-        XCTAssertEqual(PlayerScreenMotion.waking(from: .verse, atOnce: true), .cut)
-        XCTAssertEqual(PlayerScreenMotion.waking(from: .rest, atOnce: true), .cut)
+        XCTAssertEqual(PlayerScreenMotion.waking(from: .verse), .morph(0.8))
     }
 
     func test_only_a_cut_has_no_animation() {

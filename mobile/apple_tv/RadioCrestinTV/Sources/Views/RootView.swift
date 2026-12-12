@@ -137,11 +137,8 @@ struct RootView: View {
         .task {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
-            ChannelButtonRecognizer.installOnAllWindows { step in
-                playback.step(by: step)
-                // The new station's page, not the resting screen, at once.
-                ActivityMonitor.shared.wakeAtOnce()
-            }
+            // The resting screen rests on, with the new station.
+            ChannelButtonRecognizer.installOnAllWindows { playback.step(by: $0) }
             playback.start(appState: appState, songRatings: songRatings)
             fireplace.follow(playback.player)
             topShelf.follow(appState)
@@ -166,7 +163,6 @@ struct RootView: View {
                 Task {
                     try? await Task.sleep(for: .seconds(delay))
                     playback.step(by: 1)
-                    ActivityMonitor.shared.wakeAtOnce()
                 }
             }
             if let delay = DebugLaunch.wakeAfter {
@@ -294,10 +290,10 @@ struct RootView: View {
         if next.showsFullScreen { present(from: nil, next) }
     }
 
-    /// A press on the card of `station`, in `shelf`: the row as it is
-    /// shown, whose order previous / next walk from then on.
+    /// A press on the card of `station`, in `shelf`: previous / next walk
+    /// the home screen as it is shown from then on (`homeOrder`).
     private func pressed(_ station: Station, in shelf: StationShelf) {
-        let wasCurrent = tuneIn(station, order: shelf.stations.map(\.id))
+        let wasCurrent = tuneIn(station, order: appState.homeOrder)
         switch StationPress.action(
             showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
@@ -361,8 +357,8 @@ struct RootView: View {
     /// Tuning in counts a play: once per station, not again for the
     /// press that opens Now Playing on it or pauses it.
     ///
-    /// - Parameter order: the row the station's card was pressed in,
-    ///   which previous / next walk from then on. Nil for the hero's
+    /// - Parameter order: the home screen as shown when the station's
+    ///   card was pressed, which previous / next walk from then on. Nil for the hero's
     ///   buttons, which keep the order there is, as Now Playing's do.
     @discardableResult
     private func tuneIn(_ station: Station, order: [Int]? = nil) -> Bool {
