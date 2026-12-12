@@ -50,7 +50,11 @@ STAFF_GROUPS = (
 )
 STAFF = (
     (DAILY, (
-        Page(_("Messages"), ("contactmessage",), "inbox", "i", "open_contact_messages"),
+        # The email inbox (the email app's) opens under Messages: contact messages are mailed to it too.
+        Page(_("Messages"), ("contactmessage",), "inbox", "i", "open_contact_messages", pages=(
+            Page(_("Inbox"), ("email.thread",), count="unread_emails"),
+            Page(_("Email contacts"), ("email.contact",)),
+        )),
         # A station's own records (uptime, history, streams, scrapers, playlist items, groups) are in the Stations list
         # and on its page; their lists redirect there (station_display.ListOnStationPage). The groups are the section's
         # second tab (STATIONS_SECTION), as Announcements' categories.
@@ -64,10 +68,17 @@ STAFF = (
         Page(_("Announcements"), ("announcement", "announcementcategory"), "send", "a", pages=(
             Page(_("Forms"), ("form", "formsubmission")),
         )),
-        Page(_("Music"), ("songs", "artists", "songthumbnailchecks"), "disc", "m"),
+        Page(_("Music"), ("songs", "artists", "songthumbnailchecks", "songvariant"), "disc", "m", pages=(
+            # Its own section's tabs: reports, songs without lyrics, recordings, terms (songs.py LYRICS_SECTION).
+            Page(_("Lyrics"), ("lyricsreport", "songwithoutlyrics", "songrecording", "songterm"),
+                 count="open_lyrics_reports"),
+            Page(_("YouTube channels"), ("youtubechannel",)),
+            # The songs' and the background pictures' categories.
+            Page(_("Categories"), ("contentcategory",)),
+        )),
         Page(_("Daily verses"), ("dailyverse",), "book", "v"),
         Page(_("Posts"), ("posts",), "file"),
-        Page(_("Background images"), ("backgroundimage",), "layers"),
+        Page(_("Background images"), ("backgroundimage", "backgroundvideo"), "layers"),
     )),
     (ADMINISTRATION, (
         Page(_("Listeners"), icon="users", pages=(
@@ -77,6 +88,7 @@ STAFF = (
         )),
         Page(_("Configuration"), icon="sliders", pages=(
             Page(_("Station platforms"), ("stationplatformsettings",)),
+            Page(_("Mailboxes"), ("email.mailbox",)),
             Page(_("Announcement settings"), ("announcementsettings",)),
             # Sidebar wording where the Romanian would not fit the sidebar's width ("Înregistrare sesiuni").
             Page(pgettext_lazy("sidebar", "Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),
@@ -285,6 +297,21 @@ def _sub_items(items: list[dict]) -> list[dict]:
     ]
 
 
+def _placed_by_staff() -> set[str]:
+    """The URL names of the lists STAFF's entries and pages link to."""
+    found = set()
+
+    def walk(pages: tuple[Page, ...]) -> None:
+        for page in pages:
+            if page.lists:
+                found.add("admin:{}_{}_changelist".format(*app_and_model(page.lists[0])))
+            walk(page.pages)
+
+    for _group, pages in STAFF:
+        walk(pages)
+    return found
+
+
 def _take_system_pages(groups: list[dict]) -> list[dict]:
     """Removes SYSTEM's pages from these groups' items; returns them in SYSTEM's order."""
     found = {}
@@ -307,6 +334,9 @@ def fold_shared_groups(main_settings: dict) -> None:
     of its own."""
     navigation = main_settings["UNFOLD"]["SIDEBAR"]["navigation"]
     folded = [group for group in navigation if not group.get(BUILDER_KEY) or group.get("key") == "accounts"]
+    placed = _placed_by_staff()
+    for group in folded:  # a shared app's page STAFF puts elsewhere (the email app's, under Messages) shows there only
+        group["items"] = [item for item in group.get("items", []) if _url_name(item) not in placed]
     # By identity: comparing the dicts would read their lazy titles before the apps load.
     navigation[:] = [group for group in navigation if not any(group is moved for moved in folded)]
     administration = [group for group in navigation if group.get(BUILDER_KEY) and group.get("key") == ADMINISTRATION]
@@ -375,6 +405,23 @@ def stations_needing_attention(request) -> int:
     # Uptime and songs move without a save: kept a minute, as the Overview's.
     return _kept("stations_needing_attention", STATIONS,
                  lambda: Stations.objects.filter(station_health.needs_attention_q()).count(), 60)
+
+
+def open_lyrics_reports(request) -> int:
+    """Listeners' reports of wrong lyrics still to check (kept a while: models/lyrics_reports.py)."""
+    from .models.lyrics_reports import open_reports_count  # noqa: PLC0415
+
+    return open_reports_count()
+
+
+def unread_emails(request) -> int:
+    """Conversations in the email inbox with unread mail. Mail arrives and is read without a save of ours (the email
+    app syncs and updates in bulk): kept 30 seconds, as the numbers that change all the time."""
+    from django.core.cache import cache  # noqa: PLC0415
+
+    from superapp.apps.email.services import folders  # noqa: PLC0415
+
+    return cache.get_or_set("radio_crestin:sidebar:unread_emails", folders.unread_count, 30)
 
 
 def changes_to_review(request) -> int:

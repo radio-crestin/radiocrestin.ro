@@ -6,12 +6,14 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from ..models import BackgroundVideo
+from .background_images import BACKGROUNDS_SECTION
 
 
 @admin.register(BackgroundVideo, site=superapp_admin_site)
 class BackgroundVideoAdmin(SuperAppModelAdmin):
     """The TV apps' looping videos (the fireplace): disable one to take it out of every TV within an hour."""
 
+    ui_section = BACKGROUNDS_SECTION
     list_display = ['preview', 'title', 'kind', 'order', 'has_sound', 'author', 'enabled', 'updated_at']
     list_display_links = ['preview', 'title']
     list_editable = ['order', 'enabled']

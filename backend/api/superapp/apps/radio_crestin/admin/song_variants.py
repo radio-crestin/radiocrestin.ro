@@ -7,12 +7,14 @@ from unfold.contrib.filters.admin import AutocompleteSelectFilter
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import SongVariant
+from .songs import MUSIC_SECTION
 
 
 @admin.register(SongVariant, site=superapp_admin_site)
 class SongVariantAdmin(SuperAppModelAdmin):
     """Every spelling stations sent, with what was sent and which station sent it first: search the raw
     text to find what a station's parser gets wrong (services/song_names.py). Read-only."""
+    ui_section = MUSIC_SECTION
     list_display = ['raw_text', 'song_link', 'station', 'source', 'created_at']
     list_filter = ['source', ('station', AutocompleteSelectFilter), 'created_at']
     search_fields = ['raw_title', 'raw_name', 'raw_artist', 'name', 'artist_name', 'key']

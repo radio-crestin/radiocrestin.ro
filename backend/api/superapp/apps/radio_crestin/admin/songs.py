@@ -33,8 +33,13 @@ RECENT_PLAYS = 5
 # History rows read to find the last five plays: listener-count changes repeat a play's row.
 RECENT_ROWS_READ = 60
 SOURCE_LABELS = {True: '', False: 'info'}
-# The music catalogue, one section in the sidebar ("Music"): its lists as tabs.
-MUSIC_SECTION = (_('Music'), ('radio_crestin.songs', 'radio_crestin.artists', 'radio_crestin.songthumbnailchecks'))
+# The music catalogue, one section in the sidebar ("Music"): its lists as tabs; the spellings stations sent too.
+MUSIC_SECTION = (_('Music'), ('radio_crestin.songs', 'radio_crestin.artists', 'radio_crestin.songthumbnailchecks',
+                              'radio_crestin.songvariant'))
+# Lyrics, a page under Music: listeners' reports, the songs still without, the lyrics worker's recordings and the
+# words its AI describes songs with.
+LYRICS_SECTION = (_('Lyrics'), ('radio_crestin.lyricsreport', 'radio_crestin.songwithoutlyrics',
+                                'radio_crestin.songrecording', 'radio_crestin.songterm'))
 
 
 def _excerpt(version, length=120):

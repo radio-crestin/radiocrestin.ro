@@ -16,6 +16,10 @@ from ..services.background_images import sized_url
 from .picture_cells import picture, picture_name
 
 
+# The TV apps' backgrounds, one entry in the sidebar: the pictures and the looping videos as tabs.
+BACKGROUNDS_SECTION = (_('Background images'), ('radio_crestin.backgroundimage', 'radio_crestin.backgroundvideo'))
+
+
 @admin.register(BackgroundImage, site=superapp_admin_site)
 class BackgroundImageAdmin(SuperAppModelAdmin):
     list_display = ['picture_cell', 'time_of_day', 'season', 'category_names', 'photographer', 'enabled', 'updated_at']
@@ -34,6 +38,7 @@ class BackgroundImageAdmin(SuperAppModelAdmin):
     )
     ui_quick_filters = (QuickFilter('disabled', _('Disabled'), q=Q(enabled=False)),)
     ui_empty_text = _('The TV apps show these pictures behind the player, shuffled.')
+    ui_section = BACKGROUNDS_SECTION
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('categories')
