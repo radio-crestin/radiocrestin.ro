@@ -1,15 +1,16 @@
 # Stage 1: Install dependencies
-FROM mirror.gcr.io/library/node:22-alpine AS deps
+FROM mirror.gcr.io/library/node:22-alpine3.25 AS deps
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
 
 # Stage 2: Production image
-FROM mirror.gcr.io/library/node:22-alpine
+FROM mirror.gcr.io/library/node:22-alpine3.25
 WORKDIR /app
 
+# Alpine's fixes reach its package repository before the base image does.
 # Sharp needs these at runtime on Alpine
-RUN apk add --no-cache vips-dev
+RUN apk upgrade --no-cache && apk add --no-cache vips-dev
 
 # The server runs with plain node; drop the package managers the base image
 # bundles (npm ships its own cross-spawn, tar, ... with known CVEs).
