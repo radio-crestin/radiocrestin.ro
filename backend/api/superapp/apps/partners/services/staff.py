@@ -127,9 +127,9 @@ def account_rows(agreement) -> list[DetailRow]:
     return [
         DetailRow(_('Login'), login.user.email, href=login.url, icon='user'),
         DetailRow(_('State'), pill(login.tone, login.words)),
-        DetailRow(_('Made'), time_html(account.created_at)),
         DetailRow(_('Last sign-in'), time_html(login.user.last_login) if login.user.last_login
                   else _('Never signed in')),
+        DetailRow(_('Made'), time_html(account.created_at)),
         DetailRow(_('Onboarding'), progress),
     ]
 
@@ -155,3 +155,26 @@ def terms_rows(agreement) -> list[DetailRow]:
 
 def decisions_url(agreement) -> str:
     return reverse('admin:partners_termsdecision_changelist') + f'?agreement__id__exact={agreement.pk}'
+
+
+def user_sections(request, user) -> list:
+    """The Users page of a partner's login (SUPERAPP_USER_SECTIONS): "Partner", the station owner or producer it is
+    (a link to its page, for staff who may see it), its agreement and where the login stands."""
+    from superapp.apps.admin_portal.ui.record import DetailSection
+
+    account = PartnerAccount.objects.select_related('agreement__owner').filter(user_id=getattr(user, 'pk', None)).first()
+    if account is None:
+        return []
+    agreement = account.agreement
+    rows = []
+    if agreement.owner_id is not None:
+        owner_url = (reverse('admin:radio_crestin_stationowner_change', args=(agreement.owner_id,))
+                     if request.user.has_perm('radio_crestin.view_stationowner') else '')
+        rows.append(DetailRow(_('Station owner'), agreement.owner.name, href=owner_url))
+    agreement_url = (reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))
+                     if request.user.has_perm('radio_crestin.view_agreement') else '')
+    rows.append(DetailRow(_('Agreement'), agreement.get_status_display(), href=agreement_url))
+    login = login_of(agreement)
+    rows.append(DetailRow(_('Partner login'), pill(login.tone, login.words)))
+    return [DetailSection(str(_('Partner')), rows)]
+

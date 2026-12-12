@@ -46,7 +46,8 @@ invited again. Agreements made before 2026-12-12 got theirs from partners migrat
 
 Staff see it as a link to the user's page with where it stands (`services/staff.py` `login_of`): on the owner's
 page (a fact at the top, and "Partner login" with the last sign-in and the first steps), on the agreement's, and as
-the owners' list's "Partner login" column. States: Not invited yet (no request email yet), Invited (the link not
+the owners' list's "Partner login" column; the user's page names the owner (or producer) and its agreement, links back
+(`staff.user_sections`, through the authentication app's `SUPERAPP_USER_SECTIONS` hook). States: Not invited yet (no request email yet), Invited (the link not
 used), Active, Deactivated (by the team), Account deleted (by the partner), No login.
 
 ## The link: `/portal/acces/<code>/`

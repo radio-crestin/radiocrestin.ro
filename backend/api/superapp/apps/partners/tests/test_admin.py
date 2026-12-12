@@ -108,6 +108,10 @@ class PartnerOnStaffPagesTests(StaffTestCase):
         self.assertIn(f'href="{user_url}"', page)
         self.assertIn('>Invited</span>', page)
         self.assertIn('>Active</span>', page)  # this class's partner, signed in
+        # The user's page names its owner, a link back.
+        page = self.get('admin:authentication_user_change', user.pk)
+        self.assertIn(f'href="{reverse("admin:radio_crestin_stationowner_change", args=(other.owner_id,))}"', page)
+        self.assertIn('Radio Nou', page)
 
     def test_an_owner_without_an_address_has_no_login(self):
         owner = StationOwner.objects.create(name='Fără adresă', email='')

@@ -3,6 +3,7 @@ import logging
 from django.apps import apps
 from django.contrib import admin, messages
 from django.contrib.admin import SimpleListFilter
+from django.conf import settings
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -13,6 +14,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
+from django.utils.module_loading import import_string
 from django.utils.translation import ngettext
 from django.views.decorators.debug import sensitive_post_parameters
 from guardian.conf import settings as guardian_settings
@@ -412,6 +414,15 @@ class UserAdmin(NoImportExport, BaseUserAdmin, SuperAppModelAdmin):
     @display(description=_("User"), header=True)
     def display_header(self, instance: User):
         return instance.full_name, str(instance)
+
+    def get_ui_detail_sections(self, request, obj):
+        """The project's own sections of a user's page, after the theme's: SUPERAPP_USER_SECTIONS, dotted paths of
+        callables taking the request and the user and returning a list of admin_portal DetailSections (a partner's
+        login names the station owner it is: radiocrestin.ro's partners app)."""
+        sections = list(super().get_ui_detail_sections(request, obj))
+        for path in getattr(settings, "SUPERAPP_USER_SECTIONS", ()):
+            sections += import_string(path)(request, obj) or []
+        return sections
 
     @display(description=_("Role"))
     def display_role(self, instance: User):
