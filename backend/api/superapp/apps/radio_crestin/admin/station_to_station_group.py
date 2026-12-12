@@ -1,6 +1,7 @@
 """Which groups a station is in, and its order there: the "Groups" table on a station's page (Platforms; "+" adds it to
-one, a row opens its form in the drawer, the "…" takes it out) and on a group's page. The list redirects: filtered to
-a station, to its page; to a group, to the Stations list filtered to it (ListOnStationPage)."""
+one, a row opens its form in the drawer, the "…" takes it out) and a group's ordered list (admin/station_groups.py:
+"Add station" opens this form without its order, the station goes last). The list redirects: filtered to a station,
+to its page; to a group, to the Stations list filtered to it (ListOnStationPage)."""
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _

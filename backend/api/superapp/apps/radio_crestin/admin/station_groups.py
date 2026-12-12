@@ -1,5 +1,7 @@
 """Station groups: the tabs the apps and the website sort stations into ("Toate", "Muzică", "Predici"), in their
-order. A group's page lists its stations with their order in it, with "+" to add one."""
+order. A group's page lists all its stations in their order there, an ordered list (admin_portal ui/related_lists.py):
+drag a station (or move it with the keys) and "Save order"; "Add station" puts one last; tick some and "Remove" takes
+them out of the group (the stations stay). The apps follow the saved order (`order` keeps up: utils/apps_order.py)."""
 from django.contrib import admin
 from django.db.models import Count
 from django.urls import reverse
@@ -31,8 +33,14 @@ class StationGroupsAdmin(SuperAppModelAdmin):
     fieldsets = (
         (_("Group"), {'fields': ('name', 'slug', 'station_group_order')}),
     )
+    # Its stations in their order, edited here (drag, Save order, Add, Remove); each row's place is drawn.
     ui_related = (
-        ('station_to_station_groups', {'title': _("Stations"), 'columns': ('station_cell', 'order_cell')}),
+        ('station_to_station_groups', {
+            'title': _("Stations"),
+            'columns': ('station_cell',),
+            'order_field': 'station_to_station_group_order',
+            'remove': True,
+        }),
     )
 
     def get_queryset(self, request):
